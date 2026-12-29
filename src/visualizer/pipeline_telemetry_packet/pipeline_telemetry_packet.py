@@ -23,7 +23,6 @@ class PipelineTelemetryPacket:
         overrun_count: int,
         underrun_count: int,
         audition_label: str,
-        dropped_packets: int = 0,
         deadline_miss_count: int = 0,
         max_dsp_us: float = 0.0,
     ) -> None:
@@ -41,7 +40,6 @@ class PipelineTelemetryPacket:
             self.__m_overrun_count: int = overrun_count
             self.__m_underrun_count: int = underrun_count
             self.__m_audition_label: str = audition_label
-            self.__m_dropped_packets: int = dropped_packets
             self.__m_deadline_miss_count: int = deadline_miss_count
             self.__m_max_dsp_us: float = max_dsp_us
         except Exception as exc:
@@ -155,7 +153,6 @@ class PipelineTelemetryPacket:
                 PipelineTelemetryKeys.OVERRUN_COUNT: self.__m_overrun_count,
                 PipelineTelemetryKeys.UNDERRUN_COUNT: self.__m_underrun_count,
                 PipelineTelemetryKeys.AUDITION_LABEL: self.__m_audition_label,
-                PipelineTelemetryKeys.DROPPED_PACKETS: self.__m_dropped_packets,
                 PipelineTelemetryKeys.DEADLINE_MISS_COUNT: self.__m_deadline_miss_count,
                 PipelineTelemetryKeys.MAX_DSP_US: round(self.__m_max_dsp_us, 2),
             }

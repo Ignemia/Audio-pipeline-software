@@ -79,7 +79,7 @@ class TestAuditionShadowPoolAndValidation:
                 audition_nodes=(shadow_probe,),
                 force_emit=True,
             )
-            pkt = telem.m_get_queue().m_peek_latest()
+            pkt = telem.m_get_latest().m_get_data()
             assert pkt is not None
             assert (
                 pkt.m_to_dict()["node_metrics"]["probe"]["custom_metrics"]["overlay_tag"]

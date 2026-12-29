@@ -1,4 +1,4 @@
-"""Unit tests for TelemetrySpscQueue and TelemetryCollectorService."""
+"""Unit tests for TelemetryCollectorService and its packets."""
 
 import time
 from unittest.mock import Mock, patch
@@ -10,49 +10,13 @@ from src.dsp_core import TelemetryKeys
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import (
     PipelineTelemetryKeys,
-    PipelineTelemetryPacket,
     TelemetryCollectorService,
     TelemetryConstants,
-    TelemetrySpscQueue,
 )
 
 
-class TestTelemetryQueueAndCollector:
-    """Verifies drop-oldest queue semantics and TelemetryCollectorService snapshot emission."""
-
-    def test_drop_oldest_queue_counts_overwrites(self) -> None:
-        """Verify TelemetrySpscQueue drops oldest packets once full and counts drops."""
-        try:
-            q = TelemetrySpscQueue(max_packets=4)
-            for idx in range(7):
-                pkt = PipelineTelemetryPacket(
-                    timestamp_ns=idx,
-                    total_dsp_us=100.0,
-                    deadline_us=2666.67,
-                    headroom_pct=96.25,
-                    input_peak_dbfs=-10.0,
-                    input_rms_dbfs=-13.0,
-                    output_peak_dbfs=-10.0,
-                    output_rms_dbfs=-13.0,
-                    node_metrics={},
-                    overrun_count=0,
-                    underrun_count=0,
-                    audition_label="Master Output",
-                )
-                q.m_push_drop_oldest(pkt)
-
-            assert q.m_get_size() == 4
-            assert q.m_get_dropped_count() == 3
-            oldest = q.m_pop_oldest()
-            assert oldest is not None
-            assert oldest.m_get_timestamp_ns() == 3
-            latest = q.m_peek_latest()
-            assert latest is not None
-            assert latest.m_get_timestamp_ns() == 6
-        except Exception:
-            raise
-        finally:
-            pass
+class TestTelemetryCollector:
+    """Verifies TelemetryCollectorService snapshot emission."""
 
     def test_collector_counts_deadline_misses_and_reports_worst_block(self) -> None:
         """Blocks slower than their deadline are counted; max_dsp_us carries the worst block."""
@@ -138,7 +102,9 @@ class TestTelemetryQueueAndCollector:
             with patch.object(time, "perf_counter_ns", clock):
                 emitted = [collector.m_collect_cycle(buf, buf, 1000, ()) for _ in range(3)]
             assert emitted == [True, False, True]
-            assert collector.m_get_queue().m_get_size() == 2
+            latest = collector.m_get_latest().m_get_data()
+            assert latest is not None
+            assert latest.m_get_timestamp_ns() == start + interval_ns
         except Exception:
             raise
         finally:

@@ -13,7 +13,6 @@ from src.visualizer.i_telemetry_packet_source import ITelemetryPacketSource
 from src.visualizer.meter_ballistics_calculator import MeterBallisticsCalculator
 from src.visualizer.pipeline_telemetry_packet import PipelineTelemetryPacket
 from src.visualizer.telemetry_constants import TelemetryConstants
-from src.visualizer.telemetry_spsc_queue import TelemetrySpscQueue
 
 
 class TelemetryCollectorService(ITelemetryPacketSource):
@@ -24,9 +23,8 @@ class TelemetryCollectorService(ITelemetryPacketSource):
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         buffer_size: int = DspBaseConstants.DEFAULT_BUFFER_SIZE,
         emit_interval_ms: float = TelemetryConstants.EMIT_INTERVAL_MS,
-        queue_capacity: int = TelemetryConstants.QUEUE_MAX_PACKETS,
     ) -> None:
-        """Initialize ballistics meters, drop-oldest SPSC queue, and throttle timer."""
+        """Initialize ballistics meters, the latest-packet slot, and the throttle timer."""
         try:
             self.m_sample_rate: int = sample_rate
             self.__m_buffer_size: int = buffer_size
@@ -34,7 +32,6 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             self.__m_last_emit_ns: int = 0
             self.__m_in_meter: MeterBallisticsCalculator = MeterBallisticsCalculator()
             self.__m_out_meter: MeterBallisticsCalculator = MeterBallisticsCalculator()
-            self.__m_queue: TelemetrySpscQueue = TelemetrySpscQueue(max_packets=queue_capacity)
             self.__m_latest_packet: PipelineTelemetryPacket | None = None
             self.__m_deadline_misses: int = 0
             self.__m_window_start_ns: int = 0
@@ -53,15 +50,6 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             return True
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_get_queue(self) -> TelemetrySpscQueue:
-        """Return underlying drop-oldest telemetry queue."""
-        try:
-            return self.__m_queue
-        except Exception as exc:
-            raise RuntimeError(f"Failed accessing telemetry queue: {exc}") from exc
         finally:
             pass
 
@@ -145,12 +133,11 @@ class TelemetryCollectorService(ITelemetryPacketSource):
                 overrun_count=overruns,
                 underrun_count=underruns,
                 audition_label=audition_label,
-                dropped_packets=self.__m_queue.m_get_dropped_count(),
                 deadline_miss_count=self.__m_deadline_misses,
                 max_dsp_us=max(self.__m_window_max_us, self.__m_prev_window_max_us),
             )
-            self.__m_latest_packet = packet
-            return self.__m_queue.m_push_drop_oldest(packet)
+            self.__m_latest_packet = packet  # one reference swap: readers need no lock
+            return True
         except Exception:
             return False
         finally:
@@ -159,7 +146,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
     def m_get_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
         """Return newest available telemetry packet without blocking."""
         try:
-            pkt = self.__m_queue.m_peek_latest() or self.__m_latest_packet
+            pkt = self.__m_latest_packet
             if pkt is None:
                 return ServiceResult.s_Err(
                     TelemetryConstants.MSG_NO_PACKET, code=StatusCode.WARNING
@@ -175,7 +162,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
     def m_get_snapshot_dict(self) -> dict[str, Any]:
         """Return JSON-ready snapshot dictionary (returns silence defaults if idle)."""
         try:
-            pkt = self.__m_queue.m_peek_latest() or self.__m_latest_packet
+            pkt = self.__m_latest_packet
             if pkt is not None:
                 return pkt.m_to_dict()
 
@@ -195,7 +182,6 @@ class TelemetryCollectorService(ITelemetryPacketSource):
                 overrun_count=0,
                 underrun_count=0,
                 audition_label=AuditionConstants.LABEL_MASTER,
-                dropped_packets=0,
             ).m_to_dict()
         except Exception:
             return {}
@@ -203,11 +189,10 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             pass
 
     def m_reset(self) -> bool:
-        """Reset meters, throttle timer, and telemetry queue."""
+        """Reset meters, throttle timer, and the latest packet."""
         try:
             self.__m_in_meter.m_reset()
             self.__m_out_meter.m_reset()
-            self.__m_queue.m_clear()
             self.__m_last_emit_ns = 0
             self.__m_latest_packet = None
             self.__m_deadline_misses = 0
