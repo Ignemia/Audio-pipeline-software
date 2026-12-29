@@ -84,26 +84,28 @@ class DenoiseEnginePlanner:
             pass
 
     def __m_explain(
-        self, model: str, device: str, place: InferenceDeviceInfo, first: DenoiseEngineChoice
+        self,
+        model: str,
+        device: str,
+        place: InferenceDeviceInfo,
+        first: DenoiseEngineChoice,
+        inworld: InworldRuntimeState,
     ) -> str:
         """Return why something else than the request runs, or an empty string."""
         try:
             automatic = (InferenceDeviceKey.AUTO.value, InferenceDeviceKey.CPU.value)
+            used = DenoiseConstants.MSG_USED.format(choice=first.m_describe())
             if model == DenoiseEngineId.INWORLD.value and first.m_engine_id.value != model:
-                reason = self.__m_inworld_state().m_reason or DenoiseConstants.MSG_INWORLD_CARD
-                return f"{reason}. {DenoiseConstants.MSG_USED.format(choice=first.m_describe())}"
+                return f"{inworld.m_reason or DenoiseConstants.MSG_INWORLD_CARD}. {used}"
             on_processor = place.m_kind == InferenceDevice.CPU
             if DenoiseModelMatrix.s_IsProcessorModel(model) and device not in automatic:
                 return DenoiseConstants.MSG_PROCESSOR_ONLY
             if on_processor and device not in automatic:
-                used = DenoiseConstants.MSG_USED.format(choice=first.m_describe())
                 return f"{DenoiseConstants.MSG_DEVICE_GONE}. {used}"
             if first.m_device.m_key != place.m_key:
-                used = DenoiseConstants.MSG_USED.format(choice=first.m_describe())
                 return f"{DenoiseConstants.MSG_NO_CARD_MODEL}. {used}"
             if model not in (DenoiseEngineId.AUTO.value, first.m_engine_id.value):
                 name = DenoiseEngineChoice.s_Name(model)
-                used = DenoiseConstants.MSG_USED.format(choice=first.m_describe())
                 return f"{DenoiseConstants.MSG_REPLACED.format(requested=name)}. {used}"
             return ""
         except Exception:
@@ -118,7 +120,8 @@ class DenoiseEnginePlanner:
         what was asked for.
         """
         try:
-            usable = self.__m_inworld_state().m_installed
+            inworld = self.__m_inworld_state()
+            usable = inworld.m_installed
             place = self.__m_place(model, device, usable)
             order = DenoiseHardwareAdvisor.s_Order(place, usable)
             allowed = DenoiseModelMatrix.s_ModelsFor(place)
@@ -139,9 +142,8 @@ class DenoiseEnginePlanner:
                 ]
             if not choices:
                 return ServiceResult.s_Err(DenoiseConstants.MSG_NO_MODEL, StatusCode.ERROR)
-            return ServiceResult.s_Ok(
-                tuple(choices), self.__m_explain(model, device, place, choices[0])
-            )
+            why = self.__m_explain(model, device, place, choices[0], inworld)
+            return ServiceResult.s_Ok(tuple(choices), why)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
