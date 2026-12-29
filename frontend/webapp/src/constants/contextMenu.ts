@@ -1,8 +1,8 @@
 // The right-click menu of the graph.
-import type { NodeId } from '../types/pipeline.ts';
+import type { InputPin, NodeId } from '../types/pipeline.ts';
 
 export type MenuTarget = { kind: 'node'; id: NodeId } | { kind: 'canvas' };
-export type NodeMenuAction = 'open' | 'power' | 'monitor' | 'disconnect' | 'remove';
+export type NodeMenuAction = 'open' | 'power' | 'monitor' | 'connect' | 'connectTo' | 'disconnect' | 'remove';
 export type CanvasMenuAction = 'add' | 'arrange' | 'resetWiring';
 export type MenuAction = NodeMenuAction | CanvasMenuAction;
 
@@ -10,6 +10,14 @@ export interface MenuItem {
   action: MenuAction;
   label: string;
   isDanger?: boolean;
+  /** Where `connectTo` leads the wire. */
+  input?: InputPlace;
+}
+
+/** An input of a node. */
+export interface InputPlace {
+  node: NodeId;
+  pin: InputPin;
 }
 
 /** What the menu needs to know about a node. */
@@ -17,6 +25,8 @@ export interface NodeMenuFacts {
   isBypassed: boolean;
   isMonitored: boolean;
   isConnected: boolean;
+  /** There is an input its output could go to. */
+  canConnect: boolean;
   isRemovable: boolean;
   isLocked: boolean;
 }
@@ -39,7 +49,16 @@ export function menuItemsFor(facts: NodeMenuFacts | null): MenuItem[] {
     { action: 'power', label: facts.isBypassed ? 'Turn on' : 'Turn off' },
     { action: 'monitor', label: facts.isMonitored ? 'Remove from monitor' : 'Add to monitor' },
   ];
+  if (facts.canConnect) items.push({ action: 'connect', label: 'Connect to…' });
   if (facts.isConnected) items.push({ action: 'disconnect', label: 'Disconnect' });
   if (facts.isRemovable) items.push({ action: 'remove', label: 'Remove', isDanger: true });
   return items;
+}
+
+/** What tells the two inputs of one node apart. */
+const INPUT_WORDS: Partial<Record<InputPin, string>> = { 'pin-in-main': ' (voice)', 'pin-in-anc': ' (room noise)' };
+
+/** The second menu of "Connect to…": one entry for each input. */
+export function connectItems(inputs: readonly InputPlace[], titleOf: (id: NodeId) => string): MenuItem[] {
+  return inputs.map((input) => ({ action: 'connectTo', label: `${titleOf(input.node)}${INPUT_WORDS[input.pin] ?? ''}`, input }));
 }

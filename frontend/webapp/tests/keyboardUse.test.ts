@@ -9,6 +9,14 @@ const { default: PipelineCanvas } = await import('../src/components/PipelineCanv
 const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { popup, ui } = await import('../src/workstation/wsState.ts');
 
+const { default: AddNodeDropup } = await import('../src/components/AddNodeDropup.vue');
+const { default: AppStatusBar } = await import('../src/components/AppStatusBar.vue');
+const { default: ReviewTrackCard } = await import('../src/components/ReviewTrackCard.vue');
+const { comparePlayer } = await import('../src/review/comparePlayer.ts');
+const { review } = await import('../src/review/reviewState.ts');
+const { engineHealth } = await import('../src/workstation/statePoll.ts');
+const { nextTick } = await import('vue');
+
 const { page: canvas } = mountComponent(PipelineCanvas);
 const card = canvas.find('[data-node-id="gate"]');
 
@@ -39,4 +47,41 @@ test('the help mark is a button that says what it explains', () => {
   mark.fire('click');
   assert.equal(ui.help?.key, 'comp_ratio');
   ui.help = null;
+});
+
+test('the reason behind a fault can be reached and is spoken', () => {
+  engineHealth.dspHealth = { degraded: false, consecutive: 0, bypassed: [], failing: [], faulted: [], errorCount: 2, lastError: 'boom' };
+  const pill = mountComponent(AppStatusBar).page.find('#dsp-health-pill');
+  assert.equal(pill.tabIndex, 0);
+  assert.match(pill.attr('aria-description') ?? '', /boom/);
+  engineHealth.dspHealth = null;
+});
+
+test('the arrow keys, Home and End move in a take', () => {
+  const { page, unmount } = mountComponent(ReviewTrackCard, { track: 'raw', name: 'Raw', isHeard: true });
+  const wave = page.find('[role="slider"]');
+  assert.equal(wave.tabIndex, 0);
+  const places: number[] = [];
+  const original = { seekTo: comparePlayer.seekTo, getDurationSec: comparePlayer.getDurationSec };
+  Object.assign(comparePlayer, { seekTo: (place: number) => places.push(place), getDurationSec: () => 20 });
+  review.positionSec = 5;
+  for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) assert.equal(wave.fire('keydown', { key }), false, key);
+  assert.equal(wave.fire('keydown', { key: ' ' }), true, 'Space stays the key of Play');
+  assert.deepEqual(places, [4, 6, 0, 20]);
+  Object.assign(comparePlayer, original);
+  review.positionSec = 0;
+  unmount();
+});
+
+test('the add node menu names its buttons and says whether it is open', async () => {
+  const { page } = mountComponent(AddNodeDropup);
+  const names = page.findAll('.ra-dropup-action-btn').map((button) => button.attr('aria-label'));
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(names.every((name) => name && name.length > 'Add '.length));
+  const opener = page.find('#btn-add-node');
+  assert.equal(opener.attr('aria-expanded'), 'false');
+  opener.fire('click');
+  await nextTick();
+  assert.equal(opener.attr('aria-expanded'), 'true');
+  ui.dropupOpen = false;
 });

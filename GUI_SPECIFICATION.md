@@ -26,6 +26,7 @@ Four tabs below the title bar: **Graph view**, **Stats**, **Settings** and **Com
 - **Compare** (`ComparePage.vue`): the saved takes on the left; play, A/B switch, both waveforms, measurements and the settings of the recording on the right. `#compare?id=<recording>` opens one take. `review.html?id=…`, the former page, forwards there. Below 1200 px width the measurements take three columns and the track heads show only the letter and the download sign.
   - Space, A, B, T and L work only while Compare is open and no dialog is over it. Leaving it stops the playback and frees the sound device.
   - A recording whose sound cannot be loaded says so in place of its waveform, and one that was not deleted gives the reason above the list.
+  - With the focus on a waveform the arrow keys move by one second, Home and End to the ends.
   - The live monitor in the browser pauses while a take plays, then continues. A monitor played by the server keeps playing.
   - **Compare ↗** in a node dialog opens Compare. The dialog waits with its unsaved changes until you return to the graph. An import, Reset Defaults, a profile or another application preset replaces the values of all nodes, so it closes the dialog without saving. A new detail level or microphone saved in Settings is taken into the dialog.
   - In a small window or below 790 px of height the right side has the tabs **Sound** and **Details**. Only the list of takes scrolls.
@@ -72,10 +73,11 @@ A filled monitor button means the node is heard in the monitor. `LOCKED` or a fa
 
 | Right click on | Actions |
 |---|---|
-| A node | Open settings, Turn off / Turn on, Add to monitor / Remove from monitor, Disconnect, Remove |
+| A node | Open settings, Turn off / Turn on, Add to monitor / Remove from monitor, Connect to…, Disconnect, Remove |
 | Empty canvas | Add node, Auto-Arrange, Reset Wires |
 
 - Mic Input and Virtual Output cannot be removed. Locked nodes have no menu. **Disconnect** is missing when a node has no wires.
+- **Connect to…** lists the inputs of the other nodes, so that a wire needs no dragging. The menu key and Shift+F10 open the menu of the card that has the focus.
 - **Turn off** / **Turn on** is saved like the switch in the dialog and sets the application preset to Custom.
 - The menu closes on Escape, Tab, a click elsewhere, scrolling and a change of view. The arrow keys move through it.
 - It replaces the × button on the cards. `constants/contextMenu.ts` decides the entries, `workstation/contextMenu.ts` runs them, `GraphContextMenu.vue` closes the menu when the graph moves or leaves, and `ContextMenu.vue` only draws it, so the final design can replace it alone.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// One of the two recorded tracks: its waveform, levels and WAV file. A click on the waveform moves both tracks.
+// One of the two recorded tracks: its waveform, levels and WAV file. A click on the waveform or an arrow key moves both tracks.
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { clampNumber } from '../../../shared/src/types/common';
 import { LevelMeterUiConstants } from '../constants/levelMeterUiConstants';
@@ -25,6 +25,22 @@ const watcher = new ResizeObserver(() => comparePlayer.drawWaveforms());
 function onSeek(ev: MouseEvent): void {
   const rect = (ev.currentTarget as HTMLCanvasElement).getBoundingClientRect();
   if (rect.width > 0) comparePlayer.seekTo(clampNumber((ev.clientX - rect.left) / rect.width, 0, 1) * comparePlayer.getDurationSec());
+}
+
+/** The place each key moves to; both tracks move together. */
+const SEEK_KEYS: Record<string, () => number> = {
+  ArrowLeft: () => review.positionSec - ReviewConstants.SEEK_STEP_SEC,
+  ArrowRight: () => review.positionSec + ReviewConstants.SEEK_STEP_SEC,
+  Home: () => 0,
+  End: () => comparePlayer.getDurationSec(),
+};
+
+/** Move in the take with the arrow keys, Home and End. */
+function onSeekKey(ev: KeyboardEvent): void {
+  const place = SEEK_KEYS[ev.key];
+  if (!place) return;
+  ev.preventDefault();
+  comparePlayer.seekTo(place());
 }
 
 onMounted(() => {
@@ -56,7 +72,19 @@ onBeforeUnmount(() => {
       >⬇<span class="ra-compact-word"> WAV</span></a>
     </div>
     <div :id="`wrap-${track}`" class="ra-wave-wrap">
-      <canvas :id="`wave-${track}`" ref="canvas" @click="onSeek"></canvas>
+      <canvas
+        :id="`wave-${track}`"
+        ref="canvas"
+        tabindex="0"
+        role="slider"
+        :aria-label="`Position in ${name}`"
+        :aria-valuemin="0"
+        :aria-valuemax="Math.round(review.durationSec)"
+        :aria-valuenow="Math.round(review.positionSec)"
+        :aria-valuetext="`${formatTime(review.positionSec)} of ${formatTime(review.durationSec)}`"
+        @click="onSeek"
+        @keydown="onSeekKey"
+      ></canvas>
       <p v-if="review.soundProblem" class="ra-wave-problem" :role="track === ReviewConstants.TRACK_A ? 'alert' : undefined">{{ review.soundProblem }}</p>
       <span :id="info.timeId" class="ra-wave-time ra-wave-time--now" :style="{ '--ra-wave-at': progress() }">{{ formatTime(review.positionSec) }}</span>
       <span class="ra-wave-time ra-wave-time--total">{{ formatTime(review.durationSec) }}</span>

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { addNodeSections } from '../constants/addNodeMenu';
 import { GRAPH_TOOL_LABELS } from '../constants/contextMenu';
+import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import type { NodeId } from '../types/pipeline';
 import { isNodeLocked } from '../workstation/appFacts';
 import { useListener } from '../workstation/listener';
@@ -13,11 +14,12 @@ const wrapperRef = ref<HTMLElement | null>(null);
 const sections = computed(() => addNodeSections((id) => addBlockedReason(id)?.menu ?? null));
 
 /** What the button of a menu entry shows. */
-function badge(id: NodeId): { cls: string; text: string; disabled: boolean } {
-  if (addBlockedReason(id) !== null) return { cls: 'ra-btn-locked', text: '🔒 Locked', disabled: true };
+function badge(id: NodeId): { cls: string; text: string; spoken: string; disabled: boolean } {
+  const { title } = NODE_CATALOG_META[id];
+  if (addBlockedReason(id) !== null) return { cls: 'ra-btn-locked', text: '🔒 Locked', spoken: `${title}: locked`, disabled: true };
   return isNodeActive(id)
-    ? { cls: 'ra-btn-remove', text: '✓ Active', disabled: false }
-    : { cls: 'ra-btn-add', text: '+ Add', disabled: false };
+    ? { cls: 'ra-btn-remove', text: '✓ Active', spoken: `Remove ${title}`, disabled: false }
+    : { cls: 'ra-btn-add', text: '+ Add', spoken: `Add ${title}`, disabled: false };
 }
 
 /** Open or close the menu from its button. */
@@ -42,7 +44,7 @@ useListener(document, 'keydown', onKey);
 
 <template>
   <div id="add-node-wrapper" ref="wrapperRef" class="ra-add-node-wrapper">
-    <button id="btn-add-node" type="button" class="ra-btn-add-node" :class="{ 'is-open': ui.dropupOpen }" title="Add Audio Filter / Processing Node" @click="toggleDropup">
+    <button id="btn-add-node" type="button" class="ra-btn-add-node" :class="{ 'is-open': ui.dropupOpen }" title="Add Audio Filter / Processing Node" aria-label="Add node" aria-controls="node-dropup-menu" :aria-expanded="ui.dropupOpen" @click="toggleDropup">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
     </button>
     <div id="node-dropup-menu" class="ra-node-dropup-menu" :class="{ 'is-open': ui.dropupOpen }">
@@ -68,7 +70,7 @@ useListener(document, 'keydown', onKey);
               <div v-else class="ra-dropup-item-desc">{{ entry.desc }}</div>
             </div>
           </div>
-          <button type="button" class="ra-dropup-action-btn" :class="badge(entry.id).cls" :disabled="badge(entry.id).disabled">{{ badge(entry.id).text }}</button>
+          <button type="button" class="ra-dropup-action-btn" :class="badge(entry.id).cls" :aria-label="badge(entry.id).spoken" :disabled="badge(entry.id).disabled">{{ badge(entry.id).text }}</button>
         </div>
       </template>
 

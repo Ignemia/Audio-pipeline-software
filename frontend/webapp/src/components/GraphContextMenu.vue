@@ -15,6 +15,6 @@ useListener(document, 'scroll', closeContextMenu, true);
 
 <template>
   <Teleport to="body">
-    <ContextMenu v-if="contextMenu.target" :key="`${contextMenu.x}-${contextMenu.y}`" :items="contextMenu.items" :x="contextMenu.x" :y="contextMenu.y" @choose="runMenuAction" @close="closeContextMenu()" />
+    <ContextMenu v-if="contextMenu.target" :key="`${contextMenu.x}-${contextMenu.y}-${contextMenu.items[0]?.action}`" :items="contextMenu.items" :x="contextMenu.x" :y="contextMenu.y" @choose="runMenuAction" @close="closeContextMenu()" />
   </Teleport>
 </template>

@@ -78,7 +78,8 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
     <template #heading>
       <div class="ra-modal-title-left">
         <span id="popup-node-title" class="ra-modal-title">{{ popupTitle() }}</span>
-        <button id="popup-bypass-btn" class="ra-btn-bypass-badge" :class="{ 'is-bypassed': popup.tempState?.bypassed }" @click="togglePopupBypass()">
+        <button id="popup-bypass-btn" class="ra-btn-bypass-badge" :class="{ 'is-bypassed': popup.tempState?.bypassed }"
+          role="switch" aria-label="Node" :aria-checked="!popup.tempState?.bypassed" @click="togglePopupBypass()">
           {{ popup.tempState?.bypassed ? 'Off' : 'On' }}
         </button>
         <button id="popup-rec-btn" class="ra-live-pill-btn ra-live-rec-btn ra-popup-rec-btn" :class="{ 'is-recording': recording.isRecording }"

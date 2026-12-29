@@ -2,11 +2,11 @@
 // Draws the entries it is given and reports the chosen one. It knows nothing about nodes.
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useListener } from '../workstation/listener';
-import type { MenuAction, MenuItem } from '../constants/contextMenu';
+import type { MenuItem } from '../constants/contextMenu';
 import { placeInside } from '../workstation/placement';
 
 const props = defineProps<{ items: MenuItem[]; x: number; y: number }>();
-const emit = defineEmits<{ (e: 'choose', action: MenuAction): void; (e: 'close'): void }>();
+const emit = defineEmits<{ (e: 'choose', item: MenuItem): void; (e: 'close'): void }>();
 
 const menuRef = ref<HTMLElement | null>(null);
 const opener = document.activeElement as HTMLElement | null;
@@ -34,9 +34,9 @@ function leave(): void {
 }
 
 /** Do what the entry says. */
-function choose(action: MenuAction): void {
+function choose(item: MenuItem): void {
   leave();
-  emit('choose', action);
+  emit('choose', item);
 }
 
 /** Escape and Tab close the menu; the arrow keys, Home and End move in it. */
@@ -71,13 +71,13 @@ onMounted(() => {
   <div id="graph-context-menu" ref="menuRef" class="ra-context-menu" role="menu" :style="style" @keydown="onKeydown" @contextmenu.prevent>
     <button
       v-for="item in items"
-      :key="item.action"
+      :key="item.label"
       type="button"
       role="menuitem"
       class="ra-context-menu__item"
       :class="{ 'is-danger': item.isDanger }"
       :data-action="item.action"
-      @click="choose(item.action)"
+      @click="choose(item)"
     >{{ item.label }}</button>
   </div>
 </template>

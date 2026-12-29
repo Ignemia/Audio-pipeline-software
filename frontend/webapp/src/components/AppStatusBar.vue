@@ -30,7 +30,7 @@ const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'stre
         </template>
       </span>
     </div>
-    <div v-show="health.visible" id="dsp-health-pill" class="ra-app-status__health" :class="health.stateClass" :title="health.title">
+    <div v-show="health.visible" id="dsp-health-pill" class="ra-app-status__health" :class="health.stateClass" tabindex="0" :title="health.title" :aria-description="health.title">
       <span id="dsp-health-label">{{ health.label }}</span>
     </div>
     <button

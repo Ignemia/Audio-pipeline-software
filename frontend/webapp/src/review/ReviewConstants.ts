@@ -19,6 +19,8 @@ export const NOT_DELETED = 'The recording was not deleted.';
 /** Addresses, tracks and timings of the Compare page. */
 export class ReviewConstants {
   static SWITCH_RAMP_SEC = 0.005;
+  /** An arrow key on the waveform moves this far. */
+  static SEEK_STEP_SEC = 1;
   static TRACK_A: ReviewTrack = 'raw';
   static TRACK_B: ReviewTrack = 'proc';
   static TRACKS: Record<ReviewTrack, ReviewTrackInfo> = {

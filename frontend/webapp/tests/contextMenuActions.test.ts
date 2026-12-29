@@ -10,7 +10,7 @@ const { contextMenu, openContextMenu, runMenuAction } = await import('../src/wor
 const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { getAppliedMonitorNodeIds, resetAuditionToMaster } = await import('../src/workstation/wsAudition.ts');
 const { createDefaultGraphEdges, createDefaultNodePositions, DEFAULT_CHAIN } = await import('../src/constants/pipelineDefaults.ts');
-type MenuAction = Parameters<typeof runMenuAction>[0];
+type MenuAction = Parameters<typeof runMenuAction>[0]['action'];
 
 const originalEnvironment = appFacts.environment;
 afterEach(() => {
@@ -23,13 +23,14 @@ beforeEach(async () => {
   connection.online = true;
   activeNodes.add('gate');
   nodeStates.gate.bypassed = false;
-  graphEdges.value = [{ fromNode: 'input', toNode: 'gate' }, { fromNode: 'gate', toNode: 'output' }] as typeof graphEdges.value;
+  graphEdges.value = [{ fromNode: 'input', toNode: 'gate', toPin: 'pin-in' }, { fromNode: 'gate', toNode: 'output', toPin: 'pin-in' }] as typeof graphEdges.value;
 });
 
 async function choose(action: MenuAction, target: Parameters<typeof openContextMenu>[0] = { kind: 'node', id: 'gate' }): Promise<boolean> {
   openContextMenu(target, 0, 0);
-  assert.ok(contextMenu.items.some((item) => item.action === action), `${action} is offered`);
-  runMenuAction(action);
+  const item = contextMenu.items.find((entry) => entry.action === action);
+  assert.ok(item, `${action} is offered`);
+  runMenuAction(item);
   return settle();
 }
 
@@ -45,6 +46,30 @@ test('disconnect takes the wires away and keeps the node', async () => {
   await choose('disconnect');
   assert.equal(wiredToGate(), false);
   assert.equal(activeNodes.has('gate'), true);
+});
+
+test('connect to lists the free inputs, and choosing one leads the wire there', async () => {
+  activeNodes.add('hpf');
+  activeNodes.delete('anc_filter');
+  await choose('connect');
+  const labels = contextMenu.items.map((item) => item.label);
+  assert.ok(labels.includes('High-Pass Filter'));
+  for (const label of ['Mic Input', 'Noise Gate', 'Virtual Output']) assert.ok(!labels.includes(label), `${label} has no free input`);
+  runMenuAction(contextMenu.items.find((item) => item.label === 'High-Pass Filter') as never);
+  await settle();
+  assert.equal(contextMenu.target, null);
+  assert.ok(graphEdges.value.some((edge) => edge.fromNode === 'gate' && edge.toNode === 'hpf'));
+  assert.equal(sentTo('POST /api/graph/edges').length, 1);
+});
+
+test('the two inputs of one node are told apart, and the output leads nowhere', async () => {
+  activeNodes.add('anc_filter');
+  await choose('connect');
+  const labels = contextMenu.items.map((item) => item.label);
+  assert.ok(labels.includes('ANC Filter (voice)') && labels.includes('ANC Filter (room noise)'), labels.join());
+  openContextMenu({ kind: 'node', id: 'output' }, 0, 0);
+  assert.ok(!contextMenu.items.some((item) => item.action === 'connect'));
+  activeNodes.delete('anc_filter');
 });
 
 test('remove takes the node off the graph', async () => {
