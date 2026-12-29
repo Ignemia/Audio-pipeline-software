@@ -3,6 +3,7 @@ export const TOAST_BRIEF_MS = 2800; // a confirmation of what the user just did
 export const TOAST_NORMAL_MS = 4200;
 export const TOAST_LONG_MS = 5200; // errors that need reading
 export const TOAST_NOTICE_MS = 15000; // shown once, must not be missed
+export const TOAST_WARNINGS_MAX = 3; // of several warnings at once a toast shows these and counts the rest
 export const TOAST_DEFAULT_MS = 3600; // a message without a time of its own
 export const TOAST_MIC_LOST_MS = 8000; // the microphone stopped: the user has to see it
 export const TOAST_RECORDING_LINK_MS = 6500; // long enough to press the link to the new recording

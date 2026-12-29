@@ -235,7 +235,7 @@
       "dsp_health": {"degraded": false, "consecutive_errors": 0, "bypassed_nodes": [], "failing_nodes": [], "faulted_nodes": []},
       "dsp_errors": {"count": 0, "last_error": ""},
       "microphone_losses": 0,
-      "settings_status": {"storage_location": "C:/Users/me/settings.json"}
+      "settings_status": {"storage_location": "C:/Users/me/settings.json", "warnings": []}
     }
   },
   "GET /api/devices": {
@@ -294,7 +294,7 @@
   },
   "GET /api/nodes/{gate}": {"data": {"node_id": "gate", "params": {"thresh": -52.0, "closeThresh": -58.0}}},
   "GET /api/recordings": {"data": {"count": 0, "recordings": []}},
-  "GET /api/settings": {"data": {"settings_status": {"notice": ""}}},
+  "GET /api/settings": {"data": {"settings_status": {"notice": "", "warnings": []}}},
   "GET /api/settings/export": {
     "data": {"document": {"document_kind": "simplyvoice-settings"}, "filename": "simplyvoice-settings-v9-20261229.json"}
   },

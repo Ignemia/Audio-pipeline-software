@@ -11,7 +11,7 @@ import { liveValues } from '../workstation/telemetryFeed';
 import { auditionPillText, resetAuditionToMaster } from '../workstation/wsAudition';
 import { outputRouting } from '../workstation/wsOutputRouting';
 
-const health = computed(() => healthPillView(engineHealth.dspHealth));
+const health = computed(() => healthPillView(engineHealth.dspHealth, engineHealth.hasFailed));
 const outputHelp = 'Peak level of the sound you are monitoring';
 const filterHelp = 'How long your PC needs to calculate the filters for one block of audio. This is not the delay of your voice.';
 const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'streaming'));

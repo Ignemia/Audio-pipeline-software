@@ -25,6 +25,8 @@ export interface ServerState {
   micIndex: number | null;
   settings: SettingsDocument | null;
   storagePath: string | null;
+  /** What went wrong with the start or the settings and still holds. */
+  warnings: string[];
   /** What is heard now; null when the app does not say. */
   audition: AuditionState | null;
   environment: EnvironmentState | null;
@@ -46,6 +48,7 @@ export function readServerState(data: Record<string, unknown>): ServerState {
     micIndex: numOrNull(engine.input_device_index),
     settings: readSettingsDocument(data.settings),
     storagePath: readStoragePath(data.settings_status),
+    warnings: readWarnings(data.settings_status),
     audition: readAudition(data.audition),
     environment: recordOrNull(data.environment) as EnvironmentState | null,
     health: summarizeDspHealth(recordOrNull(data[DspHealthUiConstants.HEALTH_KEY]), recordOrNull(data[DspHealthUiConstants.ERRORS_KEY])),
@@ -56,4 +59,10 @@ export function readServerState(data: Record<string, unknown>): ServerState {
 export function readStoragePath(status: unknown): string | null {
   const { storage_location: path } = record(status);
   return typeof path === 'string' ? path : null;
+}
+
+/** The problems the app reports with its settings, in its own words. */
+export function readWarnings(status: unknown): string[] {
+  const { warnings } = record(status);
+  return Array.isArray(warnings) ? warnings.filter((entry) => typeof entry === 'string' && entry !== '') : [];
 }

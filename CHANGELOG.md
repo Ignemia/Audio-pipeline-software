@@ -152,6 +152,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - While the app does not answer, the status bar reads **Offline**, and values that are no longer live show dashes.
 - A page opened before the app is ready connects by itself as soon as it can. Until it has read your settings it saves
   nothing, so its built-in defaults cannot replace them.
+- Problems at the start (no microphone, a saved microphone that is missing, refused saved values) are shown once as a
+  message. While the sound could not start, the status bar says **No Sound** instead of **DSP Healthy**.
 - A page gives a read 15 s and a change 30 s, then says **The app does not answer**.
 - The **Monitor** and **Rec A/B** buttons show what really runs, also after a failed request, a double click or a
   change made in another tab. A choice of what to monitor that the app refuses is taken back.

@@ -116,8 +116,11 @@ export function nodeFaultBadgeText(state: NodeFaultState): string {
   return '';
 }
 
-/** The health mark for this report; hidden without one. */
-export function healthPillView(summary: DspHealthSummary | null): HealthPillView {
+/** The health mark for this report; hidden without one. An engine that failed runs no filter, so that comes first. */
+export function healthPillView(summary: DspHealthSummary | null, hasEngineFailed = false): HealthPillView {
+  if (hasEngineFailed) {
+    return { visible: true, stateClass: 'is-degraded', label: DspHealthUiConstants.LABEL_NO_SOUND, title: DspHealthUiConstants.TOOLTIP_NO_SOUND };
+  }
   if (!summary) {
     return { visible: false, stateClass: '', label: DspHealthUiConstants.LABEL_HEALTHY, title: DspHealthUiConstants.TOOLTIP_UNKNOWN };
   }

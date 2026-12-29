@@ -11,6 +11,7 @@ import { refreshDenoiseStatus } from './denoiseStore';
 import { createPoller } from './polling';
 import { readServerState, type ServerState } from './serverState';
 import { applyEnvironmentState, applyHydratedSettings } from './settingsHydration';
+import { tellNewWarnings } from './settingsNotice';
 import { refillSettings } from './settingsSession';
 import { showToast } from './toast';
 import { syncAuditionStateFromServer } from './wsAudition';
@@ -26,8 +27,10 @@ export const engineHealth = reactive({
   voiceDelayMs: 0, // total delay; 0 while it is not known
   microphoneLosses: null as number | null,
   dspHealth: null as DspHealthSummary | null,
+  hasFailed: false, // the sound could not start: no microphone, or it could not be opened
 });
 
+const ENGINE_FAILED: EngineStatus = 'ERROR';
 const ENGINE_INPUT_LOST: EngineStatus = 'INPUT_LOST';
 const ENGINE_RUNNING: EngineStatus = 'RUNNING';
 let lastEngineStatus: EngineStatus | '' = ''; // KD-017: toast when the mic is lost and when it comes back
@@ -58,6 +61,7 @@ export async function loadInitialState(): Promise<boolean> {
     engineHealth.voiceDelayMs = state.voiceDelayMs;
     engineHealth.microphoneLosses = state.microphoneLosses;
     engineHealth.dspHealth = state.health;
+    engineHealth.hasFailed = state.engineStatus === ENGINE_FAILED;
     return true;
   } catch {
     return false;
@@ -111,8 +115,10 @@ async function applyPolledState(state: ServerState, mark: number): Promise<boole
   globalState.gameWarning = state.settings?.globals.gameWarning ?? globalState.gameWarning;
   engineHealth.voiceDelayMs = state.voiceDelayMs;
   engineHealth.microphoneLosses = state.microphoneLosses;
-  if (noteServerInstance(state.instance)) await reloadAfterRestart();
+  const isRead = !noteServerInstance(state.instance) || (await reloadAfterRestart());
   engineHealth.dspHealth = state.health;
+  engineHealth.hasFailed = state.engineStatus === ENGINE_FAILED;
+  if (isRead) tellNewWarnings(state.warnings); // else they wait: the page said that it could not read the settings
   return true;
 }
 
@@ -125,6 +131,7 @@ export function noteServerGone(): boolean {
   engineHealth.voiceDelayMs = 0; // it is typed into OBS
   engineHealth.microphoneLosses = null;
   engineHealth.dspHealth = null;
+  engineHealth.hasFailed = false;
   return false;
 }
 

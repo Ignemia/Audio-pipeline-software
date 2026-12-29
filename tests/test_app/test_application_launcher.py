@@ -56,6 +56,8 @@ class TestApplicationLauncher:
             assert launcher.m_is_running()
             assert launcher.m_get_audio_engine().m_is_running() is False
             assert LauncherConstants.MSG_ENGINE_START_ERR in self.m_warnings()
+            state = self.m_rig.m_request("GET", "/api/state")
+            assert state["engine_status"] == "ERROR", "the page shows No Sound for it"
         except Exception:
             raise
         finally:
