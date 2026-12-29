@@ -3,24 +3,31 @@
 import numpy as np
 import pytest
 
-from src.dsp_nodes.speech_gate import VadModelRunner
+from src.dsp_nodes.speech_gate import ResonantCnnRunner, VadModelRunner
 from src.dsp_nodes.speech_gate.enums import VadBackendId
+from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from tests.support.blocking_vad_runner import BlockingVadRunner
+from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 from tests.support.vad_runner_fixtures import VadRunnerFixtures as F
 
 SCRIPTED = "scripted"
 BLOCKING = "blocking"
+RESONANT = "resonant_cnn"  # the real runner; its model is scripted
 
 
 class TestVadRunnerContract:
-    """Hop size, [0, 1] output, finiteness, reset determinism, zero steady-state allocation."""
+    """Hop size, [0, 1] output, finiteness with extreme input and reset determinism."""
 
     @staticmethod
-    def c_Make(backend: str) -> VadModelRunner:
+    def c_Make(backend: str, host: FakeOnnxSessionHost | None = None) -> VadModelRunner:
         """Return a real backend or one of the two test doubles."""
         try:
+            if backend == RESONANT:
+                resonant = ResonantCnnRunner(host or FakeOnnxSessionHost())
+                assert resonant.m_load(__file__).m_is_ok()
+                return resonant
             if backend == SCRIPTED:
                 return ScriptedVadRunner(np.array([0.2, 0.9], dtype=np.float32))
             if backend == BLOCKING:
@@ -34,12 +41,13 @@ class TestVadRunnerContract:
             pass
 
     @pytest.mark.parametrize(
-        "backend", [K.BACKEND_HEURISTIC, K.BACKEND_SILERO, SCRIPTED, BLOCKING]
+        "backend", [K.BACKEND_HEURISTIC, K.BACKEND_SILERO, RESONANT, SCRIPTED, BLOCKING]
     )
     def test_contract(self, backend: str) -> None:
         """Every backend and test double honours the VadModelRunner contract."""
         try:
-            runner = self.c_Make(backend)
+            host = FakeOnnxSessionHost()
+            runner = self.c_Make(backend, host)
             assert isinstance(runner.m_get_backend_id(), VadBackendId)
             assert runner.m_is_ready() and runner.m_get_model_sample_rate() == K.MODEL_RATE
             hop = runner.m_get_hop_samples()
@@ -47,11 +55,14 @@ class TestVadRunnerContract:
             assert abs(runner.m_get_hop_ms() - 1000.0 * hop / K.MODEL_RATE) < 1e-6
             out = np.zeros(2, dtype=np.float32)
             rng = np.random.default_rng(3)
+            impulse = np.zeros(hop * 20, np.float32)
+            impulse[hop * 5] = 1.0
             fixtures = (
                 np.zeros(hop * 20, np.float32),
                 np.ones(hop * 20, np.float32),
                 (0.2 * rng.standard_normal(hop * 20)).astype(np.float32),
                 F.s_Speechlike(1.0)[: hop * 20],
+                impulse,
             )
             for sig in fixtures:
                 runner.m_reset()
@@ -62,6 +73,31 @@ class TestVadRunnerContract:
             runner.m_reset()
             np.testing.assert_allclose(F.s_Probabilities(runner, fixtures[3]), first, atol=1e-6)
             assert runner.m_infer_into(np.zeros(hop, np.float32), out) is True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("backend", [K.BACKEND_HEURISTIC, K.BACKEND_SILERO, RESONANT])
+    def test_damaged_samples_do_not_poison_the_detector(self, backend: str) -> None:
+        """NaN and infinity from the microphone leave later probabilities usable.
+
+        Through the worker, which is what feeds a runner: it replaces such samples.
+        """
+        try:
+            host = FakeOnnxSessionHost()
+            worker = VadInferenceWorker()
+            assert worker.m_configure(K.RATE, self.c_Make(backend, host)).m_is_ok()
+            signal = F.s_Speechlike(1.0, K.RATE)
+            signal[: K.BLOCK] = np.nan
+            signal[K.BLOCK * 3] = np.inf
+            probs: list[float] = []
+            for start in range(0, signal.size - K.BLOCK + 1, K.BLOCK):
+                worker.m_step_sync(signal[start : start + K.BLOCK], K.BLOCK)
+                probs.extend(float(value) for value in worker.m_get_sync_results())
+            assert len(probs) > 20
+            assert all(0.0 <= value <= 1.0 for value in probs)
+            assert all(np.isfinite(feeds["features"]).all() for feeds in host.m_feeds_seen)
         except Exception:
             raise
         finally:
