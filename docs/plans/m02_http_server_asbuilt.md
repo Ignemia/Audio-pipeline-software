@@ -125,6 +125,7 @@ Exposes GET /api/state, PUT /api/global, POST /api/monitor, POST /api/audio/loop
 
 - `m_register_routes(router: ApiRouter) -> bool` — Register state, global settings, and monitoring toggle endpoints.
 - `m_get_state(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Return unified engine, graph, audition, monitor stream, recorder, and settings state.
+- `m_apply_global_node_settings(dev_name: str | None, target_mode: NodeConfigMode | None) -> ServiceResult[bool]` — Apply input device name and app mode onto live nodes (runs on the DSP worker).
 - `m_update_global(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Update global settings and reconfigure audio engine if stream settings changed.
 - `m_set_monitor(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Enable or disable live in-browser monitoring; boots audio engine if needed.
 - `m_set_loopback(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Switch or toggle speaker loopback capture target via POST /api/audio/loopback.
