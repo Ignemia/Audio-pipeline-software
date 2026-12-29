@@ -18,6 +18,8 @@ from tests.support.gate_signal_factory import GateSignalFactory
 class TestNoiseGateCoreBehavior:
     """Verify attenuation floor, speech opening, hysteresis, hold, and mid-release recovery."""
 
+    GLIDE_BLOCKS: int = 400  # about 2 s: ten release times
+
     def test_silence_attenuation_floor_and_mute_snap(self) -> None:
         """Closed gate attenuates by -40 dB, the default (+-0.1 dB); -96 dB gives bit-exact 0.0."""
         try:
@@ -35,6 +37,9 @@ class TestNoiseGateCoreBehavior:
 
             res = node.m_set_parameter(GateParamKeys.FLOOR, GateConstants.MUTE_SNAP_DB)
             assert res.m_is_ok()
+            for _ in range(self.GLIDE_BLOCKS):  # the gain glides to a floor moved under sound
+                node.m_process(sig)
+            assert node.m_get_gate_state() == GateState.CLOSED
             out_mute = node.m_process(sig)
             assert np.all(out_mute == 0.0)
         except Exception:

@@ -28,6 +28,7 @@ class NoiseGateStateMachine:
             self.__m_state: GateState = GateState.CLOSED
             self.__m_gain: float = DspConstants.ZERO
             self.__m_hold_remaining: int = 0
+            self.__m_has_run: bool = False
             if not self.m_configure_ballistics(
                 sample_rate=sample_rate,
                 attack_ms=attack_ms,
@@ -50,7 +51,10 @@ class NoiseGateStateMachine:
         release_ms: float,
         floor_db: float,
     ) -> bool:
-        """Update attack/release coefficients, hold sample count, and attenuation floor."""
+        """Update attack/release coefficients, hold sample count, and attenuation floor.
+
+        Once sound has run, the gain of a shut gate glides to a new floor with the release time.
+        """
         try:
             rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             self.__m_alpha_atk = DspUnitConverter.s_TimeMsToCoeff(float(attack_ms), rate_hz)
@@ -60,7 +64,7 @@ class NoiseGateStateMachine:
                 self.__m_floor_linear = DspConstants.ZERO
             else:
                 self.__m_floor_linear = DspUnitConverter.s_DbToLinear(float(floor_db))
-            if self.__m_state == GateState.CLOSED:
+            if not self.__m_has_run:
                 self.__m_gain = self.__m_floor_linear
             return True
         except Exception:
@@ -84,10 +88,13 @@ class NoiseGateStateMachine:
             close_eff = open_db if open_db < close_db else close_db
             env_view = env_db[:count]
             out_view = out_gain[:count]
+            floor_lin = self.__m_floor_linear
+            self.__m_has_run = True
+            if self.__m_state == GateState.CLOSED and self.__m_gain != floor_lin:
+                self.__m_state = GateState.RELEASE  # the floor was moved: glide to it
 
             if self.__m_state == GateState.CLOSED and float(np.max(env_view)) < open_db:
-                self.__m_gain = self.__m_floor_linear
-                out_view.fill(np.float32(self.__m_floor_linear))
+                out_view.fill(np.float32(floor_lin))
                 return GateState.CLOSED
 
             if self.__m_state == GateState.OPEN and float(np.min(env_view)) >= close_eff:
@@ -103,7 +110,6 @@ class NoiseGateStateMachine:
             alpha_rel = self.__m_alpha_rel
             one_minus_rel = DspConstants.UNITY - alpha_rel
             hold_total = self.__m_hold_samples
-            floor_lin = self.__m_floor_linear
             open_snap = GateConstants.OPEN_SNAP_GAIN
             close_eps = GateConstants.CLOSE_SNAP_EPSILON
             unity = DspConstants.UNITY
@@ -201,6 +207,7 @@ class NoiseGateStateMachine:
             self.__m_state = GateState.CLOSED
             self.__m_gain = self.__m_floor_linear
             self.__m_hold_remaining = 0
+            self.__m_has_run = False
             return True
         except Exception:
             return False

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from src.dsp_core import NodeConfigMode
-from src.dsp_nodes.gate import GateParamKeys, GateState, NoiseGateNode
+from src.dsp_nodes.gate import GateConstants, GateParamKeys, GateState, NoiseGateNode
 from tests.support.bypass_test_constants import BypassTestConstants
 from tests.support.hpf_click_meter import HpfClickMeter
 
@@ -100,6 +100,56 @@ class TestGateSettingChanges:
                 np.testing.assert_allclose(out[end], wanted, atol=1e-6)
             else:
                 assert float(np.max(np.abs(out[end]))) <= 2e-4
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("block", BypassTestConstants.BLOCKS)
+    @pytest.mark.parametrize(("floor", "moved"), [(-80.0, -12.0), (-12.0, -80.0), (-20.0, -96.0)])
+    def test_moving_the_floor_of_a_shut_gate_is_click_free(
+        self, floor: float, moved: float, block: int
+    ) -> None:
+        """The level glides to the new floor and arrives there exactly; the gate stays shut."""
+        try:
+            node = self.c_Node({**SHUT, GateParamKeys.FLOOR: floor})
+            change_block = BypassTestConstants.FS // 2 // block
+            total = 3 * change_block * block
+            sound = HpfClickMeter.s_LowBandSignal(
+                BypassTestConstants.FS, total, 1, BypassTestConstants.PHASES
+            )
+
+            def move_floor(index: int) -> bool:
+                """Move the slider in the middle of the sound."""
+                if index == change_block:
+                    assert node.m_set_parameter(GateParamKeys.FLOOR, moved).m_is_ok()
+                return True
+
+            out = HpfClickMeter.s_RunBlocks(node.m_process, sound, block, move_floor)
+            click = HpfClickMeter.s_HfClickDbfs(
+                out, BypassTestConstants.FS, BypassTestConstants.CLICK_HF_HZ, change_block * block
+            )
+            assert click <= BypassTestConstants.MAX_CLICK_DBFS, click
+            assert node.m_get_gate_state() == GateState.CLOSED
+            gain = 0.0 if moved <= GateConstants.MUTE_SNAP_DB else 10.0 ** (moved / 20.0)
+            np.testing.assert_allclose(out[-4800:], sound[-4800:] * gain, atol=1e-6)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("floor", [-12.0, -80.0])
+    def test_a_floor_set_before_the_first_block_applies_at_once(self, floor: float) -> None:
+        """Saved settings do not fade in at the start, nor after a reset."""
+        try:
+            node = self.c_Node(SHUT)
+            sound = np.full(BypassTestConstants.BLOCK, 0.25, np.float32)
+            node.m_process(sound)
+            assert node.m_reset()
+            for fresh in (node, self.c_Node(SHUT)):
+                assert fresh.m_set_parameter(GateParamKeys.FLOOR, floor).m_is_ok()
+                wanted = sound * 10.0 ** (floor / 20.0)
+                np.testing.assert_allclose(fresh.m_process(sound), wanted, rtol=1e-5)
         except Exception:
             raise
         finally:

@@ -90,6 +90,7 @@ The noise gate silences background ambient sound (keyboard clicks, computer fans
 3. **Gain Smoothing**:
    - Attack smoothing: $g[n] = \alpha_{\text{att}} g[n-1] + (1 - \alpha_{\text{att}}) \cdot 1.0$ where $\alpha_{\text{att}} = \exp\left(-\frac{1}{f_s \cdot \tau_{\text{attack}}}\right)$
    - Release smoothing: $g[n] = \alpha_{\text{rel}} g[n-1] + (1 - \alpha_{\text{rel}}) \cdot g_{\text{floor}}$ where $\alpha_{\text{rel}} = \exp\left(-\frac{1}{f_s \cdot \tau_{\text{release}}}\right)$
+   - Moving the floor of a shut gate while sound runs: `CLOSED` $\rightarrow$ `RELEASE`, so the gain glides to the new floor with the release time. Before the first block it applies at once.
 
 ### As-Built Implementation Notes (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py` — Milestone 11 + M11.1 Hardening)
 Grounded in [`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.md):
