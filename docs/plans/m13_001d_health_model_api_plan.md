@@ -18,12 +18,12 @@
 | `ApiRouteConstants` | class | **edit** | api | `src/api/api_route_constants/api_route_constants.py` |
 | `HttpStatusMapper` | class | **edit** | api | `src/api/http_status_mapper/http_status_mapper.py` |
 | `ModelDownloadService` | class | **new** | api | `src/api/model_download_service/model_download_service.py` |
-| `ModelDownloadState` | enum | **new** | api | `src/api/model_download_service/enums.py` |
+| `ModelDownloadState` | enum | **new** | api | `src/api/model_download_record/enums.py` |
 | `ModelController` | class | **new** | api | `src/api/model_controller/model_controller.py` |
 | `VadHealthReporter` | class | **new** | api | `src/api/vad_health_reporter/vad_health_reporter.py` |
 | `HealthController` | class | **edit** | api | `src/api/health_controller/health_controller.py` |
 | `SileroModelFetcher` | class | **edit** | model_fetcher | `tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py` |
-| `ModelAssetLocator` | class | **existing** | dsp_nodes | `src/dsp_nodes/speech_gate/model_asset_locator/model_asset_locator.py` |
+| `ModelAssetLocator` | class | **existing** | dsp_inference | `src/dsp_inference/model_asset_locator/model_asset_locator.py` |
 | `SpeechGateNode` | class | **edit** | dsp_nodes | `src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py` |
 | `SpeechDecisionEngine` | class | **edit** | dsp_nodes | `src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py` |
 | `AudioPipelineService` | class | **edit** | dsp_graph | `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py` |
@@ -77,23 +77,23 @@ Maps domain ServiceResult status codes & messages into HTTP status integers.
 - `s_MapStatus(result: ServiceResult[dict[str, object]]) -> int`: Translate a ServiceResult into 200, 400, 404, 409, or 500.
 
 ### `ModelDownloadService` (new, api)
-Never starts implicitly (user decision 20261206-015); the HTTP thread only reads state.
+Never starts implicitly (user decision 20261206-015); the HTTP thread only reads state. It handles every model of `ModelAssetCatalog`, not only Silero.
 
-- `m_start() -> ServiceResult[bool]`: Start the download thread; ERROR ('already running', HTTP 409) while one is active.
+- `m_start(model_id: str = ModelAssetId.SILERO.value) -> ServiceResult[bool]`: Start the download thread for one model; CONFLICT ('already running', HTTP 409) while any download is active.
 - `m_is_running() -> bool`: Return True while the worker thread is alive.
 - `m_join(timeout_s: float) -> bool`: Wait for the worker to finish (tests and shutdown); True when it has ended.
-- `m_get_status_dict() -> dict[str, object]`: Return state, present, sha256_ok, size_bytes, error, loaded and path.
+- `m_get_status_dict(model_id: str = ModelAssetId.SILERO.value) -> dict[str, object]`: Return state, present, sha256_ok, size_bytes, error, loaded and path of one model.
 
 ### `ModelDownloadState` (new, api)
 IDLE, RUNNING, DONE, FAILED.
 
 
 ### `ModelController` (new, api)
-Exposes GET /api/models/silero and POST /api/models/silero/download.
+Exposes GET /api/models, GET /api/models/<id> and POST /api/models/<id>/download.
 
 - `m_register_routes(router: ApiRouter) -> bool`: Register the status and download routes.
-- `m_get_status(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: Return state, present, sha256_ok, size_bytes, error and path.
-- `m_post_download(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: Start the explicit background download (HTTP 409 while one is running).
+- `m_get_status(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: Return state, present, sha256_ok, size_bytes, error and path.
+- `m_post_download(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: Start the explicit background download (HTTP 409 while one is running).
 
 ### `VadHealthReporter` (new, api)
 Aggregates backend, model_loaded and vad_fault of every primary speech gate node.
@@ -111,23 +111,23 @@ Downloads one pinned file, verifies SHA-256 and writes it atomically into dest_d
 - `m_fetch(dest_dir: str | Path) -> ServiceResult[str]`: Download, verify and atomically write; nothing is written on any error.
 - `s_FetchModelAndLicense(dest_dir: str | Path, opener: Callable[[str], bytes] | None = None) -> ServiceResult[str]`: Fetch the MIT LICENSE first, then the pinned model; returns the model path.
 
-### `ModelAssetLocator` (existing, dsp_nodes)
+### `ModelAssetLocator` (existing, dsp_inference)
 Path override or the git-ignored assets/models default, checked against the pin.
 
-- `m_resolve(model_path: str) -> ServiceResult[str]`: Return the verified absolute model path, or an error (missing / hash mismatch).
+- `m_resolve(spec: ModelAssetSpec, override: str = '') -> ServiceResult[str]`: Return the verified absolute model path, or an error (missing / hash mismatch).
 
 ### `SpeechGateNode` (edit, dsp_nodes)
 Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes.
 
-- `m_get_vad_status() -> dict[str, object]`: Return the hook state merged with model_loaded / vad_fault telemetry.
+- `m_get_vad_status() -> VadStatus`: Return the hook state merged with model_loaded / vad_fault telemetry.
 - `m_prepare_vad_model(backend: str) -> Any`: Off the DSP thread: load the detector when this node is configured for backend.
 - `m_reload_vad_model(prepared: Any) -> bool`: DSP thread: install the prepared detector (no restart); True when it runs.
 
 ### `SpeechDecisionEngine` (edit, dsp_nodes)
 Owns the VAD runner and turns hop probabilities into a gate decision.
 
-- `m_prepare_runner(cfg: SpeechGateParameterConfig, backend: str) -> tuple[VadBackendId, str, Any] | None`: Off the DSP thread: build the runner for backend (runner None = already running).
-- `m_reload_runner(cfg: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None) -> bool`: DSP thread: install a prepared runner, never build one; True when the backend runs.
+- `m_prepare_runner(config: SpeechGateParameterConfig, backend: str) -> tuple[VadBackendId, str, Any] | None`: Off the DSP thread: build the runner for backend (runner None = already running).
+- `m_reload_runner(config: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None) -> bool`: DSP thread: install a prepared runner, never build one; True when the backend runs.
 
 ### `AudioPipelineService` (edit, dsp_graph)
 Evaluates Master DAG chain and dynamic 4-mode Audition monitor output.
