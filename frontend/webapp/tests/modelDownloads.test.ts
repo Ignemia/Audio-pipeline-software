@@ -31,7 +31,7 @@ test('a refused or unanswered request gives no state and says why a download did
   serverIsGone();
   assert.equal(await fetchModelFile('silero'), null);
   assert.equal((await fetchModelFiles()).size, 0);
-  const unreachable = 'The download could not start (server unreachable)';
+  const unreachable = 'The download could not start. The app does not answer.';
   assert.deepEqual(await requestModelDownload('silero'), { ok: false, error: unreachable });
 });
 

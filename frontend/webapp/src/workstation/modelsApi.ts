@@ -62,6 +62,6 @@ export async function requestModelDownload(modelId: string): Promise<DownloadRep
     if (isSuccess(res)) return { ok: true };
     return { ok: false, error: messageOf(res, 'The download could not start') };
   } catch {
-    return { ok: false, error: 'The download could not start (server unreachable)' };
+    return { ok: false, error: 'The download could not start. The app does not answer.' };
   }
 }

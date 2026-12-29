@@ -4,6 +4,7 @@ import { TEST_ENVIRONMENT_TAG } from '../constants/testEnvironment';
 import { deleteTake, refreshTakes, review, selectTake } from '../review/reviewController';
 import { formatCreated, formatTime, isTestTake, micNameOf } from '../review/reviewFormat';
 import { formatSampleRate } from '../workstation/deviceText';
+import { NO_RECORDINGS_TEXT } from '../constants/toastConstants';
 </script>
 
 <template>
@@ -13,7 +14,7 @@ import { formatSampleRate } from '../workstation/deviceText';
       <button id="btn-refresh-takes" type="button" class="ra-nav-btn" title="Refresh" aria-label="Refresh" @click="refreshTakes()">↻<span class="ra-compact-word"> Refresh</span></button>
     </div>
     <div id="takes-list" class="ra-takes-list">
-      <div v-if="review.loadError" class="ra-takes-error">Unable to contact Python backend at /api/recordings.</div>
+      <div v-if="review.loadError" class="ra-takes-error">{{ NO_RECORDINGS_TEXT }}</div>
       <template v-else>
         <div
           v-for="t in review.takes"

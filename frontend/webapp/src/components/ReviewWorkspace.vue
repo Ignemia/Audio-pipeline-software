@@ -3,7 +3,7 @@
 // In a small window the sound and the details are two tabs, so nothing has to scroll.
 import { computed, ref } from 'vue';
 import { TEST_ENVIRONMENT_TAG } from '../constants/testEnvironment';
-import { APP_NOT_RUNNING_TOAST } from '../constants/toastConstants';
+import { NO_RECORDINGS_TEXT } from '../constants/toastConstants';
 import { ReviewConstants } from '../review/ReviewConstants';
 import { missingTakeReason, review, setActiveTrack, setVolume, stopPlayback, toggleLoop, togglePlay } from '../review/reviewController';
 import { isTestTake } from '../review/reviewFormat';
@@ -22,7 +22,6 @@ const PARTS: readonly TabItem<ReviewPart>[] = [
 const part = ref<ReviewPart>('sound');
 const take = computed(() => review.selectedTake);
 const missing = computed(() => missingTakeReason());
-const UNREACHABLE_TEXT = APP_NOT_RUNNING_TOAST.replace('{action}', 'see your recordings');
 const isA = computed(() => review.activeTrack === ReviewConstants.TRACK_A);
 const target = computed(() => take.value?.audition_label || 'Selected Filter');
 const trackBName = computed(() => `${take.value?.audition_label || 'Selected Monitor Output'}${take.value && isTestTake(take.value) ? ` · [${TEST_ENVIRONMENT_TAG}]` : ''}`);
@@ -38,7 +37,7 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
       <h2 v-if="missing === 'loading'">Loading Recordings…</h2>
       <template v-else-if="missing === 'unreachable'">
         <h2>Recordings Not Available</h2>
-        <p>{{ UNREACHABLE_TEXT }}</p>
+        <p>{{ NO_RECORDINGS_TEXT }}</p>
       </template>
       <template v-else>
         <h2>No Dual-Track Recordings Yet</h2>

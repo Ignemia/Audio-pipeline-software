@@ -141,7 +141,7 @@ export function isServerMonitor(): boolean {
 
 /** The name of the device the app monitors on. */
 export function monitorTargetLabel(): string {
-  return outputRouting.monitor?.device || outputRouting.monitorDevice || 'server default output';
+  return outputRouting.monitor?.device || outputRouting.monitorDevice || 'the default output';
 }
 
 /** Read the routing and the devices. */

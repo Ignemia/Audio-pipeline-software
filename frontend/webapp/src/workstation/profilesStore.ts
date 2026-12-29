@@ -73,7 +73,7 @@ export async function applyProfile(id: string, earbuds: boolean): Promise<boolea
     showToast('Your microphone is set up. You can change everything later.', 'success', TOAST_NORMAL_MS);
     return true;
   } catch {
-    showToast('The profile could not be applied (server unreachable)', 'error', TOAST_LONG_MS);
+    showToast('The profile could not be applied. The app does not answer.', 'error', TOAST_LONG_MS);
     return false;
   } finally {
     profileStore.busy = false;

@@ -19,7 +19,7 @@ export async function exportSettings(): Promise<boolean> {
     const res = await apiCall('GET', API_PATHS.settingsExport);
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data || !data.document) {
-      showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', messageOf(res, 'server refused the export')), 'error', TOAST_NORMAL_MS);
+      showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', messageOf(res, 'the app refused the export')), 'error', TOAST_NORMAL_MS);
       return false;
     }
     const filename = text(data.filename) || SettingsTransferConstants.FALLBACK_FILENAME;

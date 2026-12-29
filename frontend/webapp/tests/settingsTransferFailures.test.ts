@@ -96,7 +96,7 @@ test('a refused or unanswered export names the reason', async () => {
   assert.deepEqual(toast(), ['Export failed: Disk is read-only', 'error']);
   serverAnswers({ success: true, data: {} });
   assert.equal(await exportSettings(), false);
-  assert.deepEqual(toast(), ['Export failed: server refused the export', 'error']);
+  assert.deepEqual(toast(), ['Export failed: the app refused the export', 'error']);
   serverIsGone();
   assert.equal(await exportSettings(), false);
   assert.deepEqual(toast(), ['Export failed: Failed to fetch', 'error']);

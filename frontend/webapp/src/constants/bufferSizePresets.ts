@@ -19,7 +19,7 @@ const BUFFER_SIZES: readonly Omit<BufferSizeOption, 'latencyMs'>[] = [
     chooseWhen:
       'You have a very fast CPU, a minimal filter chain, and need the absolute tightest live monitoring latency.',
     avoidWhen:
-      'Running full Python DSP chains (AEC, True-Peak limiter, compressor) — the 1.33 ms deadline easily overruns and causes static/crackles.',
+      'Running all filters at once (AEC, True-Peak limiter, compressor) — the 1.33 ms deadline easily overruns and causes static/crackles.',
   },
   {
     samples: 128,
@@ -41,7 +41,7 @@ const BUFFER_SIZES: readonly Omit<BufferSizeOption, 'latencyMs'>[] = [
     samples: 512,
     tier: 'Stable',
     chooseWhen:
-      'Running the full Python DSP chain on typical desktops or laptops — aligns closely with Windows WASAPI 10 ms periods for clean, dropout-free audio.',
+      'Running all filters on typical desktops or laptops — aligns closely with Windows WASAPI 10 ms periods for clean, dropout-free audio.',
     avoidWhen:
       'You monitor your own voice live in closed-back headphones and are sensitive to ~11 ms of extra block delay.',
   },

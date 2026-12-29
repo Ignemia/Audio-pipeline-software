@@ -102,7 +102,7 @@ export async function toggleMonitor(): Promise<boolean> {
     }
     bridge.monitorEnabled = nextEnabled;
     if (server) {
-      showToast(nextEnabled ? `🎧 Server monitoring active → ${monitorTargetLabel()}` : 'Monitoring paused', nextEnabled ? 'success' : 'plain');
+      showToast(nextEnabled ? `🎧 Monitoring active → ${monitorTargetLabel()}` : 'Monitoring paused', nextEnabled ? 'success' : 'plain');
     } else if (nextEnabled) {
       const data = dataOf(res);
       const streamUrl = (data && typeof data.stream_url === 'string' && data.stream_url) || API_PATHS.monitorStream;

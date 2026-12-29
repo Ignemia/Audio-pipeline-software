@@ -455,5 +455,5 @@ export class DspHealthUiConstants {
   static BADGE_FAULT = 'FAULT';
   static BADGE_RECOVERED = 'RECOVERED';
   static TOOLTIP_HEALTHY = 'All DSP nodes processed the last block without a contained failure.';
-  static TOOLTIP_UNKNOWN = 'DSP health unavailable (backend did not report dsp_health).';
+  static TOOLTIP_UNKNOWN = 'DSP health unavailable: the app did not report it.';
 }

@@ -20,7 +20,7 @@ const browserMonitorOptions = computed(() => {
   return withSavedDevice(opts, saved, monitorOutput.labelsHidden ? 'names hidden' : 'not connected');
 });
 const serverMonitorOptions = computed(() => {
-  const opts = [{ value: monitorChoiceOf(true, ''), label: 'Server default output device' }];
+  const opts = [{ value: monitorChoiceOf(true, ''), label: 'Default output device' }];
   for (const d of outputRouting.serverOutputs) if (!d.is_virtual) opts.push({ value: monitorChoiceOf(true, d.name), label: d.name });
   const saved = settingsDraft.monitorChoice;
   return saved.target === 'hardware' ? withSavedDevice(opts, saved) : opts;
@@ -46,19 +46,19 @@ function onMicChange(ev: Event): void {
       <optgroup label="Through this browser page">
         <option v-for="o in browserMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
       </optgroup>
-      <optgroup v-if="bridge.online" label="Directly from the server (no browser needed)">
+      <optgroup v-if="bridge.online" label="Directly from the app (no browser needed)">
         <option v-for="o in serverMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
       </optgroup>
     </select>
     <div v-if="isServerChoice" class="ra-form-hint">
-      The server plays the monitor straight into this device, with lower latency and no browser tab needed.
+      The app plays the monitor straight into this device, with lower latency and no browser tab needed.
       The headphones button in the graph view still switches it on and off.
     </div>
     <div v-else-if="!monitorOutput.routingSupported" class="ra-form-hint">
       Choosing a monitor device needs Chrome or Edge. This browser plays the monitor on the OS default output.
     </div>
     <div v-else-if="monitorOutput.labelsHidden" class="ra-form-hint">
-      The browser hides device names until this page has microphone permission. The server still captures your mic;
+      The browser hides device names until this page has microphone permission. The app still captures your mic;
       the page only asks so it can list outputs.
       <button type="button" class="ra-btn-secondary" @click="grantMonitorOutputLabels()">Show device names</button>
     </div>
