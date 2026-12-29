@@ -114,6 +114,20 @@ class TestEqPresetTransfer:
         finally:
             pass
 
+    def test_a_missing_own_preset_leaves_the_equalizer_on_custom(self) -> None:
+        """The graph card would name an own preset that the dialog does not have."""
+        try:
+            current = DefaultSettingsFactory.s_CreateDefaultDocument()
+            entry = {"active_preset": "own:p-gone", "params": Rig.s_Curve()}
+            probe = LoaderProbe(current, {"nodes": {"eq": entry}})
+            merged = probe.m_get_document()
+            assert merged is not None
+            assert merged.m_get_nodes()["eq"].m_get_active_preset() != "own:p-gone"
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_import_stops_at_fifty(self) -> None:
         """A file cannot push the list past the limit."""
         try:

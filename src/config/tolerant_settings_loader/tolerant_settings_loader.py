@@ -13,6 +13,7 @@ from src.config.settings_node_merger import SettingsNodeMerger
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.config.tolerant_settings_loader.utils import (
+    Config_Drop_Missing_Own_Preset,
     Config_Merge_Eq_Presets,
     Config_Record_Skipped_Content,
     Config_Resolve_Version,
@@ -92,6 +93,7 @@ class TolerantSettingsLoader:
             eq_presets = Config_Merge_Eq_Presets(
                 work.get(SettingsJsonKeys.EQ_PRESETS), current.m_get_eq_presets(), report
             )
+            merged_nodes = Config_Drop_Missing_Own_Preset(merged_nodes, eq_presets, report)
             Config_Record_Skipped_Content(work, report)
 
             merged = current.m_with_updates(

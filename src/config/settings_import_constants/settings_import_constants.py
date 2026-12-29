@@ -109,6 +109,10 @@ class SettingsImportConstants:
         "Without the refused connections no sound would reach the output; "
         "kept the current nodes and wiring"
     )
+    MSG_EQ_OWN_PRESET_MISSING: str = (
+        "The equalizer names a preset of your own that is not in the list; "
+        "its curve stays as Custom"
+    )
     MSG_SKIPPED_UI_SECTION: str = "Exports are audio-only; window state is never imported"
     MSG_SKIPPED_AUDITION: str = "Monitor routing is transient session state and is never imported"
     MSG_SKIPPED_REMOVED_PARAM: str = "This setting no longer exists; it is not needed"

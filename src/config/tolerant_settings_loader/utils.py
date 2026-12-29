@@ -1,10 +1,12 @@
 """Stateless helpers for TolerantSettingsLoader version and skipped content handling."""
 
 from src.common import NodeIdNormalizer
+from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.eq_preset_library_model import EqPresetLibraryModel
 from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
+from src.config.node_settings_model import NodeSettingsModel
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_constants import SettingsImportConstants
@@ -12,7 +14,7 @@ from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import NodeIds, ServiceResult, StatusCode
 
 
 def Config_Resolve_Version(
@@ -182,6 +184,31 @@ def Config_Record_Skipped_Content(
         return True
     except Exception:
         return False
+    finally:
+        pass
+
+
+def Config_Drop_Missing_Own_Preset(
+    nodes: dict[str, NodeSettingsModel],
+    presets: EqPresetLibraryModel,
+    report: SettingsImportReport,
+) -> dict[str, NodeSettingsModel]:
+    """Return nodes with the equalizer on Custom when the own preset it names is not there.
+
+    A preset of the file can be refused or missing; the curve stays, as after deleting one.
+    """
+    try:
+        equalizer = nodes.get(NodeIds.EQ)
+        prefix = EqPresetLibraryConstants.ACTIVE_OWN_PREFIX
+        name = "" if equalizer is None else equalizer.m_get_active_preset() or ""
+        if equalizer is None or not name.startswith(prefix):
+            return nodes
+        if presets.m_find_own(name.removeprefix(prefix)) is not None:
+            return nodes
+        report.m_add_note(SettingsImportConstants.MSG_EQ_OWN_PRESET_MISSING)
+        return {**nodes, NodeIds.EQ: equalizer.m_with_updates(active_preset=None)}
+    except Exception as exc:
+        raise ValueError("Failed to check the preset of the equalizer") from exc
     finally:
         pass
 
