@@ -1,6 +1,6 @@
 # Simply Voice — Manual Testing Plan
 
-This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M04)**, **Phase 2 (M05–M08)**, **Phase 3 (M09–M13)** and the later milestones **M14–M16** and **M-GUI** (Test Cases 27–32) (a consolidated pending-items list is in `POC_DEVELOPMENT_PLAN.md`, *Phase 1–3 Hardware Verification Checklist*):
+This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M04)**, **Phase 2 (M05–M08)**, **Phase 3 (M09–M13)** and the later milestones **M14–M16** and **M-GUI** (Test Cases 27–32), setup paths (33) and the review fixes (34) (a consolidated pending-items list is in `POC_DEVELOPMENT_PLAN.md`, *Phase 1–3 Hardware Verification Checklist*):
 1. Virtual environment and the full automated pytest suite (unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
 2. CLI launcher flags (`--http`, `-w`, `-h`, `--http-host`, `-hh`, `--headless`, `--no-gui`, `-hl`).
 3. Embedded HTTP server serving the live Vue workstation GUI (`frontend/webapp/dist/`); the former `/review.html` address forwards to the **Compare** tab.
@@ -828,6 +828,25 @@ Use a computer, or a fresh virtual machine, on which Python 3.12–3.14 and Node
 14. Change a text in `frontend/webapp/src` and run `.\run.ps1 restart` (`./run.sh restart`): the page shows it after a reload. A second restart does not build again.
 15. Break a file there and restart: a warning with the reason, and the app runs with the earlier page. Take the change back.
 16. During the first minute after a start with changed Python code, listen to the monitor: the build of the documentation deck in the background causes no dropouts.
+
+### Observed Verification Notes
+- **Live Result**: pending (deferred to `BACKLOG.md`).
+
+---
+
+## 🧪 Test Case 34 (BACKLOG.md "Hear and see the review fixes in the running app"): After the Review Fixes
+
+Nobody has heard or seen these in the running app yet; the automated tests cover them with stand-ins. Start with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --dev`, use your headset and keep the volume low at first.
+
+1. **Monitor with a chosen device**: on **Settings** pick your headset under **Where You Hear Yourself**, press **OK** and switch **Monitor** on. You hear yourself on that device only, also after a reload of the page.
+2. **A take in Compare**: record about ten seconds, open it on **Compare**, play it, switch A and B. Both sound whole, the play line runs smoothly, and another take can be deleted while it plays.
+3. **Gate with a fan starting**: in the Noise Gate (Advanced) set **Level Detector Mode** to Peak with **Auto Floor Guard** on, stay quiet and switch a fan on. After a few seconds the gate closes again, and your speech still opens it.
+4. **First Solo**: shortly after the start, solo one node at a time, also the Speech Gate and AI Denoise. No click, no hole in the master output (listen in OBS or a recorder on the virtual cable).
+5. **Later Solo**: solo the same nodes again, change between them, leave Solo, change the buffer size while soloed. No click, no old sound from before.
+6. **Headset off and on**: unplug the headset, wait for "Microphone stream stopped", plug it in again. The microphone and the monitor come back.
+7. **Buffer size change**: with the monitor on and a virtual input streaming, save another **Buffer Size (Latency)** and switch back. Sound returns both times and the dropout number stays still afterwards.
+8. **Preset change**: on **Settings** choose an application preset, press **OK**, then another and the first again; do the same with a speech gate preset. The same preset gives the same values and the same sound.
+9. **Damaged settings notice**: stop the app, copy `settings.json` somewhere else, delete a closing brace in the original and start again. A message names the copy of the damaged file and says which settings are used. Put your file back afterwards.
 
 ### Observed Verification Notes
 - **Live Result**: pending (deferred to `BACKLOG.md`).
