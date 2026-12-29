@@ -16,9 +16,11 @@ import pytest
 from src.api import (
     HttpAnswerSender,
     HttpControlServerService,
+    HttpServerConstants,
     HttpServerStatus,
     SimplyVoiceHttpRequestHandler,
 )
+from src.diagnostics import RuntimeLog
 
 
 class TestHttpControlServerLifecycle:
@@ -245,6 +247,24 @@ class TestHttpControlServerLifecycle:
             assert HttpAnswerSender(handler).m_send_json(200, payload)
             sent = handler.wfile.write.call_args.args[0]
             assert json.loads(sent) == {"gain": None, "levels": [None, 1.5]}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_answer_that_is_no_json_becomes_a_logged_500(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without any answer the page waits for its timeout, and nobody learns why."""
+        try:
+            log_error = MagicMock()
+            monkeypatch.setattr(RuntimeLog, "s_Error", log_error)
+            handler = MagicMock()
+            assert HttpAnswerSender(handler).m_send_json(200, {"device": object()})
+            assert handler.send_response.call_args.args == (500,)
+            sent = json.loads(handler.wfile.write.call_args.args[0])
+            assert sent["message"] == HttpServerConstants.MSG_ANSWER_NOT_JSON
+            assert isinstance(log_error.call_args.kwargs["exc"], TypeError)
         except Exception:
             raise
         finally:

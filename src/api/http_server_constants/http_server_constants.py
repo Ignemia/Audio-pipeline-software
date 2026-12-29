@@ -51,6 +51,7 @@ class HttpServerConstants:
     }
     MSG_STOPPING: str = "The app is closing"
     MSG_REQUEST_STILL_RUNS: str = "A request was still in progress when the HTTP server stopped"
+    MSG_ANSWER_NOT_JSON: str = "The app could not put its answer together"
     MSG_FORBIDDEN: str = "Host or Origin not allowed"
     MSG_NO_API_ROUTER: str = "API router not initialized"
     MSG_NO_MONITOR_STREAM: str = "Browser monitor audio stream unavailable"

@@ -5,6 +5,7 @@ import http.server
 from src.api.http_server_constants import HttpServerConstants
 from src.api.mime_type_catalog import MimeTypeCatalog
 from src.api.wire_json_encoder import WireJsonEncoder
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult
 
 
@@ -59,9 +60,20 @@ class HttpAnswerSender:
     def m_send_json(
         self, status_code: int, payload: dict[str, object], closes: bool = False
     ) -> bool:
-        """Send a JSON HTTP response."""
+        """Send a JSON HTTP response; HTTP 500 when the payload cannot be written as JSON."""
         try:
-            json_bytes = WireJsonEncoder.s_Encode(payload, indent=2).encode("utf-8")
+            try:
+                json_bytes = WireJsonEncoder.s_Encode(payload, indent=2).encode("utf-8")
+            except Exception as exc:
+                RuntimeLog.s_Error(
+                    HttpServerConstants.MSG_ANSWER_NOT_JSON,
+                    RuntimeEventCategory.API,
+                    exc=exc,
+                    path=self.__m_request.path,
+                )
+                status_code = HttpServerConstants.HTTP_INTERNAL_ERROR
+                refusal = ServiceResult.s_Err(HttpServerConstants.MSG_ANSWER_NOT_JSON).m_to_dict()
+                json_bytes = WireJsonEncoder.s_Encode(refusal, indent=2).encode("utf-8")
             return self.m_send_bytes(
                 status_code=status_code,
                 content_type=MimeTypeCatalog.MIME_MAP[".json"],
@@ -69,6 +81,7 @@ class HttpAnswerSender:
                 closes=closes,
             )
         except Exception:
+            self.__m_request.close_connection = True
             return False
         finally:
             pass
