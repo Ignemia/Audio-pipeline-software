@@ -1,5 +1,6 @@
 // Filling the page with the settings the app has saved.
 import { isOverarchingPresetId } from '../constants/overarchingPresets';
+import type { MonitorTarget } from '../types/outputRouting';
 import { HARDWARE_TIERS } from '../types/pipeline';
 import type { AudioDeviceItem, EnvironmentState, GraphEdge, HardwareTier, InputPortRole, NodeId } from '../types/pipeline';
 import { list, numOrNull, record, recordOrNull, text } from './apiValues';
@@ -60,7 +61,10 @@ function takeGlobals(saved: Record<string, unknown>): void {
   }
   if (typeof saved.game_warning === 'boolean') globalState.gameWarning = saved.game_warning;
   if (saved.buffer_size) adoptBufferSize(Number(saved.buffer_size));
-  if (typeof saved.monitor_device_name === 'string' && saved.monitor_device_name) globalState.phones = saved.monitor_device_name;
+  // For a monitor of the app an empty name is a choice: its default device.
+  const isServerMonitor = saved.monitor_output_target === ('hardware' satisfies MonitorTarget);
+  const monitorName = saved.monitor_device_name;
+  if (typeof monitorName === 'string' && (monitorName || isServerMonitor)) globalState.phones = monitorName;
 }
 
 /** Take the values, the detail level and the preset name of every node. */

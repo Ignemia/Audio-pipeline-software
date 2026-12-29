@@ -68,10 +68,9 @@ export function refreshSettingsDraft(): void {
   showSettings(keepEdits({ ...settingsDraft }, filledWith, fresh), fresh);
 }
 
-/** The monitor choice for a saved device name; the browser's default output is saved under its label. */
+/** The monitor choice for a saved device name; the browser's default output is saved under its label, which is no device. */
 export function monitorChoiceOf(server: boolean, name: string): MonitorChoice {
-  const isDefault = !server && name === MONITOR_DEFAULT_LABEL;
-  return { target: server ? 'hardware' : 'browser', device: isDefault ? '' : name };
+  return { target: server ? 'hardware' : 'browser', device: name === MONITOR_DEFAULT_LABEL ? '' : name };
 }
 
 /** Send the monitor to the chosen place and device. */

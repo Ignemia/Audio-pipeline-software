@@ -1,14 +1,15 @@
 // What OK and Cancel of the settings page send, also when the values changed while the page was open.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, holdNext, requests, resetPage, settle, writes } from './appHarness.ts';
+import { answers, holdNext, requests, resetPage, samples, sentTo, settle, writes } from './appHarness.ts';
 
 const { bridge, globalState, popup } = await import('../src/workstation/wsState.ts');
 const { loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
 const { askForUsage } = await import('../src/workstation/profilesStore.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { voiceDelayText } = await import('../src/workstation/statusBarTexts.ts');
-const { onSelectGlobalMic, onSelectGlobalOverarching, setGameWarning } = await import('../src/workstation/settingsEdit.ts');
+const { onSelectGlobalMic, onSelectGlobalOverarching, setGameWarning, settingsDraft } = await import('../src/workstation/settingsEdit.ts');
+const { loadOutputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 const { applyProfile } = await import('../src/workstation/profilesStore.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
 
@@ -73,6 +74,29 @@ test('a restart whose settings cannot be read leaves the microphone', async () =
   await polled;
   assert.equal(globalState.mic, 'New mic');
 });
+
+/** The app plays the monitor itself, on the device saved under this name. */
+async function loadServerMonitor(device: string): Promise<void> {
+  const route = { monitor_output_target: 'hardware', monitor_device_name: device };
+  const routing = { ...samples['GET /api/output-routing'].data, ...route };
+  answers['GET /api/output-routing'] = { data: routing };
+  answers['PUT /api/output-routing'] = { data: routing };
+  answers['GET /api/state'] = { data: { settings: { global: route } } };
+  await loadOutputRouting();
+  await loadInitialState();
+}
+
+for (const saved of ['', 'Browser Page Output (OS Default)']) {
+  test(`the default device of the app stays chosen after a reload (saved as "${saved}")`, async () => {
+    globalState.phones = 'Headset';
+    await loadServerMonitor(saved);
+    enterSettings();
+    assert.deepEqual({ ...settingsDraft.monitorChoice }, { target: 'hardware', device: '' });
+    const [sent] = await okBodies();
+    assert.equal(sent.phones, '');
+    assert.deepEqual(sentTo('PUT /api/output-routing'), [{ monitor_output_target: 'hardware', monitor_device_name: '' }]);
+  });
+}
 
 test('OK after an import saves the imported microphone', async () => {
   answers['POST /api/settings/import'] = { data: { report: {}, settings: settingsWith('New mic') } };
