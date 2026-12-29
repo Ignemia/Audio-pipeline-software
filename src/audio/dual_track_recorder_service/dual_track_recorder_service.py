@@ -286,8 +286,9 @@ class DualTrackRecorderService:
                     input_device_index=self.__m_active_input_device_index,
                 )
 
-                Audio_Write_Manifest_Json(self.__m_storage_dir, manifest)
                 self.__m_status = RecorderStatus.IDLE
+                if not Audio_Write_Manifest_Json(self.__m_storage_dir, manifest):
+                    return ServiceResult.s_Err(RecorderConstants.MSG_MANIFEST_NOT_SAVED)
                 return ServiceResult.s_Ok(manifest, RecorderConstants.MSG_STOPPED)
         except Exception as exc:
             self.__m_status = RecorderStatus.ERROR

@@ -15,6 +15,7 @@ from src.audio import (
     TrackKind,
 )
 from src.audio.wav_track_writer import WavTrackWriter
+from src.common import AtomicFileWriter
 from src.dsp_graph import AuditionSelection
 
 
@@ -122,6 +123,27 @@ class TestDualTrackRecorderService:
             assert payload[RecordingManifestKeys.SAMPLE_RATE] == 48000
             assert payload[RecordingManifestKeys.RAW_PEAK_DBFS] == -120.0
             assert payload[RecordingManifestKeys.RAW_RMS_DBFS] == -20.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_interrupted_manifest_leaves_no_half_file_and_is_reported(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A disk that fails while the manifest is written leaves none, and the stop says so."""
+        try:
+
+            def refuse_to_finish(source: Path, target: Path) -> bool:
+                """Fail before the finished file takes its name."""
+                raise OSError(f"disk full: {source} -> {target}")
+
+            monkeypatch.setattr(AtomicFileWriter, "s_Replace", staticmethod(refuse_to_finish))
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
+            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
+            assert recorder.m_stop_recording().m_is_err()
+            assert recorder.m_get_status() == RecorderStatus.IDLE
+            assert sorted(path.suffix for path in tmp_path.iterdir()) == [".wav", ".wav"]
         except Exception:
             raise
         finally:

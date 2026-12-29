@@ -8,6 +8,7 @@ from pathlib import Path
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
 from src.audio.track_levels import TrackLevels
+from src.common import AtomicFileWriter
 from src.dsp_core import DspBaseConstants
 from src.dsp_graph import AuditionSelection
 from src.dsp_math import DspUnitConverter, LevelMeter
@@ -47,8 +48,8 @@ def Audio_Write_Manifest_Json(storage_dir: Path, manifest: RecordingManifest) ->
     """Write RecordingManifest JSON metadata file atomically."""
     try:
         meta_path = storage_dir / f"{manifest.m_get_recording_id()}{RecorderConstants.META_SUFFIX}"
-        meta_path.write_text(json.dumps(manifest.m_to_dict(), indent=2), encoding="utf-8")
-        return True
+        payload = json.dumps(manifest.m_to_dict(), indent=2).encode("utf-8")
+        return AtomicFileWriter.s_Write(meta_path, payload)
     except Exception:
         return False
     finally:

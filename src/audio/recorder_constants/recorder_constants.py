@@ -37,6 +37,9 @@ class RecorderConstants:
     MSG_INVALID_ID: str = "Invalid recording identifier"
     MSG_STARTED: str = "Dual-track A/B recording started"
     MSG_STOPPED: str = "Dual-track A/B recording finalized"
+    MSG_MANIFEST_NOT_SAVED: str = (
+        "The recording is on disk, but its description could not be saved, so it is not listed"
+    )
     MSG_DELETED: str = "Recording deleted"
     MSG_WAV_PAIR_OPENED: str = "WAV pair opened"
     MSG_WAV_OPEN_FAILED: str = "Failed to open WAV files: {error}"
