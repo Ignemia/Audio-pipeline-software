@@ -1,5 +1,6 @@
 """Helper functions for SettingsSchemaMigrator version-by-version upgrades."""
 
+from collections.abc import Iterator, Mapping
 from copy import deepcopy
 from itertools import pairwise
 
@@ -19,6 +20,21 @@ from src.dsp_nodes.denoise import (
     DenoiseParamKeys,
 )
 from src.dsp_nodes.eq import EqConstants, EqParamKeys, EqPresetCatalog
+
+
+def Config_Node_Entries(
+    raw_nodes: dict[str, object],
+    node_id: str,
+) -> Iterator[dict[str, object]]:
+    """Yield the entries of one node, saved under its canonical or its DOM-style id."""
+    try:
+        for raw_id, entry in raw_nodes.items():
+            if NodeIdNormalizer.s_Normalize(raw_id) == node_id and isinstance(entry, dict):
+                yield entry
+    except Exception as exc:
+        raise ValueError(f"Failed to find the entries of node '{node_id}'") from exc
+    finally:
+        pass
 
 
 def Config_Upgrade_V0_Flat_Keys(upgraded: dict[str, object]) -> bool:
@@ -57,9 +73,7 @@ def Config_Upgrade_V7_Eq_Preset(raw_nodes: dict[str, object]) -> bool:
     "flat" keeps its name while the saved curve really is flat.
     """
     try:
-        for raw_id, entry in raw_nodes.items():
-            if NodeIdNormalizer.s_Normalize(raw_id) != NodeIds.EQ or not isinstance(entry, dict):
-                continue
+        for entry in Config_Node_Entries(raw_nodes, NodeIds.EQ):
             params = entry.get(SettingsJsonKeys.PARAMS)
             gains = None
             legacy_name = None
@@ -218,40 +232,6 @@ def Config_Matches_V2_Gate_Aec_Coords(
         pass
 
 
-def Config_Upgrade_V2_Gate_Params(
-    raw_nodes: dict[str, object],
-    legacy_gate_params: dict[str, float],
-) -> bool:
-    """Backfill V3 gate keys and upgrade untouched V2 factory gate defaults."""
-    try:
-        gate_entry = raw_nodes.get(NodeIds.GATE)
-        if not isinstance(gate_entry, dict):
-            return False
-        gate_params = gate_entry.get(SettingsJsonKeys.PARAMS)
-        if not isinstance(gate_params, dict):
-            return False
-        current_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[
-            NodeIds.GATE
-        ]
-        matches_v2_factory = True
-        limit = SettingsSchemaConstants.PARAM_MATCH_TOLERANCE
-        for key, legacy_val in legacy_gate_params.items():
-            cur_val = NumericClampHelper.s_ParseFloat(gate_params.get(key))
-            if cur_val is None or abs(cur_val - legacy_val) > limit:
-                matches_v2_factory = False
-                break
-        if matches_v2_factory:
-            for key in legacy_gate_params:
-                gate_params[key] = current_defaults[key]
-        for key, default_val in current_defaults.items():
-            gate_params.setdefault(key, default_val)
-        return True
-    except Exception:
-        return False
-    finally:
-        pass
-
-
 def Config_Param_Value_Matches(current: object, legacy: object) -> bool:
     """Return True when a stored value equals a legacy factory value (strict on type)."""
     try:
@@ -276,9 +256,7 @@ def Config_Find_Node_Params(
 ) -> dict[str, object] | None:
     """Return the live params dict of a node entry, matching canonical or DOM-style ids."""
     try:
-        for raw_id, entry in raw_nodes.items():
-            if NodeIdNormalizer.s_Normalize(raw_id) != node_id or not isinstance(entry, dict):
-                continue
+        for entry in Config_Node_Entries(raw_nodes, node_id):
             params = entry.get(SettingsJsonKeys.PARAMS)
             if isinstance(params, dict):
                 return params
@@ -292,7 +270,7 @@ def Config_Find_Node_Params(
 def Config_Upgrade_V3_Node_Params(
     raw_nodes: dict[str, object],
     node_id: str,
-    legacy: dict[str, object],
+    legacy: Mapping[str, object],
 ) -> bool:
     """Refresh untouched V3 factory params to V4 defaults and backfill new keys."""
     try:
@@ -320,11 +298,7 @@ def Config_Upgrade_V4_Denoise(raw_nodes: dict[str, object]) -> bool:
     """Old engines become Automatic, "Off" disables the node, the strength is kept and clamped."""
     try:
         config = DenoiseParameterConfig()
-        for raw_id, entry in raw_nodes.items():
-            if NodeIdNormalizer.s_Normalize(raw_id) != NodeIds.DENOISE or not isinstance(
-                entry, dict
-            ):
-                continue
+        for entry in Config_Node_Entries(raw_nodes, NodeIds.DENOISE):
             old = entry.get(SettingsJsonKeys.PARAMS)
             old = old if isinstance(old, dict) else {}
             params = config.m_get_defaults()
@@ -350,11 +324,7 @@ def Config_Upgrade_V5_Denoise(raw_nodes: dict[str, object]) -> bool:
     DPDFNet, which used to run on the card, now runs on the processor.
     """
     try:
-        for raw_id, entry in raw_nodes.items():
-            if NodeIdNormalizer.s_Normalize(raw_id) != NodeIds.DENOISE or not isinstance(
-                entry, dict
-            ):
-                continue
+        for entry in Config_Node_Entries(raw_nodes, NodeIds.DENOISE):
             params = entry.get(SettingsJsonKeys.PARAMS)
             if not isinstance(params, dict):
                 continue

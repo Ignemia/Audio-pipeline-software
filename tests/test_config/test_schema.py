@@ -310,6 +310,36 @@ class TestSettingsSchema:
         finally:
             pass
 
+    def test_v2_gate_under_its_dom_id_gets_the_new_defaults(self) -> None:
+        """Every upgrade step finds a node under both ids, the gate step as well."""
+        try:
+            legacy: dict[str, object] = dict(SettingsSchemaMigrator.V2_LEGACY_GATE_PARAMS)
+            saved: dict[str, object] = {
+                SettingsJsonKeys.SCHEMA_VERSION: 2,
+                SettingsJsonKeys.NODES: {"node-gate": {SettingsJsonKeys.PARAMS: legacy}},
+            }
+            migrated = SettingsSchemaMigrator.s_Migrate(saved).m_get_data()
+            plain = SettingsSchemaMigrator.s_Migrate(
+                {
+                    SettingsJsonKeys.SCHEMA_VERSION: 2,
+                    SettingsJsonKeys.NODES: {
+                        "gate": {
+                            SettingsJsonKeys.PARAMS: dict(
+                                SettingsSchemaMigrator.V2_LEGACY_GATE_PARAMS
+                            )
+                        }
+                    },
+                }
+            ).m_get_data()
+            assert migrated is not None and plain is not None
+            nodes, expected = migrated[SettingsJsonKeys.NODES], plain[SettingsJsonKeys.NODES]
+            assert isinstance(nodes, dict) and isinstance(expected, dict)
+            assert nodes["node-gate"] == expected["gate"]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_v2_to_v3_migration_upgrades_default_and_preserves_custom(self) -> None:
         """V2 untouched defaults reorder gate->aec to aec->gate while custom wiring survives."""
         try:

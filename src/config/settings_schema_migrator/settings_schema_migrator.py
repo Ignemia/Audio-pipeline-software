@@ -18,7 +18,6 @@ from src.config.settings_schema_migrator.utils import (
     Config_Matches_V2_Gate_Aec_Coords,
     Config_Replace_Untouched_Chain,
     Config_Upgrade_V0_Flat_Keys,
-    Config_Upgrade_V2_Gate_Params,
     Config_Upgrade_V3_Node_Params,
     Config_Upgrade_V4_Denoise,
     Config_Upgrade_V5_Denoise,
@@ -239,7 +238,9 @@ class SettingsSchemaMigrator:
 
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
             if isinstance(raw_nodes, dict):
-                Config_Upgrade_V2_Gate_Params(raw_nodes, cls.V2_LEGACY_GATE_PARAMS)
+                Config_Upgrade_V3_Node_Params(
+                    raw_nodes, NodeIds.GATE, cls.V2_LEGACY_GATE_PARAMS
+                )
             return True
         except Exception:
             return False
