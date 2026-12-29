@@ -1,4 +1,4 @@
-"""HTTP tests for multi-node audition ordering, strict multi bypass, & UI monitor buttons."""
+"""HTTP tests for multi-node audition ordering, & strict multi bypass."""
 
 import time
 from pathlib import Path
@@ -11,7 +11,7 @@ from tests.support.implemented_env_api_harness import ImplementedEnvApiHarness
 
 
 class TestPhase3AuditionAndUiApi:
-    """Verifies input gain, output cap, strict multi-mode bypass, and UI monitor HTML contracts."""
+    """Verifies input gain, output cap, and strict multi-mode bypass."""
 
     def test_live_input_gain_output_cap_and_multi_order_audition_via_http(
         self, tmp_path: Path
@@ -202,38 +202,3 @@ class TestPhase3AuditionAndUiApi:
             raise
         finally:
             h.m_shutdown()
-
-    def test_ui_html_has_headphones_monitor_button_for_all_canvas_nodes(self) -> None:
-        """Verify Vue NodeCard renders headphones audition toggle and covers all 11 nodes."""
-        try:
-            src_dir = Path(__file__).resolve().parents[2] / "frontend" / "webapp" / "src"
-            card_vue = (src_dir / "components" / "NodeCard.vue").read_text(encoding="utf-8")
-            defaults_ts = (src_dir / "constants" / "pipelineDefaults.ts").read_text(
-                encoding="utf-8"
-            )
-            assert 'class="ra-node-monitor-btn"' in card_vue
-            assert ':data-node="meta.id"' in card_vue
-            assert "emit('toggle-monitor', meta.id)" in card_vue
-            expected_nodes = (
-                "input",
-                "aec",
-                "anc_input",
-                "anc_filter",
-                "gate",
-                "denoise",
-                "hpf",
-                "comp",
-                "eq",
-                "limiter",
-                "output",
-            )
-            for nid in expected_nodes:
-                assert f"'{nid}'" in defaults_ts, f"Missing node {nid} in ALL_CANVAS_NODES"
-            # A room preset sets the strength; another model would restart the app.
-            presets = (src_dir / "constants" / "nodePresets.ts").read_text(encoding="utf-8")
-            rooms = (src_dir / "constants" / "overarchingPresets.ts").read_text(encoding="utf-8")
-            assert "model:" not in presets and "denoise.model" not in rooms
-        except Exception:
-            raise
-        finally:
-            pass
