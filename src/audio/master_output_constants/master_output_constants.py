@@ -1,46 +1,40 @@
-"""Server-side hardware output stream sizing, state names and status keys (Task 21-002A)."""
+"""Server-side hardware output stream sizing and messages (Task 21-002A)."""
+
+from src.dsp_core import DspBaseConstants
 
 
 class MasterOutputConstants:
-    """Server-side hardware output stream sizing, state names and status keys."""
+    """Server-side hardware output stream sizing and messages."""
 
     OUTPUT_CHANNELS: int = 2
     MONO_CHANNELS: int = 1
-    TARGET_FILL_MS: float = 20.0
+    TARGET_FILL_MS: float = 40.0  # reserve for late blocks; all of it is delay
+    CUT_FADE_MS: float = 5.0  # blend where the played sound breaks off, begins or jumps
     HOST_PERIOD_FRAMES: int = 0
     EMERGENCY_MIN_FRAMES: int = 4096
     EMERGENCY_PUSH_FACTOR: int = 8
     STOPPED_CONFIRM_CHECKS: int = 2
     READ_SEQ_ATTEMPTS: int = 3
     RING_CAPACITY: int = 16384
-    RING_BLOCK_MULTIPLIER: int = 4
-    CALLBACK_SCRATCH_FRAMES: int = 8192
+    CALLBACK_SCRATCH_FRAMES: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     OUT_SCRATCH_MARGIN: int = 64
     PUSH_CHUNK_FRAMES: int = 256
-    WASAPI_HOST_TOKEN: str = "WASAPI"
-    LATENCY_HINT: str = "low"
-    STATE_NONE: str = "none"
-    STATE_STREAMING: str = "streaming"
-    STATE_MISSING: str = "missing"
-    STATE_ERROR: str = "error"
-    KEY_DEVICE: str = "device"
-    KEY_DEVICE_INDEX: str = "device_index"
-    KEY_STATE: str = "state"
-    KEY_MESSAGE: str = "message"
-    KEY_CHANNELS: str = "channels"
-    KEY_DRIFT_PPM: str = "drift_ppm"
-    KEY_FILL_MS: str = "fill_ms"
-    KEY_DEVICE_LATENCY_MS: str = "device_latency_ms"
-    KEY_UNDERRUNS: str = "underruns"
-    KEY_OVERRUNS: str = "overruns"
-    KEY_HARD_SKIPS: str = "hard_skips"
-    KEY_RETRYABLE: str = "retryable"
-    KEY_MASTER: str = "master"
-    KEY_MONITOR: str = "monitor"
-    MSG_OPENED: str = "Hardware output stream opened"
-    MSG_CLOSED: str = "Hardware output stream closed"
-    MSG_NOT_OPEN: str = "Output streams are not supported by this stream factory"
-    MSG_BUSY: str = "Hardware output stream is reconfiguring"
+    WASAPI_LATENCY_S: float = 0.05  # Windows device buffer; "low" gives 20 ms, all of it is delay
+    LATENCY_HINT: str = "low"  # every other sound system
+    MSG_OPENED: str = "The output device is in use"
+    MSG_CLOSED: str = "The output device is closed"
+    MSG_OPEN_FAILED: str = (
+        "The output device could not be opened. Check that it is plugged in and that no other "
+        "app uses it"
+    )
+    MSG_NOT_CLOSED: str = "The output could not be closed cleanly"
+    MSG_NOT_STARTED: str = (
+        "The output device did not start. Unplug it and plug it in again, or choose another one"
+    )
+    MSG_ERROR: str = "The output device could not be used"
+    MSG_PERIOD_TOO_LONG: str = "The device asks for more samples at once than the app can hand over"
+    MSG_DEVICE_NOT_FOUND: str = "The output device '{name}' was not found"
+    MSG_DEVICES_UNREADABLE: str = "{problem}. The app tries again by itself"
     MSG_STREAM_STOPPED: str = (
         "The device stopped the stream (unplugged, disabled or in exclusive use by another app)"
     )

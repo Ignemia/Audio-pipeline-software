@@ -1,9 +1,6 @@
 """Abstract speaker loopback capture handle allowing deterministic mock injection."""
 
-import time
 from abc import ABC, abstractmethod
-
-import numpy as np
 
 from src.audio.loopback_packet import LoopbackPacket
 
@@ -52,27 +49,22 @@ class ILoopbackStream(ABC):
             pass
 
     @abstractmethod
-    def m_read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
-        """Return (mono_float32_frames, is_silent) non-blocking for next available packet."""
+    def m_read_packet(self, max_frames: int) -> LoopbackPacket:
+        """Return the next queued packet as mono float32 without blocking."""
         try:
             _ = max_frames
-            return (np.zeros(0, dtype=np.float32), True)
+            return LoopbackPacket.s_Empty()
         except Exception:
-            return (np.zeros(0, dtype=np.float32), True)
+            return LoopbackPacket.s_Empty(is_error=True)
         finally:
             pass
 
-    def m_read_packet(self, max_frames: int) -> LoopbackPacket:
-        """Return rich LoopbackPacket wrapping m_read_packet_frames."""
+    def m_keep_speakers_awake(self) -> bool:
+        """Write silence to the speakers; False for a stream that needs none."""
         try:
-            samples, is_silent = self.m_read_packet_frames(max_frames)
-            return LoopbackPacket(
-                samples=samples,
-                is_silent=is_silent,
-                arrival_s=time.perf_counter(),
-            )
+            return False
         except Exception:
-            return LoopbackPacket(samples=np.zeros(0, dtype=np.float32), is_silent=True)
+            return False
         finally:
             pass
 
@@ -86,8 +78,9 @@ class ILoopbackStream(ABC):
         finally:
             pass
 
+    @abstractmethod
     def m_get_device_period_frames(self) -> int:
-        """Return native engine period in source frames (>0 for hardware, 0 for mocks)."""
+        """Return how many source frames the speaker delivers at a time."""
         try:
             return 0
         except Exception:

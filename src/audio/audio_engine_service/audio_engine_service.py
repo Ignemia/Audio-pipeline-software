@@ -2,49 +2,43 @@
 
 from __future__ import annotations
 
-import contextlib
 import threading
-import time
-from typing import TYPE_CHECKING
-
-import numpy as np
+from dataclasses import replace
 
 from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
-from src.audio.audio_engine_service.utils import (
-    Audio_Build_Dsp_Health_Dict,
-    Audio_Clean_Endpoint_Id,
-    Audio_Close_Stream_Handles,
-    Audio_Ensure_Input_Ring,
-    Audio_Is_Worker_Alive,
-    Audio_Owes_Audio,
-    Audio_Process_Engine_Block,
-    Audio_Reset_Engine_Buffers,
-    Audio_Retire_Worker,
-    Audio_Stuck_Status,
-)
+from src.audio.audio_engine_service.utils import Audio_Log_Error_Result
+from src.audio.browser_audio_stream_service import BrowserAudioStreamService
+from src.audio.dsp_error_tracker import DspErrorTracker
+from src.audio.dsp_worker_thread import DspWorkerThread
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
+from src.audio.engine_block_processor import EngineBlockProcessor
+from src.audio.engine_config_change import EngineConfigChange
+from src.audio.engine_config_change.enums import ReconfigureOutcome
 from src.audio.enums import AudioEngineStatus
 from src.audio.hardware_output_bus import HardwareOutputBus
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
-from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.i_node_command_executor import INodeCommandExecutor
 from src.audio.loopback_reference_service import LoopbackReferenceService
-from src.audio.ring_buffer_metrics import RingBufferMetrics
+from src.audio.loopback_target import LoopbackTarget
+from src.audio.loopback_target_controller import LoopbackTargetController
+from src.audio.microphone_link import MicrophoneLink
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
-from src.audio.spsc_ring_buffer import SpscRingBuffer
+from src.audio.take_finisher import TakeFinisher
 from src.audio.worker_command_executor import WorkerCommandExecutor
-from src.dsp_core import DspErrorText, DspLog, NodeFaultConstants, ServiceResult
-from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
-from src.dsp_math import AudioFormatAdapter, InputSampleType, StreamingResampler
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_graph import AudioPipelineService
+from src.dsp_math import RingBufferMetrics
 from src.visualizer import TelemetryCollectorService
-
-if TYPE_CHECKING:
-    from src.api import BrowserAudioStreamService
 
 
 class AudioEngineService:
-    """Real-time audio engine orchestrating capture, SPSC transport, DSP worker, and monitoring."""
+    """Lifecycle of the audio engine: opens and closes its parts in order and keeps its status.
+
+    The parts do the work: MicrophoneLink, EngineBlockProcessor, DspWorkerThread,
+    LoopbackTargetController, DspErrorTracker, EngineConfigChange and TakeFinisher.
+    """
 
     def __init__(
         self,
@@ -56,54 +50,53 @@ class AudioEngineService:
         config: AudioEngineConfig | None = None,
         loopback_service: LoopbackReferenceService | None = None,
     ) -> None:
-        """Initialize real-time engine buffers, resampler, worker executor, and loopback."""
+        """Build the parts of the engine; nothing is opened yet."""
         try:
-            self.__m_pipeline: AudioPipelineService = pipeline
-            self.m_telemetry: TelemetryCollectorService = telemetry
-            self.m_browser_stream: BrowserAudioStreamService = browser_stream
-            self.__m_recorder: DualTrackRecorderService | None = recorder
-            self.__m_stream_factory: IAudioStreamFactory = (
-                stream_factory if stream_factory is not None else SoundDeviceStreamFactory()
-            )
-            self.__m_config: AudioEngineConfig = (
-                config if config is not None else AudioEngineConfig()
-            )
-            self.m_output_bus: HardwareOutputBus = HardwareOutputBus(self.__m_stream_factory)
+            factory = stream_factory or SoundDeviceStreamFactory()
+            self.__m_browser_stream: BrowserAudioStreamService = browser_stream
+            self.__m_config: AudioEngineConfig = config or AudioEngineConfig()
+            self.__m_output_bus: HardwareOutputBus = HardwareOutputBus(factory)
+            block_size = self.__m_config.m_get_buffer_size_samples()
             self.__m_loopback: LoopbackReferenceService = (
                 loopback_service
-                if loopback_service is not None
-                else LoopbackReferenceService(
-                    sample_rate=self.__m_config.m_get_sample_rate(),
-                    block_size=self.__m_config.m_get_buffer_size_samples(),
-                )
+                or LoopbackReferenceService(None, self.__m_config.m_sample_rate, block_size)
             )
-            self.__m_loopback_desired: bool = self.__m_loopback.m_is_enabled()
-            self.__m_loopback_endpoint: str = self.__m_loopback.m_get_active_endpoint_id()
+            self.__m_loopback_target: LoopbackTargetController = LoopbackTargetController(
+                self.__m_loopback
+            )
+            self.__m_take_finisher: TakeFinisher = TakeFinisher(
+                recorder, pipeline, self.__m_loopback
+            )
             self.__m_status: AudioEngineStatus = AudioEngineStatus.NOT_INITIATED
+            self.__m_is_start_owed: bool = False
             self.__m_lifecycle_lock: threading.RLock = threading.RLock()
-            self.__m_in_ring: SpscRingBuffer = Audio_Ensure_Input_Ring(
-                None, self.__m_config.m_get_buffer_size_samples()
+            self.__m_microphone: MicrophoneLink = MicrophoneLink(factory, block_size)
+            self.__m_processor: EngineBlockProcessor = EngineBlockProcessor(
+                read_config=self.m_get_config,
+                microphone=self.__m_microphone,
+                pipeline=pipeline,
+                telemetry=telemetry,
+                reference=self.__m_loopback,
+                monitor=browser_stream,
+                outputs=self.__m_output_bus,
+                recorder=recorder,
             )
-            self.__m_resampler: StreamingResampler = StreamingResampler(
-                src_rate=self.__m_config.m_get_input_sample_rate(),
-                dst_rate=self.__m_config.m_get_sample_rate(),
+            self.__m_command_executor: WorkerCommandExecutor = WorkerCommandExecutor()
+            self.__m_errors: DspErrorTracker = DspErrorTracker(pipeline)
+            self.__m_worker: DspWorkerThread = DspWorkerThread(
+                self.__m_command_executor, pipeline, self.__m_processor, self.__m_errors
             )
-            self.__m_scratch_in: np.ndarray = np.zeros(
-                self.__m_config.m_get_buffer_size_samples(), dtype=np.float32
+            self.__m_config_change: EngineConfigChange = EngineConfigChange(
+                read_status=self.m_get_status,
+                set_status=self.__m_set_status,
+                read_config=self.m_get_config,
+                set_config=self.__m_set_config,
+                switch_monitor=self.__m_switch_monitor,
+                prepare_buffers=self.__m_reallocate_buffers,
+                is_worker_alive=self.__m_worker.m_is_alive,
+                start_engine=self.m_start,
+                stop_engine=self.m_stop,
             )
-            self.__m_scratch_ref: np.ndarray = np.zeros(
-                self.__m_config.m_get_buffer_size_samples() * 2, dtype=np.float32
-            )
-            self.m_input_stream: IManagedAudioStream | None = None
-            self.m_worker_thread: threading.Thread | None = None
-            self.__m_stop_event: threading.Event = threading.Event()
-            self.__m_blocks_processed: int = 0
-            self.__m_negotiated_input_block_size: int = 0
-            self.m_command_executor: WorkerCommandExecutor = WorkerCommandExecutor()
-            self.__m_dsp_error_count: int = 0
-            self.__m_dsp_consecutive_errors: int = 0
-            self.__m_last_dsp_error: str = NodeFaultConstants.NO_ERROR_TEXT
-            self.__m_last_dsp_error_ns: int = NodeFaultConstants.NEVER_NS
         except Exception as exc:
             raise RuntimeError(f"Failed initializing AudioEngineService: {exc}") from exc
         finally:
@@ -127,6 +120,15 @@ class AudioEngineService:
         finally:
             pass
 
+    def m_is_start_owed(self) -> bool:
+        """Return True after a start that failed, until one works or the engine is stopped."""
+        try:
+            return self.__m_is_start_owed
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_get_config(self) -> AudioEngineConfig:
         """Return active immutable AudioEngineConfig."""
         try:
@@ -139,64 +141,73 @@ class AudioEngineService:
     def m_get_blocks_processed(self) -> int:
         """Return cumulative number of audio blocks processed by the DSP worker."""
         try:
-            return self.__m_blocks_processed
+            return self.__m_worker.m_get_blocks_processed()
         except Exception:
             return 0
         finally:
             pass
 
-    def m_get_negotiated_input_block_size(self) -> int:
-        """Return frames per block actually delivered by hardware callback."""
+    @property
+    def m_worker_thread(self) -> threading.Thread | None:
+        """Return the DSP worker, also one that is stuck; None while there is none."""
         try:
-            return self.__m_negotiated_input_block_size
+            return self.__m_worker.m_get_thread()
         except Exception:
-            return 0
+            return None
+        finally:
+            pass
+
+    def m_get_input_latency_ms(self) -> float:
+        """Return the delay the open microphone stream reports; 0.0 without a stream."""
+        try:
+            return self.__m_microphone.m_get_latency_ms()
+        except Exception as exc:
+            raise RuntimeError(f"Microphone delay unavailable: {exc}") from exc
         finally:
             pass
 
     def m_get_command_executor(self) -> INodeCommandExecutor:
         """Return executor applying node mutations on the DSP worker between blocks."""
         try:
-            return self.m_command_executor
+            return self.__m_command_executor
         except Exception as exc:
             raise RuntimeError(f"Command executor unavailable: {exc}") from exc
+        finally:
+            pass
+
+    def m_get_output_bus(self) -> HardwareOutputBus:
+        """Return the bus that feeds the hardware outputs."""
+        try:
+            return self.__m_output_bus
+        except Exception as exc:
+            raise RuntimeError(f"Output bus unavailable: {exc}") from exc
         finally:
             pass
 
     def m_get_dsp_error_count(self) -> int:
         """Return contained node failures plus whole blocks dropped by escaped exceptions."""
         try:
-            return (
-                self.__m_dsp_error_count
-                + self.__m_pipeline.m_build_fault_summary().m_get_total_failures()
-            )
-        except Exception:
-            return self.__m_dsp_error_count
+            return self.__m_errors.m_get_count()
+        except Exception as exc:
+            raise RuntimeError(f"DSP error count unavailable: {exc}") from exc
         finally:
             pass
 
     def m_get_last_dsp_error(self) -> str:
         """Return most recent DSP error (node or worker) as one bounded line."""
         try:
-            summary = self.__m_pipeline.m_build_fault_summary()
-            if summary.m_get_last_error_ns() > self.__m_last_dsp_error_ns:
-                return summary.m_get_last_error()
-            return self.__m_last_dsp_error
-        except Exception:
-            return self.__m_last_dsp_error
+            return self.__m_errors.m_get_last()
+        except Exception as exc:
+            raise RuntimeError(f"Last DSP error unavailable: {exc}") from exc
         finally:
             pass
 
     def m_get_dsp_health(self) -> dict[str, object]:
         """Return GET /api/state dsp_health payload."""
         try:
-            return Audio_Build_Dsp_Health_Dict(
-                self.__m_pipeline.m_build_fault_summary(), self.__m_dsp_consecutive_errors
-            )
-        except Exception:
-            return Audio_Build_Dsp_Health_Dict(
-                PipelineFaultSummary([]), self.__m_dsp_consecutive_errors
-            )
+            return self.__m_errors.m_get_health()
+        except Exception as exc:
+            raise RuntimeError(f"DSP health unavailable: {exc}") from exc
         finally:
             pass
 
@@ -209,53 +220,32 @@ class AudioEngineService:
         finally:
             pass
 
-    def m_is_loopback_armed(self) -> bool:
-        """Return True when speaker loopback capture is armed."""
+    def m_is_loopback_wanted(self) -> bool:
+        """Return True when speaker loopback capture is wanted, running or not."""
         try:
-            return self.__m_loopback_desired
+            return self.__m_loopback_target.m_is_wanted()
         except Exception:
             return False
         finally:
             pass
 
-    def m_arm_loopback_target(self, endpoint_id: str, enabled: bool) -> ServiceResult[bool]:
-        """Arm loopback endpoint without starting COM capture until engine is running."""
-        try:
-            with self.__m_lifecycle_lock:
-                if self.m_is_running():
-                    return self.m_set_loopback_target(endpoint_id=endpoint_id, enabled=enabled)
-                clean_id = Audio_Clean_Endpoint_Id(endpoint_id)
-                self.__m_loopback_endpoint = clean_id
-                self.__m_loopback_desired = enabled
-                if not enabled:
-                    self.__m_loopback.m_stop()
-                return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_LOOPBACK_ARMED)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Arm loopback failed: {exc}", data=False)
-        finally:
-            pass
+    def m_set_loopback_target(self, target: LoopbackTarget) -> ServiceResult[bool]:
+        """Remember which speaker to capture; it is captured only while the engine runs.
 
-    def m_set_loopback_target(self, endpoint_id: str, enabled: bool) -> ServiceResult[bool]:
-        """Switch or toggle speaker loopback capture target cleanly."""
+        The wish stays also when the speaker cannot be opened: it is retried.
+        """
         try:
             with self.__m_lifecycle_lock:
-                clean_id = Audio_Clean_Endpoint_Id(endpoint_id)
-                self.__m_loopback_endpoint = clean_id
-                res = self.__m_loopback.m_set_target_device(endpoint_id=clean_id, enabled=enabled)
-                self.__m_loopback_desired = enabled and res.m_is_ok()
-                return res
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Set loopback target failed: {exc}", data=False)
+                return self.__m_loopback_target.m_set_target(target, self.m_is_running())
+        except Exception:
+            raise
         finally:
             pass
 
     def m_get_ring_metrics(self) -> dict[str, RingBufferMetrics]:
-        """Return input and browser monitor ring buffer diagnostics."""
+        """Return the counters of both rings, and what Windows lost before the input ring."""
         try:
-            return {
-                AudioEngineConstants.KEY_INPUT_RING: self.__m_in_ring.m_get_metrics(),
-                AudioEngineConstants.KEY_BROWSER_RING: self.m_browser_stream.m_get_ring_metrics(),
-            }
+            return self.__m_processor.m_get_ring_metrics()
         except Exception:
             return {}
         finally:
@@ -265,236 +255,216 @@ class AudioEngineService:
         """Toggle live browser page monitoring without restarting mic stream."""
         try:
             with self.__m_lifecycle_lock:
-                self.__m_config = self.__m_config.m_with_monitoring(enabled)
-                if enabled:
-                    self.m_browser_stream.m_flush_ring()
-                else:
-                    self.m_browser_stream.m_reset()
-                return ServiceResult.s_Ok(enabled, "Browser monitoring state updated")
+                self.__m_switch_monitor(replace(self.__m_config, m_monitor_enabled=enabled))
+                return ServiceResult.s_Ok(enabled, AudioEngineConstants.MSG_MONITORING_UPDATED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Toggle monitoring failed: {exc}", data=False)
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.ENGINE,
+                AudioEngineConstants.MSG_MONITORING_FAILED, data=False,
+            )
         finally:
             pass
 
-    def __m_on_input_callback(
-        self,
-        indata: np.ndarray,
-        _frames: int,
-        _time_info: object,
-        _status: object,
-    ) -> bool:
-        """Hard real-time audio callback: converts to mono float32 lock-free."""
+    def __m_set_status(self, status: AudioEngineStatus) -> bool:
+        """Take the status a change of the config led to (lock held)."""
         try:
-            if self.__m_negotiated_input_block_size == 0:
-                self.__m_negotiated_input_block_size = int(indata.shape[0])
-            mono = AudioFormatAdapter.s_ToFloat32Mono(indata, InputSampleType.FLOAT32)
-            self.__m_in_ring.m_write(mono)
+            self.__m_status = status
             return True
         except Exception:
-            return True
+            raise
         finally:
             pass
 
-    def __m_reallocate_buffers(self, cfg: AudioEngineConfig) -> bool:
-        """Re-initialize buffers, resampler and node rates, serialized with inline commands."""
+    def __m_set_config(self, config: AudioEngineConfig) -> bool:
+        """Take a config; the next start uses it (lock held)."""
         try:
-            ring, s_in, s_ref = self.m_command_executor.m_run_exclusive(
-                lambda: Audio_Reset_Engine_Buffers(
-                    cfg, self.__m_in_ring, self.m_browser_stream, self.__m_loopback,
-                    self.__m_resampler, self.__m_pipeline, self.m_telemetry, self.__m_recorder,
-                )
-            )
-            self.__m_in_ring, self.__m_scratch_in, self.__m_scratch_ref = ring, s_in, s_ref
+            self.__m_config = config
             return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_switch_monitor(self, config: AudioEngineConfig) -> bool:
+        """Take a config with another monitor; the next block follows it (lock held)."""
+        try:
+            self.__m_config = config
+            if config.m_monitor_enabled:
+                return self.__m_browser_stream.m_flush_ring()
+            return self.__m_browser_stream.m_reset()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_reallocate_buffers(self, cfg: AudioEngineConfig) -> ServiceResult[bool]:
+        """Prepare buffers, resampler and node rates for cfg, serialized with inline commands."""
+        try:
+            self.__m_command_executor.m_run_exclusive(lambda: self.__m_processor.m_prepare(cfg))
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.ENGINE,
+                AudioEngineConstants.MSG_PREPARE_FAILED, data=False,
+            )
+        finally:
+            pass
+
+    @Audio_Log_Error_Result
+    def m_start(self) -> ServiceResult[bool]:
+        """Open hardware mic input stream and start background DSP worker thread.
+
+        Refused while the microphone is lost: its index may be that of another one by now.
+        """
+        try:
+            with self.__m_lifecycle_lock:
+                if self.__m_status == AudioEngineStatus.INPUT_LOST:
+                    return ServiceResult.s_Err(
+                        AudioEngineConstants.MSG_WAITING_FOR_INPUT, StatusCode.CONFLICT, data=False
+                    )
+                if self.__m_status == AudioEngineStatus.RUNNING:
+                    return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_ALREADY_RUNNING)
+                self.__m_is_start_owed = True
+                config = self.__m_config
+                if (valid := config.m_validate()).m_is_err():
+                    return valid
+                if self.__m_worker.m_is_alive():
+                    return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
+                self.__m_status = AudioEngineStatus.STARTING
+                prepared = self.__m_reallocate_buffers(config)
+                if prepared.m_is_err():
+                    self.__m_status = AudioEngineStatus.ERROR
+                    return prepared
+                opened = self.__m_microphone.m_open(config)
+                if opened.m_is_err():
+                    self.__m_status = AudioEngineStatus.ERROR
+                    return opened
+
+                try:
+                    self.__m_worker.m_start()
+                    if not self.__m_microphone.m_start():
+                        raise RuntimeError(AudioEngineConstants.MSG_INPUT_NOT_STARTED)
+                    self.__m_loopback_target.m_start_wanted()
+                    self.__m_status = AudioEngineStatus.RUNNING
+                    self.__m_is_start_owed = False
+                    return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STARTED)
+                except Exception as exc:
+                    self.__m_worker.m_request_stop()
+                    self.__m_worker.m_retire()
+                    self.__m_microphone.m_close()
+                    self.__m_status = AudioEngineStatus.ERROR
+                    return LoggedFailure.s_Unexpected(
+                        exc, RuntimeEventCategory.ENGINE,
+                        AudioEngineConstants.MSG_STREAM_START_FAILED, data=False,
+                    )
+        except Exception as exc:
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.ENGINE, AudioEngineConstants.MSG_START_FAILED, data=False
+            )
+        finally:
+            pass
+
+    @Audio_Log_Error_Result
+    def m_stop(
+        self, end_status: AudioEngineStatus = AudioEngineStatus.STOPPED
+    ) -> ServiceResult[bool]:
+        """Stop callbacks and the DSP worker; end in end_status (INPUT_LOST: mic died, KD-017).
+
+        A running recording ends here and is saved: it cannot go on across the break.
+        """
+        try:
+            with self.__m_lifecycle_lock:
+                self.__m_is_start_owed = False
+                if self.__m_status in (AudioEngineStatus.NOT_INITIATED, AudioEngineStatus.STOPPED):
+                    self.__m_loopback_target.m_stop()
+                    self.__m_status = AudioEngineStatus.STOPPED
+                    return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STOPPED)
+
+                self.__m_status = AudioEngineStatus.STOPPING
+                self.__m_worker.m_request_stop()
+                self.__m_microphone.m_close()
+                retired = self.__m_worker.m_retire()
+                self.__m_take_finisher.m_end_with_microphone(end_status)
+                self.__m_loopback_target.m_stop()
+                if not retired:
+                    self.__m_status = end_status.m_after_stuck_stop()
+                    return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
+                self.__m_status = end_status
+                return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STOPPED)
+        except Exception as exc:
+            self.__m_status = AudioEngineStatus.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.ENGINE, AudioEngineConstants.MSG_STOP_FAILED, data=False
+            )
+        finally:
+            pass
+
+    def m_reconfigure(self, new_config: AudioEngineConfig) -> ServiceResult[ReconfigureOutcome]:
+        """Apply a config or go back; a restart that comes late uses the config of before."""
+        try:
+            with self.__m_lifecycle_lock:
+                return self.__m_change_config(new_config, late_config=self.__m_config)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_reconfigure_saved(self, config: AudioEngineConfig) -> ServiceResult[ReconfigureOutcome]:
+        """Apply a config the settings already hold, so a late restart uses it too (KD-047)."""
+        try:
+            with self.__m_lifecycle_lock:
+                return self.__m_change_config(config, late_config=config)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_forget_input_device(self) -> bool:
+        """Drop the number of a microphone that is gone, so no start opens its successor.
+
+        Without a number the default microphone counts. False while the audio runs or is lost.
+        """
+        try:
+            with self.__m_lifecycle_lock:
+                if self.__m_status.m_owes_audio():
+                    return False
+                self.__m_config = replace(self.__m_config, m_input_device_index=None)
+                return True
         except Exception:
             return False
         finally:
             pass
 
-    def m_start(self) -> ServiceResult[bool]:
-        """Open hardware mic input stream and start background DSP worker thread."""
+    def m_reopen_input(self, config: AudioEngineConfig) -> ServiceResult[ReconfigureOutcome]:
+        """Start again on a lost microphone; config has the index it was just found at."""
         try:
             with self.__m_lifecycle_lock:
-                if self.__m_status == AudioEngineStatus.RUNNING:
-                    return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_ALREADY_RUNNING)
-                val_res = self.__m_config.m_validate()
-                if val_res.m_is_err():
-                    return val_res
-                if Audio_Is_Worker_Alive(self.m_worker_thread):
-                    return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
-
-                self.__m_status = AudioEngineStatus.STARTING
-                self.__m_reallocate_buffers(self.__m_config)
-                open_res = self.__m_stream_factory.m_open_input_stream(
-                    device_index=self.__m_config.m_get_input_device_index(),
-                    sample_rate=self.__m_config.m_get_input_sample_rate(),
-                    block_size=self.__m_config.m_get_buffer_size_samples(),
-                    callback=self.__m_on_input_callback,
-                )
-                stream_handle = open_res.m_get_data()
-                if open_res.m_is_err() or stream_handle is None:
-                    self.__m_status = AudioEngineStatus.ERROR
-                    return ServiceResult.s_Err(open_res.m_get_message(), data=False)
-
-                new_worker: threading.Thread | None = None
-                try:
-                    self.m_input_stream = stream_handle
-                    self.__m_stop_event.clear()
-                    new_worker = threading.Thread(
-                        target=self.__m_dsp_worker_loop,
-                        name=AudioEngineConstants.WORKER_THREAD_NAME,
-                        daemon=True,
-                    )
-                    self.m_worker_thread = new_worker
-                    self.m_command_executor.m_attach_worker(new_worker)
-                    self.__m_pipeline.m_start_async_workers()
-                    new_worker.start()
-                    self.m_input_stream.m_start()
-                    if self.__m_loopback_desired and not self.__m_loopback.m_is_enabled():
-                        self.__m_loopback.m_set_target_device(
-                            endpoint_id=self.__m_loopback_endpoint, enabled=True
-                        )
-                    self.__m_status = AudioEngineStatus.RUNNING
-                    return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STARTED)
-                except Exception as exc:
-                    self.__m_stop_event.set()
-                    if Audio_Retire_Worker(new_worker, self.m_command_executor, self.__m_pipeline):
-                        self.m_worker_thread = None
-                    with contextlib.suppress(Exception):
-                        Audio_Close_Stream_Handles(self.m_input_stream)
-                    self.m_input_stream = None
-                    self.__m_status = AudioEngineStatus.ERROR
-                    return ServiceResult.s_Err(
-                        f"Failed to activate audio stream: {exc}", data=False
-                    )
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Audio engine start failed: {exc}", data=False)
+                return self.__m_change_config(config, self.__m_config, is_input_found=True)
+        except Exception:
+            raise
         finally:
             pass
 
-    def m_stop(
-        self, end_status: AudioEngineStatus = AudioEngineStatus.STOPPED
-    ) -> ServiceResult[bool]:
-        """Stop callbacks and the DSP worker; end in end_status (INPUT_LOST: mic died, KD-017)."""
+    @Audio_Log_Error_Result
+    def __m_change_config(
+        self,
+        new_config: AudioEngineConfig,
+        late_config: AudioEngineConfig,
+        is_input_found: bool = False,
+    ) -> ServiceResult[ReconfigureOutcome]:
+        """Change the config by the rules of EngineConfigChange (lock held)."""
         try:
-            with self.__m_lifecycle_lock:
-                if self.__m_status in (AudioEngineStatus.NOT_INITIATED, AudioEngineStatus.STOPPED):
-                    self.__m_status = AudioEngineStatus.STOPPED
-                    return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STOPPED)
-
-                self.__m_status = AudioEngineStatus.STOPPING
-                self.__m_stop_event.set()
-                Audio_Close_Stream_Handles(self.m_input_stream)
-                self.m_input_stream = None
-                self.__m_negotiated_input_block_size = 0
-                retired = Audio_Retire_Worker(
-                    self.m_worker_thread, self.m_command_executor, self.__m_pipeline
-                )
-                self.__m_loopback.m_stop()
-                if not retired:
-                    self.__m_status = Audio_Stuck_Status(end_status)
-                    return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
-                self.m_worker_thread = None
-                self.__m_status = end_status
-                return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STOPPED)
-        except Exception as exc:
-            self.__m_status = AudioEngineStatus.ERROR
-            return ServiceResult.s_Err(f"Audio engine stop failed: {exc}", data=False)
-        finally:
-            pass
-
-    def m_reconfigure(
-        self, new_config: AudioEngineConfig, is_saved: bool = False
-    ) -> ServiceResult[bool]:
-        """Apply a config or roll back; a saved one is kept for a late restart (KD-047)."""
-        try:
-            with self.__m_lifecycle_lock:
-                val_res = new_config.m_validate()
-                if val_res.m_is_err():
-                    return val_res
-                prev_config = self.__m_config
-                was_running = Audio_Owes_Audio(self.__m_status)  # a lost mic restarts here
-                owed_config = new_config if is_saved else prev_config
-                if not was_running and Audio_Is_Worker_Alive(self.m_worker_thread):
-                    self.__m_config = owed_config
-                    return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
-                self.__m_status = AudioEngineStatus.RECONFIGURING
-                if was_running and (stop_res := self.m_stop()).m_is_err():
-                    self.__m_status = AudioEngineStatus.INPUT_LOST  # restart still owed (KD-027)
-                    self.__m_config = owed_config
-                    return stop_res
-
-                self.__m_config = new_config
-                self.__m_reallocate_buffers(new_config)
-                if not was_running:
-                    self.__m_status = AudioEngineStatus.STOPPED
-                    return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STAGED)
-
-                start_res = self.m_start()
-                if start_res.m_is_err():
-                    self.__m_config = prev_config
-                    self.__m_reallocate_buffers(prev_config)
-                    self.m_start()
-                    return ServiceResult.s_Err(
-                        f"{AudioEngineConstants.MSG_ROLLBACK}: {start_res.m_get_message()}",
-                        data=False,
-                    )
-                return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_RECONFIGURED)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Reconfigure failed: {exc}", data=False)
+            return self.__m_config_change.m_apply(new_config, late_config, is_input_found)
+        except Exception:
+            raise
         finally:
             pass
 
     def m_record_dsp_error(self, exc: Exception) -> bool:
         """Count a block dropped by an exception no node contained."""
         try:
-            self.__m_dsp_error_count += 1
-            self.__m_dsp_consecutive_errors += 1
-            self.__m_last_dsp_error = DspErrorText.s_Format(exc)
-            self.__m_last_dsp_error_ns = time.monotonic_ns()
-            return True
+            return self.__m_errors.m_record(exc)
         except Exception:
             return False
         finally:
             pass
-
-    def __m_dsp_worker_loop(self) -> int:
-        """Apply queued node commands between blocks, then pull and process mic blocks."""
-        block_size = self.__m_config.m_get_buffer_size_samples()
-        this_worker = threading.current_thread()
-        DspLog.s_MarkRealtimeThread()
-        try:
-            while (
-                not self.__m_stop_event.is_set()
-                and self.m_command_executor.m_is_attached_worker(this_worker)
-            ):
-                self.m_command_executor.m_drain()
-                if self.__m_in_ring.m_available_read() < block_size:
-                    time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)
-                    continue
-                try:
-                    self.__m_scratch_ref = Audio_Process_Engine_Block(
-                        self.__m_config,
-                        self.__m_in_ring,
-                        self.__m_scratch_in,
-                        self.__m_scratch_ref,
-                        self.__m_resampler,
-                        self.__m_loopback,
-                        self.__m_pipeline,
-                        self.__m_recorder,
-                        self.m_browser_stream,
-                        self.m_output_bus,
-                        self.m_telemetry,
-                        self.m_get_ring_metrics(),
-                    )
-                    self.__m_blocks_processed += 1
-                    self.__m_dsp_consecutive_errors = 0
-                except Exception as exc:
-                    self.m_record_dsp_error(exc)
-                    time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)
-            return self.__m_blocks_processed
-        except Exception:
-            return self.__m_blocks_processed
-        finally:
-            DspLog.s_MarkRealtimeThread(clear=True)
-            self.m_command_executor.m_detach_worker(this_worker)

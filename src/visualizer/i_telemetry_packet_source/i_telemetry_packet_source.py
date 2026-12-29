@@ -1,4 +1,4 @@
-"""Read-only source of the newest telemetry packet (DIP boundary for stream consumers)."""
+"""Read-only source of the newest telemetry packet (readers depend on this only)."""
 
 from abc import ABC, abstractmethod
 
@@ -10,6 +10,6 @@ class ITelemetryPacketSource(ABC):
     """Read-only source of the newest telemetry packet; multiple readers are safe."""
 
     @abstractmethod
-    def m_pop_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
-        """Return the newest packet without consuming it (WARNING result when none yet)."""
+    def m_get_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
+        """Return the newest packet (a NO_DATA result when none yet)."""
         raise NotImplementedError

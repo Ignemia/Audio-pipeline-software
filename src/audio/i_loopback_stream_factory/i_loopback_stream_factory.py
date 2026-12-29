@@ -11,12 +11,12 @@ class ILoopbackStreamFactory(ABC):
     """Abstract factory enumerating speaker outputs and opening loopback streams."""
 
     @abstractmethod
-    def m_list_render_devices(self) -> list[LoopbackDeviceInfo]:
-        """Return available speaker playback endpoints."""
+    def m_list_render_devices(self) -> ServiceResult[list[LoopbackDeviceInfo]]:
+        """Return available speaker playback endpoints; an error is not an empty list."""
         try:
-            return []
+            return ServiceResult.s_Err("Not implemented", data=[])
         except Exception:
-            return []
+            return ServiceResult.s_Err("Not implemented", data=[])
         finally:
             pass
 
@@ -28,6 +28,15 @@ class ILoopbackStreamFactory(ABC):
             return ServiceResult.s_Err("Not implemented")
         except Exception:
             return ServiceResult.s_Err("Not implemented")
+        finally:
+            pass
+
+    def m_get_default_endpoint_id(self) -> str:
+        """Return the endpoint ID of the OS default speaker ('' when it is unknown)."""
+        try:
+            return ""
+        except Exception:
+            return ""
         finally:
             pass
 
