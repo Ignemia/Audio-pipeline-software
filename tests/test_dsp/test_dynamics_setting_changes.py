@@ -10,7 +10,7 @@ import pytest
 from src.dsp_core import AudioNode, NodeConfigMode, NodeIds
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.compressor import CompressorConstants, CompressorParamKeys
-from src.dsp_nodes.limiter import LimiterParamKeys
+from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
 from tests.support.bypass_probe import BypassProbe
 from tests.support.bypass_test_constants import BypassTestConstants
 from tests.support.hpf_click_meter import HpfClickMeter
@@ -27,6 +27,14 @@ LOWEST: dict[str, object] = {
 }
 MIDDLE: dict[str, object] = {CompressorParamKeys.TARGET_VOL: 0.0}
 Setup = tuple[NodeConfigMode, dict[str, object]]
+SMOOTH = LimiterReactionMode.SMOOTH.value
+# Changes of the limiter's timing: the delay is rebuilt in a short silence.
+TIMING_CHANGES: tuple[Setup, ...] = (
+    (BASIC, {LimiterParamKeys.REACTION_MODE: SMOOTH}),
+    (ADVANCED, {LimiterParamKeys.LOOKAHEAD: 5.0}),
+    (ADVANCED, {LimiterParamKeys.HOLD_MS: 4.0}),
+    (ADVANCED, {LimiterParamKeys.TRUE_PEAK: False}),
+)
 # (node, mode and settings before, mode and settings that change, level of the tone).
 CASES: tuple[tuple[str, Setup, Setup, float], ...] = (
     (
@@ -122,6 +130,30 @@ class TestDynamicsSettingChanges:
             out = HpfClickMeter.s_RunBlocks(node.m_process, sound, block, on_block)
             assert node.m_get_fault_state().m_get_total_failures() == 0
             return out
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("block", BypassTestConstants.BLOCKS)
+    @pytest.mark.parametrize("change", TIMING_CHANGES)
+    def test_new_limiter_times_do_not_tick(self, change: Setup, block: int) -> None:
+        """QUALITY-R4-52: a deep tone below the ceiling fades out and back without a click."""
+        try:
+            change_block = BypassProbe.s_Blocks(self.MEASURED_S, block)
+            start = change_block * block
+            before: tuple[Setup, ...] = ((change[0], {}),)
+            for phase in range(BypassTestConstants.PHASES):
+                sound = LOUD * HpfClickMeter.s_LowBandSignal(
+                    BypassTestConstants.FS, 2 * start, phase, BypassTestConstants.PHASES
+                )
+                moved = self.c_Render(NodeIds.LIMITER, before, change, sound, block, change_block)
+                click = BypassProbe.s_ClickDbfs(moved, start, moved.shape[0])
+                assert click <= BypassTestConstants.MAX_CLICK_DBFS, click
+                still = self.c_Render(NodeIds.LIMITER, before, None, sound, block, change_block)
+                assert not np.array_equal(moved, still), "nothing changed"
+                ceiling_db = LimiterConstants.DEFAULT_CEILING_DB
+                assert TruePeakProbe.s_AssertCeiling(moved, ceiling_db, 0.02)
         except Exception:
             raise
         finally:

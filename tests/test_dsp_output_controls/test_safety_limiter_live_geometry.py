@@ -170,7 +170,7 @@ class TestSafetyLimiterLiveGeometry:
             pass
 
     def test_geometry_change_is_staged_until_the_fade_out_null(self) -> None:
-        """Verify FADE_OUT -> REFILL -> IDLE state sequence on live lookahead change."""
+        """Verify FADE_OUT -> REFILL -> FADE_IN -> IDLE state sequence on live lookahead change."""
         try:
             limiter = self.c_LoudLimiter()
             sig = Limiter_Make_Tone(1000.0)
@@ -187,13 +187,14 @@ class TestSafetyLimiterLiveGeometry:
             assert self.c_Phase(limiter) is GeometryFadePhase.FADE_OUT
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
 
-            block = np.zeros(LiveGeometryConstants.BLOCK, dtype=np.float32)
-            assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
-            assert self.c_Phase(limiter) is GeometryFadePhase.REFILL
-
-            assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
-            assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
-            assert self.c_Phase(limiter) is GeometryFadePhase.IDLE
+            for next_phase in (
+                GeometryFadePhase.REFILL,
+                GeometryFadePhase.FADE_IN,
+                GeometryFadePhase.IDLE,
+            ):
+                left = geometry.m_fade.m_get_samples_remaining()
+                assert limiter.m_process_inplace(np.zeros(left, dtype=np.float32), left) is True
+                assert self.c_Phase(limiter) is next_phase
             assert self.c_IsChanging(limiter) is False
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.SMOOTH_LATENCY_SAMPLES
         except Exception:

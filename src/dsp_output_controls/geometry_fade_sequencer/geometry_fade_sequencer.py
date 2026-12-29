@@ -9,7 +9,7 @@ from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConsta
 
 
 class GeometryFadeSequencer:
-    """Pre-allocated linear ramp state machine for live geometry transitions."""
+    """Pre-allocated raised-cosine ramp state machine for live geometry transitions."""
 
     MIN_FADE_SAMPLES: int = 2
 
@@ -43,11 +43,16 @@ class GeometryFadeSequencer:
                     SafetyLimiterConstants.GEOMETRY_FADE_MS, sample_rate
                 ),
             )
+            # Raised cosine: the ends of a straight ramp tick in a deep, loud voice.
             steps = np.arange(self.__m_fade_samples, dtype=np.float64)
-            span = float(self.__m_fade_samples - 1)
-            self.__m_desc_unit = ((span - steps) / span).astype(np.float32)
-            ascending = (steps + DspConstants.UNITY) / float(self.__m_fade_samples)
-            self.__m_asc_unit = ascending.astype(np.float32)
+            fall = np.cos(np.pi * steps / float(self.__m_fade_samples - 1))
+            rise = np.cos(np.pi * (steps + DspConstants.UNITY) / float(self.__m_fade_samples))
+            self.__m_desc_unit = (DspConstants.HALF * (DspConstants.UNITY + fall)).astype(
+                np.float32
+            )
+            self.__m_asc_unit = (DspConstants.HALF * (DspConstants.UNITY - rise)).astype(
+                np.float32
+            )
             self.__m_ramp_buf = ScratchBuffer.s_Ensure(
                 self.__m_ramp_buf, self.__m_fade_samples, fill=0.0
             )

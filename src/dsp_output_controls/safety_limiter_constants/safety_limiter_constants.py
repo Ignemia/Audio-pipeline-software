@@ -29,7 +29,7 @@ class SafetyLimiterConstants:
     ACTIVE_GR_THRESHOLD_DB: float = -0.05
     PEAK_CEIL_DB: float = 800.0  # above any float32 sample: a measured peak is never cut
     MAX_DELAY_SAMPLES: int = 2048
-    GEOMETRY_FADE_MS: float = 1.0
+    GEOMETRY_FADE_MS: float = 5.0
     MSG_APPLY_FAILED: str = "The limiter could not apply the value"
     MSG_CONFIGURE_REFUSED: str = "The limiter refused the sample rate"
     MSG_INVALID_CEILING: str = (
