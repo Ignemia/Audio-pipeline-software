@@ -12,6 +12,8 @@ export const review = reactive({
   positionSec: 0,
   durationSec: 0,
   loadError: false,
+  deleteProblem: '', // why the last take that was to be deleted is still there
+  soundProblem: '', // why the open take makes no sound
   isListed: false, // the app has answered with the list at least once
   volume: '1.0',
 });

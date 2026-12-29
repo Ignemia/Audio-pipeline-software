@@ -57,6 +57,7 @@ onBeforeUnmount(() => {
     </div>
     <div :id="`wrap-${track}`" class="ra-wave-wrap">
       <canvas :id="`wave-${track}`" ref="canvas" @click="onSeek"></canvas>
+      <p v-if="review.soundProblem" class="ra-wave-problem" :role="track === ReviewConstants.TRACK_A ? 'alert' : undefined">{{ review.soundProblem }}</p>
       <span :id="info.timeId" class="ra-wave-time ra-wave-time--now" :style="{ '--ra-wave-at': progress() }">{{ formatTime(review.positionSec) }}</span>
       <span class="ra-wave-time ra-wave-time--total">{{ formatTime(review.durationSec) }}</span>
     </div>

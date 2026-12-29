@@ -10,6 +10,12 @@ export interface ReviewTrackInfo {
   timeId?: string;
 }
 
+/** Why a take makes no sound, shown in place of its waveform. */
+export const SOUND_NOT_LOADED = 'The sound of this recording could not be loaded. Press ↻ to try again.';
+export const NO_SOUND_OUTPUT = 'This browser cannot play the recording.';
+/** Said before the reason. */
+export const NOT_DELETED = 'The recording was not deleted.';
+
 /** Addresses, tracks and timings of the Compare page. */
 export class ReviewConstants {
   static SWITCH_RAMP_SEC = 0.005;

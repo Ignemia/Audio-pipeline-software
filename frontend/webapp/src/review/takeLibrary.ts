@@ -1,8 +1,9 @@
 // The recorded takes of Compare: read the list, open one of them, delete one, and leave.
 import { API_PATHS } from '../constants/apiPaths.ts';
 import type { RecordingTake } from '../types/review';
-import { apiCall, fetchData, isSuccess } from '../workstation/wsHttp.ts';
+import { apiCall, failureText, fetchData, isSuccess, messageOf, REFUSED_TEXT } from '../workstation/wsHttp.ts';
 import { comparePlayer } from './comparePlayer.ts';
+import { NO_SOUND_OUTPUT, NOT_DELETED } from './ReviewConstants.ts';
 import { review } from './reviewState.ts';
 
 let visit = 0; // a list that arrives after Compare was left opens nothing
@@ -41,7 +42,7 @@ export async function selectTake(take: RecordingTake): Promise<boolean> {
   comparePlayer.unload();
   review.selectedTake = take;
   if (!comparePlayer.wake()) {
-    review.loadError = true;
+    review.soundProblem = NO_SOUND_OUTPUT;
     return false;
   }
   return comparePlayer.load(take);
@@ -60,6 +61,7 @@ async function chooseTake(preferredId: string | null): Promise<boolean> {
 /** Read the list of takes and open one of them, the preferred one if it is there. */
 export async function refreshTakes(preferredId: string | null = null): Promise<boolean> {
   const ownVisit = visit;
+  review.deleteProblem = '';
   try {
     if (!(await loadTakeList()) || ownVisit !== visit) return false;
     await chooseTake(preferredId);
@@ -73,15 +75,19 @@ export async function refreshTakes(preferredId: string | null = null): Promise<b
 /** Delete a take and show the list without it; an open take that stays is not touched. */
 export async function deleteTake(recId: string): Promise<boolean> {
   const ownVisit = visit;
+  review.deleteProblem = '';
   try {
     const res = await apiCall('DELETE', `${API_PATHS.recordings}/${encodeURIComponent(recId)}`);
-    if (isSuccess(res)) {
-      if (review.selectedTake?.recording_id === recId) closeTake();
-      const isListed = await loadTakeList();
-      if (isListed && !review.selectedTake && ownVisit === visit) await chooseTake(null);
+    if (!isSuccess(res)) {
+      review.deleteProblem = `${NOT_DELETED} ${messageOf(res, REFUSED_TEXT)}`;
+      return false;
     }
-    return isSuccess(res);
-  } catch {
+    if (review.selectedTake?.recording_id === recId) closeTake();
+    const isListed = await loadTakeList();
+    if (isListed && !review.selectedTake && ownVisit === visit) await chooseTake(null);
+    return true;
+  } catch (err) {
+    review.deleteProblem = `${NOT_DELETED} ${failureText(err)}`;
     return false;
   }
 }

@@ -2,7 +2,7 @@
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import { resumeAudioContext } from '../audio/openAudioContext.ts';
 import type { RecordingTake, ReviewTrack } from '../types/review';
-import { ReviewConstants } from './ReviewConstants.ts';
+import { ReviewConstants, SOUND_NOT_LOADED } from './ReviewConstants.ts';
 
 const START_DELAY_SEC = 0.015; // both tracks are started this far ahead, so that they start together
 const END_TOLERANCE_SEC = 0.01; // this close to the end, Play starts from the beginning
@@ -16,6 +16,8 @@ export interface TakePlayerView {
   positionSec: number;
   durationSec: number;
   volume: string;
+  /** Why the take makes no sound; empty while nothing is wrong. */
+  soundProblem: string;
 }
 
 /** What the player needs from the browser, so that a test can replace it. */
@@ -88,7 +90,10 @@ export class TakePlayer {
       this.applyTrackGains(false);
       return true;
     } catch {
-      if (serial === this.loadSerial) this.heldId = null; // the next refresh tries again
+      if (serial === this.loadSerial) {
+        this.heldId = null; // the next refresh tries again
+        this.view.soundProblem = SOUND_NOT_LOADED;
+      }
       return false; // nothing was taken over, and the old sound is already dropped
     }
   }
@@ -98,6 +103,7 @@ export class TakePlayer {
     this.loadSerial += 1;
     this.heldId = null;
     this.buffers = null;
+    this.view.soundProblem = '';
     this.stop(true);
   }
 

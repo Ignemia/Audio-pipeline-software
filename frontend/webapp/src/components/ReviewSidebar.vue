@@ -21,6 +21,7 @@ const heardOf = (t: RecordingTake): string => heardNameOf(t.audition_mode, t.sel
     <div id="takes-list" class="ra-takes-list">
       <div v-if="review.loadError" class="ra-takes-error">{{ NO_RECORDINGS_TEXT }}</div>
       <template v-else>
+        <div v-if="review.deleteProblem" class="ra-takes-error" role="alert">{{ review.deleteProblem }}</div>
         <div
           v-for="t in review.takes"
           :key="t.recording_id"

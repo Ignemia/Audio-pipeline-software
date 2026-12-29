@@ -23,7 +23,7 @@ function newPlayer(changes: Partial<TakePlayerDeps> = {}) {
     createBufferSource: () => fakeNode(starts),
     decodeAudioData: async (file: ArrayBuffer) => ({ duration: file.byteLength }),
   };
-  const view = { activeTrack: 'raw' as ReviewTrack, isPlaying: false, isLooping: false, positionSec: 0, durationSec: 0, volume: '1.0' };
+  const view = { activeTrack: 'raw' as ReviewTrack, isPlaying: false, isLooping: false, positionSec: 0, durationSec: 0, volume: '1.0', soundProblem: '' };
   const player = new TakePlayer(view, {
     openContext: () => clock as unknown as AudioContext,
     readSound: async (url) => new Response(new Uint8Array(Number(url.slice(1)))),
@@ -63,10 +63,15 @@ test('a browser without sound loads nothing', async () => {
 });
 
 test('a take is held from the click on, and no longer once its sound is missing', async () => {
-  const { player } = newPlayer({ readSound: async () => new Response(null, { status: 404 }) });
+  let status = 404;
+  const { player, view } = newPlayer({ readSound: async () => (status === 200 ? new Response(new Uint8Array(4)) : new Response(null, { status })) });
   player.wake();
   const loading = player.load(TAKE);
   assert.equal(player.isHolding(TAKE), true);
   assert.equal(await loading, false);
   assert.equal(player.isHolding(TAKE), false);
+  assert.match(view.soundProblem, /could not be loaded/);
+  status = 200;
+  assert.equal(await player.load(TAKE), true);
+  assert.equal(view.soundProblem, '');
 });
