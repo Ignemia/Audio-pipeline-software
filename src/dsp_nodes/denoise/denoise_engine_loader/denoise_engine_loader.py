@@ -41,6 +41,7 @@ class DenoiseEngineLoader:
             self.__m_message: str = DenoiseConstants.MSG_WAITING
             self.__m_wake: threading.Event = threading.Event()
             self.__m_job: tuple[str, str, int, Callable[[], bool]] | None = None
+            self.__m_switch_in: Callable[[], bool] | None = None
             self.__m_thread: WorkerThread = WorkerThread(
                 DenoiseConstants.LOADER_THREAD_NAME, self.__m_serve
             )
@@ -203,6 +204,44 @@ class DenoiseEngineLoader:
         finally:
             pass
 
+    def m_request_switch_in(self, switch_in: Callable[[], bool]) -> bool:
+        """Audio starts while the worker is still busy with the old rate: the armed thread waits
+        for it and then calls switch_in. The loaded engine is kept.
+        """
+        try:
+            if not self.__m_thread.m_is_running():
+                return False
+            self.__m_state = DenoiseLoadState.LOADING
+            self.__m_switch_in = switch_in
+            self.__m_wake.set()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_switch_in_requested(self) -> bool:
+        """Loader thread: serve m_request_switch_in; given up when audio stops before that."""
+        try:
+            switch_in, self.__m_switch_in = self.__m_switch_in, None
+            if switch_in is None:
+                return False
+            while self.__m_worker.m_stop().m_is_err():
+                if self.__m_thread.m_is_stop_requested():
+                    self.__m_state = DenoiseLoadState.LOADED
+                    return False
+            if switch_in():
+                self.__m_state = DenoiseLoadState.LOADED
+                return True
+            self.__m_drop_engine(DenoiseConstants.MSG_SWITCH_IN_FAILED)
+            self.__m_state = DenoiseLoadState.FAILED
+            return False
+        except Exception:
+            self.__m_state = DenoiseLoadState.FAILED
+            return False
+        finally:
+            pass
+
     def __m_serve(self) -> bool:
         """Thread body: load whatever was requested, also a request made just before a stop."""
         try:
@@ -220,6 +259,7 @@ class DenoiseEngineLoader:
         """Loader thread: run the waiting request, if there is one."""
         try:
             self.__m_wake.clear()
+            self.__m_switch_in_requested()
             job, self.__m_job = self.__m_job, None
             return job is not None and self.m_load(*job).m_is_ok()
         except Exception:

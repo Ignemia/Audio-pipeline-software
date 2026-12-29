@@ -170,6 +170,45 @@ class TestStallsAndRestarts:
             engine.m_open.set()
             node.m_stop_async_worker()
 
+    def test_rate_refused_by_a_busy_worker_is_used_from_the_next_start_on(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """44.1 kHz sound must never go through the model as if it were 48 kHz."""
+        rate = 44100
+        engine = FakeDenoiseEngine(gain=0.25)
+        node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
+        fresh = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()), rate=rate)
+        try:
+            monkeypatch.setattr(DenoiseConstants, "WORKER_JOIN_S", 0.05)
+            assert node.m_start_async_worker().m_is_ok()
+            tone = DenoiseHarness.s_Tone(0.01, rate=rate)
+            engine.m_open.clear()
+            node.m_process(DenoiseHarness.s_Tone(0.01))
+            node.m_process(DenoiseHarness.s_Tone(0.01))
+            assert engine.m_entered.wait(5.0)
+            assert node.m_stop_async_worker().m_is_err()
+            assert node.m_set_sample_rate(rate).m_is_err()
+            assert node.m_start_async_worker().m_is_ok()
+            assert node.m_get_sample_rate() == rate
+            assert np.array_equal(node.m_process(tone.copy()), tone)  # nothing is cleaned yet
+            assert node.m_get_latency_samples() == 0
+            engine.m_open.set()
+            deadline = time.perf_counter() + 5.0
+            while node.m_get_latency_samples() == 0 and time.perf_counter() < deadline:
+                time.sleep(0.01)
+            before = engine.m_hops
+            while engine.m_hops < before + 5 and time.perf_counter() < deadline:
+                node.m_process(tone.copy())
+                time.sleep(0.01)
+            assert engine.m_hops >= before + 5 and engine.m_starts == 1
+            fresh.m_process(tone.copy())
+            assert node.m_get_latency_samples() == fresh.m_get_latency_samples()
+        except Exception:
+            raise
+        finally:
+            engine.m_open.set()
+            node.m_stop_async_worker()
+
     def test_new_stream_keeps_the_blocks_that_arrive_while_the_engine_resets(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

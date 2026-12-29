@@ -12,7 +12,6 @@ from src.dsp_nodes.denoise.denoise_stream_aligner.utils import (
     Denoise_Dry_Gain,
     Denoise_Reduction_Db,
 )
-from src.dsp_nodes.denoise.enums import DenoiseFailPolicy
 
 
 class DenoiseStreamAligner:
@@ -177,8 +176,7 @@ class DenoiseStreamAligner:
         try:
             limit = DenoiseParameterConfig.s_Number(parameters, DenoiseParamKeys.LIMIT)
             self.__m_mixer.m_set_dry_gain(Denoise_Dry_Gain(limit), immediate)
-            policy = DenoiseParameterConfig.s_Text(parameters, DenoiseParamKeys.FAIL_POLICY)
-            return self.__m_mixer.m_set_mute(policy == DenoiseFailPolicy.MUTE.value)
+            return self.__m_mixer.m_set_mute(DenoiseParameterConfig.s_IsMuteWanted(parameters))
         except Exception:
             return False
         finally:

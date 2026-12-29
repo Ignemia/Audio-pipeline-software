@@ -97,6 +97,27 @@ class DenoiseParameterConfig:
         finally:
             pass
 
+    @staticmethod
+    def s_IsMuteWanted(parameters: dict[str, object]) -> bool:
+        """Return True when missing clean voice is replaced by silence, not by the microphone."""
+        try:
+            policy = DenoiseParameterConfig.s_Text(parameters, DenoiseParamKeys.FAIL_POLICY)
+            return policy == DenoiseFailPolicy.MUTE.value
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_StabilityMs(parameters: dict[str, object]) -> float:
+        """Return the stability buffer the settings ask for."""
+        try:
+            return DenoiseParameterConfig.s_Number(parameters, DenoiseParamKeys.STABILITY_MS)
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
     def m_validate(self, name: str, value: object) -> ServiceResult[Any]:
         """Side-effect-free check; data is the normalized value."""
         try:
