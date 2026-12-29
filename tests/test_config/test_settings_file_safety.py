@@ -2,7 +2,9 @@
 
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -16,6 +18,7 @@ from src.config import (
     StorageConstants,
     StorageOrigin,
 )
+from src.config.settings_version_archive import SettingsVersionArchive
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import NodeIds, StatusCode
 
@@ -267,6 +270,35 @@ class TestSettingsFileSafety:
             assert repo.m_load().m_is_ok()
             (kept,) = tmp_path.glob("settings.json.corrupt.*")
             assert kept.read_text(encoding="utf-8") == text
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_files_set_aside_within_one_second_are_all_kept(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """With the same time in every name a counter has to keep them apart."""
+        try:
+            moment = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+            monkeypatch.setattr(
+                "src.config.settings_version_archive.settings_version_archive.datetime",
+                SimpleNamespace(now=lambda _zone: moment),
+            )
+            live = tmp_path / "settings.json"
+            archive = SettingsVersionArchive(live)
+            names: list[str] = []
+            texts = ["newer 1", "newer 2", "newer 3", "corrupt 1", "corrupt 2"]
+            for text in texts:
+                live.write_text(text, encoding="utf-8")
+                moved = (
+                    archive.m_set_aside(CURRENT + 1)
+                    if text.startswith("newer")
+                    else archive.m_quarantine_corrupt()
+                )
+                assert moved.m_is_ok(), moved.m_get_message()
+                names.append(str(moved.m_get_data()))
+            assert [(tmp_path / name).read_text(encoding="utf-8") for name in names] == texts
         except Exception:
             raise
         finally:
