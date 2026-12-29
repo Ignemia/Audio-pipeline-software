@@ -48,7 +48,7 @@ Conditions on the high tier:
 
 - **NVIDIA only for now.** The fused kernels switch themselves off on AMD's PyTorch. RX 9070 XT users get DPDFNet-8 until an AMD path is proven.
 - Needs the GitHub version, PyTorch with CUDA, and Triton. On Windows, Triton came from the community package `triton-windows` 3.9.0.post30.
-- Late frames play the raw microphone or silence; the model never switches by itself (user decision, 2026-12-22). A real game has not been tested.
+- A buffer catches late blocks first; what still comes too late is replaced by the dry signal or silence (section 6, "Late blocks"). The model never switches by itself (user decision, 2026-12-22). A real game has not been tested.
 - No official ONNX export, so another runtime needs a port or a conversion.
 
 ### Runtimes and code added by the optional installers
@@ -205,13 +205,21 @@ Two quantities are kept apart here:
 | Failure | Guard in the node |
 |---|---|
 | Quiet or whispered speech removed | attenuation limit (mix a fraction of the input back); test with whisper clips |
-| Inference slower than the hop (CPU load from a game) | run inference off the audio thread (`IAsyncWorkerNode`), count late hops, play the dry signal or mute (`DenoiseFailPolicy`); the model never switches while audio runs. A model too slow at start-up is replaced there, before audio runs |
+| Inference slower than the hop (CPU load from a game) | run inference off the audio thread (`IAsyncWorkerNode`), keep a buffer for late blocks, count late hops, play the dry signal or mute (`DenoiseFailPolicy`, "Late blocks" below); the model never switches while audio runs. A model too slow at start-up is replaced there, before audio runs |
 | Model missing or `onnxruntime` unavailable (Python 3.15, KD-012) | passthrough with a health status, as `speech_gate` does |
 | NaN or Inf in output or recurrent state | check each frame, reset state, output dry signal. Inworld reports NaN with fp16 ([issue 11](https://github.com/inworld-ai/voice-isolator/issues/11)) |
 | Stale state after bypass, device change or sample-rate change | reset state; fade with `BypassCrossfader` |
 | Engine rate other than the model rate | resample at the node boundary; 16 kHz models lose everything above 8 kHz |
 | A second talker stays in the output | expected: these are denoisers, not speaker separators |
-| GPU model competing with a game | keep GPU inference opt-in; while audio runs, the dry signal or silence plays. A device that is missing or too slow at start-up is replaced by the processor for that session |
+| GPU model competing with a game | keep GPU inference opt-in; while audio runs, a late block is caught by the buffer or replaced by the dry signal or silence. A device that is missing or too slow at start-up is replaced by the processor for that session |
+
+### Late blocks (as built, `KD-073`)
+
+All values are **project choices**; no source gives them. Without them each late block let the untouched microphone through for about 19 ms, more than 15 dB louder than the clean output.
+
+- **"Extra stability buffer" (`stabilityMs`)**: 20 ms by default, 0 to 40 ms. A block may be late by this much; it costs the same amount of delay (approved by the maintainer, 2026-12-29).
+- **The dry policy (`GapLevelHolder`)**: a block that is still missing plays the microphone at the level that the output had last (measured over about 10 ms), holds it for 100 ms, so that a short gap between words lets no room noise through, and then rises to the full input within 100 ms, so that a voice is heard.
+- **The mute policy** plays silence. Both are joined and left without a click (10 ms fades).
 
 ## 7. Default settings (research proposal; the shipped values are below)
 
