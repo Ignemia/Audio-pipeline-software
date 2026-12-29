@@ -42,7 +42,8 @@ echo "[pre-commit] Verifying AST/CFG docs deck synchronization..."
 
 if [ -f "frontend/package.json" ] && command -v npm >/dev/null 2>&1; then
     echo "[pre-commit] Running frontend standards, typecheck & tests..."
-    npm --prefix frontend run check:standards
+    # not "npm run check:standards": that needs a program named python on PATH
+    "$PYTHON_BIN" tools/check_frontend_standards/__init__.py
     npm --prefix frontend run typecheck
     npm --prefix frontend test
 fi
