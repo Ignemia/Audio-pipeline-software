@@ -65,6 +65,7 @@ class SettingsImportConstants:
     )
     MSG_VERSION_FUTURE: str = f"{SettingsSchemaConstants.MSG_FUTURE_SCHEMA_VERSION} and was refused"
     MSG_MIGRATED: str = "File schema v{version} was upgraded to v{current} before merging"
+    MSG_MIGRATION_SKIPPED: str = "merged at the current version instead"
     MSG_APPLIED: str = "Applied over the current value"
     MSG_CLAMPED: str = "Value {direction} {bounds}; snapped to the nearest legal value"
     MSG_COERCED: str = "Numeric text in the file was coerced to a number"

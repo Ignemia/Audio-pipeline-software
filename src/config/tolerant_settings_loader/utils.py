@@ -46,7 +46,7 @@ def Config_Resolve_Version(
                     ImportAction.SKIPPED,
                     parsed,
                     None,
-                    f"{mig_res.m_get_message()}; merged at the current version instead",
+                    f"{mig_res.m_get_message()}; {SettingsImportConstants.MSG_MIGRATION_SKIPPED}",
                 )
                 return raw
             report.m_add_note(

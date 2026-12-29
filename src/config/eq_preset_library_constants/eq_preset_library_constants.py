@@ -41,6 +41,10 @@ class EqPresetLibraryConstants:
     MSG_CHANGED: str = "Preset changed"
     MSG_DELETED: str = "Preset deleted"
     MSG_UNKNOWN_ID: str = "Equalizer preset not found"
+    MSG_LIST_FAILED: str = "Preset list failed"
+    MSG_SAVE_FAILED: str = "Preset save failed"
+    MSG_CHANGE_FAILED: str = "Preset change failed"
+    MSG_DELETE_FAILED: str = "Preset delete failed"
     MSG_TITLE_TEXT: str = "The preset name must be text"
     MSG_TITLE_LENGTH: str = (
         f"The preset name must have {MIN_TITLE_CHARS} to {MAX_TITLE_CHARS} characters"

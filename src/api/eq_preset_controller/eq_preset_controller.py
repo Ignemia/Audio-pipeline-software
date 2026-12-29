@@ -65,7 +65,7 @@ class EqPresetController(BaseApiController):
         try:
             return self.__m_service.m_get_library()
         except Exception as exc:
-            return ServiceResult.s_Err(f"Preset list failed: {exc}")
+            return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_LIST_FAILED}: {exc}")
         finally:
             pass
 
@@ -83,7 +83,7 @@ class EqPresetController(BaseApiController):
             with self.__m_lock:
                 return self.__m_service.m_save(payload[title_key], payload[curve_key])
         except Exception as exc:
-            return ServiceResult.s_Err(f"Preset save failed: {exc}")
+            return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_SAVE_FAILED}: {exc}")
         finally:
             pass
 
@@ -96,7 +96,7 @@ class EqPresetController(BaseApiController):
             with self.__m_lock:
                 return self.__m_service.m_update(preset_id, payload)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Preset change failed: {exc}")
+            return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_CHANGE_FAILED}: {exc}")
         finally:
             pass
 
@@ -109,6 +109,6 @@ class EqPresetController(BaseApiController):
             with self.__m_lock:
                 return self.__m_service.m_delete(preset_id)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Preset delete failed: {exc}")
+            return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_DELETE_FAILED}: {exc}")
         finally:
             pass

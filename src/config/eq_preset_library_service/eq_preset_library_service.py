@@ -61,7 +61,9 @@ class EqPresetLibraryService:
             library = self.__m_store.m_get_document_snapshot().m_get_eq_presets()
             return ServiceResult.s_Ok(self.c_View(library), EqPresetLibraryConstants.MSG_LISTED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Preset list failed: {exc}", StatusCode.ERROR)
+            return ServiceResult.s_Err(
+                f"{EqPresetLibraryConstants.MSG_LIST_FAILED}: {exc}", StatusCode.ERROR
+            )
         finally:
             pass
 
@@ -77,7 +79,9 @@ class EqPresetLibraryService:
             view = self.c_View(document.m_get_eq_presets())
             return ServiceResult.s_Ok(view, saved.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(f"Preset change failed: {exc}", StatusCode.ERROR)
+            return ServiceResult.s_Err(
+                f"{EqPresetLibraryConstants.MSG_CHANGE_FAILED}: {exc}", StatusCode.ERROR
+            )
         finally:
             pass
 
@@ -121,7 +125,9 @@ class EqPresetLibraryService:
             view[EqPresetLibraryConstants.KEY_SAVED_ID] = preset_id
             return ServiceResult.s_Ok(view, result.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(f"Preset save failed: {exc}", StatusCode.ERROR)
+            return ServiceResult.s_Err(
+                f"{EqPresetLibraryConstants.MSG_SAVE_FAILED}: {exc}", StatusCode.ERROR
+            )
         finally:
             pass
 
@@ -176,7 +182,9 @@ class EqPresetLibraryService:
 
             return self.__m_commit(change_preset)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Preset change failed: {exc}", StatusCode.ERROR)
+            return ServiceResult.s_Err(
+                f"{EqPresetLibraryConstants.MSG_CHANGE_FAILED}: {exc}", StatusCode.ERROR
+            )
         finally:
             pass
 
@@ -214,6 +222,8 @@ class EqPresetLibraryService:
 
             return self.__m_commit(remove_preset)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Preset delete failed: {exc}", StatusCode.ERROR)
+            return ServiceResult.s_Err(
+                f"{EqPresetLibraryConstants.MSG_DELETE_FAILED}: {exc}", StatusCode.ERROR
+            )
         finally:
             pass
