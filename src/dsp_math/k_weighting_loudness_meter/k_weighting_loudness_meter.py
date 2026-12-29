@@ -9,6 +9,7 @@ from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
+from src.dsp_math.sample_sanitizer import SampleSanitizer
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
 
@@ -134,6 +135,9 @@ class KWeightingLoudnessMeter:
             np.copyto(sq_view, kw_view, casting="unsafe")
             np.square(sq_view, out=sq_view)
             np.minimum(sq_view, self.MAX_SQUARED_SAMPLE, out=sq_view)
+            if not math.isfinite(float(sq_view.sum())):
+                # A NaN would wrap the fixed-point sum; count such samples as silence.
+                SampleSanitizer.s_SanitizeInto(sq_view, sq_view)
             np.multiply(sq_view, float(self.ENERGY_SCALE), out=sq_view)
             np.rint(sq_view, out=sq_view)
             np.copyto(blk_i64, sq_view, casting="unsafe")

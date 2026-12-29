@@ -1,5 +1,7 @@
 """Streaming SOS biquad cascade with persistent state."""
 
+import math
+
 import numpy as np
 from scipy import signal
 
@@ -80,6 +82,9 @@ class BiquadSosCascade:
                 zi=self.__m_filter_state,
             )
             self.__m_filter_state[:, :] = zf
+            if not math.isfinite(float(zf.sum())):
+                # A NaN or Inf would circle in the recursion for good.
+                self.__m_filter_state.fill(DspConstants.ZERO)
             np.copyto(dst[:n], out_f64, casting="unsafe")
             return n
         except Exception as exc:
