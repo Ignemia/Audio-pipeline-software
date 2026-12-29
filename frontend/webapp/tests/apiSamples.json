@@ -5,6 +5,7 @@
       "engine_status": "RUNNING",
       "instance": 1,
       "is_recording": false,
+      "recording_sec": 0.0,
       "settings": {
         "schema_version": 9,
         "global": {

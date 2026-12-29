@@ -2,13 +2,17 @@
 import { computed, reactive } from 'vue';
 import { API_PATHS } from '../constants/apiPaths';
 import { compareHash } from '../constants/appTabs';
+import { REC_TIMER_MS } from '../constants/pollingConstants';
 import { APP_NOT_RUNNING_TOAST, TOAST_RECORDING_LINK_MS } from '../constants/toastConstants';
 import { record } from './apiValues';
 import { heardNameOf } from './auditionLabel';
 import { connection } from './connection';
+import { readServerState, type ServerState } from './serverState';
 import { showToast } from './toast';
 import { acceptedData, apiCall, dataOf, failureText, fetchData, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { reviewHref } from './wsState';
+
+const MS_PER_SEC = 1000;
 
 /** The recording that runs now, and how many takes there are. Only this module changes it. */
 export const recording = reactive({
@@ -18,13 +22,37 @@ export const recording = reactive({
   recCount: 0,
 });
 let recTimerId: number | null = null;
+let isRequestOpen = false;
+let requestChanges = 0; // counts requests when sent and when answered, so that older states are dropped
 
 export const recordLabel = computed(() => (recording.isRecording ? recording.recLabel || 'Stop 0:00' : 'Rec A/B'));
 export const popupRecordLabel = computed(() => (recording.isRecording ? recording.recLabel || 'Stop 0:00' : 'Rec Solo A/B'));
 
-/** Take over whether the app says that a recording runs. */
-export function adoptRecordingState(isRecording: boolean): void {
+/** Show whether a recording runs, and from now on its time; one that is already shown counts on. */
+function showRecording(isRecording: boolean, recordedSec: number): void {
+  if (!isRecording) stopRecTimer();
+  else if (!recording.isRecording) startRecTimer(recordedSec);
   recording.isRecording = isRecording;
+}
+
+/** A mark for a question about the state that is sent now; adoptRecordingState wants it with the answer. */
+export function recordingMark(): number {
+  return requestChanges;
+}
+
+/** Take over what the app says about the recording, unless the button was pressed since the question. */
+export function adoptRecordingState(state: ServerState, mark: number): boolean {
+  if (isRequestOpen || mark !== requestChanges) return false;
+  showRecording(state.isRecording, state.recordedSec);
+  return true;
+}
+
+/** After a request that went wrong: ask what really runs. Without an answer the page keeps what it shows. */
+async function reviewRecording(): Promise<void> {
+  const data = await fetchData(API_PATHS.state);
+  if (!data) return;
+  const state = readServerState(data);
+  showRecording(state.isRecording, state.recordedSec);
 }
 
 /** Show how many takes there are. */
@@ -40,17 +68,19 @@ export async function refreshRecordingCount(): Promise<number> {
   return recording.recCount;
 }
 
-/** Count the recording time on the button. */
-function startRecTimer(): void {
+/** Count the recording time on the button, on from what is recorded already. */
+function startRecTimer(recordedSec: number): void {
   stopRecTimer();
+  recording.recStartEpochMs = Date.now() - recordedSec * MS_PER_SEC;
   /** Write the time recorded so far. */
   const tick = (): void => {
-    const sec = Math.floor((Date.now() - recording.recStartEpochMs) / 1000);
+    const sec = Math.floor((Date.now() - recording.recStartEpochMs) / MS_PER_SEC);
     const mins = Math.floor(sec / 60);
     const rem = sec % 60;
     recording.recLabel = `Stop ${mins}:${rem < 10 ? '0' : ''}${rem}`;
   };
-  recTimerId = window.setInterval(tick, 250);
+  tick();
+  recTimerId = window.setInterval(tick, REC_TIMER_MS);
 }
 
 /** Stop counting. */
@@ -66,17 +96,17 @@ async function startRecording(): Promise<boolean> {
     const res = await apiCall('POST', `${API_PATHS.recordings}/start`, {});
     if (!isSuccess(res)) {
       showToast(`The recording did not start. ${messageOf(res, REFUSED_TEXT)}`, 'error');
+      await reviewRecording(); // one may run already
       return false;
     }
-    recording.isRecording = true;
-    recording.recStartEpochMs = Date.now();
-    startRecTimer();
+    showRecording(true, 0);
     const heard = record(dataOf(res)?.audition);
     const label = heardNameOf(heard.mode, heard.selected_node_ids, heard.label) || 'Selected Monitor';
     showToast(`⏺ Recording Raw Mic + ${label} (monitor keeps playing)`, 'success');
     return true;
   } catch (err) {
     showToast(`The recording did not start. ${failureText(err)}`, 'error');
+    await reviewRecording();
     return false;
   }
 }
@@ -97,26 +127,37 @@ function showSavedTake(take: Record<string, unknown>): void {
 async function stopRecording(): Promise<boolean> {
   try {
     const res = await apiCall('POST', `${API_PATHS.recordings}/stop`, {});
-    recording.isRecording = false;
-    stopRecTimer();
-    await refreshRecordingCount();
     const take = acceptedData(res);
-    if (take) showSavedTake(take);
-    else showToast(`The recording was not saved properly. ${messageOf(res, REFUSED_TEXT)}`, 'error');
-    return take !== null;
+    if (take) {
+      showRecording(false, 0);
+      await refreshRecordingCount();
+      showSavedTake(take);
+      return true;
+    }
+    showToast(`The recording was not saved properly. ${messageOf(res, REFUSED_TEXT)}`, 'error');
+    await reviewRecording();
+    await refreshRecordingCount();
+    return false;
   } catch (err) {
-    recording.isRecording = false;
-    stopRecTimer();
     showToast(`The recording could not be stopped. ${failureText(err)}`, 'error');
+    await reviewRecording();
     return false;
   }
 }
 
-/** Start or stop an A/B recording. */
+/** Start or stop an A/B recording; a click while the app still owes an answer does nothing. */
 export async function toggleRecord(): Promise<boolean> {
   if (!connection.online) {
     showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'record'), 'error');
     return false;
   }
-  return recording.isRecording ? stopRecording() : startRecording();
+  if (isRequestOpen) return false;
+  isRequestOpen = true;
+  requestChanges += 1;
+  try {
+    return await (recording.isRecording ? stopRecording() : startRecording());
+  } finally {
+    requestChanges += 1;
+    isRequestOpen = false;
+  }
 }

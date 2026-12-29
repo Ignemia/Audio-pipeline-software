@@ -9,3 +9,5 @@ export const DSP_HEALTH_POLL_MS = 5000;
 export const TELEMETRY_STALE_MS = TELEMETRY_POLL_MS * 12;
 /** How often the page looks at the age. */
 export const TELEMETRY_AGE_CHECK_MS = 500;
+/** How often the recording time on the button is written. */
+export const REC_TIMER_MS = 250;

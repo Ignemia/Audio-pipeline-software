@@ -53,6 +53,7 @@ class TestDualTrackRecorderService:
                 storage_dir=tmp_path, sample_rate=48000, environment_mode=None
             )
             assert recorder.m_get_status() == RecorderStatus.IDLE
+            assert recorder.m_get_recorded_sec() == 0.0
 
             audition = AuditionSelection.s_FromNodeIds(["eq"])
             start_res = recorder.m_start_recording(
@@ -234,6 +235,39 @@ class TestDualTrackRecorderService:
             assert payload[RecordingManifestKeys.FRAME_COUNT] == 2048
             assert payload[RecordingManifestKeys.NOTICE] == RecorderConstants.NOTICE_LONGEST_TAKE
             self.c_AssertTracks(recorder, take_id, block[:2048], -block[:2048])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_running_take_says_how_much_it_holds(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A page opened during a recording counts on from here; without a recording it is 0."""
+        try:
+            is_written = threading.Event()
+            write_frames = WavTrackWriter.m_write_frames
+
+            def write_and_tell(
+                writer: WavTrackWriter, raw_chunk: np.ndarray, proc_chunk: np.ndarray
+            ) -> int:
+                """Tell when the whole block is in the files."""
+                written = write_frames(writer, raw_chunk, proc_chunk)
+                if writer.m_get_frames_written() == 4800:
+                    is_written.set()
+                return written
+
+            monkeypatch.setattr(WavTrackWriter, "m_write_frames", write_and_tell)
+            recorder = DualTrackRecorderService(
+                storage_dir=tmp_path, sample_rate=48000, environment_mode=None
+            )
+            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
+            block = np.full(4800, 0.25, dtype=np.float32)
+            assert recorder.m_push_aligned_pair(block, block) == 4800
+            assert is_written.wait(10.0)
+            assert recorder.m_get_recorded_sec() == 0.1
+            assert recorder.m_stop_recording().m_is_ok()
+            assert recorder.m_get_recorded_sec() == 0.0
         except Exception:
             raise
         finally:

@@ -12,6 +12,8 @@ export interface ServerState {
   instance: number | null;
   engineStatus: EngineStatus | '';
   isRecording: boolean;
+  /** How much sound the running recording holds. */
+  recordedSec: number;
   isMonitorOn: boolean;
   voiceDelayMs: number;
   /** The block size the engine runs with. */
@@ -34,6 +36,7 @@ export function readServerState(data: Record<string, unknown>): ServerState {
     instance: numOrNull(data.instance),
     engineStatus: text(data.engine_status) as EngineStatus | '',
     isRecording: Boolean(data.is_recording),
+    recordedSec: num(data.recording_sec),
     isMonitorOn: Boolean(engine.monitor_enabled),
     voiceDelayMs: num(data.voice_delay_ms),
     bufferSize: numOrNull(engine.buffer_size) || null,

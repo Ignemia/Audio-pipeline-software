@@ -5,7 +5,7 @@ import { DSP_HEALTH_POLL_MS } from '../constants/pollingConstants';
 import { TOAST_MIC_LOST_MS, TOAST_NOTICE_MS } from '../constants/toastConstants';
 import type { DspHealthSummary } from './dspHealthSummary';
 import type { EngineStatus } from '../types/engineStatus';
-import { adoptRecordingState } from './abRecording';
+import { adoptRecordingState, recordingMark } from './abRecording';
 import { connection, setHydrating, setOffline } from './connection';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { createPoller } from './polling';
@@ -41,6 +41,7 @@ async function requestServerState(): Promise<ServerState | null> {
 /** Read everything the app holds now. */
 export async function loadInitialState(): Promise<boolean> {
   try {
+    const mark = recordingMark();
     const state = await requestServerState();
     if (!state) return false;
     serverInstance = state.instance ?? serverInstance;
@@ -52,7 +53,7 @@ export async function loadInitialState(): Promise<boolean> {
     else if (state.audition) syncAuditionStateFromServer(state.audition);
     if (state.bufferSize !== null) adoptBufferSize(state.bufferSize); // the engine may run with another one than saved
     applyEnvironmentState(state.environment);
-    adoptRecordingState(state.isRecording);
+    adoptRecordingState(state, mark);
     engineHealth.voiceDelayMs = state.voiceDelayMs;
     engineHealth.dspHealth = state.health;
     return true;
@@ -98,7 +99,8 @@ async function reloadAfterRestart(): Promise<boolean> {
 }
 
 /** Show what changes by itself. */
-async function applyPolledState(state: ServerState): Promise<boolean> {
+async function applyPolledState(state: ServerState, mark: number): Promise<boolean> {
+  adoptRecordingState(state, mark); // started or stopped in another tab, or an answer was lost
   noteEngineStatus(state.engineStatus);
   // "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it.
   globalState.gameWarning = state.settings?.globals.gameWarning ?? globalState.gameWarning;
@@ -125,15 +127,16 @@ function refreshRunningNodes(): void {
   void loadOutputRouting();
 }
 
-/** The regular poll of the app's state: health, microphone, delay, game warning, running nodes and restarts. */
+/** The regular poll of the app's state: health, microphone, recording, delay, game warning, running nodes and restarts. */
 export async function pollServerState(): Promise<boolean> {
   if (!connection.online) return false;
   try {
+    const mark = recordingMark();
     const state = await requestServerState();
     if (!state) return noteServerGone();
     setOffline(false);
     refreshRunningNodes();
-    return await applyPolledState(state);
+    return await applyPolledState(state, mark);
   } catch {
     return noteServerGone();
   }

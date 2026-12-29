@@ -147,6 +147,7 @@ class EngineControlController(BaseApiController):
                 ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: False,
                 ApiResponseKeys.RECORDER_STATUS: self.__m_recorder.m_get_status().value,
                 ApiResponseKeys.IS_RECORDING: self.__m_recorder.m_is_recording(),
+                ApiResponseKeys.RECORDING_SEC: self.__m_recorder.m_get_recorded_sec(),
                 ApiResponseKeys.AUDITION: self.__m_pipeline.m_get_audition_selection().m_to_dict(),
                 ApiResponseKeys.GRAPH: self.__m_pipeline.m_get_graph().m_to_topology_dict(),
                 ApiResponseKeys.ENVIRONMENT: self.__m_env_policy.m_to_dict(

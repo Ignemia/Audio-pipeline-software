@@ -96,6 +96,17 @@ class DualTrackRecorderService:
         finally:
             pass
 
+    def m_get_recorded_sec(self) -> float:
+        """Return how much sound the running take holds; 0.0 when none runs."""
+        try:
+            if self.__m_status != RecorderStatus.RECORDING:
+                return 0.0
+            return self.__m_wav_writer.m_get_frames_written() / self.__m_take_rate
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
     def m_set_stream_format(self, sample_rate: int, block_frames: int) -> bool:
         """Set rate and block length of the next takes; a take of another rate gets no more sound.
 

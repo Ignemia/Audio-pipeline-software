@@ -25,6 +25,7 @@ class ApiResponseKeys:
     MONITOR_MUTED_FOR_RECORDING: str = "monitor_muted_for_recording"
     RECORDER_STATUS: str = "recorder_status"
     IS_RECORDING: str = "is_recording"
+    RECORDING_SEC: str = "recording_sec"
     AUDITION: str = "audition"
     RESPONSE: str = "response"
     CURVE_FREQS_HZ: str = "freqs_hz"
