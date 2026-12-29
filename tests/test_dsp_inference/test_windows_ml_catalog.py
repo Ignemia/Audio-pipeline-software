@@ -161,6 +161,44 @@ class TestWindowsMlCatalog:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("failing", "is_installed"),
+        [
+            ("", True),  # everything works
+            ("winget", True),  # winget also fails when the runtime is already installed
+            (NpuRuntimeInstaller.PART_SCRIPT, False),  # Intel's part is refused at the end
+        ],
+    )
+    def test_installer_keeps_the_new_packages_only_when_the_checked_steps_pass(
+        self, failing: str, is_installed: bool
+    ) -> None:
+        """The normal packages come back after a failed last step and after nothing else."""
+        try:
+            commands: list[str] = []
+
+            def run(command: list[str]) -> int:
+                """Record the command; fail the step under test."""
+                try:
+                    commands.append(" ".join(command).replace("\\", "/"))
+                    return int(bool(failing) and failing in commands[-1])
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            probe = NpuProbe(lambda: (StubDeviceCatalog.INTEL_NPU,))
+            installer = NpuRuntimeInstaller(probe, run)
+            assert installer.m_install().m_is_ok() is is_installed
+            steps = len(installer.m_get_steps())
+            assert any(NpuRuntimeInstaller.PART_SCRIPT in command for command in commands)
+            restored = [one for one in commands[steps:] if one.endswith("requirements.lock")]
+            assert bool(restored) is not is_installed
+            assert (len(commands) == steps) is is_installed
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_installer_restores_the_normal_packages(self) -> None:
         """A failed step puts requirements.lock back; without an NPU nothing runs at all."""
         try:
