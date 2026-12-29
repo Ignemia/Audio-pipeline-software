@@ -24,7 +24,7 @@ $record-label-room = 84px // wide enough for "Stop 00:00"
   background-image: radial-gradient(circle, var(--bg-grid-dots) 1px, transparent 1px);
 }
 
-// The room in which the cards are dragged
+// The room in which the cards are dragged. It lies over the wires, so between the cards it lets the mouse through.
 .ra-graph__nodes {
   position: relative;
   z-index: var(--z-nodes);
@@ -33,6 +33,7 @@ $record-label-room = 84px // wide enough for "Stop 00:00"
   padding: 20px;
   min-width: var(--canvas-min-width);
   min-height: var(--canvas-min-height);
+  pointer-events: none;
 }
 
 .ra-graph__actions {

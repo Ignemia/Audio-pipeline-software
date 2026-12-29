@@ -51,6 +51,12 @@ test('a button that cannot be used fades and does not answer the pointer', () =>
   }
 });
 
+test('between the cards the mouse reaches the wires below them', () => {
+  assert.equal(valueOf('.ra-graph__nodes', 'pointer-events'), 'none');
+  assert.equal(valueOf('.ra-node', 'pointer-events'), 'auto');
+  assert.equal(valueOf('.ra-wires__hitbox', 'pointer-events'), 'stroke');
+});
+
 test('a message lies over the title bar, where nothing is operated', () => {
   assert.equal(valueOf('.ra-toast', 'top'), '2px');
   assert.equal(valueOf('.ra-toast', 'bottom'), undefined);

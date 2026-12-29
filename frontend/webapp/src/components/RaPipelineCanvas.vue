@@ -61,6 +61,18 @@ function onContextMenu(ev: MouseEvent): void {
   openContextMenu(card ? { kind: 'node', id: card.dataset.nodeId as NodeId } : { kind: 'canvas' }, ev.clientX, ev.clientY);
 }
 
+let hadStartedWire = false; // when a wire was pressed
+
+/** Note whether the press on a wire only ends a connection that was started by a click. */
+function onWirePress(): void {
+  hadStartedWire = isConnecting.value;
+}
+
+/** A click on a wire removes it. */
+function onWireClick(wireId: string): void {
+  if (!hadStartedWire) removeEdge(wireId);
+}
+
 /** Where a card stands on the screen. */
 const cardPlace = (id: NodeId): NodePosition => ({
   x: nodePositions[id].x * canvasScale.value.x,
@@ -73,10 +85,10 @@ onBeforeUnmount(drag.stop);
 <template>
   <main id="ra-canvas-bg" class="ra-graph__canvas" @scroll="scheduleDraw" @contextmenu.prevent="onContextMenu">
     <svg id="ra-wires-svg" ref="svgRef" class="ra-wires">
-      <g v-for="w in wires" :key="w.id" class="ra-wires__group">
+      <g v-for="w in wires" :key="w.id" class="ra-wires__group" @pointerdown="onWirePress" @click.stop="onWireClick(w.id)">
         <title>{{ WIRE_TITLE }}</title>
-        <path :d="w.d" class="ra-wires__hitbox" @click.stop="removeEdge(w.id)" />
-        <path :d="w.d" class="ra-wires__path" :class="{ 'ra-wires__path--anc': w.isAnc }" @click.stop="removeEdge(w.id)" />
+        <path :d="w.d" class="ra-wires__hitbox" />
+        <path :d="w.d" class="ra-wires__path" :class="{ 'ra-wires__path--anc': w.isAnc }" />
       </g>
       <path v-if="tempWire" :d="tempPath" class="ra-wires__temp" :class="{ 'ra-wires__temp--anc': tempWire.isAnc }" />
     </svg>

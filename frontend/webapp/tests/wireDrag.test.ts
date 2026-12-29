@@ -9,6 +9,7 @@ const { default: RaPipelineCanvas } = await import('../src/components/RaPipeline
 const { connection } = await import('../src/workstation/connection.ts');
 const { activeNodes, graphEdges, nodePositions, popup, ui, windowSize } = await import('../src/workstation/wsState.ts');
 const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
+const { contextMenu } = await import('../src/workstation/contextMenu.ts');
 
 const { page } = mountComponent(RaPipelineCanvas);
 Object.assign(page.find('#ra-nodes-container'), { clientWidth: 1146, clientHeight: 600 });
@@ -118,4 +119,27 @@ test('a card cannot be dragged off the canvas, in either window size', async () 
   }
   Object.assign(windowSize, { width: 1200, height: 800 });
   await settle();
+});
+
+test('a click on a wire removes it, but not while it only ends a started connection', async () => {
+  graphEdges.value = [{ id: 'w1', fromNode: 'gate', fromPin: 'pin-out', toNode: 'hpf', toPin: 'pin-in' }];
+  await settle();
+  const wire = page.find('.ra-wires__hitbox');
+  pointer(pin('input', 'pin-out'));
+  pointer(wire);
+  assert.deepEqual(wiresTo('hpf'), ['gate'], 'the press ended the connection');
+  pointer(pin('output', 'pin-in'));
+  assert.deepEqual(wiresTo('output'), [], 'no connection waits any more');
+  pointer(wire);
+  assert.deepEqual(wiresTo('hpf'), []);
+});
+
+test('a press and a right click between the cards do what they did', () => {
+  const places = { ...nodePositions };
+  pointer(page.find('#ra-canvas-bg'), 50);
+  assert.deepEqual({ ...nodePositions }, places);
+  assert.equal(popup.nodeType, null);
+  page.find('#ra-canvas-bg').fire('contextmenu', { clientX: 5, clientY: 5 });
+  assert.equal(contextMenu.target?.kind, 'canvas');
+  contextMenu.target = null;
 });
