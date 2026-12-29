@@ -87,7 +87,7 @@ class DenoiseEngineLoader:
                     self.__m_message = result.m_get_message()
             self.__m_log_outcome(result)
             if result.m_is_ok() and on_loaded is not None and not on_loaded():
-                result = self.__m_drop_engine(DenoiseConstants.MSG_SWITCH_IN_FAILED)
+                result = self.__m_drop_engine()
             has_loaded = result.m_is_ok()
             return result
         except Exception as exc:
@@ -96,9 +96,10 @@ class DenoiseEngineLoader:
             if self.__m_state == DenoiseLoadState.LOADING:  # NO_MODEL is set already
                 self.__m_state = DenoiseLoadState.LOADED if has_loaded else DenoiseLoadState.FAILED
 
-    def __m_drop_engine(self, reason: str) -> ServiceResult[bool]:
+    def __m_drop_engine(self) -> ServiceResult[bool]:
         """Close an engine that could not be switched in, so a new attempt can be made."""
         try:
+            reason = DenoiseConstants.MSG_SWITCH_IN_FAILED
             with self.__m_lock:
                 self.__m_choice = None
                 self.__m_message = reason
@@ -253,7 +254,7 @@ class DenoiseEngineLoader:
             if switch_in():
                 self.__m_state = DenoiseLoadState.LOADED
                 return True
-            self.__m_drop_engine(DenoiseConstants.MSG_SWITCH_IN_FAILED)
+            self.__m_drop_engine()
             self.__m_state = DenoiseLoadState.FAILED
             return False
         except Exception:

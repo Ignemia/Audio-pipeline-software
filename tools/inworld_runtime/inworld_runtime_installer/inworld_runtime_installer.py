@@ -209,9 +209,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             )
             if is_ours:
                 (runtime / InferenceConstants.INWORLD_STAMP_FILE).unlink(missing_ok=True)
-            removed = RuntimeInstallSteps.s_RemoveFolder(
-                runtime, is_ours, RuntimeInstallSteps.MSG_INWORLD_REMOVED
-            )
+            removed = RuntimeInstallSteps.s_RemoveFolder(runtime, is_ours)
             if is_ours and removed.m_is_err():
                 message = f"{removed.m_get_message()}{self.MSG_IN_USE_HINT}"
                 return ServiceResult.s_Err(message, StatusCode.ERROR, False)

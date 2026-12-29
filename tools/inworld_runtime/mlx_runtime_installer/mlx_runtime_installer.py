@@ -79,9 +79,7 @@ class MlxRuntimeInstaller(IRuntimeInstaller):
         try:
             folder = self.__m_locator.m_get_dir()
             is_ours = folder.name == InferenceConstants.MLX_DIR
-            return RuntimeInstallSteps.s_RemoveFolder(
-                folder, is_ours, RuntimeInstallSteps.MSG_INWORLD_REMOVED
-            )
+            return RuntimeInstallSteps.s_RemoveFolder(folder, is_ours)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

@@ -47,15 +47,15 @@ class RuntimeInstallSteps:
             pass
 
     @staticmethod
-    def s_RemoveFolder(folder: Path, is_ours: bool, done: str) -> ServiceResult[bool]:
-        """Delete a runtime folder, only if it is one of ours; a missing one is already done."""
+    def s_RemoveFolder(folder: Path, is_ours: bool) -> ServiceResult[bool]:
+        """Delete a folder of Inworld, only if it is one of ours; a missing one is already done."""
         try:
             if folder.is_dir():
                 if not is_ours:
                     message = f"{InferenceConstants.MSG_NOT_REMOVING} {folder}"
                     return ServiceResult.s_Err(message, StatusCode.ERROR, False)
                 shutil.rmtree(folder)
-            return ServiceResult.s_Ok(True, done)
+            return ServiceResult.s_Ok(True, RuntimeInstallSteps.MSG_INWORLD_REMOVED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
