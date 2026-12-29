@@ -127,6 +127,9 @@ class SpeechDecisionEngine:
             if backend == config.m_backend and path == config.m_model_path:
                 return ServiceResult.s_Ok(True, "")
             runner_result = self.__m_factory.m_create(backend, path)
+            if runner_result.m_is_err() and path and path == config.m_model_path:
+                default_path = C.DEFAULT_MODEL_PATH  # that file was chosen for the other detector
+                runner_result = self.__m_factory.m_create(backend, default_path)
             runner = runner_result.m_get_data()
             if runner_result.m_is_err() or runner is None:
                 if (backend, path) not in self.__m_used_choices:

@@ -366,6 +366,33 @@ class TestSpeechGateReload:
         finally:
             pass
 
+    def test_a_model_path_counts_for_its_own_detector_only(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Both keys change together in a batch; a lone backend edit leaves the other's file."""
+        try:
+            monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(self.c_CreateByPath))
+            own_file = f"{K.BACKEND_RESONANT}.onnx"
+            for keys in ((K.KEY_BACKEND, K.KEY_MODEL_PATH), (K.KEY_MODEL_PATH, K.KEY_BACKEND)):
+                node = self.c_Node()
+                values = {K.KEY_BACKEND: K.BACKEND_RESONANT, K.KEY_MODEL_PATH: own_file}
+                both: dict[str, object] = {key: values[key] for key in keys}
+                assert node.m_apply_parameter_batch(both).m_is_ok(), keys
+                assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == own_file
+                assert node.m_set_parameter(K.KEY_BACKEND, SILERO).m_is_ok()
+                H.s_Run(node, H.s_Tone(0.1))
+                assert node.m_get_vad_status().m_backend == SILERO  # not the heuristic one
+                bad: dict[str, object] = {**both, K.KEY_MODEL_PATH: "missing.onnx"}
+                assert node.m_apply_parameter_batch(bad, enabled=False).m_is_err()
+                assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == SILERO
+                assert node.m_is_enabled()
+            started = VadRunnerFactory.s_CreateWithFallback(VadBackendId.SILERO_ONNX, own_file)
+            assert started.m_get_backend_id() == VadBackendId.SILERO_ONNX  # at the next start too
+        except Exception:
+            raise
+        finally:
+            pass
+
     @staticmethod
     def c_CreateByPath(backend: VadBackendId, path: str) -> ServiceResult:
         """Scripted factory: every default model is there, and so is a file named after it."""

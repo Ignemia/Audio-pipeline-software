@@ -67,23 +67,28 @@ class VadRunnerFactory(IVadRunnerFactory):
 
     @staticmethod
     def s_CreateWithFallback(backend: VadBackendId | None, model_path: str) -> VadModelRunner:
-        """Return the requested runner; ResonantCNN falls back to Silero, then the heuristic one."""
+        """Return the requested runner, or the first stand-in that loads.
+
+        A file that is not for this backend gives way to its default model, ResonantCNN then to
+        Silero; the heuristic one always works.
+        """
         try:
-            res = VadRunnerFactory.s_Create(backend, model_path)
-            runner = res.m_get_data()
-            if res.m_is_ok() and runner is not None:
-                return runner
-            DspLog.s_Warning(
-                SpeechGateConstants.MSG_DETECTOR_REPLACED,
-                SpeechGateConstants.LOG_COMPONENT,
-                backend=str(backend),
-                reason=res.m_get_message(),
-            )
+            choices = [(backend, model_path)]
+            if model_path:
+                choices.append((backend, SpeechGateConstants.DEFAULT_MODEL_PATH))
             if backend == VadBackendId.RESONANT_CNN:
-                silero = VadRunnerFactory.s_Create(VadBackendId.SILERO_ONNX, "")
-                fallback = silero.m_get_data()
-                if silero.m_is_ok() and fallback is not None:
-                    return fallback
+                choices.append((VadBackendId.SILERO_ONNX, SpeechGateConstants.DEFAULT_MODEL_PATH))
+            for wanted, path in choices:
+                res = VadRunnerFactory.s_Create(wanted, path)
+                runner = res.m_get_data()
+                if res.m_is_ok() and runner is not None:
+                    return runner
+                DspLog.s_Warning(
+                    SpeechGateConstants.MSG_DETECTOR_REPLACED,
+                    SpeechGateConstants.LOG_COMPONENT,
+                    backend=str(wanted),
+                    reason=res.m_get_message(),
+                )
             return HeuristicVadRunner()
         except Exception:
             return HeuristicVadRunner()
