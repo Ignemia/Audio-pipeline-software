@@ -31,10 +31,17 @@ services:
   tests:
     <<: *test-image
     profiles: ["test"]
-    # Mount sources so edits on the host are picked up without rebuilding.
+    # Mount sources so edits on the host are picked up without rebuilding. The frontend folders are
+    # named one by one, so that the host's frontend/node_modules stays out.
     volumes:
       - ./src:/app/src
       - ./tests:/app/tests
+      - &tools-mount ./tools:/app/tools:ro
+      - &docs-mount ./docs:/app/docs:ro
+      - &webapp-mount ./frontend/webapp:/app/frontend/webapp:ro
+      - &shared-mount ./frontend/shared:/app/frontend/shared:ro
+      - &deck-mount ./frontend/docs-deck:/app/frontend/docs-deck:ro
+      - &architecture-mount ./ARCHITECTURE.md:/app/ARCHITECTURE.md:ro
       - &main-mount ./main.py:/app/main.py:ro
       - &project-mount ./pyproject.toml:/app/pyproject.toml:ro
     command: ["python", "-m", "pytest"]
@@ -45,6 +52,12 @@ services:
     volumes:
       - ./src:/app/src:ro
       - ./tests:/app/tests:ro
+      - *tools-mount
+      - *docs-mount
+      - *webapp-mount
+      - *shared-mount
+      - *deck-mount
+      - *architecture-mount
       - *main-mount
       - *project-mount
       - ./reports:/app/reports

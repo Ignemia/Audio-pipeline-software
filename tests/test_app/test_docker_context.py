@@ -1,5 +1,6 @@
 """The Docker build context holds what the tests read, and nothing local or private."""
 
+import re
 from pathlib import Path
 
 from src.dsp_inference import InferenceConstants
@@ -43,6 +44,26 @@ class TestDockerContext:
             assert "\n  simply-voice-models:\n" in compose[compose.index("\nvolumes:") :]
             image = (root / "Dockerfile").read_text(encoding="utf-8")
             assert folder in image[image.index("RUN useradd") : image.index("\nUSER ")]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_checked_folders_come_from_the_host(self) -> None:
+        """The tests compare these folders with src, so an old copy in the image fails them."""
+        try:
+            root = Path(__file__).resolve().parents[2]
+            compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
+            services = re.split(r"(?m)^  (?=[a-z-]+:$)", compose[compose.index("\nservices:") :])
+            tests, sca = (
+                next(text for text in services if text.startswith(f"{name}:"))
+                for name in ("tests", "sca")
+            )
+            folders = ("tools", "docs", "frontend/webapp", "frontend/shared", "frontend/docs-deck")
+            for folder in folders:
+                mount = re.search(rf"- &(\S+) \./{folder}:/app/{folder}:ro\n", tests)
+                assert mount, folder
+                assert f"- *{mount[1]}\n" in sca, folder
         except Exception:
             raise
         finally:
