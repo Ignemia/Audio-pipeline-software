@@ -86,66 +86,52 @@
       "methods": []
     },
     {
-      "name": "RuntimeLogSeverity",
-      "stereotype": "enum",
-      "change": "new",
-      "layer": "diagnostics",
-      "module": "src/diagnostics/enums.py",
-      "doc": "IntEnum with the stdlib logging values: DEBUG = 10, INFO = 20, WARNING = 30, ERROR = 40, CRITICAL = 50.",
-      "attributes": [
-        "ALWAYS_ON (no --dev) = {DEBUG, ERROR, CRITICAL}; --dev = every severity"
-      ],
-      "methods": []
-    },
-    {
       "name": "RuntimeLog",
       "stereotype": "class",
       "change": "new",
       "layer": "diagnostics",
       "module": "src/diagnostics/runtime_log/runtime_log.py",
-      "doc": "The single static logging facade every host-layer class calls (no instances, no injection). Without --dev only DEBUG, ERROR and CRITICAL are kept, each with a call stack; INFO and WARNING return immediately. With --dev every severity is kept. Records live in RAM (RuntimeLogBuffer) and a daemon thread writes them every 10 s in the standard logging text format; the final write happens in s_Shutdown at graceful exit. Never call it from audio callbacks or m_process (it takes a short lock and allocates).",
+      "doc": "The single static logging facade every host-layer class calls (no instances, no injection). Without --dev only DEBUG, ERROR and CRITICAL are kept, each with a call stack; INFO and WARNING return immediately. With --dev every severity is kept. Records live in RAM (RuntimeLogBuffer) and a daemon thread writes them every 10 s in the standard logging text format; the final write happens in s_Shutdown at graceful exit. Never call it from audio callbacks or m_process (it takes a short lock and allocates). The flush thread was moved later to RuntimeLogFlushWorker (c_FlushLoop is gone).",
       "attributes": [
         "__c_dev_mode: bool",
         "__c_buffer: RuntimeLogBuffer",
         "__c_writer: RuntimeLogFileWriter | None",
-        "__c_flush_thread: threading.Thread | None",
-        "__c_wake: threading.Event",
-        "__c_stop: threading.Event"
+        "__c_worker: RuntimeLogFlushWorker"
       ],
       "methods": [
         {
           "name": "s_Debug",
-          "signature": "(message: str, category: RuntimeEventCategory = RuntimeEventCategory.GENERAL, **fields: object) -> bool",
+          "signature": "(message: str, category: RuntimeEventCategory=RuntimeEventCategory.GENERAL, /, **fields: object) -> bool",
           "doc": "Always kept; records the caller's stack (max STACK_MAX_FRAMES)."
         },
         {
           "name": "s_Info",
-          "signature": "(message: str, category: RuntimeEventCategory = RuntimeEventCategory.GENERAL, **fields: object) -> bool",
+          "signature": "(message: str, category: RuntimeEventCategory=RuntimeEventCategory.GENERAL, /, **fields: object) -> bool",
           "doc": "Kept only with --dev."
         },
         {
           "name": "s_Warning",
-          "signature": "(message: str, category: RuntimeEventCategory = RuntimeEventCategory.GENERAL, **fields: object) -> bool",
+          "signature": "(message: str, category: RuntimeEventCategory=RuntimeEventCategory.GENERAL, /, **fields: object) -> bool",
           "doc": "Kept only with --dev."
         },
         {
           "name": "s_Error",
-          "signature": "(message: str, category: RuntimeEventCategory = RuntimeEventCategory.GENERAL, exc: BaseException | None = None, **fields: object) -> bool",
+          "signature": "(message: str, category: RuntimeEventCategory=RuntimeEventCategory.GENERAL, /, exc: BaseException | None=None, **fields: object) -> bool",
           "doc": "Always kept; traceback of exc, else the caller's stack."
         },
         {
           "name": "s_Critical",
-          "signature": "(message: str, category: RuntimeEventCategory = RuntimeEventCategory.GENERAL, exc: BaseException | None = None, **fields: object) -> bool",
+          "signature": "(message: str, category: RuntimeEventCategory=RuntimeEventCategory.GENERAL, /, exc: BaseException | None=None, **fields: object) -> bool",
           "doc": "Always kept; also wakes the flush thread at once."
         },
         {
           "name": "s_IsEnabled",
-          "signature": "(severity: RuntimeLogSeverity) -> bool",
+          "signature": "(severity: DspLogSeverity) -> bool",
           "doc": "Cheap check so callers can skip building expensive messages."
         },
         {
           "name": "s_Configure",
-          "signature": "(dev_mode: bool, logs_dir: Path, flush_interval_s: float = FLUSH_INTERVAL_S) -> ServiceResult[Path]",
+          "signature": "(dev_mode: bool, logs_dir: Path, flush_interval_s: float=DiagnosticsConstants.FLUSH_INTERVAL_S, run_stamp: str | None=None) -> ServiceResult[Path]",
           "doc": "Called first by the launcher; before it every call returns False and keeps nothing."
         },
         {
@@ -167,11 +153,6 @@
           "name": "s_GetStatusDict",
           "signature": "() -> dict[str, object]",
           "doc": "dev_mode, log path, buffered, staged, dropped, last flush time."
-        },
-        {
-          "name": "c_FlushLoop",
-          "signature": "() -> bool",
-          "doc": "Thread body: wait(FLUSH_INTERVAL_S or early wake) -> drain -> sort -> format -> write -> end drain."
         }
       ]
     },
@@ -186,7 +167,7 @@
         "seq: int",
         "wall_ns: int (time.time_ns)",
         "mono_ns: int (time.perf_counter_ns)",
-        "severity: RuntimeLogSeverity",
+        "severity: DspLogSeverity",
         "category: RuntimeEventCategory",
         "thread_name: str",
         "location: str (module:line function)",
@@ -219,7 +200,7 @@
       "methods": [
         {
           "name": "m_append",
-          "signature": "(severity, category, thread_name, location, message, fields, stack) -> bool",
+          "signature": "(severity: DspLogSeverity, category: RuntimeEventCategory, thread_name: str, location: str, message: str, fields: dict[str, Any], stack: tuple[str, ...], event_mono_ns: int=0) -> bool",
           "doc": "Stamp seq/wall_ns/mono_ns under the lock; append to staging when writing else main; at capacity drop DEBUG/INFO/WARNING (count) but always accept ERROR/CRITICAL; returns True when the early-flush threshold is reached."
         },
         {
@@ -229,7 +210,7 @@
         },
         {
           "name": "m_end_drain",
-          "signature": "(written_ok: bool) -> int",
+          "signature": "(written_ok: bool, written_count: int=0) -> int",
           "doc": "OK: main = staging, staging = []; failed: main = batch + staging (retry next sync); writing = False; returns records cleared."
         },
         {
@@ -268,14 +249,9 @@
       "change": "new",
       "layer": "diagnostics",
       "module": "src/diagnostics/runtime_log_file_writer/runtime_log_file_writer.py",
-      "doc": "Appends formatted batches to logs/run-<UTC yyyymmdd-HHMMSS>.log. The file is created lazily on the first non-empty batch (a clean run without --dev creates nothing). Rotates at LOG_MAX_BYTES to run-<ts>.1.log ... keeping LOG_BACKUP_COUNT parts; flush + os.fsync after each batch.",
+      "doc": "Appends formatted batches to logs/run-<UTC yyyymmdd-HHMMSS>.log. The file is created lazily on the first non-empty batch (a clean run without --dev creates nothing). Rotates at LOG_MAX_BYTES to run-<ts>.1.log ... keeping LOG_BACKUP_COUNT parts; flush + os.fsync after each batch. m_configure was removed later; the constructor takes the values.",
       "attributes": [],
       "methods": [
-        {
-          "name": "m_configure",
-          "signature": "(logs_dir: Path, run_stamp: str) -> bool",
-          "doc": "No filesystem access yet."
-        },
         {
           "name": "m_write_batch",
           "signature": "(text: str) -> ServiceResult[int]",
@@ -294,7 +270,7 @@
       "change": "new",
       "layer": "dsp_core",
       "module": "src/dsp_core/enums.py",
-      "doc": "IntEnum mirroring RuntimeLogSeverity (DEBUG 10 ... CRITICAL 50) so the DSP libraries never import the host package.",
+      "doc": "IntEnum with the stdlib logging values (DEBUG 10 ... CRITICAL 50), used by both layers; the planned host twin RuntimeLogSeverity was not kept.",
       "attributes": [
         "DEBUG, INFO, WARNING, ERROR, CRITICAL"
       ],
@@ -350,38 +326,38 @@
       "change": "new",
       "layer": "dsp_core",
       "module": "src/dsp_core/dsp_log/dsp_log.py",
-      "doc": "Static logging facade for every DSP library (dsp_core, dsp_math, dsp_output_controls, dsp_nodes, dsp_graph, dsp_cli). Lane B: s_Debug..s_Critical forward to the installed IDspLogSink (no sink -> no-op, so libraries stay silent when used standalone). When called on the thread marked real-time (e.g. a parameter command applied between blocks), the entry is not forwarded there: it is parked in a bounded deque (256) and delivered later from a drain thread, without a stack. Lane C: s_RtEvent / s_RtException write into preallocated rings and never lock, format or create arrays.",
+      "doc": "Static logging facade for every DSP library (dsp_core, dsp_math, dsp_output_controls, dsp_nodes, dsp_graph, dsp_cli). Lane B: s_Debug..s_Critical forward to the installed IDspLogSink (no sink -> no-op, so libraries stay silent when used standalone). When called on the thread marked real-time (e.g. a parameter command applied between blocks), the entry is not forwarded there: it is parked in DspDeferredLogQueue (256 entries) and delivered later from a drain thread, without a stack. Lane C: s_RtEvent / s_RtException write into a preallocated ring and never lock, format or create arrays. The object ring was removed later: a caught exception travels in the event, and deferred entries wait in DspDeferredLogQueue.",
       "attributes": [
         "__c_sink: IDspLogSink | None = None",
         "__c_rt_ident: int = 0",
         "__c_events: DspEventRing",
-        "__c_objects: DspObjectRing",
+        "__c_deferred: DspDeferredLogQueue",
         "__c_components: DspComponentRegistry"
       ],
       "methods": [
         {
           "name": "s_Debug",
-          "signature": "(message: str, component: str = '', **fields: object) -> bool",
+          "signature": "(message: str, component: str='', /, **fields: object) -> bool",
           "doc": "Lane B."
         },
         {
           "name": "s_Info",
-          "signature": "(message: str, component: str = '', **fields: object) -> bool",
+          "signature": "(message: str, component: str='', /, **fields: object) -> bool",
           "doc": "Lane B."
         },
         {
           "name": "s_Warning",
-          "signature": "(message: str, component: str = '', **fields: object) -> bool",
+          "signature": "(message: str, component: str='', /, **fields: object) -> bool",
           "doc": "Lane B."
         },
         {
           "name": "s_Error",
-          "signature": "(message: str, component: str = '', exc: BaseException | None = None, **fields: object) -> bool",
+          "signature": "(message: str, component: str='', /, exc: BaseException | None=None, **fields: object) -> bool",
           "doc": "Lane B."
         },
         {
           "name": "s_Critical",
-          "signature": "(message: str, component: str = '', exc: BaseException | None = None, **fields: object) -> bool",
+          "signature": "(message: str, component: str='', /, exc: BaseException | None=None, **fields: object) -> bool",
           "doc": "Lane B."
         },
         {
@@ -406,22 +382,17 @@
         },
         {
           "name": "s_RtEvent",
-          "signature": "(code: DspEventCode, slot: int, a: float = 0.0, b: float = 0.0) -> bool",
+          "signature": "(code: DspEventCode, slot: int, first_value: float=0.0, second_value: float=0.0) -> bool",
           "doc": "Lane C: one record into DspEventRing; False (and counted) when full."
         },
         {
           "name": "s_RtException",
-          "signature": "(slot: int, exc: BaseException) -> bool",
-          "doc": "Lane C: keeps a reference to the caught exception in DspObjectRing plus a NODE_EXCEPTION event; the traceback is formatted later on the drain thread."
+          "signature": "(slot: int, exc: BaseException, count: float=0.0) -> bool",
+          "doc": "Lane C: pushes a NODE_EXCEPTION event that carries the caught exception; the traceback is formatted later on the drain thread."
         },
         {
           "name": "s_GetEventRing",
           "signature": "() -> DspEventRing",
-          "doc": "Consumer access for the drain."
-        },
-        {
-          "name": "s_GetObjectRing",
-          "signature": "() -> DspObjectRing",
           "doc": "Consumer access for the drain."
         },
         {
@@ -447,7 +418,7 @@
         },
         {
           "name": "s_EnsureLayout",
-          "signature": "(root: Path) -> ServiceResult[Path]",
+          "signature": "(root: Path, subdirs: Sequence[str]) -> ServiceResult[Path]",
           "doc": "mkdir the three subdirectories; ERROR result if not writable."
         }
       ]
@@ -458,32 +429,17 @@
       "change": "new",
       "layer": "diagnostics",
       "module": "src/diagnostics/diagnostics_options/diagnostics_options.py",
-      "doc": "Immutable probe switches derived from AppLaunchOptions.",
+      "doc": "Immutable probe switches derived from AppLaunchOptions. Its values are public attributes; the getters were removed later.",
       "attributes": [
-        "dev_enabled: bool",
-        "telemetry_enabled: bool",
-        "root_dir: Path"
+        "m_is_dev_enabled: bool",
+        "m_is_telemetry_enabled: bool",
+        "m_root_dir: Path"
       ],
       "methods": [
-        {
-          "name": "m_is_dev_enabled",
-          "signature": "() -> bool",
-          "doc": "--dev given."
-        },
-        {
-          "name": "m_is_telemetry_enabled",
-          "signature": "() -> bool",
-          "doc": "--telemetry given."
-        },
         {
           "name": "m_is_any_enabled",
           "signature": "() -> bool",
           "doc": "Either flag."
-        },
-        {
-          "name": "m_get_root_dir",
-          "signature": "() -> Path",
-          "doc": "Resolved probe root."
         },
         {
           "name": "m_to_status_dict",
@@ -503,7 +459,7 @@
       "methods": [
         {
           "name": "s_ReadTail",
-          "signature": "(path: Path, lines: int, category: RuntimeEventCategory | None = None) -> ServiceResult[list[str]]",
+          "signature": "(path: Path, lines: int, category: RuntimeEventCategory | None=None) -> ServiceResult[list[str]]",
           "doc": "Last N entries, optionally one category."
         },
         {
@@ -548,9 +504,9 @@
           "doc": ""
         },
         {
-          "name": "m_is_loopback_armed",
+          "name": "m_is_loopback_wanted",
           "signature": "() -> bool",
-          "doc": ""
+          "doc": "Return True when speaker loopback capture is wanted, running or not."
         }
       ]
     },
@@ -606,7 +562,7 @@
         },
         {
           "name": "m_get_recent_packets",
-          "signature": "(since_mono_ns: int) -> list[dict[str, object]]",
+          "signature": "(since_mono_ns: int) -> list[dict[str, Any]]",
           "doc": "Copy of buffered packets newer than the mark."
         },
         {
@@ -715,12 +671,12 @@
       "methods": [
         {
           "name": "m_push",
-          "signature": "(code: int, slot: int, a: float, b: float, t_ns: int) -> bool",
+          "signature": "(code: int, slot: int, first_value: float, second_value: float, t_ns: int, payload: object | None=None) -> bool",
           "doc": "Producer; full -> dropped += 1, False."
         },
         {
           "name": "m_drain",
-          "signature": "(max_items: int) -> list[tuple[int, int, float, float, int]]",
+          "signature": "(max_items: int) -> list[DspEvent]",
           "doc": "Consumer; allocates freely (host thread)."
         },
         {
@@ -731,26 +687,33 @@
       ]
     },
     {
-      "name": "DspObjectRing",
+      "name": "DspDeferredLogQueue",
       "stereotype": "class",
       "change": "new",
       "layer": "dsp_core",
-      "module": "src/dsp_core/dsp_object_ring/dsp_object_ring.py",
-      "doc": "Preallocated list of 256 object slots holding references the producer already owns (caught exceptions). Storing a reference does not create new objects; the consumer formats and clears the slot.",
-      "attributes": [
-        "CAPACITY = 256",
-        "slots: list[object | None]"
-      ],
+      "module": "src/dsp_core/dsp_deferred_log_queue/dsp_deferred_log_queue.py",
+      "doc": "Entries parked by the audio thread until a drain thread delivers them. It replaced the planned DspObjectRing: a caught exception now travels as the payload of DspEventRing.m_push.",
+      "attributes": [],
       "methods": [
         {
-          "name": "m_put",
-          "signature": "(obj: object) -> int",
-          "doc": "Producer; slot index or -1 when the slot is still occupied (dropped, counted)."
+          "name": "m_park",
+          "signature": "(entry: DspLogEntry) -> bool",
+          "doc": "Producer: keep one entry; never locks or blocks."
         },
         {
-          "name": "m_take",
-          "signature": "(index: int) -> object | None",
-          "doc": "Consumer; returns and clears."
+          "name": "m_deliver",
+          "signature": "(sink: IDspLogSink) -> int",
+          "doc": "Consumer: write every parked entry to the sink, oldest first; return how many."
+        },
+        {
+          "name": "m_clear",
+          "signature": "() -> bool",
+          "doc": "Discard every parked entry; the loss count stays."
+        },
+        {
+          "name": "m_get_dropped",
+          "signature": "() -> int",
+          "doc": "Return entries lost because the queue was full."
         }
       ]
     },
@@ -792,7 +755,7 @@
         },
         {
           "name": "m_write",
-          "signature": "(severity, component, message, exc, fields, stack_skip) -> bool",
+          "signature": "(severity: DspLogSeverity, component: str, message: str, exc: BaseException | None, fields: Mapping[str, object], stack_skip: int) -> bool",
           "doc": "Map and forward."
         }
       ]
@@ -803,20 +766,15 @@
       "change": "new",
       "layer": "diagnostics",
       "module": "src/diagnostics/dsp_event_drain/dsp_event_drain.py",
-      "doc": "Called by EngineStatusProbe every 250 ms (and by RuntimeLog.s_Flush / s_Shutdown): drains both rings, renders events through DspEventCatalog and the component names, formats full tracebacks of parked exceptions, forwards deferred messages, rate-limits each (code, slot) to RT_EVENT_MAX_PER_S with one 'suppressed N similar events' line, and logs ring drops as WARNING.",
+      "doc": "Called by EngineStatusProbe every 250 ms (and by RuntimeLog.s_Flush / s_Shutdown): drains the event ring, renders events through DspEventCatalog and the component names, formats full tracebacks of the exceptions the events carry, forwards deferred messages, rate-limits each (code, slot) to RT_EVENT_MAX_PER_S with one 'suppressed N similar events' line, and logs ring drops as WARNING. m_get_counts was removed later.",
       "attributes": [
         "RT_EVENT_MAX_PER_S = 10"
       ],
       "methods": [
         {
           "name": "m_drain_once",
-          "signature": "(now_ns: int) -> int",
+          "signature": "(now_ns: int | None=None) -> int",
           "doc": "Entries written to RuntimeLog."
-        },
-        {
-          "name": "m_get_counts",
-          "signature": "() -> dict[str, int]",
-          "doc": "drained, suppressed, dropped (for /api/debug/status)."
         }
       ]
     },
@@ -831,7 +789,7 @@
       "methods": [
         {
           "name": "m_write",
-          "signature": "(severity, component, message, exc, fields, stack_skip) -> bool",
+          "signature": "(severity: DspLogSeverity, component: str, message: str, exc: BaseException | None, fields: Mapping[str, object], stack_skip: int) -> bool",
           "doc": ""
         },
         {
@@ -851,9 +809,9 @@
       "attributes": [],
       "methods": [
         {
-          "name": "m_scan_file",
-          "signature": "(path: Path) -> list[str]",
-          "doc": "Violation messages 'file:line method -> call'."
+          "name": "m_scan_tree",
+          "signature": "(root: Path) -> list[str]",
+          "doc": "Return 'file:line owner.function -> call' for every forbidden call on the audio path."
         }
       ]
     },
@@ -898,12 +856,12 @@
       "methods": [
         {
           "name": "m_to_dict",
-          "signature": "() -> dict[str, object]",
+          "signature": "(final_state: SampleCaptureState | None=None, final_error: str='') -> dict[str, Any]",
           "doc": ""
         },
         {
           "name": "s_FromDict",
-          "signature": "(data: Mapping[str, object]) -> ServiceResult[DebugSampleManifest]",
+          "signature": "(data: Mapping[str, Any]) -> ServiceResult['DebugSampleManifest']",
           "doc": ""
         }
       ]
@@ -940,7 +898,7 @@
       "methods": [
         {
           "name": "m_request_capture",
-          "signature": "(taps: Sequence[str], seconds: float, label: str, known_taps: frozenset[str], sample_rate: int, context: dict[str, object]) -> ServiceResult[DebugSampleManifest]",
+          "signature": "(taps: Sequence[str], seconds: float, label: str, known_taps: frozenset[str], sample_rate: int, context: dict[str, Any]) -> ServiceResult[DebugSampleManifest]",
           "doc": "Validate (known tap ids incl. 'raw', 1-300 s, <= 8 taps, none active -> else WARNING/ERROR), allocate, arm."
         },
         {
@@ -986,7 +944,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(options: DiagnosticsOptions, capture: DebugSampleCaptureService | None, trace: TelemetryTraceRecorder | None, list_known_taps: Callable[[], frozenset[str]], get_sample_rate: Callable[[], int], describe_context: Callable[[], dict[str, Any]], guard: HostOriginGuard | None) -> None",
+          "signature": "(options: DiagnosticsOptions, capture: DebugSampleCaptureService | None, trace: TelemetryTraceRecorder | None, list_known_taps: Callable[[], frozenset[str]], get_sample_rate: Callable[[], int], describe_context: Callable[[], dict[str, Any]], guard: HostOriginGuard | None=None) -> None",
           "doc": "Bind the probe services and the providers used to describe a capture."
         },
         {
@@ -1042,25 +1000,13 @@
       "change": "edit",
       "layer": "app",
       "module": "src/app/app_launch_options/app_launch_options.py",
-      "doc": "Adds dev_mode: bool = False, telemetry_trace: bool = False, debug_dir: Path | None = None and their getters.",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "m_is_dev_mode",
-          "signature": "() -> bool",
-          "doc": ""
-        },
-        {
-          "name": "m_is_telemetry_trace",
-          "signature": "() -> bool",
-          "doc": ""
-        },
-        {
-          "name": "m_get_debug_dir",
-          "signature": "() -> Path | None",
-          "doc": ""
-        }
-      ]
+      "doc": "Adds m_is_dev_mode, m_is_telemetry_trace and m_debug_dir (public attributes; the planned getters were removed later).",
+      "attributes": [
+        "m_is_dev_mode: bool",
+        "m_is_telemetry_trace: bool",
+        "m_debug_dir: Path | None"
+      ],
+      "methods": []
     },
     {
       "name": "CliArgumentParserService",
@@ -1083,7 +1029,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(options: AppLaunchOptions, repo_root: Path, env: Mapping[str, str] | None) -> None",
+          "signature": "(options: AppLaunchOptions, repo_root: Path, env: Mapping[str, str] | None=None) -> None",
           "doc": "Resolve the probe root; nothing is created yet."
         },
         {
@@ -1093,7 +1039,7 @@
         },
         {
           "name": "m_attach_engine",
-          "signature": "(view: IEngineStatusView, read_output_status: Callable[[], dict[str, OutputSinkStatus]] | None, read_device_facts: Callable[[], dict[str, Any]] | None) -> bool",
+          "signature": "(view: IEngineStatusView, read_output_status: Callable[[], dict[str, OutputSinkStatus]] | None=None, read_device_facts: Callable[[], dict[str, Any]] | None=None) -> bool",
           "doc": "Create the engine status probe."
         },
         {
@@ -1147,13 +1093,39 @@
         },
         {
           "name": "m_sample",
-          "signature": "(now_ns: int | None = None) -> dict[str, Any]",
+          "signature": "(now_ns: int | None=None) -> ProcessLoadSample | None",
           "doc": "cpu_pct, threads, gc counters, pauses since the previous sample."
         },
         {
           "name": "m_get_last",
-          "signature": "() -> dict[str, Any]",
+          "signature": "() -> ProcessLoadSample | None",
           "doc": "Last sample (used by the trace)."
+        }
+      ]
+    },
+    {
+      "name": "RuntimeLogFlushWorker",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "diagnostics",
+      "module": "src/diagnostics/runtime_log_flush_worker/runtime_log_flush_worker.py",
+      "doc": "Waits for the interval or an early wake, then writes; one thread for the whole process.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "(interval_s: float) -> bool",
+          "doc": "Start the thread (idempotent); a thread that did not stop in time works on."
+        },
+        {
+          "name": "m_wake",
+          "signature": "() -> bool",
+          "doc": "Write soon instead of at the end of the interval."
+        },
+        {
+          "name": "m_stop",
+          "signature": "(timeout_s: float) -> bool",
+          "doc": "End the thread; False when it was still writing after timeout_s."
         }
       ]
     }
@@ -1305,12 +1277,6 @@
     },
     {
       "src": "RuntimeLog",
-      "dst": "RuntimeLogSeverity",
-      "kind": "uses",
-      "label": ""
-    },
-    {
-      "src": "RuntimeLog",
       "dst": "RuntimeEventCategory",
       "kind": "uses",
       "label": ""
@@ -1371,9 +1337,9 @@
     },
     {
       "src": "DspLog",
-      "dst": "DspObjectRing",
+      "dst": "DspDeferredLogQueue",
       "kind": "composes",
-      "label": "lane C"
+      "label": "deferred entries"
     },
     {
       "src": "DspLog",
@@ -1488,6 +1454,12 @@
       "dst": "ProcessLoadProbe",
       "kind": "composes",
       "label": ""
+    },
+    {
+      "src": "RuntimeLog",
+      "dst": "RuntimeLogFlushWorker",
+      "kind": "composes",
+      "label": "flush thread"
     }
   ],
   "sequences": [
@@ -1603,7 +1575,6 @@
       "participants": [
         "AudioNode",
         "DspLog",
-        "DspObjectRing",
         "DspEventRing",
         "EngineStatusProbe",
         "DspEventDrain",
@@ -1618,27 +1589,15 @@
         },
         {
           "from": "DspLog",
-          "to": "DspObjectRing",
-          "text": "m_put(exc)",
-          "note": "reference only"
-        },
-        {
-          "from": "DspLog",
           "to": "DspEventRing",
-          "text": "m_push(NODE_EXCEPTION, slot, failures, object index, t_ns)",
-          "note": "no lock, no format"
+          "text": "m_push(NODE_EXCEPTION, slot, failures, 0.0, t_ns, exc)",
+          "note": "no lock, no format; the event carries the exception"
         },
         {
           "from": "EngineStatusProbe",
           "to": "DspEventDrain",
           "text": "m_drain_once(now)",
           "note": "every 250 ms"
-        },
-        {
-          "from": "DspEventDrain",
-          "to": "DspObjectRing",
-          "text": "m_take(index)",
-          "note": "format traceback here"
         },
         {
           "from": "DspEventDrain",
@@ -1765,12 +1724,12 @@
     },
     {
       "id": "D4b",
-      "title": "DSP lane C: event codes + catalog, event/object rings, DspLog real-time methods, AudioNode + ScratchBuffer + pipeline hooks, DspEventDrain, CLI sink, architecture rule",
+      "title": "DSP lane C: event codes + catalog, event ring and deferred queue, DspLog real-time methods, AudioNode + ScratchBuffer + pipeline hooks, DspEventDrain, CLI sink, architecture rule",
       "layer": "dsp_core + dsp_math + dsp_graph + diagnostics + dsp_cli + architecture",
       "files": [
         "src/dsp_core/dsp_event_catalog/dsp_event_catalog.py",
         "src/dsp_core/dsp_event_ring/dsp_event_ring.py",
-        "src/dsp_core/dsp_object_ring/dsp_object_ring.py",
+        "src/dsp_core/dsp_deferred_log_queue/dsp_deferred_log_queue.py",
         "src/dsp_core/dsp_log/dsp_log.py",
         "src/dsp_core/audio_node/audio_node.py",
         "src/dsp_math/scratch_buffer/scratch_buffer.py",
@@ -1790,7 +1749,6 @@
         "T-4003-34",
         "T-4003-35",
         "T-4003-36",
-        "T-4003-41",
         "T-4003-47",
         "T-4003-49",
         "T-4003-52",
@@ -2165,14 +2123,6 @@
       "status": "written"
     },
     {
-      "id": "T-4003-41",
-      "file": "tests/test_dsp_core/test_dsp_event_ring.py",
-      "name": "test_object_ring_put_take_and_full_slot",
-      "verifies": "Object ring round trip and refusal of an occupied slot.",
-      "threshold": "",
-      "status": "written"
-    },
-    {
       "id": "T-4003-42",
       "file": "tests/test_diagnostics/test_telemetry_trace_recorder.py",
       "name": "test_stops_writing_at_size_cap_but_keeps_recent_packets",
@@ -2312,7 +2262,7 @@
     },
     {
       "id": "D3",
-      "text": "Caps (user): action log 10 MB x 5 files, samples 500 MB total (oldest capture deleted first), 30 s (raised to 300 s by the user on 2026-12-13, KD-018) and 8 taps per capture, one capture at a time; telemetry trace stops at 50 MB per run (agent addition)."
+      "text": "Caps (user): action log 10 MB x 5 files, samples 500 MB total (oldest capture deleted first), 30 s (raised to 300 s by the user on 2026-12-13, KD-018) and 8 taps per capture, one capture at a time; telemetry trace stops at 50 MB per run (agent addition). Logs and traces of older runs are deleted at the start: the newest 20 runs are kept (`DiagnosticsConstants.RUNS_KEPT`, `PD-002`)."
     },
     {
       "id": "D4",
@@ -2368,7 +2318,7 @@
     },
     {
       "id": "V3",
-      "text": "Deviation (implementation 2026-12-10): Lane-B real-time deferral uses a bounded deque (256) inside `DspLog`, drained by the RuntimeLog sync; there is no `DEFERRED_MESSAGE` event code and the object ring only carries node exceptions."
+      "text": "Deviation (implementation 2026-12-10): Lane-B real-time deferral uses a bounded queue (`DspDeferredLogQueue`, 256 entries) inside `DspLog`, drained by the RuntimeLog sync; there is no `DEFERRED_MESSAGE` event code, and a caught exception travels as the payload of its event."
     },
     {
       "id": "V4",
@@ -2445,6 +2395,10 @@
     {
       "id": "V22",
       "text": "Deviation (implementation 2026-12-10): Known limitation: the final log push on a real SIGINT/SIGTERM is covered by unit tests and the launcher's `finally`, but was not exercised against a live process by the agent."
+    },
+    {
+      "id": "V23",
+      "text": "Deviation (noted 2026-12-29): `DspObjectRing` and `RuntimeEventCategorizer` are not in the code. A caught exception travels as the payload of `DspEventRing.m_push`, lane-B entries of the real-time thread wait in `DspDeferredLogQueue`, and each `ApiRoute` carries its `RuntimeEventCategory`, which `ApiActionLogger` (V7) writes with the request."
     },
     {
       "id": "Q1",
