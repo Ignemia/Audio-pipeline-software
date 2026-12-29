@@ -7,12 +7,19 @@ from typing import Any
 import numpy as np
 import pytest
 
-from src.dsp_core import NodeIds
-from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
+from src.dsp_core import DspLog, DspLogSeverity, NodeIds, ServiceResult, StatusCode
+from src.dsp_graph import (
+    AudioGraphService,
+    AudioPipelineService,
+    AuditionSelection,
+    GraphConstants,
+    GraphEdge,
+)
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.dsp_nodes.speech_gate import SpeechGateNode
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
+from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.thread_spy import ThreadSpy
 
@@ -103,6 +110,37 @@ class TestSoloCloneWorkers:
         except Exception:
             raise
         finally:
+            pipe.m_stop_async_workers()
+
+    def test_a_worker_that_does_not_start_or_stop_is_logged(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Both the gate in the chain and its clone say why the audio thread does their work."""
+        pipe, _ = self.c_Rig(monkeypatch)
+        refusal = ServiceResult.s_Err("still busy", StatusCode.ERROR, False)
+        sink = RecordingDspLogSink()
+        try:
+            solo = AuditionSelection.s_FromNodeIds([NodeIds.SPEECH_GATE])
+            assert pipe.m_switch_audition(solo, lambda select: select()).m_is_ok()
+            assert pipe.m_start_async_workers() == 2
+            DspLog.s_InstallSink(sink)
+            with monkeypatch.context() as patch:
+                patch.setattr(SpeechGateNode, "m_start_async_worker", lambda _node: refusal)
+                patch.setattr(SpeechGateNode, "m_stop_async_worker", lambda _node: refusal)
+                assert pipe.m_start_async_workers() == 0
+                assert pipe.m_stop_async_workers() == 0
+            severity = DspLogSeverity.WARNING
+            assert [entry[:3] for entry in sink.m_entries] == [
+                (severity, NodeIds.SPEECH_GATE, GraphConstants.MSG_WORKER_NOT_STARTED),
+                (severity, NodeIds.SPEECH_GATE, GraphConstants.MSG_WORKER_NOT_STARTED),
+                (severity, NodeIds.SPEECH_GATE, GraphConstants.MSG_WORKER_NOT_STOPPED),
+                (severity, NodeIds.SPEECH_GATE, GraphConstants.MSG_WORKER_NOT_STOPPED),
+            ]
+            assert {str(fields["reason"]) for _, fields in sink.m_payloads} == {"still busy"}
+        except Exception:
+            raise
+        finally:
+            DspLog.s_InstallSink(None)
             pipe.m_stop_async_workers()
 
     def test_solo_chosen_while_audio_is_stopped_gets_a_worker(

@@ -20,6 +20,9 @@ class GraphConstants:
     MSG_SELF_LOOP: str = "Self-loop edge is forbidden in DAG"
     MSG_CYCLE_DETECTED: str = "The wires would make a loop"
     MSG_PLAN_COMPILED: str = "Audio DAG compiled cleanly"
+    MSG_WORKER_NOT_STARTED: str = "The background worker of a node did not start"
+    MSG_WORKER_NOT_STOPPED: str = "The background worker of a node did not stop"
+    MSG_WORKERS_FAILED: str = "The background workers could not be started or stopped"
     MSG_VOICE_MODELS_LOADED: str = "Detector model loaded"
     MSG_VOICE_MODELS_UNUSED: str = (
         "Model downloaded; no speech gate uses it yet (choose it as Detector Backend)"

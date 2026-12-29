@@ -10,7 +10,6 @@ from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
     DspLog,
-    IAsyncWorkerNode,
     IAudioTapSink,
     IVoiceActivitySource,
     SampleRateRange,
@@ -30,6 +29,7 @@ from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.enums import AuditionMode
 from src.dsp_graph.graph_constants import GraphConstants
+from src.dsp_graph.node_worker_supervisor import NodeWorkerSupervisor
 from src.dsp_graph.pipeline_block_output import PipelineBlockOutput
 from src.dsp_graph.pipeline_fault_summary import PipelineFaultSummary
 from src.dsp_math import FadeCurve, ParametricCrossfader, ScratchBuffer
@@ -210,12 +210,10 @@ class AudioPipelineService:
     def m_start_async_workers(self) -> int:
         """Start every graph and shadow-clone worker thread (engine start); returns the count."""
         try:
-            started = 0
-            for node in self.__m_graph.m_get_all_nodes():
-                if isinstance(node, IAsyncWorkerNode) and node.m_start_async_worker().m_is_ok():
-                    started += 1
+            started = NodeWorkerSupervisor.s_StartAll(self.__m_graph.m_get_all_nodes())
             return started + self.__m_shadow_pool.m_start_async_workers(self.m_sample_rate)
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Error(GraphConstants.MSG_WORKERS_FAILED, exc=exc)
             return 0
         finally:
             pass
@@ -226,16 +224,10 @@ class AudioPipelineService:
         The clones come last: one that is prepared meanwhile follows its original.
         """
         try:
-            stopped = 0
-            for node in self.__m_graph.m_get_all_nodes():
-                if (
-                    isinstance(node, IAsyncWorkerNode)
-                    and node.m_is_async_worker_running()
-                    and node.m_stop_async_worker().m_is_ok()
-                ):
-                    stopped += 1
+            stopped = NodeWorkerSupervisor.s_StopAll(self.__m_graph.m_get_all_nodes())
             return stopped + self.__m_shadow_pool.m_stop_async_workers()
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Error(GraphConstants.MSG_WORKERS_FAILED, exc=exc)
             return 0
         finally:
             pass

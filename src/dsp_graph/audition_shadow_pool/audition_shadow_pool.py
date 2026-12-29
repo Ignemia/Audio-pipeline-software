@@ -2,7 +2,9 @@
 
 import threading
 
-from src.dsp_core import AudioNode, IAsyncWorkerNode
+from src.dsp_core import AudioNode, DspLog, IAsyncWorkerNode
+from src.dsp_graph.graph_constants import GraphConstants
+from src.dsp_graph.node_worker_supervisor import NodeWorkerSupervisor
 from src.dsp_graph.shadow_slot import ShadowSlot
 
 
@@ -134,17 +136,15 @@ class AuditionShadowPool:
         The rate comes first: a new one rebuilds a running worker, which has to join its thread.
         """
         try:
-            started = 0
             with self.__m_build_lock:
-                for node in self.m_get_nodes():
-                    if not isinstance(node, IAsyncWorkerNode):
-                        continue
-                    if node.m_get_sample_rate() != sample_rate:
+                clones = self.m_get_nodes()
+                for node in clones:
+                    is_worker = isinstance(node, IAsyncWorkerNode)
+                    if is_worker and node.m_get_sample_rate() != sample_rate:
                         node.m_set_sample_rate(sample_rate)
-                    if node.m_start_async_worker().m_is_ok():
-                        started += 1
-            return started
-        except Exception:
+                return NodeWorkerSupervisor.s_StartAll(clones)
+        except Exception as exc:
+            DspLog.s_Error(GraphConstants.MSG_WORKERS_FAILED, exc=exc)
             return 0
         finally:
             pass
@@ -152,17 +152,10 @@ class AuditionShadowPool:
     def m_stop_async_workers(self) -> int:
         """Join every clone's background worker thread; returns how many were stopped."""
         try:
-            stopped = 0
             with self.__m_build_lock:
-                for node in self.m_get_nodes():
-                    if (
-                        isinstance(node, IAsyncWorkerNode)
-                        and node.m_is_async_worker_running()
-                        and node.m_stop_async_worker().m_is_ok()
-                    ):
-                        stopped += 1
-            return stopped
-        except Exception:
+                return NodeWorkerSupervisor.s_StopAll(self.m_get_nodes())
+        except Exception as exc:
+            DspLog.s_Error(GraphConstants.MSG_WORKERS_FAILED, exc=exc)
             return 0
         finally:
             pass
