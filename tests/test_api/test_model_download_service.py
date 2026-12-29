@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from src.api import ModelDownloadService, ModelDownloadSource, ModelDownloadState
+from src.api.model_download_constants import ModelDownloadConstants
 from src.dsp_core import ServiceResult
 from src.dsp_inference import ModelAssetId
 from src.dsp_nodes.speech_gate import SpeechGateConstants
@@ -159,6 +160,67 @@ class TestModelDownloadService:
             status = svc.m_get_status_dict()
             assert status["state"] == "done" and status["loaded"] is False
             assert status["error"] == "fallback detector still running"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_raising_download_ends_as_failed_and_can_be_repeated(self, tmp_path: Path) -> None:
+        """It must not stay "running", which would refuse every later download."""
+        try:
+            attempts: list[Path] = []
+
+            def fetch(dest: Path) -> ServiceResult[str]:
+                """Break the first time, like a connection that is cut."""
+                attempts.append(dest)
+                if len(attempts) == 1:
+                    raise OSError("connection lost")
+                return ServiceResult.s_Ok("x")
+
+            svc = self.c_Silero(fetch, str(tmp_path / "silero_vad.onnx"))
+            assert svc.m_start().m_is_ok() and svc.m_join(10.0)
+            status = svc.m_get_status_dict()
+            assert status["state"] == ModelDownloadState.FAILED.value
+            assert status["error"] == "connection lost"
+            assert svc.m_start().m_is_ok() and svc.m_join(10.0)
+            status = svc.m_get_status_dict()
+            assert status["state"] == ModelDownloadState.DONE.value and status["error"] == ""
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_model_without_a_fetcher_is_refused(self, tmp_path: Path) -> None:
+        """The answer says so, and the model stays idle."""
+        try:
+            svc = self.c_Silero(lambda _d: ServiceResult.s_Ok("x"), str(tmp_path / "vad.onnx"))
+            other = ModelAssetId.DPDFNET_2.value
+            refused = svc.m_start(other)
+            assert refused.m_is_err()
+            assert refused.m_get_message() == ModelDownloadConstants.MSG_NO_FETCHER
+            assert svc.m_get_status_dict(other)["state"] == ModelDownloadState.IDLE.value
+            assert svc.m_is_running() is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_raising_reload_keeps_the_finished_download(self, tmp_path: Path) -> None:
+        """The file is there, so the state is done; only the loading is reported as failed."""
+        try:
+
+            def reload_detectors() -> ServiceResult[bool]:
+                """Break while the new model is loaded."""
+                raise RuntimeError("damaged model")
+
+            svc = self.c_Silero(
+                lambda _d: ServiceResult.s_Ok("x"), str(tmp_path / "vad.onnx"), reload_detectors
+            )
+            assert svc.m_start().m_is_ok() and svc.m_join(10.0)
+            status = svc.m_get_status_dict()
+            assert status["state"] == ModelDownloadState.DONE.value
+            assert status["loaded"] is False
+            assert "damaged model" in str(status["error"])
         except Exception:
             raise
         finally:
