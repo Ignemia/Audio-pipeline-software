@@ -71,6 +71,22 @@ class TestAecSettingEffects:
         finally:
             pass
 
+    def test_canceller_learns_after_leaving_basic_mode_at_zero_strength(self) -> None:
+        """Advanced mode uses the step size it shows, although Basic had the canceller off."""
+        try:
+            node = self.c_Node({})
+            assert node.m_set_config_mode(NodeConfigMode.BASIC)
+            assert node.m_set_parameter(AecParamKeys.AEC_STRENGTH, 0.0).m_is_ok()
+            assert node.m_set_config_mode(NodeConfigMode.ADVANCED)
+            ref = self.c_Noise(7, 48000 * 3)
+            mic = Aec_Apply_Sparse_Rir(ref, delay_samples=960)
+            out, _ = self.c_Run(node, ref, mic)
+            assert self.c_PowerDb(mic[-48000:]) - self.c_PowerDb(out[-48000:]) > 15.0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_tail_length_decides_whether_a_200_ms_echo_is_reached(self) -> None:
         """A 32 ms tail leaves a 200 ms echo alone, a 256 ms tail removes it."""
         try:

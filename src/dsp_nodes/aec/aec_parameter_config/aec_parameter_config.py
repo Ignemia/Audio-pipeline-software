@@ -107,10 +107,10 @@ class AecParameterConfig:
         """Derive effective stepSize, resDepthDb, and dtdSensitivity from Basic strength."""
         try:
             if self.m_aec_strength <= DspConstants.ZERO:
-                self.m_step_size = DspConstants.ZERO
+                self.m_step_size = AecConstants.BASIC_MIN_STEP_SIZE
                 self.m_res_depth_db = DspConstants.ZERO
-                target_params[AecParamKeys.STEP_SIZE] = AecConstants.BASIC_MIN_STEP_SIZE
-                target_params[AecParamKeys.RES_DEPTH_DB] = DspConstants.ZERO
+                target_params[AecParamKeys.STEP_SIZE] = self.m_step_size
+                target_params[AecParamKeys.RES_DEPTH_DB] = self.m_res_depth_db
             else:
                 frac = self.m_aec_strength / AecConstants.PERCENT_DIVISOR
                 self.m_step_size = round(
