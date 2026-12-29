@@ -636,7 +636,7 @@ simply-voice/
     │   ├── io_common/      # io_level_node, io_node_constants, io_node_param_keys, io_node_telemetry_keys, io_preset_catalog
     │   ├── passthrough/    # passthrough_audio_node, passthrough_constants
     │   ├── class_node_factory/, default_node_catalog/, catalog_entry/   # the single list of nodes (NodeRegistry entries)
-    │   ├── denoise/        denoise_constants, denoise_engine, denoise_engine_choice, denoise_engine_factory,
+    │   ├── denoise/        aligned_output_ring, denoise_constants, denoise_engine, denoise_engine_choice, denoise_engine_factory,
     │   │                          denoise_engine_loader, denoise_engine_planner, denoise_engine_qualifier,
     │   │                          denoise_hardware_advisor, denoise_inference_worker, denoise_model_facts,
     │   │                          denoise_model_matrix,
@@ -644,7 +644,7 @@ simply-voice/
     │   │                          denoise_preset_catalog, denoise_preview_copies, denoise_priority_controller,
     │   │                          denoise_rest_controller,
     │   │                          denoise_speed_check, denoise_status_reporter, denoise_stream_aligner,
-    │   │                          denoise_telemetry_keys, dpdf_net_engine, fast_enhancer_engine,
+    │   │                          denoise_telemetry_keys, dpdf_net_engine, engine_restart_limiter, fast_enhancer_engine,
     │   │                          i_denoise_engine_factory, i_denoise_engine_planner, inworld_engine, mlx_inworld_engine,
     │   │                          paired_hop_engine
     │   ├── eq/             # eq_band_layout, eq_constants, eq_design, eq_design_slot, eq_design_worker, eq_designer,
