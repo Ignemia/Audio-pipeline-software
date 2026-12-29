@@ -10,13 +10,13 @@ from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_graph_merger.utils import (
     Config_Describe_Edge,
     Config_Describe_Edge_Rejection,
-    Config_Has_Path,
+    Config_Drop_Unfed_Wires,
 )
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_graph import GraphConstants, GraphEdge, INodeGraphView
+from src.dsp_graph import ExecutionPlanCompiler, GraphEdge, INodeGraphView
 
 
 class SettingsGraphMerger:
@@ -114,10 +114,9 @@ class SettingsGraphMerger:
     def __m_is_cut_off(self, edges: list[GraphEdge], current: UserSettingsDocument) -> bool:
         """Return True when these wires lead nowhere, but the current ones reach the output."""
         try:
-            ends = (GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID)
-            return not Config_Has_Path(edges, *ends) and Config_Has_Path(
-                list(current.m_get_edges()), *ends
-            )
+            return not ExecutionPlanCompiler.s_LeadsToOutput(
+                edges
+            ) and ExecutionPlanCompiler.s_LeadsToOutput(list(current.m_get_edges()))
         except Exception as exc:
             raise RuntimeError("Failed to follow the wiring to the output") from exc
         finally:
@@ -236,6 +235,7 @@ class SettingsGraphMerger:
             kept: list[GraphEdge] = []
             seen: set[GraphEdge] = set()
             requested: list[GraphEdge] = []
+            places: dict[GraphEdge, str] = {}
             for index, item in enumerate(items):
                 entry_path = ImportReportPaths.s_Index(path, index)
                 entry = report.m_take_object(
@@ -258,6 +258,7 @@ class SettingsGraphMerger:
                     continue
                 seen.add(edge)
                 kept.append(edge)
+                places[edge] = entry_path
             if self.__m_env_policy is not None:
                 # Join the chain again where a locked node was taken out of it.
                 for edge in self.__m_env_policy.m_drop_locked_edges(requested):
@@ -269,7 +270,7 @@ class SettingsGraphMerger:
                     ):
                         seen.add(edge)
                         kept.append(edge)
-            return kept
+            return Config_Drop_Unfed_Wires(kept, known_ids, places, path, report)
         except Exception as exc:
             report.m_reject(
                 ImportReportPaths.s_Join(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES),

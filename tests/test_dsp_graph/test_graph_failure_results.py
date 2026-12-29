@@ -83,9 +83,6 @@ class TestGraphFailureResults:
                 ExecutionPlanCompiler.s_Sort(nodes, [broken])
             with pytest.raises(RuntimeError, match="s_FindActiveNodes"):
                 ExecutionPlanCompiler.s_FindActiveNodes(nodes, [broken])
-            graph = AudioGraphService()
-            with pytest.raises(RuntimeError, match="cycle"):
-                graph.m_has_cycle([broken])
         except Exception:
             raise
         finally:

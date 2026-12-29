@@ -8,11 +8,12 @@ from src.config import (
     ImportReportJsonKeys,
     NodePosition2D,
     SettingsImportConstants,
+    SettingsJsonKeys,
     UsageProfile,
     UserSettingsDocument,
 )
 from src.dsp_core import NodeIds
-from src.dsp_graph import GraphEdge
+from src.dsp_graph import GraphConstants, GraphEdge
 from src.dsp_nodes.denoise import DenoiseParamKeys
 from tests.support.import_loader_constants import ImportLoaderConstants
 from tests.support.loader_probe import LoaderProbe
@@ -252,6 +253,35 @@ class TestImportPartialFiles:
             )
             assert probe.m_get_params(NodeIds.DENOISE)[DenoiseParamKeys.DEVICE] == expected
             assert probe.m_get_count(action) == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_node_without_input_loses_its_wire_alone(self) -> None:
+        """The graph refuses such a wiring as a whole, so the default chain took its place."""
+        try:
+            edges = [
+                {"source_id": "input", "target_id": "eq", "target_port": "anc"},
+                {"source_id": "gate", "target_id": "eq"},
+                {"source_id": "eq", "target_id": "output"},
+            ]
+            result = LoaderProbe(
+                DefaultSettingsFactory.s_CreateDefaultDocument(),
+                {
+                    SettingsJsonKeys.GRAPH: {
+                        "active_nodes": ["input", "gate", "eq", "output"],
+                        "edges": edges,
+                    }
+                }
+            )
+            document = result.m_get_document()
+            assert document is not None
+            kept = [(e.m_source_id, e.m_target_id) for e in document.m_get_edges()]
+            assert kept == [("input", "eq"), ("eq", "output")]
+            (rejected,) = result.m_get_actions(ImportAction.REJECTED)
+            reason = str(rejected[ImportReportJsonKeys.REASON])
+            assert reason.startswith(GraphConstants.MSG_NODE_WITHOUT_INPUT)
         except Exception:
             raise
         finally:

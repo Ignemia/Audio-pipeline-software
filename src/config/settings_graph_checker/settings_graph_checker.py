@@ -55,18 +55,14 @@ class SettingsGraphChecker:
     def __m_check_wiring(
         self, graph: INodeGraphView, document: UserSettingsDocument
     ) -> ServiceResult[bool]:
-        """Every wire must join two known nodes, without a loop."""
+        """Every wire must join two known nodes, and the graph must be able to run them."""
         try:
             edges = document.m_get_edges()
             for edge in edges:
                 src = edge.m_source_id
                 dst = edge.m_target_id
-                if src == dst:
-                    return self.c_Refuse(f"{SettingsSchemaConstants.MSG_SELF_LOOP}: '{src}'")
                 if graph.m_get_node(src).m_is_err() or graph.m_get_node(dst).m_is_err():
                     return self.c_Refuse(f"Unknown node in settings edge '{src}' -> '{dst}'")
-            if graph.m_has_cycle(edges):
-                return self.c_Refuse(SettingsSchemaConstants.MSG_GRAPH_CYCLE)
             problem = graph.m_find_wiring_problem(edges)
             return self.c_Refuse(problem) if problem else ServiceResult.s_Ok(True)
         except Exception:

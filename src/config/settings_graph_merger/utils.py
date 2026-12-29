@@ -3,7 +3,8 @@
 from collections.abc import Callable
 
 from src.config.settings_import_constants import SettingsImportConstants
-from src.dsp_graph import GraphConstants, GraphEdge
+from src.config.settings_import_report import SettingsImportReport
+from src.dsp_graph import ExecutionPlanCompiler, GraphConstants, GraphEdge, InputPortRole
 
 
 def Config_Describe_Edge(edge: GraphEdge) -> str:
@@ -19,40 +20,6 @@ def Config_Describe_Edge(edge: GraphEdge) -> str:
         pass
 
 
-def Config_Has_Path(edges: list[GraphEdge], start_id: str, end_id: str) -> bool:
-    """Return True when the wiring leads from one node to the other."""
-    try:
-        adjacency: dict[str, list[str]] = {}
-        for existing in edges:
-            adjacency.setdefault(existing.m_source_id, []).append(existing.m_target_id)
-            adjacency.setdefault(existing.m_target_id, [])
-        pending = [start_id]
-        visited: set[str] = set()
-        while pending:
-            current = pending.pop()
-            if current == end_id:
-                return True
-            if current in visited:
-                continue
-            visited.add(current)
-            pending.extend(adjacency.get(current, []))
-        return False
-    except Exception as exc:
-        raise RuntimeError("Failed to follow the wiring") from exc
-    finally:
-        pass
-
-
-def Config_Creates_Cycle(kept: list[GraphEdge], edge: GraphEdge) -> bool:
-    """Return True when adding one edge closes a loop in the merged wiring."""
-    try:
-        return Config_Has_Path(kept, edge.m_target_id, edge.m_source_id)
-    except Exception:
-        return True
-    finally:
-        pass
-
-
 def Config_Describe_Edge_Rejection(
     edge: GraphEdge,
     active_ids: set[str],
@@ -63,8 +30,6 @@ def Config_Describe_Edge_Rejection(
 ) -> str | None:
     """Return why one parsed edge cannot enter the merged graph, or None to keep it."""
     try:
-        if edge.m_source_id == edge.m_target_id:
-            return f"{GraphConstants.MSG_SELF_LOOP}: '{edge.m_source_id}'"
         for nid in (edge.m_source_id, edge.m_target_id):
             if nid not in known_ids:
                 return f"{SettingsImportConstants.MSG_EDGE_NODE_UNKNOWN}: '{nid}'"
@@ -75,15 +40,35 @@ def Config_Describe_Edge_Rejection(
                 return f"{SettingsImportConstants.MSG_EDGE_NODE_INACTIVE}: '{nid}'"
         if edge in seen:
             return SettingsImportConstants.MSG_EDGE_DUPLICATE
-        if len(kept) >= GraphConstants.MAX_EDGES:
-            return GraphConstants.MSG_MAX_EDGES
-        port = (edge.m_target_id, edge.m_target_port)
-        if any((other.m_target_id, other.m_target_port) == port for other in kept):
-            return f"{GraphConstants.MSG_INPUT_TAKEN} '{edge.m_target_id}'"
-        if Config_Creates_Cycle(kept, edge):
-            return GraphConstants.MSG_CYCLE_DETECTED
-        return None
+        return ExecutionPlanCompiler.s_FindWireProblem(known_ids, [*kept, edge]) or None
     except Exception as exc:
         return str(exc)
+    finally:
+        pass
+
+
+def Config_Drop_Unfed_Wires(
+    kept: list[GraphEdge],
+    known_ids: set[str],
+    paths: dict[GraphEdge, str],
+    list_path: str,
+    report: SettingsImportReport,
+) -> list[GraphEdge]:
+    """Return kept without the wires from a node that gets no sound itself, each one reported.
+
+    paths gives the place of each wire in the file; a wire that the file lacks gets list_path.
+    """
+    try:
+        remaining = list(kept)
+        while unfed := ExecutionPlanCompiler.s_FindUnfedSource(known_ids, remaining):
+            reason = f"{GraphConstants.MSG_NODE_WITHOUT_INPUT}: '{unfed}'"
+            for edge in list(remaining):
+                if edge.m_source_id == unfed and edge.m_target_port == InputPortRole.MAIN:
+                    remaining.remove(edge)
+                    path = paths.get(edge, list_path)
+                    report.m_reject(path, Config_Describe_Edge(edge), reason)
+        return remaining
+    except Exception as exc:
+        raise RuntimeError("Failed to drop the wires of nodes without an input") from exc
     finally:
         pass

@@ -17,6 +17,7 @@ class TestPublicApi:
                     "GraphJsonKeys",
                     "GraphEdge",
                     "CompiledExecutionPlan",
+                    "ExecutionPlanCompiler",
                     "AudioGraphService",
                     "AuditionMode",
                     "AuditionConstants",

@@ -134,11 +134,6 @@ class AudioGraphService(INodeGraphView):
                             f"{GraphConstants.MSG_NODE_NOT_FOUND}: '{src}' -> '{dst}'",
                             code=StatusCode.NOT_FOUND,
                         )
-                    if src == dst:
-                        return ServiceResult.s_Err(
-                            f"{GraphConstants.MSG_SELF_LOOP}: '{src}'",
-                            code=StatusCode.INVALID_PARAMETER,
-                        )
                 problem = ExecutionPlanCompiler.s_FindWiringProblem(self.__m_nodes, unique_edges)
                 if problem:
                     return ServiceResult.s_Err(problem, code=StatusCode.INVALID_PARAMETER)
@@ -152,19 +147,11 @@ class AudioGraphService(INodeGraphView):
         finally:
             pass
 
-    def m_has_cycle(self, candidate_edges: list[GraphEdge]) -> bool:
-        """Return True if candidate_edges would introduce any directed cycle."""
-        try:
-            with self.__m_lock:
-                return ExecutionPlanCompiler.s_Sort(self.__m_nodes, candidate_edges) is None
-        except Exception as exc:
-            raise RuntimeError("Failed to check the edges for a cycle") from exc
-        finally:
-            pass
-
     def m_find_wiring_problem(self, candidate_edges: list[GraphEdge]) -> str:
         """Return why m_replace_edges would refuse wires between known nodes, or ""."""
         try:
+            if len(candidate_edges) > GraphConstants.MAX_EDGES:
+                return GraphConstants.MSG_MAX_EDGES
             with self.__m_lock:
                 return ExecutionPlanCompiler.s_FindWiringProblem(
                     self.__m_nodes, list(dict.fromkeys(candidate_edges))
