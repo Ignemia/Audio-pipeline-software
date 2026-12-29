@@ -133,6 +133,25 @@ class SettingsVersionArchive:
         finally:
             pass
 
+    def m_quarantine_corrupt(self) -> str | None:
+        """Rename a corrupt live file to <name>.corrupt.<utc>; None when it stays."""
+        try:
+            if not self.__m_path.exists():
+                return None
+            stamp = datetime.now(timezone.utc).strftime(StorageConstants.QUARANTINE_TIME_FMT)
+            named = f"{self.__m_path}{StorageConstants.CORRUPT_SUFFIX_PREFIX}{stamp}"
+            candidate = Path(named)
+            counter = StorageConstants.QUARANTINE_COUNTER_START
+            while candidate.exists():
+                candidate = Path(f"{named}.{counter}")
+                counter += 1
+            os.replace(self.__m_path, candidate)
+            return str(candidate)
+        except OSError:
+            return None
+        finally:
+            pass
+
     def m_list_copies(self) -> list[Path]:
         """Return the copies from before upgrades, newest first."""
         try:

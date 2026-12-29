@@ -682,7 +682,7 @@ simply-voice/
     │   game_warning_window, global_hotkey_listener, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   running_game_detector, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   voice_delay_reporter
-    ├── config/                 # one class per directory (59):
+    ├── config/                 # one class per directory (61):
     │   canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,
     │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
     │   eq_preset_rules, eq_preset_section_reader,
@@ -690,7 +690,7 @@ simply-voice/
     │   import_field_domain, import_report_constants, import_report_json_keys, import_report_paths,
     │   in_memory_settings_repository, local_json_settings_repository, node_position2_d, node_settings_model,
     │   numeric_clamp_helper, output_routing_settings, pipeline_state_store_service, report_value_formatter,
-    │   runtime_environment_policy, settings_export_constants, settings_export_service, settings_folder_migrator, settings_graph_merger,
+    │   runtime_environment_policy, settings_export_constants, settings_export_service, settings_file_content, settings_file_reader, settings_folder_migrator, settings_graph_merger,
     │   settings_import_constants, settings_import_entry, settings_import_report, settings_import_service,
     │   settings_json_keys, settings_load_outcome, settings_path_resolver, settings_runtime_hydrator,
     │   settings_schema_constants, settings_schema_migrator, settings_sync_status, settings_value_domain_constants,

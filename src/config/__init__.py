@@ -40,6 +40,8 @@ from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_export_constants.enums import SettingsExportSections
 from src.config.settings_export_service import SettingsExportService
+from src.config.settings_file_content import SettingsFileContent
+from src.config.settings_file_reader import SettingsFileReader
 from src.config.settings_folder_migrator import SettingsFolderMigrator
 from src.config.settings_graph_merger import SettingsGraphMerger
 from src.config.settings_import_constants import SettingsImportConstants
@@ -103,6 +105,8 @@ __all__ = [
     "SettingsSchemaMigrator",
     "SettingsVersionArchive",
     "StorageConstants",
+    "SettingsFileContent",
+    "SettingsFileReader",
     "SettingsLoadOutcome",
     "SettingsPathResolver",
     "SettingsFolderMigrator",
