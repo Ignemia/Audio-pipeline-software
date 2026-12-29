@@ -88,7 +88,8 @@ class SettingsLayoutMerger:
                 coords = self.__m_clean_position_coords(entry, path, report)
                 if coords is None:
                     continue
-                merged[dom_key] = NodePosition2D(x=coords[0], y=coords[1])
+                pos_x, pos_y = coords
+                merged[dom_key] = NodePosition2D(x=pos_x, y=pos_y)
             return merged
         except Exception as exc:
             report.m_reject(
