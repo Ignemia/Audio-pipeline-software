@@ -386,7 +386,7 @@ Daemon thread (every 250 ms, always on, also without flags) diffing IEngineStatu
 - `m_poll_once() -> int`: One diff pass; returns events logged (unit-testable without the thread).
 
 ### `TelemetryTraceRecorder` (new, diagnostics)
-Daemon thread at 10 Hz reading ITelemetryPacketSource.m_pop_latest, skipping unchanged timestamp_ns, appending {t, mono_ns, data} lines to telemetry/run-<ts>.jsonl (stops writing at TRACE_MAX_BYTES and logs a PROBE warning) and keeping the last 300 packets in a deque for capture manifests.
+Daemon thread at 10 Hz reading ITelemetryPacketSource.m_pop_latest, skipping unchanged timestamp_ns, appending {t, mono_ns, data} lines to telemetry/run-<ts>.jsonl (stops writing at TRACE_MAX_BYTES and logs a PROBE warning) and keeping the last TRACE_RECENT_CAPACITY (3100) packets in a deque for capture manifests.
 
 - `m_start() -> bool`: 
 - `m_stop() -> bool`: 
@@ -513,7 +513,7 @@ Single-flight on-request capture implementing IAudioTapSink. The control thread 
 - buffers: dict[str, np.ndarray]
 - positions: dict[str, int]
 - active: DebugSampleManifest | None
-- `m_request_capture(taps: Sequence[str], seconds: float, label: str, known_taps: frozenset[str], sample_rate: int, context: dict[str, object]) -> ServiceResult[DebugSampleManifest]`: Validate (known tap ids incl. 'raw', 1-30 s, <= 8 taps, none active -> else WARNING/ERROR), allocate, arm.
+- `m_request_capture(taps: Sequence[str], seconds: float, label: str, known_taps: frozenset[str], sample_rate: int, context: dict[str, object]) -> ServiceResult[DebugSampleManifest]`: Validate (known tap ids incl. 'raw', 1-300 s (`CAPTURE_MIN_SECONDS` to `CAPTURE_MAX_SECONDS`), <= 8 taps, none active -> else WARNING/ERROR), allocate, arm.
 - `m_is_armed() -> bool`: IAudioTapSink.
 - `m_offer(tap_id: str, block: np.ndarray) -> bool`: IAudioTapSink; slice copy only.
 - `m_get_capture(capture_id: str) -> ServiceResult[DebugSampleManifest]`: Active or on-disk manifest.
@@ -675,7 +675,7 @@ sequenceDiagram
 | T-4003-09 | `tests/test_dsp_graph/test_pipeline_tap.py` | `test_tap_does_not_change_output_and_none_is_default` | Master output with an armed tap equals output without; tap None by default (golden vectors unchanged); shadow chains never offer. | bit-exact |
 | T-4003-10 | `tests/test_diagnostics/test_debug_sample_capture_service.py` | `test_offer_allocates_nothing` | tracemalloc over 1000 m_offer calls of 256-frame blocks shows no growth attributable to the service. | 0 B |
 | T-4003-11 | `tests/test_diagnostics/test_debug_sample_capture_service.py` | `test_capture_is_bit_exact_float32` | Known blocks offered for 'raw' and 'gate' -> WAVs read back with scipy.io.wavfile equal the input exactly; manifest DONE with frames. | bit-exact |
-| T-4003-12 | `tests/test_diagnostics/test_debug_sample_capture_service.py` | `test_validation_single_flight_and_timeout` | Unknown tap, 0.5 s, 31 s, 9 taps rejected; 2nd request while armed rejected; no offers -> FAILED after seconds + margin (patched short). |  |
+| T-4003-12 | `tests/test_diagnostics/test_debug_sample_capture_service.py` | `test_validation_single_flight_and_timeout` | Unknown tap, 0.5 s, `CAPTURE_MAX_SECONDS` + 1, 9 taps rejected; 2nd request while armed rejected; no offers -> FAILED after seconds + margin (patched short). |  |
 | T-4003-13 | `tests/test_diagnostics/test_debug_retention_policy.py` | `test_deletes_oldest_first_and_keeps_active` | Over the cap: oldest directories removed until under it; keep_id survives. |  |
 | T-4003-14 | `tests/test_diagnostics/test_telemetry_trace_recorder.py` | `test_10hz_dedupe_and_recent_buffer` | Fake source + clock: duplicate timestamp_ns skipped, lines valid JSON, m_get_recent_packets honours the mark, stops at TRACE_MAX_BYTES. |  |
 | T-4003-15 | `tests/test_api/test_debug_controller_api.py` | `test_routes_gated_by_flag_and_host` | --dev only: status/tail/mark 200, samples 404; --telemetry only: samples 200, tail 404; foreign Host -> 403. |  |
