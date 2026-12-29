@@ -132,23 +132,27 @@ function showSavedTake(take: Record<string, unknown>): void {
   });
 }
 
-/** Offer the take that the app ended and saved by itself; false when there is none, or none with a reason. */
-async function showEndedTake(isReasonNeeded = true): Promise<boolean> {
+/** The newest take that this page has not counted yet; 'unread' when the list could not be read. */
+async function readNewTake(): Promise<Record<string, unknown> | 'none' | 'unread'> {
   const known = recording.recCount;
   const data = await fetchData(API_PATHS.recordings);
-  if (!data) return false;
+  if (!data) return 'unread';
   showRecordingCount(Number(data.count || 0));
   const newest = Array.isArray(data.recordings) ? recordOrNull(data.recordings[0]) : null;
-  if (recording.recCount <= known || !newest) return false;
-  if (isReasonNeeded && typeof newest.notice !== 'string') return false;
-  showSavedTake(newest);
-  return true;
+  return recording.recCount > known && newest ? newest : 'none';
+}
+
+/** Offer the take that the app ended by itself, with the reason; one stopped in another tab is offered there. */
+async function showEndedTake(): Promise<void> {
+  const take = await readNewTake();
+  if (typeof take === 'object' && typeof take.notice === 'string') showSavedTake(take);
 }
 
 /** Offer the take that a slow disk held back, or say that it did not come. */
 async function showLateTake(): Promise<void> {
-  if (await showEndedTake(false)) return;
-  showToast('The last recording could not be listed in Compare.', 'error');
+  const take = await readNewTake();
+  if (typeof take === 'object') showSavedTake(take);
+  else showToast('The last recording could not be listed in Compare.', 'error');
 }
 
 /** Stop the recording and offer the take. */
@@ -163,8 +167,13 @@ async function stopRecording(): Promise<boolean> {
       return true;
     }
     await reviewRecording();
-    if (!recording.isRecording && (await showEndedTake())) return true; // it ended just before the click
-    showToast(`The recording was not saved properly. ${messageOf(res, REFUSED_TEXT)}`, 'error');
+    const ended = recording.isRecording ? 'none' : await readNewTake();
+    if (typeof ended === 'object') {
+      showSavedTake(ended); // it ended just before the click
+      return true;
+    }
+    if (ended === 'unread') showToast('The recording has ended, but the list of recordings could not be read. Look for it in Compare.', 'error');
+    else showToast(`The recording was not saved properly. ${messageOf(res, REFUSED_TEXT)}`, 'error');
     return false;
   } catch (err) {
     showToast(`The recording could not be stopped. ${failureText(err)}`, 'error');

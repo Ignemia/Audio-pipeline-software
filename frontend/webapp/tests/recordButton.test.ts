@@ -141,6 +141,33 @@ test('a stop that comes just after the app ended the recording is no failure', a
   assert.match(ui.toast.message, /microphone stopped/);
 });
 
+test('a stop just after another tab stopped the recording offers that take, which has no reason', async () => {
+  await toggleRecord();
+  appEndsRecording();
+  answers[TAKES].data!.recordings = [{ ...ENDED, notice: undefined }];
+  answers[STOP] = { isRefused: true, message: 'No active recording to stop' };
+  assert.equal(await toggleRecord(), true);
+  assert.match(ui.toast.message, /^✓ Saved .* \(3\.2s\)$/);
+});
+
+test('a recording that ended is not called unsaved when the list of recordings cannot be read', async () => {
+  await toggleRecord();
+  answers[STOP] = { isRefused: true, message: 'No active recording to stop' };
+  answers[TAKES] = { isLost: true };
+  assert.equal(await toggleRecord(), false);
+  assert.match(ui.toast.message, /^The recording has ended, but the list of recordings could not be read\./);
+});
+
+test('a recording stopped in another tab is offered only there', async () => {
+  await toggleRecord();
+  appEndsRecording();
+  answers[TAKES].data!.recordings = [{ ...ENDED, notice: undefined }];
+  ui.toast.message = '';
+  await pollServerState();
+  await settle();
+  assert.equal(ui.toast.message, '');
+});
+
 /** The disk stalls: the recording has ended, but is not saved yet. */
 function appStillSaves(): void {
   answers[STATE] = { data: { is_recording: false, recording_sec: 0, recorder_status: 'FINALIZING' } };
