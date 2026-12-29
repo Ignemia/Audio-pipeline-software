@@ -1,0 +1,61 @@
+// Sub-tabs: a row of tabs and the panel under it.
+
+.ra-subtabs {
+  grid-column: 1 / -1;
+}
+
+.ra-subtabs__row {
+  display: flex;
+  gap: 4px;
+}
+
+.ra-subtabs__tab {
+  min-width: 112px;
+  height: 34px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-box) var(--radius-box) 0 0;
+  background: var(--bg-control);
+  color: var(--text-secondary);
+  font: 700 12px var(--font-ui);
+  cursor: pointer;
+}
+
+.ra-subtabs__tab[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--text-on-tile);
+}
+
+.ra-subtabs__panel {
+  --text-dim: var(--text-secondary);
+  --text-muted: var(--text-secondary);
+  padding: 12px;
+  align-content: start;
+  border: 2px solid var(--accent);
+  border-radius: 0 var(--radius-card) var(--radius-card) var(--radius-card);
+  background: var(--bg-control);
+}
+
+.ra-node-dialog:has(.ra-live-card--aec) .ra-subtabs__panel {
+  row-gap: 8px;
+}
+
+// Below 790 px of height Sound and Details are two tabs so the snapshot card never scrolls inside.
+.is-split .ra-compare__content .ra-subtabs__row, .is-compact .ra-compare__content .ra-subtabs__row {
+  flex: none;
+}
+
+.is-compact .ra-subtabs__tab {
+  min-width: 90px;
+  height: 26px;
+  padding: 0 14px;
+  font-size: 11px;
+}
+
+.is-compact .ra-subtabs__panel {
+  padding: 6px;
+}
+
+.is-compact .ra-node-dialog .ra-subtabs__panel {
+  row-gap: 6px;
+}

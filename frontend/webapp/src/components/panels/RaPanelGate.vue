@@ -111,7 +111,7 @@ function onBasicThresh(thresh: number): void {
           :text="settings.sidechainEnabled !== false ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On (Bandpass)' }, { value: false, label: 'Off (Fullband)' }]"
           :value="settings.sidechainEnabled !== false" @change="applyPopupToggle('sidechainEnabled', $event)" />
-        <div class="ra-gate-sidechain-row">
+        <div class="ra-gate-sidechain">
           <RaParamSlider v-for="slider in sidechainSliders" :key="slider.id" :slider="slider" @change="nodeState[slider.key] = $event" />
         </div>
       </template>

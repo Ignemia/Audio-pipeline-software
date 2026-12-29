@@ -12,12 +12,12 @@ const emit = defineEmits<{ change: [value: number]; release: [value: number] }>(
 
 <template>
   <div class="ra-param-card">
-    <div class="ra-param-label-row">
-      <span class="ra-param-name-wrap"><span>{{ slider.label }}</span><RaHelpBtn v-if="slider.help" :help-key="slider.help" /></span>
-      <span :id="slider.id" class="ra-param-val" :class="{ 'ra-param-val--below': slider.isTextBelow }">{{ slider.text }}</span>
+    <div class="ra-param-card__head">
+      <span class="ra-param-card__name"><span>{{ slider.label }}</span><RaHelpBtn v-if="slider.help" :help-key="slider.help" /></span>
+      <span :id="slider.id" class="ra-param-card__value" :class="{ 'ra-param-card__value--below': slider.isTextBelow }">{{ slider.text }}</span>
     </div>
     <slot name="above" />
-    <input :id="slider.inputId" type="range" class="ra-param-slider" :min="slider.min" :max="slider.max" :step="slider.step" :value="slider.value"
+    <input :id="slider.inputId" type="range" class="ra-param-card__slider" :min="slider.min" :max="slider.max" :step="slider.step" :value="slider.value"
       :aria-label="slider.spokenLabel ?? slider.label" :aria-valuetext="slider.spokenText ?? slider.text"
       @input="emit('change', inputNumber($event))" @change="emit('release', inputNumber($event))">
     <slot />

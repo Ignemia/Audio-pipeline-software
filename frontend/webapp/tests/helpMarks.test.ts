@@ -11,7 +11,7 @@ const sources = readdirSync(PANELS)
   .map((name) => ({ name, text: readFileSync(new URL(name, PANELS), 'utf8') }));
 
 test('no setting name stands without a help mark', () => {
-  const bare = /<span class="ra-param-name-wrap"><span>[^<]*<\/span><\/span>/g;
+  const bare = /<span class="ra-param-card__name"><span>[^<]*<\/span><\/span>/g;
   const found = sources.flatMap(({ name, text }) => [...text.matchAll(bare)].map(([card]) => `${name}: ${card}`));
   assert.deepEqual(found, []);
 });

@@ -37,20 +37,20 @@ const view = computed(() => {
 </script>
 
 <template>
-  <div class="ra-vocal-normalizer-card">
-    <div class="ra-normalizer-header">
-      <span class="ra-normalizer-title">
+  <div class="ra-loudness">
+    <div class="ra-loudness__header">
+      <span class="ra-loudness__title">
         <span>Dynamic Vocal Normalizer</span>
         <RaHelpBtn help-key="comp_whisper_boost" />
       </span>
-      <span id="ra-norm-status-pill" class="ra-normalizer-status-pill">{{ view.pill }}</span>
+      <span id="ra-norm-status-pill" class="ra-loudness__status">{{ view.pill }}</span>
     </div>
-    <div class="ra-normalizer-visual-wrap">
-      <div class="ra-normalizer-meter-lane">
-        <div class="ra-normalizer-zone ra-zone-whisper">Whispers</div>
-        <div class="ra-normalizer-zone ra-zone-target">Target Window</div>
-        <div class="ra-normalizer-zone ra-zone-scream">Yells / Screams</div>
-        <div class="ra-normalizer-target-marker"></div>
+    <div class="ra-loudness__visual">
+      <div class="ra-loudness__lane">
+        <div class="ra-loudness__zone ra-loudness__zone--whisper">Whispers</div>
+        <div class="ra-loudness__zone ra-loudness__zone--target">Target Window</div>
+        <div class="ra-loudness__zone ra-loudness__zone--scream">Yells / Screams</div>
+        <div class="ra-loudness__target"></div>
       </div>
       <div class="ra-level-row">
         <span>Your level</span>
@@ -58,11 +58,11 @@ const view = computed(() => {
         <span class="ra-level-row__value">{{ view.level }}</span>
       </div>
     </div>
-    <div class="ra-normalizer-telemetry-row">
-      <div class="ra-telem-pill ra-pill-whisper"><span>Whisper Lift:</span><strong id="ra-telem-whisper-val">{{ view.whisper }}</strong></div>
-      <div class="ra-telem-pill ra-pill-scream"><span>Scream Tamed:</span><strong id="ra-telem-scream-val">{{ view.scream }}</strong></div>
-      <div class="ra-telem-pill ra-pill-target"><span>Target Vocal Level:</span><strong id="ra-telem-target-val">{{ signedText(targetVolume) }} dB</strong></div>
-      <div class="ra-telem-pill ra-pill-lufs"><span>Momentary Loudness:</span><strong id="ra-telem-comp-lufs">{{ view.loudness }}</strong></div>
+    <div class="ra-loudness__values">
+      <div class="ra-loudness__value ra-loudness__value--whisper"><span>Whisper Lift:</span><strong id="ra-telem-whisper-val">{{ view.whisper }}</strong></div>
+      <div class="ra-loudness__value ra-loudness__value--scream"><span>Scream Tamed:</span><strong id="ra-telem-scream-val">{{ view.scream }}</strong></div>
+      <div class="ra-loudness__value ra-loudness__value--target"><span>Target Vocal Level:</span><strong id="ra-telem-target-val">{{ signedText(targetVolume) }} dB</strong></div>
+      <div class="ra-loudness__value ra-loudness__value--lufs"><span>Momentary Loudness:</span><strong id="ra-telem-comp-lufs">{{ view.loudness }}</strong></div>
     </div>
   </div>
 </template>

@@ -40,29 +40,29 @@ const view = computed(() => {
 </script>
 
 <template>
-  <div class="ra-scream-guard-card">
-    <div class="ra-normalizer-header">
-      <span class="ra-normalizer-title">
+  <div class="ra-scream-guard">
+    <div class="ra-loudness__header">
+      <span class="ra-loudness__title">
         <span>Brickwall Peak &amp; Scream Guard</span>
         <RaHelpBtn help-key="lim_ceiling" />
       </span>
-      <span id="ra-scream-blocked-badge" class="ra-scream-blocked-badge" :class="{ 'is-active': view.isLimiting }">
+      <span id="ra-scream-blocked-badge" class="ra-scream-guard__blocked" :class="{ 'is-active': view.isLimiting }">
         <span id="ra-scream-blocked-icon">{{ view.isLimiting ? '🛡️' : '●' }}</span> <span id="ra-scream-blocked-text">{{ view.badge }}</span>
       </span>
     </div>
     <div class="ra-level-row">
       <span>Your level</span>
-      <div class="ra-scream-meter-lane">
-        <div id="ra-scream-live-bar" class="ra-scream-live-bar" :style="{ width: view.bar }"></div>
-        <div id="ra-scream-ceiling-marker" class="ra-scream-ceiling-marker" :style="{ left: `${dbToMeterPct(ceiling).toFixed(1)}%` }">
-          <div class="ra-scream-ceiling-tag">{{ ceiling.toFixed(1) }} dBFS</div>
+      <div class="ra-scream-guard__lane">
+        <div id="ra-scream-live-bar" class="ra-scream-guard__bar" :style="{ width: view.bar }"></div>
+        <div id="ra-scream-ceiling-marker" class="ra-scream-guard__ceiling" :style="{ left: `${dbToMeterPct(ceiling).toFixed(1)}%` }">
+          <div class="ra-scream-guard__ceiling-tag">{{ ceiling.toFixed(1) }} dBFS</div>
         </div>
       </div>
       <span class="ra-level-row__value">{{ view.level }}</span>
     </div>
-    <div class="ra-normalizer-telemetry-row">
-      <div class="ra-telem-pill ra-pill-target"><span>Scream Ceiling:</span><strong id="ra-telem-lim-ceil">{{ ceiling.toFixed(1) }} dBFS</strong></div>
-      <div class="ra-telem-pill ra-pill-whisper"><span>Look-ahead:</span><strong id="ra-telem-lim-la">{{ lookahead.toFixed(1) }} ms</strong></div>
+    <div class="ra-loudness__values">
+      <div class="ra-loudness__value ra-loudness__value--target"><span>Scream Ceiling:</span><strong id="ra-telem-lim-ceil">{{ ceiling.toFixed(1) }} dBFS</strong></div>
+      <div class="ra-loudness__value ra-loudness__value--whisper"><span>Look-ahead:</span><strong id="ra-telem-lim-la">{{ lookahead.toFixed(1) }} ms</strong></div>
     </div>
   </div>
 </template>

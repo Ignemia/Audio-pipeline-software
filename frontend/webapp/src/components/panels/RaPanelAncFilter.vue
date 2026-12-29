@@ -60,8 +60,8 @@ function onStrength(strength: number): void {
           </div>
         </RaParamSlider>
         <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Cancellation Frequency Range</span><RaHelpBtn help-key="anc_band" /></span>
+          <div class="ra-param-card__head">
+            <span class="ra-param-card__name"><span>Cancellation Frequency Range</span><RaHelpBtn help-key="anc_band" /></span>
           </div>
           <select v-select-face aria-label="Cancellation Frequency Range" class="ra-form-select" @change="nodeState.filterBand = inputValue($event)">
             <option v-for="band in ANC_FILTER_BANDS" :key="band.value" :value="band.value" :selected="settings.filterBand.includes(band.match)">{{ band.label }}</option>
@@ -82,8 +82,8 @@ function onStrength(strength: number): void {
     <RaSubTabs v-else :type="type" :adv="adv">
       <template #algorithm>
         <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Adaptive Algorithm Architecture</span><RaHelpBtn help-key="anc_algorithm" /></span>
+          <div class="ra-param-card__head">
+            <span class="ra-param-card__name"><span>Adaptive Algorithm Architecture</span><RaHelpBtn help-key="anc_algorithm" /></span>
           </div>
           <select v-select-face aria-label="Adaptive Algorithm Architecture" class="ra-form-select" @change="nodeState.algorithm = inputValue($event)">
             <option value="NLMS" selected>Normalized LMS (NLMS) — Low CPU</option>
@@ -92,8 +92,8 @@ function onStrength(strength: number): void {
           </select>
         </div>
         <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Adaptive Filter Order / Taps</span><RaHelpBtn help-key="anc_order" /></span>
+          <div class="ra-param-card__head">
+            <span class="ra-param-card__name"><span>Adaptive Filter Order / Taps</span><RaHelpBtn help-key="anc_order" /></span>
           </div>
           <select v-select-face aria-label="Adaptive Filter Order / Taps" class="ra-form-select" @change="nodeState.filterOrder = inputValue($event)">
             <option value="64 Taps">64 Taps (Low Latency / 1.3 ms)</option>

@@ -45,8 +45,8 @@ function setDevice(key: string): void {
 
 <template>
   <div class="ra-param-card ra-param-card--wide ra-denoise-device">
-    <div class="ra-param-label-row">
-      <span class="ra-param-name-wrap"><span>Run noise removal on</span><RaHelpBtn help-key="denoise_device" /></span>
+    <div class="ra-param-card__head">
+      <span class="ra-param-card__name"><span>Run noise removal on</span><RaHelpBtn help-key="denoise_device" /></span>
     </div>
     <select v-select-face id="ra-denoise-device-select" class="ra-form-select" aria-label="Run noise removal on" :value="device" @change="setDevice(selectedValue($event))">
       <option value="auto">Automatic (recommended)</option>
@@ -62,8 +62,8 @@ function setDevice(key: string): void {
       {{ NPU_HINT_RUN_COMMAND }}
       <div class="ra-command">{{ status?.npu.install_command }}</div>
     </div>
-    <div class="ra-param-label-row ra-param-label-row--spaced">
-      <span class="ra-param-name-wrap"><span>Noise removal model</span><RaHelpBtn help-key="denoise_model" /></span>
+    <div class="ra-param-card__head ra-param-card__head--spaced">
+      <span class="ra-param-card__name"><span>Noise removal model</span><RaHelpBtn help-key="denoise_model" /></span>
     </div>
     <select v-select-face id="ra-denoise-engine-select" class="ra-form-select ra-denoise-device__model" aria-label="Noise removal model" :value="settings.model" @change="applyPopupToggle('model', selectedValue($event))">
       <option v-for="engine in engines" :key="engine.value" :value="engine.value">

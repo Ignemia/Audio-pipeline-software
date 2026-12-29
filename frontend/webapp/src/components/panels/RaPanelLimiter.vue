@@ -55,9 +55,9 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
             aria-label="Maximum Scream Ceiling" :options="LimiterPresetUiCatalog.CEILING_CHIPS" :value="ceil" @change="handleLimiterCeiling($event)" />
         </RaParamSlider>
         <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Yell Clamp Reaction &amp; Recovery</span><RaHelpBtn help-key="lim_reaction" /></span>
-            <span id="ra-val-lim-reaction" class="ra-param-val ra-param-val--below">{{ reactionLabel }}</span>
+          <div class="ra-param-card__head">
+            <span class="ra-param-card__name"><span>Yell Clamp Reaction &amp; Recovery</span><RaHelpBtn help-key="lim_reaction" /></span>
+            <span id="ra-val-lim-reaction" class="ra-param-card__value ra-param-card__value--below">{{ reactionLabel }}</span>
           </div>
           <RaChoiceRow class="ra-lim-reaction-group" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
             aria-label="Yell Clamp Reaction &amp; Recovery" :options="REACTION_CHOICES" :value="reactionMode" @change="setLimiterReaction($event)" />

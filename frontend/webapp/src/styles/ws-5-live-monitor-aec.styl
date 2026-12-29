@@ -131,90 +131,6 @@
   font-size: 11px;
 }
 
-// The card of a node's live readouts: its frame, its head line and, where it shows single values, their tiles.
-.ra-live-card {
-  grid-column: span 2;
-  border: 1px solid var(--border);
-  padding: 10px 12px;
-}
-
-.ra-live-card__head {
-  ra-flex-row(8px)
-  justify-content: space-between;
-  margin-bottom: 8px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--text-main);
-}
-
-// A gate's head joins two values into one pill, so no gap comes between its parts.
-.ra-live-card__head--gate {
-  gap: 0;
-}
-
-.ra-live-card__tile {
-  display: flex;
-  flex-direction: column;
-}
-
-.ra-live-card__label {
-  font-size: 9.5px;
-  color: var(--text-muted);
-  ra-flex-row(4px)
-  justify-content: space-between;
-}
-
-.ra-live-card__value {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--accent-sky);
-}
-
-.ra-gate-state-pill {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 8px;
-  background: token-mix('text-muted-soft', 16%);
-  border: 1px solid token-mix('text-muted-soft', 40%);
-  color: var(--text-soft);
-}
-
-.ra-gate-state-pill.is-open {
-  state-tint('status-success')
-}
-
-.ra-gate-state-pill.is-hold {
-  state-tint('accent-cyan')
-}
-
-.ra-gate-state-pill.is-release {
-  state-tint('status-amber', 'status-yellow')
-}
-
-.ra-gate-state-pill.is-closed {
-  state-tint('status-danger')
-}
-
-.ra-gate-live-track {
-  meter-track(12px)
-}
-
-.ra-gate-live-fill {
-  meter-fill()
-}
-
-.ra-gate-close-marker {
-  meter-line()
-  width: 0;
-  border-left: 2px dashed var(--status-purple);
-  box-shadow: 0 0 5px token-mix('status-purple', 65%);
-}
-
-.ra-gate-thresh-marker {
-  meter-marker('accent-sky')
-  box-shadow: 0 0 6px var(--accent-sky);
-}
-
 // Per-Node Headphones Monitor Toggle
 .ra-node-monitor-btn {
   top: -10px;
@@ -234,65 +150,8 @@
   pointer-events: auto;
 }
 
-.ra-io-meter-track {
-  meter-track(11px)
-  margin-bottom: 6px;
-}
-
-.ra-io-meter-fill {
-  meter-fill()
-}
-
-.ra-io-meter-foot {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  color: var(--text-dim);
-}
-
-.ra-diag-led {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 9.5px;
-  font-weight: 700;
-  padding: 2px 7px;
-  background: token-mix('text-muted-soft', 14%);
-  border: 1px solid token-mix('text-muted-soft', 35%);
-  color: var(--text-muted-soft);
-  text-transform: uppercase;
-}
-
-.ra-diag-led.is-active {
-  state-tint('status-success')
-}
-
-.ra-diag-led.is-warn {
-  state-tint('status-amber', 'status-yellow')
-}
-
-.ra-diag-led.is-clip {
-  state-tint('status-danger')
-  box-shadow: 0 0 8px token-mix('status-danger', $tint-glow);
-}
-
 .ra-aec-loop-warning {
   grid-column: span 2;
   align-items: flex-start;
   gap: 8px;
-}
-
-.ra-gate-floor-marker {
-  meter-marker('status-amber')
-  box-shadow: 0 0 6px token-mix('status-amber', 80%);
-}
-
-.ra-gate-eff-marker {
-  meter-line()
-  width: 0;
-  border-left: 2px dashed token-mix('accent-sky', 90%);
-}
-
-.ra-gate-eff-marker.is-close {
-  border-left-color: token-mix('status-purple', 90%);
 }

@@ -15,7 +15,7 @@ const view = computed(() => aecDiagView(liveTelemetry.value));
     <div v-if="!adv" class="ra-live-card__head"><span id="ra-aec-live-sentence">{{ echoSentence(liveTelemetry) }}</span></div>
     <div v-else class="ra-live-card__head">
       <span>Live Speaker Loopback &amp; Echo Telemetry</span>
-      <span id="ra-aec-diag-loop-led" class="ra-diag-led" :class="view.loopClass">{{ view.loopLed }}</span>
+      <span id="ra-aec-diag-loop-led" class="ra-led" :class="view.loopClass">{{ view.loopLed }}</span>
     </div>
     <div v-if="adv" class="ra-aec-diag__grid">
       <div class="ra-live-card__tile">
@@ -32,11 +32,11 @@ const view = computed(() => aecDiagView(liveTelemetry.value));
       </div>
       <div class="ra-live-card__tile">
         <span class="ra-live-card__label"><span>Double-Talk Detector</span></span>
-        <span id="ra-aec-diag-dtd" class="ra-diag-led" :class="view.doubleTalkClass">{{ view.doubleTalk }}</span>
+        <span id="ra-aec-diag-dtd" class="ra-led" :class="view.doubleTalkClass">{{ view.doubleTalk }}</span>
       </div>
       <div class="ra-live-card__tile">
         <span class="ra-live-card__label"><span>Howl Guard</span></span>
-        <span id="ra-aec-diag-howl" class="ra-diag-led" :class="view.howlClass">{{ view.howl }}</span>
+        <span id="ra-aec-diag-howl" class="ra-led" :class="view.howlClass">{{ view.howl }}</span>
       </div>
       <div class="ra-live-card__tile">
         <span class="ra-live-card__label"><span>Room Dereverb</span></span>

@@ -81,7 +81,7 @@ function setPreset(id: DenoisePresetId | 'custom'): void {
       </template>
       <template #performance>
         <div v-if="onGameCard" id="ra-denoise-priority-card" class="ra-param-card ra-param-card--wide">
-          <label class="ra-param-label-row ra-check-row">
+          <label class="ra-param-card__head ra-check-row">
             <input id="ra-chk-denoise-priority" type="checkbox" :checked="priorityOn" @change="applyPopupToggle('gpuPriority', ($event.target as HTMLInputElement).checked ? 'on' : 'off')">
             <span>Prioritize denoise on GPU scheduler</span>
           </label>

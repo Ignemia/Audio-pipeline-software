@@ -9,7 +9,7 @@ usePolling(refreshHookClients, HOOK_POLL_MS);
 </script>
 
 <template>
-  <div class="ra-gate-live-foot">
+  <div class="ra-gate-meter__foot">
     <span>Push-to-talk hook clients: <strong id="ra-sgate-hook-clients">{{ speechGateModel.hookKnown ? speechGateModel.hookClients : '--' }}</strong></span>
     <span>{{ API_PATHS.hookStream }}</span>
   </div>

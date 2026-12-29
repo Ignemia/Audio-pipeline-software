@@ -42,7 +42,7 @@ test('every slider, list and typed value has a name, and a slider says its value
   assert.ok(inputs.length > 70);
   const unnamed = inputs.filter(({ page, input }) => !input.attr('aria-label') && !page.findAll(`[for="${input.attr('id')}"]`).length);
   assert.deepEqual(unnamed.map(({ input }) => input.attrs), []);
-  const silent = inputs.filter(({ input }) => input.matches('.ra-param-slider') && !input.attr('aria-valuetext'));
+  const silent = inputs.filter(({ input }) => input.matches('.ra-param-card__slider') && !input.attr('aria-valuetext'));
   assert.deepEqual(silent.map(({ input }) => input.attr('aria-label')), []);
 });
 

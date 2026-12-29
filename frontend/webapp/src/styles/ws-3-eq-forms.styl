@@ -1,9 +1,5 @@
 // Base rules of the help popover, the equalizer, form fields and the loudness meter; sv-*.styl is loaded later and wins.
 
-// The target zone of the loudness meter; the frame around it uses the same place and width.
-$target-zone-left = 32%
-$target-zone-width = 40%
-
 .ra-help-popover-desc {
   color: var(--text-soft);
 }
@@ -72,118 +68,6 @@ $target-zone-width = 40%
   font-size: 11px;
 }
 
-// Dynamic Vocal Normalizer (Compressor & Limiter Live Visualizers)
-.ra-vocal-normalizer-card {
-  grid-column: span 2;
-  border: 1px solid var(--border-hover);
-  padding: 12px 14px;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.ra-normalizer-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.ra-normalizer-title {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--accent-light);
-  ra-flex-row(6px)
-}
-
-.ra-normalizer-status-pill {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 8px;
-  background: token-mix('status-success', 20%);
-  color: var(--status-green-bright);
-  border: 1px solid token-mix('status-green-bright', 35%);
-}
-
-.ra-normalizer-visual-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ra-normalizer-meter-lane {
-  meter-track(28px, var(--bg-inset), var(--border))
-  display: flex;
-}
-
-.ra-normalizer-zone {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-}
-
-.ra-zone-whisper {
-  width: $target-zone-left;
-  background: token-mix('accent-cyan', 12%);
-  color: var(--accent-sky);
-  border-right: 1px dashed token-mix('accent-sky', 35%);
-}
-
-.ra-zone-target {
-  width: $target-zone-width;
-  background: token-mix('status-success', 16%);
-  color: var(--status-green-bright);
-  border-right: 1px dashed token-mix('status-danger', 35%);
-  box-shadow: inset 0 0 12px token-mix('status-green-bright', 15%);
-}
-
-.ra-zone-scream {
-  width: 28%;
-  background: token-mix('status-danger', 12%);
-  color: var(--status-danger);
-}
-
-.ra-normalizer-target-marker {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: $target-zone-left;
-  width: $target-zone-width;
-  border: 2px solid token-mix('status-green-bright', 70%);
-  border-radius: var(--radius-chip);
-  pointer-events: none;
-  box-shadow: 0 0 10px token-mix('status-green-bright', 35%);
-}
-
-.ra-normalizer-telemetry-row {
-  ra-flex-row(8px)
-  justify-content: space-between;
-  font-size: 10.5px;
-}
-
-.ra-telem-pill {
-  flex: 1;
-  display: flex;
-  justify-content: space-between;
-}
-
 .ra-target-vol-pills {
   display: flex;
-}
-
-// Scream Guard Limiter Visualizer
-.ra-scream-guard-card {
-  grid-column: span 2;
-  border: 1px solid var(--border-hover);
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }

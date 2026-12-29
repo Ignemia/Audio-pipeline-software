@@ -49,26 +49,6 @@ $list-min-height = 168px
   border-radius: var(--radius-pill);
 }
 
-.ra-btn-gate-calibrate {
-  border-radius: var(--radius-pill);
-}
-
-.ra-gate-state-pill {
-  border-radius: var(--radius-pill);
-}
-
-.ra-diag-led {
-  border-radius: var(--radius-pill);
-}
-
-.ra-normalizer-status-pill {
-  border-radius: var(--radius-pill);
-}
-
-.ra-scream-blocked-badge {
-  border-radius: var(--radius-pill);
-}
-
 .ra-live-toast {
   border-radius: var(--radius-pill);
 }
@@ -106,14 +86,6 @@ $list-min-height = 168px
   color: var(--text-on-tile);
 }
 
-.ra-scream-ceiling-tag {
-  color: var(--text-on-tile);
-}
-
-.ra-scream-blocked-badge.is-active {
-  color: var(--text-on-tile);
-}
-
 // The quieter choice of loudness and limiter: tinted when picked, not filled
 .ra-seg-opt-btn--tinted {
   transition: all 0.15s;
@@ -131,7 +103,7 @@ $list-min-height = 168px
 }
 
 // Inputs
-.ra-form-select, .ra-param-select, .ra-profile-card__select, .ra-preset-select {
+.ra-form-select, .ra-param-card__select, .ra-profile-card__select, .ra-preset-select {
   height: 34px;
   padding: 0 14px;
   border: 1px solid var(--border-strong);
@@ -349,118 +321,6 @@ button:disabled:not(.ra-dropup-action-btn), select:disabled {
 .ra-command {
   cursor: text;
   user-select: text;
-}
-
-// Cards
-// A setting: its name on top, the control, and the value at the bottom right
-.ra-param-card {
-  background: var(--bg-surface);
-  border-color: transparent;
-  border-radius: var(--radius-card);
-  display: flex;
-  flex-direction: column;
-  padding: 8px 14px 7px;
-}
-
-.ra-live-card {
-  background: var(--bg-surface);
-  border-color: transparent;
-  border-radius: var(--radius-card);
-}
-
-.ra-vocal-normalizer-card {
-  background: var(--bg-surface);
-  border-color: transparent;
-  border-radius: var(--radius-card);
-}
-
-.ra-scream-guard-card {
-  background: var(--bg-surface);
-  border-color: transparent;
-  border-radius: var(--radius-card);
-}
-
-.ra-param-card > .ra-param-label-row {
-  display: contents;
-}
-
-.ra-param-card > .ra-param-label-row > .ra-param-name-wrap {
-  align-self: flex-start;
-  margin-bottom: 8px;
-}
-
-// A name in a card: of a setting, or of a model in the model list
-.ra-param-card > .ra-param-label-row > .ra-param-name-wrap, .ra-denoise-model > .ra-param-name-wrap {
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 17px;
-}
-
-.ra-param-card > .ra-param-label-row > .ra-param-val {
-  order: 1;
-  align-self: flex-end;
-  margin-top: auto;
-  padding-top: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 13px;
-  white-space: nowrap;
-}
-
-.ra-param-card > .ra-param-label-row > .ra-param-val:not(.ra-vout__status) {
-  color: var(--text-secondary);
-}
-
-.ra-seg-options + .ra-param-slider {
-  margin-top: 18px;
-}
-
-// Live values
-.ra-telem-pill {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 7px 12px;
-  border-radius: var(--radius-box);
-  color: var(--text-on-tile);
-}
-
-.ra-telem-pill strong {
-  font-size: 14px;
-  white-space: nowrap;
-}
-
-.ra-telem-pill.ra-pill-whisper {
-  background: var(--category-io);
-  color: var(--text-on-tile);
-}
-
-.ra-telem-pill.ra-pill-scream {
-  background: var(--tile-pink);
-  color: var(--text-on-tile);
-}
-
-.ra-telem-pill.ra-pill-target {
-  background: var(--tile-lime);
-  color: var(--text-on-tile);
-}
-
-.ra-telem-pill.ra-pill-lufs {
-  background: var(--category-ai);
-  color: var(--text-on-tile);
-}
-
-.ra-live-card__tile {
-  padding: 8px 12px;
-  border: 0;
-  border-radius: var(--radius-box);
-  background: var(--bg-control);
-}
-
-// The live values have no edge at all; the echo values keep an invisible one.
-.ra-live-card--aec .ra-live-card__tile {
-  border: 1px solid transparent;
 }
 
 * {

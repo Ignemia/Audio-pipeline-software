@@ -62,31 +62,31 @@ const isFallback = computed(() => Boolean(live.value && live.value.isModelMissin
   <div class="ra-live-card ra-live-card--gate">
     <div class="ra-live-card__head ra-live-card__head--gate">
       <span>{{ adv ? 'Live Speech Probability' : speechGateSentence(liveTelemetry) }}</span>
-      <span v-if="adv" id="ra-sgate-live-prob" class="ra-live-value">{{ live ? `p = ${probability.toFixed(2)}` : 'p = --' }}</span>
-      <span v-if="adv" id="ra-sgate-live-backend" class="ra-live-value">{{ detector || '--' }}</span>
-      <span v-if="adv" id="ra-sgate-live-state" class="ra-gate-state-pill" :class="stateClasses">{{ pillText }}</span>
+      <span v-if="adv" id="ra-sgate-live-prob" class="ra-live-card__pill">{{ live ? `p = ${probability.toFixed(2)}` : 'p = --' }}</span>
+      <span v-if="adv" id="ra-sgate-live-backend" class="ra-live-card__pill">{{ detector || '--' }}</span>
+      <span v-if="adv" id="ra-sgate-live-state" class="ra-gate-meter__state" :class="stateClasses">{{ pillText }}</span>
     </div>
-    <div class="ra-gate-live-track">
-      <div id="ra-sgate-live-bar" class="ra-gate-live-fill" :style="live ? { width: `${probabilityPercent(probability).toFixed(1)}%` } : undefined"></div>
-      <div class="ra-gate-close-marker" :style="{ left: `${offPct}%` }" :title="adv ? 'Close Threshold (probability)' : 'Below this it is no longer speech'"></div>
-      <div class="ra-gate-thresh-marker" :style="{ left: `${onPct}%` }" :title="adv ? 'Open Threshold (probability)' : 'Above this it counts as speech'"></div>
+    <div class="ra-gate-meter__track">
+      <div id="ra-sgate-live-bar" class="ra-gate-meter__fill" :style="live ? { width: `${probabilityPercent(probability).toFixed(1)}%` } : undefined"></div>
+      <div class="ra-gate-meter__close" :style="{ left: `${offPct}%` }" :title="adv ? 'Close Threshold (probability)' : 'Below this it is no longer speech'"></div>
+      <div class="ra-gate-meter__threshold" :style="{ left: `${onPct}%` }" :title="adv ? 'Open Threshold (probability)' : 'Above this it counts as speech'"></div>
     </div>
     <div class="ra-live-card__head ra-live-card__head--gate ra-live-card__head--next">
       <span>{{ adv ? 'Live Input Level' : 'Your level' }}</span>
-      <span v-if="adv" id="ra-sgate-live-level" class="ra-live-value">{{ live && live.inputLevelDbfs !== null ? `${live.inputLevelDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</span>
-      <span v-if="adv" class="ra-live-value">{{ levelOn ? `min ${Math.round(minLevel)} dBFS` : 'level check off' }}</span>
-      <span id="ra-sgate-live-level-state" class="ra-gate-state-pill" :class="levelState.cls">
+      <span v-if="adv" id="ra-sgate-live-level" class="ra-live-card__pill">{{ live && live.inputLevelDbfs !== null ? `${live.inputLevelDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</span>
+      <span v-if="adv" class="ra-live-card__pill">{{ levelOn ? `min ${Math.round(minLevel)} dBFS` : 'level check off' }}</span>
+      <span id="ra-sgate-live-level-state" class="ra-gate-meter__state" :class="levelState.cls">
         {{ levelState.text }}
       </span>
     </div>
-    <div class="ra-gate-live-track">
-      <div id="ra-sgate-live-level-bar" class="ra-gate-live-fill" :style="live && live.inputLevelDbfs !== null ? { width: `${levelPercent(live.inputLevelDbfs).toFixed(1)}%` } : undefined"></div>
+    <div class="ra-gate-meter__track">
+      <div id="ra-sgate-live-level-bar" class="ra-gate-meter__fill" :style="live && live.inputLevelDbfs !== null ? { width: `${levelPercent(live.inputLevelDbfs).toFixed(1)}%` } : undefined"></div>
       <template v-if="levelOn">
-        <div class="ra-gate-close-marker" :style="{ left: `${levelPercent(minLevel - LEVEL_HYSTERESIS_DB).toFixed(1)}%` }" title="Stays open down to this level"></div>
-        <div class="ra-gate-thresh-marker" :style="{ left: `${levelPercent(minLevel).toFixed(1)}%` }" title="Minimum Voice Level (opens above)"></div>
+        <div class="ra-gate-meter__close" :style="{ left: `${levelPercent(minLevel - LEVEL_HYSTERESIS_DB).toFixed(1)}%` }" title="Stays open down to this level"></div>
+        <div class="ra-gate-meter__threshold" :style="{ left: `${levelPercent(minLevel).toFixed(1)}%` }" title="Minimum Voice Level (opens above)"></div>
       </template>
     </div>
-    <div v-if="adv || (isFallback && isModelMissing)" class="ra-gate-live-foot">
+    <div v-if="adv || (isFallback && isModelMissing)" class="ra-gate-meter__foot">
       <span v-if="adv">Decision latency: <strong id="ra-sgate-live-latency">{{ live && live.decisionLatencyMs !== null ? `${live.decisionLatencyMs.toFixed(1)} ms` : '-- ms' }}</strong></span>
       <span v-if="isFallback && isModelMissing" class="ra-text-warn">No model installed: “{{ detector }}” is in use</span>
       <span v-if="adv">Inference: <strong id="ra-sgate-live-infer">{{ live && live.inferenceUs !== null ? `${Math.round(live.inferenceUs)} µs` : '-- µs' }}</strong></span>

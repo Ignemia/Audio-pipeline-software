@@ -37,9 +37,9 @@ usePolling(refreshModel, MODEL_POLL_MS);
 
 <template>
   <div id="ra-sgate-model-card" class="ra-param-card">
-    <div class="ra-param-label-row">
-      <span class="ra-param-name-wrap"><span>Detector Model (Silero)</span></span>
-      <span id="ra-sgate-model-state" class="ra-param-val">
+    <div class="ra-param-card__head">
+      <span class="ra-param-card__name"><span>Detector Model (Silero)</span></span>
+      <span id="ra-sgate-model-state" class="ra-param-card__value">
         {{ stateText }}
       </span>
     </div>

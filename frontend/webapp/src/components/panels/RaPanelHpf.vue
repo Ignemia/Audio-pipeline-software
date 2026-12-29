@@ -71,8 +71,8 @@ watch(() => [settings.value.cutoff, settings.value.slope, settings.value.qFactor
         ...HpfUiConstants.Q_SLIDER, text: settings.qFactor.toFixed(3)
       }" @change="setQ($event)" />
       <div class="ra-param-card ra-param-card--wide">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Filter Slope</span><RaHelpBtn help-key="hpf_slope" /></span>
+        <div class="ra-param-card__head">
+          <span class="ra-param-card__name"><span>Filter Slope</span><RaHelpBtn help-key="hpf_slope" /></span>
         </div>
         <select v-select-face aria-label="Filter Slope" class="ra-form-select" @change="nodeState.slope = inputValue($event)">
           <option v-for="o in SLOPES" :key="o.value" :value="o.value" :selected="settings.slope === o.value">{{ o.label }}</option>

@@ -64,11 +64,11 @@ usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => connection.online
 
 <template>
   <div class="ra-param-card ra-param-card--wide">
-    <div class="ra-param-label-row">
-      <span class="ra-param-name-wrap"><span>Stream Into Virtual Input</span><RaHelpBtn help-key="io_stream" /></span>
-      <span class="ra-param-val ra-vout__status" :class="status.cls">{{ status.text }}</span>
+    <div class="ra-param-card__head">
+      <span class="ra-param-card__name"><span>Stream Into Virtual Input</span><RaHelpBtn help-key="io_stream" /></span>
+      <span class="ra-param-card__value ra-vout__status" :class="status.cls">{{ status.text }}</span>
     </div>
-    <select v-select-face aria-label="Stream Into Virtual Input" id="ra-output-dest-select" class="ra-param-select" :disabled="!connection.online" :value="outputRouting.masterDevice" @change="onSelect">
+    <select v-select-face aria-label="Stream Into Virtual Input" id="ra-output-dest-select" class="ra-param-card__select" :disabled="!connection.online" :value="outputRouting.masterDevice" @change="onSelect">
       <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
     <div class="ra-vout__row">

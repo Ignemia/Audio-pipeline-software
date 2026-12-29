@@ -40,11 +40,11 @@ const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
       <template #live><RaIoLiveMeter node-id="input" :adv="adv" :is-dc-blocked="dcOn" /></template>
       <template #input>
         <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Recording Input Microphone</span><RaHelpBtn help-key="io_mic" /></span>
-            <span id="ra-val-input-mic-badge" class="ra-param-val">{{ micBadge }}</span>
+          <div class="ra-param-card__head">
+            <span class="ra-param-card__name"><span>Recording Input Microphone</span><RaHelpBtn help-key="io_mic" /></span>
+            <span id="ra-val-input-mic-badge" class="ra-param-card__value">{{ micBadge }}</span>
           </div>
-          <select v-select-face aria-label="Recording Input Microphone" id="ra-input-mic-select" class="ra-param-select" @change="handleInputMicChange(inputValue($event))">
+          <select v-select-face aria-label="Recording Input Microphone" id="ra-input-mic-select" class="ra-param-card__select" @change="handleInputMicChange(inputValue($event))">
             <option v-for="o in micOptions" :key="o.value" :value="o.value" :selected="o.value === selectedMic">{{ o.label }}</option>
           </select>
           <div v-if="isLowQuality" id="ra-input-mic-quality" class="ra-form-hint">{{ LOW_QUALITY_MIC_HINT }}</div>

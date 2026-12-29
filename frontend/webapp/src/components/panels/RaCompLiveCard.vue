@@ -35,7 +35,7 @@ const pills = computed(() => {
   <div class="ra-live-card ra-live-card--dsp">
     <div class="ra-live-card__head">
       <span>Live Compressor Telemetry</span>
-      <span id="ra-comp-live-state" class="ra-diag-led" :class="{ 'is-active': led.active, 'is-warn': led.warn }">{{ led.text }}</span>
+      <span id="ra-comp-live-state" class="ra-led" :class="{ 'is-active': led.active, 'is-warn': led.warn }">{{ led.text }}</span>
     </div>
     <RaLivePills :pills="pills" />
   </div>

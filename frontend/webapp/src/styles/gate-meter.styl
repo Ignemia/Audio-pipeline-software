@@ -1,0 +1,93 @@
+// The level meter of the two gates, with its marks and its state.
+
+.ra-gate-meter__state {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  background: token-mix('text-muted-soft', 16%);
+  border: 1px solid token-mix('text-muted-soft', 40%);
+  color: var(--text-soft);
+  border-radius: var(--radius-pill);
+}
+
+.ra-gate-meter__state.is-open {
+  state-tint('status-success')
+}
+
+.ra-gate-meter__state.is-hold {
+  state-tint('accent-cyan')
+}
+
+.ra-gate-meter__state.is-release {
+  state-tint('status-amber', 'status-yellow')
+}
+
+.ra-gate-meter__state.is-closed {
+  state-tint('status-danger')
+}
+
+.ra-gate-meter__track {
+  meter-track(12px)
+  border-radius: var(--radius-pill);
+}
+
+.ra-gate-meter__fill {
+  meter-fill()
+}
+
+.ra-gate-meter__close {
+  meter-line()
+  width: 0;
+  border-left: 2px dashed var(--status-purple);
+  box-shadow: 0 0 5px token-mix('status-purple', 65%);
+}
+
+.ra-gate-meter__threshold {
+  meter-marker('accent-sky')
+  box-shadow: 0 0 6px var(--accent-sky);
+}
+
+.ra-gate-meter__floor {
+  meter-marker('status-amber')
+  box-shadow: 0 0 6px token-mix('status-amber', 80%);
+}
+
+.ra-gate-meter__effective {
+  meter-line()
+  width: 0;
+  border-left: 2px dashed token-mix('accent-sky', 90%);
+}
+
+.ra-gate-meter__effective.is-close {
+  border-left-color: token-mix('status-purple', 90%);
+}
+
+.ra-gate-meter__foot {
+  ra-flex-row(10px)
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.ra-gate-meter__calibrate {
+  background: token-mix('accent-sky', 14%);
+  border: 1px solid token-mix('accent-sky', 48%);
+  color: var(--accent-sky);
+  height: 24px;
+  padding: 0 14px;
+  font: 600 9.5px var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  border-radius: var(--radius-pill);
+}
+
+.ra-gate-meter__calibrate:hover:not(:disabled) {
+  background: token-mix('accent-sky', 25%);
+  border-color: token-mix('accent-sky', 78%);
+}
+
+.ra-gate-meter__calibrate:disabled {
+  cursor: wait;
+}

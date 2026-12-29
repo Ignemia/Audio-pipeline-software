@@ -29,8 +29,8 @@ function setNum(key: string, value: number): void {
     <RaSubTabs :type="type" :adv="adv">
       <template #source>
         <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ambient Noise Reference Microphone</span><RaHelpBtn help-key="anc_input_dev" /></span>
+          <div class="ra-param-card__head">
+            <span class="ra-param-card__name"><span>Ambient Noise Reference Microphone</span><RaHelpBtn help-key="anc_input_dev" /></span>
           </div>
           <select v-select-face aria-label="Ambient Noise Reference Microphone" class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
             <option v-if="!settings.dev" value="" selected>{{ NO_REFERENCE_MIC_LABEL }}</option>
@@ -63,8 +63,8 @@ function setNum(key: string, value: number): void {
     <RaSubTabs :type="type" :adv="adv">
       <template #device>
         <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Hardware Sensor Device</span><RaHelpBtn help-key="anc_device" /></span>
+          <div class="ra-param-card__head">
+            <span class="ra-param-card__name"><span>Hardware Sensor Device</span><RaHelpBtn help-key="anc_device" /></span>
           </div>
           <select v-select-face aria-label="Hardware Sensor Device" class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
             <option v-if="!settings.dev" value="" selected>{{ NO_REFERENCE_MIC_LABEL }}</option>
@@ -72,8 +72,8 @@ function setNum(key: string, value: number): void {
           </select>
         </div>
         <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ring Buffer Length</span><RaHelpBtn help-key="anc_buffer" /></span>
+          <div class="ra-param-card__head">
+            <span class="ra-param-card__name"><span>Ring Buffer Length</span><RaHelpBtn help-key="anc_buffer" /></span>
           </div>
           <select v-select-face aria-label="Ring Buffer Length" class="ra-form-select" @change="nodeState.bufferLen = ($event.target as HTMLSelectElement).value">
             <option value="128">128 Samples (2.67 ms) — Ultra-Low Jitter</option>
@@ -84,8 +84,8 @@ function setNum(key: string, value: number): void {
       </template>
       <template #signal>
         <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ambient Pre-Filter Rumble Cut</span><RaHelpBtn help-key="anc_prefilter" /></span>
+          <div class="ra-param-card__head">
+            <span class="ra-param-card__name"><span>Ambient Pre-Filter Rumble Cut</span><RaHelpBtn help-key="anc_prefilter" /></span>
           </div>
           <select v-select-face aria-label="Ambient Pre-Filter Rumble Cut" class="ra-form-select" @change="nodeState.preFilter = ($event.target as HTMLSelectElement).value">
             <option value="none">Flat / No Cut</option>
