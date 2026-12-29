@@ -55,7 +55,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
      - **Classes**: `ra-` prefix + BEM (`.ra-block__element--modifier`, boolean states `.is-*`, `.has-*`).
      - **IDs**: `#ra-<scope>-<name>` kebab-case reserved solely for unique landmarks/mount hooks/test selectors (never styled via `#id` in `.styl`).
      - **Elements**: `<ra-*>` kebab-case custom elements and `<Ra*>` PascalCase Vue SFCs.
-   - **Reusability**: Shared Stylus tokens (`tokens.styl`), mixins (`mixins.styl`), and UI primitives live in `frontend/shared/` and are consumed by both `frontend/webapp/` and `frontend/docs-deck/`.
+   - **Reusability**: `frontend/shared/` holds what is really shared. `frontend/webapp/` and `frontend/docs-deck/` both use its Stylus mixins (`mixins.styl`) and `clampNumber`. Its tokens (`tokens.styl`), base styles, `RaPillBadge` and HTTP client serve the docs deck only; the webapp has its own tokens and request code. Code goes there once both need it, and what nothing imports is deleted.
 
 2. **6-Page Documentation Deck (`frontend/docs-deck/`) & AST/CFG Pipeline (`tools/docs_extractor/`)**:
    - Uses the exact same Vue 3 + Vite + TypeScript + Stylus + `lodash`/`three`/`axios` stack and one standardized page envelope loader.
