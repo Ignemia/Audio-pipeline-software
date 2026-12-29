@@ -1,4 +1,4 @@
-"""M10 S9: HTTP contract for the high-pass filter node (skips until HighPassFilterNode exists)."""
+"""M10 S9: HTTP contract for the high-pass filter node."""
 
 from pathlib import Path
 

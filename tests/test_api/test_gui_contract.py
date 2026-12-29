@@ -1,4 +1,4 @@
-"""GUI to backend contract: every REST path used by the web mockup is served by the API."""
+"""GUI to backend contract: every REST path used by the webapp is served by the API."""
 
 import re
 
