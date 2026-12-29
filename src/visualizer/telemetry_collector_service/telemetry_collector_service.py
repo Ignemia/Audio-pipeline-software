@@ -196,7 +196,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             pkt = self.__m_latest_packet
             if pkt is None:
                 return ServiceResult.s_Err(
-                    TelemetryConstants.MSG_NO_PACKET, code=StatusCode.WARNING
+                    TelemetryConstants.MSG_NO_PACKET, code=StatusCode.NO_DATA
                 )
             return ServiceResult.s_Ok(pkt)
         except Exception as exc:

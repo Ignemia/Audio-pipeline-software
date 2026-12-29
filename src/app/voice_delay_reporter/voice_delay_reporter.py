@@ -57,7 +57,7 @@ class VoiceDelayReporter:
                 self.__m_has_failed = False
                 return ServiceResult.s_Ok(0.0)
             latest = self.__m_telemetry.m_get_latest()
-            if latest.m_get_code() == StatusCode.WARNING:
+            if latest.m_get_code() == StatusCode.NO_DATA:
                 computing_ms = 0.0  # before the first block there is no packet
             elif not latest.m_is_ok():
                 return self.__m_fail(latest.m_get_message())

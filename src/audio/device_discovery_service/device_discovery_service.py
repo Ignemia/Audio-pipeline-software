@@ -277,7 +277,7 @@ class DeviceDiscoveryService:
             in_devs = self.m_get_input_devices()
             if not in_devs:
                 return ServiceResult.s_Err(
-                    DeviceConstants.MSG_NO_DEFAULT_INPUT, code=StatusCode.WARNING
+                    DeviceConstants.MSG_NO_DEFAULT_INPUT, code=StatusCode.NO_DATA
                 )
             physical = [
                 device

@@ -177,7 +177,7 @@ class TestVoiceDelayReporter:
             telemetry = create_autospec(ITelemetryPacketSource, instance=True)
 
             telemetry.m_get_latest.return_value = ServiceResult.s_Err(
-                "No telemetry packet yet", code=StatusCode.WARNING
+                "No telemetry packet yet", code=StatusCode.NO_DATA
             )
             warning_res = VoiceDelayReporter(chain, stack.m_engine, telemetry).m_get_total_ms()
             assert warning_res.m_is_ok()

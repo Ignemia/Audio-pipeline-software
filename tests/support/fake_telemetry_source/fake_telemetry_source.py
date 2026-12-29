@@ -57,7 +57,7 @@ class FakeTelemetrySource(ITelemetryPacketSource):
             if self.m_fresh:
                 self.m_stamp += 1
             if self.m_stamp == 0:
-                return ServiceResult.s_Err("none", code=StatusCode.WARNING)
+                return ServiceResult.s_Err("none", code=StatusCode.NO_DATA)
             packet = FakeTelemetrySource.c_Packet(
                 self.m_stamp, self.m_payload_bytes, self.m_misses
             )

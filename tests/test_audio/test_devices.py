@@ -246,7 +246,7 @@ class TestDeviceDiscoveryService:
             assert svc.m_scan_devices().m_is_ok()
 
             result = svc.m_get_default_input()
-            assert result.m_is_err() and result.m_get_code() == StatusCode.WARNING
+            assert result.m_is_err() and result.m_get_code() == StatusCode.NO_DATA
             assert result.m_get_message() == DeviceConstants.MSG_NO_DEFAULT_INPUT
             assert svc.m_build_api_payload()[DeviceJsonKeys.INPUTS] == []
         except Exception:

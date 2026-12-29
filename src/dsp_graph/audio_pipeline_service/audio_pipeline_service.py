@@ -298,7 +298,7 @@ class AudioPipelineService:
                     results.append(loaded)
             if not results:
                 return ServiceResult.s_Err(
-                    GraphConstants.MSG_VOICE_MODELS_UNUSED, StatusCode.WARNING, data=False
+                    GraphConstants.MSG_VOICE_MODELS_UNUSED, StatusCode.NO_DATA, data=False
                 )
             if all(results):
                 return ServiceResult.s_Ok(True, GraphConstants.MSG_VOICE_MODELS_LOADED)

@@ -8,10 +8,10 @@ class StatusCode(Enum):
 
     OK = "OK"
     ERROR = "ERROR"
-    WARNING = "WARNING"
+    WARNING = "WARNING"  # only for a success with a remark
     INVALID_PARAMETER = "INVALID_PARAMETER"
     NOT_FOUND = "NOT_FOUND"
-    BYPASSED = "BYPASSED"
+    NO_DATA = "NO_DATA"  # nothing there yet, or nothing to do
     CONFLICT = "CONFLICT"
 
 
