@@ -42,7 +42,7 @@ class OfflineBlockRenderer:
                         CliConstants.MSG_REF_RATE_MISMATCH, code=StatusCode.INVALID_PARAMETER
                     )
                 ref_mono = OfflineBlockRenderer.c_FitReference(reference, clip.m_get_frames())
-            warnings: list[str] = []
+            warnings: list[str] = []  # alike for every channel, so taken from the first
             out_channels: list[np.ndarray] = []
             telemetry: list[dict[str, object]] = []
             for index, channel in enumerate(clip.m_channels):
@@ -52,7 +52,7 @@ class OfflineBlockRenderer:
                     if loaded.m_is_err():
                         return ServiceResult.s_Err(loaded.m_get_message(), loaded.m_get_code())
                 if index == 0:
-                    OfflineBlockRenderer.c_CollectWarnings(node, ref_mono is not None, warnings)
+                    warnings = OfflineBlockRenderer.c_CollectWarnings(node, ref_mono is not None)
                 res = OfflineBlockRenderer.c_RenderChannel(node, channel, ref_mono, block)
                 data = res.m_get_data()
                 if res.m_is_err() or data is None:
@@ -68,9 +68,10 @@ class OfflineBlockRenderer:
             pass
 
     @staticmethod
-    def c_CollectWarnings(node: AudioNode, has_ref: bool, warnings: list[str]) -> bool:
-        """Add reference/bypass warnings once per run."""
+    def c_CollectWarnings(node: AudioNode, has_ref: bool) -> list[str]:
+        """Return the reference and bypass warnings of a run."""
         try:
+            warnings: list[str] = []
             aware = isinstance(node, IReferenceAwareNode)
             if aware and not has_ref:
                 warnings.append(CliConstants.MSG_REF_MISSING_WARNING)
@@ -78,9 +79,9 @@ class OfflineBlockRenderer:
                 warnings.append(CliConstants.MSG_REF_UNUSED_WARNING)
             if not node.m_is_enabled():
                 warnings.append(CliConstants.MSG_BYPASSED_WARNING)
-            return True
-        except Exception:
-            return False
+            return warnings
+        except Exception as exc:
+            raise RuntimeError("Failed to collect the run warnings") from exc
         finally:
             pass
 

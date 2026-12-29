@@ -42,8 +42,7 @@ class NodeCliRunner:
                 NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, parsed.m_get_message())
                 return CliExitCode.USAGE
             request = parsed.m_get_data()
-            if request is None:
-                sys.stdout.write(parsed.m_get_message())
+            if request is None:  # help: already printed
                 return CliExitCode.OK
             sink = CliDspLogSink(verbose=request.m_verbose)
             sink_installed = DspLog.s_InstallSink(sink)
