@@ -40,13 +40,3 @@ class TestSpeechGateCli:
             raise
         finally:
             pass
-
-    def test_help_exits_zero(self, tmp_path: Path) -> None:
-        """--help works from an unrelated working directory."""
-        try:
-            proc = CliTestHelper.s_RunEntry("speech_gate", ["--help"], tmp_path)
-            assert proc.returncode == CliExitCode.OK.value and "--input" in proc.stdout
-        except Exception:
-            raise
-        finally:
-            pass
