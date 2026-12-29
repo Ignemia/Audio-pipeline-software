@@ -1,7 +1,7 @@
 // Echo test sound of the echo canceller.
 // Plays a 120 ms alignment chirp followed by a speech-cadence band-limited noise burst so the
 // AEC node has a speaker reference to converge on. Pauses and resumes browser monitoring around it.
-import { APP_SAMPLE_RATE } from '../constants/audioConstants';
+import { APP_SAMPLE_RATE } from '../constants/audioConstants.ts';
 import type { PausableMonitor } from '../workstation/speakerShare';
 
 /** The monitor the echo test plays beside; it is told when the test starts and ends. */
@@ -31,26 +31,35 @@ export class AecEchoTestBurstPlayer {
   private resumeMonitorAfter = false;
   private sources: AudioBufferSourceNode[] = [];
 
+  private readonly host: AecBurstMonitorHost;
+
   /** Takes the monitor that waits while the test plays. */
-  constructor(private readonly host: AecBurstMonitorHost) {}
+  constructor(host: AecBurstMonitorHost) {
+    this.host = host;
+  }
 
   /** True while the test sound plays. */
   public isPlaying(): boolean {
     return this.active;
   }
 
-  /** Start the test sound; a second call stops it. */
-  public async playBurst(): Promise<boolean> {
+  /** Start the test sound, or stop the one that plays; true when it plays now. */
+  public async toggle(): Promise<boolean> {
     if (this.active) {
       await this.stop();
       return false;
     }
+    return this.play();
+  }
+
+  /** Play the test sound, with the monitor waiting; false when this browser cannot make a sound. */
+  public async play(): Promise<boolean> {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return false;
     this.resumeMonitorAfter = this.host.isMonitorPlaying();
     if (this.resumeMonitorAfter) {
       await this.host.pauseMonitor();
     }
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return false;
     if (!this.audioCtx || this.audioCtx.state === 'closed') {
       this.audioCtx = new AudioCtx();
     }
@@ -58,9 +67,28 @@ export class AecEchoTestBurstPlayer {
       await this.audioCtx.resume();
     }
     const sampleRate = this.audioCtx.sampleRate || APP_SAMPLE_RATE;
+    const samples = AecEchoTestBurstPlayer.renderBurst(sampleRate);
+    const buffer = this.audioCtx.createBuffer(1, samples.length, sampleRate);
+    buffer.getChannelData(0).set(samples);
+    const src = this.connectThroughBand(this.audioCtx, buffer);
+    this.sources = [src];
+    this.active = true;
+    this.host.onBurstStateChange(true);
+    src.onended = () => {
+      if (this.active) void this.stop();
+    };
+    src.start();
+    if (this.stopTimerId) window.clearTimeout(this.stopTimerId);
+    this.stopTimerId = window.setTimeout(() => {
+      void this.stop();
+    }, Math.round((AecEchoTestBurstPlayer.DURATION_SEC + AecEchoTestBurstPlayer.STOP_MARGIN_SEC) * 1000));
+    return true;
+  }
+
+  /** The samples of the test sound at this rate: the chirp, then the noise in the rhythm of speech. */
+  public static renderBurst(sampleRate: number): Float32Array {
     const totalSamples = Math.floor(sampleRate * AecEchoTestBurstPlayer.DURATION_SEC);
-    const buffer = this.audioCtx.createBuffer(1, totalSamples, sampleRate);
-    const samples = buffer.getChannelData(0);
+    const samples = new Float32Array(totalSamples);
     const chirpSamples = Math.floor(AecEchoTestBurstPlayer.CHIRP_SEC * sampleRate);
     for (let i = 0; i < totalSamples; i++) {
       const timeSec = i / sampleRate;
@@ -76,32 +104,26 @@ export class AecEchoTestBurstPlayer {
         samples[i] = (Math.random() * 2 - 1) * AecEchoTestBurstPlayer.SIGNAL_LEVEL * cadence * edge;
       }
     }
-    const src = this.audioCtx.createBufferSource();
+    return samples;
+  }
+
+  /** A source for the sound, limited to the speech band and connected to the speakers. */
+  private connectThroughBand(audioCtx: AudioContext, buffer: AudioBuffer): AudioBufferSourceNode {
+    const src = audioCtx.createBufferSource();
     src.buffer = buffer;
-    const highPass = this.audioCtx.createBiquadFilter();
+    const highPass = audioCtx.createBiquadFilter();
     highPass.type = 'highpass';
     highPass.frequency.value = AecEchoTestBurstPlayer.HIGHPASS_HZ;
-    const lowPass = this.audioCtx.createBiquadFilter();
+    const lowPass = audioCtx.createBiquadFilter();
     lowPass.type = 'lowpass';
     lowPass.frequency.value = AecEchoTestBurstPlayer.LOWPASS_HZ;
-    const gain = this.audioCtx.createGain();
+    const gain = audioCtx.createGain();
     gain.gain.value = AecEchoTestBurstPlayer.OUTPUT_GAIN;
     src.connect(highPass);
     highPass.connect(lowPass);
     lowPass.connect(gain);
-    gain.connect(this.audioCtx.destination);
-    this.sources = [src];
-    this.active = true;
-    this.host.onBurstStateChange(true);
-    src.onended = () => {
-      if (this.active) void this.stop();
-    };
-    src.start();
-    if (this.stopTimerId) window.clearTimeout(this.stopTimerId);
-    this.stopTimerId = window.setTimeout(() => {
-      void this.stop();
-    }, Math.round((AecEchoTestBurstPlayer.DURATION_SEC + AecEchoTestBurstPlayer.STOP_MARGIN_SEC) * 1000));
-    return true;
+    gain.connect(audioCtx.destination);
+    return src;
   }
 
   /** Stop the test sound and let the monitor go on. */
