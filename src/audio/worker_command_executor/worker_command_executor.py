@@ -92,7 +92,7 @@ class WorkerCommandExecutor(INodeCommandExecutor):
         """Run every queued command not cancelled; returns count executed."""
         executed = 0
         try:
-            while True:
+            while not self.m_queue.empty():  # idle worker passes must not raise an exception
                 try:
                     pending = self.m_queue.get_nowait()
                 except queue.Empty:
@@ -100,6 +100,7 @@ class WorkerCommandExecutor(INodeCommandExecutor):
                 if pending.m_try_claim():
                     pending.m_run_claimed()
                     executed += 1
+            return executed
         except Exception:
             return executed
         finally:

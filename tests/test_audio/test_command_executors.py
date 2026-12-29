@@ -70,6 +70,21 @@ class TestWorkerCommandExecutor:
         finally:
             pass
 
+    def test_a_drain_never_asks_an_empty_queue(self) -> None:
+        """The DSP worker drains on every pass: asking an empty queue raises an exception."""
+        try:
+            executor = WorkerCommandExecutor()
+            with patch.object(executor, "m_queue", wraps=executor.m_queue) as watched_queue:
+                assert executor.m_drain() == 0
+                assert watched_queue.get_nowait.call_count == 0
+                executor.m_queue.put(PendingCommand(lambda: ServiceResult.s_Ok(True)))
+                assert executor.m_drain() == 1
+                assert watched_queue.get_nowait.call_count == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_commands_run_on_the_worker_thread_in_fifo_order_per_producer(self) -> None:
         """Verify concurrent multi-producer commands preserve per-producer FIFO ordering."""
         try:
