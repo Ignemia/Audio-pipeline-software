@@ -8,7 +8,10 @@ import type { ConfigMode, NodeBaseState, NodeId } from '../types/pipeline';
 import { enterPopupAudition, restoreGeneralMonitor } from './wsAudition';
 import { micDeviceIndex, showToast } from './wsBridge';
 import { loadEqLibrary } from './eqPresetStore';
-import { cancelNodePreview, markPresetCustom, refreshEqResponse, saveGlobalSettingsAndSay, scheduleNodePreview, syncGlobalSettings, syncLoopbackDevice, syncNodeParams } from './wsSync';
+import {
+  cancelNodePreview, markPresetCustom, refreshEqResponse, saveGlobalSettingsAndSay, scheduleNodePreview,
+  syncGlobalSettings, syncLoopbackDevice, syncNodeParams,
+} from './wsSync';
 import { adoptMicrophone, bridge, deepCopy, globalState, isNodeLocked, nodeStates, popup, ui } from './wsState';
 import { adoptBufferSize, burstPlayer } from './wsTransport';
 
@@ -152,8 +155,10 @@ export function applyPopupToggle(key: string, value: unknown): boolean {
   if (popup.nodeType) {
     cancelNodePreview();
     if (popup.nodeType === 'aec' && key === 'cancelSpeakerLoop') {
-      const effectiveOn = Boolean(value) && !(popup.configMode !== 'adv' && Number(nodeState.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT) <= 0);
-      void syncLoopbackDevice(String(nodeState.refDevice || DEFAULT_SPEAKER_ID), effectiveOn);
+      // In the basic view a strength of zero switches the canceller off.
+      const strength = Number(nodeState.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT);
+      const isOffByStrength = popup.configMode !== 'adv' && strength <= 0;
+      void syncLoopbackDevice(String(nodeState.refDevice || DEFAULT_SPEAKER_ID), Boolean(value) && !isOffByStrength);
     }
   }
   return true;

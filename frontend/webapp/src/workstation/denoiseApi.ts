@@ -47,6 +47,25 @@ export interface DenoiseDevice {
   models: string[];
 }
 
+/** What the noise removal of the app is doing now. */
+export interface DenoiseNodeStatus {
+  health: DenoiseHealth | '';
+  message: string;
+  engine: DenoiseEngineId | '';
+  device: string;
+  device_name: string;
+  on_game_card: boolean;
+  asleep: boolean;
+  speech_gate_first: boolean;
+  infer_ms: number;
+  late_percent: number;
+  latency_ms: number;
+  reduction_db: number;
+  gpu_priority_message: string;
+  restart_required: boolean;
+  restart_problem: string;
+}
+
 /** What the app reports about noise removal. */
 export interface DenoiseStatus {
   devices: DenoiseDevice[];
@@ -54,7 +73,7 @@ export interface DenoiseStatus {
   npu: { present: boolean; installed: boolean; install_command: string };
   models: DenoiseModel[];
   inworld: { installed: boolean; reason: string; version: string; install_command: string };
-  node: { health: DenoiseHealth | ''; message: string; engine: DenoiseEngineId | ''; device: string; device_name: string; on_game_card: boolean; asleep: boolean; speech_gate_first: boolean; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number; gpu_priority_message: string; restart_required: boolean; restart_problem: string };
+  node: DenoiseNodeStatus;
 }
 
 export const denoiseStore = reactive({

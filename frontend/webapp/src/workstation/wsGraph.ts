@@ -115,6 +115,11 @@ function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
   return next;
 }
 
+/** True when a wire already runs from the one node to the other. */
+function isLinked(edges: GraphEdge[], from: NodeId, to: NodeId): boolean {
+  return edges.some((wire) => wire.fromNode === from && wire.toNode === to);
+}
+
 /** Wire a newly added node into the chain. */
 function addChainNodeWiring(type: NodeId, edges: GraphEdge[]): GraphEdge[] {
   let next = edges;
@@ -122,22 +127,20 @@ function addChainNodeWiring(type: NodeId, edges: GraphEdge[]): GraphEdge[] {
   const idx = chain.indexOf(type);
   /** True for a node on the canvas that is not locked. */
   const usable = (nid: NodeId): boolean => isNodeActive(nid) && !isNodeLocked(nid);
-  let pred: NodeId | null = null;
-  for (let i = idx - 1; i >= 0; i--) if (usable(chain[i])) { pred = chain[i]; break; }
-  let succ: NodeId | null = null;
-  for (let i = idx + 1; i < chain.length; i++) if (usable(chain[i])) { succ = chain[i]; break; }
+  const pred = chain.slice(0, Math.max(0, idx)).reverse().find(usable);
+  const succ = chain.slice(idx + 1).find(usable);
   if (!pred) return next;
   const outEdge = next.find((graphEdge) => graphEdge.fromNode === pred && graphEdge.toNode !== type);
   if (outEdge) {
     next = next.filter((graphEdge) => graphEdge.id !== outEdge.id);
-    if (!next.some((graphEdge) => graphEdge.fromNode === pred && graphEdge.toNode === type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
-    if (!next.some((graphEdge) => graphEdge.fromNode === type && graphEdge.toNode === outEdge.toNode)) {
+    if (!isLinked(next, pred, type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
+    if (!isLinked(next, type, outEdge.toNode)) {
       next.push(edge(`e_${Date.now()}_${type}_out`, type, outEdge.toNode, outEdge.toPin));
     }
     return next;
   }
-  if (!next.some((graphEdge) => graphEdge.fromNode === pred && graphEdge.toNode === type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
-  if (succ && !next.some((graphEdge) => graphEdge.fromNode === type && graphEdge.toNode === succ)) {
+  if (!isLinked(next, pred, type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
+  if (succ && !isLinked(next, type, succ)) {
     next.push(edge(`e_${Date.now()}_${type}_out`, type, succ, succ === 'anc_filter' ? 'pin-in-main' : 'pin-in'));
   }
   return next;
@@ -161,35 +164,33 @@ export function addNode(type: NodeId): void {
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
+/** The wire that closes the gap a node leaves: where one wire came in and one went out, between nodes on the canvas. */
+function wireAcross(type: NodeId): GraphEdge | null {
+  if (type === 'anc_input' || type === 'anc_filter') return null;
+  const incoming = graphEdges.value.filter((wire) => wire.toNode === type);
+  const outgoing = graphEdges.value.filter((wire) => wire.fromNode === type);
+  if (incoming.length !== 1 || outgoing.length !== 1) return null;
+  const [{ fromNode, fromPin }] = incoming;
+  const [{ toNode, toPin }] = outgoing;
+  if (!isNodeActive(fromNode) || !isNodeActive(toNode) || isLinked(graphEdges.value, fromNode, toNode)) return null;
+  return { id: `e_${Date.now()}_${type}_br`, fromNode, fromPin, toNode, toPin };
+}
+
 /** Remove a node and close the gap in the chain. */
 export function removeNode(type: NodeId): void {
   if (type === 'input' || type === 'output') return;
   const previousEdges = cloneEdges();
   const previousActiveNodes = Array.from(activeNodes);
   activeNodes.delete(type);
-  let bridgeFrom: GraphEdge | null = null;
-  let bridgeTo: GraphEdge | null = null;
-  if (type !== 'anc_input' && type !== 'anc_filter') {
-    const incoming = graphEdges.value.filter((graphEdge) => graphEdge.toNode === type);
-    const outgoing = graphEdges.value.filter((graphEdge) => graphEdge.fromNode === type);
-    if (incoming.length === 1 && outgoing.length === 1) {
-      bridgeFrom = incoming[0];
-      bridgeTo = outgoing[0];
-    }
-  }
+  const across = wireAcross(type);
   let next = graphEdges.value.filter((graphEdge) => graphEdge.fromNode !== type && graphEdge.toNode !== type);
-  if (bridgeFrom && bridgeTo) {
-    const incomingEdge = bridgeFrom;
-    const outgoingEdge = bridgeTo;
-    if (isNodeActive(incomingEdge.fromNode) && isNodeActive(outgoingEdge.toNode) && !next.some((graphEdge) => graphEdge.fromNode === incomingEdge.fromNode && graphEdge.toNode === outgoingEdge.toNode)) {
-      next.push({ id: `e_${Date.now()}_${type}_br`, fromNode: incomingEdge.fromNode, fromPin: incomingEdge.fromPin, toNode: outgoingEdge.toNode, toPin: outgoingEdge.toPin });
-    }
-  }
+  if (across) next.push(across);
   if (type === 'anc_input' && isNodeActive('anc_filter')) {
     activeNodes.delete('anc_filter');
     next = next.filter((graphEdge) => graphEdge.fromNode !== 'anc_filter' && graphEdge.toNode !== 'anc_filter');
     const target = nodeAfterAnc();
-    if (isNodeActive('input') && !next.some((graphEdge) => graphEdge.fromNode === 'input')) next.push(edge(`e_${Date.now()}_br`, 'input', target, 'pin-in'));
+    const isInputWired = next.some((graphEdge) => graphEdge.fromNode === 'input');
+    if (isNodeActive('input') && !isInputWired) next.push(edge(`e_${Date.now()}_br`, 'input', target, 'pin-in'));
   }
   graphEdges.value = next;
   void syncGraphEdges(previousEdges, previousActiveNodes);

@@ -42,6 +42,22 @@ const CURSORS: Record<string, string> = {
   tl: 'nwse-resize', br: 'nwse-resize', tr: 'nesw-resize', bl: 'nesw-resize',
 };
 
+/** The three buttons of the title bar, each with its drawing. */
+const WINDOW_BUTTONS = [
+  {
+    id: 'min', icon: 'M2 6h8', title: `Minimize to Min (${WIN_BOUNDS.MIN_W}x${WIN_BOUNDS.MIN_H})`,
+    press: () => setWindowSize(WIN_BOUNDS.MIN_W, WIN_BOUNDS.MIN_H),
+  },
+  {
+    id: 'max', icon: 'M2 2h8v8H2z', press: () => toggleMaxWindow(),
+    title: `Toggle Max (${WIN_BOUNDS.MAX_W}x${WIN_BOUNDS.MAX_H}) / Default (${WIN_BOUNDS.DEFAULT_W}x${WIN_BOUNDS.DEFAULT_H})`,
+  },
+  {
+    id: 'close', icon: 'M2 2l8 8M10 2l-8 8', title: `Reset to Default (${WIN_BOUNDS.DEFAULT_W}x${WIN_BOUNDS.DEFAULT_H})`,
+    press: () => setWindowSize(WIN_BOUNDS.DEFAULT_W, WIN_BOUNDS.DEFAULT_H),
+  },
+];
+
 const isResizing = ref(false);
 const isTestEnv = computed(() => Boolean(bridge.environment.implemented_only));
 let stopActiveResize: (() => void) | null = null;
@@ -162,9 +178,10 @@ onBeforeUnmount(() => {
             <span v-if="isTestEnv" id="win-dim-pill" class="ra-win-dim-pill">{{ windowSize.width }} × {{ windowSize.height }}</span>
           </div>
           <div class="ra-win-controls">
-            <button class="ra-win-btn ra-win-btn-min" :title="`Minimize to Min (${WIN_BOUNDS.MIN_W}x${WIN_BOUNDS.MIN_H})`" @click="setWindowSize(WIN_BOUNDS.MIN_W, WIN_BOUNDS.MIN_H)"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8"></path></svg></button>
-            <button class="ra-win-btn ra-win-btn-max" :title="`Toggle Max (${WIN_BOUNDS.MAX_W}x${WIN_BOUNDS.MAX_H}) / Default (${WIN_BOUNDS.DEFAULT_W}x${WIN_BOUNDS.DEFAULT_H})`" @click="toggleMaxWindow()"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2h8v8H2z"></path></svg></button>
-            <button class="ra-win-btn ra-win-btn-close" :title="`Reset to Default (${WIN_BOUNDS.DEFAULT_W}x${WIN_BOUNDS.DEFAULT_H})`" @click="setWindowSize(WIN_BOUNDS.DEFAULT_W, WIN_BOUNDS.DEFAULT_H)"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"></path></svg></button>
+            <button
+              v-for="button in WINDOW_BUTTONS" :key="button.id" class="ra-win-btn" :class="`ra-win-btn-${button.id}`"
+              :title="button.title" @click="button.press()"
+            ><svg viewBox="0 0 12 12" aria-hidden="true"><path :d="button.icon"></path></svg></button>
           </div>
         </div>
 

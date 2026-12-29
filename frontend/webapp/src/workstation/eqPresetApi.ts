@@ -41,7 +41,8 @@ function parseCurve(value: unknown): EqPresetCurve | null {
   const slopes = numbersOf(raw.slopes, count);
   const slopeManual = numbersOf(raw.slopeManual, count);
   const curveType = text(raw.curveType);
-  if (!frequencies || frequencies.some((hz) => hz <= 0) || !gains || !slopes || !slopeManual || !isEqCurveType(curveType)) return null;
+  if (!frequencies || !gains || !slopes || !slopeManual) return null;
+  if (!isEqCurveType(curveType) || frequencies.some((hz) => hz <= 0)) return null;
   return { bandCount: count, frequencies, gains, slopes, slopeManual, curveType };
 }
 
@@ -49,7 +50,8 @@ function parseCurve(value: unknown): EqPresetCurve | null {
 export function parseLibrary(data: unknown): EqPresetLibrary | null {
   const raw = record(data);
   const frequencies = Array.isArray(raw.frequencies) ? numbersOf(raw.frequencies, raw.frequencies.length) : null;
-  if (!frequencies || frequencies.length < MIN_BANDS || frequencies.some((hz) => hz <= 0) || !Array.isArray(raw.presets) || !Array.isArray(raw.own)) return null;
+  if (!frequencies || frequencies.length < MIN_BANDS || frequencies.some((hz) => hz <= 0)) return null;
+  if (!Array.isArray(raw.presets) || !Array.isArray(raw.own)) return null;
   const library: EqPresetLibrary = { frequencies, presets: [], own: [] };
   for (const one of list(raw.presets)) {
     const curves = parseCurves(one.curves, frequencies.length);

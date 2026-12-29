@@ -2,7 +2,9 @@
 import { watchEffect } from 'vue';
 import {
   BUILTIN_CURVE_TYPE, DEFAULT_PITCH_ORDER, EXTREME_PITCH_LABELS, EXTREME_PRESET_ID, OWN_PRESET_PREFIX, PITCH_LABELS,
-  PITCH_ORDER, PRESET_KEY_SEPARATOR, PRESET_MATCH_TOLERANCE_DB, PRESET_MATCH_TOLERANCE_HZ, type VoicePitch, PRESET_TEXT } from '../constants/eqPresetConstants.ts';
+  PITCH_ORDER, PRESET_KEY_SEPARATOR, PRESET_MATCH_TOLERANCE_DB, PRESET_MATCH_TOLERANCE_HZ, PRESET_TEXT,
+  type VoicePitch,
+} from '../constants/eqPresetConstants.ts';
 import { DEFAULT_CURVE_TYPE, isEqCurveType, type EqCurveType } from '../constants/eqCurveTypes.ts';
 import type { NodeBaseState } from '../types/pipeline.ts';
 import { bandFrequencies, listsFor, type EqBandLists } from './eqMath.ts';
