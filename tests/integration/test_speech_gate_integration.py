@@ -7,9 +7,11 @@ from src.app import DefaultPipelineCatalog
 from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import NodeIds, TelemetryKeys
 from src.dsp_graph import AudioPipelineService
+from src.dsp_inference import ModelAssetId
 from src.dsp_nodes.speech_gate import SpeechGateTelemetryKeys
 from tests.integration.integration_constants import IntegrationConstants
 from tests.integration.scenario import Scenario
+from tests.support.required_model_file import RequiredModelFile
 
 pytestmark = pytest.mark.integration
 
@@ -22,6 +24,7 @@ class TestSpeechGateIntegration:
     ) -> None:
         """A voice and then room noise: the gate is open in the one and shut in the other."""
         try:
+            RequiredModelFile.s_Path(ModelAssetId.SILERO)
             rate, block = IntegrationConstants.RATE, IntegrationConstants.BLOCK
             noise = np.random.default_rng(IntegrationConstants.NOISE_SEED).standard_normal(
                 int(IntegrationConstants.PAUSE_SECONDS * rate)
