@@ -117,13 +117,15 @@ class FakeVoiceActivitySource(IVoiceActivitySource):
             pass
 
     def m_get_vad_status(self) -> VadStatus:
-        """Return the documented status."""
+        """Return the documented status, taken from the snapshot like the real node's."""
         try:
+            event = self.m_get_vad_snapshot()
             return VadStatus(
-                node_id=self.m_node_id,
-                active=self.m_active,
-                state="SILENT",
-                backend="fake",
+                node_id=event.m_node_id,
+                active=event.m_active,
+                probability=event.m_probability,
+                state=event.m_state.value,
+                backend=event.m_backend,
                 model_loaded=True,
                 vad_fault=self.m_fault,
             )
