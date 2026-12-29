@@ -120,6 +120,7 @@ class LayoutRules:
                 "AmbientNoiseFloorTracker",
                 "GateLevelDetector",
                 "NoiseGateStateMachine",
+                "RoomNoiseCalibrator",
                 "NoiseGateNode",
             }
         ),

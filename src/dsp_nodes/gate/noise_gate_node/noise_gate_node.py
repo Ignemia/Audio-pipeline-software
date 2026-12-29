@@ -37,6 +37,7 @@ from src.dsp_nodes.gate.noise_gate_node.utils import (
     Gate_Publish_Idle_Telemetry,
 )
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
+from src.dsp_nodes.gate.room_noise_calibrator import RoomNoiseCalibrator
 
 
 class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
@@ -71,6 +72,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
             self.__m_floor_tracker: AmbientNoiseFloorTracker = AmbientNoiseFloorTracker(
                 sample_rate=sample_rate
             )
+            self.__m_calibrator: RoomNoiseCalibrator = RoomNoiseCalibrator(sample_rate)
             self.__m_detector: GateLevelDetector = GateLevelDetector(
                 sample_rate=sample_rate,
                 mode=GateDetectMode.RMS,
@@ -160,7 +162,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 self.__m_cfg.m_release_ms,
                 self.__m_cfg.m_floor_db,
             )
-            return synced and configured
+            return self.__m_calibrator.m_configure(self.m_sample_rate) and synced and configured
         except Exception:
             return False
         finally:
@@ -247,7 +249,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                     parsed.m_get_message(), code=parsed.m_get_code(), data=False
                 )
             self.__m_pending_cal_persist = None
-            if not self.__m_floor_tracker.m_start_calibration(dur):
+            if not self.__m_calibrator.m_start(dur):
                 return ServiceResult.s_Err(
                     GateConstants.MSG_CAL_REFUSED, code=StatusCode.ERROR, data=False
                 )
@@ -394,6 +396,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
             super().m_reset()
             self.__m_sidechain_filter.m_reset()
             self.__m_floor_tracker.m_reset()
+            self.__m_calibrator.m_cancel()
             self.__m_detector.m_reset()
             self.__m_state_machine.m_reset()
             self.__m_delay_line.m_reset()
@@ -441,6 +444,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 self.__m_sidechain_filter,
                 self.__m_detector,
                 self.__m_floor_tracker,
+                self.__m_calibrator,
                 self.__m_state_machine,
                 self.m_telemetry,
                 self.__m_cfg,

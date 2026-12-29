@@ -31,6 +31,7 @@ from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
 from src.dsp_nodes.gate.gate_telemetry_keys import GateTelemetryKeys
 from src.dsp_nodes.gate.noise_gate_node import NoiseGateNode
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
+from src.dsp_nodes.gate.room_noise_calibrator import RoomNoiseCalibrator
 
 __all__ = [
     "GateState",
@@ -44,6 +45,7 @@ __all__ = [
     "AmbientNoiseFloorTracker",
     "GateLevelDetector",
     "NoiseGateStateMachine",
+    "RoomNoiseCalibrator",
     "NoiseGateNode",
 ]
 

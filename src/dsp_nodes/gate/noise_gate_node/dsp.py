@@ -11,6 +11,7 @@ from src.dsp_nodes.gate.gate_parameter_config import GateParameterConfig
 from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
 from src.dsp_nodes.gate.noise_gate_node.utils import Gate_Publish_Telemetry
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
+from src.dsp_nodes.gate.room_noise_calibrator import RoomNoiseCalibrator
 
 
 def Gate_Reconfigure_Engines(
@@ -69,6 +70,7 @@ def Gate_Run_Block(
     sidechain_filter: GateSidechainFilter,
     detector: GateLevelDetector,
     floor_tracker: AmbientNoiseFloorTracker,
+    calibrator: RoomNoiseCalibrator,
     state_machine: NoiseGateStateMachine,
     telemetry: NodeTelemetry,
     cfg: GateParameterConfig,
@@ -92,7 +94,8 @@ def Gate_Run_Block(
         sidechain_filter.m_process_into(sanitized_buf, sc_buf, block_length)
         peak_env_db = detector.m_detect_dbfs_into(sc_buf, env_db_buf, block_length)
         amb_floor_db = floor_tracker.m_update_block(env_db_buf, block_length)
-        calibrated_pair = floor_tracker.m_consume_calibrated_thresholds()
+        calibrator.m_feed(env_db_buf, block_length)
+        calibrated_pair = calibrator.m_take_thresholds()
         if calibrated_pair is not None:
             cfg.m_thresh_db, cfg.m_close_thresh_db = calibrated_pair
         active_thresh, active_close = cfg.m_thresh_db, cfg.m_get_effective_close_thresh_db()
@@ -123,7 +126,7 @@ def Gate_Run_Block(
             amb_floor_db=amb_floor_db,
             open_eff=open_eff,
             close_eff=close_eff,
-            is_calibrating=floor_tracker.m_is_calibrating(),
+            is_calibrating=calibrator.m_is_running(),
             sidechain_enabled=sidechain_enabled,
         )
         return calibrated_pair

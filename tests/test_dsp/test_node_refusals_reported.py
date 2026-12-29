@@ -12,7 +12,12 @@ from src.dsp_nodes.aec import (
     PbfdafEchoCanceller,
     SpectralPostFilterService,
 )
-from src.dsp_nodes.gate import GateParamKeys, GateTelemetryKeys, NoiseGateNode
+from src.dsp_nodes.gate import (
+    GateParamKeys,
+    GateTelemetryKeys,
+    NoiseGateNode,
+    RoomNoiseCalibrator,
+)
 from src.dsp_nodes.highpass import HighPassFilterNode, HpfParamKeys, HpfSlopeOrder
 
 
@@ -54,7 +59,7 @@ class TestNodeRefusalsReported:
         try:
             node = NoiseGateNode()
             monkeypatch.setattr(node.m_get_detector(), "m_configure", lambda **_: False)
-            monkeypatch.setattr(node.m_get_floor_tracker(), "m_start_calibration", lambda _: False)
+            monkeypatch.setattr(RoomNoiseCalibrator, "m_start", lambda *_: False)
             assert node.m_set_sample_rate(44100).m_is_err()
             assert node.m_set_config_mode(NodeConfigMode.ADVANCED) is False
             assert node.m_clear_parameters() is False
