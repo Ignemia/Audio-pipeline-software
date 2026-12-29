@@ -1,18 +1,16 @@
 <script setup lang="ts">
 // Live level meter of the input and output nodes.
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { LevelMeterUiConstants } from '../../constants/dspUiConstants';
-import { levelPercent, nodeCustomMetrics, peakDbfs, rmsDbfs } from '../../workstation/liveTelemetry';
+import { ioReadings, levelPercent, nodeCustomMetrics, peakDbfs, rmsDbfs } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';
 
 const props = defineProps<{ isOut: boolean }>();
-const dcText = ref('0.000000');
-const headText = ref('0.0 dB');
 
 const view = computed(() => {
   const telem = bridge.latestTelemetry;
   const noLevel = `${LevelMeterUiConstants.NO_LEVEL_DBFS.toFixed(1)} dBFS`;
-  if (!telem) return { peak: noLevel, rms: noLevel, width: '', led: 'SAFE', cls: 'is-active' };
+  if (!telem) return { peak: noLevel, rms: noLevel, width: '', led: 'SAFE', cls: 'is-active', ...ioReadings({}) };
   const key = props.isOut ? 'output' : 'input';
   const custom = nodeCustomMetrics(telem, key) ?? {};
   const peakDb = peakDbfs(telem, key);
@@ -32,20 +30,9 @@ const view = computed(() => {
     width: `${levelPercent(peakDb).toFixed(1)}%`,
     led,
     cls,
+    ...ioReadings(custom),
   };
 });
-
-// DC and headroom change only on a numeric metric, so the last reading stays.
-watch(
-  () => bridge.latestTelemetry,
-  (telem) => {
-    if (!telem) return;
-    const custom = nodeCustomMetrics(telem, props.isOut ? 'output' : 'input') ?? {};
-    if (typeof custom.dc_offset_est === 'number') dcText.value = custom.dc_offset_est.toFixed(6);
-    if (typeof custom.headroom_db === 'number') headText.value = `${custom.headroom_db.toFixed(1)} dB`;
-  },
-  { immediate: true }
-);
 </script>
 
 <template>
@@ -63,10 +50,10 @@ watch(
     </div>
     <div class="ra-io-meter-foot">
       <template v-if="isOut">
-        <span>Headroom: <strong id="io-live-headroom">{{ headText }}</strong></span><span>Hardware Guard: [-1.0, +1.0]</span>
+        <span>Headroom: <strong id="io-live-headroom">{{ view.headroom }}</strong></span><span>Hardware Guard: [-1.0, +1.0]</span>
       </template>
       <template v-else>
-        <span>DC Offset Est: <strong id="io-live-dc">{{ dcText }}</strong></span><span>5 Hz High-Pass Conditioning</span>
+        <span>DC Offset Est: <strong id="io-live-dc">{{ view.dc }}</strong></span><span>5 Hz High-Pass Conditioning</span>
       </template>
     </div>
   </div>

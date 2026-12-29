@@ -69,6 +69,12 @@ export function gateMetrics(telem: Record<string, unknown> | null): (Metrics & {
   return metrics as Metrics & { gate_state: string; input_env_dbfs: number };
 }
 
+/** DC offset and headroom of an input or output; dashes when the node reports none. */
+export function ioReadings(custom: Metrics): { dc: string; headroom: string } {
+  const dc = typeof custom.dc_offset_est === 'number' ? custom.dc_offset_est.toFixed(6) : '--';
+  return { dc, headroom: dbText(custom.headroom_db, 'dB') };
+}
+
 /** A level with its unit, or dashes without a number. */
 export function dbText(value: unknown, suffix: string): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return `-- ${suffix}`;

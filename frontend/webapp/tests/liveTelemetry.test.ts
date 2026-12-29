@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compMetrics, gateMetrics, limiterMetrics } from '../src/workstation/liveTelemetry.ts';
+import { compMetrics, gateMetrics, ioReadings, limiterMetrics } from '../src/workstation/liveTelemetry.ts';
 
 function packet(isBypassed: boolean): Record<string, unknown> {
   const node = { is_bypassed: isBypassed, custom_metrics: { is_limiting: true } };
@@ -28,4 +28,9 @@ test('the gate shows a state only when a running gate reported one', () => {
   assert.equal(gateMetrics(gatePacket(true)), null);
   assert.equal(gateMetrics({ input_rms_dbfs: -10, node_metrics: {} }), null);
   assert.equal(gateMetrics(null), null);
+});
+
+test('DC offset and headroom show dashes instead of an old reading', () => {
+  assert.deepEqual(ioReadings({ dc_offset_est: 0.0000021, headroom_db: 3.25 }), { dc: '0.000002', headroom: '3.3 dB' });
+  assert.deepEqual(ioReadings({}), { dc: '--', headroom: '-- dB' });
 });
