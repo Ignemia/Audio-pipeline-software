@@ -23,7 +23,7 @@ from src.dsp_core import (
     VoiceActivityReason,
 )
 from src.dsp_math import BypassCrossfader, DspUnitConverter
-from src.dsp_nodes.speech_gate.enums import GateOutputMode, VadExecutionMode
+from src.dsp_nodes.speech_gate.enums import GateOutputMode
 from src.dsp_nodes.speech_gate.gate_output_stage import GateOutputStage
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_block_reading import SpeechGateBlockReading
@@ -57,7 +57,6 @@ class SpeechGateNode(
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
         runner: Any = None,
-        execution_mode: VadExecutionMode = VadExecutionMode.SYNCHRONOUS,
     ) -> None:
         """Build the decision engine, output stage, publisher and default parameters."""
         try:
@@ -65,9 +64,7 @@ class SpeechGateNode(
             self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_cfg: SpeechGateParameterConfig = SpeechGateParameterConfig()
             self.__m_cfg.m_restore_defaults(self.m_parameters)
-            self.__m_engine: SpeechDecisionEngine = SpeechDecisionEngine(
-                runner, self.__m_cfg, execution_mode == VadExecutionMode.ASYNC_WORKER
-            )
+            self.__m_engine: SpeechDecisionEngine = SpeechDecisionEngine(runner, self.__m_cfg)
             self.__m_lazy_async: bool = False
             self.__m_bypass_released: bool = False
             self.__m_output: GateOutputStage = GateOutputStage()
@@ -300,7 +297,7 @@ class SpeechGateNode(
             pass
 
     def m_start_async_worker(self) -> ServiceResult[bool]:
-        """Start the inference thread and switch to ASYNC_WORKER."""
+        """Start the inference thread; until then every block is inferred inline."""
         try:
             return self.__m_engine.m_start_async()
         except Exception as exc:
@@ -309,7 +306,7 @@ class SpeechGateNode(
             pass
 
     def m_stop_async_worker(self) -> ServiceResult[bool]:
-        """Join the inference thread and return to SYNCHRONOUS; the hook is released."""
+        """Join the inference thread and infer inline again; the hook is released."""
         try:
             res = self.__m_engine.m_stop_async()
             self.__m_lazy_async = False

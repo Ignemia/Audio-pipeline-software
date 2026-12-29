@@ -10,7 +10,6 @@ from src.dsp_nodes.speech_gate import (
     ResonantCnnRunner,
     SpeechGateNode,
     VadBackendId,
-    VadExecutionMode,
     VadRunnerFactory,
 )
 from src.dsp_nodes.speech_gate.prepared_detector_runner import PreparedDetectorRunner
@@ -27,11 +26,9 @@ class TestSpeechGateReload:
 
     @staticmethod
     def c_Node(node_id: str = "speech_gate") -> SpeechGateNode:
-        """Unpinned synchronous node (its runner comes from the factory)."""
+        """Unpinned inline node (its runner comes from the factory)."""
         try:
-            return SpeechGateNode(
-                node_id=node_id, sample_rate=K.RATE, execution_mode=VadExecutionMode.SYNCHRONOUS
-            )
+            return SpeechGateNode(node_id=node_id, sample_rate=K.RATE)
         except Exception:
             raise
         finally:

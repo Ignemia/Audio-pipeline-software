@@ -26,7 +26,6 @@ class SpeechDecisionEngine:
         self,
         runner: Any,
         config: SpeechGateParameterConfig,
-        async_mode: bool,
         runner_factory: IVadRunnerFactory | None = None,
     ) -> None:
         """Create the detector host around runner (built when None), the smoother and the FSM."""
@@ -34,7 +33,7 @@ class SpeechDecisionEngine:
             self.__m_host: DetectorRunnerHost = DetectorRunnerHost(
                 runner, config, runner_factory, self.m_restart, self.m_configure
             )
-            self.__m_async: bool = async_mode
+            self.__m_async: bool = False
             self.__m_smoother: SpeechProbabilitySmoother = SpeechProbabilitySmoother()
             self.__m_fsm: SpeechGateStateMachine = SpeechGateStateMachine()
             self.__m_level: SpeechLevelGate = SpeechLevelGate()
@@ -172,7 +171,7 @@ class SpeechDecisionEngine:
             pass
 
     def m_is_async(self) -> bool:
-        """Return True in ASYNC_WORKER execution."""
+        """Return True while decisions come from the worker thread."""
         try:
             return self.__m_async
         except Exception:
@@ -203,7 +202,7 @@ class SpeechDecisionEngine:
             pass
 
     def __m_run_inline(self, audio_buffer: np.ndarray, sample_count: int) -> int:
-        """SYNCHRONOUS: infer and step in pieces whose decisions fit the hop queue."""
+        """Inline: infer and step in pieces whose decisions fit the hop queue."""
         try:
             count = 0
             for start in range(0, sample_count, DspBaseConstants.MAX_BLOCK_SAMPLES):

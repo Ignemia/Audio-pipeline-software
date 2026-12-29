@@ -50,9 +50,9 @@ class TestSpeechGateAsyncHops:
 
     @staticmethod
     def c_Engine(script: np.ndarray, cfg: SpeechGateParameterConfig) -> SpeechDecisionEngine:
-        """Engine around a scripted 32 ms runner, configured and switched to ASYNC_WORKER."""
+        """Engine around a scripted 32 ms runner, configured and switched to the worker."""
         try:
-            engine = SpeechDecisionEngine(ScriptedVadRunner(script, K.HOP_SILERO), cfg, False)
+            engine = SpeechDecisionEngine(ScriptedVadRunner(script, K.HOP_SILERO), cfg)
             assert engine.m_configure_rate(K.RATE, cfg)
             assert engine.m_start_async().m_is_ok()
             return engine
@@ -168,13 +168,11 @@ class TestSpeechGateAsyncHops:
             pass
 
     def test_one_inline_block_longer_than_the_queue_steps_every_hop(self) -> None:
-        """SYNCHRONOUS shares the hop queue: a long block must not drop decisions."""
+        """Inline inference shares the hop queue: a long block must not drop decisions."""
         try:
             hops = 300  # more than HOP_QUEUE_CAPACITY
             script = np.ones(hops, dtype=np.float32)
-            engine = SpeechDecisionEngine(
-                ScriptedVadRunner(script, K.HOP_SILERO), self.c_Config(), False
-            )
+            engine = SpeechDecisionEngine(ScriptedVadRunner(script, K.HOP_SILERO), self.c_Config())
             assert engine.m_configure_rate(K.RATE, self.c_Config())
             block = np.zeros((hops + 1) * HOST_PER_HOP, dtype=np.float32)
             assert engine.m_run(block, hops * HOST_PER_HOP + K.RATE // 100) == hops

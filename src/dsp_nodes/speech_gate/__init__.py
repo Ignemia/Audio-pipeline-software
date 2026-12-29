@@ -29,7 +29,6 @@ from src.dsp_nodes.speech_gate.enums import (
     GateOutputMode,
     SpeechGatePresetId,
     VadBackendId,
-    VadExecutionMode,
     VadOutputColumn,
 )
 from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
@@ -63,7 +62,6 @@ __all__ = [
     "GateOutputMode",
     "SpeechGatePresetId",
     "VadBackendId",
-    "VadExecutionMode",
     "VadOutputColumn",
     "SpeechGateConstants",
     "SpeechGateParamKeys",

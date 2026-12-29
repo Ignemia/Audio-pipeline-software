@@ -136,7 +136,7 @@ class VadInferenceWorker:
             pass
 
     def m_step_sync(self, audio_buffer: np.ndarray, sample_count: int) -> int:
-        """SYNCHRONOUS mode: run every completed hop inline; returns hops run this call.
+        """Without the thread: run every completed hop inline; returns hops run this call.
 
         The queue then holds the decisions of this call only (m_drain_hops); pass at most
         MAX_BLOCK_SAMPLES at a time so that it cannot overflow.

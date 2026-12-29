@@ -13,7 +13,6 @@ from src.dsp_nodes.denoise import DenoiseConstants
 from src.dsp_nodes.speech_gate import (
     SpeechGateConstants,
     SpeechGateNode,
-    VadExecutionMode,
     VadRunnerFactory,
 )
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
@@ -83,19 +82,20 @@ class TestSpeechGateLifecycle:
         finally:
             pass
 
-    def test_async_worker_opens_gate_when_fed_in_real_time(self) -> None:
-        """ASYNC_WORKER mode: a gate that starts shut opens on what its worker has heard.
+    def test_async_worker_opens_gate_when_fed_in_real_time(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """On its own thread a gate that starts shut opens on what its worker has heard.
 
         With the policy FAIL_CLOSED nothing but a decision of the worker can open it.
         """
         try:
             node = SpeechGateNode(
-                sample_rate=K.RATE,
-                runner=ScriptedVadRunner(H.s_Flat(5000, 0.95), K.HOP_20MS),
-                execution_mode=VadExecutionMode.ASYNC_WORKER,
+                sample_rate=K.RATE, runner=ScriptedVadRunner(H.s_Flat(5000, 0.95), K.HOP_20MS)
             )
             closed = {**BASE, K.KEY_FAIL_POLICY: K.POLICY_CLOSED}
             assert node.m_apply_parameter_batch(closed).m_is_ok()
+            H.s_UseWorkerWithoutThread(monkeypatch, node)
             sig = H.s_Tone(0.05)
             H.s_Run(node, np.tile(sig, 10))  # half a second without a worker
             assert H.s_Metric(node, K.TEL_GAIN) < 1e-3

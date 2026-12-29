@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.dsp_nodes.speech_gate import SpeechGateNode, VadExecutionMode
+from src.dsp_nodes.speech_gate import SpeechGateNode
 from tests.support.allocation_meter import AllocationMeter
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
@@ -23,8 +23,10 @@ LARGE_BLOCK = 8192
 class TestSpeechGateRealtime:
     """Zero steady-state allocation, bounded ring behaviour."""
 
-    @pytest.mark.parametrize("mode", list(VadExecutionMode))
-    def test_a_block_makes_no_new_array(self, mode: VadExecutionMode) -> None:
+    @pytest.mark.parametrize("threaded", [False, True], ids=["inline", "worker"])
+    def test_a_block_makes_no_new_array(
+        self, monkeypatch: pytest.MonkeyPatch, threaded: bool
+    ) -> None:
         """Not in the node and not in what it calls: engine, worker, fade, look-ahead.
 
         On its own thread the detector is stopped here, so that only the audio side is measured;
@@ -32,11 +34,11 @@ class TestSpeechGateRealtime:
         """
         try:
             node = SpeechGateNode(
-                sample_rate=K.RATE,
-                runner=ScriptedVadRunner(H.s_Flat(20000, 0.9), K.HOP_20MS),
-                execution_mode=mode,
+                sample_rate=K.RATE, runner=ScriptedVadRunner(H.s_Flat(20000, 0.9), K.HOP_20MS)
             )
             assert node.m_apply_parameter_batch(BASE).m_is_ok()
+            if threaded:
+                H.s_UseWorkerWithoutThread(monkeypatch, node)
             block = H.s_Tone(1.0)[:LARGE_BLOCK]
             for _ in range(10):
                 node.m_process(block)
@@ -54,15 +56,16 @@ class TestSpeechGateRealtime:
         finally:
             pass
 
-    def test_sample_ring_overflow_is_counted_not_blocking(self) -> None:
-        """In ASYNC mode with a stopped worker the ring fills, drops newest and counts."""
+    def test_sample_ring_overflow_is_counted_not_blocking(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """With the worker in use but not running the ring fills, drops newest and counts."""
         try:
             node = SpeechGateNode(
-                sample_rate=K.RATE,
-                runner=ScriptedVadRunner(H.s_Flat(10, 0.9), K.HOP_20MS),
-                execution_mode=VadExecutionMode.ASYNC_WORKER,
+                sample_rate=K.RATE, runner=ScriptedVadRunner(H.s_Flat(10, 0.9), K.HOP_20MS)
             )
             node.m_apply_parameter_batch(BASE)
+            H.s_UseWorkerWithoutThread(monkeypatch, node)
             H.s_Run(node, H.s_Tone(3.0))  # more than the ring holds at 48 kHz (131072 samples)
             assert H.s_Metric(node, K.TEL_DROPPED) > 0
         except Exception:

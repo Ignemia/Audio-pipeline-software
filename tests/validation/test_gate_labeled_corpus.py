@@ -8,7 +8,7 @@ import pytest
 from scipy.io import wavfile
 
 from src.dsp_inference import ModelAssetId
-from src.dsp_nodes.speech_gate import SpeechGateNode, VadExecutionMode
+from src.dsp_nodes.speech_gate import SpeechGateNode
 from tests.support.gate_segment_validator import GateSegmentValidator
 from tests.support.required_model_file import RequiredModelFile
 from tests.support.speech_gate_harness import SpeechGateHarness as H
@@ -63,7 +63,7 @@ class TestGateLabeledCorpus:
             failures: list[str] = []
             for wav, label in pairs:
                 sig, rate = self.c_Mono(wav)
-                node = SpeechGateNode(sample_rate=rate, execution_mode=VadExecutionMode.SYNCHRONOUS)
+                node = SpeechGateNode(sample_rate=rate)
                 res = node.m_apply_parameter_batch(
                     {
                         K.KEY_BACKEND: backend,

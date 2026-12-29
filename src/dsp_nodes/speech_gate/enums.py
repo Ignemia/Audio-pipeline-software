@@ -34,13 +34,6 @@ class VadOutputColumn(IntEnum):
     SINGING = 1
 
 
-class VadExecutionMode(TextEnum):
-    """SYNCHRONOUS runs inference inline (CLI, tests); ASYNC_WORKER uses a worker thread."""
-
-    SYNCHRONOUS = "synchronous"
-    ASYNC_WORKER = "async_worker"
-
-
 class SpeechGatePresetId(TextEnum):
     """Named parameter presets; editing any preset-owned key switches to CUSTOM."""
 

@@ -3,29 +3,43 @@
 from typing import Any
 
 import numpy as np
+import pytest
 
-from src.dsp_nodes.speech_gate import SpeechGateNode, VadExecutionMode
+from src.dsp_core import ServiceResult
+from src.dsp_nodes.speech_gate import SpeechGateNode, VadInferenceWorker
 from tests.support.block_runner import BlockRunner
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 from tests.support.tone_generator import ToneGenerator
 
 
 class SpeechGateHarness:
-    """Builds SpeechGateNode(sample_rate, runner, execution_mode) and drives it."""
+    """Builds SpeechGateNode(sample_rate, runner) and drives it."""
 
     @staticmethod
     def s_Make(
         runner: Any, params: dict[str, Any] | None = None, rate: int = SpeechGateTestConstants.RATE
     ) -> Any:
-        """Build a SYNCHRONOUS node around runner and apply params (asserts they commit)."""
+        """Build a node around runner and apply params (asserts they commit)."""
         try:
-            node = SpeechGateNode(
-                sample_rate=rate, runner=runner, execution_mode=VadExecutionMode.SYNCHRONOUS
-            )
+            node = SpeechGateNode(sample_rate=rate, runner=runner)
             if params:
                 res = node.m_apply_parameter_batch(params)
                 assert res.m_is_ok(), res.m_get_message()
             return node
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_UseWorkerWithoutThread(monkeypatch: pytest.MonkeyPatch, node: Any) -> bool:
+        """Switch node to its worker but start no thread, so that only the audio side runs."""
+        try:
+            with monkeypatch.context() as patched:
+                started = ServiceResult.s_Ok(True, "no thread")
+                patched.setattr(VadInferenceWorker, "m_start", lambda _worker: started)
+                assert node.m_start_async_worker().m_is_ok()
+            return True
         except Exception:
             raise
         finally:

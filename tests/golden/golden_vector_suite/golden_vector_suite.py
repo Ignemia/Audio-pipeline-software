@@ -22,7 +22,7 @@ from src.dsp_nodes.highpass import HighPassFilterNode
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
-from src.dsp_nodes.speech_gate import SpeechGateNode, VadExecutionMode
+from src.dsp_nodes.speech_gate import SpeechGateNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from tests.golden.golden_constants import GoldenConstants
 from tests.golden.golden_signal_factory import GoldenSignalFactory
@@ -308,15 +308,12 @@ class GoldenVectorSuite:
 
     @staticmethod
     def s_SpeechGateCases() -> dict[str, np.ndarray]:
-        """Golden output of the SYNCHRONOUS speech_gate on the heuristic runner (append-only)."""
+        """Golden output of the inline speech_gate on the heuristic runner (append-only)."""
         try:
             seg = GoldenConstants.SPEECH_GATE_SEGMENT
             vocal = GoldenSignalFactory.s_VocalLike(GoldenConstants.NODE_SAMPLES)[:seg]
             signal = np.concatenate([vocal, np.zeros(seg, dtype=np.float32), vocal])
-            node = SpeechGateNode(
-                sample_rate=GoldenConstants.SAMPLE_RATE,
-                execution_mode=VadExecutionMode.SYNCHRONOUS,
-            )
+            node = SpeechGateNode(sample_rate=GoldenConstants.SAMPLE_RATE)
             backend = {
                 GoldenConstants.SPEECH_GATE_BACKEND_KEY: GoldenConstants.SPEECH_GATE_BACKEND_VALUE
             }
