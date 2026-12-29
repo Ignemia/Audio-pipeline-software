@@ -39,7 +39,7 @@ const activeClass = computed(() => {
   return classGroups.value[0]?.classes[0] ?? null;
 });
 
-const { cfgBundle, cfgLoading, cfgError } = useClassCfg(() => activeClass.value?.id);
+const { cfgBundle, cfgLoading, cfgError, refreshCfg } = useClassCfg(() => activeClass.value?.id);
 
 const activeMethodName = computed(() => {
   if (props.selectedFnName && cfgBundle.value?.methods[props.selectedFnName]) return props.selectedFnName;
@@ -129,7 +129,10 @@ function classTarget(cls: DecodedClass): { page: DeckPageId; cls: string; fn?: s
       </div>
 
       <div v-if="cfgLoading" class="ra-text-dim">Loading the flowchart…</div>
-      <div v-else-if="cfgError" class="ra-deck-card">The flowchart could not be loaded: {{ cfgError }}</div>
+      <div v-else-if="cfgError" class="ra-deck-card" role="alert">
+        <span>The flowchart could not be loaded: {{ cfgError }}</span>
+        <button type="button" class="ra-btn ra-btn--sm" @click="refreshCfg(activeClass.id)">Try again</button>
+      </div>
       <CfgFlowchartSvg
         v-else-if="cfgBundle && activeMethodName && cfgBundle.methods[activeMethodName]"
         :cfg="cfgBundle.methods[activeMethodName]"

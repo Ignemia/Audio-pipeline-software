@@ -24,6 +24,22 @@ test('a late answer for the class chosen before is dropped', async () => {
   assert.equal(cfgLoading.value, false);
 });
 
+test('a failed load can be tried again', async () => {
+  let isOffline = true;
+  const { cfgBundle, cfgError, refreshCfg } = useClassCfg(
+    () => 'A',
+    async (id: string) => {
+      if (isOffline) throw new Error('offline');
+      return bundleOf(id);
+    }
+  );
+  await new Promise((done) => setImmediate(done));
+  assert.match(cfgError.value, /offline/);
+  isOffline = false;
+  assert.equal(await refreshCfg('A'), true);
+  assert.deepEqual([cfgBundle.value?.class_id, cfgError.value], ['A', '']);
+});
+
 test('a failed load leaves no flowchart of another class and says why', async () => {
   const chosen = ref('A');
   const load = async (id: string) => {
