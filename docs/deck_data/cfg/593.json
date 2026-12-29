@@ -1,1 +1,1 @@
-{"class_id":593,"class_name":"LimiterPresetCatalog","file":"src/dsp_nodes/limiter/limiter_preset_catalog/limiter_preset_catalog.py","methods":{}}
+{"class_id":593,"class_name":"InputPresetId","file":"src/dsp_nodes/io_common/enums.py","methods":{}}

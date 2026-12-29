@@ -1,1 +1,1 @@
-{"class_id":315,"class_name":"NodeConfigMode","file":"src/dsp_core/enums.py","methods":{}}
+{"class_id":315,"class_name":"DspEvent","file":"src/dsp_core/dsp_event/dsp_event.py","methods":{}}

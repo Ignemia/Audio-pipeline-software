@@ -404,7 +404,7 @@
     {
       "id": "T-M06-03",
       "file": "tests/test_audio/test_engine.py",
-      "name": "test_start_stream_browser_monitor_and_exclusive_recording_diversion",
+      "name": "test_monitor_keeps_playing_while_a_take_is_recorded",
       "verifies": "Audio engine",
       "threshold": "",
       "status": "written"
