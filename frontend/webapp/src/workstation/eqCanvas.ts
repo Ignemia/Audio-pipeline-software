@@ -4,6 +4,7 @@ import { gainTag } from './eqGeometry';
 import { formatHz } from './eqMath';
 import { EQ_THEME, PLOT_POINT_FONT, PLOT_SMALL_FONT, PLOT_SMALL_TEXT_PX } from '../constants/eqTheme';
 import { dbToY, gainLabelY, handleEnd, slopeAt, xOfHz, type EqResponse } from './eqView';
+import { signedText } from './minusSign';
 
 /** Place of one band on the plot. */
 export interface EqPoint { x: number; y: number; index: number }
@@ -45,7 +46,7 @@ function drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number): void {
     ctx.strokeStyle = db === 0 ? EQ_THEME.gridZero : EQ_THEME.gridDb;
     line(ctx, 0, dbToY(db, h), w, dbToY(db, h));
     ctx.fillStyle = EQ_THEME.textMuted;
-    ctx.fillText(`${db > 0 ? '+' : ''}${db}dB`, 4, gainLabelY(db, h, PLOT_SMALL_TEXT_PX));
+    ctx.fillText(`${signedText(db, 0)}dB`, 4, gainLabelY(db, h, PLOT_SMALL_TEXT_PX));
   }
   ctx.strokeStyle = EQ_THEME.gridHz;
   for (const hz of GRID_HZ) {

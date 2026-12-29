@@ -6,6 +6,7 @@ import type { SliderRange } from '../constants/sliderRange.ts';
 import { SpeechGateUiConstants } from '../constants/speechGateUiConstants.ts';
 import { CompressorMacroUiMapper } from './compressorMacroUiMapper.ts';
 import { whisperWord, yellWord } from './compressorWords.ts';
+import { signedText } from './minusSign.ts';
 import {
   LOG_SLIDER_STEPS, LOOKAHEAD_DEFAULT_MS, LOOKAHEAD_MAX_MS, LOOKAHEAD_MIN_MS, lookaheadToPlace, ONSET_MAX_MS,
   ONSET_MIN_MS, onsetToPlace,
@@ -33,7 +34,7 @@ function mark(range: Pick<SliderRange, 'min' | 'max'>, value: number, name: stri
 function whisperMark(boostDb: number): SliderMark {
   const range = { min: CompressorUiConstants.MIN_WHISPER_BOOST_DB, max: CompressorUiConstants.MAX_WHISPER_BOOST_DB };
   const { place } = mark(range, boostDb, '');
-  return { place, text: `${whisperWord(boostDb)} (${boostDb > 0 ? '+' : ''}${boostDb})` };
+  return { place, text: `${whisperWord(boostDb)} (${signedText(boostDb, 0)})` };
 }
 
 /** A mark at a yell clamp, named like the value above the slider and with the ratio it gives. */
