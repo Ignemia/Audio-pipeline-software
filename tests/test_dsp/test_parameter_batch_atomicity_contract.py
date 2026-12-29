@@ -10,7 +10,13 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from src.dsp_core import AudioNode, DspBaseConstants, NodeImplementationStatus, NodeRegistry
+from src.dsp_core import (
+    AudioNode,
+    DspBaseConstants,
+    NodeConfigMode,
+    NodeImplementationStatus,
+    NodeRegistry,
+)
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
@@ -50,6 +56,18 @@ class TestParameterBatchAtomicityContract:
         finally:
             pass
 
+    @staticmethod
+    def c_ApplyChangingAll(node: AudioNode, batch: dict[str, object]) -> bool:
+        """Apply ``batch`` together with another enabled state and mode; True if rejected."""
+        try:
+            mode = next(mode for mode in NodeConfigMode if mode != node.m_get_config_mode())
+            result = node.m_apply_parameter_batch(batch, enabled=not node.m_is_enabled(), mode=mode)
+            return result.m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
     @classmethod
     def c_AssertRejectedUntouched(cls, node: AudioNode, batch: dict[str, object]) -> bool:
         """Apply ``batch``, expect rejection, and verify nothing changed or reset."""
@@ -61,8 +79,8 @@ class TestParameterBatchAtomicityContract:
             prev_version = node.m_get_param_version()
             prev_enabled = node.m_is_enabled()
             prev_mode = node.m_get_config_mode()
-            res = node.m_apply_parameter_batch(batch)
-            assert res.m_is_err(), f"{node.m_get_node_id()} accepted invalid batch {batch}"
+            rejected = cls.c_ApplyChangingAll(node, batch)
+            assert rejected, f"{node.m_get_node_id()} accepted invalid batch {batch}"
             assert node.m_get_all_parameters() == prev_params
             assert node.m_get_param_version() == prev_version
             assert node.m_is_enabled() == prev_enabled
@@ -95,7 +113,7 @@ class TestParameterBatchAtomicityContract:
             test_out: list[np.ndarray] = []
             for idx, block in enumerate(blocks):
                 if idx == BatchContractConstants.WARMUP_BLOCKS:
-                    assert test_node.m_apply_parameter_batch(batch).m_is_err()
+                    assert cls.c_ApplyChangingAll(test_node, batch)
                 ref_out.append(ref_node.m_process(block.copy()).copy())
                 test_out.append(test_node.m_process(block.copy()).copy())
             return ref_out, test_out
@@ -177,6 +195,11 @@ class TestParameterBatchAtomicityContract:
             node = self.c_CreateNode(node_id)
             assert node.m_get_all_parameters().get(good_key) != good_val
             assert self.c_AssertRejectedUntouched(node, self.c_Batch(node_id))
+            ref, got = self.c_RunWithMidStreamReject(
+                lambda: self.c_CreateNode(node_id), self.c_Batch(node_id)
+            )
+            for expected, actual in zip(ref, got, strict=True):
+                np.testing.assert_array_equal(actual, expected)
             version = node.m_get_param_version()
             assert node.m_apply_parameter_batch({good_key: good_val}).m_is_ok()
             assert node.m_get_param_version() > version
