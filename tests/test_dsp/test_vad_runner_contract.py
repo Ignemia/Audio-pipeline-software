@@ -92,9 +92,11 @@ class TestVadRunnerContract:
             signal[: K.BLOCK] = np.nan
             signal[K.BLOCK * 3] = np.inf
             probs: list[float] = []
+            decisions = np.zeros(K.BLOCK, dtype=np.float32)
             for start in range(0, signal.size - K.BLOCK + 1, K.BLOCK):
                 worker.m_step_sync(signal[start : start + K.BLOCK], K.BLOCK)
-                probs.extend(float(value) for value in worker.m_get_sync_results())
+                count = worker.m_drain_hops(decisions)
+                probs.extend(float(value) for value in decisions[:count])
             assert len(probs) > 20
             assert all(0.0 <= value <= 1.0 for value in probs)
             assert all(np.isfinite(feeds["features"]).all() for feeds in host.m_feeds_seen)
