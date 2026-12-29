@@ -195,9 +195,12 @@ class TestHighPassReview:
             node = HighPassFilterNode(sample_rate=K.FS)
             cutoff = float(str(node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data()))
             before = self.c_Gain(node, cutoff / 2.0)
+            freqs = np.array([cutoff / 4.0, cutoff / 2.0, cutoff, 2.0 * cutoff])
+            response = node.m_get_magnitude_response_db(freqs)
             with monkeypatch.context() as patch:
                 patch.setattr(HighPassSlopeCrossfader, "m_fade_to_order", lambda *_args: False)
                 assert node.m_set_parameter(HpfParamKeys.SLOPE, "24 dB/oct").m_is_err()
+            np.testing.assert_array_equal(node.m_get_magnitude_response_db(freqs), response)
             assert abs(self.c_Gain(node, cutoff / 2.0) - before) < K.STEADY_TOL_DB
             assert node.m_set_parameter(HpfParamKeys.CUTOFF, cutoff).m_is_ok()
             assert abs(self.c_Gain(node, cutoff / 2.0) - before) < K.STEADY_TOL_DB
