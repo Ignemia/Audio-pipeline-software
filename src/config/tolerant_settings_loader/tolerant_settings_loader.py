@@ -63,20 +63,16 @@ class TolerantSettingsLoader:
     ) -> ServiceResult[UserSettingsDocument]:
         """Migrate, merge, clamp, report; refuse a non-object root or a newer schema_version."""
         try:
-            if not isinstance(raw, dict):
-                report.m_record(
-                    ImportReportPaths.ROOT,
-                    ImportAction.REJECTED,
-                    ReportValueFormatter.s_DescribeShape(raw),
-                    None,
-                    SettingsImportConstants.MSG_ROOT_NOT_OBJECT,
-                )
+            document = report.m_take_object(
+                ImportReportPaths.ROOT, raw, SettingsImportConstants.MSG_ROOT_NOT_OBJECT
+            )
+            if document is None:
                 return ServiceResult.s_Err(
                     SettingsImportConstants.MSG_ROOT_NOT_OBJECT,
                     code=StatusCode.INVALID_PARAMETER,
                 )
 
-            work = Config_Resolve_Version(raw, report)
+            work = Config_Resolve_Version(document, report)
             if work is None:
                 return ServiceResult.s_Err(
                     SettingsImportConstants.MSG_VERSION_FUTURE,
@@ -138,27 +134,19 @@ class TolerantSettingsLoader:
             merged = base
             if section is None:
                 return merged
-            if not isinstance(section, dict):
-                report.m_record(
-                    ImportReportPaths.GLOBAL,
-                    ImportAction.REJECTED,
-                    ReportValueFormatter.s_DescribeShape(section),
-                    None,
-                    SettingsImportConstants.MSG_INVALID_GLOBAL_SECTION,
-                )
+            fields = report.m_take_object(
+                ImportReportPaths.GLOBAL,
+                section,
+                SettingsImportConstants.MSG_INVALID_GLOBAL_SECTION,
+            )
+            if fields is None:
                 return merged
-            for raw_key, raw_value in section.items():
+            for raw_key, raw_value in fields.items():
                 key = str(raw_key)
                 path = Config_Join_Path(ImportReportPaths.GLOBAL, key)
                 domain = self.__m_domains.m_resolve_global_field(key)
                 if domain is None:
-                    report.m_record(
-                        path,
-                        ImportAction.REJECTED,
-                        ReportValueFormatter.s_DescribeValue(raw_value),
-                        None,
-                        SettingsImportConstants.MSG_UNKNOWN_KEY,
-                    )
+                    report.m_reject(path, raw_value, SettingsImportConstants.MSG_UNKNOWN_KEY)
                     continue
                 outcome = self.m_classify(domain, raw_value, path, report)
                 if not outcome.m_is_accepted():
@@ -166,13 +154,7 @@ class TolerantSettingsLoader:
                 upd_res = merged.m_with_updates({key: outcome.m_get_value()})
                 updated = upd_res.m_get_data()
                 if upd_res.m_is_err() or updated is None:
-                    report.m_record(
-                        path,
-                        ImportAction.REJECTED,
-                        ReportValueFormatter.s_DescribeValue(raw_value),
-                        None,
-                        upd_res.m_get_message(),
-                    )
+                    report.m_reject(path, raw_value, upd_res.m_get_message())
                     continue
                 merged = updated
             return merged
@@ -194,16 +176,14 @@ class TolerantSettingsLoader:
             merged = dict(base_map)
             if section is None:
                 return merged
-            if not isinstance(section, dict):
-                report.m_record(
-                    ImportReportPaths.NODES,
-                    ImportAction.REJECTED,
-                    ReportValueFormatter.s_DescribeShape(section),
-                    None,
-                    SettingsImportConstants.MSG_INVALID_NODES_SECTION,
-                )
+            entries = report.m_take_object(
+                ImportReportPaths.NODES,
+                section,
+                SettingsImportConstants.MSG_INVALID_NODES_SECTION,
+            )
+            if entries is None:
                 return merged
-            for raw_id, entry in section.items():
+            for raw_id, raw_entry in entries.items():
                 nid = NodeIdNormalizer.s_Normalize(str(raw_id))
                 path = Config_Join_Path(ImportReportPaths.NODES, nid)
                 anchor = merged.get(nid)
@@ -211,19 +191,15 @@ class TolerantSettingsLoader:
                     report.m_record(
                         path,
                         ImportAction.REJECTED,
-                        ReportValueFormatter.s_DescribeShape(entry),
+                        ReportValueFormatter.s_DescribeShape(raw_entry),
                         None,
                         SettingsImportConstants.MSG_NODE_UNRECOGNISED,
                     )
                     continue
-                if not isinstance(entry, dict):
-                    report.m_record(
-                        path,
-                        ImportAction.REJECTED,
-                        ReportValueFormatter.s_DescribeShape(entry),
-                        None,
-                        SettingsImportConstants.MSG_INVALID_NODE_ENTRY,
-                    )
+                entry = report.m_take_object(
+                    path, raw_entry, SettingsImportConstants.MSG_INVALID_NODE_ENTRY
+                )
+                if entry is None:
                     continue
                 refusals = self.__m_eq_curve_rules.m_find_refusals(nid, entry, anchor)
                 cleaned = self.__m_clean_node_entry(nid, entry, path, report, refusals)
@@ -234,13 +210,7 @@ class TolerantSettingsLoader:
                 merge_res = NodeSettingsModel.s_FromDict(nid, cleaned, base=anchor)
                 parsed_node = merge_res.m_get_data()
                 if merge_res.m_is_err() or parsed_node is None:
-                    report.m_record(
-                        path,
-                        ImportAction.REJECTED,
-                        None,
-                        None,
-                        merge_res.m_get_message(),
-                    )
+                    report.m_reject(path, None, merge_res.m_get_message())
                     continue
                 merged[nid] = parsed_node
             return merged
@@ -282,28 +252,18 @@ class TolerantSettingsLoader:
             if raw_params is None:
                 return cleaned
             params_path = Config_Join_Path(path, SettingsJsonKeys.PARAMS)
-            if not isinstance(raw_params, dict):
-                report.m_record(
-                    params_path,
-                    ImportAction.REJECTED,
-                    ReportValueFormatter.s_DescribeShape(raw_params),
-                    None,
-                    SettingsImportConstants.MSG_INVALID_PARAMS_SECTION,
-                )
+            params = report.m_take_object(
+                params_path, raw_params, SettingsImportConstants.MSG_INVALID_PARAMS_SECTION
+            )
+            if params is None:
                 return cleaned
             accepted: dict[str, object] = {}
-            for raw_key, raw_value in raw_params.items():
+            for raw_key, raw_value in params.items():
                 key = str(raw_key)
                 field_path = Config_Join_Path(params_path, key)
                 domain = self.__m_domains.m_resolve_node_field(node_id, key)
                 if domain is None:
-                    report.m_record(
-                        field_path,
-                        ImportAction.REJECTED,
-                        ReportValueFormatter.s_DescribeValue(raw_value),
-                        None,
-                        SettingsImportConstants.MSG_UNKNOWN_KEY,
-                    )
+                    report.m_reject(field_path, raw_value, SettingsImportConstants.MSG_UNKNOWN_KEY)
                     continue
                 outcome = self.m_classify(
                     domain, raw_value, field_path, report, refusals.get(key, "")

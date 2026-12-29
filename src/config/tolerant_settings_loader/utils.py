@@ -29,13 +29,7 @@ def Config_Resolve_Version(
             report.m_add_note(SettingsImportConstants.MSG_VERSION_UNPARSABLE)
             return raw
         if parsed > SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
-            report.m_record(
-                key,
-                ImportAction.REJECTED,
-                parsed,
-                None,
-                SettingsImportConstants.MSG_VERSION_FUTURE,
-            )
+            report.m_reject(key, parsed, SettingsImportConstants.MSG_VERSION_FUTURE)
             return None
         if parsed < SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
             mig_res = SettingsSchemaMigrator.s_Migrate(raw)

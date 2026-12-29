@@ -3,6 +3,7 @@
 from src.config.import_report_constants import ImportReportConstants
 from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_json_keys import ImportReportJsonKeys
+from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_entry import SettingsImportEntry
 
 
@@ -48,6 +49,29 @@ class SettingsImportReport:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_reject(self, path: str, raw: object, reason: str) -> bool:
+        """Refuse a value of the file and say why; the value is shortened for the report."""
+        try:
+            shown = ReportValueFormatter.s_DescribeValue(raw)
+            return self.m_record(path, ImportAction.REJECTED, shown, None, reason)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_take_object(self, path: str, raw: object, reason: str) -> dict | None:
+        """Return raw when it is an object; otherwise refuse it by its shape and return None."""
+        try:
+            if isinstance(raw, dict):
+                return raw
+            shape = ReportValueFormatter.s_DescribeShape(raw)
+            self.m_record(path, ImportAction.REJECTED, shape, None, reason)
+            return None
+        except Exception:
+            return None
         finally:
             pass
 
