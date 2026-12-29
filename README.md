@@ -245,7 +245,7 @@ docker compose run --rm sca                         # Ruff + Pyrefly reports in 
 docker compose -f docker-compose.yml -f docker-compose.wslg.yml up --build app-test-env
                                                     # WSL2: audio through the WSLg PulseAudio server (:8766)
 ```
-Settings, recordings and downloaded models stay in Docker volumes, so a new image keeps them. The image builds the web interface itself, so the host needs no Node.js. The error log goes to `./debug_probes`: on a Linux host without `./setup.sh --docker` run `mkdir -p debug_probes && sudo chown 1000 debug_probes` before the first start, or the app cannot write there.
+Settings, recordings and downloaded models stay in Docker volumes, so a new image keeps them. The image builds the web interface itself, so the host needs no Node.js. Only this computer can open the page: the app has no login, so anyone who reaches it can listen to the microphone and load recordings. To open it to your network all the same, take `127.0.0.1:` out of the port line in `docker-compose.yml`. The error log goes to `./debug_probes`: on a Linux host without `./setup.sh --docker` run `mkdir -p debug_probes && sudo chown 1000 debug_probes` before the first start, or the app cannot write there.
 
 The documentation deck has an image of its own, which needs neither Python nor Node.js on your computer:
 

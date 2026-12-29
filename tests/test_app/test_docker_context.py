@@ -66,6 +66,19 @@ class TestDockerContext:
         finally:
             pass
 
+    def test_no_service_is_open_to_the_network(self) -> None:
+        """The app has no login, so its port belongs to this computer alone."""
+        try:
+            root = Path(__file__).resolve().parents[2]
+            compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
+            published = re.findall(r'(?m)^ +- "([^"\s]+:\d+)"$', compose)
+            assert len(published) == 3, "app, app-test-env and docs-deck"
+            assert [port for port in published if not port.startswith("127.0.0.1:")] == []
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_docker_files_reach_the_test_image(self) -> None:
         """Tests read these files, also inside the image (docker compose run --rm tests)."""
         try:

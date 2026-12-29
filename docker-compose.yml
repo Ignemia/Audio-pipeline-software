@@ -79,8 +79,10 @@ services:
   app:
     <<: *runtime-image
     restart: unless-stopped
+    # Only this computer reaches it: the app has no login, so in the network everyone could listen to
+    # the microphone and load recordings. The same holds for app-test-env.
     ports:
-      - "${SIMPLY_VOICE_HTTP_PORT:-${RESONANT_HTTP_PORT:-8765}}:8765"
+      - "127.0.0.1:${SIMPLY_VOICE_HTTP_PORT:-${RESONANT_HTTP_PORT:-8765}}:8765"
     volumes:
       - resonant-config:/data/config
       - resonant-recordings:/app/recordings
@@ -96,7 +98,7 @@ services:
     <<: *runtime-image
     profiles: ["test"]
     ports:
-      - "${SIMPLY_VOICE_TEST_ENV_HTTP_PORT:-${RESONANT_TEST_ENV_HTTP_PORT:-8766}}:8766"
+      - "127.0.0.1:${SIMPLY_VOICE_TEST_ENV_HTTP_PORT:-${RESONANT_TEST_ENV_HTTP_PORT:-8766}}:8766"
     volumes:
       - resonant-config-test:/data/config
       - *models-mount
