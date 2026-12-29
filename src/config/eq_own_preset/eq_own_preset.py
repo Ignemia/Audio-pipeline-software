@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.eq_preset_rules import EqPresetRules
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -74,26 +75,25 @@ class EqOwnPreset:
     def s_FromDict(raw: object) -> ServiceResult["EqOwnPreset"]:
         """Read one saved entry; any wrong part refuses the whole entry."""
         try:
-            keys = EqPresetLibraryConstants
             invalid = StatusCode.INVALID_PARAMETER
             if not isinstance(raw, dict):
-                return ServiceResult.s_Err(keys.MSG_ENTRY, invalid)
-            preset_id = raw.get(keys.KEY_ID)
+                return ServiceResult.s_Err(EqPresetLibraryConstants.MSG_ENTRY, invalid)
+            preset_id = raw.get(EqPresetLibraryConstants.KEY_ID)
             if not isinstance(preset_id, str) or not EqPresetRules.s_IsOwnId(preset_id):
-                return ServiceResult.s_Err(keys.MSG_ID, invalid)
-            hidden = raw.get(keys.KEY_HIDDEN, False)
+                return ServiceResult.s_Err(EqPresetLibraryConstants.MSG_ID, invalid)
+            hidden = raw.get(EqPresetLibraryConstants.KEY_HIDDEN, False)
             if not isinstance(hidden, bool):
-                return ServiceResult.s_Err(keys.MSG_HIDDEN_FLAG, invalid)
-            title_res = EqPresetRules.s_CheckTitle(raw.get(keys.KEY_TITLE))
+                return ServiceResult.s_Err(EqPresetLibraryConstants.MSG_HIDDEN_FLAG, invalid)
+            title_res = EqPresetRules.s_CheckTitle(raw.get(EqPresetLibraryConstants.KEY_TITLE))
             title = title_res.m_get_data()
             if title_res.m_is_err() or title is None:
                 return ServiceResult.s_Err(title_res.m_get_message(), invalid)
-            curve_res = EqPresetRules.s_CheckCurve(raw.get(keys.KEY_CURVE))
+            curve_res = EqPresetRules.s_CheckCurve(raw.get(EqPresetLibraryConstants.KEY_CURVE))
             curve = curve_res.m_get_data()
             if curve_res.m_is_err() or curve is None:
                 return ServiceResult.s_Err(curve_res.m_get_message(), invalid)
             return ServiceResult.s_Ok(EqOwnPreset(preset_id, title, curve, hidden))
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
