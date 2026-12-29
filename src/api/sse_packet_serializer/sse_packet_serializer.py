@@ -70,7 +70,6 @@ class SsePacketSerializer:
                 TelemetryStreamPacketKeys.SEQ: seq,
                 TelemetryStreamPacketKeys.T_NS: timestamp_ns,
                 TelemetryStreamPacketKeys.DATA: packet_dict,
-                TelemetryStreamPacketKeys.RTA: None,
             }
             data_json = WireJsonEncoder.s_Encode(envelope)
             return SsePacketSerializer.s_Frame(TelemetryStreamConstants.EVENT_NAME, data_json, seq)

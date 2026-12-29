@@ -300,7 +300,7 @@ The collector publishes a `PipelineTelemetryPacket` every `TelemetryConstants.EM
 
 ## 6a. Live Telemetry Stream (M04, Server-Sent Events)
 
-`GET /api/telemetry/stream` pushes the newest `PipelineTelemetryPacket` (the unchanged `/api/telemetry/snapshot` dictionary) at 30 Hz while a page is open, inside a versioned envelope `{"v":1,"seq","t_ns","data":{...},"rta":null}` (`rta` stays `null`; the live spectrum has its own stream, section 6b).
+`GET /api/telemetry/stream` pushes the newest `PipelineTelemetryPacket` (the unchanged `/api/telemetry/snapshot` dictionary) at 30 Hz while a page is open, inside a versioned envelope `{"v":1,"seq","t_ns","data":{...}}` (the live spectrum has its own stream, section 6b).
 
 - **Publisher**: `TelemetryStreamService` runs one daemon thread; it reads the collector through the read-only `ITelemetryPacketSource` (a non-consuming peek, so it coexists with the snapshot endpoint), skips duplicate `timestamp_ns`, serializes once (`SsePacketSerializer`) and broadcasts through `SseClientRegistry` into per-client `SseClientChannel` queues (capacity 2, drop-oldest, never blocking the publisher).
 - **Clients**: one handler thread per connection (max 8, the 9th gets HTTP 503), `: ping` keep-alive every 15 s, 5 s socket write timeout drops stalled clients; `HttpControlServerService.m_stop` stops the stream first, which wakes every blocked handler.

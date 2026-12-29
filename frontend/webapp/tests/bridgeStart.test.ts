@@ -44,7 +44,7 @@ async function pollFinds(state: Record<string, unknown>): Promise<void> {
 
 /** The server streams one packet. */
 function sendPacket(data: Record<string, unknown>): void {
-  lastSource().send('telemetry', JSON.stringify({ v: 1, seq: 1, t_ns: 1, data, rta: null }));
+  lastSource().send('telemetry', JSON.stringify({ v: 1, seq: 1, t_ns: 1, data }));
 }
 
 /** The browser draws. */

@@ -22,7 +22,7 @@ function setHidden(isHidden: boolean): void {
 
 /** The server sends one packet. */
 function sendPacket(data: unknown): void {
-  lastSource().send(STREAM_EVENT_NAME, JSON.stringify({ v: 1, seq: 1, t_ns: 1, data, rta: null }));
+  lastSource().send(STREAM_EVENT_NAME, JSON.stringify({ v: 1, seq: 1, t_ns: 1, data }));
 }
 
 beforeEach(() => {

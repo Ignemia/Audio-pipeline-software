@@ -13,7 +13,6 @@ export interface TelemetryEnvelope {
   seq: number;
   t_ns: number;
   data: Record<string, unknown>;
-  rta: unknown;
 }
 
 /** Takes one telemetry packet. */
