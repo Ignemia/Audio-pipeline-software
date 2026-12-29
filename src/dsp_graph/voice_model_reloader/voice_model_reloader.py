@@ -10,7 +10,6 @@ from src.dsp_graph.audio_graph_service import AudioGraphService
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
 from src.dsp_graph.prepared_voice_model import PreparedVoiceModel
 from src.dsp_graph.voice_model_reloader.constants import (
-    MSG_FALLBACK,
     MSG_LOADED,
     MSG_RELOAD_FAILED,
     MSG_UNUSED,
@@ -68,7 +67,7 @@ class VoiceModelReloader:
         A clone does not count: if its settings changed meanwhile, its next sync rebuilds it.
         """
         try:
-            results: list[bool] = []
+            results: list[ServiceResult[bool]] = []
             for model in prepared:
                 host = model.m_host
                 loaded = host.m_reload_vad_model(model.m_detector)
@@ -78,11 +77,10 @@ class VoiceModelReloader:
                 return ServiceResult.s_Err(
                     MSG_UNUSED, StatusCode.NO_DATA, data=False
                 )
-            if all(results):
-                return ServiceResult.s_Ok(True, MSG_LOADED)
-            return ServiceResult.s_Err(
-                MSG_FALLBACK, StatusCode.ERROR, False
-            )
+            for loaded in results:
+                if loaded.m_is_err():
+                    return ServiceResult.s_Err(loaded.m_get_message(), StatusCode.ERROR, False)
+            return ServiceResult.s_Ok(True, MSG_LOADED)
         except Exception as exc:
             failure = MSG_RELOAD_FAILED.format(reason=exc)
             return ServiceResult.s_Err(failure, StatusCode.ERROR, data=False)

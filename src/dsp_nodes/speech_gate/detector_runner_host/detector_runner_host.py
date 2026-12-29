@@ -204,26 +204,34 @@ class DetectorRunnerHost:
 
     def m_reload_runner(
         self, config: SpeechGateParameterConfig, prepared: IPreparedVoiceDetector | None
-    ) -> bool:
-        """DSP thread: install a prepared runner, never build one; True when a model runs.
+    ) -> ServiceResult[bool]:
+        """DSP thread: install a prepared runner, never build one; OK when a model runs.
 
         A model that stands in for a missing one counts, the heuristic last resort does not.
         A missing or stale preparation (settings changed meanwhile) keeps the current runner.
+        The error says which of these it was.
         """
         try:
+            refused = SpeechGateConstants.MSG_RELOAD_REFUSED
             if not isinstance(prepared, PreparedDetectorRunner):
-                return False
+                missing = SpeechGateConstants.MSG_RELOAD_NOT_PREPARED
+                return ServiceResult.s_Err(missing, StatusCode.ERROR, False)
             built_for = (prepared.m_backend, prepared.m_model_path)
             if built_for != (config.m_backend, config.m_model_path):
-                return False
+                stale = SpeechGateConstants.MSG_RELOAD_STALE
+                return ServiceResult.s_Err(stale, StatusCode.ERROR, False)
             runner = prepared.m_runner
             if runner is not None and not self.m_install_runner(runner, config):
-                return False
+                return ServiceResult.s_Err(refused, StatusCode.ERROR, False)
             stands_in = self.__m_runner.m_get_backend_id() != VadBackendId.HEURISTIC
             ready = self.__m_runner.m_is_ready()
-            return self.m_is_model_loaded(config) or (ready and stands_in)
-        except Exception:
-            return False
+            if self.m_is_model_loaded(config) or (ready and stands_in):
+                return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_RUNNER_OK)
+            fallback = SpeechGateConstants.MSG_RELOAD_FALLBACK
+            return ServiceResult.s_Err(fallback, StatusCode.ERROR, False)
+        except Exception as exc:
+            failed = f"{SpeechGateConstants.MSG_RELOAD_REFUSED}: {exc}"
+            return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
         finally:
             pass
 

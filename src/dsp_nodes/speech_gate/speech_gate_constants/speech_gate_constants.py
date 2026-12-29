@@ -129,6 +129,15 @@ class SpeechGateConstants:
     MSG_DETECTOR_REPLACED: str = "The chosen speech detector could not load, another one runs"
     MSG_RUNNER_FAILED: str = "VAD runner creation failed"
     MSG_SILERO_LOAD_FAILED: str = "Silero load failed"
+    MSG_RELOAD_NOT_PREPARED: str = "No detector was prepared for this speech gate"
+    MSG_RELOAD_STALE: str = (
+        "The speech gate's detector settings changed while the model was loading"
+    )
+    MSG_RELOAD_REFUSED: str = "The speech gate could not take over the detector"
+    MSG_RELOAD_FALLBACK: str = (
+        "The model file is installed, but the speech gate still runs a fallback detector "
+        "(is onnxruntime installed?)"
+    )
     MSG_BACKEND_SWITCH_FAILED: str = "Backend switch failed"
     MSG_STORE_FAILED: str = "Speech gate parameter could not be stored"
     MSG_APPLY_FAILED: str = "The speech gate could not take over the setting"

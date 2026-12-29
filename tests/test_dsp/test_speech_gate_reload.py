@@ -65,8 +65,8 @@ class TestSpeechGateReload:
             builds = self.c_CountBuilds(monkeypatch, downloaded)
             prepared = node.m_prepare_vad_model(SILERO)
             assert prepared is not None and builds == [1]
-            assert node.m_reload_vad_model(prepared) is True
-            assert node.m_reload_vad_model(None) is False
+            assert node.m_reload_vad_model(prepared).m_is_ok()
+            assert node.m_reload_vad_model(None).m_is_err()
             assert builds == [1]
             H.s_Run(node, H.s_Tone(0.2))
             assert downloaded.m_calls > 0
@@ -86,7 +86,8 @@ class TestSpeechGateReload:
             prepared = node.m_prepare_vad_model(SILERO)
             assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
             builds.clear()
-            assert node.m_reload_vad_model(prepared) is False
+            stale = node.m_reload_vad_model(prepared)
+            assert stale.m_is_err() and "settings changed" in stale.m_get_message()
             assert builds == []
         except Exception:
             raise
@@ -123,7 +124,7 @@ class TestSpeechGateReload:
             builds.clear()
             prepared = node.m_prepare_vad_model(SILERO)
             assert isinstance(prepared, PreparedDetectorRunner) and prepared.m_runner is None
-            assert node.m_reload_vad_model(prepared) is True
+            assert node.m_reload_vad_model(prepared).m_is_ok()
             assert builds == [] and position > 0 and running.m_index == position
         except Exception:
             raise
@@ -184,11 +185,13 @@ class TestSpeechGateReload:
             assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
             broken = ScriptedVadRunner(H.s_Flat(10, 0.9), hop_samples=0)
             prepared = PreparedDetectorRunner(VadBackendId.HEURISTIC, "", broken)
-            assert node.m_reload_vad_model(prepared) is False
+            refused = node.m_reload_vad_model(prepared)
+            assert refused.m_is_err() and "take over" in refused.m_get_message()
             out = H.s_Run(node, H.s_Tone(0.2))
             assert np.isfinite(out).all() and broken.m_calls == 0
             assert node.m_get_vad_status().m_backend == "heuristic"
-            assert node.m_reload_vad_model(node.m_prepare_vad_model(K.BACKEND_HEURISTIC))
+            again = node.m_prepare_vad_model(K.BACKEND_HEURISTIC)
+            assert node.m_reload_vad_model(again).m_is_ok()
         except Exception:
             raise
         finally:
@@ -300,7 +303,8 @@ class TestSpeechGateReload:
             H.s_Run(node, H.s_Tone(0.1))
             assert node.m_get_vad_status().m_backend == "heuristic"
             installed[0] = download_works
-            assert node.m_reload_vad_model(node.m_prepare_vad_model(SILERO)) is download_works
+            reloaded = node.m_reload_vad_model(node.m_prepare_vad_model(SILERO))
+            assert reloaded.m_is_ok() is download_works
             H.s_Run(node, H.s_Tone(0.1))
             expected = SILERO if download_works else "heuristic"
             assert node.m_get_vad_status().m_backend == expected

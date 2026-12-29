@@ -384,12 +384,12 @@ class SpeechGateNode(
         finally:
             pass
 
-    def m_reload_vad_model(self, prepared: IPreparedVoiceDetector | None) -> bool:
-        """DSP thread: install the prepared detector (no restart); True when it runs."""
+    def m_reload_vad_model(self, prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]:
+        """DSP thread: install the prepared detector (no restart); OK when it runs."""
         try:
             return self.__m_engine.m_get_host().m_reload_runner(self.__m_cfg, prepared)
-        except Exception:
-            return False
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             pass
 

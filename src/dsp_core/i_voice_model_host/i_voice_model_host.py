@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 
 from src.dsp_core.i_prepared_voice_detector import IPreparedVoiceDetector
+from src.dsp_core.service_result import ServiceResult
 
 
 class IVoiceModelHost(ABC):
@@ -14,6 +15,9 @@ class IVoiceModelHost(ABC):
         ...
 
     @abstractmethod
-    def m_reload_vad_model(self, prepared: IPreparedVoiceDetector | None) -> bool:
-        """DSP thread: install the prepared detector (never builds); True when it runs."""
+    def m_reload_vad_model(self, prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]:
+        """DSP thread: install the prepared detector (never builds).
+
+        OK when a model runs; otherwise the error tells the user why not.
+        """
         ...
