@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from src.dsp_core import NodeIds
+from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from tests.support.bypass_probe import BypassProbe
 from tests.support.bypass_test_constants import BypassTestConstants
@@ -57,6 +58,10 @@ class TestCompressorLookaheadChange:
                 delayed = sound[total - block - self.LAST_DELAY : total - self.LAST_DELAY]
                 gain = float(np.dot(out[tail], delayed) / np.dot(delayed, delayed))
                 assert np.allclose(out[tail], gain * delayed, atol=1e-3)
+                # With ratio 1 the make-up gain is all the node does; silence would fit the above.
+                makeup_db = node.m_get_all_parameters()[CompressorParamKeys.MAKEUP]
+                assert isinstance(makeup_db, float)
+                assert abs(DspUnitConverter.s_LinearToDb(gain) - makeup_db) < 0.1
         except Exception:
             raise
         finally:
