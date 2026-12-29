@@ -49,6 +49,23 @@ class TestVadTrainingCli:
         finally:
             pass
 
+    def test_a_manifest_that_cannot_be_read_says_why(self, tmp_path: Path, capsys) -> None:
+        """attribution, benchmark and train print the reason before they end with code 1."""
+        try:
+            missing = str(tmp_path / "absent.json")
+            reason = DatasetManifest().m_load(Path(missing)).m_get_message()
+            for command in (
+                ["attribution"],
+                ["benchmark", "--model", "model.onnx"],
+                ["train", "--out-dir", str(tmp_path)],
+            ):
+                assert VadTrainingCli.s_Main([*command, "--manifest", missing]) == 1
+                assert reason in capsys.readouterr().out, command
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_unknown_command_and_missing_manifest_fail(self, tmp_path: Path) -> None:
         """Bad usage returns a non-zero exit code instead of raising."""
         try:

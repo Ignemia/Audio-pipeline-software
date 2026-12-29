@@ -62,7 +62,9 @@ class VadTrainingCli:
         try:
             if args.command == "attribution":
                 manifest = DatasetManifest()
-                if manifest.m_load(Path(args.manifest)).m_is_err():
+                loaded = manifest.m_load(Path(args.manifest))
+                if loaded.m_is_err():
+                    print(loaded.m_get_message())
                     return 1
                 return 0 if manifest.m_write_attribution(Path(args.out)) else 1
             if args.command == "export":
@@ -71,7 +73,9 @@ class VadTrainingCli:
                 return 0 if res.m_is_ok() else 1
             if args.command == "benchmark":
                 manifest = DatasetManifest()
-                if manifest.m_load(Path(args.manifest)).m_is_err():
+                loaded = manifest.m_load(Path(args.manifest))
+                if loaded.m_is_err():
+                    print(loaded.m_get_message())
                     return 1
                 labeler = TeacherLabeler()
                 test = VadDataset(manifest.m_iter_all(), "test", labeler)
@@ -116,8 +120,11 @@ class VadTrainingCli:
             manifest = DatasetManifest()
             if smoke:
                 manifest, _ = SyntheticVadCorpus().m_write(work / "corpus")
-            elif manifest.m_load(Path(args.manifest)).m_is_err():
-                return 1
+            else:
+                loaded = manifest.m_load(Path(args.manifest))
+                if loaded.m_is_err():
+                    print(loaded.m_get_message())
+                    return 1
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner() if smoke else None)
             host = TorchModuleHost()
@@ -142,7 +149,10 @@ class VadTrainingCli:
             exported = OnnxExporter(host).m_export(Path(str(trained.m_get_data())), onnx_path)
             print(exported.m_get_message())
             bench = VadBenchmark().m_run(onnx_path, VadDataset(entries, "test", labeler))
-            print(json.dumps(bench.m_get_data(), indent=2))
+            if bench.m_is_err():
+                print(bench.m_get_message())
+            else:
+                print(json.dumps(bench.m_get_data(), indent=2))
             return 0 if exported.m_is_ok() and bench.m_is_ok() else 1
         except Exception as exc:
             print(f"vad_training failed: {exc}")
