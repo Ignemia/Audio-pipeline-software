@@ -113,3 +113,48 @@ class TestModelSetup:
             raise
         finally:
             pass
+
+    @pytest.mark.parametrize("licence_first", [False, True])
+    def test_a_licence_that_cannot_be_saved(self, tmp_path: Path, licence_first: bool) -> None:
+        """A plain fetch keeps the model and says so; licence first installs no model."""
+        try:
+            spec = self.c_Spec(ModelAssetId.SILERO.value)
+
+            def serve(url: str) -> bytes:
+                """Serve the model, fail the licence."""
+                if url == spec.m_license_url:
+                    raise OSError("offline")
+                return PAYLOAD
+
+            fetcher = PinnedModelFetcher(opener=serve)
+            fetch = fetcher.m_fetch_license_first if licence_first else fetcher.m_fetch
+            result = fetch(spec, tmp_path)
+            assert result.m_is_ok() is not licence_first
+            assert (tmp_path / spec.m_file_name).exists() is not licence_first
+            if not licence_first:
+                assert result.m_get_message().startswith(PinnedModelFetcher.MSG_LICENSE_MISSING)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_licence_first_saves_the_licence_beside_the_model(self, tmp_path: Path) -> None:
+        """The licence is asked for before the model, and both end up in the folder."""
+        try:
+            spec = self.c_Spec(ModelAssetId.DPDFNET_8.value)
+            asked: list[str] = []
+
+            def serve(url: str) -> bytes:
+                """Record the address and hand out the pinned bytes."""
+                asked.append(url)
+                return PAYLOAD
+
+            result = PinnedModelFetcher(opener=serve).m_fetch_license_first(spec, tmp_path)
+            assert result.m_is_ok(), result.m_get_message()
+            assert asked == [spec.m_license_url, spec.m_url]
+            assert result.m_get_data() == str(tmp_path / spec.m_file_name)
+            assert PinnedModelFetcher.c_LicensePath(spec, tmp_path).read_bytes() == PAYLOAD
+        except Exception:
+            raise
+        finally:
+            pass
