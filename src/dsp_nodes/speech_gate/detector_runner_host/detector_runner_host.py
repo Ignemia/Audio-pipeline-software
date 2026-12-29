@@ -63,6 +63,7 @@ class DetectorRunnerHost:
         """Audio starts: point the worker at sample_rate; a running thread is restarted.
 
         A thread too busy to stop keeps its worker and runner until it ends; new ones take over.
+        False also when the thread did not start again: the gate would get no decisions.
         """
         try:
             self.__m_sample_rate = sample_rate
@@ -70,15 +71,30 @@ class DetectorRunnerHost:
                 return self.m_install_runner(self.__m_runner, config)
             if self.__m_worker.m_stop().m_is_err():
                 if self.__m_pinned:
-                    self.__m_worker.m_start()  # takes the stop back
+                    self.__m_start_worker()  # takes the stop back
                     return False
                 self.__m_runner = self.__m_factory.m_create_with_fallback(config.m_backend)
                 self.__m_worker = VadInferenceWorker.s_ReplaceBusy()
             is_installed = self.m_install_runner(self.__m_runner, config)
-            self.__m_worker.m_start()
-            return is_installed
+            return self.__m_start_worker() and is_installed
         except Exception:
             return False
+        finally:
+            pass
+
+    def __m_start_worker(self) -> bool:
+        """Start the detector thread again; a failure is logged with its reason."""
+        try:
+            started = self.__m_worker.m_start()
+            if started.m_is_err():
+                DspLog.s_Warning(
+                    SpeechGateConstants.MSG_WORKER_NOT_RESTARTED,
+                    SpeechGateConstants.LOG_COMPONENT,
+                    reason=started.m_get_message(),
+                )
+            return started.m_is_ok()
+        except Exception as exc:
+            raise RuntimeError(f"Restarting the detector thread failed: {exc}") from exc
         finally:
             pass
 

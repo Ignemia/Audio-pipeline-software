@@ -3,11 +3,13 @@
 import threading
 import time
 from typing import Any
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
 from src.app import DefaultPipelineCatalog
+from src.dsp_core import DspLog, ServiceResult
 from src.dsp_graph import AudioPipelineService
 from src.dsp_nodes.denoise import DenoiseConstants
 from src.dsp_nodes.speech_gate import (
@@ -175,6 +177,25 @@ class TestSpeechGateLifecycle:
             raise
         finally:
             busy.m_open.set()
+            assert node.m_stop_async_worker().m_is_ok()
+
+    def test_a_new_rate_without_a_detector_thread_is_an_error(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A thread that does not start again fails the change; the log says why."""
+        node = H.s_Make(ScriptedVadRunner(H.s_Flat(10, 0.95), K.HOP_20MS))
+        try:
+            logged = Mock(return_value=True)
+            assert node.m_start_async_worker().m_is_ok()
+            monkeypatch.setattr(DspLog, "s_Warning", logged)
+            refused = ServiceResult.s_Err("no more threads", data=False)
+            monkeypatch.setattr(VadInferenceWorker, "m_start", lambda _worker: refused)
+            assert node.m_set_sample_rate(44100).m_is_err()
+            assert logged.call_args is not None
+            assert logged.call_args.kwargs["reason"] == "no more threads"
+        except Exception:
+            raise
+        finally:
             assert node.m_stop_async_worker().m_is_ok()
 
     def test_a_busy_thread_keeps_its_detector_after_a_failed_stop(
