@@ -231,7 +231,7 @@ const CONTROLS: Record<NodeId, Record<ConfigMode, Control[]>> = {
         yellTame: [0, 100], thresh: [-16, -22], ratio: [2, 8], attack: [22, 4], makeup: [1.5, 4.1],
       }),
       control('Target Output Volume (What Others Hear)', 'attack makeup ratio targetVol thresh', {
-        targetVol: [-12, 12], makeup: [0, 14.1],
+        targetVol: [-12, 12], makeup: [-9.9, 14.1],
       }),
       control('Target Output Volume (What Others Hear)', 'attack makeup ratio targetVol thresh'),
     ],

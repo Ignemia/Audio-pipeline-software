@@ -287,7 +287,7 @@ The dynamic range compressor controls vocal consistency using a **Log-Domain Fee
    - `yellTame` ($yt \in [0, 100]\%$) drives downward compression ($T_{\text{down}} = -16 - 0.06\,yt$, $R_{\text{down}} = 2 + 2(yt/100) + 4(yt/100)^2$, $\tau_A = 22 - 18(yt/100)\text{ ms}$).
    - `whisperBoost` ($wb \in [0, 12]\text{ dB}$) drives pure upward compression ($G_{\text{up,max}} = wb$, $R_{\text{up}} = 1 + 0.20\,wb$, $T_{\text{up}} = -24\text{ dBFS}$).
    - Measured whisper lift (`KD-018`, reference chain settings, whisper `-38 dBFS` against speech `-18 dBFS`): the whisper comes out `13.8 / 11.3 / 7.7\text{ dB}` below speech at `whisperBoost 4.5 / 7 / 12`; a limit of 24 dB would only reach `5.9\text{ dB}` while lifting room noise inside speech windows by `23\text{ dB}`, so the range stays `[0, 12]`.
-   - `targetVol` ($tv \in [-12, +12]\text{ dB}$) offsets `-18 dBFS` nominal auto-makeup: $G_{\text{makeup}} = \operatorname{clamp}(0.75\cdot \text{GR}_{\text{down}}(-18.0) + 1.5 + tv, \, 0, \, 18)$.
+   - `targetVol` ($tv \in [-12, +12]\text{ dB}$) offsets `-18 dBFS` nominal auto-makeup: $G_{\text{makeup}} = \operatorname{clamp}(0.75\cdot \text{GR}_{\text{down}}(-18.0) + 1.5 + tv, \, -12, \, 18)$.
 7. **Gain Application & ITU-R BS.1770-4 K-Weighted Metering (`KWeightingLoudnessMeter`)**:
    $$G_{\text{total,dB}}[n] = -y_L[n] + G_{\text{up,smooth}}[n] + G_{\text{makeup}}[n], \qquad y[n] = x_{\text{del}}[n] \cdot 10^{G_{\text{total,dB}}[n]/20}$$
    Streams `momentary_lufs` ($L_K$ over a `400 ms` K-weighted energy window), `gain_reduction_db` ($\le 0$) and `whisper_boost_db` ($\ge 0$).

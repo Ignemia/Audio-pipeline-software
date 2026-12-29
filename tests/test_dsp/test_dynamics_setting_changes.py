@@ -22,6 +22,10 @@ QUIET: float = 0.02  # about -42 dBFS RMS, where whispers are lifted
 COMP: dict[str, object] = {CompressorParamKeys.THRESH: -20.0, CompressorParamKeys.RATIO: 4.0}
 WHISPER: dict[str, object] = {CompressorParamKeys.WHISPER_BOOST: 12.0}
 NO_WHISPER: dict[str, object] = {CompressorParamKeys.WHISPER_BOOST: 0.0}
+LOWEST: dict[str, object] = {
+    CompressorParamKeys.TARGET_VOL: CompressorConstants.MIN_TARGET_VOL_DB
+}
+MIDDLE: dict[str, object] = {CompressorParamKeys.TARGET_VOL: 0.0}
 Setup = tuple[NodeConfigMode, dict[str, object]]
 # (node, mode and settings before, mode and settings that change, level of the tone).
 CASES: tuple[tuple[str, Setup, Setup, float], ...] = (
@@ -60,6 +64,8 @@ CASES: tuple[tuple[str, Setup, Setup, float], ...] = (
     ),
     (NodeIds.COMP, (BASIC, NO_WHISPER), (BASIC, WHISPER), QUIET),
     (NodeIds.COMP, (BASIC, WHISPER), (BASIC, NO_WHISPER), QUIET),
+    (NodeIds.COMP, (BASIC, MIDDLE), (BASIC, LOWEST), LOUD),
+    (NodeIds.COMP, (BASIC, LOWEST), (BASIC, MIDDLE), LOUD),
     (NodeIds.COMP, (BASIC, WHISPER), (ADVANCED, {}), QUIET),
     (NodeIds.COMP, (ADVANCED, WHISPER), (BASIC, {}), QUIET),
 )

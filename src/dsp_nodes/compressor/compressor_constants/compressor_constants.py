@@ -87,7 +87,6 @@ class CompressorConstants:
     BASIC_UPWARD_RATIO_SLOPE: float = 0.20
     BASIC_MAKEUP_GR_WEIGHT: float = 0.75
     BASIC_MAKEUP_BIAS_DB: float = 1.5
-    BASIC_MAKEUP_MIN_DB: float = 0.0
     BASIC_MAKEUP_MAX_DB: float = 18.0
     NOMINAL_SPEECH_REF_DBFS: float = -18.0
 

@@ -341,7 +341,7 @@ Auditing Simply Voice's pre-research preset dictionary (`design/mockup/mockup.js
        $$G_{\text{up,max}} = wb\text{ dB}, \qquad R_{\text{up}} = 1.0 + 0.20\,wb \in [1.0, 3.4]$$
        paired with the `-60` to `-50 dBFS` raised-cosine silence taper (Section 3.6).
      - `targetVol` ($tv \in [-12, +12]\text{ dB}$) offsets auto-calibrated nominal makeup:
-       $$G_{\text{makeup}} = \operatorname{clamp}\!\left(0.75 \cdot \text{GR}_{\text{down}}(-18.0) + 1.5 + tv, \; 0.0, \; 18.0\right)\text{ dB}$$
+       $$G_{\text{makeup}} = \operatorname{clamp}\!\left(0.75 \cdot \text{GR}_{\text{down}}(-18.0) + 1.5 + tv, \; -12.0, \; 18.0\right)\text{ dB}$$
        keeping `-18 dBFS` normal speech centered near `-16.5 dBFS` (`~-16 LUFS`) regardless of `whisperBoost`.
 3. **Non-Compliant Limiter Ceilings (`-0.5 dBFS` & `0.0 dBFS`)**:
    - *Bug*: Pre-research presets set `broadcast_master`, `broadcast_pro`, `far_quiet`, and `far_noisy` ceilings to `-0.5 dBFS`, and `loud_max` to `0.0 dBFS`. Neither meets EBU R128 / Apple Podcasts (`-1.0 dBTP`) nor provides the `+0.5` to `+1.5 dB` Opus/AAC codec margin (`[CL-11, CL-17]`).

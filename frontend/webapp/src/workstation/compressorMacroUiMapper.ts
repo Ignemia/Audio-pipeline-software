@@ -24,7 +24,6 @@ export class CompressorMacroUiMapper {
   static BASIC_ATTACK_SPAN_MS = 18.0;
   static BASIC_MAKEUP_GR_WEIGHT = 0.75;
   static BASIC_MAKEUP_BIAS_DB = 1.5;
-  static BASIC_MAKEUP_MIN_DB = 0.0;
   static BASIC_MAKEUP_MAX_DB = 18.0;
   static NOMINAL_SPEECH_REF_DBFS = -18.0;
   static DISPLAY_DECIMALS = 10.0;
@@ -78,7 +77,7 @@ export class CompressorMacroUiMapper {
       makeup: CompressorMacroUiMapper.round1(
         clampNumber(
           rawMakeup,
-          CompressorMacroUiMapper.BASIC_MAKEUP_MIN_DB,
+          CompressorUiConstants.MIN_MAKEUP_DB,
           CompressorMacroUiMapper.BASIC_MAKEUP_MAX_DB
         )
       )

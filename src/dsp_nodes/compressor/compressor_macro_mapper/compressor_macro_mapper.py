@@ -53,7 +53,7 @@ class CompressorMacroMapper:
                 + float(target_vol_db)
             )
             makeup_db = max(
-                CompressorConstants.BASIC_MAKEUP_MIN_DB,
+                CompressorConstants.MIN_MAKEUP_DB,
                 min(CompressorConstants.BASIC_MAKEUP_MAX_DB, raw_makeup),
             )
             return EffectiveCompressorProfile(
