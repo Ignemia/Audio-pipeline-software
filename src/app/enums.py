@@ -1,6 +1,14 @@
 """Enums of the application layer."""
 
-from enum import Enum
+from enum import Enum, IntEnum
+
+
+class AppExitCode(IntEnum):
+    """Exit status of the application process."""
+
+    OK = 0
+    FAILED = 1
+    USAGE = 2
 
 
 class GameSessionState(Enum):

@@ -1,4 +1,4 @@
-"""Simply Voice Model Context Protocol (MCP) external AI connector package."""
+"""Placeholder for the planned Model Context Protocol (MCP) connector; package info only."""
 
 from src.mcp.mcp_package_info import McpPackageInfo
 

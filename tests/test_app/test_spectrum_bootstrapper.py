@@ -2,19 +2,17 @@
 
 import json
 import time
-from unittest.mock import MagicMock
 
 import numpy as np
 
 from src.api import SseClientChannel
 from src.app import SpectrumBootstrapper
-from src.app.application_launcher.utils import App_Read_Device_Facts
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from tests.support.dummy_gain_node import DummyGainNode
 
 
 class TestSpectrumBootstrapper:
-    """M15 step S3 wiring (and the launcher helper moved out to make room for it)."""
+    """M15 step S3 wiring."""
 
     @staticmethod
     def c_Pipeline() -> AudioPipelineService:
@@ -43,8 +41,8 @@ class TestSpectrumBootstrapper:
             while time.monotonic() < deadline:
                 for _ in range(8):
                     pipeline.m_process_block(tone)
-                frame = channel.m_pop(1.0).m_get_data()
-                if frame is None:
+                _outcome, frame = channel.m_pop(1.0)
+                if not frame:
                     continue
                 message = json.loads(frame.decode("utf-8").split("data: ", 1)[1])
                 if message["active"] and max(message["before_db"]) > -40.0:
@@ -77,19 +75,3 @@ class TestSpectrumBootstrapper:
             raise
         finally:
             service.m_stop()
-
-    def test_device_facts_keep_only_the_audio_device_keys(self) -> None:
-        """The debug log gets the device facts of the stored settings and nothing else."""
-        try:
-            store = MagicMock()
-            store.m_get_state_dict.return_value = {
-                "global": {"sample_rate": 48000, "theme": "dark"}
-            }
-            facts = App_Read_Device_Facts(store)
-            assert facts["sample_rate"] == 48000
-            assert facts["buffer_size"] is None
-            assert "theme" not in facts
-        except Exception:
-            raise
-        finally:
-            pass

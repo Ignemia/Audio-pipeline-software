@@ -1,13 +1,14 @@
 """Unit tests for RuntimeLogFormatter (standard logging text layout)."""
 
 import re
+from unittest.mock import MagicMock
 
 from src.diagnostics import (
     RuntimeEventCategory,
     RuntimeLogBuffer,
     RuntimeLogFormatter,
-    RuntimeLogSeverity,
 )
+from src.dsp_core import DspLogSeverity
 
 LINE = re.compile(
     r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{4} (DEBUG|INFO|WARNING|ERROR|CRITICAL) *"
@@ -23,7 +24,7 @@ class TestRuntimeLogFormatter:
         try:
             buf = RuntimeLogBuffer()
             buf.m_append(
-                RuntimeLogSeverity.ERROR,
+                DspLogSeverity.ERROR,
                 RuntimeEventCategory.NODE,
                 "http-7",
                 "src.api.x:12 do_it",
@@ -44,12 +45,34 @@ class TestRuntimeLogFormatter:
         finally:
             pass
 
+    def test_a_field_that_cannot_be_rendered_is_left_out(self) -> None:
+        """The entry is written with its other fields instead of disappearing."""
+        try:
+            unprintable = MagicMock()
+            unprintable.__repr__ = MagicMock(side_effect=RuntimeError("no text form"))
+            buf = RuntimeLogBuffer()
+            buf.m_append(
+                DspLogSeverity.ERROR,
+                RuntimeEventCategory.NODE,
+                "t",
+                "m:1 f",
+                "boom",
+                {"bad": unprintable, "count": 3},
+                (),
+            )
+            text = RuntimeLogFormatter.s_FormatBatch(buf.m_begin_drain())
+            assert text.rstrip("\n").endswith("boom | count=3")
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_long_field_values_are_truncated(self) -> None:
         """Field values longer than FIELD_MAX_CHARS are cut so entries stay bounded."""
         try:
             buf = RuntimeLogBuffer()
             buf.m_append(
-                RuntimeLogSeverity.INFO,
+                DspLogSeverity.INFO,
                 RuntimeEventCategory.API,
                 "t",
                 "m:1 f",
