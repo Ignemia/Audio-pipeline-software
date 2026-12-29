@@ -495,8 +495,8 @@ simply-voice/
 ├── ARCHITECTURE.md
 ├── DSP_SPECIFICATION.md
 ├── POC_DEVELOPMENT_PLAN.md
-├── MANUAL_TESTING_PLAN.md      # Hardware test cases TC1–TC33 + --test-env guide
-├── KNOWN_DEFECTS.md            # Defect register (KD-001 … KD-078) & deferred improvements
+├── MANUAL_TESTING_PLAN.md      # Hardware test cases + --test-env guide
+├── KNOWN_DEFECTS.md            # Defect register (KD-, potential PD-) & deferred improvements
 ├── CHANGELOG.md
 ├── AGENTS.md                   # Binding agent/architecture rules
 ├── CONTRIBUTING.md
