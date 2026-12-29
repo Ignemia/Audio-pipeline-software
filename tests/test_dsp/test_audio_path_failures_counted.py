@@ -59,9 +59,10 @@ class TestAudioPathFailuresCounted:
     def test_echo_canceller(
         self, monkeypatch: pytest.MonkeyPatch, owner: object, helper: str
     ) -> None:
-        """Learning, delay search and noise tracking."""
+        """Learning, delay search and noise tracking, which only dereverb needs."""
         try:
             node = EchoCancellationNode()
+            assert node.m_set_parameter(AecParamKeys.DEREVERB_ENABLED, True).m_is_ok()
             assert self.m_count_failures(node) == 0
             assert node.m_reset()
             monkeypatch.setattr(owner, helper, self.c_Fail)

@@ -32,6 +32,7 @@ class LateReverbSuppressor:
             self.__m_early_frames: int = 1
             self.__m_decay: float = DspConstants.ZERO
             self.__m_reduction_db: float = DspConstants.ZERO
+            self.__m_is_running: bool = False
             if not self.m_configure(sample_rate, self.__m_settings):
                 raise RuntimeError("Failed computing the reverberation timing")
         except Exception as exc:
@@ -93,13 +94,20 @@ class LateReverbSuppressor:
     def m_compute_gain(
         self, psd_mic: np.ndarray, gain_floor: float, out_gain: np.ndarray
     ) -> bool:
-        """Write the gain per bin; all ones and False while dereverb is off."""
+        """Write the gain per bin; all ones and False while dereverb is off.
+
+        Nothing is measured then; it starts from scratch when dereverb comes back.
+        """
         try:
-            self.__m_stationary.m_update_and_extract_transient(psd_mic, self.__m_psd_transient)
-            if not self.__m_settings.m_is_dereverb_effective():
+            was_running = self.__m_is_running
+            self.__m_is_running = self.__m_settings.m_is_dereverb_effective()
+            if not self.__m_is_running:
                 self.__m_reduction_db = DspConstants.ZERO
                 out_gain.fill(DspConstants.UNITY)
                 return False
+            if not was_running and not self.m_reset():
+                raise RuntimeError("the old room tail could not be cleared")
+            self.__m_stationary.m_update_and_extract_transient(psd_mic, self.__m_psd_transient)
             self.__m_update_reverb()
             strength = self.__m_settings.m_dereverb_strength / AecConstants.PERCENT_DIVISOR
             lowest = max(

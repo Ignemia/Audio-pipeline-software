@@ -54,6 +54,7 @@ class SpectralPostFilterService:
             self.__m_reverb: LateReverbSuppressor = LateReverbSuppressor(sample_rate)
             self.__m_howl_guard: ClosedLoopHowlSuppressor = ClosedLoopHowlSuppressor()
             self.__m_uses_stft: bool = False
+            self.__m_tracks_echo: bool = False  # the last hop followed echo and speaker
             self.__m_path_fade: BypassCrossfader = BypassCrossfader(sample_rate)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing SpectralPostFilterService: {exc}") from exc
@@ -186,10 +187,8 @@ class SpectralPostFilterService:
         finally:
             pass
 
-    def __m_analyze(
-        self, err_hop: np.ndarray, echo_hop: np.ndarray, aligned_ref: np.ndarray | None
-    ) -> np.ndarray:
-        """Follow the spectra of microphone, echo and speaker; return that of the microphone."""
+    def __m_analyze(self, err_hop: np.ndarray) -> np.ndarray:
+        """Follow the spectrum of the microphone and return it."""
         try:
             spec_err = self.__m_err_stft.m_analyze_block(err_hop)
             self.__m_psd_inst = FftEngine.s_Power(spec_err)
@@ -197,39 +196,69 @@ class SpectralPostFilterService:
             self.__m_psd_mic = OnePoleSmoother.s_Blend(
                 self.__m_psd_mic, self.__m_psd_tmp, AecConstants.RES_POST_PSD_SMOOTH
             )
-            spec_echo = self.__m_echo_stft.m_analyze_block(echo_hop)
-            self.__m_smooth_spectrum_3bin(FftEngine.s_Power(spec_echo), self.__m_psd_tmp)
-            psd_ref = None
-            if aligned_ref is not None:
-                psd_ref = FftEngine.s_Power(self.__m_ref_stft.m_analyze_block(aligned_ref))
-            self.__m_echo.m_track_spectra(self.__m_psd_mic, self.__m_psd_tmp, psd_ref)
             return spec_err
         except Exception as exc:
             raise RuntimeError(f"Post-filter analysis failed: {exc}") from exc
         finally:
             pass
 
-    def __m_compute_gain(
+    def __m_analyze_echo(self, echo_hop: np.ndarray, aligned_ref: np.ndarray | None) -> bool:
+        """Follow the spectra of echo and speaker, from scratch when the last hop did not."""
+        try:
+            if not self.__m_tracks_echo:
+                cleared = (
+                    self.__m_echo_stft.m_reset(),
+                    self.__m_ref_stft.m_reset(),
+                    self.__m_echo.m_reset(),
+                )
+                if not all(cleared):
+                    raise RuntimeError("the old echo could not be cleared")
+            spec_echo = self.__m_echo_stft.m_analyze_block(echo_hop)
+            self.__m_smooth_spectrum_3bin(FftEngine.s_Power(spec_echo), self.__m_psd_tmp)
+            psd_ref = None
+            if aligned_ref is not None:
+                psd_ref = FftEngine.s_Power(self.__m_ref_stft.m_analyze_block(aligned_ref))
+            return self.__m_echo.m_track_spectra(self.__m_psd_mic, self.__m_psd_tmp, psd_ref)
+        except Exception as exc:
+            raise RuntimeError(f"Echo analysis failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_compute_echo_gain(
         self,
-        echo_energy: float,
-        ref_energy: float,
+        echo_hop: np.ndarray,
+        aligned_ref: np.ndarray | None,
         aec_active: bool,
         dtd_active: bool,
         linear_erle_db: float,
     ) -> bool:
-        """Multiply the gains of echo, reverberation and howling, and smooth the product."""
+        """Write the gain against leftover echo; all ones and False while that is off."""
         try:
-            gain_floor = DspUnitConverter.s_DbToLinear(self.__m_settings.m_gain_floor_db)
-            self.__m_echo.m_compute_gain(
+            if not self.__m_tracks_echo:
+                self.__m_g_total.fill(DspConstants.UNITY)
+                return False
+            ref_energy = DspConstants.ZERO
+            if aligned_ref is not None:
+                ref_energy = LevelMeter.s_Power(aligned_ref, scratch=self.__m_squares)
+            return self.__m_echo.m_compute_gain(
                 psd_mic=self.__m_psd_mic,
-                echo_energy=echo_energy,
+                echo_energy=LevelMeter.s_Power(echo_hop, scratch=self.__m_squares),
                 ref_energy=ref_energy,
                 aec_active=aec_active,
                 dtd_active=dtd_active,
                 linear_erle_db=linear_erle_db,
-                gain_floor=gain_floor,
+                gain_floor=DspUnitConverter.s_DbToLinear(self.__m_settings.m_gain_floor_db),
                 out_gain=self.__m_g_total,
             )
+        except Exception as exc:
+            raise RuntimeError(f"Leftover echo gain failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_finish_gain(self, aec_active: bool, dtd_active: bool) -> bool:
+        """Multiply the echo gain by those of reverberation and howling; smooth the product."""
+        try:
+            gain_floor = DspUnitConverter.s_DbToLinear(self.__m_settings.m_gain_floor_db)
             self.__m_reverb.m_compute_gain(self.__m_psd_mic, gain_floor, self.__m_g_part)
             self.__m_g_total *= self.__m_g_part
             self.__m_howl_guard.m_compute_gain(
@@ -285,18 +314,15 @@ class SpectralPostFilterService:
                     raise RuntimeError("old sound could not be cleared")
                 self.__m_path_fade.m_start_warmup(AecConstants.POST_OVERLAP_SAMPLES)
 
-            spec_err = self.__m_analyze(err_hop, echo_hop, aligned_ref)
-            self.__m_compute_gain(
-                echo_energy=LevelMeter.s_Power(echo_hop, scratch=self.__m_squares),
-                ref_energy=(
-                    LevelMeter.s_Power(aligned_ref, scratch=self.__m_squares)
-                    if aligned_ref is not None
-                    else DspConstants.ZERO
-                ),
-                aec_active=aec_active,
-                dtd_active=dtd_active,
-                linear_erle_db=linear_erle_db,
+            spec_err = self.__m_analyze(err_hop)
+            suppresses_echo = stft_required and self.__m_echo.m_is_enabled()
+            if suppresses_echo:
+                self.__m_analyze_echo(echo_hop, aligned_ref)
+            self.__m_tracks_echo = suppresses_echo
+            self.__m_compute_echo_gain(
+                echo_hop, aligned_ref, aec_active, dtd_active, linear_erle_db
             )
+            self.__m_finish_gain(aec_active, dtd_active)
             self.__m_err_stft.m_synthesize_block(spec_err * self.__m_gain_smooth, out_hop)
             np.copyto(out_hop, self.__m_path_fade.m_finish_block(err_hop, out_hop))
             return self.__m_reverb.m_get_reduction_db()
