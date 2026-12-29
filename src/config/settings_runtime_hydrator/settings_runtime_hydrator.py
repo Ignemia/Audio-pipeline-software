@@ -164,9 +164,13 @@ class SettingsRuntimeHydrator:
             pass
 
     def m_take_live_wiring(self, document: UserSettingsDocument) -> UserSettingsDocument:
-        """Return the hydrated document with the wires that run in place of refused ones."""
+        """Return the hydrated document with the wires and the monitored nodes really in use."""
         try:
-            return Config_Take_Live_Wiring(self.__m_graph, document)
+            wired = Config_Take_Live_Wiring(self.__m_graph, document)
+            monitored = self.__m_pipeline.m_get_audition_selection()
+            if monitored == wired.m_get_audition():
+                return wired
+            return wired.m_with_updates(audition=monitored)
         except Exception:
             return document
         finally:
@@ -261,16 +265,19 @@ class SettingsRuntimeHydrator:
                 )
 
             saved_audition = document.m_get_audition()
+            on_canvas = set(document.m_get_active_nodes())
             valid_aud_ids = [
                 nid
                 for nid in saved_audition.m_get_selected_ids()
-                if self.__m_graph.m_get_node(nid).m_is_ok()
+                if nid in on_canvas
+                and self.__m_graph.m_get_node(nid).m_is_ok()
                 and (
                     self.__m_env_policy is None
                     or self.__m_env_policy.m_is_node_id_usable(nid, self.__m_graph)
                 )
             ]
-            if saved_audition.m_get_mode() == AuditionMode.MULTI_SUBCHAIN:
+            is_lost = bool(saved_audition.m_get_selected_ids()) and not valid_aud_ids
+            if saved_audition.m_get_mode() == AuditionMode.MULTI_SUBCHAIN and not is_lost:
                 selection = AuditionSelection.s_FromNodeIds(
                     valid_aud_ids,
                     explicit_mode=AuditionMode.MULTI_SUBCHAIN,

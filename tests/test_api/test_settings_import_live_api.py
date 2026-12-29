@@ -10,7 +10,7 @@ from src.api import ApiRouteConstants
 from src.app.saved_settings_applier import SavedSettingsApplier
 from src.config import SettingsImportConstants, StateStoreConstants
 from src.dsp_core import NodeIds, ServiceResult
-from src.dsp_graph import GraphEdge
+from src.dsp_graph import AuditionSelection, GraphEdge
 from tests.support.api_harness import ApiHarness
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.scripted_command_executor import ScriptedCommandExecutor
@@ -109,6 +109,48 @@ class TestSettingsImportLiveApi:
             wired = {edge.m_get_source_id() for edge in shown.m_get_edges()}
             assert wired <= set(shown.m_get_active_nodes())
             assert h.m_graph.m_get_active_plan().m_has_complete_path()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("solo", "expected"),
+        [
+            (["gate"], ("output",)),
+            (["gate", "comp"], ("output",)),
+            (["gate", "eq"], ("eq",)),
+            (["eq"], ("eq",)),
+        ],
+    )
+    def test_the_monitor_leaves_a_node_the_import_removed(
+        self, solo: list[str], expected: tuple[str, ...]
+    ) -> None:
+        """The user hears what the canvas shows: the solo nodes left on it, or the output."""
+        try:
+            h = self.m_harness
+            assert h.m_state_store.m_update_audition_selection(
+                AuditionSelection.s_FromNodeIds(solo)
+            ).m_is_ok()
+
+            code, reply = h.m_request_json(
+                "POST",
+                ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
+                {
+                    "graph": {
+                        "active_nodes": ["input", "eq", "output"],
+                        "edges": [
+                            {"source_id": "input", "target_id": "eq"},
+                            {"source_id": "eq", "target_id": "output"},
+                        ],
+                    }
+                },
+            )
+
+            assert code == HTTPStatus.OK
+            assert h.m_pipeline.m_get_audition_selection().m_get_selected_ids() == expected
+            shown = reply["data"]["settings"]["graph"]["audition"]
+            assert tuple(shown["selected_node_ids"]) == expected
         except Exception:
             raise
         finally:
