@@ -43,10 +43,6 @@ class SettingsValueDomainConstants:
         minimum=SettingsSchemaConstants.MIN_NODE_POS_COORD,
         maximum=SettingsSchemaConstants.MAX_NODE_POS_COORD,
     )
-    CONFIG_MODE_MEMBERS: ClassVar[tuple[object, ...]] = (
-        NodeConfigMode.BASIC.value,
-        NodeConfigMode.ADVANCED.value,
-    )
     GATE_THRESH_DOMAIN: ClassVar[ImportFieldDomain] = ImportFieldDomain.s_FloatRange(
         GateConstants.MIN_THRESH_DB, GateConstants.MAX_THRESH_DB
     )
@@ -57,7 +53,7 @@ class SettingsValueDomainConstants:
         IoNodeConstants.MIN_SMOOTH_MS, IoNodeConstants.MAX_SMOOTH_MS
     )
     GLOBAL_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
-        SettingsJsonKeys.APP_MODE: ImportFieldDomain.s_Enumerated(CONFIG_MODE_MEMBERS),
+        SettingsJsonKeys.APP_MODE: ImportFieldDomain.s_OfEnum(NodeConfigMode),
         SettingsJsonKeys.ACTIVE_OVERARCHING: ImportFieldDomain.s_OfEnum(OverarchingPresetId),
         SettingsJsonKeys.HARDWARE_TIER: ImportFieldDomain.s_OfEnum(HardwareTier),
         SettingsJsonKeys.GAME_WARNING: ImportFieldDomain.s_Boolean(),
@@ -83,7 +79,7 @@ class SettingsValueDomainConstants:
     NODE_CONTROL_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
         SettingsJsonKeys.ENABLED: ImportFieldDomain.s_Boolean(),
         SettingsJsonKeys.BYPASSED: ImportFieldDomain.s_Boolean(),
-        SettingsJsonKeys.MODE: ImportFieldDomain.s_Enumerated(CONFIG_MODE_MEMBERS),
+        SettingsJsonKeys.MODE: ImportFieldDomain.s_OfEnum(NodeConfigMode),
         SettingsJsonKeys.ACTIVE_PRESET: ImportFieldDomain.s_Text(allows_none=True),
     }
     GATE_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
