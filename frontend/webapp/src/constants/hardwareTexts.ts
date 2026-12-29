@@ -5,8 +5,6 @@ import { denoiseEngineName } from './denoiseConstants.ts';
 
 export const TIER_NAMES: Record<HardwareTier, string> = { budget: 'Budget PC', mid: 'Mid-range PC', high: 'High-end PC' };
 export const UNKNOWN_PART = 'Unknown';
-/** The time a model has for one piece of sound, in milliseconds. */
-const HOP_MS = 10;
 const MB_PER_GB = 1024;
 /** Windows keeps some memory back; memory is sold in steps of this size, small ones in finer steps. */
 const MEMORY_STEP_GB = 4;
@@ -42,11 +40,11 @@ export function processorText(name: string, cores: number): string {
 }
 
 /** Whether a model fits its device, in one or two sentences. */
-export function modelWarningText({ id, model, basis, p95Ms }: HardwareWarning, kind: DeviceKind, offered: readonly string[]): string {
+export function modelWarningText({ id, model, basis, p95Ms, limitMs }: HardwareWarning, kind: DeviceKind, offered: readonly string[]): string {
   const name = `**${denoiseEngineName(model)}**`;
   const start = basis === 'guessed' ? 'Probably: ' : '';
   const about = basis === 'measured' ? '' : 'about ';
-  const time = p95Ms === null ? '' : `: it needs ${about}${p95Ms.toFixed(1)} of ${HOP_MS} ms`;
+  const time = p95Ms === null ? '' : `: it needs ${about}${p95Ms.toFixed(1)} of ${limitMs} ms`;
   if (id === 'model_too_slow') {
     return `${start}${name} is too slow for your ${DEVICE_WORDS[kind]}${time}. The app will use a lighter model or turn noise removal off.`;
   }

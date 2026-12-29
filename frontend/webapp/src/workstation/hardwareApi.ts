@@ -21,8 +21,10 @@ export interface HardwareWarning {
   /** Key of the device, as in the status of AI Denoise. */
   device: string;
   basis: FigureBasis;
-  /** Time per 10 ms of sound; null when it is not known. */
+  /** Time per piece of sound; null when it is not known. */
   p95Ms: number | null;
+  /** The time a model may take for it; null when the warning is not about a model. */
+  limitMs: number | null;
   memoryGb: number | null;
 }
 
@@ -54,6 +56,7 @@ function readWarning(raw: Record<string, unknown>): HardwareWarning {
     device: text(raw.device),
     basis: text(raw.basis, 'none') as FigureBasis,
     p95Ms: numOrNull(numbers.p95_ms),
+    limitMs: numOrNull(numbers.limit_ms),
     memoryGb: numOrNull(numbers.memory_gb),
   };
 }

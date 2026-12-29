@@ -10,6 +10,7 @@ import pytest
 from src.api import ApiRouter, HardwareController, HttpMethod
 from src.dsp_core import ModelSpeedResult
 from src.dsp_inference import GpuVendor
+from src.dsp_nodes.denoise import DenoiseConstants
 from src.hardware import HardwareFactReader, HardwareReportService
 from src.win32 import ComputerFacts
 from tests.support.stub_device_catalog import StubDeviceCatalog
@@ -100,6 +101,11 @@ class TestHardwareReport:
                 if item["device"] in ("cpu", "")
             ]
             assert found == expected
+            assert all(
+                item["numbers"]["limit_ms"] == DenoiseConstants.SPEED_LIMIT_P95_MS
+                for item in report["warnings"]
+                if item["model"]
+            )
         except Exception:
             raise
         finally:

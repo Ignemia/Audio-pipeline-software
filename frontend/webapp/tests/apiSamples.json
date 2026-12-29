@@ -334,7 +334,7 @@
       "graphics": [{"key": "gpu-1", "name": "NVIDIA GeForce RTX 4070 Ti", "memory_mb": 11994}],
       "memory_mb": 95924,
       "warnings": [
-        {"id": "model_tight", "node_id": "denoise", "model": "dpdfnet8", "device": "cpu", "basis": "measured", "numbers": {"p95_ms": 8.2}}
+        {"id": "model_tight", "node_id": "denoise", "model": "dpdfnet8", "device": "cpu", "basis": "measured", "numbers": {"limit_ms": 10.0, "p95_ms": 8.2}}
       ]
     }
   },

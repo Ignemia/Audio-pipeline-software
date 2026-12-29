@@ -12,7 +12,7 @@ const { default: RaDenoiseDeviceCard } = await import('../src/components/panels/
 const { denoiseStore } = await import('../src/workstation/denoiseStore.ts');
 
 const HARDWARE = 'GET /api/hardware';
-const TIGHT = { id: 'model_tight', node_id: 'denoise', model: 'dpdfnet8', device: 'cpu', basis: 'measured', numbers: { p95_ms: 8.24 } };
+const TIGHT = { id: 'model_tight', node_id: 'denoise', model: 'dpdfnet8', device: 'cpu', basis: 'measured', numbers: { p95_ms: 8.24, limit_ms: 10 } };
 const REPORT = {
   state: 'ready', tier: 'high', processor: { name: 'Test 9', cores: 12 }, memory_mb: 95924, warnings: [TIGHT],
   graphics: [{ key: 'gpu-1', name: 'Test Card', memory_mb: 11994 }],

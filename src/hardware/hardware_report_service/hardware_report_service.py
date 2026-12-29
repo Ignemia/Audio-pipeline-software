@@ -6,7 +6,7 @@ from src.common import WorkerThread
 from src.diagnostics import RuntimeLog
 from src.dsp_core import ModelSpeedResult, NodeIds, ServiceResult
 from src.dsp_inference import InferenceDeviceInfo
-from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseModelMatrix
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseEngineId, DenoiseModelMatrix
 from src.hardware.enums import (
     FigureBasis,
     HardwareWarningId,
@@ -96,7 +96,9 @@ class HardwareReportService:
                 for item in fits:
                     if item.m_fit != fit:
                         continue
-                    numbers = {} if item.m_p95_ms is None else {"p95_ms": item.m_p95_ms}
+                    numbers = {"limit_ms": DenoiseConstants.SPEED_LIMIT_P95_MS}
+                    if item.m_p95_ms is not None:
+                        numbers["p95_ms"] = item.m_p95_ms
                     warnings.append(
                         HardwareReportService.c_Warning(
                             warning_id, item.m_basis, numbers, item.m_model, item.m_device
