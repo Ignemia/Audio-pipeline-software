@@ -49,7 +49,7 @@ class EqPresetRules:
                 )
             curve: dict[str, object] = {}
             for key in keys:
-                parsed = EqParameterRules.c_Parse(key, raw[key])
+                parsed = EqParameterRules.s_Parse(key, raw[key])
                 if parsed.m_is_err():
                     return parsed.m_as_error()
                 curve[key] = parsed.m_get_data()

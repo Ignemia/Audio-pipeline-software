@@ -12,7 +12,7 @@ class EqParameterRules:
     """Checks single values and the rules across several of them."""
 
     @classmethod
-    def c_Parse(cls, key: str, value: object) -> ServiceResult[object]:
+    def s_Parse(cls, key: str, value: object) -> ServiceResult[object]:
         """Return the canonical value for key, or what was expected; unknown keys pass."""
         try:
             if key not in EqParamKeys.ALL_KEYS:
@@ -154,7 +154,7 @@ class EqParameterRules:
         try:
             merged: dict[str, Any] = EqParameterRules.s_Defaults() if stored is None else {**stored}
             for key, value in params.items():
-                parsed = EqParameterRules.c_Parse(key, value)
+                parsed = EqParameterRules.s_Parse(key, value)
                 if parsed.m_is_err():
                     return parsed.m_as_error(False)
                 merged[key] = parsed.m_get_data()

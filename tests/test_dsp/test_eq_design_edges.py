@@ -102,7 +102,7 @@ class TestEqDesignEdges:
         """SLOPES are bounded to MAX_SLOPE_DB_PER_OCT and EqSectionDesigner rejects NaN."""
         try:
             too_steep = [EqConstants.MAX_SLOPE_DB_PER_OCT + 1.0] * 10
-            assert EqParameterRules.c_Parse("slopes", too_steep).m_is_err()
+            assert EqParameterRules.s_Parse("slopes", too_steep).m_is_err()
             row = np.zeros(6, dtype=np.float64)
             assert not EqSectionDesigner.s_WriteMatchedBell(1000.0, float("nan"), 1.0, 48000, row)
             assert not EqSectionDesigner.s_WriteLowShelf(1000.0, float("inf"), 0.707, 48000, row)
@@ -123,7 +123,7 @@ class TestEqDesignEdges:
                 ("slopeManual", [2] * 10, "0 or 1"),
                 ("outGain", True, "a number from -18.0 to 18.0"),
             ):
-                refused = EqParameterRules.c_Parse(key, value)
+                refused = EqParameterRules.s_Parse(key, value)
                 assert refused.m_is_err(), key
                 assert key in refused.m_get_message() and expected in refused.m_get_message()
         except Exception:

@@ -128,7 +128,7 @@ class EqNode(
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check of one value."""
         try:
-            parsed = EqParameterRules.c_Parse(param_name, value)
+            parsed = EqParameterRules.s_Parse(param_name, value)
             if parsed.m_is_err():
                 return parsed.m_as_error(False)
             return super().m_validate_parameter(param_name, value)
@@ -155,7 +155,7 @@ class EqNode(
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate and store one value; the design follows once the lists agree."""
         try:
-            parsed = EqParameterRules.c_Parse(param_name, value)
+            parsed = EqParameterRules.s_Parse(param_name, value)
             if parsed.m_is_err():
                 return parsed.m_as_error(False)
             canonical = parsed.m_get_data()
