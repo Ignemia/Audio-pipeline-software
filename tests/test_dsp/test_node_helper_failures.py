@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult
-from src.dsp_math import BiquadSosCascade, DspUnitConverter, ParameterSmoother
+from src.dsp_math import BiquadSosCascade, DspUnitConverter, SoftStartGlide
 from src.dsp_nodes.compressor import CompressorNode, CompressorSidechainFilter
 from src.dsp_nodes.eq import EqDesigner, EqFilterBank
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
@@ -62,7 +62,7 @@ class TestNodeHelperFailures:
         [
             (DspUnitConverter, "s_DbToLinearInto"),
             (DspUnitConverter, "s_PowerToDbInto"),
-            (ParameterSmoother, "m_fill_ramp"),
+            (SoftStartGlide, "m_fill_ramp"),
         ],
     )
     def test_compressor_counts_a_refused_helper_as_a_fault(
