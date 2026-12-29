@@ -148,7 +148,9 @@ class VadInferenceWorker:
                 pos += self.__m_framer.m_push(resampled[pos:], total - pos)
                 while self.__m_framer.m_has_hop():
                     self.__m_framer.m_pop_hop(self.__m_hop)
-                    self.__m_run_hop(queue_hops)
+                    probability = self.__m_infer_hop()
+                    if probability is not None:
+                        self.__m_store_hop(probability, queue_hops)
                     hops += 1
             return hops
         except Exception:
@@ -156,22 +158,30 @@ class VadInferenceWorker:
         finally:
             pass
 
-    def __m_run_hop(self, queue_hops: bool) -> bool:
-        """Infer one hop and publish p_eff (queue it when threaded); exceptions latch the fault."""
+    def __m_infer_hop(self) -> float | None:
+        """Return p_eff of the framed hop, or None; a runner exception latches the fault."""
         try:
             runner = self.__m_runner
             if runner is None or self.__m_fault or not runner.m_is_ready():
-                return False
+                return None
             started_ns = time.perf_counter_ns()
             try:
                 runner.m_infer_into(self.__m_hop, self.__m_out)
             except Exception as exc:
                 self.__m_fault = True
                 self.__m_fault_message = str(exc)
-                return False
+                return None
             spent_ns = time.perf_counter_ns() - started_ns
             self.__m_last_inference_us = spent_ns / DspBaseConstants.NS_PER_US
-            probability = self.__m_effective_probability(runner)
+            return self.__m_effective_probability(runner)
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def __m_store_hop(self, probability: float, queue_hops: bool) -> bool:
+        """Hand one decision on: to the hop queue (threaded) or the results of this call."""
+        try:
             if queue_hops:
                 return self.__m_queue_hop(probability)
             if self.__m_result_count >= self.__m_results.shape[0]:
