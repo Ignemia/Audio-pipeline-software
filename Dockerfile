@@ -53,6 +53,7 @@ RUN apt-get update \
 COPY docker/asound-pulse.conf /etc/simply-voice/asound-pulse.conf
 
 COPY docker/entrypoint.sh /usr/local/bin/simply-voice-entrypoint
+COPY docker/healthcheck.py /usr/local/bin/simply-voice-healthcheck.py
 COPY pyproject.toml main.py ./
 COPY src ./src
 COPY frontend/webapp/dist ./frontend/webapp/dist
@@ -70,7 +71,7 @@ ENV SIMPLY_VOICE_CONTAINER_PORT=8765
 EXPOSE ${SIMPLY_VOICE_CONTAINER_PORT}
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import os,socket; address=('127.0.0.1',int(os.environ['SIMPLY_VOICE_CONTAINER_PORT'])); socket.create_connection(address,3).close()" || exit 1
+    CMD ["python", "/usr/local/bin/simply-voice-healthcheck.py"]
 
 # The fixed start options stand in the entrypoint script; a "command" adds further main.py flags.
 ENTRYPOINT ["/bin/sh", "/usr/local/bin/simply-voice-entrypoint"]

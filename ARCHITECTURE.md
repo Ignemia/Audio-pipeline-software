@@ -489,7 +489,7 @@ simply-voice/
 ├── .github/workflows/tests.yml # CI: lint, Windows py3.12–3.14 required (3.15 + Ubuntu informational), docs drift, frontend
 ├── .gitlab-ci.yml              # SCA + test stages
 ├── .githooks/                  # pre-commit gate, switched on by setup --dev
-├── docker/                     # entrypoint and PulseAudio settings of the image
+├── docker/                     # entrypoint, health check and PulseAudio settings of the image
 ├── main.py                     # Entry point (starts the audio engine and the HTTP server)
 ├── frontend/
 │   ├── shared/                 # @simply-voice/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs
