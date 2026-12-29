@@ -7,7 +7,7 @@ from src.config.state_store_constants import StateStoreConstants
 
 
 class SavedInputDeviceResolver:
-    """A missing microphone is replaced by the default one, with a warning that names it."""
+    """A missing microphone is replaced by the default one, or awaited; a warning names it."""
 
     def __init__(self, discovery: DeviceDiscoveryService) -> None:
         """Bind the device list."""
@@ -18,10 +18,13 @@ class SavedInputDeviceResolver:
         finally:
             pass
 
-    def m_resolve(self, global_cfg: GlobalSettingsModel) -> SavedMicrophoneMatch:
+    def m_resolve(
+        self, global_cfg: GlobalSettingsModel, is_input_lost: bool = False
+    ) -> SavedMicrophoneMatch:
         """Find the saved microphone among the devices found so far; the caller scans.
 
-        Search order: name with host API, name, number if no name was saved, OS default.
+        Search order: name with host API, name, number if no name was saved, OS default. While
+        the engine waits for a lost microphone, a missing named one is awaited, not replaced.
         """
         try:
             discovery = self.__m_discovery
@@ -41,12 +44,18 @@ class SavedInputDeviceResolver:
 
             warning: str | None = None
             if found is None:
+                is_awaited = is_input_lost and bool(saved_name)
                 if saved_name or saved_idx is not None:
                     label = f"'{saved_name}'" if saved_name else f"(number {saved_idx})"
-                    warning = (
-                        f"{StateStoreConstants.MSG_SAVED_MIC_MISSING_PREFIX} {label}; "
-                        f"{StateStoreConstants.MSG_SAVED_MIC_FALLBACK_SUFFIX}"
+                    outcome = (
+                        StateStoreConstants.MSG_SAVED_MIC_AWAITED_SUFFIX
+                        if is_awaited
+                        else StateStoreConstants.MSG_SAVED_MIC_FALLBACK_SUFFIX
                     )
+                    prefix = StateStoreConstants.MSG_SAVED_MIC_MISSING_PREFIX
+                    warning = f"{prefix} {label}; {outcome}"
+                if is_awaited:
+                    return SavedMicrophoneMatch(None, target_rate, warning)
                 found = discovery.m_get_default_input().m_get_data()
             if found is None:
                 return SavedMicrophoneMatch(None, target_rate, warning)

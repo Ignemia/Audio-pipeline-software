@@ -13,7 +13,7 @@ from src.audio import (
     BufferSizePreset,
     ReconfigureOutcome,
 )
-from src.config import SettingsJsonKeys
+from src.config import SettingsDocumentEditor, SettingsJsonKeys, StateStoreConstants
 from tests.support.api_harness import ApiHarness
 from tests.support.mic_reconnect_rig import MicReconnectRig
 
@@ -105,6 +105,33 @@ class TestWaitingForLostMicrophone:
             raise
         finally:
             rig.m_close()
+
+    def test_a_profile_does_not_take_another_microphone(self, tmp_path: Path) -> None:
+        """The saved microphone is unplugged: the default one stays closed, the wait goes on."""
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            stored = harness.m_state_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                    document, {SettingsJsonKeys.INPUT_DEVICE_NAME: "Unplugged mic"}
+                )
+            )
+            assert stored.m_is_ok(), stored.m_get_message()
+            assert harness.m_engine.m_start().m_is_ok()
+            harness.m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
+            opened = harness.m_stream_factory.m_open_count
+
+            status, answer = harness.m_request_json(
+                "POST", "/api/profiles/apply", {"profile": "light_gaming", "earbuds": False}
+            )
+
+            assert status == ApiRouteConstants.HTTP_OK, answer
+            assert harness.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
+            assert harness.m_stream_factory.m_open_count == opened
+            assert StateStoreConstants.MSG_SAVED_MIC_AWAITED_SUFFIX in str(answer)
+        except Exception:
+            raise
+        finally:
+            harness.m_shutdown()
 
     def test_the_page_is_told_to_wait(self, tmp_path: Path) -> None:
         """The monitor and the buffer size are kept; a recording without sound is refused."""

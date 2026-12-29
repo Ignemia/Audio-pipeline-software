@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from src.audio import (
     AudioEngineService,
+    AudioEngineStatus,
     BufferSizePreset,
     DeviceDiscoveryService,
     INodeCommandExecutor,
@@ -156,7 +157,8 @@ class SettingsRuntimeHydrator:
                     )
                     rate = global_cfg.m_get_sample_rate()
                     return SavedMicrophoneMatch(None, rate, warning, True)
-            return self.__m_devices.m_resolve(global_cfg)
+            is_lost = self.__m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
+            return self.__m_devices.m_resolve(global_cfg, is_input_lost=is_lost)
         except Exception as exc:
             warning = f"{StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED}: {exc}"
             return SavedMicrophoneMatch(None, global_cfg.m_get_sample_rate(), warning, True)
