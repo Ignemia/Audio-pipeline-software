@@ -56,8 +56,7 @@ Gain at the cutoff after applying a preset in Advanced mode [M]. All three prese
 
 ## 5. Mapping and acceptance
 
-- **Backend**: `src/dsp_nodes/highpass/hpf_preset_catalog/hpf_preset_catalog.py`, using `HpfConstants.DEFAULT_Q_FACTOR`.
 - **Webapp**: `nodePresets.ts` (3 `hpf` entries) and `overarchingPresets.ts` (6 `apply` functions), then rebuild and restart the server.
-- **Tests**: T-REV-06 (three cases), T-REV-07 (both catalogs equal), T-REV-10 (whole-pipeline presets).
+- **Tests**: T-REV-06 (the three webapp presets), T-REV-10 (whole-pipeline presets).
 - **Golden vectors**: the preset cases run in Basic mode, where the stored Q has no effect, so they should stay identical. Do not re-record them.
 - **Manual**: Test Case 18 step 11.

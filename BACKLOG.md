@@ -8,10 +8,50 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 ---
 
+## Finish the hardware check and the node delays (M21 Task 21-007)
+
+- **Tag:** `Manual testing pending`
+- **State:** first version. The page is tested with sample answers only.
+- **Left out for now:** the button **Check again**, the short processor test, simulated PCs in the test bar, the other warnings of the plan, and labels in the model list of AI Denoise. See `docs/plans/m21_hardware_tier_plan.md`.
+- **Covers:** the class and the names on a laptop with fast and slow cores, a PC without a separate graphics card, Linux and macOS; the warning line in AI Denoise on a slow PC; **Total delay** and the list against a delay measured with a recording
+- **Manual tests:** none written yet; compare **Settings → Your PC** with the system's own information page
+- **Issues:** none
+
+## Listen to a call for clicks (KD-068 to KD-074)
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented; automated tests, offline measurements and simulations only, never on a real device.
+- **Covers:**
+  - no clicks on a call while a game runs (`KD-068`, `KD-070`, `KD-071`, `KD-074`); **dropouts** counts what is still heard
+  - no clicks on your voice while the headset plays sound and you speak, with speaker cancelling on (`KD-069`)
+  - AI Denoise under load: no puffs of room noise between words (`KD-073`)
+  - a real microphone: **Lost at microphone** on the **Stats** tab stays at 0 or near it, and counts what is heard as a jump (`KD-072`)
+  - the buffer Windows really gives (`device_latency_ms` of `GET /api/output-routing`, expected about 50 ms); **Total delay** about 50 ms longer than before
+  - with speaker cancelling on and a game running, the speaker capture loses fewer packets with its 100 ms buffer than with the old 20 ms one: `loopback.discontinuity_count` of `GET /api/state` stays at 0 or near it
+- **Manual tests:** Test Case 20 steps 3 and 4, with a listener on a call and a game running
+- **Issues:** none
+
+## Hear and see the review fixes in the running app
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented; automated tests pass, without a real microphone or speakers.
+- **Covers:** the monitor on a chosen device, a take in Compare, the gate with a fan starting, Solo, unplugging the headset, a buffer size change, a preset change, the notice about a damaged settings file, and the sound beside a game that fills the processor
+- **Manual tests:** Test Case 34
+- **Issues:** none
+
+## Try the setup paths on real computers (M21 Task 21-006)
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented; automated tests pass. Tried for real: setup, start and rebuild on Windows with Python and Node.js present, and the Docker guide in WSL against a sound server without real devices (both streams ran, but the audio thread was too slow there and the output had about ten gaps per second). Only with stand-ins: `winget` and every package manager.
+- **Who can do this:** anyone with a fresh Windows, Linux or Mac, best a virtual machine
+- **Covers:** the licence questions of winget and the new programs in the same window, `sudo ./setup.sh --install` on real distributions, Homebrew, a real microphone and virtual cable in Docker on a Linux desktop, and the deck build in the background while you speak
+- **Manual tests:** Test Case 33
+- **Issues:** none
+
 ## Try the new look by hand (M-GUI)
 
 - **Tag:** `Manual testing pending`
-- **State:** implemented; automated tests pass; code review in progress (2026-12-27).
+- **State:** implemented, code reviewed and merged (PR #7); automated tests pass.
 - **Covers:** the first start with your real settings (nothing lost in the move to the Simply Voice folder), every tab at the smallest, default and largest window, every node in Basic and Advanced with the right-click menu, and comparing a real recording on the **Compare** tab
 - **Manual tests:** Test Case 32
 - **Issues:** none
@@ -93,7 +133,7 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Tag:** `Manual testing pending`
 - **Finished:** 2026-12-12 (implemented 2026-12-10, code reviewed)
 - **Covers:** Task 4-001 / 4-002 live telemetry stream (SSE) with polling fallback, Task 4-003 static runtime log, DSP-layer logging and `--dev` / `--telemetry` debug probes
-- **Manual tests:** Test Case 22 (live stream in the browser at 30–60 FPS, polling fallback after 3 errors, stream resume), Test Case 24 (`--dev --telemetry` runtime log, 10 s sync, sample capture, trace and WAVs; restart without flags logs only debug and errors), and the restart leg of Test Case 17
+- **Manual tests:** Test Case 22 (live stream in the browser, 30 times a second, polling fallback after 3 errors, stream resume), Test Case 24 (`--dev --telemetry` runtime log, 10 s sync, sample capture, trace and WAVs; restart without flags logs only debug and errors), and the restart leg of Test Case 17
 - **Issues:** none
 
 ## Microphone unplug and replug recovery (KD-017)
@@ -115,19 +155,9 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 ## Finish testing the speech gate and its hook (M13)
 
 - **Tag:** `Manual testing pending`
-- **Finished:** 2026-12-17 (Tasks 13-001, 13-001b, 13-001c, 13-001d and 13-003 implemented and code reviewed; Task 13-002 infrastructure finished; its training run is the next item)
-- **Covers:** the speech gate with a real microphone (onset not clipped, transients and distant voices rejected, T-LAT-1 take on the **Compare** tab), the in-panel **Download Silero Model** button (loads without a restart), the additive `vad` block of `GET /api/health`, and the push-to-talk hook for external clients (two-client edges, `hold_ms` test edge, forced release on bypass and shutdown, Host/Origin refusal, client count in the panel)
+- **Finished:** 2026-12-17 (Tasks 13-001, 13-001b, 13-001c, 13-001d and 13-003 implemented and code reviewed)
+- **Covers:** the speech gate with a real microphone (the three criteria of `KD-018` for whispers and short sounds on the reference setup, with `whisperBoost 12`, onset not clipped, transients and distant voices rejected, T-LAT-1 take on the **Compare** tab), the in-panel **Download Silero Model** button (loads without a restart), the additive `vad` block of `GET /api/health`, and the push-to-talk hook for external clients (two-client edges, `hold_ms` test edge, forced release on bypass and shutdown, Host/Origin refusal, client count in the panel)
 - **Manual tests:** Test Case 21 (steps 1-9) and Test Case 23 (steps 1-5)
-- **Issues:** none
-
-## Train the ResonantVAD-CNN (M13 Task 13-002)
-
-- **Tag:** `Manual testing pending`
-- **Finished:** 2026-12-17 as infrastructure; the training run itself was skipped by the maintainer
-- **Covers:** the real training run (`py tools/vad_training/__init__.py train|export|benchmark` in the training venv, LibriSpeech + MUSAN, several GB) and the acceptance benchmark T-13002-09 (`tests/validation/test_gate_labeled_corpus.py`, needs `tests/samples/vad`): within 2 F1 points of Silero, better on whisper/yell. Until trained weights exist, backend `resonant_cnn` cannot be selected; the gate keeps its running detector.
-- **Related:** deferred to the late prototype stage together with speaker recognition (Task 13-004) and the push-to-talk scanner (Task 13-005), which will supply labeled clips for this run.
-- **Also decides:** `KD-018` (whispers stay out, short sounds open the gate): the acceptance benchmark T-13002-09 and the three criteria of that entry on the reference setup. The compressor part is measured and needs no change: use `whisperBoost 12` for whispers.
-- **Open choices when picked up:** CPU or GPU (CUDA torch in `.venv-train`), dataset download budget, Git LFS for the sample corpus
 - **Issues:** none
 
 ## Hands-on checks of the defect fixes of 2026-12-19 and 2026-12-20
@@ -135,13 +165,13 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Tag:** `Manual testing pending`
 - **Finished:** 2026-12-20 (automated gate green; code reviewed in nine rounds)
 - **Covers:** click-free bypass of eight nodes and nothing replayed after rewiring or solo (`KD-021`, `KD-023`, `KD-024`); the **↻ Refresh devices** button with a real microphone (`KD-011`, `KD-007`); the `(fallback)` detector note on the speech gate card (`KD-016`); the web page and API in a browser, also through Docker on `localhost` (`KD-014`)
-- **Manual tests:** Test Case 18 steps 9 to 11; new step 7 of Test Case 25; open the app and use it once through the browser and once through Docker
+- **Manual tests:** Test Case 18 steps 9 to 11; step 6 of Test Case 25; open the app and use it once through the browser and once through Docker
 - **Issues:** none
 
 ## Live open-speaker and workbench checks (KD-001, KD-002, KD-015, KD-016)
 
 - **Tag:** `Manual testing pending`
 - **Finished:** implemented and automatically verified earlier (M11.2, 2026-12-12); only the hardware leg is open
-- **Covers:** `KD-001` and `KD-002`: live check with the speaker at `0 dB` and `+10 dB` gain (stable up to `-6 dB` was verified); `KD-015`: Test Case 5 at buffer `512`, then `1024` or `2048` on the workbench PC; `KD-016`: `setup.ps1` on the workbench PC finishes (the Visual C++ runtime check)
-- **Manual tests:** Test Case 14, Test Case 5 at the buffer sizes above, `.\setup.ps1` on the workbench PC
+- **Covers:** `KD-001` and `KD-002`: live check with the speaker at `0 dB` and `+10 dB` gain (stable up to `-6 dB` was verified); `KD-015`: Test Case 8 (live monitoring) at buffer `512`, then `1024` or `2048` (set as in Test Case 7) on the workbench PC; `KD-016`: `setup.ps1` on the workbench PC finishes (the Visual C++ runtime check)
+- **Manual tests:** Test Case 14, Test Case 8 at the buffer sizes above, `.\setup.ps1` on the workbench PC
 - **Issues:** none

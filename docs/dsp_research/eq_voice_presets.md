@@ -21,5 +21,6 @@ General Boost, Dynamic Voice, Balanced and For Extreme Voices have no direct sou
 ## Checked with the real equalizer
 
 Every curve was run through `EqNode` with 15 bands at 48 kHz: the response stays within 0.6 dB of each point. On the
-three clean voices in `tests/samples` the loudness changes by -2.4 to +1.7 dB, by +2.4 dB for General Boost and by up
-to -3.7 dB for Walkie Talkie. All three speakers have low voices (about 80 to 170 Hz), so the High curves have not been tried on a high voice.
+three clean voices in `tests/samples` the loudness changes by -1.6 to +1.2 dB, by +2.4 dB for General Boost and by up
+to -2.6 dB for Walkie Talkie (measured on 2026-12-29). Two speakers have low voices (about 90 to 150 Hz), one a higher
+voice (about 115 to 265 Hz); on that one the High curves change the loudness by -1.1 to +1.2 dB.

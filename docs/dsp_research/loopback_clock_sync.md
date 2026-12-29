@@ -154,27 +154,28 @@ Unlike rational fixed-ratio polyphase resampling (`StreamingResampler`, rational
 1. **Causality Budget Verification**:
    - Acoustic + DAC/ADC + browser/OS path delay on open speakers sits well above `15–90 ms` (or minimum DAC shared buffer `10–22 ms` + acoustic flight), whereas our loopback buffering sits at `10.0–12.9 ms` mean latency (`target_fill = unit + 240 + pkt_frames`). Note: for exotic zero-latency hardware electrical loopbacks `< 10 ms`, `J_guard` (`5.0 ms`) + single `pkt_frames` (`10 ms`) represents the physical minimum needed to absorb Windows `10 ms` shared-mode bursts without underruns.
 2. **Startup Priming & Anti-Windup**:
-   - Until `avail_src >= unit + jitter_guard + 0.5 * pkt_frames` and the timing DLL has initialized on its first packet, `read_aligned_block()` outputs clean silence, sets `has_signal = False`, and holds the PI integrator (`z_int`) frozen at `0.0` (anti-windup).
+   - Until `avail_src >= unit + jitter_guard + 0.5 * pkt_frames` and the timing DLL has initialized on its first packet, `LoopbackClockSynchronizer` reports that it is priming, the reference stays silent and the PI integrator stays frozen at `0.0` (anti-windup).
 3. **Catastrophic Stall / Sleep-Wake Recovery**:
-   - If the OS suspends the loopback thread longer than the buffer cushion (`avail_src < needed_src`), `read_aligned_block()` marks `primed = False`, increments `underrun_count`, zeroes `dst[:count]`, returns `False`, and cleanly re-primes before resuming — eliminating piecemeal partial slips.
-   - Conversely, if the DSP consumer pauses and the ring exceeds `emergency_max = max(4096, 8 * pkt_frames)`, an emergency trim resets fill to `unit + jitter_guard` and increments `hard_skip_count`.
+   - If the OS suspends the loopback thread longer than the buffer cushion (`avail_src < needed_src`), `LoopbackClockSynchronizer` drops the primed state, counts `underrun_count`, reports an underrun and primes again before it resumes, so there are no piecemeal partial slips.
+   - Conversely, if the DSP consumer pauses and the ring still exceeds `emergency_max = max(4096, 8 * pkt_frames, 1.5 * prime_threshold)` after a block was read, an emergency trim resets fill to `prime_threshold` minus the source samples of that block and increments `hard_skip_count`.
 4. **Lock-Free SPSC Thread Isolation**:
-   - Producer (`_capture_loop`) writes raw mono source samples into `_ring` and updates an immutable timing snapshot (`PacketTimingSnapshot`: `(pkt_frames, qpc_or_wall_s, flags)`) only after the sample write completes.
-   - Consumer (`read_aligned_block` on the DSP worker thread) exclusively owns `PacketTimingDll`, `ClockDriftController`, `VariableRateResampler`, and pre-allocated read scratch buffers (`ScratchBuffer`), ensuring zero cross-thread state mutation and zero locks on the audio DSP loop.
-5. **Backwards Compatibility for `ILoopbackStream` Mocks**:
-   - `ILoopbackStream.read_packet(max_frames: int) -> LoopbackPacket` defaults or wraps `read_packet_frames(max_frames)` cleanly on any test fake that only implements `read_packet_frames()`, using `time.perf_counter()` as arrival timestamp when no hardware QPC is provided.
+   - The capture thread (`LoopbackCaptureLink`) hands each packet to `LoopbackClockSynchronizer`, which writes the raw mono source samples into its `SpscRingBuffer` and only then swaps in an immutable `PacketTimingSnapshot`.
+   - The consumer (the DSP worker thread) alone uses `PacketTimingDll`, `ClockDriftController`, `VariableRateResampler` and the pre-allocated scratch buffer (`ScratchBuffer`), so no state is written from two threads and the audio DSP loop takes no lock.
+5. **Streams and test fakes**:
+   - `ILoopbackStream` has one read method that returns a `LoopbackPacket`; the WASAPI stream and the test fakes implement it.
 
 ---
 
 ## 5. Direct Mapping to Simply Voice Classes, Modules & Architecture Rules
 
-Strictly conforms to `tests/architecture/dependency_rules.py` (`src.dsp_math` imports only `src.dsp_core`) and `tests/architecture/test_module_layout.py` (strict one-class-per-file in `src/dsp_math/`, zero changes required to `LayoutRules.ALLOWED_MULTI_CLASS`):
+Strictly conforms to `tests/architecture/dependency_rules/dependency_rules.py` (`src.dsp_math` imports only `src.dsp_core`) and `tests/architecture/test_module_layout.py` (strict one class per file and folder):
 
-| Planned File Path | Class Name | Role / Responsibility | Literature Mapping |
+| File Path | Class Name | Role / Responsibility | Literature Mapping |
 | :--- | :--- | :--- | :--- |
 | `src/dsp_math/clock_drift_constants/clock_drift_constants.py` | `ClockDriftConstants` | Encapsulated Smith-Gossett table dims, Kaiser $\beta$, DLL/PI bandwidths, ppm bounds, jitter guard | **[LB-4, LB-5, LB-6]** |
 | `src/dsp_math/packet_timing_dll/packet_timing_dll.py` | `PacketTimingDll` | 2nd-order Adriaensen DLL filtering packet timestamps (`QPC`/monotonic) with discontinuity reset | **[LB-4]** |
 | `src/dsp_math/clock_drift_controller/clock_drift_controller.py` | `ClockDriftController` | Sawtooth-free continuous fill estimator & dual-bandwidth critically-damped PI drift controller | **[LB-5]** |
 | `src/dsp_math/variable_rate_resampler/variable_rate_resampler.py` | `VariableRateResampler` | Smith-Gossett (`P=256, K=16`) variable-ratio FIR resampler with `float64` phase & pre-allocated scratch | **[LB-6, LB-1]** |
-| `src/audio/loopback_reference_service/loopback_reference_service.py` | `LoopbackPacket`, `LoopbackDiagnostics`, `WasapiSilentRenderKeeper`, `WasapiLoopbackStream`, `LoopbackReferenceService` | Event-driven WASAPI capture + silent render keeper + consumer-side ASRC pull + diagnostic snapshot | **[LB-8, LB-9]** |
-| `src/api/engine_control_controller/engine_control_controller.py` | `StateController` *(via `loopback.get_status_dict()`)* | Surfaces `drift_ppm`, `fill_ms`, `target_fill_ms`, `underrun_count`, `hard_skip_count`, `discontinuity_count`, `event_driven`, `silent_keeper_active`, `primed` cleanly on `GET /api/state` | Observability |
+| `src/audio/{loopback_packet, loopback_diagnostics, wasapi_silent_render_keeper, wasapi_loopback_stream, loopback_reference_service}/` | `LoopbackPacket`, `LoopbackDiagnostics`, `WasapiSilentRenderKeeper`, `WasapiLoopbackStream`, `LoopbackReferenceService` (one folder each) | Event-driven WASAPI capture + silent render keeper + consumer-side ASRC pull + diagnostic snapshot | **[LB-8, LB-9]** |
+| `src/audio/{loopback_clock_synchronizer, loopback_capture_link}/` | `LoopbackClockSynchronizer`, `LoopbackCaptureLink` (one folder each) | Capture thread and reconnect; ring, timing, drift control and resampler behind one object | **[LB-4, LB-5, LB-6]** |
+| `src/api/engine_control_controller/engine_control_controller.py` | `EngineControlController` *(via `m_get_loopback_service().m_get_status_dict()`)* | Surfaces `drift_ppm`, `fill_ms`, `target_fill_ms`, `underrun_count`, `hard_skip_count`, `discontinuity_count`, `event_driven`, `silent_keeper_active`, `primed` cleanly on `GET /api/state` | Observability |

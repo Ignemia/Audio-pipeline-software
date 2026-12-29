@@ -182,7 +182,7 @@ stateDiagram-v2
 | `DenoiseSleepState` | new enum: `ACTIVE`, `DRAINING`, `ASLEEP` |
 | `SpeechGateNode` | implements `IGateStateSource` |
 | `DenoiseNode` | implements `IUpstreamGateAware`; status gets `asleep` |
-| `PanelDenoise` | shows "Resting while you are silent"; hints when no speech gate comes first |
+| `RaPanelDenoise` | shows "Resting while you are silent"; hints when no speech gate comes first |
 
 The gate state must be read after the gate and before AI Denoise has processed the same block, so `Pipeline_Evaluate_Chain` passes it on while it walks the chain. `SpeechGateNode` and `DenoiseNode` are at 499 of 500 lines, so one helper moves out of each first.
 
@@ -201,7 +201,7 @@ First start asks **"What do you mostly do?"**. The answer fills in existing sett
 
 - **Delay:** the speech gate looks 120 ms ahead by default. With 71 ms for noise removal that is about 190 ms before the call even starts; ITU-T G.114 recommends staying below 150 ms one way in total. Profiles for conversation therefore use 60 ms (about 130 ms together). Studio streaming keeps 120 ms and shows the number to enter in OBS.
 - **Bluetooth hint:** when the chosen microphone runs at 24 kHz or less, the app suggests another one. Bluetooth call mode lowers the quality before we ever get the sound.
-- **Classes:** `UsageProfile` (enum), `UsageProfileCatalog` (`s_Get(profile) -> dict`), `UsageProfileService` (`m_apply(profile) -> ServiceResult[bool]`), `GET /api/profiles`, `POST /api/profiles/apply`, `ProfilePicker.vue`.
+- **Classes:** `UsageProfile` (enum), `UsageProfileCatalog` (`s_Get(profile) -> dict`), `UsageProfileService` (`m_apply(profile) -> ServiceResult[bool]`), `GET /api/profiles`, `POST /api/profiles/apply`, `RaProfilePicker.vue`.
 
 ## 6. Steps
 
@@ -259,7 +259,7 @@ All steps are implemented and the tests pass.
 | Loud keyboard noise opens the gate | noise removal is awake then and removes it |
 | No published run of FastEnhancer on an Intel NPU | output check and speed check at startup; the processor takes over; marked "not tried" until someone runs it. If it fails for good, DeepFilterNet3 is the only model with a public example there |
 | More devices mean more combinations to support | the model table allows only the pairs listed; everything else is hidden |
-| Person 6 has to wait for the Rust version for full Mac support | stated openly in the user stories |
+| Person 6 has to wait for the separate Rust version for full Mac support | stated openly in the user stories |
 
 ## 10. As built
 
@@ -273,6 +273,11 @@ All steps are implemented and the tests pass.
 | Speed limits 5 ms (DPDFNet-8) and 8 ms (last or hand-picked model) | one limit, 10 ms | decided by the user after DPDFNet-8 took 5.8 ms during startup on a Ryzen 9 9900X and was replaced. On a weak PC, DPDFNet-8 may now be chosen and use a whole core; DPDFNet-2 can be picked by hand |
 | T-16007-01, every model against its processor output on each device | checked once by hand: FastEnhancer S and M sound the same on the RTX 4070 Ti, the AMD built-in graphics and the processor | needs the real devices, so it is not in the test suite |
 | Game warning and GPU priority for DPDFNet-8 | now for FastEnhancer-M and Inworld | DPDFNet no longer uses a graphics card |
+| `InferenceDeviceInfo.is_main_display` | `is_game_card` | it marks the card that games use |
+| `DenoiseSpeedCheck.s_IsFastEnough(p95_ms, is_last)` | `s_IsFastEnough(p95_ms)` | one limit for every model (above), so no `is_last` |
+| `AudioThreadPriority` in `dsp_inference` | in `src/win32` | it is a Windows call, not inference |
+| `DenoiseSleepController`, `DenoiseSleepState` in `dsp_nodes/denoise` | `SilenceSleepController`, `SleepState` in `src/dsp_math` | general; nothing in them is about noise removal |
+| `UsageProfileService.m_apply(profile) -> ServiceResult[bool]` | `m_apply(profile, has_earbuds=False) -> ServiceResult[dict[str, object]]` | earbuds change the calls-and-care chain, and the page gets the result |
 
 **Found by running it (2026-12-22):**
 
