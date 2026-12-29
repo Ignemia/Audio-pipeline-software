@@ -13,6 +13,7 @@ from src.app.game_warning_service import GameWarningService
 from src.app.game_warning_window import GameWarningWindow
 from src.app.launcher_constants import LauncherConstants
 from src.app.model_change_restarter import ModelChangeRestarter
+from src.app.real_time_preparer import RealTimePreparer
 from src.app.running_game_detector import RunningGameDetector
 from src.app.start_failure_reporter import StartFailureReporter
 
@@ -37,6 +38,7 @@ class MainEntryPoint:
                 return AppExitCode.OK
 
             launcher = ApplicationLauncher(options=options)
+            RealTimePreparer().m_prepare()  # after the log is set up, before the sound
             supervisor = MainEntryPoint.c_BuildSupervisor(launcher, not options.m_is_no_persist)
             StartFailureReporter.s_Check(
                 supervisor.m_start(), LauncherConstants.PART_DENOISE_SUPERVISOR

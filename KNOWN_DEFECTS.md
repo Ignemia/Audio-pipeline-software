@@ -18,7 +18,6 @@ kept as history; there is nothing left to check for them.
 | `KD-072` | High | Open | A Late Microphone Callback or a Full Input Buffer Cuts Samples Out of the Voice |
 | `KD-073` | High | Open | A Late Denoise Block Lets the Raw Microphone Through for About 21 ms |
 | `KD-074` | High | Open | The Output Skips Queued Sound Without a Blend After a Stall |
-| `KD-075` | High | Open | Windows 11 May Slow the App's Timers While Its Window Is Hidden |
 | `KD-076` | High | Open | The Compressor Raises the Voice After the Limiter, and the Output Cuts the Peaks Off |
 | `KD-077` | Medium | Open | A Failed Block in a Node Is Replaced by the Raw Input Without a Fade or the Right Delay |
 | `KD-078` | Medium | Open | Key and Mouse Clicks Pass While the Speech Gate Is Open |
@@ -124,7 +123,7 @@ Change both scripts together. `tests/test_tools/test_run_script.py` runs only th
 
 ### Highest Priority: Clicking Bursts Heard on Calls (`KD-068` – `KD-078`, logged 2026-12-28)
 
-A listener on a call hears "random bursts of clicking sounds" from the app's virtual cable. The eleven entries below are all the mechanisms found in the code that can produce a click, gap or jump on that setup (WASAPI shared mode, buffer `1024`, VB-Cable, headset loopback as echo reference, a game running). They come before everything else, in this order. Which of them the listener heard is not proven yet.
+A listener on a call hears "random bursts of clicking sounds" from the app's virtual cable. The entries below, together with the solved ones of this range under Resolved Defects, are all the mechanisms found in the code that can produce a click, gap or jump on that setup (WASAPI shared mode, buffer `1024`, VB-Cable, headset loopback as echo reference, a game running). They come before everything else, in this order. Which of them the listener heard is not proven yet.
 
 "Measured" means that the real engine, chain and output code ran against simulated devices, or the real chain ran offline on `tests/samples`; no real device was used. "Bench" is a run of 45 or 60 s at buffer `1024`. "Full load" means that busy threads fill all processors the test may use.
 
@@ -314,30 +313,6 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 #### Planned Resolution Path
 - Blend about 5 ms from the old to the new read position (small, no delay), best together with the fades of `KD-070`.
-
----
-
-### `KD-075` — Windows 11 May Slow the App's Timers While Its Window Is Hidden
-
-- **Status**: `Open` (2026-12-28; the effect is measured, whether Windows does it to this app is not confirmed)
-- **Severity**: `High`
-- **Component**: process start (`src/app/application_launcher/`), `src/win32/`, `run.ps1` (`Start-Process` of the server)
-- **Reported During**: diagnosis of `KD-068`, 2026-12-28
-
-#### Observed Behavior
-- Heard: single clicks without any load, as soon as a game fills the screen.
-- Trigger: Windows ignores the 1 ms timer request of a program whose window is hidden and that it takes for silent. `run.ps1` starts the app hidden.
-- Measured in the bench with Windows' own switch for this behaviour: `4` device holes in 45 s without load and `12` with light Python work, against `0` and `0` with working timers; `171` against `9` with a 20 ms Python job every 200 ms. The 5 ms wait of PortAudio becomes 15.5 ms, and handing over the interpreter lock takes 14 – 20 ms instead of 6 ms.
-- Against it: Windows does this only to programs that are also silent, and this one plays sound. Still, another real-time audio program had this problem in full-screen games and was cured by the switch.
-
-#### Technical Root Cause
-- The app never tells Windows to keep its timers (`SetProcessInformation`, `ProcessPowerThrottling`); no call in `src/`.
-
-#### Workaround
-- `powercfg /powerthrottling disable /path "<the python.exe that runs the app>"`
-
-#### Planned Resolution Path
-- One call at start: `PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION` and `..._EXECUTION_SPEED` in the control mask, state 0. Small, no delay; together with `KD-068`.
 
 ---
 
@@ -2097,6 +2072,29 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 #### Resolution
 - All five use `WorkerThread` (`src/common`), and so does `ReconnectSupervisor`, which had its own correct version. Test: `test_restart_while_the_publisher_is_busy_keeps_one_thread`.
+
+---
+
+### `KD-075` — Windows 11 May Slow the App's Timers While Its Window Is Hidden
+
+- **Status**: `Resolved` (2026-12-29, automated tests; that Windows did this to the app was never confirmed)
+- **Severity**: `High`
+- **Component**: process start (`src/app/application_launcher/`), `src/win32/`, `run.ps1` (`Start-Process` of the server)
+- **Reported During**: diagnosis of `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: single clicks without any load, as soon as a game fills the screen.
+- Trigger: Windows ignores the 1 ms timer request of a program whose window is hidden and that it takes for silent. `run.ps1` starts the app hidden.
+- Measured in the bench with Windows' own switch for this behaviour: `4` device holes in 45 s without load and `12` with light Python work, against `0` and `0` with working timers; `171` against `9` with a 20 ms Python job every 200 ms. The 5 ms wait of PortAudio becomes 15.5 ms, and handing over the interpreter lock takes 14 – 20 ms instead of 6 ms.
+- Against it: Windows does this only to programs that are also silent, and this one plays sound. Still, another real-time audio program had this problem in full-screen games and was cured by the switch.
+
+#### Technical Root Cause
+- The app never tells Windows to keep its timers (`SetProcessInformation`, `ProcessPowerThrottling`); no call in `src/`.
+
+#### Resolution
+- At the start `RealTimePreparer` (`src/app`) forbids Windows both measures, ignoring the timer request and slowing the processor (`ProcessPowerThrottling`, `src/win32`). No delay. Windows 10 knows only the second one and never does the first.
+- When Windows refuses, the app runs on and its log says so, also without `--dev`.
+- Tests: `tests/test_win32/test_windows_calls.py`, `tests/test_app/test_real_time_preparer.py`, `tests/test_app/test_main_entry_point.py`.
 
 ---
 

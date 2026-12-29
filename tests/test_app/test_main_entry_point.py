@@ -32,6 +32,11 @@ class TestMainEntryPoint:
             self.m_run: Callable[[], int] = lambda: AppExitCode.OK
             monkeypatch.setattr(main_entry_point, "ApplicationLauncher", self.m_build_launcher)
             monkeypatch.setattr(MainEntryPoint, "c_BuildSupervisor", self.m_build_supervisor)
+            monkeypatch.setattr(
+                main_entry_point,
+                "RealTimePreparer",
+                lambda: SimpleNamespace(m_prepare=lambda: self.m_note("prepared")),
+            )
             return True
         except Exception:
             raise
@@ -106,11 +111,15 @@ class TestMainEntryPoint:
     def test_supervisor_runs_as_long_as_the_app(
         self, options: list[str], can_restart: bool
     ) -> None:
-        """Its thread is no daemon: without the stop the process would never end."""
+        """Its thread is no daemon: without the stop the process would never end.
+
+        The system is asked for exact timers before anything runs, and with the log set up.
+        """
         try:
             assert MainEntryPoint.s_Execute(["main.py", *options]) == 0
             assert self.m_calls == [
                 "launcher built",
+                "prepared",
                 "supervisor started",
                 "run",
                 "supervisor stopped",

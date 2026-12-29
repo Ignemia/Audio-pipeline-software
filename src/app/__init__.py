@@ -30,6 +30,7 @@ from src.app.launcher_constants import LauncherConstants
 from src.app.main_entry_point import MainEntryPoint
 from src.app.model_change_restarter import ModelChangeRestarter
 from src.app.part_stopper import PartStopper
+from src.app.real_time_preparer import RealTimePreparer
 from src.app.running_game_detector import RunningGameDetector
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.spectrum_bootstrapper import SpectrumBootstrapper
@@ -41,6 +42,7 @@ from src.app.voice_delay_reporter import VoiceDelayReporter
 __all__ = [
     "StartFailureReporter",
     "PartStopper",
+    "RealTimePreparer",
     "StopSignalListener",
     "AppExitCode",
     "GameWarningThemeConstants",

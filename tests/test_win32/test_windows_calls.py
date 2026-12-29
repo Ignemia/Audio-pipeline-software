@@ -8,7 +8,13 @@ from typing import Any
 
 import pytest
 
-from src.win32 import AudioThreadPriority, ComMethodCaller, GuidStruct, ProcessHandle
+from src.win32 import (
+    AudioThreadPriority,
+    ComMethodCaller,
+    GuidStruct,
+    ProcessHandle,
+    ProcessPowerThrottling,
+)
 
 IS_WINDOWS = sys.platform == "win32"
 
@@ -59,6 +65,34 @@ class TestWindowsCalls:
             assert priority.m_restore() and not priority.m_restore()
             assert left == [7]
             assert AudioThreadPriority(lambda _task: 0).m_raise().m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("known", "asked", "is_ok"), [(5, [5], True), (1, [5, 1], True), (0, [5, 1], False)]
+    )
+    def test_timers_stay_exact_as_far_as_windows_knows_the_switch(
+        self, known: int, asked: list[int], is_ok: bool
+    ) -> None:
+        """Windows 10 refuses the timer bit (4) and with it the call; the speed bit stays."""
+        try:
+            calls: list[int] = []
+            throttling = ProcessPowerThrottling(
+                lambda measures: calls.append(measures) is None and measures == known
+            )
+            assert throttling.m_forbid().m_is_ok() is is_ok
+            assert calls == asked
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_this_system_takes_the_power_switch(self) -> None:
+        """The real call: Windows accepts its layout; other systems have nothing to forbid."""
+        try:
+            assert ProcessPowerThrottling().m_forbid().m_is_ok()
         except Exception:
             raise
         finally:

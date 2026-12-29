@@ -8,6 +8,10 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## Clicks on calls (2026-12-29)
+
+- Windows 11 can no longer slow the app's timers while its window is hidden, for example behind a full-screen game.
+
 ## A lost microphone is never replaced by another one (2026-12-29)
 
 - While the app waits for a lost microphone, the monitor, a recording or a new buffer size no longer open whatever
