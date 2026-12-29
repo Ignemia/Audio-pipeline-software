@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.dsp_core import DspEventCode, DspLog
 from src.dsp_math.parametric_crossfader import ParametricCrossfader
 from src.dsp_math.scratch_buffer import ScratchBuffer
 from src.dsp_math.smoothed_high_pass_cascade import SmoothedHighPassCascade
@@ -16,6 +17,7 @@ class HighPassSlopeCrossfader:
     """
 
     NO_PENDING: int = 0
+    LOG_SLOT: int = DspLog.s_RegisterComponent("high_pass_slope")  # real-time failure events
 
     def __init__(
         self,
@@ -92,28 +94,48 @@ class HighPassSlopeCrossfader:
         finally:
             pass
 
-    def m_set_targets(self, cutoff_hz: float, q_eff: float, immediate: bool) -> bool:
-        """Forward cutoff / Q targets to both cascades."""
+    def m_set_targets(self, cutoff_hz: float, q_eff: float) -> bool:
+        """Ramp both cascades to a new cutoff and Q."""
         try:
             self.__m_cutoff_hz = float(cutoff_hz)
             self.__m_q_eff = float(q_eff)
-            return all(e.m_set_targets(cutoff_hz, q_eff, immediate) for e in self.__m_engines)
+            return all(e.m_set_targets(cutoff_hz, q_eff) for e in self.__m_engines)
         except Exception:
             return False
         finally:
             pass
 
-    def m_request_order(self, order: int, primed: bool) -> bool:
-        """Change order: immediately when not primed, else by crossfade (latched if busy)."""
+    def m_snap_targets(self, cutoff_hz: float, q_eff: float) -> bool:
+        """Give both cascades a new cutoff and Q at once."""
+        try:
+            self.__m_cutoff_hz = float(cutoff_hz)
+            self.__m_q_eff = float(q_eff)
+            return all(e.m_snap_targets(cutoff_hz, q_eff) for e in self.__m_engines)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_order_now(self, order: int) -> bool:
+        """Change order at once and clear the filter; for a cascade that has played nothing."""
         try:
             active = self.__m_engines[self.__m_active]
-            if not primed:
-                self.__m_fader.m_reset()
-                self.__m_pending = self.NO_PENDING
-                return active.m_set_order(order) and active.m_reset()
+            cancelled = self.__m_fader.m_reset()
+            self.__m_pending = self.NO_PENDING
+            return active.m_set_order(order) and active.m_reset() and cancelled
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_fade_to_order(self, order: int) -> bool:
+        """Change order by crossfade; the order is latched while a fade is running."""
+        try:
+            active = self.__m_engines[self.__m_active]
             if self.__m_fader.m_is_active():
                 self.__m_pending = order
                 return True
+            self.__m_pending = self.NO_PENDING  # this request replaces a latched one
             if order == active.m_get_order():
                 return True
             standby = self.__m_engines[1 - self.__m_active]
@@ -121,7 +143,7 @@ class HighPassSlopeCrossfader:
                 standby.m_set_order(order)
                 and standby.m_reset()
                 and standby.m_copy_smoothed_state_from(active)
-                and standby.m_set_targets(self.__m_cutoff_hz, self.__m_q_eff, False)
+                and standby.m_set_targets(self.__m_cutoff_hz, self.__m_q_eff)
             ):
                 return False  # the old slope keeps playing
             self.__m_active = 1 - self.__m_active
@@ -131,22 +153,43 @@ class HighPassSlopeCrossfader:
         finally:
             pass
 
+    def __m_start_pending(self) -> bool:
+        """Fade to the latched order; it stays latched until that fade has started."""
+        try:
+            wanted = self.__m_pending
+            if self.m_fade_to_order(wanted):
+                return True
+            self.__m_pending = wanted
+            return False
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_process_into(self, src: np.ndarray, dst: np.ndarray, count: int) -> int:
-        """Filter src[:count] into dst[:count], blending the outgoing cascade while fading."""
+        """Filter src[:count] into dst[:count], blending the outgoing cascade while fading.
+
+        src and dst may be the same array.
+        """
         try:
             if count <= 0:
                 return 0
-            self.__m_engines[self.__m_active].m_process_into(src, dst, count)
+            if self.__m_pending != self.NO_PENDING and not self.__m_fader.m_is_active():
+                self.__m_start_pending()  # a fade that could not start: try again
+            active = self.__m_engines[self.__m_active]
             if not self.__m_fader.m_is_active():
+                active.m_process_into(src, dst, count)
                 return count
             self.__m_old_buf = ScratchBuffer.s_Ensure(self.__m_old_buf, count)
             old = self.__m_old_buf[:count]
+            # The outgoing filter reads first: the incoming one may overwrite src.
             self.__m_engines[1 - self.__m_active].m_process_into(src, old, count)
+            active.m_process_into(src, dst, count)
             remaining = self.__m_fader.m_blend_into(old, dst, dst, count)
             if remaining == 0 and self.__m_pending != self.NO_PENDING:
-                pending = self.__m_pending
-                self.__m_pending = self.NO_PENDING
-                self.m_request_order(pending, True)
+                wanted = self.__m_pending
+                if not self.__m_start_pending():  # reported once, not for every new try
+                    DspLog.s_RtEvent(DspEventCode.SLOPE_CHANGE_FAILED, self.LOG_SLOT, float(wanted))
             return count
         except Exception as exc:
             raise RuntimeError("HighPassSlopeCrossfader.m_process_into failed") from exc
@@ -156,9 +199,9 @@ class HighPassSlopeCrossfader:
     def m_reset(self) -> bool:
         """Cancel any fade, apply a latched order, zero both cascades and snap their smoothers."""
         try:
-            self.__m_fader.m_reset()
+            cancelled = self.__m_fader.m_reset()
             ok = self.__m_apply_pending_order()
-            return all(e.m_reset() for e in self.__m_engines) and ok
+            return all(e.m_reset() for e in self.__m_engines) and ok and cancelled
         except Exception:
             return False
         finally:

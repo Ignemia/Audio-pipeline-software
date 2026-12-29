@@ -1,9 +1,9 @@
 """Capability: nodes that publish speech/no-speech decisions to external hooks."""
 
 from abc import ABC, abstractmethod
-from typing import Any
 
 from src.dsp_core.enums import VoiceActivityReason
+from src.dsp_core.vad_status import VadStatus
 from src.dsp_core.voice_activity_event import VoiceActivityEvent
 
 
@@ -27,20 +27,14 @@ class IVoiceActivitySource(ABC):
 
     @abstractmethod
     def m_release_vad(self, reason: VoiceActivityReason) -> bool:
-        """DSP thread: publish active:false now when the node stops being processed."""
+        """DSP thread: the node stops being processed; publish active:false now.
+
+        The node also drops its decision and the audio it still holds, so it comes back closed
+        and empty and neither presses again nor replays (KD-036).
+        """
         ...
 
     @abstractmethod
-    def m_prepare_vad_model(self, backend: str) -> Any:
-        """Off the DSP thread: load a detector for backend; None when the node does not use it."""
-        ...
-
-    @abstractmethod
-    def m_reload_vad_model(self, prepared: Any) -> bool:
-        """DSP thread: install the prepared detector (never builds); True when it runs."""
-        ...
-
-    @abstractmethod
-    def m_get_vad_status(self) -> dict[str, object]:
-        """Return node_id, active, probability, state, backend, model_loaded and vad_fault."""
+    def m_get_vad_status(self) -> VadStatus:
+        """Return the latest decision with the state of the model."""
         ...

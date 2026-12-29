@@ -3,8 +3,10 @@
 from typing import Generic, TypeVar
 
 from src.dsp_core.enums import StatusCode
+from src.dsp_core.service_result_keys import ServiceResultKeys
 
 T = TypeVar("T")
+U = TypeVar("U")
 
 
 class ServiceResult(Generic[T]):
@@ -121,23 +123,33 @@ class ServiceResult(Generic[T]):
         finally:
             pass
 
+    def m_as_error(self, data: U | None = None) -> "ServiceResult[U]":
+        """Hand this failure on with its message and code; data is what the caller returns."""
+        try:
+            code = StatusCode.ERROR if self.__m_success else self.__m_code
+            return ServiceResult.s_Err(self.__m_message, code, data)
+        except Exception as exc:
+            raise RuntimeError("Failed to hand on a ServiceResult") from exc
+        finally:
+            pass
+
     def m_to_dict(self) -> dict[str, object]:
         """Serialize result to a dictionary."""
         out: dict[str, object] = {}
         try:
             out = {
-                "success": self.__m_success,
-                "code": self.__m_code.value,
-                "message": self.__m_message,
-                "data": self.__m_data,
+                ServiceResultKeys.SUCCESS: self.__m_success,
+                ServiceResultKeys.CODE: self.__m_code.value,
+                ServiceResultKeys.MESSAGE: self.__m_message,
+                ServiceResultKeys.DATA: self.__m_data,
             }
             return out
         except Exception:
             return {
-                "success": False,
-                "code": StatusCode.ERROR.value,
-                "message": "Serialization failed",
-                "data": None,
+                ServiceResultKeys.SUCCESS: False,
+                ServiceResultKeys.CODE: StatusCode.ERROR.value,
+                ServiceResultKeys.MESSAGE: "Serialization failed",
+                ServiceResultKeys.DATA: None,
             }
         finally:
             pass

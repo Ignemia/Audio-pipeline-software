@@ -1,12 +1,10 @@
 """M14 T01: biquad sections against textbook references (8.5, EQ-R4, R7, R12)."""
 
-from typing import Any
-
 import numpy as np
 import pytest
 from scipy import signal
 
-from tests.support.milestone_plan_loader import MilestonePlanLoader
+from src.dsp_math import BiquadDesigner, EqSectionDesigner, FilterKind
 
 RATE = 48000
 GRID = np.geomspace(20.0, 20000.0, 400)
@@ -14,16 +12,6 @@ GRID = np.geomspace(20.0, 20000.0, 400)
 
 class TestEqSectionDesigner:
     """Matched bells, RBJ shelves, elliptic removal filters and state copy."""
-
-    @staticmethod
-    def c_Math(name: str) -> Any:
-        """A planned dsp_math class."""
-        try:
-            return MilestonePlanLoader.s_Require("M14", "src.dsp_math", name)
-        except Exception:
-            raise
-        finally:
-            pass
 
     @staticmethod
     def c_Db(sos: np.ndarray, freqs: np.ndarray) -> np.ndarray:
@@ -40,7 +28,7 @@ class TestEqSectionDesigner:
         """One designed section as an SOS matrix."""
         try:
             row = np.full(6, np.nan)
-            write = getattr(self.c_Math("EqSectionDesigner"), writer)
+            write = getattr(EqSectionDesigner, writer)
             assert write(center, gain, q, RATE, row) is True
             assert row[3] == pytest.approx(1.0)
             return row[np.newaxis, :]
@@ -97,8 +85,8 @@ class TestEqSectionDesigner:
     def test_elliptic_band_stop_meets_its_edges(self) -> None:
         """8.5: 0.1 dB ripple outside, 48 dB inside."""
         try:
-            kind = self.c_Math("FilterKind").BANDSTOP
-            sos = self.c_Math("BiquadDesigner").s_EllipticSos(
+            kind = FilterKind.BANDSTOP
+            sos = BiquadDesigner.s_EllipticSos(
                 kind, (500.0, 2000.0), (700.0, 1400.0), 0.1, 48.0, RATE
             )
             assert len(sos) > 0

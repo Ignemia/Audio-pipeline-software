@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_core import BypassAction, IBypassTransition
+from src.dsp_core import BypassAction, DspBaseConstants, IBypassTransition
 from src.dsp_math.parametric_crossfader import ParametricCrossfader
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
@@ -17,7 +17,7 @@ class BypassCrossfader(IBypassTransition):
     """
 
     FADE_MS: float = 20.0
-    INITIAL_BLOCK_SAMPLES: int = 8192
+    INITIAL_BLOCK_SAMPLES: int = DspBaseConstants.MAX_BLOCK_SAMPLES
 
     def __init__(self, sample_rate: int) -> None:
         """Pre-allocate the fade and the output block for sample_rate."""
@@ -54,7 +54,8 @@ class BypassCrossfader(IBypassTransition):
                 return BypassAction.RESUME
             if enabled != self.__m_wet:
                 self.__m_wet = enabled
-                self.__m_fader.m_start()
+                if not self.__m_fader.m_start():
+                    raise RuntimeError("the fade did not start")
                 return BypassAction.PROCESS
             self.__m_frozen = not enabled
             return BypassAction.PROCESS if enabled else BypassAction.PASSTHROUGH
@@ -79,8 +80,8 @@ class BypassCrossfader(IBypassTransition):
             count: int = dry.shape[0]
             if self.__m_warmup_left > 0:
                 self.__m_warmup_left = max(0, self.__m_warmup_left - count)
-                if self.__m_warmup_left == 0:
-                    self.__m_fader.m_start()
+                if self.__m_warmup_left == 0 and not self.__m_fader.m_start():
+                    raise RuntimeError("the fade did not start")
                 return dry
             if not self.__m_fader.m_is_active():
                 return wet

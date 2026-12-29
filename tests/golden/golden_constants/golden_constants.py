@@ -1,7 +1,7 @@
 """Constants for golden-vector geometry, tolerances, and file locations."""
 
-from src.dsp_math import CurveType
-from src.dsp_nodes.compressor import CompressorDetectMode, CompressorParamKeys
+from src.dsp_math import CurveType, LevelDetectMode
+from src.dsp_nodes.compressor import CompressorParamKeys
 from src.dsp_nodes.eq import EqConstants, EqParamKeys
 from src.dsp_nodes.highpass import HpfParamKeys, HpfPresetCatalog, HpfPresetId, HpfSlopeOrder
 from src.dsp_nodes.limiter import LimiterParamKeys, LimiterReactionMode
@@ -31,10 +31,7 @@ class GoldenConstants:
     MIC_VARIANT_CASE: str = "node_mic_input_invert"
     OUT_VARIANT_CASE: str = "node_virtual_output_capped"
     PASS_TRIM_CASE: str = "node_passthrough_trim_invert"
-    PASS_OUT_CASE: str = "node_passthrough_output_cap"
     PASS_TRIM_DB: float = 6.0
-    PASS_OUT_GAIN_DB: float = 3.0
-    PASS_OUT_CAP_DB: float = -6.0
     MIC_VARIANT_TRIM_DB: float = -6.0
     OUT_VARIANT_GAIN_DB: float = -3.0
     OUT_VARIANT_CAP_DB: float = -12.0
@@ -130,7 +127,7 @@ class GoldenConstants:
         CompressorParamKeys.KNEE: COMP_BASIC_KNEE_DB,
         CompressorParamKeys.RELEASE: COMP_BASIC_RELEASE_MS,
         CompressorParamKeys.SIDECHAIN_HPF_HZ: COMP_BASIC_SIDECHAIN_HPF_HZ,
-        CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
+        CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
         CompressorParamKeys.AUTO_RELEASE: True,
     }
     COMP_ADV_PARAMS: dict = {
@@ -143,7 +140,7 @@ class GoldenConstants:
         CompressorParamKeys.MAKEUP: COMP_ADV_MAKEUP_DB,
         CompressorParamKeys.RMS_WINDOW_MS: COMP_ADV_RMS_WINDOW_MS,
         CompressorParamKeys.SIDECHAIN_HPF_HZ: COMP_ADV_SIDECHAIN_HPF_HZ,
-        CompressorParamKeys.DETECT_MODE: CompressorDetectMode.PEAK.value,
+        CompressorParamKeys.DETECT_MODE: LevelDetectMode.PEAK.value,
         CompressorParamKeys.AUTO_RELEASE: False,
     }
     LIMITER_FAST_PARAMS: dict = {

@@ -1,20 +1,16 @@
 """Multi-channel float32 audio clip carrier."""
 
+from dataclasses import dataclass
+
 import numpy as np
 
 
+@dataclass(frozen=True, eq=False)
 class AudioClip:
     """Multi-channel float32 audio: one 1-D array per channel."""
 
-    def __init__(self, sample_rate: int, channels: list[np.ndarray]) -> None:
-        """Initialize clip sample rate and channel buffers."""
-        try:
-            self.m_sample_rate: int = sample_rate
-            self.m_channels: list[np.ndarray] = channels
-        except Exception as exc:
-            raise ValueError("Failed to initialize AudioClip") from exc
-        finally:
-            pass
+    m_sample_rate: int
+    m_channels: list[np.ndarray]
 
     def m_get_frames(self) -> int:
         """Return samples per channel."""
@@ -33,4 +29,3 @@ class AudioClip:
             return 0
         finally:
             pass
-

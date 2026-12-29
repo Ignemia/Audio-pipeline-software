@@ -5,7 +5,6 @@ import numpy as np
 from src.dsp_cli import (
     AudioClip,
     CliConstants,
-    ConfiguredNodeFactory,
     NodeSettings,
     OfflineBlockRenderer,
 )
@@ -110,11 +109,8 @@ class TestOfflineBlockRenderer:
             ).m_get_data()
             assert unused is not None
             assert CliConstants.MSG_REF_UNUSED_WARNING in unused.m_warnings
-            factory = ConfiguredNodeFactory(
-                PassthroughAudioNode, SampleAudioConstants.RATE, NodeSettings(False, None, {})
-            )
             bypassed = OfflineBlockRenderer.s_Render(
-                NamedFactory(factory), clip, None, CliUnitConstants.BLOCK
+                NamedFactory(NodeSettings(False, None, {})), clip, None, CliUnitConstants.BLOCK
             ).m_get_data()
             assert bypassed is not None
             assert CliConstants.MSG_BYPASSED_WARNING in bypassed.m_warnings

@@ -1,4 +1,4 @@
-"""Interpolator for a curve type."""
+"""Factory of the interpolator that draws a curve type."""
 
 from typing import ClassVar
 
@@ -13,7 +13,7 @@ from src.dsp_math.polyline_interpolator import PolylineInterpolator
 
 
 class CurveInterpolatorFactory:
-    """Interpolator for a curve type."""
+    """Creates the interpolator of a curve type."""
 
     TYPES: ClassVar[dict[CurveType, type[ICurveInterpolator]]] = {
         CurveType.PCHIP: MonotoneSplineInterpolator,
@@ -26,9 +26,9 @@ class CurveInterpolatorFactory:
 
     @staticmethod
     def s_Create(curve_type: CurveType) -> ICurveInterpolator:
-        """Return a new interpolator; the monotone spline for anything unknown."""
+        """Return a new interpolator; raises for anything that has no entry in TYPES."""
         try:
-            return CurveInterpolatorFactory.TYPES.get(curve_type, MonotoneSplineInterpolator)()
+            return CurveInterpolatorFactory.TYPES[curve_type]()
         except Exception as exc:
             raise RuntimeError("CurveInterpolatorFactory.s_Create failed") from exc
         finally:

@@ -1,4 +1,4 @@
-"""Render result model package."""
+"""Audio and warnings produced by an offline run."""
 
 from .render_result import RenderResult
 

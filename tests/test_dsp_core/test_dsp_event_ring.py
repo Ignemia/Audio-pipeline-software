@@ -1,9 +1,10 @@
-"""Unit tests for DspEventRing and DspObjectRing (lock-free real-time event transport)."""
+"""Unit tests for DspEventRing (lock-free real-time event transport)."""
 
+import sys
 import threading
-import tracemalloc
 
-from src.dsp_core import DspEventCode, DspEventRing, DspLog, DspObjectRing
+from src.dsp_core import DspEventCode, DspEventRing, DspLog
+from tests.support.allocation_meter import AllocationMeter
 
 
 class TestDspEventRing:
@@ -20,8 +21,12 @@ class TestDspEventRing:
 
             def consumer() -> None:
                 """Drain event records until the producer signals completion."""
-                while not done.is_set() or ring.m_has_data():
-                    delivered.extend(rec[2] for rec in ring.m_drain(256))
+                while True:
+                    finished = done.is_set()
+                    batch = ring.m_drain(256)
+                    delivered.extend(rec[2] for rec in batch)
+                    if finished and not batch:
+                        return
 
             worker = threading.Thread(target=consumer)
             worker.start()
@@ -47,50 +52,46 @@ class TestDspEventRing:
             assert ring.m_get_dropped() == 10
             drained = ring.m_drain(1000)
             assert [r[2] for r in drained] == [float(i) for i in range(64)]
-            assert not ring.m_has_data()
+            assert ring.m_drain(1) == []
         except Exception:
             raise
         finally:
             pass
 
     def test_push_creates_no_arrays(self) -> None:
-        """tracemalloc over 3 000 s_RtEvent calls after warm-up: no growth on the producer path."""
+        """3 000 s_RtEvent calls never hold more than a few numbers, not even for a moment."""
         try:
             ring = DspLog.s_GetEventRing()
             ring.m_drain(100_000)
             slot = DspLog.s_RegisterComponent("alloc_probe")
-            for _ in range(200):
-                DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, slot, 1.0, 2.0)
-            ring.m_drain(100_000)
-            tracemalloc.start()
-            before = tracemalloc.take_snapshot()
-            for i in range(3000):
-                DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, slot, float(i), 2.0)
-            after = tracemalloc.take_snapshot()
-            tracemalloc.stop()
-            grown = sum(
-                s.size_diff
-                for s in after.compare_to(before, "filename")
-                if "dsp_event_ring" in str(s.traceback) or "dsp_log" in str(s.traceback)
-            )
-            assert grown < 2048
+            dropped = ring.m_get_dropped()
+
+            def push() -> bool:
+                """Report one event as a node does."""
+                return DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, slot, 1.0, 2.0)
+
+            assert push()
+            assert AllocationMeter.s_PeakBytes(push, repeats=1000) < 1024
+            assert ring.m_get_dropped() == dropped
         except Exception:
             raise
         finally:
             DspLog.s_GetEventRing().m_drain(100_000)
 
-    def test_object_ring_put_take_and_full_slot(self) -> None:
-        """Objects round-trip by index; a still-occupied slot refuses the new object."""
+    def test_a_payload_travels_with_its_event_and_is_let_go(self) -> None:
+        """The reference comes out with its own event; draining and clearing release it."""
         try:
-            ring = DspObjectRing(4)
-            marker = ValueError("kept")
-            idx = ring.m_put(marker)
-            assert idx >= 0 and ring.m_take(idx) is marker
-            assert ring.m_take(idx) is None
-            first = [ring.m_put(i) for i in range(4)]
-            assert first == [1, 2, 3, 0] or all(i >= 0 for i in first)
-            assert ring.m_put("overflow") == -1
-            assert ring.m_get_dropped() == 1
+            ring = DspEventRing(4)
+            payload = ValueError("kept")
+            held_before = sys.getrefcount(payload)
+            assert ring.m_push(1, 0, 0.0, 0.0, 1, payload)
+            assert ring.m_push(2, 0, 0.0, 0.0, 2)
+            drained = ring.m_drain(10)
+            assert drained[0].m_payload is payload and drained[1].m_payload is None
+            del drained
+            assert sys.getrefcount(payload) == held_before
+            assert ring.m_push(1, 0, 0.0, 0.0, 3, payload) and ring.m_clear()
+            assert sys.getrefcount(payload) == held_before
         except Exception:
             raise
         finally:

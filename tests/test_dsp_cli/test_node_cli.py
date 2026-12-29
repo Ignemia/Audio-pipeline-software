@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy.io import wavfile
 
 from src.dsp_cli import CliExitCode
@@ -16,33 +17,47 @@ from tests.support.cli_test_helper import CliTestHelper
 class TestEntryPoints:
     """Every node package runs as a script from an unrelated working directory."""
 
-    def test_entry_point_subprocess_all_nodes(self, tmp_path: Path) -> None:
-        """Verify each node package __init__.py runs standalone on temporary WAV."""
+    def test_the_node_packages_are_found(self) -> None:
+        """The cases below come from the sources; an empty list would run none of them."""
         try:
-            src_wav = CliTestHelper.s_WriteWav(
-                tmp_path / "in.wav", GoldenSignalFactory.s_VocalLike(CliTestConstants.SAMPLES)
-            )
-            for package in CliTestConstants.NODE_PACKAGES:
-                out = tmp_path / f"out_{package}.wav"
-                proc = CliTestHelper.s_RunEntry(
-                    package, ["-i", str(src_wav), "-o", str(out)], tmp_path
-                )
-                assert proc.returncode == CliExitCode.OK.value, proc.stderr
-                rate, data = wavfile.read(str(out))
-                assert rate == CliTestConstants.RATE
-                assert data.shape[0] == CliTestConstants.SAMPLES
-                assert np.isfinite(data).all()
+            assert {"eq", "denoise"} <= set(CliTestConstants.NODE_PACKAGES)
         except Exception:
             raise
         finally:
             pass
 
-    def test_help_exits_zero(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize(
+        "package",
+        [p for p in CliTestConstants.NODE_PACKAGES if p not in CliTestConstants.NOT_RENDERED],
+    )
+    def test_entry_point_subprocess_all_nodes(self, tmp_path: Path, package: str) -> None:
+        """Verify the node package __init__.py runs standalone on temporary WAV."""
+        try:
+            src_wav = CliTestHelper.s_WriteWav(
+                tmp_path / "in.wav", GoldenSignalFactory.s_VocalLike(CliTestConstants.SAMPLES)
+            )
+            out = tmp_path / "out.wav"
+            proc = CliTestHelper.s_RunEntry(
+                package, ["-i", str(src_wav), "-o", str(out)], tmp_path
+            )
+            assert proc.returncode == CliExitCode.OK.value, proc.stderr
+            rate, data = wavfile.read(str(out))
+            assert rate == CliTestConstants.RATE
+            assert data.shape[0] == CliTestConstants.SAMPLES
+            assert np.isfinite(data).all()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("package", CliTestConstants.NODE_PACKAGES)
+    def test_help_exits_zero(self, tmp_path: Path, package: str) -> None:
         """Verify node CLI --help exits with zero status."""
         try:
-            proc = CliTestHelper.s_RunEntry("gate", ["--help"], tmp_path)
+            proc = CliTestHelper.s_RunEntry(package, ["--help"], tmp_path)
             assert proc.returncode == CliExitCode.OK.value
             assert "--input" in proc.stdout
+            assert proc.stdout.count("usage:") == 1
         except Exception:
             raise
         finally:

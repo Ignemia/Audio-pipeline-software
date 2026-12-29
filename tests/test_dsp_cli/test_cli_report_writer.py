@@ -3,7 +3,17 @@
 import json
 from pathlib import Path
 
-from src.dsp_cli import AudioClip, CliReportWriter, LevelSummary, NodeSettings, RenderResult
+import numpy as np
+
+from src.dsp_cli import (
+    AudioClip,
+    CliConstants,
+    CliReportWriter,
+    LevelSummary,
+    NodeSettings,
+    RenderResult,
+)
+from src.dsp_core import NodeConfigMode
 from tests.support import SampleAudio, SampleAudioConstants
 from tests.support.cli_unit_constants import CliUnitConstants
 
@@ -41,11 +51,27 @@ class TestReportWriter:
         finally:
             pass
 
+    def test_a_level_that_cannot_be_measured_is_an_error(self, tmp_path: Path) -> None:
+        """The report fails and the summary falls back; neither claims silence."""
+        try:
+            _, result = self.__m_result()
+            uneven = AudioClip(48000, [np.zeros(8), np.zeros(7)])
+            settings = NodeSettings(True, None, {})
+            path = tmp_path / "report.json"
+            failed = CliReportWriter.s_WriteJson(path, "gate", uneven, result, settings)
+            assert failed.m_is_err() and not path.exists()
+            line = CliReportWriter.s_Summarize("gate", uneven, result, path)
+            assert line == f"gate -> {path}"
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_json_report_fields_and_unwritable_path(self, tmp_path: Path) -> None:
         """Verify JSON report schema and unwritable-directory error return."""
         try:
             clip, result = self.__m_result()
-            settings = NodeSettings(True, "adv", {"a": 1})
+            settings = NodeSettings(True, NodeConfigMode.ADVANCED, {"a": 1})
             path = tmp_path / "report.json"
             assert CliReportWriter.s_WriteJson(path, "gate", clip, result, settings).m_is_ok()
             data = json.loads(path.read_text())
@@ -55,7 +81,9 @@ class TestReportWriter:
                 and data["settings"]["mode"] == "adv"
             )
             assert {"input", "output", "telemetry", "frames", "channels"} <= set(data)
-            assert CliReportWriter.s_WriteJson(tmp_path, "gate", clip, result, settings).m_is_err()
+            failed = CliReportWriter.s_WriteJson(tmp_path, "gate", clip, result, settings)
+            assert failed.m_is_err()
+            assert failed.m_get_message().startswith(CliConstants.MSG_REPORT_WRITE)
         except Exception:
             raise
         finally:

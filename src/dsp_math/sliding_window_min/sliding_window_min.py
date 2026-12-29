@@ -1,4 +1,4 @@
-"""Hybrid causal sliding window minimum (van Herk-Gil-Werman + Lemire O(1) deque)."""
+"""Causal sliding window minimum over sample blocks (van Herk-Gil-Werman)."""
 
 from typing import Literal
 
@@ -10,7 +10,7 @@ from src.dsp_math.scratch_buffer import ScratchBuffer
 
 
 class SlidingWindowMin:
-    """Exact causal sliding minimum over W samples via C block path and O(1) deque."""
+    """Exact causal sliding minimum over W samples via the C block filter."""
 
     MIN_WINDOW_LEN: int = 1
     MODE_NEAREST: Literal["nearest"] = "nearest"
@@ -28,16 +28,8 @@ class SlidingWindowMin:
             self.__m_hist: np.ndarray = np.empty(0, dtype=np.float64)
             self.__m_work: np.ndarray = np.empty(0, dtype=np.float64)
             self.__m_min_out: np.ndarray = np.empty(0, dtype=np.float64)
-            self.__m_idx: np.ndarray = np.empty(0, dtype=np.int64)
-            self.__m_val: np.ndarray = np.empty(0, dtype=np.float64)
-            self.__m_scalar_ring: np.ndarray = np.empty(0, dtype=np.float64)
-            self.__m_ring_pos: int = 0
-            self.__m_head: int = 0
-            self.__m_tail: int = 0
-            self.__m_count: int = 0
-            self.__m_step: int = 0
-            self.__m_last_was_scalar: bool = False
-            self.m_configure(self.__m_window_len)
+            if not self.m_configure(self.__m_window_len):
+                raise ValueError(f"Invalid window length {window_len}")
         except Exception as exc:
             raise RuntimeError("Failed to initialize SlidingWindowMin") from exc
         finally:
@@ -56,101 +48,18 @@ class SlidingWindowMin:
         finally:
             pass
 
-    def __m_deque_push(self, value: float) -> float:
-        """Push value into Lemire monotonic deque and return current minimum."""
-        try:
-            w = self.__m_window_len
-            step = self.__m_step
-            expire_step = step - w
-            while self.__m_count > 0 and int(self.__m_idx[self.__m_head]) <= expire_step:
-                self.__m_head = (self.__m_head + 1) % w
-                self.__m_count -= 1
-            while self.__m_count > 0:
-                back_pos = (self.__m_tail - 1) % w
-                if float(self.__m_val[back_pos]) >= value:
-                    self.__m_tail = back_pos
-                    self.__m_count -= 1
-                else:
-                    break
-            self.__m_idx[self.__m_tail] = step
-            self.__m_val[self.__m_tail] = value
-            self.__m_tail = (self.__m_tail + 1) % w
-            self.__m_count += 1
-            self.__m_step = step + 1
-            return float(self.__m_val[self.__m_head])
-        except Exception as exc:
-            raise RuntimeError("SlidingWindowMin.__m_deque_push failed") from exc
-        finally:
-            pass
-
-    def __m_seed_deque_from_hist(self) -> bool:
-        """Seed monotonic deque from carried history tail."""
-        try:
-            self.__m_head = 0
-            self.__m_tail = 0
-            self.__m_count = 0
-            self.__m_step = 0
-            hist_len = self.__m_window_len - 1
-            for i in range(hist_len):
-                val = float(self.__m_hist[i])
-                self.__m_scalar_ring[i] = val
-                self.__m_deque_push(val)
-            self.__m_ring_pos = 0
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_flush_scalar_ring_to_hist(self) -> bool:
-        """Flush scalar ring back into history array before block processing."""
-        try:
-            hist_len = self.__m_window_len - 1
-            if hist_len <= 0:
-                return True
-            pos = self.__m_ring_pos
-            first = hist_len - pos
-            np.copyto(self.__m_hist[:first], self.__m_scalar_ring[pos:hist_len])
-            if pos > 0:
-                np.copyto(self.__m_hist[first:hist_len], self.__m_scalar_ring[:pos])
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_configure(self, window_len: int) -> bool:
         """Configure window length W >= 1, pre-allocate storage, and reset state."""
         try:
-            w = max(self.MIN_WINDOW_LEN, window_len)
-            self.__m_window_len = w
-            hist_len = max(0, w - 1)
+            length = max(self.MIN_WINDOW_LEN, window_len)
+            self.__m_window_len = length
+            hist_len = max(0, length - 1)
             self.__m_hist = np.full(hist_len, self.HISTORY_FILL, dtype=np.float64)
-            self.__m_scalar_ring = np.full(hist_len, self.HISTORY_FILL, dtype=np.float64)
-            self.__m_idx = np.zeros(w, dtype=np.int64)
-            self.__m_val = np.zeros(w, dtype=np.float64)
-            self.__m_ensure_block_scratch(self.__m_capacity)
+            if not self.__m_ensure_block_scratch(self.__m_capacity):
+                return False
             return self.m_reset()
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_push_and_min(self, value: float) -> float:
-        """Push one scalar sample and return causal minimum over last W samples."""
-        try:
-            v = float(value)
-            if self.__m_window_len <= 1:
-                return v
-            if not self.__m_last_was_scalar:
-                self.__m_seed_deque_from_hist()
-                self.__m_last_was_scalar = True
-            hist_len = self.__m_window_len - 1
-            self.__m_scalar_ring[self.__m_ring_pos] = v
-            self.__m_ring_pos = (self.__m_ring_pos + 1) % hist_len
-            return self.__m_deque_push(v)
-        except Exception as exc:
-            raise RuntimeError("SlidingWindowMin.m_push_and_min failed") from exc
         finally:
             pass
 
@@ -159,22 +68,20 @@ class SlidingWindowMin:
         try:
             if src is None or dst is None or count <= 0:
                 return 0
-            w = self.__m_window_len
-            if w <= 1:
+            window_len = self.__m_window_len
+            if window_len <= 1:
                 np.copyto(dst[:count], src[:count], casting="unsafe")
                 return count
-            if self.__m_last_was_scalar:
-                self.__m_flush_scalar_ring_to_hist()
-                self.__m_last_was_scalar = False
-            hist_len = w - 1
+            hist_len = window_len - 1
             total = hist_len + count
-            self.__m_ensure_block_scratch(count)
+            if not self.__m_ensure_block_scratch(count):
+                raise RuntimeError("scratch buffers cannot be grown")
             work = self.__m_work[:total]
             out = self.__m_min_out[:total]
             np.copyto(work[:hist_len], self.__m_hist)
             np.copyto(work[hist_len:total], src[:count], casting="unsafe")
-            ndimage.minimum_filter1d(work, size=w, mode=self.MODE_NEAREST, output=out)
-            half_w = w // 2
+            ndimage.minimum_filter1d(work, size=window_len, mode=self.MODE_NEAREST, output=out)
+            half_w = window_len // 2
             np.copyto(dst[:count], out[half_w : half_w + count], casting="unsafe")
             np.copyto(self.__m_hist, work[count : count + hist_len])
             return count
@@ -183,27 +90,10 @@ class SlidingWindowMin:
         finally:
             pass
 
-    def m_get_window_len(self) -> int:
-        """Return configured causal window length W."""
-        try:
-            return self.__m_window_len
-        except Exception:
-            return self.MIN_WINDOW_LEN
-        finally:
-            pass
-
     def m_reset(self) -> bool:
-        """Clear carried history and monotonic deque back to +inf sentinel state."""
+        """Clear the carried history back to the +inf sentinel state."""
         try:
-            if self.__m_hist.shape[0] > 0:
-                self.__m_hist.fill(self.HISTORY_FILL)
-                self.__m_scalar_ring.fill(self.HISTORY_FILL)
-            self.__m_ring_pos = 0
-            self.__m_head = 0
-            self.__m_tail = 0
-            self.__m_count = 0
-            self.__m_step = 0
-            self.__m_last_was_scalar = False
+            self.__m_hist.fill(self.HISTORY_FILL)
             return True
         except Exception:
             return False

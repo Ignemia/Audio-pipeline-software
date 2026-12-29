@@ -18,10 +18,19 @@ class SwitchableSosFilter:
         finally:
             pass
 
-    def m_switch(self, active: bool, sos: np.ndarray | None = None) -> bool:
-        """Take over new coefficients (None keeps the present ones), then switch on or off."""
+    def m_set_sections(self, sos: np.ndarray) -> bool:
+        """Take over new coefficients; the filter stays on or off as it was."""
         try:
-            if sos is not None and not self.__m_cascade.m_set_sos(sos):
+            return self.__m_cascade.m_set_sos(sos)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_active(self, active: bool) -> bool:
+        """Switch on or off; switching on clears the memory, so no old sound is heard again."""
+        try:
+            if active and not self.__m_active and not self.__m_cascade.m_reset():
                 return False
             self.__m_active = active
             return True

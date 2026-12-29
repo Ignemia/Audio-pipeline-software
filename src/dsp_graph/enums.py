@@ -2,12 +2,14 @@
 
 from enum import Enum
 
+from src.dsp_core import TextEnum
 
-class AuditionMode(Enum):
+
+class AuditionMode(TextEnum):
     """Four interactive audition states matching canvas node selection."""
 
     MASTER_OUTPUT = "output"
-    RAW_INPUT = "input"
+    MIC_INPUT = "input"  # the Mic Input node with its 5 Hz filter and gain
     SOLO_NODE = "solo"
     MULTI_SUBCHAIN = "multi"
 

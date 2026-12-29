@@ -2,7 +2,7 @@
 
 
 class NodeIds:
-    """Canonical node ids shared by the registry, graph, API, settings, and mockup."""
+    """Canonical node ids shared by the registry, graph, API, settings, and webapp."""
 
     INPUT: str = "input"
     AEC: str = "aec"

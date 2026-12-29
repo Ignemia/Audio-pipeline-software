@@ -34,11 +34,11 @@ class TestPipelineTap:
         """Output is bit-identical with an armed tap; the tap sees raw and every master node."""
         try:
             signal = np.linspace(-0.5, 0.5, 64, dtype=np.float32)
-            plain = self.__m_pipeline().m_process_block(signal).m_get_master_buffer().copy()
+            plain = self.__m_pipeline().m_process_block(signal).m_master_buffer.copy()
             pipe = self.__m_pipeline()
             sink = RecordingAudioTapSink(armed=True)
             assert pipe.m_add_tap_sink(sink)
-            tapped = pipe.m_process_block(signal).m_get_master_buffer()
+            tapped = pipe.m_process_block(signal).m_master_buffer
             assert np.array_equal(plain, tapped)
             assert [t for t, _ in sink.m_offers] == ["raw", "input", "gain", "output"]
             assert np.array_equal(sink.m_offers[0][1], signal)
