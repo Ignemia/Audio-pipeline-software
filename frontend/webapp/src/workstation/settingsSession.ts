@@ -1,12 +1,12 @@
 // Changes on the settings page wait for OK. Looking at another view keeps them.
 import { openProfiles } from './profilesApi';
 import { openAppTab } from './useAppTab';
-import { applySettingsDraft, cancelSettingsDraft, openSettingsDraft, refreshSettingsDraft } from './wsGlobalPopup';
+import { applySettingsDraft, cancelSettingsDraft, openSettingsDraft, refreshSettingsDraft } from './settingsEdit';
 import { ui } from './wsState';
 
 /** Start editing. Unsaved changes wait; everything else shows the value in use now. */
 export function enterSettings(): void {
-  if (ui.globalOpen) refreshSettingsDraft();
+  if (ui.hasSettingsDraft) refreshSettingsDraft();
   else openSettingsDraft();
 }
 
@@ -27,7 +27,7 @@ export function discardSettings(): void {
  * put the old ones back. Unsaved changes are dropped unless keepsEdits is set.
  */
 export function refillSettings(keepsEdits = false): boolean {
-  if (!ui.globalOpen) return false;
+  if (!ui.hasSettingsDraft) return false;
   if (keepsEdits) refreshSettingsDraft();
   else openSettingsDraft();
   return true;

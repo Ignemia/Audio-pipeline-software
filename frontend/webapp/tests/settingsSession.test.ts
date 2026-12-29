@@ -7,7 +7,7 @@ const { bridge, globalState, popup } = await import('../src/workstation/wsState.
 const { loadInitialState, pollServerState } = await import('../src/workstation/wsBridge.ts');
 const { askForUsage, discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { voiceDelayText } = await import('../src/workstation/statusBarTexts.ts');
-const { onSelectGlobalMic, onSelectGlobalOverarching, setGameWarning } = await import('../src/workstation/wsGlobalPopup.ts');
+const { onSelectGlobalMic, onSelectGlobalOverarching, setGameWarning } = await import('../src/workstation/settingsEdit.ts');
 const { applyProfile } = await import('../src/workstation/profilesApi.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
 

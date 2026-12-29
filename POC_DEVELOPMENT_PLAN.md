@@ -343,7 +343,7 @@ Goal: Choice of the real microphone and headphones, very short delay when listen
     - [x] Smoke tests
     - [x] Black box testing
     - [x] Manual testing (Select mic, click Enable Monitoring in browser, verify live audio plays through your OS output device; switch `64`/`128`/`256` cleanly) *(verified per `MANUAL_TESTING_PLAN.md` TC7/TC8)*
-### Task 6-004: Monitor Output Device Selection (`frontend/webapp/src/audio/MonitorOutputDeviceCatalog.ts`, `MonitorRingWorklet.ts`, `wsMonitorOutput.ts`) — fixes `KD-006`
+### Task 6-004: Monitor Output Device Selection (`frontend/webapp/src/audio/MonitorOutputDeviceCatalog.ts`, `BrowserAudioMonitorPlayer.ts`, `wsMonitorOutput.ts`) — fixes `KD-006`
 - [x] Route the live browser monitor to the device chosen in **Settings → Monitor Output Target**: list real `audiooutput` devices (`enumerateDevices()`, one-click "Show device names" permission), apply `AudioContext.setSinkId()` on every context creation and on OK, persist the device label (`phones` / `monitor_device_name`), fall back to the OS default with a notice when the device is missing or the browser lacks `setSinkId` (Firefox, Safari)
   - [x] Plan ([`docs/plans/m06_monitor_output_device_plan.md`](./docs/plans/m06_monitor_output_device_plan.md), deck `#/milestone?m=m06&tab=plan`)
   - [x] Plan review (approved 2026-12-08, decisions D1–D5)

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { SETTINGS_ONE_PAGE, SETTINGS_SECTIONS, type SettingsSection } from '../constants/settingsLayout';
 import type { ConfigMode } from '../types/pipeline';
 import { discardSettings, saveSettings } from '../workstation/settingsSession';
-import { globalTemp, selectGlobalMode } from '../workstation/wsGlobalPopup';
+import { settingsDraft, selectGlobalMode } from '../workstation/settingsEdit';
 import { tabPanelAttrs } from '../workstation/tabStep';
 import { ui, windowSize } from '../workstation/wsState';
 import ChoiceRow from './ChoiceRow.vue';
@@ -18,7 +18,7 @@ const MODE_CHOICES: { id: ConfigMode; label: string; elementId: string }[] = [
   { id: 'adv', label: 'Advanced', elementId: 'card-mode-adv' },
 ];
 const section = ref<SettingsSection>('preset');
-const isAdvanced = computed(() => globalTemp.mode === 'adv');
+const isAdvanced = computed(() => settingsDraft.mode === 'adv');
 /** A small window shows one section at a time, so nothing needs scrolling. */
 const hasTabs = computed(() => windowSize.width < SETTINGS_ONE_PAGE.minWidth || windowSize.height < SETTINGS_ONE_PAGE.minHeight);
 const isShown = (id: SettingsSection): boolean => !hasTabs.value || section.value === id;
@@ -38,11 +38,11 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
     <div class="ra-settings-top">
       <span>Detail level</span>
       <ChoiceRow id="settings-mode-toggle" class="ra-choice-row--track" aria-label="Detail level" :options="MODE_CHOICES"
-        :active="globalTemp.mode" @select="selectGlobalMode" />
+        :active="settingsDraft.mode" @select="selectGlobalMode" />
       <div class="ra-settings-top__save">
         <span id="settings-save-hint" class="ra-settings-top__hint">OK saves your settings changes. Cancel discards them.</span>
         <button type="button" class="ra-btn-secondary" @click="discardSettings()">Cancel</button>
-        <button type="button" class="ra-btn-primary" :disabled="!ui.globalOpen" @click="saveSettings()">OK</button>
+        <button type="button" class="ra-btn-primary" :disabled="!ui.hasSettingsDraft" @click="saveSettings()">OK</button>
       </div>
     </div>
     <div v-if="isAdvanced" class="ra-vout-notice ra-settings-notice" role="status">

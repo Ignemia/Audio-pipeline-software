@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { BUFFER_SIZE_OPTIONS, bufferOptionFor, bufferSizeToIndex, indexToBufferSize } from '../constants/bufferSizePresets';
-import { globalTemp, setGlobalTempBuffer } from '../workstation/wsGlobalPopup';
+import { settingsDraft, setSettingsDraftBuffer } from '../workstation/settingsEdit';
 
-const bufferSliderIndex = computed(() => bufferSizeToIndex(globalTemp.buffer));
-const activeBufferOption = computed(() => bufferOptionFor(globalTemp.buffer));
+const bufferSliderIndex = computed(() => bufferSizeToIndex(settingsDraft.buffer));
+const activeBufferOption = computed(() => bufferOptionFor(settingsDraft.buffer));
 
 function onBufferSliderInput(ev: Event): void {
-  setGlobalTempBuffer(indexToBufferSize(parseInt((ev.target as HTMLInputElement).value, 10)));
+  setSettingsDraftBuffer(indexToBufferSize(parseInt((ev.target as HTMLInputElement).value, 10)));
 }
 
 function selectBufferPreset(samples: number): void {
-  setGlobalTempBuffer(String(samples));
+  setSettingsDraftBuffer(String(samples));
 }
 </script>
 
@@ -56,8 +56,8 @@ function selectBufferPreset(samples: number): void {
         <span>{{ activeBufferOption.avoidWhen }}</span>
       </div>
     </div>
-    <div v-if="globalTemp.bufferAutoMatched" class="ra-buf-auto-note">
-      ⚡ {{ globalTemp.bufferAutoNote }}
+    <div v-if="settingsDraft.bufferAutoMatched" class="ra-buf-auto-note">
+      ⚡ {{ settingsDraft.bufferAutoNote }}
     </div>
   </div>
 </template>

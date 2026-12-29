@@ -1,7 +1,7 @@
 // Transport: live browser monitor, dual-track A/B recording, echo test sound.
 import { computed } from 'vue';
-import { AecEchoTestBurstPlayer } from '../audio/AecEchoBurstPlayer';
-import { BrowserAudioMonitorPlayer } from '../audio/MonitorRingWorklet';
+import { AecEchoTestBurstPlayer } from '../audio/AecEchoTestBurstPlayer';
+import { BrowserAudioMonitorPlayer } from '../audio/BrowserAudioMonitorPlayer';
 import { APP_SAMPLE_RATE_LABEL } from '../constants/audioConstants';
 import { compareHash } from '../constants/appTabs';
 import { APP_NOT_RUNNING_TOAST, TOAST_RECORDING_LINK_MS } from '../constants/toastConstants';

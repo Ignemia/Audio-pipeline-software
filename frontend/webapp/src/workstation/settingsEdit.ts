@@ -15,7 +15,7 @@ import { saveGlobalSettingsAndSay, syncFullSettingsSnapshot, syncGlobalSettings 
 import { adoptBufferSize } from './wsTransport';
 import { adoptMicrophone, globalState, nodeStates, ui } from './wsState';
 
-export const globalTemp = reactive<SettingsDraft>({
+export const settingsDraft = reactive<SettingsDraft>({
   mode: 'basic',
   overarching: 'close_balanced',
   presetChanged: false,
@@ -28,7 +28,7 @@ export const globalTemp = reactive<SettingsDraft>({
 });
 
 /** What the page was last filled with: a field that differs was changed by the user. */
-let filledWith: SettingsDraft = { ...globalTemp };
+let filledWith: SettingsDraft = { ...settingsDraft };
 
 /** The values in use now. */
 function currentSettings(): SettingsDraft {
@@ -48,11 +48,11 @@ function currentSettings(): SettingsDraft {
 /** Fill the Settings page and read the device lists again. */
 function showSettings(shown: SettingsDraft, fresh: SettingsDraft): void {
   ui.help = null;
-  Object.assign(globalTemp, shown);
+  Object.assign(settingsDraft, shown);
   filledWith = fresh;
   void refreshMonitorOutputs();
   void refreshOutputRouting();
-  ui.globalOpen = true;
+  ui.hasSettingsDraft = true;
 }
 
 /** Fill the page with the values in use; unsaved changes are dropped. */
@@ -64,7 +64,7 @@ export function openSettingsDraft(): void {
 /** Back on a page with unsaved changes: they stay, everything else is read again. */
 export function refreshSettingsDraft(): void {
   const fresh = currentSettings();
-  showSettings(keepEdits({ ...globalTemp }, filledWith, fresh), fresh);
+  showSettings(keepEdits({ ...settingsDraft }, filledWith, fresh), fresh);
 }
 
 /** The monitor choice for a saved device name; the browser's default output is saved under its label. */
@@ -86,51 +86,51 @@ async function applyMonitorChoice({ target, device }: MonitorChoice): Promise<bo
 
 /** "Don't warn me again" is undone here; like the other settings it waits for OK. */
 export function setGameWarning(enabled: boolean): void {
-  globalTemp.gameWarning = gameWarningEdit(enabled, globalState.gameWarning);
+  settingsDraft.gameWarning = gameWarningEdit(enabled, globalState.gameWarning);
 }
 
 /** Sent only when the user changed it, so a choice made with the hotkey is not undone. */
 function applyGameWarning(): void {
-  if (globalTemp.gameWarning === null) return;
-  globalState.gameWarning = globalTemp.gameWarning;
-  void syncGlobalSettings({ game_warning: globalTemp.gameWarning });
+  if (settingsDraft.gameWarning === null) return;
+  globalState.gameWarning = settingsDraft.gameWarning;
+  void syncGlobalSettings({ game_warning: settingsDraft.gameWarning });
 }
 
 /** Choose the level of detail. */
 export function selectGlobalMode(mode: ConfigMode): void {
-  globalTemp.mode = mode;
+  settingsDraft.mode = mode;
 }
 
 /** Choose a preset for the whole chain. */
 export function onSelectGlobalOverarching(presetKey: string): void {
   if (!isOverarchingPresetId(presetKey)) return;
-  globalTemp.overarching = presetKey;
-  globalTemp.presetChanged = true;
+  settingsDraft.overarching = presetKey;
+  settingsDraft.presetChanged = true;
 }
 
 /** Choose a microphone, with the block size that suits it. */
 export function onSelectGlobalMic(micName: string): void {
-  globalTemp.mic = micName;
+  settingsDraft.mic = micName;
   const rec = micRecommendedBufferSize(micName);
   if (rec !== null) {
-    globalTemp.buffer = String(rec);
+    settingsDraft.buffer = String(rec);
     const latMs = micDefaultLatencyMs(micName);
-    globalTemp.bufferAutoMatched = true;
-    globalTemp.bufferAutoNote =
+    settingsDraft.bufferAutoMatched = true;
+    settingsDraft.bufferAutoNote =
       latMs !== null
         ? `Auto-matched to microphone (${latMs.toFixed(1)} ms native period) — adjust slider anytime`
         : 'Auto-matched to microphone — adjust slider anytime';
   } else {
-    globalTemp.bufferAutoMatched = false;
-    globalTemp.bufferAutoNote = '';
+    settingsDraft.bufferAutoMatched = false;
+    settingsDraft.bufferAutoNote = '';
   }
 }
 
 /** Choose the block size by hand. */
-export function setGlobalTempBuffer(bufferSamples: string): void {
-  globalTemp.buffer = bufferSamples;
-  globalTemp.bufferAutoMatched = false;
-  globalTemp.bufferAutoNote = '';
+export function setSettingsDraftBuffer(bufferSamples: string): void {
+  settingsDraft.buffer = bufferSamples;
+  settingsDraft.bufferAutoMatched = false;
+  settingsDraft.bufferAutoNote = '';
 }
 
 let globalApplySerial = 0;
@@ -139,19 +139,19 @@ let pendingFullSnapshot = false;
 /** OK: put the chosen values in use. */
 export function applySettingsDraft(): void {
   const serial = ++globalApplySerial;
-  if (globalTemp.mode !== globalState.appMode) adoptDetailLevel(globalTemp.mode);
-  const isNewMic = globalTemp.mic !== globalState.mic;
-  if (isNewMic || globalTemp.buffer !== globalState.buffer) adoptInputDevice(isNewMic ? globalTemp.mic : null);
-  globalState.appMode = globalTemp.mode;
-  for (const key of Object.keys(nodeStates) as NodeId[]) nodeStates[key].mode = globalTemp.mode;
+  if (settingsDraft.mode !== globalState.appMode) adoptDetailLevel(settingsDraft.mode);
+  const isNewMic = settingsDraft.mic !== globalState.mic;
+  if (isNewMic || settingsDraft.buffer !== globalState.buffer) adoptInputDevice(isNewMic ? settingsDraft.mic : null);
+  globalState.appMode = settingsDraft.mode;
+  for (const key of Object.keys(nodeStates) as NodeId[]) nodeStates[key].mode = settingsDraft.mode;
 
-  const preset = OVERARCHING_PRESETS[globalTemp.overarching];
+  const preset = OVERARCHING_PRESETS[settingsDraft.overarching];
   const shouldApplyPreset = Boolean(
-    globalTemp.presetChanged && globalTemp.overarching && globalTemp.overarching !== CUSTOM_PRESET_ID && preset && typeof preset.apply === 'function'
+    settingsDraft.presetChanged && settingsDraft.overarching && settingsDraft.overarching !== CUSTOM_PRESET_ID && preset && typeof preset.apply === 'function'
   );
   if (shouldApplyPreset && preset.apply) {
     closeReplacedNodePopup();
-    globalState.activeOverarching = globalTemp.overarching;
+    globalState.activeOverarching = settingsDraft.overarching;
     preset.apply(nodeStates);
     // The equalizer keeps its preset name until its new voice preset is in.
     for (const key of Object.keys(nodeStates) as NodeId[]) if (key !== 'eq') delete nodeStates[key]._activePreset;
@@ -159,18 +159,18 @@ export function applySettingsDraft(): void {
   pendingFullSnapshot = pendingFullSnapshot || shouldApplyPreset;
   applyGameWarning();
 
-  adoptMicrophone(globalTemp.mic);
-  adoptBufferSize(parseInt(globalTemp.buffer, 10));
+  adoptMicrophone(settingsDraft.mic);
+  adoptBufferSize(parseInt(settingsDraft.buffer, 10));
   const equalizer = shouldApplyPreset && preset?.eqPreset
     ? loadChainEqualizer(preset.eqPreset, serial)
     : Promise.resolve(true);
-  void Promise.allSettled([applyMonitorChoice(globalTemp.monitorChoice), equalizer]).then(() => {
+  void Promise.allSettled([applyMonitorChoice(settingsDraft.monitorChoice), equalizer]).then(() => {
     if (serial !== globalApplySerial) return;
     const syncFull = pendingFullSnapshot;
     pendingFullSnapshot = false;
     finishGlobalApply(syncFull);
   });
-  ui.globalOpen = false;
+  ui.hasSettingsDraft = false;
 }
 
 /** The equalizer curve of an all-filter preset; says so when it could not be loaded. */
@@ -213,6 +213,6 @@ function finishGlobalApply(shouldApplyPreset: boolean): void {
 
 /** Drop the changes. */
 export function cancelSettingsDraft(): void {
-  Object.assign(globalTemp, filledWith);
-  ui.globalOpen = false;
+  Object.assign(settingsDraft, filledWith);
+  ui.hasSettingsDraft = false;
 }

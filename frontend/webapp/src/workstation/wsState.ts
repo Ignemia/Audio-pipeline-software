@@ -53,7 +53,7 @@ export const ui = reactive({
   // The highlighted card: set by popup open and by a server 'solo' audition, cleared on popup close.
   selectedNodeId: null as string | null,
   dropupOpen: false,
-  globalOpen: false,
+  hasSettingsDraft: false,
   importReportOpen: false,
   importReport: null as Record<string, unknown> | null,
   help: null as { key: string; anchor: { left: number; top: number; bottom: number } } | null,

@@ -5,8 +5,8 @@ import 'vue'; // loaded before the fake window and document, so Vue does not tak
 
 const stub = (code: string): { url: string; shortCircuit: true } => ({ url: `data:text/javascript,${code}`, shortCircuit: true });
 const SILENT_PLAYERS: Record<string, string> = {
-  '../audio/AecEchoBurstPlayer': 'export class AecEchoTestBurstPlayer { isPlaying() { return false; } }',
-  '../audio/MonitorRingWorklet':
+  '../audio/AecEchoTestBurstPlayer': 'export class AecEchoTestBurstPlayer { isPlaying() { return false; } }',
+  '../audio/BrowserAudioMonitorPlayer':
     'export class BrowserAudioMonitorPlayer { isPlaying() { return false; } setEngineBufferSize() {} async stop() {} }',
 };
 

@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
 import { micOptionsFor } from '../workstation/micOptions';
-import { globalTemp, monitorChoiceOf, onSelectGlobalMic } from '../workstation/wsGlobalPopup';
+import { settingsDraft, monitorChoiceOf, onSelectGlobalMic } from '../workstation/settingsEdit';
 import { grantMonitorOutputLabels, monitorOutput } from '../workstation/wsMonitorOutput';
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge } from '../workstation/wsState';
@@ -11,7 +11,7 @@ const micOptions = computed(() => micOptionsFor(bridge.inputDevices));
 const browserMonitorOptions = computed(() => {
   const opts = [{ value: monitorChoiceOf(false, MONITOR_DEFAULT_LABEL), label: 'Browser Page Output (Active OS Output Device)' }];
   if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: monitorChoiceOf(false, d.label), label: d.label });
-  const { target, device } = globalTemp.monitorChoice;
+  const { target, device } = settingsDraft.monitorChoice;
   if (target === 'browser' && !opts.some((o) => o.value.device === device)) {
     opts.push({ value: { target, device }, label: `${device} (${monitorOutput.labelsHidden ? 'names hidden' : 'not connected'})` });
   }
@@ -20,13 +20,13 @@ const browserMonitorOptions = computed(() => {
 const serverMonitorOptions = computed(() => {
   const opts = [{ value: monitorChoiceOf(true, ''), label: 'Server default output device' }];
   for (const d of outputRouting.serverOutputs) if (!d.is_virtual) opts.push({ value: monitorChoiceOf(true, d.name), label: d.name });
-  const { target, device } = globalTemp.monitorChoice;
+  const { target, device } = settingsDraft.monitorChoice;
   if (target === 'hardware' && !opts.some((o) => o.value.device === device)) {
     opts.push({ value: { target, device }, label: `${device} (not connected)` });
   }
   return opts;
 });
-const isServerChoice = computed(() => globalTemp.monitorChoice.target === 'hardware');
+const isServerChoice = computed(() => settingsDraft.monitorChoice.target === 'hardware');
 
 function onMicChange(ev: Event): void {
   onSelectGlobalMic((ev.target as HTMLSelectElement).value);
@@ -36,13 +36,13 @@ function onMicChange(ev: Event): void {
 <template>
   <div class="ra-form-group">
     <label class="ra-form-label" for="cfg-mic">Microphone Hardware Input</label>
-    <select v-select-face id="cfg-mic" class="ra-form-select" :value="globalTemp.mic" @change="onMicChange">
+    <select v-select-face id="cfg-mic" class="ra-form-select" :value="settingsDraft.mic" @change="onMicChange">
       <option v-for="o in micOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
   </div>
   <div class="ra-form-group">
     <label class="ra-form-label" for="cfg-phones">Monitor Output Target</label>
-    <select v-select-face id="cfg-phones" v-model="globalTemp.monitorChoice" class="ra-form-select">
+    <select v-select-face id="cfg-phones" v-model="settingsDraft.monitorChoice" class="ra-form-select">
       <optgroup label="Through this browser page">
         <option v-for="o in browserMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
       </optgroup>

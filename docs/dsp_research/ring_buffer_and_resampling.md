@@ -1,6 +1,6 @@
 # DSP Research Dossier: SPSC Ring Buffer, Resampling & Clock-Drift Control — Milestone 06
 
-> **Target classes**: `SpscRingBuffer` (`src/dsp_math/spsc_ring_buffer/`), `StreamingResampler` / `VariableRateResampler` / `AudioFormatAdapter` (`src/dsp_math/`), `ClockDriftController`, `PacketTimingDll` (`src/dsp_math/`), `FillLevelDriftController`, browser `MonitorRingWorklet` (`frontend/webapp/src`).
+> **Target classes**: `SpscRingBuffer` (`src/dsp_math/spsc_ring_buffer/`), `StreamingResampler` / `VariableRateResampler` / `AudioFormatAdapter` (`src/dsp_math/`), `ClockDriftController`, `PacketTimingDll` (`src/dsp_math/`), `FillLevelDriftController`, browser `BrowserAudioMonitorPlayer` (`frontend/webapp/src`).
 > **Status**: Baseline complete (rev. 1, 2026-12-09). Working dossier: `agent_memory/artifacts/dossiers/m06_ring_buffer_resampling/` (local, untracked). Drift-control theory also in [`loopback_clock_sync.md`](./loopback_clock_sync.md).
 
 ## 1. Verified Bibliography

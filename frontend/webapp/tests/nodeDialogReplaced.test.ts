@@ -7,7 +7,7 @@ import { answers, requests, resetPage, settle, writes, type SentRequest } from '
 const { bridge, globalState, nodeStates, popup } = await import('../src/workstation/wsState.ts');
 const { loadInitialState, pollServerState } = await import('../src/workstation/wsBridge.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
-const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/wsGlobalPopup.ts');
+const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
 const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import(
   '../src/workstation/wsPopup.ts'
 );
