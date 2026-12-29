@@ -64,7 +64,8 @@ class ShadowCloneTable:
 
         m_prepare_clones has built it; it is built here only for a caller that did not ask.
         A clone that was not rendered in the block before resumes like after a bypass: what it
-        remembers is old audio, not what the listener last heard (KD-024). A new one is empty.
+        remembers is old audio, not what the listener last heard (KD-024). A new one is empty
+        and starts with its input (__m_create_slot).
         """
         try:
             slot = self.__m_ensure_slot(primary)
@@ -95,9 +96,13 @@ class ShadowCloneTable:
             pass
 
     def __m_create_slot(self, primary: AudioNode) -> ShadowSlot:
-        """Build a clone of the node; this can load a model."""
+        """Build a clone of the node; this can load a model.
+
+        New or reset it is faded in from its input: the listener hears no gap as long as its delay.
+        """
         try:
             clone = primary.m_create_audition_clone()
+            clone.m_set_dry_start(True)
             return ShadowSlot(clone, clone.m_get_param_version())
         except Exception as exc:
             raise RuntimeError("Failed to build a shadow clone") from exc

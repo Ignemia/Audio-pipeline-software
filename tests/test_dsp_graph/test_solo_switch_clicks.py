@@ -81,8 +81,7 @@ class TestSoloSwitchClicks:
             solo = (node_id,)
             for phase in range(BypassTestConstants.PHASES):
                 clicks = self.c_Listen(node_id, block, phase, (other, solo, other, solo, other))
-                # The very first Solo of a node with a delay is not covered: its copy is empty.
-                assert max(clicks[1:]) <= BypassTestConstants.MAX_CLICK_DBFS, clicks
+                assert max(clicks) <= BypassTestConstants.MAX_CLICK_DBFS, clicks
         except Exception:
             raise
         finally:
@@ -113,7 +112,7 @@ class TestSoloSwitchClicks:
                     (MASTER, solo, MASTER, solo),
                     with_speaker=True,
                 )
-                assert max(clicks[1:]) <= BypassTestConstants.MAX_CLICK_DBFS, clicks
+                assert max(clicks) <= BypassTestConstants.MAX_CLICK_DBFS, clicks
         except Exception:
             raise
         finally:

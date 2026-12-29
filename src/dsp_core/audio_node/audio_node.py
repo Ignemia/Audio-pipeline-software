@@ -265,6 +265,15 @@ class AudioNode(ABC):
         finally:
             pass
 
+    def m_set_dry_start(self, is_wanted: bool) -> bool:
+        """New or reset, a node with a delay plays its input until it has sound, not silence."""
+        try:
+            return self.__m_runner.m_set_dry_start(is_wanted)
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_get_config_mode(self) -> NodeConfigMode:
         """Return active configuration mode (BASIC vs ADVANCED)."""
         try:

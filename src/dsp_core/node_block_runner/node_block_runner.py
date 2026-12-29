@@ -27,6 +27,8 @@ class NodeBlockRunner:
         try:
             self.__m_fault: NodeFaultState = NodeFaultState()
             self.__m_bypass: IBypassTransition = HardBypassSwitch()
+            self.__m_is_dry_start_wanted: bool = False
+            self.__m_is_dry_start_due: bool = False
         except Exception as exc:
             raise RuntimeError("Failed to initialize NodeBlockRunner") from exc
         finally:
@@ -76,9 +78,37 @@ class NodeBlockRunner:
         try:
             self.__m_fault.m_clear()
             self.__m_bypass.m_reset()
+            self.__m_is_dry_start_due = self.__m_is_dry_start_wanted
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_set_dry_start(self, is_wanted: bool) -> bool:
+        """Choose what a node with a delay plays first when new or reset: its input, or silence."""
+        try:
+            self.__m_is_dry_start_wanted = is_wanted
+            self.__m_is_dry_start_due = is_wanted
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_finish_first_block(
+        self, node: "AudioNode", dry: np.ndarray, processed: np.ndarray
+    ) -> np.ndarray:
+        """Dry start: play the input of a node with a delay and resume with the next block.
+
+        Not before the first block has run: AI Denoise knows its delay only then.
+        """
+        try:
+            if self.c_DelaySamples(node) <= 0 or not self.__m_bypass.m_force_resume():
+                return processed
+            return dry
+        except Exception:
+            return processed
         finally:
             pass
 
@@ -86,6 +116,8 @@ class NodeBlockRunner:
         """Return the output of node for one block and keep its telemetry up to date."""
         try:
             enabled: bool = node.m_enabled
+            is_dry_start = self.__m_is_dry_start_due
+            self.__m_is_dry_start_due = False
             action: BypassAction = self.__m_bypass.m_begin_block(enabled)
             if action == BypassAction.PASSTHROUGH:
                 node.m_telemetry.m_set_bypassed(True)
@@ -99,6 +131,8 @@ class NodeBlockRunner:
                 self.__m_bypass.m_start_warmup(node.m_prepare_resume())
             wet: np.ndarray = node.m_process_core(audio_buffer)
             processed: np.ndarray = self.__m_bypass.m_finish_block(audio_buffer, wet)
+            if is_dry_start:
+                processed = self.__m_finish_first_block(node, audio_buffer, processed)
             t_elapsed: int = time.perf_counter_ns() - t_start
             self.__m_fault.m_record_success()
             node.m_telemetry.m_set_bypassed(not enabled)
