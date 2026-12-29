@@ -27,7 +27,10 @@ const rows = computed(() =>
     const x2 = laneX.value.get(msg.to) ?? 0;
     const y = TOP + 24 + i * STEP;
     const self = x1 === x2;
-    const d = self ? `M${x1},${y} h40 v14 h-38` : `M${x1},${y} H${x2 + (x2 > x1 ? -4 : 4)}`;
+    // the arrow head stops 4 px before the line it points at
+    const arrowEndX = x2 > x1 ? x2 - 4 : x2 + 4;
+    // a message to oneself is a loop: 40 px out, 14 px down and back to 2 px before the line
+    const d = self ? `M${x1},${y} h40 v14 h-38` : `M${x1},${y} H${arrowEndX}`;
     const textX = self ? x1 + 46 : Math.min(x1, x2) + 8;
     return { msg, d, textX, y, self };
   })
