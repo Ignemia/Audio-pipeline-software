@@ -3,8 +3,10 @@
 import ctypes
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -72,6 +74,28 @@ class TestInworldRuntimeLocator:
             report = self.c_Report(runtime)
             assert report["reason"] == InferenceConstants.MSG_INWORLD_BROKEN
             assert report["install_command"] == InferenceConstants.INWORLD_INSTALL_COMMAND
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_retry_after_a_full_disk_checks_the_space(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The folder of a failed install does not stand for the room it still needs."""
+        try:
+            monkeypatch.setattr(sys, "platform", "win32")
+            monkeypatch.setattr(shutil, "which", lambda _: "nvidia-smi")
+            monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(free=0))
+            runtime = tmp_path / InferenceConstants.INWORLD_RUNTIME_DIR
+            locator = InworldRuntimeLocator(str(runtime))
+            locator.m_python_path().parent.mkdir(parents=True)
+            locator.m_python_path().write_bytes(b"")
+            installer = InworldRuntimeInstaller(locator, lambda *_: 1)
+            assert installer.m_install().m_get_message() == installer.MSG_NO_SPACE
+            stamp = runtime / InferenceConstants.INWORLD_STAMP_FILE
+            stamp.write_text(json.dumps(InworldRuntimeLocator.s_ExpectedStamp()), encoding="utf-8")
+            assert installer.m_install().m_get_message().startswith(installer.MSG_STEP_FAILED)
         except Exception:
             raise
         finally:

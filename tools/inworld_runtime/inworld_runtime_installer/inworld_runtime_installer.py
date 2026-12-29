@@ -62,10 +62,10 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             if shutil.which("nvidia-smi") is None:
                 return ServiceResult.s_Err(self.MSG_NO_GPU, StatusCode.ERROR, False)
             free = shutil.disk_usage(self.__m_locator.m_get_dir().parent).free
-            if (
-                free < InferenceConstants.INWORLD_REQUIRED_FREE_BYTES
-                and not self.__m_locator.m_get_dir().is_dir()
-            ):
+            # Only a complete install needs no room. A folder alone may be what a full disk left.
+            report = self.__m_locator.m_probe().m_get_data()
+            complete = report is not None and report.m_installed
+            if free < InferenceConstants.INWORLD_REQUIRED_FREE_BYTES and not complete:
                 return ServiceResult.s_Err(self.MSG_NO_SPACE, StatusCode.ERROR, False)
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
