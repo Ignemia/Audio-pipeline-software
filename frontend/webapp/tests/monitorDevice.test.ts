@@ -1,0 +1,140 @@
+// Which output of the browser the live monitor plays on: missing, renamed and equal devices (KD-006).
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { answers, resetPage, samples } from './appHarness.ts';
+import { playerCalls } from './fakePlayers.ts';
+
+/** One device as the browser lists it. */
+interface ListedDevice {
+  kind: string;
+  deviceId: string;
+  label: string;
+}
+
+/** The browser's devices; a test sets the list. */
+class FakeMediaDevices extends EventTarget {
+  listed: ListedDevice[] = [];
+  /** The names that show once the page may use the microphone. */
+  afterGrant: ListedDevice[] | null = null;
+  tracksStopped = 0;
+
+  async enumerateDevices(): Promise<ListedDevice[]> {
+    return this.listed;
+  }
+
+  async getUserMedia(): Promise<object> {
+    if (!this.afterGrant) throw new Error('NotAllowedError');
+    this.listed = this.afterGrant;
+    return { getTracks: () => [{ stop: () => { this.tracksStopped += 1; } }] };
+  }
+}
+
+const media = new FakeMediaDevices();
+Object.defineProperty(globalThis, 'navigator', { value: { mediaDevices: media }, configurable: true });
+Object.assign(globalThis, { AudioContext: class { setSinkId(): void {} } });
+
+const { applyMonitorOutput, grantMonitorOutputLabels, initMonitorOutputWatcher, monitorOutput } = await import('../src/workstation/wsMonitorOutput.ts');
+const { loadOutputRouting } = await import('../src/workstation/wsOutputRouting.ts');
+const { MONITOR_DEFAULT_LABEL } = await import('../src/constants/monitorOutput.ts');
+const { bridge, globalState, ui } = await import('../src/workstation/wsState.ts');
+
+/** An output of the browser. */
+const output = (deviceId: string, label: string): ListedDevice => ({ kind: 'audiooutput', deviceId, label });
+const HEADSET = output('id-headset', 'Headset');
+const SPEAKERS = output('id-speakers', 'Speakers');
+
+/** Lets the devices change and the page follow. */
+async function plug(...listed: ListedDevice[]): Promise<void> {
+  media.listed = listed;
+  media.dispatchEvent(new Event('devicechange'));
+  for (let turn = 0; turn < 5; turn++) await new Promise((done) => { setImmediate(done); });
+}
+
+/** Forgets the message shown last. */
+function clearToast(): void {
+  Object.assign(ui.toast, { visible: false, message: '', variant: 'plain' });
+}
+
+beforeEach(async () => {
+  resetPage();
+  bridge.online = true;
+  media.listed = [output('default', 'Default - Speakers'), HEADSET, SPEAKERS, { kind: 'audioinput', deviceId: 'id-mic', label: 'Headset' }];
+  media.afterGrant = null;
+  media.tracksStopped = 0;
+  answers['GET /api/output-routing'] = { data: samples['GET /api/output-routing'].data };
+  await loadOutputRouting();
+  await applyMonitorOutput(MONITOR_DEFAULT_LABEL);
+  playerCalls.length = 0;
+  clearToast();
+});
+
+test('the monitor plays on the output with the chosen name', async () => {
+  assert.equal(monitorOutput.routingSupported, true);
+  assert.deepEqual(monitorOutput.devices.map(({ label }) => label), ['Headset', 'Speakers'], 'no microphones and no system aliases');
+  assert.equal(await applyMonitorOutput('Headset'), true);
+  await applyMonitorOutput(MONITOR_DEFAULT_LABEL);
+  assert.deepEqual(playerCalls, ['sink id-headset', 'sink default']);
+  assert.equal(ui.toast.visible, false);
+});
+
+test('a missing device plays on the default output and is told once', async () => {
+  await applyMonitorOutput('Old headphones');
+  assert.deepEqual(playerCalls, ['sink default']);
+  assert.equal(ui.toast.message, 'Monitor device "Old headphones" not found; playing on the OS default.');
+  assert.equal(ui.toast.variant, 'error');
+  assert.equal(monitorOutput.missingLabel, 'Old headphones');
+  clearToast();
+  await applyMonitorOutput('Old headphones');
+  assert.equal(ui.toast.visible, false);
+  await applyMonitorOutput('Other headphones');
+  assert.match(ui.toast.message, /"Other headphones" not found/);
+});
+
+test('a device that is plugged in again is used again, and a second loss is told', async () => {
+  const stopWatching = initMonitorOutputWatcher();
+  globalState.phones = 'Headset';
+  await plug(SPEAKERS);
+  assert.match(ui.toast.message, /"Headset" not found/);
+  await plug(SPEAKERS, HEADSET);
+  assert.equal(monitorOutput.missingLabel, '');
+  assert.deepEqual(playerCalls, ['sink default', 'sink id-headset']);
+  clearToast();
+  await plug(SPEAKERS);
+  assert.match(ui.toast.message, /"Headset" not found/);
+  stopWatching();
+  playerCalls.length = 0;
+  await plug(HEADSET);
+  assert.deepEqual(playerCalls, [], 'a closed page follows no device');
+});
+
+test('two outputs with one name can be told apart', async () => {
+  media.listed = [output('id-a', 'Monitor'), output('id-b', 'Monitor'), output('id-c', 'Monitor (2)'), output('id-d', 'Monitor')];
+  await applyMonitorOutput('Monitor (3)');
+  assert.deepEqual(
+    monitorOutput.devices.map(({ deviceId, label }) => [deviceId, label]),
+    [['id-a', 'Monitor'], ['id-b', 'Monitor (3)'], ['id-c', 'Monitor (2)'], ['id-d', 'Monitor (4)']],
+  );
+  assert.deepEqual(playerCalls, ['sink id-b']);
+});
+
+test('hidden names say where they can be shown, and show after access was given', async () => {
+  media.listed = [output('', '')];
+  globalState.phones = 'Headset';
+  await applyMonitorOutput('Headset');
+  assert.equal(monitorOutput.labelsHidden, true);
+  assert.match(ui.toast.message, /Show device names/);
+  assert.equal(await grantMonitorOutputLabels(), false, 'access was not given');
+  assert.match(ui.toast.message, /still hidden/);
+  media.afterGrant = [HEADSET];
+  assert.equal(await grantMonitorOutputLabels(), true);
+  assert.equal(media.tracksStopped, 1, 'the microphone is let go at once');
+  assert.equal(playerCalls.at(-1), 'sink id-headset');
+});
+
+test('while the app plays the monitor itself the browser output is left alone', async () => {
+  answers['GET /api/output-routing'] = { data: { ...samples['GET /api/output-routing'].data, monitor_output_target: 'hardware' } };
+  await loadOutputRouting();
+  assert.equal(await applyMonitorOutput('Old headphones'), false);
+  assert.deepEqual(playerCalls, []);
+  assert.equal(ui.toast.visible, false);
+});

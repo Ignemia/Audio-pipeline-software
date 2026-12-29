@@ -700,7 +700,7 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 
 #### Resolution
 - **Fixed in Task 6-004** ([`docs/plans/m06_monitor_output_device_plan.md`](./docs/plans/m06_monitor_output_device_plan.md) v1.1): `MonitorOutputDeviceCatalog` lists real `audiooutput` devices (`enumerateDevices()`, with a one-click **Show device names** permission request), `BrowserAudioMonitorPlayer.setOutputDevice()` applies `AudioContext.setSinkId()` on every context creation and live on **OK**, and `wsMonitorOutput.ts` re-applies the saved label on settings load/import/reset and on `devicechange`. The device label stays the persisted value (no server change). A missing device or a rejected `setSinkId` plays on the OS default with one toast; Firefox/Safari disable the dropdown with a note.
-- Verified by the frontend gate (`check:standards`, `typecheck`, `build`); verified live by the user 2026-12-12 (`MANUAL_TESTING_PLAN.md` Test Case 19).
+- Verified by the frontend gate (`check:standards`, `typecheck`, `build`); verified live by the user 2026-12-12 (`MANUAL_TESTING_PLAN.md` Test Case 19). Test: `frontend/webapp/tests/monitorDevice.test.ts`.
 
 ---
 
@@ -762,7 +762,7 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 #### Resolution
 - The output picker has a **↻ Refresh devices** button. The server closes the microphone stream for the rescan and reopens it by name (`InputReconnectPass.m_run_refresh`), so the engine's state stays true; this also resolved `KD-007`.
 - Audio pauses for a moment during a refresh. A real-hardware check is a step of manual test case 25 (`BACKLOG.md`).
-- Plan and evidence: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 6. Tests: `tests/test_api/test_input_reconnect_pass.py`.
+- Plan and evidence: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 6. Tests: `tests/test_api/test_input_reconnect_pass.py`, `frontend/webapp/tests/outputRouting.test.ts`.
 
 ---
 
