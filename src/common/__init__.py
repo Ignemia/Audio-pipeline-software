@@ -10,6 +10,7 @@ from src.common.periodic_worker import PeriodicWorker
 from src.common.preset_catalog import PresetCatalog
 from src.common.repository_root import RepositoryRoot
 from src.common.service_action_cli import ServiceActionCli
+from src.common.url_path import UrlPath
 from src.common.verified_file_fetcher import VerifiedFileFetcher
 from src.common.visible_command_runner import VisibleCommandRunner
 from src.common.worker_thread import WorkerThread
@@ -26,6 +27,7 @@ __all__ = [
     "RuntimeEnvironmentMode",
     "ServiceActionCli",
     "TextEnum",
+    "UrlPath",
     "VerifiedFileFetcher",
     "VisibleCommandRunner",
     "WorkerThread",

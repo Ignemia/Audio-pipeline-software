@@ -18,6 +18,7 @@ from src.api.mime_type_catalog import MimeTypeCatalog
 from src.api.sse_client_channel import SsePopOutcome
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
+from src.common import UrlPath
 from src.diagnostics import ApiActionLogger, RuntimeEventCategory
 from src.dsp_core import DspBaseConstants, ServiceResult
 
@@ -302,7 +303,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             method = HttpMethod(self.command)
             if method != HttpMethod.GET:
                 return self.__m_handle_api_dispatch(method)
-            clean_path = self.path.split("?")[0].split("#")[0].rstrip("/")
+            clean_path = UrlPath.s_Clean(self.path)
             for stream in self.m_dependencies.m_streams:
                 if clean_path == stream.m_get_route():
                     return self.__m_stream_sse(stream)
@@ -364,7 +365,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> bool:
         """Handle HTTP GET requests: an API route, else a GUI file."""
         try:
-            clean_path = self.path.split("?")[0].split("#")[0].rstrip("/")
+            clean_path = UrlPath.s_Clean(self.path)
             if clean_path.startswith(ApiRouteConstants.API_PREFIX):
                 return self.__m_handle_api()
             return self.__m_serve_static(sends_body=True)

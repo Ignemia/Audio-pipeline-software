@@ -6,6 +6,7 @@ from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.enums import HttpMethod
 from src.api.http_status_mapper import HttpStatusMapper
+from src.common import UrlPath
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -43,23 +44,13 @@ class ApiRouter:
     def m_find_route(self, method: HttpMethod, raw_path: str) -> ApiRoute | None:
         """Return the route that answers ``method`` on ``raw_path``, or None without one."""
         try:
-            clean_path = self.c_CleanPath(raw_path)
+            clean_path = UrlPath.s_Clean(raw_path)
             for route in self.m_routes:
                 if route.m_match(method, clean_path) is not None:
                     return route
             return None
         except Exception:
             return None
-        finally:
-            pass
-
-    @staticmethod
-    def c_CleanPath(raw_path: str) -> str:
-        """Strip query, fragment and trailing slash."""
-        try:
-            return raw_path.split("?")[0].split("#")[0].rstrip("/") or "/"
-        except Exception:
-            return "/"
         finally:
             pass
 
@@ -119,7 +110,7 @@ class ApiRouter:
     ) -> tuple[int, dict[str, object]]:
         """Match route, parse JSON payload, invoke controller, and map result to HTTP status."""
         try:
-            clean_path = self.c_CleanPath(raw_path)
+            clean_path = UrlPath.s_Clean(raw_path)
 
             decode_res = self.__m_decode_json_body(method, body_bytes)
             payload = decode_res.m_get_data()

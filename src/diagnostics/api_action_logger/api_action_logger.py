@@ -4,6 +4,7 @@ import json
 from collections.abc import Mapping
 from http import HTTPStatus
 
+from src.common import UrlPath
 from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
 from src.diagnostics.runtime_log import RuntimeLog
 
@@ -14,16 +15,6 @@ class ApiActionLogger:
     HTTP_SERVER_ERROR: int = HTTPStatus.INTERNAL_SERVER_ERROR
     HTTP_CLIENT_ERROR: int = HTTPStatus.BAD_REQUEST
     MS_FORMAT: str = ".1f"
-
-    @staticmethod
-    def c_CleanPath(path: str) -> str:
-        """Strip query, fragment and trailing slash."""
-        try:
-            return path.split("?")[0].split("#")[0].rstrip("/") or "/"
-        except Exception:
-            return "/"
-        finally:
-            pass
 
     @staticmethod
     def c_DecodeBody(body: bytes) -> object:
@@ -58,7 +49,7 @@ class ApiActionLogger:
         a polled route is left out.
         """
         try:
-            clean = ApiActionLogger.c_CleanPath(path)
+            clean = UrlPath.s_Clean(path)
             message = f"{method} {clean} {status} ({duration_ms:{ApiActionLogger.MS_FORMAT}} ms)"
             fields: dict[str, object] = {}
             if status >= ApiActionLogger.HTTP_SERVER_ERROR:
@@ -93,7 +84,7 @@ class ApiActionLogger:
     ) -> bool:
         """Log an exception that escaped the API dispatch (always written, with traceback)."""
         try:
-            clean = ApiActionLogger.c_CleanPath(path)
+            clean = UrlPath.s_Clean(path)
             return RuntimeLog.s_Write(
                 RuntimeLogSeverity.ERROR,
                 f"{method} {clean} dispatch failed",

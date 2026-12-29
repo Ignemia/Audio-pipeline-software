@@ -4,6 +4,7 @@ from pathlib import Path
 
 from src.api.http_server_constants import HttpServerConstants
 from src.api.mime_type_catalog import MimeTypeCatalog
+from src.common import UrlPath
 
 
 class StaticAssetService:
@@ -21,8 +22,8 @@ class StaticAssetService:
     def m_resolve_asset_path(self, url_path: str) -> Path | None:
         """Sanitize url_path and resolve to an absolute path within root_dir, or return None."""
         try:
-            clean_path = url_path.split("?")[0].split("#")[0].strip()
-            if clean_path in ("", "/"):
+            clean_path = UrlPath.s_Clean(url_path.strip())
+            if clean_path == "/":
                 clean_path = HttpServerConstants.DEFAULT_INDEX_FILE
 
             rel_path = clean_path.lstrip("/\\")
