@@ -87,6 +87,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 
 ### Workstation GUI (`frontend/webapp/`, served by `main.py`)
 - 🟡 **New look and the name Simply Voice** (M-GUI): Graph view, Stats, Settings and Compare as tabs, and node settings in sub-tabs. The right-click menu is provisional.
+- 🟡 **Hardware report** (prototype, Windows): **Your PC** in the settings, a warning in AI Denoise when a model is heavy for the computer, and the estimated delay in each node's settings. Read these figures as estimates.
 - ✅ Vue 3 + Vite + TypeScript + Stylus node-graph canvas: drag-and-drop nodes, adaptive pin docking, Bezier patch cables, Basic/Advanced popups for every node.
 - ✅ Click-to-audition: input, output, single-node solo and shift-click multi-node chains with 5 ms crossfades.
 - ✅ Dual-track A/B recorder (raw vs. processed), compared side by side on the **Compare** tab.
