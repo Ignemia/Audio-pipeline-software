@@ -223,6 +223,32 @@ class DspUnitConverter:
             pass
 
     @staticmethod
+    def s_MsToHops(time_ms: float, sample_rate: int, hop_samples: int) -> float:
+        """Return a time in processing hops without rounding; 0.0 without a rate or a hop."""
+        try:
+            hop_ms = DspUnitConverter.s_SamplesToMs(hop_samples, sample_rate)
+            if hop_ms <= DspConstants.ZERO:
+                return DspConstants.ZERO
+            return float(time_ms) / hop_ms
+        except Exception:
+            return DspConstants.ZERO
+        finally:
+            pass
+
+    @staticmethod
+    def s_Rt60ToCoeff(rt60_ms: float, hop_samples: int, sample_rate: int) -> float:
+        """Share of the reverberant power left after one hop, for a 60 dB decay in rt60_ms."""
+        try:
+            rt60_sec = rt60_ms / DspBaseConstants.MS_PER_SEC
+            return DspUnitConverter.s_StepToCoeff(
+                DspConstants.RT60_LN1000 * float(hop_samples), float(sample_rate) * rt60_sec
+            )
+        except Exception:
+            return DspConstants.ZERO
+        finally:
+            pass
+
+    @staticmethod
     def s_StepToCoeff(step_s: float, time_s: float) -> float:
         """One-pole coefficient exp(-step / time) for code that steps per block or per hop.
 

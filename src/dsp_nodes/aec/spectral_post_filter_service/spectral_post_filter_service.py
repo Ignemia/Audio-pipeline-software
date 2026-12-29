@@ -71,6 +71,10 @@ class SpectralPostFilterService:
             self.__m_early_reflect_ms: float = AecConstants.DEFAULT_EARLY_REFLECT_MS
             self.__m_uses_stft: bool = False
             self.__m_dereverb_reduction_db: float = DspConstants.ZERO
+            self.__m_early_frames: int = 1
+            self.__m_alpha_rt60: float = DspConstants.ZERO
+            if not self.__m_update_reverb_timing():
+                raise RuntimeError("Failed computing the reverberation timing")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing SpectralPostFilterService: {exc}") from exc
         finally:
@@ -80,7 +84,7 @@ class SpectralPostFilterService:
         """Update sample rate used for RT60 and early-reflection frame delay math."""
         try:
             self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            return self.m_reset()
+            return all((self.__m_update_reverb_timing(), self.m_reset()))
         except Exception:
             return False
         finally:
@@ -103,6 +107,25 @@ class SpectralPostFilterService:
             self.__m_dereverb_strength = float(dereverb_strength)
             self.__m_room_rt60_ms = float(room_rt60_ms)
             self.__m_early_reflect_ms = float(early_reflect_ms)
+            return self.__m_update_reverb_timing()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_update_reverb_timing(self) -> bool:
+        """Compute the early-reflection delay and the late-tail decay from settings and rate."""
+        try:
+            hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
+            early_hops = DspUnitConverter.s_MsToHops(
+                self.__m_early_reflect_ms, self.m_sample_rate, hop
+            )
+            self.__m_early_frames = DspUnitConverter.s_Clamp(
+                round(early_hops), 1, AecConstants.POST_PSD_RING_FRAMES - 1
+            )
+            self.__m_alpha_rt60 = DspUnitConverter.s_Rt60ToCoeff(
+                self.__m_room_rt60_ms, hop, self.m_sample_rate
+            )
             return True
         except Exception:
             return False
@@ -227,20 +250,10 @@ class SpectralPostFilterService:
                 self.__m_psd_transient,
                 casting="unsafe",
             )
-            hop_ms = DspUnitConverter.s_SamplesToMs(
-                DspPrimitiveConstants.DEFAULT_STFT_HOP, self.m_sample_rate
-            )
-            d_early = DspUnitConverter.s_Clamp(
-                round(self.__m_early_reflect_ms / hop_ms), 1, AecConstants.POST_PSD_RING_FRAMES - 1
-            )
             delayed_psd = self.__m_psd_ring[
-                (self.__m_ring_head - d_early) % AecConstants.POST_PSD_RING_FRAMES
+                (self.__m_ring_head - self.__m_early_frames) % AecConstants.POST_PSD_RING_FRAMES
             ]
-            rt60_sec = self.__m_room_rt60_ms / DspBaseConstants.MS_PER_SEC
-            alpha_rt60 = DspUnitConverter.s_StepToCoeff(
-                AecConstants.RT60_LN1000 * float(DspPrimitiveConstants.DEFAULT_STFT_HOP),
-                float(self.m_sample_rate) * rt60_sec,
-            )
+            alpha_rt60 = self.__m_alpha_rt60
             self.__m_reverb_psd = (
                 alpha_rt60 * self.__m_reverb_psd
                 + (DspConstants.UNITY - alpha_rt60) * AecConstants.DEREVERB_OVER_SUB * delayed_psd

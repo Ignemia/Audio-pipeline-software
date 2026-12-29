@@ -13,6 +13,8 @@ class DspConstants:
     SQRT_TWO: float = math.sqrt(2.0)
     DB_AMP_FACTOR: float = 20.0
     DB_POWER_FACTOR: float = 10.0
+    # ln(1000): the decay over RT60 is 60 dB.
+    RT60_LN1000: float = 6.907755278982137
     DB_BASE: float = 10.0
     # Highest corner or centre frequency of a designed filter, as a part of the SAMPLE RATE.
     MAX_CORNER_TO_SAMPLE_RATE: float = 0.45

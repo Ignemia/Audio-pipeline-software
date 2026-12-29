@@ -1,6 +1,7 @@
 """AEC delay-lock health supervisor distinguishing double-talk from delay shifts."""
 
 from src.dsp_core import DspBaseConstants
+from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
@@ -31,12 +32,10 @@ class DelayLockSupervisor:
     def c_MsToHops(duration_ms: float, sample_rate: int) -> int:
         """Convert duration in milliseconds to PBFDAF_BLOCK_SIZE hop count."""
         try:
-            hops_f = (
-                (float(duration_ms) / DspBaseConstants.MS_PER_SEC)
-                * float(sample_rate)
-                / float(AecConstants.PBFDAF_BLOCK_SIZE)
+            hops = DspUnitConverter.s_MsToHops(
+                duration_ms, sample_rate, AecConstants.PBFDAF_BLOCK_SIZE
             )
-            return max(1, round(hops_f))
+            return max(1, round(hops))
         except Exception:
             return 1
         finally:

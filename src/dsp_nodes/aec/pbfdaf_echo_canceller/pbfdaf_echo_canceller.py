@@ -81,8 +81,9 @@ class PbfdafEchoCanceller:
             t_ms = DspUnitConverter.s_Clamp(
                 float(tail_ms), AecConstants.MIN_TAIL_MS, AecConstants.MAX_TAIL_MS
             )
-            samples_per_ms = float(rate_hz) / DspBaseConstants.MS_PER_SEC
-            needed = math.ceil((t_ms * samples_per_ms) / float(AecConstants.PBFDAF_BLOCK_SIZE))
+            needed = math.ceil(
+                DspUnitConverter.s_MsToHops(t_ms, rate_hz, AecConstants.PBFDAF_BLOCK_SIZE)
+            )
             new_p = DspUnitConverter.s_Clamp(
                 needed, AecConstants.MIN_PARTITIONS, AecConstants.MAX_PARTITIONS
             )

@@ -163,8 +163,7 @@ class AecConstants:
     DTD_CORR_SLOPE: float = 0.40
     DTD_EXCESS_BASE: float = 2.2
 
-    # ln(1000): the decay over RT60 is 60 dB. Then the post filter's bin count.
-    RT60_LN1000: float = 6.907755278982137
+    # The post filter's bin count.
     POST_BINS: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1  # post filter spectra
     # Residual echo suppression in the STFT (same document, 2.2 and 2.6). Gain and spectrum
     # smoothing near 1 react slowly; a larger beta or path gain removes more.
