@@ -26,4 +26,5 @@ class RecordingManifestKeys:
     LOOPBACK_DEVICE_NAME: str = "loopback_device_name"
     INPUT_DEVICE_NAME: str = "input_device_name"
     INPUT_DEVICE_INDEX: str = "input_device_index"
+    DROPPED_FRAMES: str = "dropped_frames"
     NOTICE: str = "notice"  # what the user should know about a take that is not complete

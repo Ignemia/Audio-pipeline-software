@@ -28,6 +28,7 @@ class RecordingManifest:
         input_device_name: str = "",
         input_device_index: int | None = None,
         notice: str = "",
+        dropped_frames: int = 0,
     ) -> None:
         """Store synchronized recording metadata and precompute track duration."""
         try:
@@ -50,6 +51,7 @@ class RecordingManifest:
             self.__m_input_device_name: str = input_device_name
             self.__m_input_device_index: int | None = input_device_index
             self.__m_notice: str = notice
+            self.__m_dropped_frames: int = dropped_frames
         except Exception as exc:
             raise RuntimeError(f"Failed initializing RecordingManifest: {exc}") from exc
         finally:
@@ -101,6 +103,8 @@ class RecordingManifest:
                 payload[RecordingManifestKeys.INPUT_DEVICE_NAME] = self.__m_input_device_name
             if self.__m_input_device_index is not None:
                 payload[RecordingManifestKeys.INPUT_DEVICE_INDEX] = self.__m_input_device_index
+            if self.__m_dropped_frames > 0:
+                payload[RecordingManifestKeys.DROPPED_FRAMES] = self.__m_dropped_frames
             if self.__m_notice:
                 payload[RecordingManifestKeys.NOTICE] = self.__m_notice
             return payload
@@ -155,6 +159,8 @@ class RecordingManifest:
                 input_device_name=str(data.get(RecordingManifestKeys.INPUT_DEVICE_NAME, "")),
                 input_device_index=parsed_dev_idx,
                 notice=str(data.get(RecordingManifestKeys.NOTICE, "")),
+                dropped_frames=JsonNumber.s_Int(data.get(RecordingManifestKeys.DROPPED_FRAMES))
+                or 0,
             )
         except Exception as exc:
             raise ValueError(f"Invalid RecordingManifest dictionary: {exc}") from exc

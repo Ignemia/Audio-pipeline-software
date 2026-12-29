@@ -34,6 +34,12 @@ class RecorderConstants:
     NOTICE_RATE_CHANGED: str = (
         "It ends where the sample rate was changed; start a new recording for the new rate."
     )
+    NOTICE_LONGEST_TAKE: str = (
+        f"It ends after {MAX_DURATION_SEC / 60:.0f} minutes, the longest a recording can be."
+    )
+    NOTICE_SAMPLES_LOST: str = (
+        "The disk was too slow: {lost_ms} ms of sound are missing, so the recording has jumps."
+    )
     MSG_ALREADY_RECORDING: str = "Recording is already in progress"
     MSG_NOT_RECORDING: str = "No active recording to stop"
     MSG_NOT_FOUND: str = "Recording not found"

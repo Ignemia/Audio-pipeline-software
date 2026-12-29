@@ -1,6 +1,7 @@
 """Per-block audio processing, diagnostics, and lifecycle helpers for AudioEngineService."""
 
 import contextlib
+import math
 import threading
 import time
 from collections.abc import Callable
@@ -176,7 +177,9 @@ def Audio_Reset_Engine_Buffers(
         pipeline.m_update_sample_rate(sample_rate)
         telemetry.m_update_stream_timing(sample_rate=sample_rate, buffer_size=block_size)
         if recorder is not None:
-            recorder.m_set_sample_rate(sample_rate)
+            # A block of a slow microphone grows on its way to the engine rate.
+            block_frames = math.ceil(block_size * sample_rate / cfg.m_get_input_sample_rate())
+            recorder.m_set_stream_format(sample_rate, block_frames)
         return (sized_ring, scratch_in, scratch_ref)
     except Exception:
         return (

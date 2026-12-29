@@ -21,7 +21,7 @@ from src.audio.wav_track_writer import WavTrackWriter
 from src.common import RuntimeEnvironmentMode
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
-from src.dsp_math import LevelMeter, SpscRingBuffer
+from src.dsp_math import LevelMeter, RingBufferConstants, SpscRingBuffer
 
 
 class DualTrackRecorderService:
@@ -47,6 +47,8 @@ class DualTrackRecorderService:
             self.m_sample_rate: int = sample_rate
             self.__m_take_rate: int = sample_rate  # rate of both files of the running take
             self.__m_take_notice: str = ""  # why the running take accepts no more sound
+            self.__m_dropped_frames: int = 0  # did not fit into the rings of the running take
+            self.__m_ring_frames: int = RecorderConstants.REC_RING_CAPACITY
             self.__m_environment_mode: RuntimeEnvironmentMode | None = environment_mode
             self.__m_status: RecorderStatus = RecorderStatus.IDLE
             self.__m_raw_ring: SpscRingBuffer = SpscRingBuffer(RecorderConstants.REC_RING_CAPACITY)
@@ -97,14 +99,18 @@ class DualTrackRecorderService:
         finally:
             pass
 
-    def m_set_sample_rate(self, sample_rate: int) -> bool:
-        """Set the rate of the next takes; a running take of another rate gets no more sound.
+    def m_set_stream_format(self, sample_rate: int, block_frames: int) -> bool:
+        """Set rate and block length of the next takes; a take of another rate gets no more sound.
 
         One file cannot hold two rates. The take stays open, so that the user's stop saves it.
         """
         try:
             with self.__m_lifecycle_lock:
                 self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+                self.__m_ring_frames = max(
+                    RecorderConstants.REC_RING_CAPACITY,
+                    block_frames * RingBufferConstants.BLOCK_MULTIPLIER,
+                )
                 is_open = self.__m_status == RecorderStatus.RECORDING
                 if is_open and self.m_sample_rate != self.__m_take_rate:
                     self.__m_take_notice = RecorderConstants.NOTICE_RATE_CHANGED
@@ -149,8 +155,13 @@ class DualTrackRecorderService:
                     self.__m_status = RecorderStatus.ERROR
                     return open_res.m_as_error()
 
+                self.__m_raw_ring = SpscRingBuffer.s_Ensure(self.__m_raw_ring, self.__m_ring_frames)
+                self.__m_proc_ring = SpscRingBuffer.s_Ensure(
+                    self.__m_proc_ring, self.__m_ring_frames
+                )
                 self.__m_raw_ring.m_reset()
                 self.__m_proc_ring.m_reset()
+                self.__m_dropped_frames = 0
                 self.__m_stop_event.clear()
 
                 self.__m_active_id = rec_id
@@ -183,16 +194,20 @@ class DualTrackRecorderService:
         raw_samples: np.ndarray,
         processed_samples: np.ndarray,
     ) -> int:
-        """Lock-free real-time push of identical-length (raw, processed) sample blocks."""
+        """Lock-free real-time push of identical-length (raw, processed) sample blocks.
+
+        Samples that do not fit, because the disk stalls, are counted for the user.
+        """
         try:
             if self.__m_status != RecorderStatus.RECORDING or self.__m_take_notice:
                 return 0
+            offered = min(int(raw_samples.shape[0]), int(processed_samples.shape[0]))
             count = min(
-                int(raw_samples.shape[0]),
-                int(processed_samples.shape[0]),
+                offered,
                 self.__m_raw_ring.m_available_write(),
                 self.__m_proc_ring.m_available_write(),
             )
+            self.__m_dropped_frames += offered - count
             if count <= 0:
                 return 0
             self.__m_raw_ring.m_write(raw_samples[:count])
@@ -241,6 +256,8 @@ class DualTrackRecorderService:
                     if self.__m_wav_writer.m_get_frames_written() < max_frames:
                         self.__m_wav_writer.m_write_frames(raw_view, proc_view)
                         self.__m_accumulate_stats(raw_view, proc_view)
+                    elif not self.__m_take_notice:
+                        self.__m_take_notice = RecorderConstants.NOTICE_LONGEST_TAKE
                     continue
 
                 if self.__m_stop_event.is_set():
@@ -249,6 +266,19 @@ class DualTrackRecorderService:
             return self.__m_wav_writer.m_get_frames_written()
         except Exception:
             return self.__m_wav_writer.m_get_frames_written()
+        finally:
+            pass
+
+    def __m_describe_take(self) -> str:
+        """Return what the user should know about a take that is not complete ('' if it is)."""
+        try:
+            if self.__m_dropped_frames <= 0:
+                return self.__m_take_notice
+            lost_ms = DspBaseConstants.MS_PER_SEC * self.__m_dropped_frames / self.__m_take_rate
+            lost = RecorderConstants.NOTICE_SAMPLES_LOST.format(lost_ms=round(lost_ms))
+            return f"{self.__m_take_notice} {lost}".strip()
+        except Exception:
+            return self.__m_take_notice
         finally:
             pass
 
@@ -295,7 +325,8 @@ class DualTrackRecorderService:
                     loopback_device_name=loopback_device_name,
                     input_device_name=self.__m_active_input_device_name,
                     input_device_index=self.__m_active_input_device_index,
-                    notice=self.__m_take_notice,
+                    notice=self.__m_describe_take(),
+                    dropped_frames=self.__m_dropped_frames,
                 )
 
                 self.__m_status = RecorderStatus.IDLE

@@ -1,6 +1,7 @@
 """Unit tests for DualTrackRecorderService verifying sample-aligned WAV capture and security."""
 
 import math
+import threading
 import time
 import wave
 from pathlib import Path
@@ -10,6 +11,7 @@ import pytest
 
 from src.audio import (
     DualTrackRecorderService,
+    RecorderConstants,
     RecorderStatus,
     RecordingManifestKeys,
     TrackKind,
@@ -105,9 +107,9 @@ class TestDualTrackRecorderService:
             assert take_id is not None
             block = np.full(480, 0.25, dtype=np.float32)
             assert recorder.m_push_aligned_pair(block, block) == 480
-            assert recorder.m_set_sample_rate(48000) is True
+            assert recorder.m_set_stream_format(48000, 480) is True
             assert recorder.m_push_aligned_pair(block, block) == 480
-            assert recorder.m_set_sample_rate(96000) is True
+            assert recorder.m_set_stream_format(96000, 480) is True
             assert recorder.m_push_aligned_pair(block, block) == 0
 
             manifest = recorder.m_stop_recording().m_get_data()
@@ -128,6 +130,78 @@ class TestDualTrackRecorderService:
             payload = following.m_to_dict()
             assert payload[RecordingManifestKeys.SAMPLE_RATE] == 96000
             assert RecordingManifestKeys.NOTICE not in payload
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_sound_the_disk_could_not_take_is_counted(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A stalled disk fills the rings; what did not fit is in the description of the take."""
+        try:
+            disk_free = threading.Event()
+            write_frames = WavTrackWriter.m_write_frames
+
+            def write_when_free(
+                writer: WavTrackWriter, raw_chunk: np.ndarray, proc_chunk: np.ndarray
+            ) -> int:
+                """Hold the writer thread until the disk answers again."""
+                assert disk_free.wait(10.0)
+                return write_frames(writer, raw_chunk, proc_chunk)
+
+            monkeypatch.setattr(WavTrackWriter, "m_write_frames", write_when_free)
+            recorder = DualTrackRecorderService(
+                storage_dir=tmp_path, sample_rate=48000, environment_mode=None
+            )
+            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
+            block = np.full(4096, 0.25, dtype=np.float32)
+            taken = sum(recorder.m_push_aligned_pair(block, block) for _ in range(12))
+            assert taken < 12 * 4096
+            disk_free.set()
+            manifest = recorder.m_stop_recording().m_get_data()
+            assert manifest is not None
+            payload = manifest.m_to_dict()
+            assert payload[RecordingManifestKeys.FRAME_COUNT] == taken
+            assert payload[RecordingManifestKeys.DROPPED_FRAMES] == 12 * 4096 - taken
+            assert "missing" in str(payload[RecordingManifestKeys.NOTICE])
+            assert recorder.m_list_recordings()[0].m_to_dict() == payload
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_block_longer_than_the_usual_ring_fits(self, tmp_path: Path) -> None:
+        """The rings grow with the block: an 8 kHz microphone at buffer 8192 gives 49152 frames."""
+        try:
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
+            assert recorder.m_set_stream_format(48000, 49152) is True
+            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
+            block = np.full(49152, 0.25, dtype=np.float32)
+            assert recorder.m_push_aligned_pair(block, block) == 49152
+            manifest = recorder.m_stop_recording().m_get_data()
+            assert manifest is not None
+            assert manifest.m_to_dict()[RecordingManifestKeys.FRAME_COUNT] == 49152
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_longest_take_says_where_it_ends(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A take that reached the length limit tells the user."""
+        try:
+            monkeypatch.setattr(RecorderConstants, "MAX_DURATION_SEC", 0.01)
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
+            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
+            block = np.full(4096, 0.25, dtype=np.float32)
+            assert recorder.m_push_aligned_pair(block, block) == 4096
+            manifest = recorder.m_stop_recording().m_get_data()
+            assert manifest is not None
+            payload = manifest.m_to_dict()
+            assert payload[RecordingManifestKeys.FRAME_COUNT] == 2048
+            assert payload[RecordingManifestKeys.NOTICE] == RecorderConstants.NOTICE_LONGEST_TAKE
         except Exception:
             raise
         finally:
