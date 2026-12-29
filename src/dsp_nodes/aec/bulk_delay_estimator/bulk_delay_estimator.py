@@ -5,8 +5,8 @@ import numpy as np
 from src.dsp_core import DspBaseConstants
 from src.dsp_math import CircularDelayLine, DspConstants, DspUnitConverter, LevelMeter
 from src.dsp_nodes.aec.aec_constants import AecConstants
-from src.dsp_nodes.aec.bulk_delay_estimator.dsp import Aec_Compute_Gcc_Phat_Peak
 from src.dsp_nodes.aec.delay_lock_supervisor import DelayLockSupervisor
+from src.dsp_nodes.aec.gcc_phat_search import GccPhatSearch
 
 
 class BulkDelayEstimator:
@@ -29,14 +29,16 @@ class BulkDelayEstimator:
             self.__m_mic_hist: np.ndarray = np.zeros(
                 AecConstants.CORR_WINDOW_SAMPLES, dtype=np.float32
             )
+            self.__m_search: GccPhatSearch = GccPhatSearch()
             self.__m_block_counter: int = 0
             self.__m_estimated_lag: int = 0
             self.__m_applied_delay: int = 0
             self.__m_prev_candidate_lag: int = -1
+            self.__m_missed_peaks: int = 0
             self.__m_cand_streak: int = 0
             self.__m_is_locked: bool = False
             self.__m_delay_jumped: bool = False
-            self.__m_psr_score: float = DspConstants.ZERO
+            self.__m_has_aligned: bool = False  # nothing learned at any delay before
             if not self.m_configure(sample_rate):
                 raise RuntimeError("Failed configuring BulkDelayEstimator")
         except Exception as exc:
@@ -45,16 +47,16 @@ class BulkDelayEstimator:
             pass
 
     def m_configure(self, sample_rate: int) -> bool:
-        """Resize circular delay bounds cleanly for sample_rate."""
+        """Resize circular delay bounds for sample_rate."""
         try:
-            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            self.m_sample_rate = sr
+            rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            self.m_sample_rate = rate_hz
             self.__m_max_delay_samples = max(
                 AecConstants.PBFDAF_BLOCK_SIZE,
-                DspUnitConverter.s_MsToSamples(AecConstants.MAX_DELAY_MS, sr),
+                DspUnitConverter.s_MsToSamples(AecConstants.MAX_DELAY_MS, rate_hz),
             )
             self.__m_delay_line.m_configure(max_delay_samples=self.__m_max_delay_samples)
-            self.__m_lock_supervisor.m_configure(sample_rate=sr)
+            self.__m_lock_supervisor.m_configure(sample_rate=rate_hz)
             return self.m_reset()
         except Exception:
             return False
@@ -64,18 +66,29 @@ class BulkDelayEstimator:
     def m_reset(self) -> bool:
         """Clear correlation history, lock supervisor, and delay estimate."""
         try:
-            self.__m_delay_line.m_reset()
             self.__m_lock_supervisor.m_reset()
+            self.__m_estimated_lag = 0
+            self.__m_applied_delay = 0
+            self.__m_is_locked = False
+            self.__m_delay_jumped = False
+            self.__m_has_aligned = False
+            return self.m_clear_history()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_clear_history(self) -> bool:
+        """Forget stored sound and delay candidates; keep the applied delay and its lock."""
+        try:
+            self.__m_search.m_cancel()
+            self.__m_delay_line.m_reset()
             self.__m_ref_hist.fill(DspConstants.ZERO)
             self.__m_mic_hist.fill(DspConstants.ZERO)
             self.__m_block_counter = 0
-            self.__m_estimated_lag = 0
-            self.__m_applied_delay = 0
             self.__m_prev_candidate_lag = -1
             self.__m_cand_streak = 0
-            self.__m_is_locked = False
-            self.__m_delay_jumped = False
-            self.__m_psr_score = DspConstants.ZERO
+            self.__m_missed_peaks = 0
             return True
         except Exception:
             return False
@@ -83,7 +96,7 @@ class BulkDelayEstimator:
             pass
 
     def m_consume_delay_jump(self) -> bool:
-        """Return True once if auto delay jumped > 1 block on lock acquisition."""
+        """Return True once after the applied delay moved by more than one hop."""
         try:
             if self.__m_delay_jumped:
                 self.__m_delay_jumped = False
@@ -95,11 +108,9 @@ class BulkDelayEstimator:
             pass
 
     def m_get_estimated_delay_ms(self) -> float:
-        """Return raw GCC-PHAT estimated bulk delay in milliseconds."""
+        """Return the bulk delay in ms: the GCC-PHAT estimate, or the set value in manual mode."""
         try:
-            return (float(self.__m_estimated_lag) * DspConstants.MS_PER_SEC) / float(
-                self.m_sample_rate
-            )
+            return DspUnitConverter.s_SamplesToMs(self.__m_estimated_lag, self.m_sample_rate)
         except Exception:
             return DspConstants.ZERO
         finally:
@@ -115,7 +126,7 @@ class BulkDelayEstimator:
             pass
 
     def m_is_locked(self) -> bool:
-        """Return True once consecutive GCC-PHAT peaks agree cleanly."""
+        """Return True once consecutive GCC-PHAT peaks agree."""
         try:
             return self.__m_is_locked
         except Exception:
@@ -132,46 +143,46 @@ class BulkDelayEstimator:
         finally:
             pass
 
-    def m_get_psr_score(self) -> float:
-        """Return latest GCC-PHAT peak-to-sidelobe ratio."""
+    def __m_count_missed_peak(self) -> bool:
+        """Forget the candidate delay after too many evaluations without a usable peak.
+
+        A weak real echo misses some evaluations and still has to lock, but two chance hits
+        far apart must not count as agreeing peaks.
+        """
         try:
-            return self.__m_psr_score
-        except Exception:
-            return DspConstants.ZERO
+            self.__m_missed_peaks += 1
+            if self.__m_missed_peaks <= AecConstants.CORR_STREAK_MAX_MISSED:
+                return False
+            self.__m_prev_candidate_lag = -1
+            self.__m_cand_streak = 0
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Missed-peak count failed: {exc}") from exc
         finally:
             pass
 
-    def m_is_degraded(self) -> bool:
-        """Return True when supervisor suspects stale alignment pending re-confirmation."""
-        try:
-            return self.__m_lock_supervisor.m_is_degraded()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_run_gcc_phat(
+    def __m_judge_search(
         self,
-        current_erle_db: float = DspConstants.ZERO,
-        tail_samples: int = 0,
-        divergence_resets: int = 0,
+        current_erle_db: float,
+        tail_samples: int,
+        divergence_resets: int,
     ) -> bool:
-        """Evaluate GCC-PHAT peak and apply non-destructive re-lock hysteresis."""
+        """Evaluate the peak of an ended search and apply non-destructive re-lock hysteresis."""
         try:
-            res = Aec_Compute_Gcc_Phat_Peak(
-                self.__m_ref_hist, self.__m_mic_hist, self.__m_max_delay_samples
-            )
+            res = self.__m_search.m_get_peak()
             if res is None:
+                self.__m_count_missed_peak()
                 return False
             peak_idx, psr = res
-            self.__m_psr_score = psr
             min_psr = (
                 AecConstants.CORR_RELOCK_MIN_PSR
                 if self.__m_is_locked
                 else AecConstants.CORR_MIN_PSR
             )
             if psr < min_psr:
+                self.__m_count_missed_peak()
                 return False
+            self.__m_missed_peaks = 0
 
             if (
                 self.__m_prev_candidate_lag >= 0
@@ -214,9 +225,7 @@ class BulkDelayEstimator:
             )
             in_tail = healthy_tail if use_healthy else degraded_tail_ok
             if not in_tail:
-                if abs(new_applied - self.__m_applied_delay) > AecConstants.PBFDAF_BLOCK_SIZE:
-                    self.__m_delay_jumped = True
-                self.__m_applied_delay = new_applied
+                self.__m_apply_delay(new_applied)
                 self.__m_estimated_lag = peak_idx
                 self.__m_lock_supervisor.m_on_lock_acquired(divergence_resets)
             else:
@@ -228,74 +237,116 @@ class BulkDelayEstimator:
                     self.__m_lock_supervisor.m_on_in_tail_confirmed(divergence_resets)
             self.__m_is_locked = True
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"GCC-PHAT delay search failed: {exc}") from exc
         finally:
             pass
 
-    def m_push_and_align(
+    def __m_apply_delay(self, delay_samples: int) -> bool:
+        """Delay the reference by delay_samples; True for a jump that the filter cannot follow.
+
+        What the adaptive filter learned belongs to the old delay.
+        """
+        try:
+            distance = abs(delay_samples - self.__m_applied_delay)
+            self.__m_applied_delay = delay_samples
+            if not self.__m_has_aligned or distance <= AecConstants.PBFDAF_BLOCK_SIZE:
+                return False
+            self.__m_delay_jumped = True
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Reference delay was not applied: {exc}") from exc
+        finally:
+            pass
+
+    def m_push_history(self, ref_in: np.ndarray, mic_in: np.ndarray) -> bool:
+        """Store one hop for the delay search; also in manual mode, for a later search."""
+        try:
+            block_length = int(ref_in.shape[0])
+            hist_len = self.__m_ref_hist.shape[0]
+            keep = hist_len - block_length
+            self.__m_ref_hist[:keep] = self.__m_ref_hist[block_length:]
+            self.__m_ref_hist[keep:] = ref_in[:block_length]
+            self.__m_mic_hist[:keep] = self.__m_mic_hist[block_length:]
+            self.__m_mic_hist[keep:] = mic_in[:block_length]
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Delay search history failed: {exc}") from exc
+        finally:
+            pass
+
+    def m_track_delay(
         self,
         ref_in: np.ndarray,
-        mic_in: np.ndarray,
-        aligned_out: np.ndarray,
-        manual_ms: float,
-        auto_mode: bool,
-        current_erle_db: float = DspConstants.ZERO,
-        tail_samples: int = 0,
-        dtd_active: bool = False,
-        has_ref: bool = True,
-        divergence_resets: int = 0,
-    ) -> int:
-        """Track reference/mic histories and output delay-aligned reference block."""
-        try:
-            n = int(ref_in.shape[0])
-            if n <= 0:
-                return 0
-            hist_len = self.__m_ref_hist.shape[0]
-            if n >= hist_len:
-                np.copyto(self.__m_ref_hist, ref_in[n - hist_len : n], casting="unsafe")
-                np.copyto(self.__m_mic_hist, mic_in[n - hist_len : n], casting="unsafe")
-            else:
-                keep = hist_len - n
-                self.__m_ref_hist[:keep] = self.__m_ref_hist[n:]
-                self.__m_ref_hist[keep:] = ref_in[:n]
-                self.__m_mic_hist[:keep] = self.__m_mic_hist[n:]
-                self.__m_mic_hist[keep:] = mic_in[:n]
+        current_erle_db: float,
+        tail_samples: int,
+        dtd_active: bool,
+        has_ref: bool,
+        divergence_resets: int,
+    ) -> bool:
+        """Automatic mode: search the delay in the history; True on the hop that ends a search.
 
-            if auto_mode:
-                blk_ref_e = LevelMeter.s_Power(ref_in)
-                allow_dtd_probe, trigger_unlock = self.__m_lock_supervisor.m_observe(
-                    is_locked=self.__m_is_locked,
-                    has_ref=has_ref,
-                    ref_energy=blk_ref_e,
-                    erle_db=current_erle_db,
+        A search starts every few hops and does one part per hop, so it ends some hops later.
+        """
+        try:
+            allow_dtd_probe, trigger_unlock = self.__m_lock_supervisor.m_observe(
+                is_locked=self.__m_is_locked,
+                has_ref=has_ref,
+                ref_energy=LevelMeter.s_MeanSquare(ref_in),
+                erle_db=current_erle_db,
+                divergence_resets=divergence_resets,
+            )
+            if trigger_unlock:
+                self.__m_is_locked = False
+                self.__m_prev_candidate_lag = -1
+                self.__m_cand_streak = 0
+                self.__m_search.m_cancel()  # it belongs to the streak that ends here
+            has_ended = self.__m_search.m_advance()
+            if has_ended:
+                self.__m_judge_search(
+                    current_erle_db=current_erle_db,
+                    tail_samples=tail_samples,
                     divergence_resets=divergence_resets,
                 )
-                if trigger_unlock:
-                    self.__m_is_locked = False
-                    self.__m_prev_candidate_lag = -1
-                    self.__m_cand_streak = 0
-                if has_ref:
-                    self.__m_block_counter += 1
-                    if (
-                        self.__m_block_counter % AecConstants.CORR_UPDATE_INTERVAL_BLOCKS
-                    ) == 0 and (not (self.__m_is_locked and dtd_active) or allow_dtd_probe):
-                        self.__m_run_gcc_phat(
-                            current_erle_db=current_erle_db,
-                            tail_samples=tail_samples,
-                            divergence_resets=divergence_resets,
-                        )
-                target_delay = self.__m_applied_delay
-            else:
-                manual_samples = DspUnitConverter.s_MsToSamples(manual_ms, self.m_sample_rate)
-                target_delay = max(0, min(self.__m_max_delay_samples, manual_samples))
-                self.__m_applied_delay = target_delay
-                self.__m_estimated_lag = target_delay
-                self.__m_is_locked = True
-                self.__m_lock_supervisor.m_on_lock_acquired(divergence_resets)
+            if not has_ref:
+                return has_ended
+            self.__m_block_counter += 1
+            is_due = self.__m_block_counter % AecConstants.CORR_UPDATE_INTERVAL_BLOCKS == 0
+            is_masked = self.__m_is_locked and dtd_active and not allow_dtd_probe
+            if is_due and not is_masked:
+                self.__m_search.m_start(
+                    self.__m_ref_hist, self.__m_mic_hist, self.__m_max_delay_samples
+                )
+            return has_ended
+        except Exception as exc:
+            raise RuntimeError(f"Delay tracking failed: {exc}") from exc
+        finally:
+            pass
 
+    def m_set_manual_delay(self, delay_ms: float, divergence_resets: int) -> bool:
+        """Manual mode: apply the delay the user has set; True when that was a jump."""
+        try:
+            samples = DspUnitConverter.s_Clamp(
+                DspUnitConverter.s_MsToSamples(delay_ms, self.m_sample_rate),
+                0,
+                self.__m_max_delay_samples,
+            )
+            self.__m_search.m_cancel()
+            self.__m_estimated_lag = samples
+            self.__m_is_locked = True
+            self.__m_lock_supervisor.m_on_lock_acquired(divergence_resets)
+            return self.__m_apply_delay(samples)
+        except Exception as exc:
+            raise RuntimeError(f"Manual delay was not applied: {exc}") from exc
+        finally:
+            pass
+
+    def m_align(self, ref_in: np.ndarray, aligned_out: np.ndarray) -> int:
+        """Write the reference hop, delayed as last applied, into aligned_out."""
+        try:
+            self.__m_has_aligned = True
             return self.__m_delay_line.m_write_and_read(
-                ref_in, aligned_out, delay_samples=target_delay
+                ref_in, aligned_out, delay_samples=self.__m_applied_delay
             )
         except Exception as exc:
             raise RuntimeError(f"BulkDelayEstimator align failed: {exc}") from exc

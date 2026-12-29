@@ -20,12 +20,13 @@ class EqRemovalDesigner:
             pass
 
     @staticmethod
-    def s_Append(
+    def s_AppendOrSilence(
         sos: np.ndarray, kept_hz: np.ndarray, removed: np.ndarray, sample_rate: int
     ) -> np.ndarray:
         """Add one elliptic filter per removed region, deeper by whatever the bells boost there.
 
-        Bands above the usable top of a low sample rate are kept at that top.
+        A region that leaves no band to keep on either side replaces the whole EQ (sos included)
+        by the silence section.
         """
         try:
             limit = EqConstants.EDGE_NYQUIST_RATIO * sample_rate
@@ -33,6 +34,10 @@ class EqRemovalDesigner:
             for low, high in removed:
                 if low >= limit:
                     continue
+                choice = EqRemovalDesigner.c_ChooseFilter(low, high, kept_hz, limit)
+                if choice is None:
+                    return EqRemovalDesigner.s_Silence()
+                kind, passed, stopped = choice
                 probe = np.linspace(low, min(high, limit), EqConstants.REMOVAL_PROBE_POINTS)
                 boost = np.max(SosResponseEvaluator.s_MagnitudeDb(sos, probe, sample_rate))
                 depth = (
@@ -40,19 +45,6 @@ class EqRemovalDesigner:
                     + EqConstants.REMOVAL_MARGIN_DB
                     + max(float(boost), 0.0)
                 )
-                below, above = kept_hz[kept_hz < low], kept_hz[kept_hz > high]
-                if len(above) and above[0] >= limit:
-                    reaches_top = high * EqConstants.CLIPPED_EDGE_RATIO > limit
-                    above = above[:0] if reaches_top else np.array([limit])
-                if not len(below) and not len(above):
-                    return EqRemovalDesigner.s_Silence()
-                if len(below) and len(above):
-                    kind, passed = FilterKind.BANDSTOP, (below[-1], above[0])
-                    stopped = (low, high)
-                elif len(below):
-                    kind, passed, stopped = FilterKind.LOWPASS, (below[-1],), (low,)
-                else:
-                    kind, passed, stopped = FilterKind.HIGHPASS, (above[0],), (high,)
                 stages.append(
                     BiquadDesigner.s_EllipticSos(
                         kind,
@@ -65,6 +57,31 @@ class EqRemovalDesigner:
                 )
             return np.concatenate(stages)
         except Exception as exc:
-            raise RuntimeError("EqRemovalDesigner.s_Append failed") from exc
+            raise RuntimeError("EqRemovalDesigner.s_AppendOrSilence failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_ChooseFilter(
+        low: float, high: float, kept_hz: np.ndarray, limit: float
+    ) -> tuple[FilterKind, tuple[float, ...], tuple[float, ...]] | None:
+        """Choose kind, passband and stopband edges for one region; None means nothing passes.
+
+        limit is the usable top of the sample rate: kept bands above it count as sitting there.
+        """
+        try:
+            below, above = kept_hz[kept_hz < low], kept_hz[kept_hz > high]
+            if len(above) and above[0] >= limit:
+                reaches_top = high * EqConstants.CLIPPED_EDGE_RATIO > limit
+                above = above[:0] if reaches_top else np.array([limit])
+            if len(below) and len(above):
+                return (FilterKind.BANDSTOP, (below[-1], above[0]), (low, high))
+            if len(below):
+                return (FilterKind.LOWPASS, (below[-1],), (low,))
+            if len(above):
+                return (FilterKind.HIGHPASS, (above[0],), (high,))
+            return None
+        except Exception as exc:
+            raise RuntimeError("EqRemovalDesigner.c_ChooseFilter failed") from exc
         finally:
             pass

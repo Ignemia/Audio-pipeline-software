@@ -1,4 +1,4 @@
-"""Visual equalizer node (Task 14-001)."""
+"""Visual equalizer node."""
 
 import threading
 
@@ -6,28 +6,35 @@ import numpy as np
 
 from src.dsp_core import (
     AudioNode,
+    AudioNodeConstants,
     DspBaseConstants,
     DspLog,
     IAsyncWorkerNode,
+    IDeferrableDesignNode,
+    ILinkedParameterNode,
     IResponseCurveNode,
     NodeIds,
     NodeImplementationStatus,
+    ResponseCurve,
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, DspUnitConverter, ScratchBuffer
+from src.dsp_math import FaultCoverCrossfader, SampleSanitizer, ScratchBuffer
 from src.dsp_nodes.eq.eq_constants import EqConstants
-from src.dsp_nodes.eq.eq_design import EqDesign
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
 from src.dsp_nodes.eq.eq_filter_bank import EqFilterBank
-from src.dsp_nodes.eq.eq_node.utils import Eq_Publish_Telemetry
+from src.dsp_nodes.eq.eq_node.enums import EqRequestOutcome
+from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
+from src.dsp_nodes.eq.eq_parameter_rules import EqParameterRules
 from src.dsp_nodes.eq.eq_response_reporter import EqResponseReporter
 from src.dsp_nodes.eq.eq_settings import EqSettings
 
 
-class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
+class EqNode(
+    AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNode, IDeferrableDesignNode
+):
     """Orchestrates parameters, design and filtering; DSP lives in src/dsp_math."""
 
     def __init__(
@@ -47,8 +54,8 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             self.__m_bank: EqFilterBank = EqFilterBank(sample_rate)
             self.__m_requested: tuple[EqSettings, int] | None = None
             self.__m_request_lock: threading.Lock = threading.Lock()
-            self.__m_published_design: EqDesign | None = None
             self.__m_follower: bool = followed_slot is not None
+            self.__m_is_deferred: bool = False  # a load is running: design only at its end
             self.__m_in_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
             self.__m_out_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
             super().__init__(
@@ -57,52 +64,73 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
-            self.m_parameters = self.__m_config.m_snapshot_params()
+            if not self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate)):
+                raise RuntimeError(AudioNodeConstants.MSG_BYPASS_REFUSED)
+            self.m_parameters.update(self.__m_config.m_snapshot_params())
             self.__m_request_design()
         except Exception as exc:
             raise RuntimeError(f"Failed initializing EqNode: {exc}") from exc
         finally:
             pass
 
-    def __m_request_design(self) -> bool:
-        """Have the current settings designed if they are new."""
+    def __m_request_design(self) -> EqRequestOutcome:
+        """Have the current settings designed if they are new or their design failed."""
         try:
             if self.__m_follower:
-                return False
+                return EqRequestOutcome.FOLLOWS_ANOTHER
             with self.__m_request_lock:
                 if not self.__m_config.m_check_consistency({}).m_is_ok():
-                    return False
+                    return EqRequestOutcome.LISTS_DISAGREE
                 request = (self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate)
-                if request == self.__m_requested:
-                    return False
+                if request == self.__m_requested and not self.__m_worker.m_has_failed(request):
+                    return EqRequestOutcome.UNCHANGED
                 self.__m_requested = request
-                return self.__m_worker.m_submit(*request)
+                if self.__m_worker.m_submit(*request):
+                    return EqRequestOutcome.SUBMITTED
+                return EqRequestOutcome.FAILED
         except Exception as exc:
             raise RuntimeError(f"EQ design request failed: {exc}") from exc
         finally:
             pass
 
-    def m_bump_param_version(self) -> int:
-        """A new version (single change or end of a batch) asks for a new design."""
+    def m_on_parameters_changed(self) -> bool:
+        """A single change or the end of a batch asks for a new design."""
         try:
-            before = self.m_param_version
-            version = super().m_bump_param_version()
-            if version != before:
-                self.__m_request_design()
-            return version
+            if self.__m_is_deferred:
+                return False
+            return self.__m_request_design() == EqRequestOutcome.SUBMITTED
         except Exception as exc:
             DspLog.s_Error("EQ design failed", self.m_node_id, exc=exc)
-            return self.m_param_version
+            return False
+        finally:
+            pass
+
+    def m_defer_design(self) -> bool:
+        """Ask for no design until m_resume_design; the last one stays in use."""
+        try:
+            self.__m_is_deferred = True
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_resume_design(self) -> bool:
+        """Design the present settings if they need it; True if that was asked for."""
+        try:
+            self.__m_is_deferred = False
+            return self.m_on_parameters_changed()
+        except Exception:
+            return False
         finally:
             pass
 
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check of one value."""
         try:
-            parsed = self.__m_config.m_parse(param_name, value)
+            parsed = EqParameterRules.s_Parse(param_name, value)
             if parsed.m_is_err():
-                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                return parsed.m_as_error(False)
             return super().m_validate_parameter(param_name, value)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -127,12 +155,16 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate and store one value; the design follows once the lists agree."""
         try:
-            parsed = self.__m_config.m_parse(param_name, value)
+            parsed = EqParameterRules.s_Parse(param_name, value)
             if parsed.m_is_err():
-                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                return parsed.m_as_error(False)
             canonical = parsed.m_get_data()
             stored = list(canonical) if isinstance(canonical, list) else canonical
-            self.__m_config.m_store(param_name, canonical)
+            known = param_name in EqParamKeys.ALL_KEYS  # other keys are kept by the base only
+            if known and not self.__m_config.m_store(param_name, canonical):
+                return ServiceResult.s_Err(
+                    f"Failed storing EQ parameter {param_name}", StatusCode.ERROR, False
+                )
             return super().m_set_parameter(param_name, stored)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -141,14 +173,24 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
         finally:
             pass
 
-    def m_get_response_curve(self) -> ServiceResult[dict[str, object]]:
-        """Report for the current settings, computed on the caller's thread and cached."""
+    def m_get_linked_parameter_keys(self) -> tuple[str, ...]:
+        """Return the keys of the bands, which only fit together."""
+        try:
+            return EqParamKeys.BAND_KEYS
+        except Exception:
+            return ()
+        finally:
+            pass
+
+    def m_get_response_curve(self) -> ServiceResult[ResponseCurve]:
+        """Report for the current settings: of the published design when it is for them."""
         try:
             consistent = self.__m_config.m_check_consistency({})
             if consistent.m_is_err():
-                return ServiceResult.s_Err(consistent.m_get_message(), consistent.m_get_code())
+                return consistent.m_as_error()
+            settings = self.__m_config.m_get_settings(self.m_config_mode)
             return self.__m_reporter.m_get_report(
-                self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate
+                settings, self.m_sample_rate, self.__m_slot.m_read()
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"EQ report failed: {exc}", StatusCode.ERROR)
@@ -159,9 +201,10 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
         """Redesign for the new rate."""
         try:
             result = super().m_set_sample_rate(sample_rate)
-            if result.m_is_ok():
-                self.__m_bank.m_configure(self.m_sample_rate)
-                self.__m_request_design()
+            if result.m_is_ok() and not self.__m_bank.m_configure(self.m_sample_rate):
+                return ServiceResult.s_Err(
+                    "EQ filters refused the sample rate", StatusCode.ERROR, False
+                )
             return result
         except Exception as exc:
             return ServiceResult.s_Err(f"Sample rate change failed: {exc}", StatusCode.ERROR, False)
@@ -171,10 +214,9 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
     def m_clear_parameters(self) -> bool:
         """Restore defaults before hydration."""
         try:
-            cleared = super().m_clear_parameters()
             reset = self.__m_config.m_reset_defaults()
-            self.m_parameters = self.__m_config.m_snapshot_params()
-            self.__m_request_design()
+            cleared = super().m_clear_parameters()  # asks for a design unless deferred
+            self.m_parameters.update(self.__m_config.m_snapshot_params())
             return cleared and reset
         except Exception:
             return False
@@ -194,7 +236,8 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
     def m_prepare_resume(self) -> int:
         """Start cold after a bypass; there is no latency to fill."""
         try:
-            self.__m_bank.m_reset()
+            if not self.__m_bank.m_reset():
+                raise RuntimeError("EQ filters were not reset")
             return 0
         except Exception as exc:
             raise RuntimeError(f"EqNode resume failed: {exc}") from exc
@@ -267,15 +310,10 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             self.__m_in_buf = ScratchBuffer.s_Ensure(self.__m_in_buf, count)
             self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, count)
             src, out = self.__m_in_buf[:count], self.__m_out_buf[:count]
-            DspUnitConverter.s_SanitizeInto(audio_buffer, src)
+            SampleSanitizer.s_SanitizeInto(audio_buffer, src)
             design = self.__m_slot.m_read()
-            if (
-                design is not None
-                and self.__m_bank.m_apply(design)
-                and design is not self.__m_published_design
-            ):
-                self.__m_published_design = design
-                Eq_Publish_Telemetry(self.m_telemetry, design)
+            if design is not None and self.__m_bank.m_can_take(design):
+                self.__m_bank.m_apply(design)
             self.__m_bank.m_process_into(src, out, count)
             return out
         except Exception as exc:

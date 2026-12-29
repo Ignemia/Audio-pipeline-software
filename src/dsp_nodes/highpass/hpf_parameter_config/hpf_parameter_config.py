@@ -1,7 +1,7 @@
 """Validated high-pass parameter store and effective-Q resolver."""
 
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
-from src.dsp_math import DspValueValidator
+from src.dsp_math import DspValueValidator, HighPassSosDesigner
 from src.dsp_nodes.highpass.enums import HpfSlopeOrder
 from src.dsp_nodes.highpass.hpf_constants import HpfConstants
 from src.dsp_nodes.highpass.hpf_param_keys import HpfParamKeys
@@ -10,12 +10,15 @@ from src.dsp_nodes.highpass.hpf_param_keys import HpfParamKeys
 class HpfParameterConfig:
     """Parses, stores and resolves cutoff / slope / qFactor for HighPassFilterNode."""
 
+    __m_cutoff_hz: float
+    __m_slope: HpfSlopeOrder
+    __m_q_factor: float
+
     def __init__(self) -> None:
         """Start at the calibrated defaults."""
         try:
-            self.__m_cutoff_hz: float = HpfConstants.DEFAULT_CUTOFF_HZ
-            self.__m_slope: HpfSlopeOrder = HpfSlopeOrder.ORDER_3
-            self.__m_q: float = HpfConstants.DEFAULT_Q_FACTOR
+            if not self.m_reset_defaults():
+                raise RuntimeError("Failed restoring HpfParameterConfig defaults")
         except Exception as exc:
             raise RuntimeError("Failed to initialize HpfParameterConfig") from exc
         finally:
@@ -57,30 +60,30 @@ class HpfParameterConfig:
     def c_Err(res: ServiceResult[float]) -> ServiceResult[object]:
         """Re-wrap a failed float parse as an object-typed error."""
         try:
-            return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+            return res.m_as_error()
         except Exception:
             return ServiceResult.s_Err("HPF validation error", StatusCode.INVALID_PARAMETER)
         finally:
             pass
 
     def m_store(self, key: str, canonical: object) -> bool:
-        """Store an already-parsed canonical value; returns False for non-HPF keys."""
+        """Store an already-parsed canonical value; False only for a key that is not HPF's."""
         try:
             if key == HpfParamKeys.CUTOFF and isinstance(canonical, float):
                 self.__m_cutoff_hz = canonical
                 return True
             if key == HpfParamKeys.Q_FACTOR and isinstance(canonical, float):
-                self.__m_q = canonical
+                self.__m_q_factor = canonical
                 return True
             if key == HpfParamKeys.SLOPE:
                 slope = HpfSlopeOrder.c_TryFromInput(canonical)
                 if slope is None:
-                    return False
+                    raise ValueError(f"no slope for {canonical!r}")
                 self.__m_slope = slope
                 return True
             return False
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"HpfParameterConfig could not store {key}: {exc}") from exc
         finally:
             pass
 
@@ -98,14 +101,14 @@ class HpfParameterConfig:
         try:
             return self.__m_slope
         except Exception:
-            return HpfSlopeOrder.ORDER_3
+            return HpfConstants.DEFAULT_SLOPE
         finally:
             pass
 
     def m_get_q_factor(self) -> float:
         """Return the stored (user) qFactor."""
         try:
-            return self.__m_q
+            return self.__m_q_factor
         except Exception:
             return HpfConstants.DEFAULT_Q_FACTOR
         finally:
@@ -115,10 +118,10 @@ class HpfParameterConfig:
         """Return Butterworth Q in Basic Mode, the stored qFactor in Advanced Mode."""
         try:
             if mode == NodeConfigMode.ADVANCED:
-                return self.__m_q
-            return HpfConstants.BUTTERWORTH_Q
+                return self.__m_q_factor
+            return HighPassSosDesigner.BUTTERWORTH_Q
         except Exception:
-            return HpfConstants.BUTTERWORTH_Q
+            return HighPassSosDesigner.BUTTERWORTH_Q
         finally:
             pass
 
@@ -126,8 +129,8 @@ class HpfParameterConfig:
         """Restore the calibrated defaults."""
         try:
             self.__m_cutoff_hz = HpfConstants.DEFAULT_CUTOFF_HZ
-            self.__m_slope = HpfSlopeOrder.ORDER_3
-            self.__m_q = HpfConstants.DEFAULT_Q_FACTOR
+            self.__m_slope = HpfConstants.DEFAULT_SLOPE
+            self.__m_q_factor = HpfConstants.DEFAULT_Q_FACTOR
             return True
         except Exception:
             return False
@@ -140,7 +143,7 @@ class HpfParameterConfig:
             return {
                 HpfParamKeys.CUTOFF: self.__m_cutoff_hz,
                 HpfParamKeys.SLOPE: self.__m_slope.value,
-                HpfParamKeys.Q_FACTOR: self.__m_q,
+                HpfParamKeys.Q_FACTOR: self.__m_q_factor,
             }
         except Exception:
             return {}

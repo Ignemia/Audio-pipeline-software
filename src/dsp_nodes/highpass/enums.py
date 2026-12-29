@@ -1,10 +1,11 @@
 """High-pass filter slope order and preset identifier enumerations."""
 
-from src.common import TextEnum
+from src.dsp_core import TextEnum
+from src.dsp_math import DspConstants
 
 
 class HpfSlopeOrder(TextEnum):
-    """Supported slope strings (matching PanelHpf.vue) and their filter orders."""
+    """Supported slope strings (matching RaPanelHpf.vue) and their filter orders."""
 
     ORDER_1 = "6 dB/oct"
     ORDER_2 = "12 dB/oct"
@@ -18,8 +19,7 @@ class HpfSlopeOrder(TextEnum):
             if isinstance(raw, bool):
                 return None
             if isinstance(raw, int):
-                members = list(cls)
-                return members[raw - 1] if 1 <= raw <= len(members) else None
+                return next((slope for slope in cls if slope.m_get_order_int() == raw), None)
             if not isinstance(raw, str):
                 return None
             return cls.s_TryFromStr(" ".join(raw.split()))
@@ -29,11 +29,12 @@ class HpfSlopeOrder(TextEnum):
             pass
 
     def m_get_order_int(self) -> int:
-        """Return the filter order 1..4."""
+        """Return the filter order 1..4, read from the dB per octave the member is named by."""
         try:
-            return list(type(self)).index(self) + 1
-        except Exception:
-            return 0
+            db_per_octave = int(self.value.split(" ", 1)[0])
+            return db_per_octave // DspConstants.DB_PER_OCTAVE_PER_ORDER
+        except Exception as exc:
+            raise RuntimeError(f"HpfSlopeOrder without a slope in its text: {self.value}") from exc
         finally:
             pass
 

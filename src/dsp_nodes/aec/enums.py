@@ -2,12 +2,15 @@
 
 from enum import Enum
 
+from src.dsp_core import TextEnum
 
-class AecDelayMode(Enum):
+
+class AecDelayMode(TextEnum):
     """Acoustic delay alignment mode."""
 
     AUTO = "auto"
     MANUAL = "manual"
+
 
 
 class AecOperatingState(Enum):
@@ -19,7 +22,7 @@ class AecOperatingState(Enum):
     DOUBLE_TALK = "DOUBLE_TALK"
 
     @classmethod
-    def from_runtime_flags(
+    def c_FromRuntimeFlags(
         cls,
         has_ref: bool,
         locked: bool,
@@ -38,4 +41,3 @@ class AecOperatingState(Enum):
             return cls.IDLE_NO_REF
         finally:
             pass
-

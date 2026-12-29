@@ -6,9 +6,8 @@ import numpy as np
 import pytest
 
 from src.dsp_core import AudioNode
-from src.dsp_graph.audio_pipeline_service.utils import Pipeline_Evaluate_Chain
+from src.dsp_graph.chain_executor import ChainExecutor
 from src.dsp_math import SilenceSleepController, SleepState
-from src.dsp_nodes.denoise import DenoiseConstants
 from src.dsp_nodes.speech_gate import FailPolicy, SpeechGateNode
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.dummy_gain_node import DummyGainNode
@@ -53,7 +52,7 @@ class TestDenoiseSleep:
                 if gate is not None:
                     gate.m_open = not closed[0] <= start < closed[1]
                 block = signal[start : start + BLOCK].copy()
-                out[start : start + BLOCK] = Pipeline_Evaluate_Chain(block, chain)
+                out[start : start + BLOCK] = ChainExecutor.s_Run(block, chain)
             return out
         except Exception:
             raise
@@ -96,11 +95,27 @@ class TestDenoiseSleep:
             gate = StubGateNode()
             self.c_Run((gate, node), gate, DenoiseHarness.s_Tone(2.0), (CLOSE_AT, 2 * CLOSE_AT))
             hops = engine.m_hops
-            assert node.m_publish_denoise_status()["asleep"] is True
+            assert node.m_get_denoise_status().m_asleep is True
             hum = np.full(BLOCK, 1e-5, np.float32)
             for _ in range(20):
-                assert not Pipeline_Evaluate_Chain(hum, (gate, node)).any()
+                assert not ChainExecutor.s_Run(hum, (gate, node)).any()
             assert engine.m_hops == hops
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_falling_asleep_clears_the_model_once(self) -> None:
+        """What the model remembers of the last sentence is gone when the next one begins."""
+        try:
+            node, engine = self.c_Node()
+            gate = StubGateNode()
+            signal = DenoiseHarness.s_Tone(TOTAL / 48000)
+            self.c_Run((gate, node), gate, signal[:CLOSE_AT], (TOTAL, TOTAL))
+            resets = engine.m_resets
+            self.c_Run((gate, node), gate, signal[CLOSE_AT:], (0, OPEN_AT - CLOSE_AT))
+            assert node.m_get_denoise_status().m_asleep is False
+            assert engine.m_resets == resets + 1
         except Exception:
             raise
         finally:
@@ -140,8 +155,8 @@ class TestDenoiseSleep:
             signal = DenoiseHarness.s_Tone(2.0)
             self.c_Run(chains[case], gate, signal, (0, signal.size))
             assert engine.m_hops == signal.size // DenoiseHarness.HOP
-            status = node.m_publish_denoise_status()
-            assert status["asleep"] is False and status["speech_gate_first"] is False
+            status = node.m_get_denoise_status()
+            assert status.m_asleep is False and status.m_speech_gate_first is False
         except Exception:
             raise
         finally:
@@ -172,7 +187,6 @@ class TestDenoiseSleep:
             assert controller.m_update(True, False, 100, 250) == SleepState.ACTIVE
             assert controller.m_update(True, True, 100, 250) == SleepState.DRAINING
             assert controller.m_update(False, True, 100, 250) == SleepState.ACTIVE
-            assert DenoiseConstants.CLEAR_MODEL_MEMORY
         except Exception:
             raise
         finally:

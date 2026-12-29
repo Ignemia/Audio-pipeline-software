@@ -13,6 +13,8 @@ from src.dsp_nodes.denoise import (
     DenoiseNode,
     DenoiseParamKeys,
 )
+from src.dsp_nodes.denoise.denoise_engine_switch import DenoiseEngineSwitch
+from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
@@ -28,7 +30,7 @@ class TestAudioRestart:
         """Return a node that has not loaded anything yet; its engine quarters the voice."""
         try:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=GAIN))
-            node = DenoiseNode(engine_factory=factory)
+            node = DenoiseNode(**DenoiseHarness.s_Parts(factory))
             assert node.m_apply_parameter_batch(
                 {DenoiseParamKeys.LIMIT: DenoiseHarness.WET_ONLY_DB}
             ).m_is_ok()
@@ -53,6 +55,37 @@ class TestAudioRestart:
             raise
         finally:
             pass
+
+    def test_a_load_that_ends_during_a_rate_change_stays_switched_in(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A device change can fall into the last moment of a load."""
+        node = self.m_make()
+        racers: list[threading.Thread] = []
+        set_rate = DenoiseStreamAligner.m_set_sample_rate
+
+        def Racing_Rate(stream: DenoiseStreamAligner, *args: Any) -> bool:
+            """Let the load end while the node takes the new rate."""
+            try:
+                if not racers:
+                    racers.append(threading.Thread(target=node.m_load_engine))
+                    racers[0].start()
+                    racers[0].join(0.5)
+                return set_rate(stream, *args)
+            except Exception:
+                raise
+            finally:
+                pass
+
+        try:
+            monkeypatch.setattr(DenoiseStreamAligner, "m_set_sample_rate", Racing_Rate)
+            assert node.m_set_sample_rate(44100).m_is_ok()
+            racers[0].join(TIMEOUT_S)
+            assert node.m_get_latency_samples() > 0  # 0: loaded, but left switched off for good
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()
 
     def test_preview_works_again_after_audio_restarts(self) -> None:
         """The graph keeps its preview copy, so the node has to start it again."""
@@ -118,28 +151,30 @@ class TestAudioRestart:
         finally:
             node.m_stop_async_worker()
 
-    def test_audio_starting_as_the_engine_loads_starts_the_worker(self) -> None:
+    def test_audio_starting_as_the_engine_loads_starts_the_worker(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The start may fall between the loader's look at the audio and its "ready"."""
         racers: list[threading.Thread] = []
         before = set(threading.enumerate())
 
-        class RacingNode(DenoiseNode):
-            """Starts audio from another thread just before "ready" is stored."""
+        def Racing_Setattr(switch: DenoiseEngineSwitch, name: str, value: object) -> bool:
+            """Start audio from another thread just before "ready" is stored."""
+            try:
+                if name == "_DenoiseEngineSwitch__m_ready" and value is True and not racers:
+                    racers.append(threading.Thread(target=node.m_start_async_worker))
+                    racers[0].start()
+                    racers[0].join(0.3)
+                object.__setattr__(switch, name, value)
+                return True
+            except Exception:
+                raise
+            finally:
+                pass
 
-            def __setattr__(self, name: str, value: object) -> None:
-                """Let the other thread run first, as far as it can."""
-                try:
-                    if name == "_DenoiseNode__m_ready" and value is True and not racers:
-                        racers.append(threading.Thread(target=self.m_start_async_worker))
-                        racers[0].start()
-                        racers[0].join(0.3)
-                    super().__setattr__(name, value)
-                except Exception:
-                    raise
-                finally:
-                    pass
-
-        node = RacingNode(engine_factory=FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+        monkeypatch.setattr(DenoiseEngineSwitch, "__setattr__", Racing_Setattr)
+        parts = DenoiseHarness.s_Parts(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+        node = DenoiseNode(**parts)
         try:
             assert node.m_load_engine().m_is_ok()
             racers[0].join(TIMEOUT_S)

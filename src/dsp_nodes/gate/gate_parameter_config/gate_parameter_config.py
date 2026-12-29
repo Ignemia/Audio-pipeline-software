@@ -1,148 +1,235 @@
-"""Encapsulated parameter state and validation-backed updates for NoiseGateNode."""
+"""Validation and storage of the Noise Gate parameters."""
 
-from src.dsp_core import NodeConfigMode
-from src.dsp_math import DspUnitConverter
-from src.dsp_nodes.gate.enums import GateDetectMode
+from collections.abc import Mapping
+from dataclasses import replace
+from types import MappingProxyType
+from typing import Any, ClassVar
+
+from src.dsp_core import FloatParamSpec, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_math import DspValueValidator, LevelDetectMode
 from src.dsp_nodes.gate.gate_constants import GateConstants
 from src.dsp_nodes.gate.gate_param_keys import GateParamKeys
+from src.dsp_nodes.gate.gate_settings import GateSettings
 
 
 class GateParameterConfig:
-    """Mutable Noise Gate parameter configuration state."""
+    """Checks parameter values and keeps the accepted ones as one GateSettings."""
+
+    # Range, refusal message and GateSettings field of every number.
+    NUMBERS: ClassVar[Mapping[str, FloatParamSpec]] = MappingProxyType(
+        {
+            GateParamKeys.THRESH: FloatParamSpec(
+                GateConstants.MIN_THRESH_DB,
+                GateConstants.MAX_THRESH_DB,
+                GateConstants.MSG_INVALID_THRESH,
+                "m_thresh_db",
+            ),
+            GateParamKeys.CLOSE_THRESH: FloatParamSpec(
+                GateConstants.MIN_THRESH_DB,
+                GateConstants.MAX_THRESH_DB,
+                GateConstants.MSG_INVALID_CLOSE_THRESH,
+                "m_close_thresh_db",
+            ),
+            GateParamKeys.ATTACK: FloatParamSpec(
+                GateConstants.MIN_ATTACK_MS,
+                GateConstants.MAX_ATTACK_MS,
+                GateConstants.MSG_INVALID_ATTACK,
+                "m_attack_ms",
+            ),
+            GateParamKeys.HOLD: FloatParamSpec(
+                GateConstants.MIN_HOLD_MS,
+                GateConstants.MAX_HOLD_MS,
+                GateConstants.MSG_INVALID_HOLD,
+                "m_hold_ms",
+            ),
+            GateParamKeys.RELEASE: FloatParamSpec(
+                GateConstants.MIN_RELEASE_MS,
+                GateConstants.MAX_RELEASE_MS,
+                GateConstants.MSG_INVALID_RELEASE,
+                "m_release_ms",
+            ),
+            GateParamKeys.FLOOR: FloatParamSpec(
+                GateConstants.MIN_FLOOR_DB,
+                GateConstants.MAX_FLOOR_DB,
+                GateConstants.MSG_INVALID_FLOOR,
+                "m_floor_db",
+            ),
+            GateParamKeys.SIDECHAIN_HPF_HZ: FloatParamSpec(
+                GateConstants.MIN_SIDECHAIN_HPF_HZ,
+                GateConstants.MAX_SIDECHAIN_HPF_HZ,
+                GateConstants.MSG_INVALID_SC_HPF,
+                "m_sidechain_hpf_hz",
+            ),
+            GateParamKeys.SIDECHAIN_LPF_HZ: FloatParamSpec(
+                GateConstants.MIN_SIDECHAIN_LPF_HZ,
+                GateConstants.MAX_SIDECHAIN_LPF_HZ,
+                GateConstants.MSG_INVALID_SC_LPF,
+                "m_sidechain_lpf_hz",
+            ),
+            GateParamKeys.RMS_WINDOW_MS: FloatParamSpec(
+                GateConstants.MIN_RMS_WINDOW_MS,
+                GateConstants.MAX_RMS_WINDOW_MS,
+                GateConstants.MSG_INVALID_RMS_WINDOW,
+                "m_rms_window_ms",
+            ),
+            GateParamKeys.LOOKAHEAD_MS: FloatParamSpec(
+                GateConstants.MIN_LOOKAHEAD_MS,
+                GateConstants.MAX_LOOKAHEAD_MS,
+                GateConstants.MSG_INVALID_LOOKAHEAD,
+                "m_lookahead_ms",
+            ),
+        }
+    )
+    SWITCHES: ClassVar[Mapping[str, str]] = MappingProxyType(
+        {
+            GateParamKeys.SIDECHAIN_ENABLED: "m_sidechain_enabled",
+            GateParamKeys.AUTO_FLOOR_MARGIN: "m_auto_floor_margin",
+        }
+    )
 
     def __init__(self) -> None:
-        """Initialize Noise Gate configuration fields to factory defaults."""
+        """Start at the factory defaults."""
         try:
-            self.m_thresh_db: float = GateConstants.DEFAULT_THRESH_DB
-            self.m_close_thresh_db: float = GateConstants.DEFAULT_CLOSE_THRESH_DB
-            self.m_attack_ms: float = GateConstants.DEFAULT_ATTACK_MS
-            self.m_hold_ms: float = GateConstants.DEFAULT_HOLD_MS
-            self.m_release_ms: float = GateConstants.DEFAULT_RELEASE_MS
-            self.m_floor_db: float = GateConstants.DEFAULT_FLOOR_DB
-            self.m_detect_mode: GateDetectMode = GateDetectMode.RMS
-            self.m_sidechain_enabled: bool = GateConstants.DEFAULT_SIDECHAIN_ENABLED
-            self.m_sidechain_hpf_hz: float = GateConstants.DEFAULT_SIDECHAIN_HPF_HZ
-            self.m_sidechain_lpf_hz: float = GateConstants.DEFAULT_SIDECHAIN_LPF_HZ
-            self.m_rms_window_ms: float = GateConstants.RMS_WINDOW_MS
-            self.m_auto_floor_margin: bool = GateConstants.DEFAULT_AUTO_FLOOR_MARGIN
-            self.m_lookahead_ms: float = GateConstants.DEFAULT_LOOKAHEAD_MS
+            self.__m_settings: GateSettings = GateSettings()
         except Exception as exc:
             raise RuntimeError(f"Failed initializing GateParameterConfig: {exc}") from exc
         finally:
             pass
 
-    def m_restore_defaults(self, target_params: dict[str, object]) -> bool:
-        """Reset all fields to factory defaults and write them to target_params."""
+    def m_get_settings(self) -> GateSettings:
+        """Return the values in use."""
         try:
-            self.m_thresh_db = GateConstants.DEFAULT_THRESH_DB
-            self.m_close_thresh_db = GateConstants.DEFAULT_CLOSE_THRESH_DB
-            self.m_attack_ms = GateConstants.DEFAULT_ATTACK_MS
-            self.m_hold_ms = GateConstants.DEFAULT_HOLD_MS
-            self.m_release_ms = GateConstants.DEFAULT_RELEASE_MS
-            self.m_floor_db = GateConstants.DEFAULT_FLOOR_DB
-            self.m_detect_mode = GateDetectMode.RMS
-            self.m_sidechain_enabled = GateConstants.DEFAULT_SIDECHAIN_ENABLED
-            self.m_sidechain_hpf_hz = GateConstants.DEFAULT_SIDECHAIN_HPF_HZ
-            self.m_sidechain_lpf_hz = GateConstants.DEFAULT_SIDECHAIN_LPF_HZ
-            self.m_rms_window_ms = GateConstants.RMS_WINDOW_MS
-            self.m_auto_floor_margin = GateConstants.DEFAULT_AUTO_FLOOR_MARGIN
-            self.m_lookahead_ms = GateConstants.DEFAULT_LOOKAHEAD_MS
-            target_params.update(
-                {
-                    GateParamKeys.THRESH: self.m_thresh_db,
-                    GateParamKeys.CLOSE_THRESH: self.m_close_thresh_db,
-                    GateParamKeys.ATTACK: self.m_attack_ms,
-                    GateParamKeys.HOLD: self.m_hold_ms,
-                    GateParamKeys.RELEASE: self.m_release_ms,
-                    GateParamKeys.FLOOR: self.m_floor_db,
-                    GateParamKeys.DETECT_MODE: self.m_detect_mode.value,
-                    GateParamKeys.SIDECHAIN_ENABLED: self.m_sidechain_enabled,
-                    GateParamKeys.SIDECHAIN_HPF_HZ: self.m_sidechain_hpf_hz,
-                    GateParamKeys.SIDECHAIN_LPF_HZ: self.m_sidechain_lpf_hz,
-                    GateParamKeys.RMS_WINDOW_MS: self.m_rms_window_ms,
-                    GateParamKeys.AUTO_FLOOR_MARGIN: self.m_auto_floor_margin,
-                    GateParamKeys.LOOKAHEAD_MS: self.m_lookahead_ms,
-                }
-            )
+            return self.__m_settings
+        except Exception as exc:
+            raise RuntimeError(f"Gate settings are missing: {exc}") from exc
+        finally:
+            pass
+
+    def m_restore(self, settings: GateSettings) -> bool:
+        """Put back values that m_get_settings returned before a change was refused."""
+        try:
+            self.__m_settings = settings
             return True
         except Exception:
             return False
         finally:
             pass
 
-    def m_active_detect_mode(self, config_mode: NodeConfigMode) -> GateDetectMode:
-        """Return RMS in BASIC mode or configured detect_mode in ADVANCED mode."""
+    def m_reset_defaults(self) -> bool:
+        """Go back to the factory defaults."""
         try:
-            return (
-                GateDetectMode.RMS if config_mode == NodeConfigMode.BASIC else self.m_detect_mode
-            )
-        except Exception:
-            return GateDetectMode.RMS
-        finally:
-            pass
-
-    def m_get_effective_close_thresh_db(self) -> float:
-        """Return close threshold clamped so close_thresh <= thresh_db."""
-        try:
-            return min(self.m_thresh_db, self.m_close_thresh_db)
-        except Exception:
-            return self.m_close_thresh_db
-        finally:
-            pass
-
-    def m_apply_float_param(
-        self,
-        param_name: str,
-        numeric: float,
-        config_mode: NodeConfigMode,
-        batch_preserves_close: bool,
-        target_params: dict[str, object],
-    ) -> bool:
-        """Store validated float parameter and return True when engines need reconfigure."""
-        try:
-            if param_name == GateParamKeys.THRESH:
-                self.m_thresh_db = numeric
-                if config_mode == NodeConfigMode.BASIC and not batch_preserves_close:
-                    self.m_close_thresh_db = max(
-                        GateConstants.MIN_THRESH_DB,
-                        numeric - GateConstants.BASIC_HYSTERESIS_DB,
-                    )
-                    target_params[GateParamKeys.CLOSE_THRESH] = self.m_close_thresh_db
-                return False
-            attr_map = {
-                GateParamKeys.CLOSE_THRESH: "m_close_thresh_db",
-                GateParamKeys.ATTACK: "m_attack_ms",
-                GateParamKeys.HOLD: "m_hold_ms",
-                GateParamKeys.RELEASE: "m_release_ms",
-                GateParamKeys.FLOOR: "m_floor_db",
-                GateParamKeys.SIDECHAIN_HPF_HZ: "m_sidechain_hpf_hz",
-                GateParamKeys.SIDECHAIN_LPF_HZ: "m_sidechain_lpf_hz",
-                GateParamKeys.RMS_WINDOW_MS: "m_rms_window_ms",
-                GateParamKeys.LOOKAHEAD_MS: "m_lookahead_ms",
-            }
-            attr = attr_map.get(param_name)
-            if attr is not None:
-                setattr(self, attr, numeric)
-            return param_name != GateParamKeys.CLOSE_THRESH
+            self.__m_settings = GateSettings()
+            return True
         except Exception:
             return False
         finally:
             pass
 
-    def m_get_lookahead_samples(self, sample_rate: int) -> int:
-        """Return the lookahead D in samples (0 disables the delay line)."""
+    def m_parse(self, key: str, value: object) -> ServiceResult[object]:
+        """Return the value as it is stored, or why it is refused; unknown keys pass."""
         try:
-            return DspUnitConverter.s_MsToSamples(self.m_lookahead_ms, sample_rate)
-        except Exception:
-            return 0
+            spec = self.NUMBERS.get(key)
+            if spec is not None:
+                number = DspValueValidator.s_ParseFiniteFloat(
+                    value, spec.m_minimum, spec.m_maximum, spec.m_message
+                )
+                if number.m_is_err():
+                    return number.m_as_error()
+                return ServiceResult.s_Ok(number.m_get_data())
+            if key in self.SWITCHES:
+                switch = DspValueValidator.s_ParseBool(value, GateConstants.MSG_INVALID_BOOL)
+                if switch.m_is_err():
+                    return switch.m_as_error()
+                return ServiceResult.s_Ok(switch.m_get_data())
+            if key == GateParamKeys.DETECT_MODE:
+                mode = LevelDetectMode.s_TryFromStr(value)
+                if mode is None:
+                    return ServiceResult.s_Err(
+                        GateConstants.MSG_INVALID_DETECT_MODE, code=StatusCode.INVALID_PARAMETER
+                    )
+                return ServiceResult.s_Ok(mode.value)
+            return ServiceResult.s_Ok(value)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"Parameter parse error: {exc}", code=StatusCode.INVALID_PARAMETER
+            )
         finally:
             pass
 
-    def m_get_effective_hold_ms(self) -> float:
-        """Return hold + lookahead so the delayed tail is not released early (plan 13-001c)."""
+    def m_store(
+        self, key: str, canonical: object, config_mode: NodeConfigMode
+    ) -> dict[str, object]:
+        """Store a parsed value; return every parameter it changed, none for an unknown key.
+
+        In Basic mode the open threshold takes the close threshold with it.
+        """
         try:
-            return self.m_hold_ms + self.m_lookahead_ms
-        except Exception:
-            return self.m_hold_ms
+            changes: dict[str, Any]
+            spec = self.NUMBERS.get(key)
+            is_basic_thresh = key == GateParamKeys.THRESH and config_mode == NodeConfigMode.BASIC
+            if is_basic_thresh and isinstance(canonical, float):
+                close_db = canonical - GateConstants.BASIC_HYSTERESIS_DB
+                return self.m_store_thresholds(
+                    canonical, max(GateConstants.MIN_THRESH_DB, close_db)
+                )
+            if spec is not None:
+                changes = {spec.m_field: canonical}
+            elif key in self.SWITCHES:
+                changes = {self.SWITCHES[key]: canonical}
+            elif key == GateParamKeys.DETECT_MODE:
+                changes = {"m_detect_mode": LevelDetectMode(canonical)}
+            else:
+                return {}
+            self.__m_settings = replace(self.__m_settings, **changes)
+            return {key: canonical}
+        except Exception as exc:
+            raise RuntimeError(f"GateParameterConfig could not store {key}: {exc}") from exc
+        finally:
+            pass
+
+    def m_preview_band(
+        self, params: Mapping[str, object], from_defaults: bool
+    ) -> tuple[float, float]:
+        """Return the side-chain corners that params would lead to; nothing is stored."""
+        try:
+            settings = GateSettings() if from_defaults else self.__m_settings
+            corners = {
+                GateParamKeys.SIDECHAIN_HPF_HZ: settings.m_sidechain_hpf_hz,
+                GateParamKeys.SIDECHAIN_LPF_HZ: settings.m_sidechain_lpf_hz,
+            }
+            for key in corners.keys() & params.keys():
+                corner_hz = self.m_parse(key, params[key]).m_get_data()
+                if isinstance(corner_hz, float):  # a refused value changes nothing
+                    corners[key] = corner_hz
+            return corners[GateParamKeys.SIDECHAIN_HPF_HZ], corners[GateParamKeys.SIDECHAIN_LPF_HZ]
+        except Exception as exc:
+            raise RuntimeError(f"Gate side-chain corners were not read: {exc}") from exc
+        finally:
+            pass
+
+    def m_store_thresholds(self, open_db: float, close_db: float) -> dict[str, object]:
+        """Store both thresholds together; return them under their parameter keys."""
+        try:
+            self.__m_settings = replace(
+                self.__m_settings, m_thresh_db=open_db, m_close_thresh_db=close_db
+            )
+            return {GateParamKeys.THRESH: open_db, GateParamKeys.CLOSE_THRESH: close_db}
+        except Exception as exc:
+            raise RuntimeError(f"Gate thresholds could not be stored: {exc}") from exc
+        finally:
+            pass
+
+    def m_snapshot_params(self) -> dict[str, object]:
+        """Return all values under their parameter keys."""
+        try:
+            settings = self.__m_settings
+            params: dict[str, object] = {
+                key: getattr(settings, spec.m_field) for key, spec in self.NUMBERS.items()
+            }
+            params.update({key: getattr(settings, name) for key, name in self.SWITCHES.items()})
+            params[GateParamKeys.DETECT_MODE] = settings.m_detect_mode.value
+            return params
+        except Exception as exc:
+            raise RuntimeError(f"Gate snapshot failed: {exc}") from exc
         finally:
             pass

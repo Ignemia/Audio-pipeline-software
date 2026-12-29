@@ -9,16 +9,16 @@ from scipy.io import wavfile
 
 from src.dsp_cli import NodeCliRunner
 from src.dsp_core import DspBaseConstants, NodeConfigMode, TelemetryKeys
-from src.dsp_math import DspUnitConverter, LevelMeter
+from src.dsp_math import DspUnitConverter, LevelDetectMode, LevelMeter, SoftKneeCurve
 from src.dsp_nodes.compressor import (
     CompressorBallisticsSmoother,
-    CompressorDetectMode,
+    CompressorConstants,
     CompressorMacroMapper,
     CompressorNode,
     CompressorParamKeys,
     CompressorPresetCatalog,
     CompressorTelemetryKeys,
-    SoftKneeGainComputer,
+    UpwardBoostComputer,
 )
 
 
@@ -107,8 +107,9 @@ class TestCompressorNode:
         try:
             x = np.linspace(-40.0, 0.0, 40001, dtype=np.float64)
             gr = np.zeros_like(x)
-            written = SoftKneeGainComputer.s_ComputeDownwardGrInto(
-                x, gr, x.shape[0], -20.0, 3.5, 6.0
+            scratch, mask = np.zeros_like(x), np.zeros(x.shape[0], dtype=np.bool_)
+            written = SoftKneeCurve.s_ReductionInto(
+                x, gr, x.shape[0], -20.0, 3.5, 6.0, scratch, mask
             )
             assert written == x.shape[0]
             y = x - gr
@@ -118,14 +119,14 @@ class TestCompressorNode:
             assert abs(float(dy[-1]) - (1.0 / 3.5)) < 1e-6
 
             gr_hard = np.zeros(3, dtype=np.float64)
-            SoftKneeGainComputer.s_ComputeDownwardGrInto(
-                np.array([-25.0, -20.0, -10.0]), gr_hard, 3, -20.0, 4.0, 0.0
+            SoftKneeCurve.s_ReductionInto(
+                np.array([-25.0, -20.0, -10.0]), gr_hard, 3, -20.0, 4.0, 0.0, scratch, mask
             )
             np.testing.assert_allclose(gr_hard, [0.0, 0.0, 7.5], atol=1e-9)
 
             gr_unity = np.ones(3, dtype=np.float64)
-            SoftKneeGainComputer.s_ComputeDownwardGrInto(
-                np.array([-25.0, -10.0, 0.0]), gr_unity, 3, -20.0, 1.0, 6.0
+            SoftKneeCurve.s_ReductionInto(
+                np.array([-25.0, -10.0, 0.0]), gr_unity, 3, -20.0, 1.0, 6.0, scratch, mask
             )
             np.testing.assert_array_equal(gr_unity, np.zeros(3))
         except Exception:
@@ -137,9 +138,9 @@ class TestCompressorNode:
         """Verify all 6 compressor presets yield strictly monotonic static curves."""
         try:
             lv = np.arange(-70.0, 6.01, 0.25, dtype=np.float64)
-            assert len(CompressorPresetCatalog.c_ListPresetIds()) == 6
-            for pid in CompressorPresetCatalog.c_ListPresetIds():
-                preset = CompressorPresetCatalog.c_GetPreset(pid)
+            assert len(CompressorPresetCatalog.PRESETS) == 6
+            for pid in CompressorPresetCatalog.PRESETS:
+                preset = CompressorPresetCatalog.s_GetPreset(pid)
                 assert preset is not None
                 profile = CompressorMacroMapper.s_ResolveBasic(
                     whisper_boost_db=self.c_AsFloat(preset[CompressorParamKeys.WHISPER_BOOST]),
@@ -150,23 +151,28 @@ class TestCompressorNode:
                 )
                 gr = np.zeros_like(lv)
                 up = np.zeros_like(lv)
-                SoftKneeGainComputer.s_ComputeDownwardGrInto(
+                scratch, mask = np.zeros_like(lv), np.zeros(lv.shape[0], dtype=np.bool_)
+                SoftKneeCurve.s_ReductionInto(
                     lv,
                     gr,
                     lv.shape[0],
                     profile.m_thresh_db,
                     profile.m_ratio,
                     profile.m_knee_db,
+                    scratch,
+                    mask,
                 )
-                SoftKneeGainComputer.s_ComputeUpwardBoostInto(
+                UpwardBoostComputer.s_ComputeUpwardBoostInto(
                     lv,
                     up,
                     lv.shape[0],
                     profile.m_upward_max_db,
                     profile.m_upward_ratio,
-                    profile.m_upward_thresh_db,
-                    profile.m_upward_floor_db,
-                    profile.m_upward_cutoff_db,
+                    CompressorConstants.UPWARD_THRESH_DB,
+                    CompressorConstants.UPWARD_FLOOR_DB,
+                    CompressorConstants.UPWARD_CUTOFF_DB,
+                    scratch=scratch,
+                    mask=mask,
                 )
                 out = lv - gr + up + profile.m_makeup_db
                 assert bool(np.all(np.diff(out) > 0.0)), f"Non-monotonic curve for preset {pid}"
@@ -185,7 +191,7 @@ class TestCompressorNode:
         try:
             node = CompressorNode(sample_rate=self.RATE)
             node.m_set_config_mode(NodeConfigMode.BASIC)
-            preset = CompressorPresetCatalog.c_GetPreset("uniform")
+            preset = CompressorPresetCatalog.s_GetPreset("uniform")
             assert preset is not None
             for k, v in preset.items():
                 assert node.m_set_parameter(k, v).m_is_ok()
@@ -232,6 +238,12 @@ class TestCompressorNode:
             gr_1khz = abs(self.c_Metric(node, CompressorTelemetryKeys.GAIN_REDUCTION_DB))
 
             assert gr_1khz > gr_40hz + 6.0
+
+            assert node.m_set_parameter(CompressorParamKeys.SIDECHAIN_HPF_HZ, 0.0).m_is_ok()
+            node.m_reset()
+            self.c_RunBlocks(node, rumble)
+            gr_unfiltered = abs(self.c_Metric(node, CompressorTelemetryKeys.GAIN_REDUCTION_DB))
+            assert gr_unfiltered > gr_40hz + 6.0  # "off" lets the rumble drive the detector
         except Exception:
             raise
         finally:
@@ -281,7 +293,7 @@ class TestCompressorNode:
             profile = CompressorMacroMapper.s_ResolveBasic(
                 whisper_boost_db=0.0, yell_tame_pct=45.0, target_vol_db=0.0
             )
-            gr18 = SoftKneeGainComputer.s_ComputeNominalGrDb(
+            gr18 = SoftKneeCurve.s_ReductionDb(
                 profile.m_thresh_db, profile.m_ratio, profile.m_knee_db, -18.0
             )
             out18 = -18.0 - gr18 + profile.m_makeup_db
@@ -302,7 +314,11 @@ class TestCompressorNode:
             assert node.m_get_latency_samples() == 0
             assert node.m_set_parameter(CompressorParamKeys.LOOKAHEAD, 2.0).m_is_ok()
             assert node.m_get_latency_samples() == 96
-            assert len(node.m_get_transfer_curve()) == 61
+            assert node.m_set_parameter(CompressorParamKeys.RATIO, 1.0).m_is_ok()
+            assert node.m_set_parameter(CompressorParamKeys.MAKEUP, 0.0).m_is_ok()
+            assert node.m_reset()
+            sig = self.c_Tone(-12.0, 4096)
+            np.testing.assert_allclose(self.c_RunBlocks(node, sig)[96:], sig[:-96], atol=1e-6)
         except Exception:
             raise
         finally:
@@ -319,7 +335,7 @@ class TestCompressorNode:
             assert node.m_set_parameter(CompressorParamKeys.DETECT_MODE, "invalid").m_is_err()
             assert node.m_set_parameter(CompressorParamKeys.AUTO_RELEASE, "yes").m_is_err()
             assert node.m_set_parameter(
-                CompressorParamKeys.DETECT_MODE, CompressorDetectMode.PEAK.value
+                CompressorParamKeys.DETECT_MODE, LevelDetectMode.PEAK.value
             ).m_is_ok()
 
             dirty = np.array(
@@ -329,11 +345,18 @@ class TestCompressorNode:
             orig = dirty.copy()
             out = node.m_process(dirty)
             assert np.isfinite(out).all()
-            np.testing.assert_array_equal(np.isnan(dirty), np.isnan(orig))
+            np.testing.assert_array_equal(dirty, orig)  # NaN equals NaN here
+            loud = self.c_RunBlocks(node, np.full(256, 0.9, dtype=np.float32))  # settle
+            assert not np.array_equal(loud, np.full(256, 0.9, dtype=np.float32))
+            plain = np.full(128, 0.9, dtype=np.float32)
+            node.m_process(plain)
+            np.testing.assert_array_equal(plain, np.full(128, 0.9, dtype=np.float32))
 
+            assert node.m_set_parameter(CompressorParamKeys.RATIO, 6.0).m_is_ok()
             clone = node.m_create_audition_clone()
             assert isinstance(clone, CompressorNode)
             assert clone.m_get_all_parameters() == node.m_get_all_parameters()
+            assert clone.m_get_all_parameters()[CompressorParamKeys.RATIO] == 6.0
             assert clone.m_clear_parameters() is True
 
             in_wav = tmp_path / "in.wav"
@@ -372,8 +395,8 @@ class TestCompressorNode:
             tel = node.m_get_telemetry()
             silence = DspBaseConstants.SILENCE_DBFS
             assert tel.m_get_execution_time_ns() == 0
-            assert tel.m_get_peak_dbfs() == silence
-            assert tel.m_get_rms_dbfs() == silence
+            assert tel.m_to_dict()[TelemetryKeys.PEAK_DBFS] == silence
+            assert tel.m_to_dict()[TelemetryKeys.RMS_DBFS] == silence
             idle = self.c_Custom(node)
             assert idle[CompressorTelemetryKeys.INPUT_DBFS] == silence
             assert idle[CompressorTelemetryKeys.OUTPUT_DBFS] == silence

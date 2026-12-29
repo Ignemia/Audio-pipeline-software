@@ -91,11 +91,11 @@ class TestEqRemovalSpec:
             node = EqProbe.c_Configured(bands, gains)
             report = node.m_get_response_curve()
             assert report.m_is_ok(), report.m_get_message()
-            removed = report.m_get_data()["removed"]
+            removed = report.m_get_data().m_removed_hz
             region = self.c_Region(bands, 3, 5)
             assert len(removed) == 1
-            assert removed[0]["low_hz"] == pytest.approx(region[0], rel=0.01)
-            assert removed[0]["high_hz"] == pytest.approx(region[1], rel=0.01)
+            assert removed[0][0] == pytest.approx(region[0], rel=0.01)
+            assert removed[0][1] == pytest.approx(region[1], rel=0.01)
             freqs, measured = EqProbe.c_Response(node)
             assert np.max(measured[self.c_Inside(freqs, region)]) <= -48.0
         except Exception:

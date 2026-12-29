@@ -2,7 +2,7 @@
 
 
 class LimiterParamKeys:
-    """Canonical parameter keys matching mockup JSON state and schema."""
+    """Canonical parameter keys of REST payloads and saved settings."""
 
     CEILING: str = "ceiling"
     RELEASE: str = "release"

@@ -3,16 +3,31 @@
 import math
 
 import numpy as np
+import pytest
 
 from src.dsp_core import NodeImplementationStatus, StatusCode
-from src.dsp_nodes.io_common import IoNodeTelemetryKeys
+from src.dsp_nodes.io_common import (
+    IoNodeParamKeys,
+    IoNodeTelemetryKeys,
+)
 from src.dsp_nodes.mic_input import MicInputNode
+from src.dsp_nodes.passthrough import PassthroughAudioNode, PassthroughConstants
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 
 
 class TestIoNodes:
-    """Verifies DC removal, digital trim, smoothing, 180 deg phase invert, outputCap, & meters.
-    """
+    """Verifies DC removal, digital trim, smoothing, 180 deg phase invert, outputCap, & meters."""
+
+    @classmethod
+    def c_DcEstimate(cls, node: MicInputNode) -> float:
+        """Return the DC offset estimate that the node published for its last block."""
+        try:
+            metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
+            return float(metrics[IoNodeTelemetryKeys.DC_OFFSET_EST])
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_mic_input_trim_dc_blocker_phase_invert_and_reset(self) -> None:
         """Verify MicInput validation, gain scaling, phase invert, DC blocker, and bypass."""
@@ -59,11 +74,26 @@ class TestIoNodes:
         finally:
             pass
 
+    @pytest.mark.parametrize(("trim_db", "expected"), [(-6.0206, -0.125), (6.0206, -0.25)])
+    def test_the_fault_fallback_keeps_the_polarity(self, trim_db: float, expected: float) -> None:
+        """An inverted microphone stays inverted while a fault is covered, and never louder."""
+        try:
+            mic = MicInputNode(sample_rate=48000)
+            assert mic.m_set_parameter("phaseInvert", True).m_is_ok()
+            assert mic.m_set_parameter("trim", trim_db).m_is_ok()
+            covered = mic.m_fault_fallback(np.full(64, 0.25, dtype=np.float32))
+            np.testing.assert_allclose(covered, expected, atol=1e-4)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_virtual_output_cap_clip_guard_and_audition_clone_isolation(self) -> None:
         """Verify outputCap ceiling clamping, clip metrics, clone isolation, and NaN scrubbing."""
         try:
             out_node = VirtualOutputNode(sample_rate=48000)
             assert out_node.m_set_parameter("outputCap", -40.0).m_is_err()
+            assert out_node.m_set_parameter("outputCap", 1.0).m_is_err()
             assert out_node.m_set_parameter("gain", 12.0412).m_is_ok()
             assert out_node.m_set_parameter("outputCap", -12.0412).m_is_ok()
 
@@ -77,13 +107,31 @@ class TestIoNodes:
 
             clone = out_node.m_create_audition_clone()
             assert isinstance(clone, VirtualOutputNode)
+            assert clone.m_get_all_parameters() == out_node.m_get_all_parameters()
+            assert clone.m_parameters["outputCap"] == -12.0412
             assert clone.m_set_parameter("gainSmoothMs", 0.0).m_is_ok()
             assert clone.m_set_parameter("outputCap", 0.0).m_is_ok()
-            assert out_node.m_get_parameter("outputCap").m_get_data() == -12.0412
+            assert out_node.m_parameters["outputCap"] == -12.0412
 
             poison = np.array([0.1, float("nan"), float("inf")] + [0.0] * 61, dtype=np.float32)
             safe = out_node.m_process(poison)
             assert np.all(np.isfinite(safe))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("key", ["gain", "gainSmoothMs"])
+    @pytest.mark.parametrize("bad", [float("nan"), True, "loud", -1000.0, 1000.0])
+    def test_virtual_output_refuses_bad_gain_values(self, key: str, bad: object) -> None:
+        """A refused gain or smoothing time reports why and keeps the old value."""
+        try:
+            out_node = VirtualOutputNode(sample_rate=48000)
+            assert out_node.m_set_parameter(key, 3.0).m_is_ok()
+            result = out_node.m_set_parameter(key, bad)
+            assert result.m_is_err()
+            assert result.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert out_node.m_get_all_parameters()[key] == 3.0
         except Exception:
             raise
         finally:
@@ -95,20 +143,23 @@ class TestIoNodes:
             primary_in = MicInputNode(sample_rate=48000)
             clone_in = primary_in.m_create_audition_clone()
             assert isinstance(clone_in, MicInputNode)
+            twin_in = MicInputNode(sample_rate=48000)  # same signal, never synced
 
             t = np.arange(128, dtype=np.float32) / 48000.0
             tone = (0.25 + 0.15 * np.sin(2.0 * math.pi * 300.0 * t)).astype(np.float32)
             for _ in range(20):
                 clone_in.m_process(tone)
+                twin_in.m_process(tone)
 
-            dc_before = clone_in.m_get_dc_filter().m_get_dc_estimate()
+            dc_before = self.c_DcEstimate(clone_in)
             assert abs(dc_before) > 0.05
 
             primary_in.m_set_parameter("trim", 6.0)
-            clone_in.m_sync_from(primary_in)
-            assert abs(clone_in.m_get_dc_filter().m_get_dc_estimate() - dc_before) < 1e-6
-
+            assert clone_in.m_sync_from(primary_in)
+            assert clone_in.m_get_all_parameters()["trim"] == 6.0
             after = clone_in.m_process(tone)
+            twin_in.m_process(tone)
+            assert abs(self.c_DcEstimate(clone_in) - self.c_DcEstimate(twin_in)) < 1e-6
             assert abs(float(after[0])) < 0.25
             assert np.all(np.isfinite(after))
 
@@ -117,9 +168,27 @@ class TestIoNodes:
             assert isinstance(clone_out, VirtualOutputNode)
             clone_out.m_process((0.2 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32))
             primary_out.m_set_parameter("gain", -6.0)
-            clone_out.m_sync_from(primary_out)
-            assert clone_out.m_get_gain_stage().m_has_processed_block() is True
-            assert clone_out.m_get_gain_stage().m_get_current_linear() > 0.75
+            assert clone_out.m_sync_from(primary_out)
+            assert clone_out.m_get_all_parameters()["gain"] == -6.0
+            synced = (0.2 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32)
+            faded = clone_out.m_process(synced)
+            assert abs(float(faded[8])) > 0.75 * abs(float(synced[8]))  # ramps, never jumps
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_passthrough_param_names_and_ranges(self) -> None:
+        """Verify PassthroughAudioNode parameter range and type validation."""
+        try:
+            node = PassthroughAudioNode("comp", "Comp", sample_rate=48000)
+            assert node.m_set_parameter(
+                IoNodeParamKeys.TRIM, PassthroughConstants.MAX_GAIN_DB
+            ).m_is_ok()
+            assert node.m_set_parameter(
+                IoNodeParamKeys.TRIM, PassthroughConstants.MAX_GAIN_DB + 1.0
+            ).m_is_err()
+            assert node.m_set_parameter(IoNodeParamKeys.PHASE_INVERT, "yes").m_is_err()
         except Exception:
             raise
         finally:

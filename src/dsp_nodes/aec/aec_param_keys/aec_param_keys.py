@@ -1,8 +1,8 @@
-"""Canonical parameter identifiers matching frontend mockup & REST payloads."""
+"""Canonical parameter identifiers of REST payloads and saved settings."""
 
 
 class AecParamKeys:
-    """Canonical parameter identifiers matching frontend mockup & REST payloads."""
+    """Canonical parameter identifiers of REST payloads and saved settings."""
 
     CANCEL_SPEAKER_LOOP: str = "cancelSpeakerLoop"
     REF_DEVICE: str = "refDevice"

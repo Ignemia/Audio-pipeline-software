@@ -42,7 +42,7 @@ class TestCompressorWhisperGap:
             assert node.m_apply_parameter_batch(batch).m_is_ok()
             starts = range(0, len(x) - BLOCK + 1, BLOCK)
             blocks = [node.m_process(x[i : i + BLOCK].copy()).copy() for i in starts]
-            settled = np.concatenate(blocks)[RATE * SETTLE_S // SECONDS :]
+            settled = np.concatenate(blocks)[RATE * SETTLE_S :]
             return float(10.0 * np.log10(np.mean(settled**2)))
         except Exception:
             raise

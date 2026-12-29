@@ -1,7 +1,7 @@
 """AEC delay-lock health supervisor distinguishing double-talk from delay shifts."""
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import DspConstants
+from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
@@ -11,7 +11,6 @@ class DelayLockSupervisor:
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
         """Initialize delay-lock escalation counters and millisecond hop budgets."""
         try:
-            self.m_sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
             self.__m_probe_hops: int = 1
             self.__m_unlock_hops: int = 1
             self.__m_healthy_confirm_hops: int = 1
@@ -31,35 +30,32 @@ class DelayLockSupervisor:
 
     @staticmethod
     def c_MsToHops(duration_ms: float, sample_rate: int) -> int:
-        """Convert duration in milliseconds to PBFDAF_BLOCK_SIZE hop count cleanly."""
+        """Convert duration in milliseconds to PBFDAF_BLOCK_SIZE hop count."""
         try:
-            hops_f = (
-                (float(duration_ms) / DspConstants.MS_PER_SEC)
-                * float(sample_rate)
-                / float(AecConstants.PBFDAF_BLOCK_SIZE)
+            hops = DspUnitConverter.s_MsToHops(
+                duration_ms, sample_rate, AecConstants.PBFDAF_BLOCK_SIZE
             )
-            return max(1, round(hops_f))
+            return max(1, round(hops))
         except Exception:
             return 1
         finally:
             pass
 
     def m_configure(self, sample_rate: int) -> bool:
-        """Scale millisecond escalation budgets cleanly for sample_rate and reset counters."""
+        """Scale millisecond escalation budgets for sample_rate and reset counters."""
         try:
-            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            self.m_sample_rate = sr
+            rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             self.__m_probe_hops = DelayLockSupervisor.c_MsToHops(
-                AecConstants.DELAY_DTD_PROBE_MS, sr
+                AecConstants.DELAY_DTD_PROBE_MS, rate_hz
             )
             self.__m_unlock_hops = DelayLockSupervisor.c_MsToHops(
-                AecConstants.DELAY_UNLOCK_POOR_ERLE_MS, sr
+                AecConstants.DELAY_UNLOCK_POOR_ERLE_MS, rate_hz
             )
             self.__m_healthy_confirm_hops = DelayLockSupervisor.c_MsToHops(
-                AecConstants.DELAY_HEALTHY_CONFIRM_MS, sr
+                AecConstants.DELAY_HEALTHY_CONFIRM_MS, rate_hz
             )
             self.__m_cooldown_hops = DelayLockSupervisor.c_MsToHops(
-                AecConstants.DELAY_UNLOCK_COOLDOWN_MS, sr
+                AecConstants.DELAY_UNLOCK_COOLDOWN_MS, rate_hz
             )
             return self.m_reset()
         except Exception:
@@ -96,7 +92,7 @@ class DelayLockSupervisor:
             pass
 
     def m_on_in_tail_confirmed(self, divergence_resets: int) -> bool:
-        """Confirm aligned echo peak sits in front causal tail cleanly."""
+        """Confirm aligned echo peak sits in front causal tail."""
         try:
             self.__m_poor_erle_blocks = 0
             self.__m_div_anchor = max(0, divergence_resets)
@@ -162,8 +158,8 @@ class DelayLockSupervisor:
                 self.__m_cooldown_blocks = self.__m_cooldown_hops
                 self.__m_degraded = True
             return (allow_dtd_probe, trigger_unlock)
-        except Exception:
-            return (self.__m_degraded, False)
+        except Exception as exc:
+            raise RuntimeError(f"Delay lock check failed: {exc}") from exc
         finally:
             pass
 
