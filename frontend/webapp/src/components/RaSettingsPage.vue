@@ -36,37 +36,37 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
 </script>
 
 <template>
-  <main id="ra-page-settings" class="ra-settings-page" :class="{ 'has-tabs': hasTabs }">
-    <div class="ra-settings-top">
+  <main id="ra-page-settings" class="ra-settings" :class="{ 'has-tabs': hasTabs }">
+    <div class="ra-settings__top">
       <span>Detail level</span>
       <RaChoiceRow id="ra-settings-mode-toggle" class="ra-choice-row ra-choice-row--track" aria-label="Detail level" :options="MODE_CHOICES"
         :value="settingsDraft.mode" @change="selectGlobalMode" />
-      <div class="ra-settings-top__save">
-        <span id="ra-settings-save-hint" class="ra-settings-top__hint">OK saves your settings changes. Cancel discards them.</span>
+      <div class="ra-settings__top-save">
+        <span id="ra-settings-save-hint" class="ra-settings__top-hint">OK saves your settings changes. Cancel discards them.</span>
         <button type="button" class="ra-btn-secondary" @click="discardSettings()">Cancel</button>
         <button type="button" class="ra-btn-primary" :disabled="!ui.hasSettingsDraft" @click="saveSettings()">OK</button>
       </div>
     </div>
-    <div v-if="isAdvanced" class="ra-vout-notice ra-settings-notice" role="status">
+    <div v-if="isAdvanced" class="ra-vout__notice ra-settings__notice" role="status">
       <b>Advanced is on:</b> OK sets all filters to Advanced mode. You can switch any of them back to Basic individually.
     </div>
 
-    <RaTabRow v-if="hasTabs" class="ra-mode-tabs ra-settings-tabs" aria-label="Settings" :tabs="sectionTabs" :active="section" tab-class="ra-mode-tab" @select="section = $event" />
+    <RaTabRow v-if="hasTabs" class="ra-mode-tabs ra-settings__tabs" aria-label="Settings" :tabs="sectionTabs" :active="section" tab-class="ra-mode-tab" @select="section = $event" />
 
-    <div class="ra-settings-body">
-      <div v-show="isShown('preset') || isShown('storage')" class="ra-settings-column">
+    <div class="ra-settings__body">
+      <div v-show="isShown('preset') || isShown('storage')" class="ra-settings__column">
         <RaSettingsPresets v-show="isShown('preset')" id="ra-settings-panel-preset" v-bind="panelOf('preset')" />
-        <hr v-if="!hasTabs" class="ra-settings-line">
-        <div v-show="isShown('storage')" id="ra-settings-panel-note" class="ra-settings-note" v-bind="panelOf('storage')">
+        <hr v-if="!hasTabs" class="ra-settings__line">
+        <div v-show="isShown('storage')" id="ra-settings-panel-note" class="ra-settings__note" v-bind="panelOf('storage')">
           <b>Listening and recording</b>
           <p>In the graph view, the headphones button plays the sound live. The record button captures the raw
             microphone and the filtered sound side by side while you keep listening. To feed Discord, OBS or Zoom, open the
             <b>Virtual Output</b> node and pick a virtual input under <b>Stream Into Virtual Input</b>.</p>
         </div>
       </div>
-      <div v-show="isShown('devices') || isShown('buffer')" class="ra-settings-column">
-        <div v-show="isShown('devices')" id="ra-settings-panel-devices" class="ra-settings-group" v-bind="panelOf('devices')">
-          <div class="ra-settings-section-title">Microphone and Listening</div>
+      <div v-show="isShown('devices') || isShown('buffer')" class="ra-settings__column">
+        <div v-show="isShown('devices')" id="ra-settings-panel-devices" class="ra-settings__group" v-bind="panelOf('devices')">
+          <div class="ra-settings__title">Microphone and Listening</div>
           <RaSettingsDevices />
         </div>
         <RaSettingsBuffer v-show="isShown('buffer')" id="ra-settings-panel-buffer" v-bind="panelOf('buffer')" />

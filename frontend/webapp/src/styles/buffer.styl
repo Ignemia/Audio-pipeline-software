@@ -1,0 +1,102 @@
+// Settings: the slider for the buffer size and what each size means.
+
+.ra-buffer__header {
+  ra-flex-row(8px)
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.ra-buffer__badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  background: token-mix('accent-cyan', 12%);
+  border: 1px solid token-mix('accent-cyan', 35%);
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+}
+
+.ra-buffer__slider {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-box);
+  background: var(--bg-surface);
+}
+
+.ra-buffer__range {
+  width: 100%;
+}
+
+.ra-buffer__ticks {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+}
+
+.ra-buffer__tick {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-dim);
+  font-size: 10px;
+  padding: 2px 0;
+  text-align: center;
+  cursor: pointer;
+  border-radius: var(--radius-pill);
+}
+
+.ra-buffer__tick:hover {
+  color: var(--text-main);
+  background: token-mix('text-on-accent', 5%);
+}
+
+.ra-buffer__tick.is-active {
+  color: var(--accent-cyan);
+  font-weight: 700;
+  background: token-mix('accent-cyan', 14%);
+  border-color: token-mix('accent-cyan', 35%);
+}
+
+.ra-buffer__desc {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-soft);
+  border-radius: var(--radius-box);
+  background: var(--bg-surface);
+  padding: 10px 14px;
+}
+
+.ra-buffer__desc-row {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.ra-buffer__desc-tag {
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ra-buffer__desc-tag--pro {
+  color: var(--status-success);
+}
+
+.ra-buffer__desc-tag--con {
+  color: var(--status-warning);
+}
+
+.ra-buffer__auto-note {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--status-success);
+  font-weight: 600;
+}

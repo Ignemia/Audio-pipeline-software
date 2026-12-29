@@ -19,17 +19,17 @@ function selectBufferPreset(samples: number): void {
 
 <template>
   <div class="ra-form-group">
-    <div class="ra-buf-header">
+    <div class="ra-buffer__header">
       <label class="ra-form-label" for="ra-cfg-buffer">Buffer Size (Latency)</label>
-      <span class="ra-buf-badge">
+      <span class="ra-buffer__badge">
         {{ activeBufferOption.samples }} samples · {{ activeBufferOption.latencyMs }} · {{ activeBufferOption.tier }}
       </span>
     </div>
-    <div class="ra-buf-slider-wrap">
+    <div class="ra-buffer__slider">
       <input
         id="ra-cfg-buffer"
         type="range"
-        class="ra-buf-range"
+        class="ra-buffer__range"
         :min="0"
         :max="BUFFER_SIZE_OPTIONS.length - 1"
         step="1"
@@ -37,28 +37,28 @@ function selectBufferPreset(samples: number): void {
         :aria-valuetext="`${activeBufferOption.samples} samples (${activeBufferOption.latencyMs})`"
         @input="onBufferSliderInput"
       >
-      <div class="ra-buf-ticks">
+      <div class="ra-buffer__ticks">
         <button
           v-for="(opt, idx) in BUFFER_SIZE_OPTIONS"
           :key="opt.samples"
           type="button"
-          class="ra-buf-tick"
+          class="ra-buffer__tick"
           :class="{ 'is-active': idx === bufferSliderIndex }"
           @click="selectBufferPreset(opt.samples)"
         >{{ opt.samples }}</button>
       </div>
     </div>
-    <div class="ra-buf-desc">
-      <div class="ra-buf-desc-row">
-        <span class="ra-buf-desc-tag ra-buf-desc-tag--pro">Choose when:</span>
+    <div class="ra-buffer__desc">
+      <div class="ra-buffer__desc-row">
+        <span class="ra-buffer__desc-tag ra-buffer__desc-tag--pro">Choose when:</span>
         <span>{{ activeBufferOption.chooseWhen }}</span>
       </div>
-      <div class="ra-buf-desc-row">
-        <span class="ra-buf-desc-tag ra-buf-desc-tag--con">Avoid when:</span>
+      <div class="ra-buffer__desc-row">
+        <span class="ra-buffer__desc-tag ra-buffer__desc-tag--con">Avoid when:</span>
         <span>{{ activeBufferOption.avoidWhen }}</span>
       </div>
     </div>
-    <div v-if="settingsDraft.bufferAutoMatched" class="ra-buf-auto-note">
+    <div v-if="settingsDraft.bufferAutoMatched" class="ra-buffer__auto-note">
       ⚡ {{ settingsDraft.bufferAutoNote }}
     </div>
   </div>

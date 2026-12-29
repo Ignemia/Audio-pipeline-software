@@ -19,33 +19,33 @@ function close(): void {
   <RaAppDialog id="ra-import-report-modal" :open="ui.importReportOpen" title-id="ra-import-report-title" title="📥 Settings Import Report"
     close-title="Close" @close="close">
     <div class="ra-modal-body">
-      <div id="ra-import-report-summary" class="ra-import-report-summary">
-        <span v-for="c in chips" :key="c.action" class="ra-import-chip" :class="`ra-import-${c.action}`">
-          <span>{{ c.label }}</span><span class="ra-import-chip-count">{{ c.count }}</span>
+      <div id="ra-import-report-summary" class="ra-import__summary">
+        <span v-for="c in chips" :key="c.action" class="ra-import__chip" :class="`ra-import__chip--${c.action}`">
+          <span>{{ c.label }}</span><span class="ra-import__chip-count">{{ c.count }}</span>
         </span>
       </div>
-      <div id="ra-import-report-notes" class="ra-import-report-notes">
-        <div v-for="(n, i) in notes" :key="i" class="ra-import-report-note">• {{ n }}</div>
+      <div id="ra-import-report-notes" class="ra-import__notes">
+        <div v-for="(n, i) in notes" :key="i" class="ra-import__note">• {{ n }}</div>
       </div>
-      <div id="ra-import-report-groups" class="ra-import-report-groups">
+      <div id="ra-import-report-groups" class="ra-import__groups">
         <template v-if="groups.length > 0">
-          <div class="ra-import-report-row ra-import-report-head">
+          <div class="ra-import__row ra-import__row--head">
             <span>Setting</span><span>Result</span><span>In the file</span><span>Now used</span><span>Why</span>
           </div>
-          <div v-for="g in groups" :key="`${g.section}::${g.title}`" class="ra-import-report-group">
-            <div class="ra-import-report-group-title"><span>{{ g.title }}</span><span>{{ g.section }} · {{ g.rows.length }}</span></div>
-            <div class="ra-import-report-rows">
-              <div v-for="(r, i) in g.rows" :key="i" class="ra-import-report-row">
-                <span class="ra-import-cell ra-import-path" :title="r.path">{{ r.name }}</span>
-                <span class="ra-import-cell ra-import-action" :class="`ra-import-${r.action}`">{{ r.action }}</span>
-                <span class="ra-import-cell">{{ r.from }}</span>
-                <span class="ra-import-cell">{{ r.to }}</span>
-                <span class="ra-import-cell">{{ r.reason }}</span>
+          <div v-for="g in groups" :key="`${g.section}::${g.title}`" class="ra-import__group">
+            <div class="ra-import__group-title"><span>{{ g.title }}</span><span>{{ g.section }} · {{ g.rows.length }}</span></div>
+            <div class="ra-import__rows">
+              <div v-for="(r, i) in g.rows" :key="i" class="ra-import__row">
+                <span class="ra-import__cell ra-import__path" :title="r.path">{{ r.name }}</span>
+                <span class="ra-import__cell ra-import__action" :class="`ra-import__action--${r.action}`">{{ r.action }}</span>
+                <span class="ra-import__cell">{{ r.from }}</span>
+                <span class="ra-import__cell">{{ r.to }}</span>
+                <span class="ra-import__cell">{{ r.reason }}</span>
               </div>
             </div>
           </div>
         </template>
-        <div v-else class="ra-import-report-note">{{ SettingsTransferConstants.TOASTS.reportEmpty }}</div>
+        <div v-else class="ra-import__note">{{ SettingsTransferConstants.TOASTS.reportEmpty }}</div>
       </div>
     </div>
     <div class="ra-modal-footer">

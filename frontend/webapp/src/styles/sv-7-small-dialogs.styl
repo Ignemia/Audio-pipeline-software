@@ -157,115 +157,16 @@ $menu-lift-compact = 40px
   font-size: 11.5px;
 }
 
-// Virtual input
-.ra-vout-confirm::before {
-  background: var(--status-danger);
-}
-
 .ra-btn-primary.ra-btn-danger {
   border-color: var(--status-danger);
   background: var(--status-danger);
 }
 
-.ra-vout-list {
-  min-height: 86px;
-}
-
-// One scroll area instead of three
-.is-compact .ra-vout-list {
-  flex: none;
-  min-height: 0;
-  max-height: none;
-}
-
-.ra-vout-item {
-  flex: none;
-  align-items: stretch;
-  min-height: 32px;
-  padding: 0 0 0 14px;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-}
-
-.ra-vout-item > span:first-child {
-  align-self: center;
-}
-
-.ra-vout-item-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 18px 0 16px;
-  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
-  background: var(--accent);
-  color: var(--text-on-tile);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.ra-vout-item.is-recording .ra-vout-item-tag {
-  background: none;
-  color: var(--text-dim);
-  font-weight: 400;
-}
-
-// Import report
-.ra-import-report-summary {
-  gap: 16px;
-}
-
-.ra-import-chip {
-  gap: 1em;
-  padding: 0.75em 1.5em;
-}
-
-.ra-import-report-notes:empty {
-  display: none;
-}
-
-.ra-import-report-group {
-  border-radius: var(--radius-card);
-}
-
-// Choice cards
-.ra-workstation-mode-card {
-  border-color: transparent;
-  border-radius: var(--radius-card);
-}
-
-.ra-workstation-mode-card.is-active {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.ra-workstation-mode-card.is-active .ra-mode-card-title {
+.ra-mode-card.is-active .ra-form-hint {
   color: var(--text-on-tile);
 }
 
-.ra-workstation-mode-card.is-active .ra-form-hint {
-  color: var(--text-on-tile);
-}
-
-.ra-workstation-mode-card.is-active .ra-mode-card-radio {
-  border-color: var(--text-on-tile);
-}
-
-.ra-workstation-mode-card.is-active .ra-mode-card-radio-inner {
-  background: var(--text-on-tile);
-}
-
-.is-compact .ra-workstation-mode-grid {
-  gap: 8px;
-}
-
-.is-compact .ra-workstation-mode-card {
-  padding: 4px 12px;
-}
-
-.is-compact .ra-workstation-mode-card .ra-mode-card-title {
-  font-size: 12px;
-}
-
-.is-compact .ra-workstation-mode-card .ra-form-hint {
+.is-compact .ra-mode-card .ra-form-hint {
   font-size: 10px;
   line-height: 1.3;
 }

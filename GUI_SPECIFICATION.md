@@ -437,7 +437,7 @@ before). An offline page therefore never issues a doomed request and never fabri
 shared `.ra-modal-overlay` / `.ra-modal-window` scaffold — there is no second dialog framework):
 
 - **Action chips** (`#ra-import-report-summary`): `Applied` / `Clamped` / `Rejected` / `Skipped` with live counts,
-  styled by `.ra-import-chip.ra-import-<action>` (emerald / amber / crimson / cyan). Order and labels come from
+  styled by `.ra-import__chip--<action>` (emerald / amber / crimson / cyan). Order and labels come from
   `IMPORT_ACTIONS` / `SettingsTransferConstants.ACTION_LABELS`, which mirror `ImportAction` on the backend.
 - **Notes** (`#ra-import-report-notes`): file-level statements such as the schema upgrade
   (`"File schema v3 was upgraded to v4 before merging"`), the absent/unparsable `schema_version` note, and the

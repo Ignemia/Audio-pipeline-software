@@ -60,7 +60,7 @@
 }
 
 // Notices: a round mark beside the text
-.ra-vout-notice, .ra-vout-confirm, .ra-aec-loop-warning {
+.ra-vout__notice, .ra-vout__confirm, .ra-aec-loop-warning {
   position: relative;
   display: block;
   padding: 14px 22px 14px 64px;
@@ -71,7 +71,7 @@
   line-height: 1.55;
 }
 
-.ra-vout-notice::before, .ra-vout-confirm::before, .ra-aec-loop-warning::before {
+.ra-vout__notice::before, .ra-vout__confirm::before, .ra-aec-loop-warning::before {
   content: "!";
   position: absolute;
   left: 18px;
@@ -83,13 +83,6 @@
   color: var(--text-on-tile);
   font: 700 16px/32px var(--font-ui);
   text-align: center;
-}
-
-.ra-vout-notice b, .ra-vout-confirm b {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--text-primary);
-  font-size: 13px;
 }
 
 .ra-mode-tab:hover {

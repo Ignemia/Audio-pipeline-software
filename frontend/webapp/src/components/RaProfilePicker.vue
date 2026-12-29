@@ -27,12 +27,12 @@ watch(() => profileStore.open, (open) => {
     close-title="Keep my settings" @close="skipProfiles()">
     <div class="ra-modal-body ra-profile-body">
       <div class="ra-form-hint">Your answer sets up the whole chain. It replaces the nodes and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
-      <div class="ra-workstation-mode-grid">
+      <div class="ra-mode-cards">
         <div
           v-for="item in profileStore.profiles"
           :id="`ra-card-profile-${item.id}`"
           :key="item.id"
-          class="ra-workstation-mode-card"
+          class="ra-mode-card"
           :class="{ 'is-active': chosen === item.id }"
           role="button"
           tabindex="0"
@@ -41,9 +41,9 @@ watch(() => profileStore.open, (open) => {
           @keydown.enter="chosen = item.id"
           @keydown.space.prevent="chosen = item.id"
         >
-          <div class="ra-mode-card-header">
-            <span class="ra-mode-card-title">{{ item.title }}</span>
-            <span class="ra-mode-card-radio"><span class="ra-mode-card-radio-inner"></span></span>
+          <div class="ra-mode-card__header">
+            <span class="ra-mode-card__title">{{ item.title }}</span>
+            <span class="ra-mode-card__radio"><span class="ra-mode-card__radio-dot"></span></span>
           </div>
           <div class="ra-form-hint">{{ item.text }}</div>
         </div>
