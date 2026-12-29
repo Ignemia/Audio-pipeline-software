@@ -8,7 +8,6 @@ from src.api import (
     ApiRouter,
     DeviceController,
     EngineControlController,
-    GraphController,
     HealthController,
     HostOriginGuard,
     HttpControlServerService,
@@ -28,6 +27,7 @@ from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.enums import AppExitCode
+from src.app.graph_api_wiring import GraphApiWiring
 from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
 from src.app.saved_settings_applier import SavedSettingsApplier
@@ -233,13 +233,13 @@ class ApplicationLauncher:
                     get_voice_delay_ms=voice_delay.m_get_total_ms,
                     on_reconfigured=self.__m_output_routing.m_apply_saved,
                 ).m_register_routes(router),
-                GraphController(
-                    graph=self.__m_graph,
-                    pipeline=self.__m_pipeline,
-                    state_store=self.__m_state_store,
-                    env_policy=self.__m_env_policy,
-                    engine=self.__m_engine,
-                ).m_register_routes(router),
+                GraphApiWiring.s_Register(
+                    router,
+                    self.__m_pipeline,
+                    self.__m_engine,
+                    self.__m_state_store,
+                    self.__m_env_policy,
+                ),
                 TelemetryController(
                     telemetry=self.m_telemetry,
                     stream=self.__m_telemetry_stream,

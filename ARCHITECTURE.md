@@ -121,9 +121,9 @@ Live DSP state has exactly **one writer**: the DSP worker thread. Control thread
 - **Ownership epoch guard**: `m_attach_worker()` runs before the worker thread starts and `m_detach_worker(worker)` compares thread identity, so a stale worker that outlives the `m_stop()` join (`STOP_JOIN_TIMEOUT_S = 2.0 s`) cannot detach a successor. The worker detaches itself in the loop's `finally`. Whoever detaches drains the queue only when no other thread can still be mutating DSP state (it is the worker itself, or the worker has exited); otherwise queued commands are failed with `MSG_DETACHED`, so no submitter keeps waiting and no two threads touch the nodes.
 - **Stuck worker (M12 review, 2026-12-14)**: a worker still alive after the join stays attached and keeps the only write access to DSP state. `m_stop()` returns `MSG_WORKER_STUCK` with status `ERROR` (`INPUT_LOST` is kept, so the mic reconnect watcher retries), and `m_start()` / `m_reconfigure()` refuse until it has exited; it then detaches itself and drains. A worker that never returns from a block needs an app restart (before this change the engine started a second worker beside it). `m_stop()` also stops node worker threads through `m_run_exclusive`, and a detaching worker drains only if no new worker attached while it waited for the lock.
 - **Inline lock (M12 review, 2026-12-13)**: with no worker attached, `m_execute()` runs the command under one re-entrant inline lock (re-checking attachment after acquiring it). `m_attach_worker()`, the detach drain and `m_run_exclusive(command)` take the same lock, and `AudioEngineService` runs its buffer / node sample-rate reallocation through `m_run_exclusive`, so an HTTP command can never overlap a lifecycle reset and a new worker never takes over mid-command. Lock order, outermost first: write gate (the launcher's `RLock` around routing, settings, profile, preset, refresh and reconnect writes) → engine lifecycle `RLock` → inline lock → loopback `RLock`; separately, settings store lock → settings file lock. Stream open and close and PortAudio re-initialisation also take `PortAudioLibrary.LOCK`, inside the gate or the engine lock. Commands must never take the lifecycle lock.
-- **Executor resolution** (`GraphController.c_ResolveExecutor`, mirrored by `SettingsRuntimeHydrator`): injected executor $\rightarrow$ `engine.m_get_command_executor()` $\rightarrow$ a `WorkerCommandExecutor` without a worker, which runs commands in place. `main.py` injects only the engine, so commands run inline automatically while the engine is stopped or when the caller *is* the worker.
-- **Writers routed through the executor**: `GraphController.m_update_node` (apply *and* rollback), `m_update_edges`, `m_set_audition`, `m_calibrate_gate`, `EngineControlController.m_update_global` (`PUT /api/global` device-name / app-mode propagation), and each step of `SettingsRuntimeHydrator.m_hydrate_runtime` (edges, node params/modes/bypass, audition + shadow-pool reset, resolved input-device name).
-- **Still done on HTTP threads (audited in Task 12-003, `KD-004`, no change)**: reads (`GET /api/nodes/<id>`, telemetry snapshots), `AudioEngineService.m_reconfigure` (it stops the worker before `AudioPipelineService.m_update_sample_rate` and the buffers change), `m_consume_calibration_result`, and loopback arming (`GraphController.__m_sync_aec_loopback`).
+- **Executor resolution** (`GraphApiWiring`, `SettingsRuntimeHydrator`): the controllers get `engine.m_get_command_executor()`; tests may give a `WorkerCommandExecutor` without a worker, which runs commands in place. Commands run inline automatically while the engine is stopped or when the caller *is* the worker.
+- **Writers routed through the executor**: `NodeController.m_update_node` (apply *and* rollback) and `m_calibrate_gate`, `GraphController.m_update_edges`, `AuditionController.m_set_audition`, `EngineControlController.m_update_global` (`PUT /api/global` device-name / app-mode propagation), and each step of `SettingsRuntimeHydrator.m_hydrate_runtime` (edges, node params/modes/bypass, audition + shadow-pool reset, resolved input-device name).
+- **Still done on HTTP threads (audited in Task 12-003, `KD-004`, no change)**: reads (`GET /api/nodes/<id>`, telemetry snapshots), `AudioEngineService.m_reconfigure` (it stops the worker before `AudioPipelineService.m_update_sample_rate` and the buffers change), `m_consume_calibration_result`, and loopback arming (`SpeakerCaptureSwitch.m_sync`).
 
 ### Control-Write Ordering & Failure Semantics (Apply-Then-Persist)
 
@@ -131,7 +131,7 @@ Persisted settings are only ever written **after** the live nodes accepted the c
 
 | Route | Order of operations | Failure behaviour |
 | :--- | :--- | :--- |
-| `PUT /api/nodes/<id>` | Snapshot → `m_apply_parameter_batch()` on the worker → persist (skipped when `"preview": true`) → `__m_sync_aec_loopback()` | The node itself takes a refused batch back via `m_restore_parameter_snapshot()`, values only (no `m_clear_parameters()` / `m_reset()`, so filter and adaptive state survives); rejected batch → HTTP `400`, executor timeout → HTTP `500` |
+| `PUT /api/nodes/<id>` | Snapshot → `m_apply_parameter_batch()` on the worker → `SpeakerCaptureSwitch.m_sync()` → persist (skipped when `"preview": true`) | The node itself takes a refused batch back via `m_restore_parameter_snapshot()`, values only (no `m_clear_parameters()` / `m_reset()`, so filter and adaptive state survives); rejected batch → HTTP `400`, executor timeout → HTTP `500` |
 | `PUT /api/global` | Engine `m_reconfigure()` → live node apply on the worker → persist document | A failed node apply reverts the reconfigure best-effort (`__m_revert_engine_config`) and leaves the persisted document untouched |
 | `PUT /api/settings`, `POST /api/settings/reset` | Replace / reset document → `m_hydrate_runtime()` on the worker | Responds with `hydration.nodes_applied = false` + `warnings` and HTTP `500`; the document stays persisted so the client can retry |
 | `POST /api/settings/import` | Tolerant merge onto the current document → `m_hydrate_runtime()` on the worker → **then** `m_replace_document()` | **Stricter than `PUT /api/settings`:** if the worker refuses or times out, nothing is persisted and the store revision is untouched (HTTP `500` **with the per-field report still in `data`**), so retrying is safe. A `schema_version` newer than `SettingsSchemaConstants.CURRENT_SCHEMA_VERSION` is the only whole-file refusal (HTTP `400`, nothing applied or persisted). Plan: [`docs/plans/_legacy/settings_export_import_plan.html`](./docs/plans/_legacy/settings_export_import_plan.html) |
@@ -274,7 +274,7 @@ A signature capability of Simply Voice is the **Selection Audition Engine**: use
   - A lost capture (speaker unplugged or changed, another real speaker becoming the Windows default while `default` is chosen) is reopened by `LoopbackCaptureLink`, with a wait growing from 0.5 s to 5 s. It never moves to a virtual cable on its own.
   - `AudioEngineService.__m_dsp_worker_loop()` executes a **single non-blocking pop** per audio block and passes `far_end_reference` to `AudioPipelineService`, which broadcasts the same array cleanly to Master and `AuditionShadowPool` clones of `IReferenceAwareNode` (`EchoCancellationNode`).
   - `BrowserAudioMonitorPlayer` (`frontend/webapp/src/audio/BrowserAudioMonitorPlayer.ts`) uses a $48\text{ kHz}$ `AudioContext` + inline `MonitorRingProcessor` `AudioWorklet` circular ring buffer (with `AudioBufferSourceNode` fallback) for click-free continuous playback even on $96\text{ kHz}$ Windows audio devices.
-  - REST endpoints: `GET /api/devices` exposes `playback_outputs`, `POST /api/audio/loopback` switches/toggles the loopback target, `PUT /api/nodes/<id>` executes atomic `m_apply_parameter_batch()` updates preserving shadow DSP filter states via in-place `m_sync_from()`, and `GraphController.__m_sync_aec_loopback()` auto-arms capture iff `aec.m_is_loopback_required()` is true.
+  - REST endpoints: `GET /api/devices` exposes `playback_outputs`, `POST /api/audio/loopback` switches/toggles the loopback target, `PUT /api/nodes/<id>` executes atomic `m_apply_parameter_batch()` updates preserving shadow DSP filter states via in-place `m_sync_from()`, and `SpeakerCaptureSwitch.m_sync()` auto-arms capture iff `aec.m_is_loopback_required()` is true.
 
 ---
 
@@ -529,16 +529,16 @@ simply-voice/
     ├── app_metadata/           # AppMetadata: name and version of the application
     ├── package_info_base/      # PackageInfoBase: base of the package descriptors
     ├── version_constants/      # VersionConstants: the release version
-    ├── api/                    # one class per directory (61): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
-    │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants,
+    ├── api/                    # one class per directory (64): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, audition_controller,
     │   base_api_controller, base_sse_stream_service, controller_constants, deadline_socket_reader, debug_controller,
     │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, eq_preset_controller, graph_controller,
     │   graph_edge_parser, graph_edge_parser_constants, health_controller, host_origin_guard,
     │   http_control_server_service, http_handler_dependencies, http_server_constants, http_status_mapper, i_recording_file_resolver,
     │   i_sse_stream_service, mime_type_catalog, model_controller,
-    │   model_download_constants, model_download_record, model_download_service, model_download_source, node_update_request, output_routing_constants, output_routing_controller,
+    │   model_download_constants, model_download_record, model_download_service, model_download_source, node_controller, node_update_request, output_routing_constants, output_routing_controller,
     │   profile_controller, recording_controller, request_gate, resolved_input_device, simply_voice_http_request_handler, settings_answer_builder, settings_controller,
-    │   settings_layout_updater, socket_peer_probe, spectrum_stream_constants, spectrum_stream_service,
+    │   settings_layout_updater, socket_peer_probe, speaker_capture_switch, spectrum_stream_constants, spectrum_stream_service,
     │   sse_client_channel, sse_client_registry, sse_packet_serializer, sse_stream_constants, static_asset_service, telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,
     │   vad_hook_broadcaster_service, vad_hook_constants, vad_hook_controller, wire_json_encoder
@@ -675,14 +675,14 @@ simply-voice/
     ├── hardware/, scripting/, mcp/  # placeholders that hold only package information (planned: profiler,
     │                           #   sandbox API, MCP server): hardware_package_info/, scripting_package_info/,
     │                           #   mcp_package_info/
-    ├── app/                    # one class per directory (36): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
+    ├── app/                    # one class per directory (37): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, console_notice, default_pipeline_catalog, denoise_api_wiring,
     │   denoise_node_lookup, denoise_supervisor, first_error_log,
     │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_button, game_warning_constants,
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
     │   game_warning_theme_constants,
-    │   game_warning_window, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
+    │   game_warning_window, graph_api_wiring, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   model_change_restarter, running_game_detector, saved_settings_applier, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   voice_delay_reporter
     ├── config/                 # one class per directory (64):

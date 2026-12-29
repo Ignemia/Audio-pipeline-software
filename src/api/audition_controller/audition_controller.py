@@ -1,0 +1,153 @@
+"""Click-to-Audition REST controller: which nodes the monitor plays."""
+
+from src.api.api_response_keys import ApiResponseKeys
+from src.api.api_route import ApiRoute
+from src.api.api_route_constants import ApiRouteConstants
+from src.api.api_router import ApiRouter
+from src.api.audition_controller.utils import Api_Order_Audition_Ids
+from src.api.base_api_controller import BaseApiController
+from src.api.controller_constants import ControllerConstants
+from src.api.enums import HttpMethod
+from src.api.speaker_capture_switch import SpeakerCaptureSwitch
+from src.audio import INodeCommandExecutor
+from src.common import NodeIdNormalizer
+from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy
+from src.diagnostics import RuntimeEventCategory
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_graph import (
+    AudioGraphService,
+    AudioPipelineService,
+    AuditionConstants,
+    AuditionSelection,
+)
+
+
+class AuditionController(BaseApiController):
+    """Exposes GET and POST /api/audition with the four audition modes."""
+
+    def __init__(
+        self,
+        graph: AudioGraphService,
+        pipeline: AudioPipelineService,
+        env_policy: RuntimeEnvironmentPolicy,
+        command_executor: INodeCommandExecutor,
+        speaker_capture: SpeakerCaptureSwitch,
+        state_store: PipelineStateStoreService | None = None,
+    ) -> None:
+        """command_executor runs the changes between two audio blocks; no store saves nothing."""
+        try:
+            self.__m_graph: AudioGraphService = graph
+            self.__m_pipeline: AudioPipelineService = pipeline
+            self.__m_env_policy: RuntimeEnvironmentPolicy = env_policy
+            self.__m_executor: INodeCommandExecutor = command_executor
+            self.__m_speaker_capture: SpeakerCaptureSwitch = speaker_capture
+            self.__m_state_store: PipelineStateStoreService | None = state_store
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_register_routes(self, router: ApiRouter) -> bool:
+        """Register the audition endpoints."""
+        try:
+            routes = (
+                ApiRoute(
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_AUDITION,
+                    self.m_get_audition,
+                    RuntimeEventCategory.AUDITION,
+                ),
+                ApiRoute(
+                    HttpMethod.POST,
+                    ApiRouteConstants.ROUTE_AUDITION,
+                    self.m_set_audition,
+                    RuntimeEventCategory.AUDITION,
+                ),
+            )
+            return self.m_register_all(router, routes)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_audition(
+        self,
+        _params: dict[str, str],
+        _payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Return active audition mode and selected node IDs."""
+        try:
+            return ServiceResult.s_Ok(
+                self.__m_pipeline.m_get_audition_selection().m_to_dict(),
+                ControllerConstants.MSG_AUDITION_STATE,
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Audition query failed: {exc}")
+        finally:
+            pass
+
+    def m_set_audition(
+        self,
+        _params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Switch audition selection and trigger 5 ms raised-cosine crossfade."""
+        try:
+            raw_ids = payload.get(ApiResponseKeys.SELECTED_NODE_IDS)
+            if raw_ids is None and isinstance(payload.get(ApiResponseKeys.NODE_ID), str):
+                raw_ids = [payload[ApiResponseKeys.NODE_ID]]
+            if not isinstance(raw_ids, list):
+                return ServiceResult.s_Err(
+                    ControllerConstants.MSG_AUDITION_ARG_REQ,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+
+            normalized = [NodeIdNormalizer.s_Normalize(str(nid)) for nid in raw_ids]
+            env_res = self.__m_env_policy.m_validate_audition_ids(normalized, self.__m_graph)
+            if env_res.m_is_err():
+                return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
+            for nid in normalized:
+                if self.__m_graph.m_get_node(nid).m_is_err():
+                    return ServiceResult.s_Err(
+                        f"Node '{nid}' not found in graph",
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
+
+            raw_mode = payload.get(AuditionConstants.KEY_MODE)
+            parsed_mode = None
+            if raw_mode is not None:
+                parsed_mode = AuditionSelection.s_TryParseMode(raw_mode)
+                if parsed_mode is None:
+                    return ServiceResult.s_Err(
+                        AuditionConstants.MSG_INVALID_AUDITION_MODE,
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
+
+            canonical_ids = Api_Order_Audition_Ids(self.__m_graph, normalized)
+            selection = AuditionSelection.s_FromNodeIds(canonical_ids, explicit_mode=parsed_mode)
+            if parsed_mode is not None and selection.m_get_mode() != parsed_mode:
+                return ServiceResult.s_Err(  # never play something else than was asked for
+                    AuditionConstants.MSG_AUDITION_MODE_MISMATCH,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            select_res = self.__m_pipeline.m_switch_audition(
+                selection, self.__m_executor.m_execute
+            )
+            if select_res.m_is_err():
+                return ServiceResult.s_Err(
+                    select_res.m_get_message(), code=select_res.m_get_code()
+                )
+            self.__m_speaker_capture.m_sync()
+            if self.__m_state_store is not None:
+                store_res = self.__m_state_store.m_update_audition_selection(selection)
+                if store_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        store_res.m_get_message(), code=store_res.m_get_code()
+                    )
+            return ServiceResult.s_Ok(
+                selection.m_to_dict(), ControllerConstants.MSG_AUDITION_UPDATED
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Audition update failed: {exc}")
+        finally:
+            pass

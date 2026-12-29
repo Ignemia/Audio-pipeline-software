@@ -1,0 +1,227 @@
+"""Node parameter and noise gate calibration REST controller."""
+
+from src.api.api_response_keys import ApiResponseKeys
+from src.api.api_route import ApiRoute
+from src.api.api_route_constants import ApiRouteConstants
+from src.api.api_router import ApiRouter
+from src.api.base_api_controller import BaseApiController
+from src.api.controller_constants import ControllerConstants
+from src.api.enums import HttpMethod
+from src.api.node_controller.utils import Api_Serialize_Node_State
+from src.api.node_update_request import NodeUpdateRequest
+from src.api.speaker_capture_switch import SpeakerCaptureSwitch
+from src.audio import INodeCommandExecutor
+from src.common import JsonNumber, NodeIdNormalizer
+from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy
+from src.diagnostics import RuntimeEventCategory
+from src.dsp_core import AudioNode, ICalibratable, NodeIds, ServiceResult, StatusCode
+from src.dsp_graph import AudioGraphService
+
+
+class NodeController(BaseApiController):
+    """Exposes GET and PUT /api/nodes/<id> and the room calibration of the noise gate."""
+
+    def __init__(
+        self,
+        graph: AudioGraphService,
+        env_policy: RuntimeEnvironmentPolicy,
+        command_executor: INodeCommandExecutor,
+        speaker_capture: SpeakerCaptureSwitch,
+        state_store: PipelineStateStoreService | None = None,
+    ) -> None:
+        """command_executor runs the changes between two audio blocks; no store saves nothing."""
+        try:
+            self.__m_graph: AudioGraphService = graph
+            self.__m_env_policy: RuntimeEnvironmentPolicy = env_policy
+            self.__m_executor: INodeCommandExecutor = command_executor
+            self.__m_speaker_capture: SpeakerCaptureSwitch = speaker_capture
+            self.__m_state_store: PipelineStateStoreService | None = state_store
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_register_routes(self, router: ApiRouter) -> bool:
+        """Register the calibration and node endpoints."""
+        try:
+            routes = (
+                ApiRoute(
+                    HttpMethod.POST,
+                    ApiRouteConstants.ROUTE_GATE_CALIBRATE,
+                    self.m_calibrate_gate,
+                    RuntimeEventCategory.NODE,
+                ),
+                ApiRoute(
+                    HttpMethod.GET,
+                    ApiRouteConstants.ROUTE_NODE,
+                    self.m_get_node,
+                    RuntimeEventCategory.NODE,
+                ),
+                ApiRoute(
+                    HttpMethod.PUT,
+                    ApiRouteConstants.ROUTE_NODE,
+                    self.m_update_node,
+                    RuntimeEventCategory.NODE,
+                ),
+            )
+            return self.m_register_all(router, routes)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_node(
+        self,
+        params: dict[str, str],
+        _payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Return single AudioNode parameters, enabled state, readiness, and telemetry."""
+        try:
+            node_id = NodeIdNormalizer.s_Normalize(params.get(ApiResponseKeys.NODE_ID, ""))
+            res = self.__m_graph.m_get_node(node_id)
+            node = res.m_get_data()
+            if res.m_is_err() or node is None:
+                return ServiceResult.s_Err(
+                    f"Node '{node_id}' not found", code=StatusCode.INVALID_PARAMETER
+                )
+            if isinstance(node, ICalibratable):
+                cal = node.m_consume_calibration_result()
+                if cal is not None and self.__m_state_store is not None:
+                    self.__m_state_store.m_update_node_settings(
+                        node_id=node_id, params=dict(cal.m_get_params())
+                    )
+            return ServiceResult.s_Ok(
+                Api_Serialize_Node_State(node), ControllerConstants.MSG_NODE_RETRIEVED
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Node query failed: {exc}")
+        finally:
+            pass
+
+    def m_update_node(
+        self,
+        params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Validate and update AudioNode state, supporting atomic rollback and preview mode."""
+        try:
+            node_id = NodeIdNormalizer.s_Normalize(params.get(ApiResponseKeys.NODE_ID, ""))
+            env_res = self.__m_env_policy.m_validate_node_id(node_id, self.__m_graph)
+            if env_res.m_is_err():
+                return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
+
+            res = self.__m_graph.m_get_node(node_id)
+            node = res.m_get_data()
+            if res.m_is_err() or node is None:
+                return ServiceResult.s_Err(
+                    f"Node '{node_id}' not found", code=StatusCode.INVALID_PARAMETER
+                )
+
+            request_res = NodeUpdateRequest.s_Parse(payload)
+            request = request_res.m_get_data()
+            if request_res.m_is_err() or request is None:
+                return ServiceResult.s_Err(
+                    request_res.m_get_message(), code=request_res.m_get_code()
+                )
+
+            apply_res = self.__m_executor.m_execute(
+                lambda: self.m_apply_node_update(node, request)
+            )
+            param_updates = apply_res.m_get_data()
+            if apply_res.m_is_err() or param_updates is None:
+                return ServiceResult.s_Err(
+                    apply_res.m_get_message(), code=apply_res.m_get_code()
+                )
+
+            if node_id == NodeIds.AEC:  # before saving: a change that is not saved stays live
+                self.__m_speaker_capture.m_sync()
+
+            is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
+            if self.__m_state_store is not None and not is_preview:
+                store_res = self.__m_state_store.m_update_node_settings(
+                    node_id=node_id,
+                    enabled=node.m_is_enabled(),
+                    mode=request.m_mode,
+                    params=param_updates,
+                    active_preset=request.m_active_preset,
+                    clear_active_preset=request.m_clear_active_preset,
+                )
+                if store_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        store_res.m_get_message(), code=store_res.m_get_code()
+                    )
+
+            return self.m_get_node(params, {})
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Node update failed: {exc}")
+        finally:
+            pass
+
+    def m_apply_node_update(
+        self, node: AudioNode, request: NodeUpdateRequest
+    ) -> ServiceResult[dict[str, object]]:
+        """Apply one node update; the node takes a refused one back (runs on DSP worker)."""
+        try:
+            batch_res = node.m_apply_parameter_batch(
+                request.m_params, enabled=request.m_enabled, mode=request.m_mode
+            )
+            if batch_res.m_is_err():
+                return ServiceResult.s_Err(
+                    batch_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
+                )
+            return ServiceResult.s_Ok({**request.m_params, **node.m_get_all_parameters()})
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Node update apply failed: {exc}")
+        finally:
+            pass
+
+    def m_calibrate_gate(
+        self,
+        _params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Trigger non-blocking Noise Gate room-floor calibration on the audio thread."""
+        try:
+            env_res = self.__m_env_policy.m_validate_node_id(NodeIds.GATE, self.__m_graph)
+            if env_res.m_is_err():
+                return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
+
+            node_res = self.__m_graph.m_get_node(NodeIds.GATE)
+            node = node_res.m_get_data()
+            if node_res.m_is_err() or not isinstance(node, ICalibratable):
+                return ServiceResult.s_Err(
+                    ControllerConstants.MSG_GATE_CAL_NOT_FOUND,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+
+            calibratable: ICalibratable = node
+            duration = JsonNumber.s_Float(
+                payload.get(
+                    ApiResponseKeys.DURATION_MS, calibratable.m_get_default_calibration_ms()
+                )
+            )
+            if duration is None:
+                return ServiceResult.s_Err(
+                    ControllerConstants.MSG_CAL_DURATION_NOT_NUMBER,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            start_res = self.__m_executor.m_execute(
+                lambda: calibratable.m_start_calibration(duration_ms=duration)
+            )
+            if start_res.m_is_err():
+                return ServiceResult.s_Err(
+                    start_res.m_get_message(), code=start_res.m_get_code()
+                )
+
+            return ServiceResult.s_Ok(
+                {
+                    ApiResponseKeys.NODE_ID: NodeIds.GATE,
+                    ApiResponseKeys.CALIBRATING: True,
+                    ApiResponseKeys.DURATION_MS: duration,
+                },
+                start_res.m_get_message(),
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Gate calibration failed: {exc}")
+        finally:
+            pass

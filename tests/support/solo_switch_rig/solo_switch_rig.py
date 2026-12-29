@@ -6,8 +6,9 @@ import time
 import numpy as np
 import pytest
 
-from src.api import ApiResponseKeys, GraphController
+from src.api import ApiResponseKeys, AuditionController, SpeakerCaptureSwitch
 from src.audio import WorkerCommandExecutor
+from src.config import RuntimeEnvironmentPolicy
 from src.dsp_core import AudioNode, NodeIds, NodeImplementationStatus, ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -57,8 +58,12 @@ class SoloSwitchRig:
             assert graph.m_replace_edges(edges).m_is_ok()
             self.m_pipe: AudioPipelineService = AudioPipelineService(graph, self.RATE, self.BLOCK)
             self.m_executor: WorkerCommandExecutor = WorkerCommandExecutor(self.WAIT_S)
-            self.__m_controller: GraphController = GraphController(
-                graph, self.m_pipe, command_executor=self.m_executor
+            self.__m_controller: AuditionController = AuditionController(
+                graph,
+                self.m_pipe,
+                RuntimeEnvironmentPolicy(),
+                self.m_executor,
+                SpeakerCaptureSwitch(None, self.m_pipe),
             )
             self.m_pipe.m_start_async_workers()
             self.__m_audio: threading.Thread = threading.Thread(

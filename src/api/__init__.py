@@ -6,6 +6,7 @@ from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.audio_stream_constants import AudioStreamConstants
+from src.api.audition_controller import AuditionController
 from src.api.base_api_controller import BaseApiController
 from src.api.base_sse_stream_service import BaseSseStreamService
 from src.api.controller_constants import ControllerConstants
@@ -31,6 +32,7 @@ from src.api.mime_type_catalog import MimeTypeCatalog
 from src.api.model_controller import ModelController
 from src.api.model_download_service import ModelDownloadService, ModelDownloadState
 from src.api.model_download_source import ModelDownloadSource
+from src.api.node_controller import NodeController
 from src.api.node_update_request import NodeUpdateRequest
 from src.api.output_routing_constants import OutputRoutingConstants
 from src.api.output_routing_controller import OutputRoutingController
@@ -40,6 +42,7 @@ from src.api.settings_answer_builder import SettingsAnswerBuilder
 from src.api.settings_controller import SettingsController
 from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHandler
 from src.api.socket_peer_probe import SocketPeerProbe
+from src.api.speaker_capture_switch import SpeakerCaptureSwitch
 from src.api.spectrum_stream_constants import SpectrumStreamConstants
 from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.sse_client_channel import SseClientChannel, SsePopOutcome
@@ -66,6 +69,7 @@ __all__ = [
     "ApiRouteConstants",
     "ApiRouter",
     "AudioStreamConstants",
+    "AuditionController",
     "BaseApiController",
     "BaseSseStreamService",
     "ControllerConstants",
@@ -93,6 +97,7 @@ __all__ = [
     "HttpStatusMapper",
     "IRecordingFileResolver",
     "MimeTypeCatalog",
+    "NodeController",
     "NodeIdNormalizer",
     "NodeUpdateRequest",
     "OutputRoutingConstants",
@@ -102,6 +107,7 @@ __all__ = [
     "ProfileController",
     "SettingsAnswerBuilder",
     "SettingsController",
+    "SpeakerCaptureSwitch",
     "SpectrumStreamConstants",
     "SocketPeerProbe",
     "SpectrumStreamService",

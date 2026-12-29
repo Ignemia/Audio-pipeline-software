@@ -14,7 +14,6 @@ from src.api import (
     ApiRouter,
     DeviceController,
     EngineControlController,
-    GraphController,
     HealthController,
     HostOriginGuard,
     HttpControlServerService,
@@ -30,6 +29,7 @@ from src.api import (
     VadHookController,
 )
 from src.app import DefaultPipelineCatalog
+from src.app.graph_api_wiring import GraphApiWiring
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 from src.audio import (
@@ -190,13 +190,6 @@ class ApiHarness:
                     env_policy=self.m_env_policy,
                     on_reconfigured=self.m_output_routing.m_apply_saved,
                 ),
-                GraphController(
-                    self.m_graph,
-                    self.m_pipeline,
-                    state_store=self.m_state_store,
-                    env_policy=self.m_env_policy,
-                    engine=self.m_engine,
-                ),
                 TelemetryController(self.m_telemetry, telemetry_stream, guard),
                 ModelController(
                     ModelDownloadService(
@@ -212,6 +205,13 @@ class ApiHarness:
             )
             for controller in controllers:
                 assert controller.m_register_routes(self.m_router)
+            assert GraphApiWiring.s_Register(
+                self.m_router,
+                self.m_pipeline,
+                self.m_engine,
+                self.m_state_store,
+                self.m_env_policy,
+            )
             assert SettingsApiWiring.s_Register(
                 self.m_router,
                 self.m_state_store,

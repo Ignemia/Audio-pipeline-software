@@ -4,8 +4,14 @@ import json
 from pathlib import Path
 from typing import Any
 
-from src.api import GraphController
+from src.api import (
+    AuditionController,
+    GraphController,
+    NodeController,
+    SpeakerCaptureSwitch,
+)
 from src.app import DefaultPipelineCatalog
+from src.audio import WorkerCommandExecutor
 from src.config import (
     DefaultSettingsFactory,
     EnvironmentJsonKeys,
@@ -91,15 +97,19 @@ class TestLockedStubsInNormalMode:
         """Verify node update, edge wiring and audition answer with a mode-neutral lock."""
         try:
             policy, graph = self.c_Build()
-            api = GraphController(
-                graph, AudioPipelineService(graph_service=graph), env_policy=policy
-            )
+            pipeline = AudioPipelineService(graph_service=graph)
+            executor = WorkerCommandExecutor()
+            capture = SpeakerCaptureSwitch(None, pipeline)
             edge = {"fromNode": "node-input", "toNode": "node-anc-filter"}
             wire: dict[str, object] = {"edges": [edge]}
             answers = (
-                api.m_update_node({"node_id": "anc_filter"}, {"bypassed": False}),
-                api.m_update_edges({}, wire),
-                api.m_set_audition({}, {"selected_node_ids": ["anc_input"]}),
+                NodeController(graph, policy, executor, capture).m_update_node(
+                    {"node_id": "anc_filter"}, {"bypassed": False}
+                ),
+                GraphController(graph, policy, executor, capture).m_update_edges({}, wire),
+                AuditionController(graph, pipeline, policy, executor, capture).m_set_audition(
+                    {}, {"selected_node_ids": ["anc_input"]}
+                ),
             )
             for answer in answers:
                 assert answer.m_is_err()

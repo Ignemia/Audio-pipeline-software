@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from src.api import ApiResponseKeys, EngineControlController, GraphController
+from src.api import ApiResponseKeys, EngineControlController, NodeController
 from src.audio import AudioEngineConstants
 from src.config import SettingsRuntimeHydrator
 from src.dsp_graph import GraphConstants
@@ -82,7 +82,7 @@ class TestLiveNodeUpdatesApi:
     ) -> None:
         """Verify node updates run on worker thread and rejected batches leave params intact."""
         spy = ThreadSpy()
-        spy.m_install(monkeypatch, GraphController, "m_apply_node_update")
+        spy.m_install(monkeypatch, NodeController, "m_apply_node_update")
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_engine.m_start().m_is_ok()
