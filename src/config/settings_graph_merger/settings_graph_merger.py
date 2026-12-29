@@ -13,6 +13,7 @@ from src.config.settings_graph_merger.utils import (
     Config_Describe_Edge,
     Config_Describe_Edge_Rejection,
     Config_Edge_Signature,
+    Config_Has_Path,
     Config_Indexed_Path,
     Config_Join_Path,
     Config_Preview_And_Record,
@@ -23,7 +24,7 @@ from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_graph import GraphEdge, INodeGraphView
+from src.dsp_graph import GraphConstants, GraphEdge, INodeGraphView
 
 
 class SettingsGraphMerger:
@@ -97,7 +98,9 @@ class SettingsGraphMerger:
                     edges,
                     report,
                 )
-            return active_nodes, edges
+            if isinstance(section.get(SettingsJsonKeys.EDGES), list):
+                return active_nodes, edges
+            return self.__m_fit_kept_edges(active_nodes, current, report)
         except Exception as exc:
             report.m_reject(
                 ImportReportPaths.GRAPH,
@@ -105,6 +108,38 @@ class SettingsGraphMerger:
                 f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
             )
             return (list(current.m_get_active_nodes()), list(current.m_get_edges()))
+        finally:
+            pass
+
+    def __m_fit_kept_edges(
+        self,
+        active_nodes: list[str],
+        current: UserSettingsDocument,
+        report: SettingsImportReport,
+    ) -> tuple[list[str], list[GraphEdge]]:
+        """Take nodes that left the canvas out of the current wiring, or refuse the new canvas.
+
+        Without a wiring in the file, a missing node would cut the voice off from the output.
+        """
+        try:
+            edges = list(current.m_get_edges())
+            on_canvas = set(active_nodes)
+            kept = [
+                edge
+                for edge in edges
+                if edge.m_get_source_id() in on_canvas and edge.m_get_target_id() in on_canvas
+            ]
+            ends = (GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID)
+            if Config_Has_Path(kept, *ends) or not Config_Has_Path(edges, *ends):
+                return active_nodes, kept
+            report.m_reject(
+                Config_Join_Path(ImportReportPaths.GRAPH, SettingsJsonKeys.ACTIVE_NODES),
+                active_nodes,
+                SettingsImportConstants.MSG_NODES_WITHOUT_EDGES,
+            )
+            return list(current.m_get_active_nodes()), edges
+        except Exception as exc:
+            raise RuntimeError("Failed to fit the current wiring to the canvas") from exc
         finally:
             pass
 

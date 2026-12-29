@@ -4,6 +4,7 @@ import pytest
 
 from src.config import DefaultSettingsFactory, ImportAction, UserSettingsDocument
 from src.dsp_core import NodeIds
+from src.dsp_graph import GraphEdge
 from src.dsp_nodes.denoise import DenoiseParamKeys
 from tests.support.loader_probe import LoaderProbe
 
@@ -19,6 +20,52 @@ class TestImportPartialFiles:
             nodes = document.m_get_nodes()
             nodes[node_id] = nodes[node_id].m_with_updates(params=params)
             return document.m_with_updates(nodes=nodes)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("edges", [{}, {"edges": "none"}])
+    def test_nodes_without_wiring_never_leave_a_hidden_node_in_the_chain(
+        self, edges: dict[str, object]
+    ) -> None:
+        """Taking a node out of the chain needs new wires, so the canvas stays as it is."""
+        try:
+            chain = [NodeIds.INPUT, NodeIds.GATE, NodeIds.EQ, NodeIds.OUTPUT]
+            current = DefaultSettingsFactory.s_CreateDefaultDocument().m_with_updates(
+                active_nodes=chain, edges=GraphEdge.s_Chain(chain)
+            )
+
+            probe = LoaderProbe(
+                current, {"graph": {"active_nodes": [NodeIds.INPUT, NodeIds.OUTPUT], **edges}}
+            )
+
+            merged = probe.m_get_document()
+            assert merged is not None
+            assert merged.m_get_active_nodes() == current.m_get_active_nodes()
+            assert merged.m_get_edges() == current.m_get_edges()
+            assert "graph.active_nodes" in probe.m_get_paths(ImportAction.REJECTED)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_nodes_without_wiring_drop_the_wires_of_a_removed_side_branch(self) -> None:
+        """The voice still reaches the output, so the new canvas is taken over."""
+        try:
+            chain = [NodeIds.INPUT, NodeIds.GATE, NodeIds.OUTPUT]
+            wires = GraphEdge.s_Chain(chain)
+            current = DefaultSettingsFactory.s_CreateDefaultDocument().m_with_updates(
+                active_nodes=[*chain, NodeIds.EQ],
+                edges=[*wires, GraphEdge(NodeIds.GATE, NodeIds.EQ)],
+            )
+
+            probe = LoaderProbe(current, {"graph": {"active_nodes": chain}})
+
+            merged = probe.m_get_document()
+            assert merged is not None
+            assert set(merged.m_get_active_nodes()) == set(chain)
+            assert list(merged.m_get_edges()) == wires
         except Exception:
             raise
         finally:

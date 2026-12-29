@@ -62,26 +62,34 @@ def Config_Describe_Edge(edge: GraphEdge) -> str:
         pass
 
 
-def Config_Creates_Cycle(kept: list[GraphEdge], edge: GraphEdge) -> bool:
-    """Return True when adding one edge closes a loop in the merged wiring."""
+def Config_Has_Path(edges: list[GraphEdge], start_id: str, end_id: str) -> bool:
+    """Return True when the wiring leads from one node to the other."""
     try:
         adjacency: dict[str, list[str]] = {}
-        for existing in kept:
+        for existing in edges:
             adjacency.setdefault(existing.m_get_source_id(), []).append(existing.m_get_target_id())
             adjacency.setdefault(existing.m_get_target_id(), [])
-        target = edge.m_get_target_id()
-        source = edge.m_get_source_id()
-        pending = [target]
+        pending = [start_id]
         visited: set[str] = set()
         while pending:
             current = pending.pop()
-            if current == source:
+            if current == end_id:
                 return True
             if current in visited:
                 continue
             visited.add(current)
             pending.extend(adjacency.get(current, []))
         return False
+    except Exception as exc:
+        raise RuntimeError("Failed to follow the wiring") from exc
+    finally:
+        pass
+
+
+def Config_Creates_Cycle(kept: list[GraphEdge], edge: GraphEdge) -> bool:
+    """Return True when adding one edge closes a loop in the merged wiring."""
+    try:
+        return Config_Has_Path(kept, edge.m_get_target_id(), edge.m_get_source_id())
     except Exception:
         return True
     finally:

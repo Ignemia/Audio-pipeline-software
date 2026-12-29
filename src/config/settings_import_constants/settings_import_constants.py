@@ -100,6 +100,10 @@ class SettingsImportConstants:
     MSG_EDGE_DUPLICATE: str = "The file lists this connection twice; the repeat was dropped"
     MSG_NODE_LOCKED: str = "This filter is not implemented yet; it was left out"
     MSG_EDGE_NODE_INACTIVE: str = "Edge references a node that is not on the canvas; dropped"
+    MSG_NODES_WITHOUT_EDGES: str = (
+        "The file changes the nodes but not their wiring, which would cut off the sound; "
+        "kept the current nodes and wiring"
+    )
     MSG_SKIPPED_UI_SECTION: str = "Exports are audio-only; window state is never imported"
     MSG_SKIPPED_AUDITION: str = "Monitor routing is transient session state and is never imported"
     MSG_SKIPPED_METADATA: str = "Document envelope metadata is informational and is not imported"
