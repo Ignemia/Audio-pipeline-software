@@ -4,11 +4,11 @@ import { RaPillBadge, type PillTone } from '@shared/index';
 import { loadPlanDocsLazy, type PlanLoadResult } from '../api/planLoader';
 import type { DecodedClass } from '../types/deck';
 import type { PlanDoc, PlanStatus } from '../types/plan';
-import PlanClassCard from './PlanClassCard.vue';
-import PlanClassDiagram from './PlanClassDiagram.vue';
-import PlanSequenceSvg from './PlanSequenceSvg.vue';
-import PlanStepList from './PlanStepList.vue';
-import PlanTestMatrix from './PlanTestMatrix.vue';
+import RaPlanClassCard from './RaPlanClassCard.vue';
+import RaPlanClassDiagram from './RaPlanClassDiagram.vue';
+import RaPlanSequenceSvg from './RaPlanSequenceSvg.vue';
+import RaPlanStepList from './RaPlanStepList.vue';
+import RaPlanTestMatrix from './RaPlanTestMatrix.vue';
 
 const props = defineProps<{
   milestoneId: string;
@@ -127,24 +127,24 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
     <section class="ra-deck-card">
       <strong>Class diagram</strong>
       <span class="ra-text-dim">◇ composes · △ inherits/implements · ⇢ uses · click a box for its interface</span>
-      <PlanClassDiagram :classes="doc.classes" :relations="doc.relations" :layer-order="layerOrder" :selected="selected" :in-code="inCode" @select="selected = $event" />
+      <RaPlanClassDiagram :classes="doc.classes" :relations="doc.relations" :layer-order="layerOrder" :selected="selected" :in-code="inCode" @select="selected = $event" />
     </section>
 
-    <PlanClassCard v-if="selectedClass" :cls="selectedClass" :code-class-id="codeIdByName.get(selectedClass.name)" @open-uml="emit('open-uml', $event)" />
+    <RaPlanClassCard v-if="selectedClass" :cls="selectedClass" :code-class-id="codeIdByName.get(selectedClass.name)" @open-uml="emit('open-uml', $event)" />
 
     <section v-for="seq in doc.sequences" :key="seq.id" class="ra-deck-card">
       <strong>Sequence · {{ seq.title }}</strong>
-      <PlanSequenceSvg :sequence="seq" />
+      <RaPlanSequenceSvg :sequence="seq" />
     </section>
 
     <section class="ra-deck-card">
       <strong>Implementation steps</strong>
-      <PlanStepList :steps="doc.steps" :active-step="activeStep" :done="doc.status === 'done'" @select-step="activeStep = $event" />
+      <RaPlanStepList :steps="doc.steps" :active-step="activeStep" :done="doc.status === 'done'" @select-step="activeStep = $event" />
     </section>
 
     <section class="ra-deck-card">
       <strong>Tests</strong>
-      <PlanTestMatrix :tests="doc.tests" :steps="doc.steps" :active-step="activeStep" @select-step="activeStep = $event" />
+      <RaPlanTestMatrix :tests="doc.tests" :steps="doc.steps" :active-step="activeStep" @select-step="activeStep = $event" />
     </section>
 
     <section class="ra-deck-card">

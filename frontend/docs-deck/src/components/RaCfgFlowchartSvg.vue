@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { CfgMethodDoc, CfgNodeKind } from '../types/deck';
 import { CFG_LINE_H, CFG_NODE_W, CFG_VIEW_H, layoutCfg } from './cfgLayout';
-import PanZoomCanvas from './PanZoomCanvas.vue';
+import RaPanZoomCanvas from './RaPanZoomCanvas.vue';
 
 const props = defineProps<{
   cfg: CfgMethodDoc;
@@ -35,7 +35,7 @@ const layout = computed(() => layoutCfg(props.cfg));
     </span>
     <span class="ra-text-dim">An arrow shows what runs next; its word says when.</span>
   </div>
-  <PanZoomCanvas
+  <RaPanZoomCanvas
     svg-class="ra-cfg-svg"
     :label="`Flowchart of ${cfg.fn}`"
     :content="{ x: 0, y: 0, w: layout.width, h: layout.height }"
@@ -72,5 +72,5 @@ const layout = computed(() => layoutCfg(props.cfg));
         {{ line }}
       </text>
     </g>
-  </PanZoomCanvas>
+  </RaPanZoomCanvas>
 </template>

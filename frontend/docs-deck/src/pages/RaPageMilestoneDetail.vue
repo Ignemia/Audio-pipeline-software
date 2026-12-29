@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RaPillBadge } from '@shared/index';
-import PlanView from '../components/PlanView.vue';
-import RichText from '../components/RichText.vue';
+import RaPlanView from '../components/RaPlanView.vue';
+import RaRichText from '../components/RaRichText.vue';
 import { milestoneProgress } from '../components/milestoneProgress';
 import { MILESTONE_STATUS } from '../components/milestoneStatus';
 import { plainText } from '../components/richTextTokens';
@@ -57,8 +57,8 @@ const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []))
 
     <section class="ra-deck-hero">
       <div>
-        <h2>Milestone {{ milestone.label }} — <RichText :text="milestone.title" /></h2>
-        <p class="ra-text-dim ra-deck-hero__note"><RichText :text="milestone.focus" /></p>
+        <h2>Milestone {{ milestone.label }} — <RaRichText :text="milestone.title" /></h2>
+        <p class="ra-text-dim ra-deck-hero__note"><RaRichText :text="milestone.focus" /></p>
         <p v-if="progress.open" class="ra-text-dim ra-deck-hero__note">Open: {{ progress.open }}</p>
       </div>
       <RaPillBadge
@@ -80,7 +80,7 @@ const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []))
       </button>
     </div>
 
-    <PlanView
+    <RaPlanView
       v-if="activeTab === 'plan'"
       :milestone-id="milestone.id"
       :code-classes="classes"
@@ -93,7 +93,7 @@ const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []))
     <div v-else class="ra-deck-grid">
       <article v-for="task in milestone.tasks" :key="task.id" class="ra-deck-card">
         <div class="ra-flex-row ra-flex-row--between">
-          <strong>{{ task.id }}: <RichText :text="task.title" /></strong>
+          <strong>{{ task.id }}: <RaRichText :text="task.title" /></strong>
           <RaPillBadge
             :label="`${task.done}/${task.total}`"
             :tone="task.total > 0 && task.done === task.total ? 'ok' : 'neutral'"
@@ -106,7 +106,7 @@ const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []))
             class="ra-task-list__item"
             :class="{ 'is-done': d.done }"
           >
-            {{ d.done ? '[x]' : '[ ]' }} <RichText :text="d.text" />
+            {{ d.done ? '[x]' : '[ ]' }} <RaRichText :text="d.text" />
           </li>
         </ul>
       </article>

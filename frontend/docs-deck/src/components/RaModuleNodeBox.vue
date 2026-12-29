@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import ModuleClassUml from './ModuleClassUml.vue';
+import RaModuleClassUml from './RaModuleClassUml.vue';
 import { contentWords, type ModuleBox } from './moduleCanvasLayout';
 import { truncate } from './svgGeometry';
 
@@ -49,7 +49,7 @@ const displayName = computed(() => truncate(props.box.mod.module, 30));
       </text>
       <text v-if="!box.expanded" :x="box.x + box.w - 12" :y="box.y + 23" text-anchor="end" class="ra-modcanvas-node__chev">▾</text>
     </g>
-    <ModuleClassUml
+    <RaModuleClassUml
       v-if="box.expanded"
       :classes="box.classes"
       :links="box.innerLinks"

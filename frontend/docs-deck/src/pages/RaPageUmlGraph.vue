@@ -2,10 +2,10 @@
 import { computed, ref } from 'vue';
 import { uniq } from 'lodash-es';
 import { RaPillBadge } from '@shared/index';
-import AppClassGraph from '../components/AppClassGraph.vue';
-import CfgFlowchartSvg from '../components/CfgFlowchartSvg.vue';
+import RaAppClassGraph from '../components/RaAppClassGraph.vue';
+import RaCfgFlowchartSvg from '../components/RaCfgFlowchartSvg.vue';
 import { groupByLayer, matchesClass } from '../components/classList';
-import UmlNeighbourGraph from '../components/UmlNeighbourGraph.vue';
+import RaUmlNeighbourGraph from '../components/RaUmlNeighbourGraph.vue';
 import { useClassCfg } from '../composables/useClassCfg';
 import { encodeNavHash } from '../composables/useDeckRouter';
 import type { DecodedClass, DecodedEdge, DeckPageId, ModuleEntry } from '../types/deck';
@@ -100,7 +100,7 @@ function showApplication(): void {
 
     <!-- kept while a class is shown, so that the way back finds the same place and open modules -->
     <KeepAlive>
-      <AppClassGraph
+      <RaAppClassGraph
         v-if="!selectedClassId"
         :columns="columns"
         :modules="modules"
@@ -126,7 +126,7 @@ function showApplication(): void {
         </div>
       </div>
 
-      <UmlNeighbourGraph
+      <RaUmlNeighbourGraph
         :cls="activeClass"
         :classes="classes"
         :edges="edges"
@@ -156,7 +156,7 @@ function showApplication(): void {
         <span>The flowchart could not be loaded: {{ cfgError }}</span>
         <button type="button" class="ra-btn ra-btn--sm" @click="refreshCfg(activeClass.id)">Try again</button>
       </div>
-      <CfgFlowchartSvg
+      <RaCfgFlowchartSvg
         v-else-if="cfgBundle && activeMethodName && cfgBundle.methods[activeMethodName]"
         :cfg="cfgBundle.methods[activeMethodName]"
       />

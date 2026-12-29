@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { filter, map } from 'lodash-es';
-import MilestoneCard from '../components/MilestoneCard.vue';
+import RaMilestoneCard from '../components/RaMilestoneCard.vue';
 import { MILESTONE_STATUS } from '../components/milestoneStatus';
 import type { DeckPageId, MilestoneDetail, MilestoneStatus } from '../types/deck';
 
@@ -51,7 +51,7 @@ const filtered = computed(() =>
     </div>
 
     <div class="ra-deck-grid">
-      <MilestoneCard
+      <RaMilestoneCard
         v-for="ms in filtered"
         :key="ms.id"
         :milestone="ms"

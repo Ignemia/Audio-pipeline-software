@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef } from 'vue';
 import type { DecodedClass, DecodedEdge, ModuleEntry } from '../types/deck';
-import AppGraphDrawing from './AppGraphDrawing.vue';
+import RaAppGraphDrawing from './RaAppGraphDrawing.vue';
 import { buildAppGraph } from './appGraphLayout';
 import { isHiddenModule } from './moduleCanvasLayout';
-import PanZoomCanvas from './PanZoomCanvas.vue';
+import RaPanZoomCanvas from './RaPanZoomCanvas.vue';
 
 const props = defineProps<{
   columns: string[];
@@ -17,7 +17,7 @@ const emit = defineEmits<{
   (e: 'open-class', classId: string): void;
 }>();
 
-const canvas = ref<InstanceType<typeof PanZoomCanvas> | null>(null);
+const canvas = ref<InstanceType<typeof RaPanZoomCanvas> | null>(null);
 const moduleNames = computed(() => props.modules.filter((mod) => !isHiddenModule(mod)).map((mod) => mod.module));
 const classCount = computed(() => props.modules.reduce((sum, mod) => sum + mod.class_count, 0));
 const expanded = shallowRef<ReadonlySet<string>>(new Set(moduleNames.value));
@@ -63,7 +63,7 @@ function openClass(classId: string): void {
       <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(true)">Expand all</button>
       <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(false)">Collapse all</button>
     </div>
-    <PanZoomCanvas
+    <RaPanZoomCanvas
       ref="canvas"
       class="ra-panzoom--fill"
       svg-class="ra-modcanvas__svg"
@@ -71,8 +71,8 @@ function openClass(classId: string): void {
       :content="graph.bounds"
       start-fitted
     >
-      <AppGraphDrawing :graph="graph" @toggle="toggle" @open-class="openClass" />
-    </PanZoomCanvas>
+      <RaAppGraphDrawing :graph="graph" @toggle="toggle" @open-class="openClass" />
+    </RaPanZoomCanvas>
     <div class="ra-modcanvas__legend ra-text-dim">
       Grey line = uses, blue line = builds on (inherits) · point at a class or module: orange = what it uses, blue = what uses it
     </div>

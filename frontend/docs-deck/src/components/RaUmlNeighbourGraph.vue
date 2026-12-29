@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { DecodedClass, DecodedEdge } from '../types/deck';
-import PanZoomCanvas from './PanZoomCanvas.vue';
+import RaPanZoomCanvas from './RaPanZoomCanvas.vue';
 import { truncate } from './svgGeometry';
 import { layoutUmlNeighbours, UML_BOX_H, UML_BOX_W, UML_VIEW_W } from './umlNeighbourLayout';
 
@@ -43,7 +43,7 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
       {{ showAll ? 'Show fewer' : 'Show all' }}
     </button>
   </div>
-  <PanZoomCanvas
+  <RaPanZoomCanvas
     v-slot="{ wasDrag }"
     svg-class="ra-uml-svg"
     :label="`Classes related to ${cls.name}`"
@@ -103,7 +103,7 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
       </text>
       <text :x="node.x + BOX_TEXT_X" :y="node.y + BOX_META_Y" class="ra-uml-box__meta">{{ node.cls.methods.length }} methods</text>
     </g>
-  </PanZoomCanvas>
+  </RaPanZoomCanvas>
   <div class="ra-legend">
     <span class="ra-legend__item is-inherits">builds on (inherits)</span>
     <span class="ra-legend__item is-uses">uses (dashed)</span>

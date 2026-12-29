@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onDeactivated, ref } from 'vue';
 import type { AppGraph, AppLink } from './appGraphLayout';
-import ModuleNodeBox from './ModuleNodeBox.vue';
+import RaModuleNodeBox from './RaModuleNodeBox.vue';
 import type { ModuleBox } from './moduleCanvasLayout';
 import type { Rect } from './svgGeometry';
 
@@ -76,7 +76,7 @@ onDeactivated(() => {
     </text>
     <path :d="usesPath" class="ra-modcanvas__link" :class="{ 'is-dim': hot }" />
     <path :d="inheritsPath" class="ra-modcanvas__link is-inherits" :class="{ 'is-dim': hot }" />
-    <ModuleNodeBox
+    <RaModuleNodeBox
       v-for="box in graph.boxes"
       :key="box.mod.module"
       :box="box"

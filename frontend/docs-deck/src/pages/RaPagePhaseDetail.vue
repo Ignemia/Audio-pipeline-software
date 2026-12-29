@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RaPillBadge } from '@shared/index';
-import MilestoneCard from '../components/MilestoneCard.vue';
-import RichText from '../components/RichText.vue';
+import RaMilestoneCard from '../components/RaMilestoneCard.vue';
+import RaRichText from '../components/RaRichText.vue';
 import { plainText } from '../components/richTextTokens';
 import type { DeckPageId, MilestoneDetail, PhaseSummary } from '../types/deck';
 
@@ -36,14 +36,14 @@ const phaseMilestones = computed(() =>
 
     <section class="ra-deck-hero">
       <div>
-        <h2>Phase {{ phase.number }}: <RichText :text="phase.title" /></h2>
-        <p class="ra-deck-hero__goal"><RichText :text="phase.goal" /></p>
+        <h2>Phase {{ phase.number }}: <RaRichText :text="phase.title" /></h2>
+        <p class="ra-deck-hero__goal"><RaRichText :text="phase.goal" /></p>
       </div>
       <RaPillBadge :label="`${phase.done_count}/${phase.total_count} Milestones Complete`" tone="accent" />
     </section>
 
     <section class="ra-deck-grid">
-      <MilestoneCard
+      <RaMilestoneCard
         v-for="ms in phaseMilestones"
         :key="ms.id"
         :milestone="ms"

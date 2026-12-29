@@ -72,14 +72,14 @@
 | `frontend/docs-deck/src/types/deck.ts` | `NavState.tab?: 'progress' \| 'plan'` | edit |
 | `frontend/docs-deck/src/composables/useDeckRouter.ts` | parse/encode `tab` | edit |
 | `frontend/docs-deck/src/api/planLoader.ts` | `loadPlanIndex()`, `loadPlanDocsLazy(milestoneId)` (all plan files of the milestone, cached, axios via `sharedHttpClient`) | new |
-| `frontend/docs-deck/src/components/PlanClassDiagram.vue` | Layered SVG UML: column per layer (`dsp_core` → `dsp_math` → `dsp_nodes` → `config` → `api` → `webapp` → `tests`), boxes with name, stereotype, change badge and method count, orthogonal edges with UML markers (triangle = inherits/implements, diamond = composes, open arrow = uses), click to select | new |
+| `frontend/docs-deck/src/components/RaPlanClassDiagram.vue` | Layered SVG UML: column per layer (`dsp_core` → `dsp_math` → `dsp_nodes` → `config` → `api` → `webapp` → `tests`), boxes with name, stereotype, change badge and method count, orthogonal edges with UML markers (triangle = inherits/implements, diamond = composes, open arrow = uses), click to select | new |
 | `frontend/docs-deck/src/components/planDiagramLayout.ts` | Pure layout geometry of the class diagram (§4) | new |
-| `frontend/docs-deck/src/components/PlanView.vue` | Plan tab body: loads the milestone's plan files and renders the Plan components | new |
-| `frontend/docs-deck/src/components/PlanClassCard.vue` | Selected class detail: module, doc, attributes, method signature table, "in code" link | new |
-| `frontend/docs-deck/src/components/PlanSequenceSvg.vue` | Lifelines + ordered message arrows + notes | new |
-| `frontend/docs-deck/src/components/PlanStepList.vue` | Ordered steps with layer pill, files, linked test ids, gate command | new |
-| `frontend/docs-deck/src/components/PlanTestMatrix.vue` | Table of tests (id, file, verifies, threshold, status pill); filter by step | new |
-| `frontend/docs-deck/src/pages/PageMilestoneDetail.vue` | Progress / Plan tab switch; renders `PlanView`, which shows "No plan data" when there is none | edit |
+| `frontend/docs-deck/src/components/RaPlanView.vue` | Plan tab body: loads the milestone's plan files and renders the Plan components | new |
+| `frontend/docs-deck/src/components/RaPlanClassCard.vue` | Selected class detail: module, doc, attributes, method signature table, "in code" link | new |
+| `frontend/docs-deck/src/components/RaPlanSequenceSvg.vue` | Lifelines + ordered message arrows + notes | new |
+| `frontend/docs-deck/src/components/RaPlanStepList.vue` | Ordered steps with layer pill, files, linked test ids, gate command | new |
+| `frontend/docs-deck/src/components/RaPlanTestMatrix.vue` | Table of tests (id, file, verifies, threshold, status pill); filter by step | new |
+| `frontend/docs-deck/src/pages/RaPageMilestoneDetail.vue` | Progress / Plan tab switch; renders `RaPlanView`, which shows "No plan data" when there is none | edit |
 | `frontend/docs-deck/src/styles/plan.styl` | `.ra-plan-*` BEM styles using shared tokens | new |
 | `tools/docs_extractor/plan_data_validator/` | `PlanDataValidator(repo_root).m_validate_all() -> ServiceResult[list[str]]` (error list) | new |
 | `tools/docs_extractor/docs_extractor_cli/…` | Call the validator in `--verify` | edit |
@@ -89,7 +89,7 @@
 
 All new `.vue` / `.ts` files are kept under 250 lines (hard limit 500). No libraries are added beyond `vue`, `lodash-es` and `axios`.
 
-## 4. Layout Algorithm (`PlanClassDiagram`)
+## 4. Layout Algorithm (`RaPlanClassDiagram`)
 
 - Columns: fixed layer order; classes absent from a layer collapse that column.
 - Rows: classes sorted by change (`new`, `edit`, `existing`) then name. Box height = header + min(methods, 4) lines + "+n more".
@@ -101,7 +101,7 @@ All new `.vue` / `.ts` files are kept under 250 lines (hard limit 500). No libra
 1. Schema types + loader + router `tab` (`typecheck`).
 2. `PlanDataValidator` + `test_plan_data.py` + `--verify` hook (`pytest tests/architecture/ -q`).
 3. `m10.json` + `index.json`; the validator passes.
-4. Components and the tab in `PageMilestoneDetail` (`check:standards`, `typecheck`, `build`).
+4. Components and the tab in `RaPageMilestoneDetail` (`check:standards`, `typecheck`, `build`).
 5. Manual check: open `docs/plans/index.html#/milestone?m=m10&tab=plan` via the HTTP server and verify the diagram, cards, sequences, steps and tests.
 6. Docs sync: AGENTS.md line, `ARCHITECTURE.md` docs-deck note, `CHANGELOG.md`.
 

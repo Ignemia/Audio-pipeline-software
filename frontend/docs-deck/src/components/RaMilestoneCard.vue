@@ -3,8 +3,8 @@ import { computed } from 'vue';
 import { RaPillBadge } from '@shared/index';
 import { encodeNavHash } from '../composables/useDeckRouter';
 import type { MilestoneDetail } from '../types/deck';
-import DeckProgressBar from './DeckProgressBar.vue';
-import RichText from './RichText.vue';
+import RaDeckProgressBar from './RaDeckProgressBar.vue';
+import RaRichText from './RaRichText.vue';
 import { milestoneProgress } from './milestoneProgress';
 import { MILESTONE_STATUS } from './milestoneStatus';
 
@@ -32,10 +32,10 @@ const progress = computed(() => milestoneProgress(props.milestone.tasks));
         :tone="MILESTONE_STATUS[milestone.status].tone"
       />
     </div>
-    <h4><RichText :text="milestone.title" no-links /></h4>
-    <p class="ra-text-dim"><RichText :text="milestone.focus" no-links /></p>
+    <h4><RaRichText :text="milestone.title" no-links /></h4>
+    <p class="ra-text-dim"><RaRichText :text="milestone.focus" no-links /></p>
     <span class="ra-mono ra-text-dim">{{ progress.summary }}</span>
     <span v-if="progress.open" class="ra-text-dim">Open: {{ progress.open }}</span>
-    <DeckProgressBar :done="progress.done" :total="progress.total" />
+    <RaDeckProgressBar :done="progress.done" :total="progress.total" />
   </a>
 </template>

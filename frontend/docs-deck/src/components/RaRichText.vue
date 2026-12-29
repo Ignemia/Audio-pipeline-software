@@ -19,12 +19,12 @@ function isWebAddress(href: string | undefined): boolean {
 <template>
   <template v-for="(token, i) in tokens" :key="i">
     <code v-if="token.kind === 'code'" class="ra-rich__code">{{ token.text }}</code>
-    <strong v-else-if="token.kind === 'bold'"><RichText :text="token.text" :no-links="noLinks" /></strong>
-    <em v-else-if="token.kind === 'italic'"><RichText :text="token.text" :no-links="noLinks" /></em>
+    <strong v-else-if="token.kind === 'bold'"><RaRichText :text="token.text" :no-links="noLinks" /></strong>
+    <em v-else-if="token.kind === 'italic'"><RaRichText :text="token.text" :no-links="noLinks" /></em>
     <a v-else-if="token.kind === 'link' && !noLinks && isWebAddress(token.href)" :href="token.href" target="_blank" rel="noopener">
-      <RichText :text="token.text" no-links />
+      <RaRichText :text="token.text" no-links />
     </a>
-    <span v-else-if="token.kind === 'link'" :title="token.href"><RichText :text="token.text" no-links /></span>
+    <span v-else-if="token.kind === 'link'" :title="token.href"><RaRichText :text="token.text" no-links /></span>
     <template v-else>{{ token.text }}</template>
   </template>
 </template>

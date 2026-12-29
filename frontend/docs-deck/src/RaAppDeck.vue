@@ -3,12 +3,12 @@ import { onMounted, ref } from 'vue';
 import { loadDeckEnvelope, type StandardizedDeckEnvelope } from './api/deckLoader';
 import { useDeckRouter } from './composables/useDeckRouter';
 import { DECK_TITLE } from './deckTitle';
-import PageMain from './pages/PageMain.vue';
-import PageMilestoneDetail from './pages/PageMilestoneDetail.vue';
-import PageMilestones from './pages/PageMilestones.vue';
-import PageModuleFlow from './pages/PageModuleFlow.vue';
-import PagePhaseDetail from './pages/PagePhaseDetail.vue';
-import PageUmlGraph from './pages/PageUmlGraph.vue';
+import RaPageMain from './pages/RaPageMain.vue';
+import RaPageMilestoneDetail from './pages/RaPageMilestoneDetail.vue';
+import RaPageMilestones from './pages/RaPageMilestones.vue';
+import RaPageModuleFlow from './pages/RaPageModuleFlow.vue';
+import RaPagePhaseDetail from './pages/RaPagePhaseDetail.vue';
+import RaPageUmlGraph from './pages/RaPageUmlGraph.vue';
 import { DECK_PAGES, type DeckPageId } from './types/deck';
 
 const { nav, navigate } = useDeckRouter();
@@ -65,26 +65,26 @@ onMounted(startDeck);
       </div>
       <div v-else-if="!envelope" class="ra-deck-card">Loading the documentation…</div>
       <template v-else>
-        <PageMain
+        <RaPageMain
           v-if="nav.page === 'main'"
           :phases="envelope.phases"
           :metadata="envelope.metadata"
           @navigate="navigate"
         />
-        <PagePhaseDetail
+        <RaPagePhaseDetail
           v-else-if="nav.page === 'phase'"
           :phases="envelope.phases"
           :milestones="envelope.milestones"
           :selected-phase-id="nav.p"
           @navigate="navigate"
         />
-        <PageMilestones
+        <RaPageMilestones
           v-else-if="nav.page === 'milestones'"
           :milestones="envelope.milestones"
           :phase-count="envelope.metadata.phase_count"
           @navigate="navigate"
         />
-        <PageMilestoneDetail
+        <RaPageMilestoneDetail
           v-else-if="nav.page === 'milestone'"
           :milestones="envelope.milestones"
           :selected-id="nav.m"
@@ -94,7 +94,7 @@ onMounted(startDeck);
           :layer-order="envelope.layerOrder"
           @navigate="navigate"
         />
-        <PageUmlGraph
+        <RaPageUmlGraph
           v-else-if="nav.page === 'uml'"
           :classes="envelope.classes"
           :edges="envelope.edges"
@@ -104,7 +104,7 @@ onMounted(startDeck);
           :selected-fn-name="nav.fn"
           @navigate="navigate"
         />
-        <PageModuleFlow
+        <RaPageModuleFlow
           v-else
           :columns="envelope.moduleColumns"
           :modules="envelope.modules"

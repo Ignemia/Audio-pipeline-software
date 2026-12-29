@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { PlanClass, PlanRelation } from '../types/plan';
-import PanZoomCanvas from './PanZoomCanvas.vue';
+import RaPanZoomCanvas from './RaPanZoomCanvas.vue';
 import { layoutPlanDiagram, PLAN_VIEW_MAX_H } from './planDiagramLayout';
 
 const props = defineProps<{
@@ -38,7 +38,7 @@ function isLinked(src: string, dst: string): boolean {
 </script>
 
 <template>
-  <PanZoomCanvas
+  <RaPanZoomCanvas
     v-slot="{ wasDrag }"
     class="ra-plan-diagram"
     label="Class diagram of the plan"
@@ -82,5 +82,5 @@ function isLinked(src: string, dst: string): boolean {
         </text>
         <text v-for="(line, li) in box.lines" :key="li" :x="box.x + 10" :y="box.y + 52 + li * 15" class="ra-plan-box__line">{{ line }}</text>
       </g>
-  </PanZoomCanvas>
+  </RaPanZoomCanvas>
 </template>

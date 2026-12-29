@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import ModuleNodeBox from '../components/ModuleNodeBox.vue';
-import PanZoomCanvas from '../components/PanZoomCanvas.vue';
+import RaModuleNodeBox from '../components/RaModuleNodeBox.vue';
+import RaPanZoomCanvas from '../components/RaPanZoomCanvas.vue';
 import {
   buildModuleCanvasLayout,
   FOCUS_MARGIN_X,
@@ -25,7 +25,7 @@ const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; mod?: string; cls?: string }): void;
 }>();
 
-const canvas = ref<InstanceType<typeof PanZoomCanvas> | null>(null);
+const canvas = ref<InstanceType<typeof RaPanZoomCanvas> | null>(null);
 const expanded = ref<Set<string>>(new Set());
 const hovered = ref<string | null>(null);
 const search = ref('');
@@ -163,7 +163,7 @@ onMounted(async () => {
     <div v-if="unknownMod" class="ra-modcanvas__legend">There is no module "{{ selectedMod }}".</div>
     <div v-if="missedSearch" class="ra-modcanvas__legend" role="status">No module found for "{{ missedSearch }}".</div>
 
-    <PanZoomCanvas ref="canvas" class="ra-panzoom--fill" svg-class="ra-modcanvas__svg" label="Module map" :content="layout.bounds">
+    <RaPanZoomCanvas ref="canvas" class="ra-panzoom--fill" svg-class="ra-modcanvas__svg" label="Module map" :content="layout.bounds">
       <template #defs>
         <defs>
           <marker id="ra-mc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -198,7 +198,7 @@ onMounted(async () => {
         :class="linkTone(link.from, link.to)"
         marker-end="url(#ra-mc-arrow)"
       />
-      <ModuleNodeBox
+      <RaModuleNodeBox
         v-for="box in layout.boxes"
         :key="box.mod.module"
         :box="box"
@@ -208,7 +208,7 @@ onMounted(async () => {
         @hover="hovered = $event"
         @open-class="openClass"
       />
-    </PanZoomCanvas>
+    </RaPanZoomCanvas>
     <div class="ra-modcanvas__legend ra-text-dim">
       Arrow A → B: B imports A · inside a module: grey = uses, blue = builds on (inherits) · click a class to see its flowcharts
     </div>
