@@ -189,7 +189,8 @@ python main.py -w 8765 -hl --test-env --dev --telemetry     # plus trace and aud
 Output (`--debug-dir` or `SIMPLY_VOICE_DEBUG_DIR` moves it):
 
 ```
-debug_probes/logs/run-<utc>.log[.1-.4]   standard log layout with UTC offset (2026-12-10 16:52:29.116+0100), 10 MB x 5, written every 10 s and at exit
+debug_probes/logs/run-<utc>.log[.1-.4]   standard log layout with UTC offset (2026-12-10 16:52:29.116+0100), 10 MB x 5, written every 10 s and at exit;
+                                        logs and traces of the newest 20 runs are kept, older ones go at the start
 debug_probes/telemetry/run-<utc>.jsonl   --telemetry, 10 Hz JSON lines
 debug_probes/samples/<id>/{raw,<node>}.wav + manifest.json   --telemetry, on request, float32 mono
 ```

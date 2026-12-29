@@ -18,6 +18,8 @@ class DiagnosticsConstants:
     SAMPLES_SUBDIR: str = "samples"
 
     RUN_STAMP_FORMAT: str = "%Y%m%d-%H%M%S"  # UTC, in the names of one run's files
+    RUN_FILE_PATTERN: str = r"^run-(\d{8}-\d{6})\."  # a log or trace; the group is its stamp
+    RUNS_KEPT: int = 20  # logs and traces of older runs are deleted at the start
 
     TRACE_RATE_HZ: float = 10.0
 
@@ -59,6 +61,9 @@ class DiagnosticsConstants:
     GC_PAUSE_WARN_MS: float = 2.0
     CPU_WARN_PCT: float = 90.0
     SAMPLES_MAX_TOTAL_BYTES: int = 524_288_000
+    DEBUG_MAX_TOTAL_BYTES: int = SAMPLES_MAX_TOTAL_BYTES + RUNS_KEPT * (
+        LOG_MAX_BYTES * (LOG_BACKUP_COUNT + 1) + TRACE_MAX_BYTES
+    )
 
     LIBRARIES: tuple[str, ...] = ("numpy", "scipy", "sounddevice")
     # one module, three packages: which one is installed depends on the system and the setup

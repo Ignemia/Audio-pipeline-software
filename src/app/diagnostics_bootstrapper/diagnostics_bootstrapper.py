@@ -18,6 +18,7 @@ from src.audio import Float32WavFileWriter, OutputSinkStatus
 from src.diagnostics import (
     DeadlineWatcher,
     DebugDirectoryResolver,
+    DebugRetentionPolicy,
     DebugSampleCaptureService,
     DeviceFactsWatcher,
     DiagnosticsConstants,
@@ -160,13 +161,17 @@ class DiagnosticsBootstrapper:
         """Print the multi-line use-at-your-own-risk banner for --telemetry to stderr."""
         try:
             root = self.__m_diag.m_root_dir
-            limit_mb = DiagnosticsConstants.SAMPLES_MAX_TOTAL_BYTES // 1_048_576
+            disk = LauncherConstants.MSG_TELEMETRY_DISK.format(
+                limit_mb=DiagnosticsConstants.SAMPLES_MAX_TOTAL_BYTES // 1_048_576,
+                runs=DiagnosticsConstants.RUNS_KEPT,
+                total_mb=DiagnosticsConstants.DEBUG_MAX_TOTAL_BYTES // 1_048_576,
+            )
             bar = "=" * 78
             lines = (
                 bar,
                 f"[{AppMetadata.NAME}] --telemetry: {DiagnosticsConstants.TELEMETRY_RISK_NOTICE}",
                 LauncherConstants.MSG_TELEMETRY_WORK,
-                LauncherConstants.MSG_TELEMETRY_DISK.format(limit_mb=limit_mb),
+                disk,
                 LauncherConstants.MSG_TELEMETRY_DIR.format(root=root),
                 LauncherConstants.MSG_TELEMETRY_SCOPE,
                 bar,
@@ -289,6 +294,23 @@ class DiagnosticsBootstrapper:
         finally:
             pass
 
+    def __m_remove_old_runs(self) -> bool:
+        """Delete the logs and traces of old runs; True when both folders are within the limit."""
+        try:
+            is_clean = True
+            for subdir in (DiagnosticsConstants.LOGS_SUBDIR, DiagnosticsConstants.TELEMETRY_SUBDIR):
+                removed = DebugRetentionPolicy.s_KeepNewestRuns(
+                    self.__m_diag.m_root_dir / subdir, DiagnosticsConstants.RUNS_KEPT
+                )
+                if removed.m_is_err():
+                    RuntimeLog.s_Error(removed.m_get_message(), RuntimeEventCategory.PROBE)
+                    is_clean = False
+            return is_clean
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_start(self) -> bool:
         """Start the log sync thread and probes, log the boot facts."""
         try:
@@ -296,6 +318,7 @@ class DiagnosticsBootstrapper:
                 return True
             report = StartFailureReporter.s_Check
             report(RuntimeLog.s_Start(), LauncherConstants.PART_LOG_SYNC)
+            self.__m_remove_old_runs()
             if self.__m_diag.m_is_any_enabled():
                 report(self.__m_load.m_start(), LauncherConstants.PART_LOAD_PROBE)
             if self.__m_probe is not None:

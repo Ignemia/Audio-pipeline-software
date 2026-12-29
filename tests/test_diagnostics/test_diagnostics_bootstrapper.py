@@ -89,7 +89,7 @@ class TestDiagnosticsBootstrapper:
             assert attached
             err = capsys.readouterr().err
             assert DiagnosticsConstants.TELEMETRY_RISK_NOTICE in err
-            assert "UNENCRYPTED" in err
+            assert "UNENCRYPTED" in err and "20 runs up to 2500 MB" in err
             paths = {r.m_get_template() for r in router.m_routes}
             assert any(p.endswith("/api/debug/samples") for p in paths)
             assert not any(p.endswith("/api/debug/mark") for p in paths)
@@ -101,6 +101,30 @@ class TestDiagnosticsBootstrapper:
             assert logs
             assert DiagnosticsConstants.TELEMETRY_RISK_NOTICE in logs[0].read_text(encoding="utf-8")
             assert (tmp_path / "probes" / DiagnosticsConstants.SAMPLES_SUBDIR).is_dir()
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_InstallSink(None)
+
+    def test_a_start_removes_the_files_of_old_runs(self, tmp_path: Path) -> None:
+        """Every run may leave 100 MB, so without a limit the disk fills up unnoticed."""
+        try:
+            boot = DiagnosticsBootstrapper(AppLaunchOptions(m_debug_dir=tmp_path), tmp_path, {})
+            folders = [
+                tmp_path / DiagnosticsConstants.LOGS_SUBDIR,
+                tmp_path / DiagnosticsConstants.TELEMETRY_SUBDIR,
+            ]
+            for folder in folders:
+                folder.mkdir()
+                for second in range(30):
+                    (folder / f"run-20250101-1000{second:02d}.log").write_text("x")
+            assert boot.m_configure().m_is_ok() and boot.m_start()
+            for folder in folders:
+                left = sorted(path.name for path in folder.glob("run-20250101-*"))
+                assert len(left) <= DiagnosticsConstants.RUNS_KEPT == 20
+                assert left[-1] == "run-20250101-100029.log"
+            assert boot.m_stop()
         except Exception:
             raise
         finally:

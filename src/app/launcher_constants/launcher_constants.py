@@ -91,7 +91,8 @@ class LauncherConstants:
         "  - adds work to the audio path while a capture is armed (copies tapped nodes)"
     )
     MSG_TELEMETRY_DISK: str = (
-        "  - writes your voice and room audio UNENCRYPTED to disk, up to {limit_mb} MB"
+        "  - writes your voice and room audio UNENCRYPTED to disk, up to {limit_mb} MB; with the "
+        "logs and traces of the last {runs} runs up to {total_mb} MB"
     )
     MSG_TELEMETRY_DIR: str = "  - output directory: {root}"
     MSG_TELEMETRY_SCOPE: str = (
