@@ -147,3 +147,38 @@ class TestSettingsFileSafety:
             raise
         finally:
             pass
+
+    @pytest.mark.parametrize(
+        "damage",
+        [
+            {"global": {"buffer_size": "large"}},
+            {"nodes": []},
+            {"nodes": {"gate": {"enabled": "false"}}},
+            {"nodes": {"gate": {"params": 4}}},
+            {"graph": {"edges": [{"source_id": "input"}]}},
+            {"layout": {"node_positions": {"node-gate": 5}}},
+            {"ui": "big"},
+        ],
+    )
+    @pytest.mark.parametrize("version", [CURRENT, CURRENT - 1])
+    def test_a_file_with_an_unusable_part_is_kept_and_named(
+        self, tmp_path: Path, damage: dict[str, object], version: int
+    ) -> None:
+        """The next save would write the default over the user's value for good."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            path = repo.m_get_settings_path()
+            text = json.dumps({"schema_version": version, **damage})
+            for _ in range(2):
+                path.write_text(text, encoding="utf-8")
+                store = PipelineStateStoreService(repository=repo)
+                assert store.m_initialize().m_is_ok()
+                status = store.m_get_sync_status().m_to_dict()
+                (kept,) = tmp_path.glob("settings.damaged-settings*.json")
+                assert kept.name in str(status["notice"])
+                assert ("settings.v" in str(status["notice"])) == (version < CURRENT)
+                assert kept.read_text(encoding="utf-8") == text
+        except Exception:
+            raise
+        finally:
+            pass

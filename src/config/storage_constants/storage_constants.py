@@ -70,6 +70,15 @@ class StorageConstants:
     MSG_UPGRADED_NO_COPY: str = (
         "Your settings were updated for this version, but the old file could not be copied."
     )
+    DAMAGED_SETTINGS_MARK: str = "damaged-settings"
+    MSG_SETTINGS_KEPT: str = (
+        "Some settings could not be read and have their default values now. "
+        "The file with them is kept as {name}."
+    )
+    MSG_SETTINGS_NOT_KEPT: str = (
+        "Some settings could not be read and have their default values now, and the file with "
+        "them could not be copied."
+    )
     DAMAGED_PRESETS_MARK: str = "damaged-presets"
     MSG_PRESETS_KEPT: str = (
         "Some equalizer presets could not be read. The file with them is kept as {name}."

@@ -77,6 +77,16 @@ class SettingsVersionArchive:
         finally:
             pass
 
+    def m_keep_damaged_settings(self, raw_text: str) -> ServiceResult[str]:
+        """Copy a file of which parts were refused; data is the name of the copy."""
+        try:
+            name = self.__m_copy_once(raw_text, StorageConstants.DAMAGED_SETTINGS_MARK)
+            return ServiceResult.s_Ok(name, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+        finally:
+            pass
+
     def m_keep_damaged_presets(self, raw_text: str) -> ServiceResult[str]:
         """Copy a file whose presets were refused; data is the name of the copy."""
         try:

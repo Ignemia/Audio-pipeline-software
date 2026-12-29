@@ -26,6 +26,15 @@ class SettingsFileContent:
         finally:
             pass
 
+    def m_get_refused(self) -> tuple[str, ...]:
+        """Return the parts of the file that got a default, without the equalizer presets."""
+        try:
+            return self.__m_parsed.m_get_refused()
+        except Exception as exc:
+            raise RuntimeError("Failed to read the refused parts") from exc
+        finally:
+            pass
+
     def m_was_migrated(self) -> bool:
         """Return True when the file has an older schema version."""
         try:

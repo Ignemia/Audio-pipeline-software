@@ -22,6 +22,16 @@ def Config_Describe_Copy(kept: ServiceResult[str], made: str, failed: str) -> st
         pass
 
 
+def Config_Join_Notes(*notes: str) -> str:
+    """Return the sentences for the user as one text, without the empty ones."""
+    try:
+        return " ".join(note for note in notes if note)
+    except Exception as exc:
+        raise RuntimeError("Failed to join the notes for the user") from exc
+    finally:
+        pass
+
+
 def Config_Is_Eq_Usable(document: UserSettingsDocument) -> bool:
     """Return False when the eq node would refuse the saved equalizer values."""
     try:

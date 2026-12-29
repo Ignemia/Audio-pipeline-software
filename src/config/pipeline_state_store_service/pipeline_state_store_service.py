@@ -92,8 +92,8 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 self.__m_dirty = False
 
                 stale = outcome.m_was_migrated() or self.__m_origin == StorageOrigin.DISK_BACKUP
-                if stale and self.m_flush_now().m_is_err() and outcome.m_is_notice_for_save():
-                    self.__m_notice = ""
+                if stale and self.m_flush_now().m_is_ok():
+                    self.__m_add_notice_locked(outcome.m_get_notice_after_save())
 
                 return ServiceResult.s_Ok(outcome, StateStoreConstants.MSG_INITIALIZED)
         except Exception as exc:
@@ -110,6 +110,17 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 if message and message not in self.__m_warnings:
                     self.__m_warnings.append(message)
                 return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_add_notice_locked(self, text: str) -> bool:
+        """Tell the user something more; what is already said is not repeated."""
+        try:
+            if text and text not in self.__m_notice:
+                self.__m_notice = f"{self.__m_notice} {text}".strip()
+            return True
         except Exception:
             return False
         finally:
@@ -407,7 +418,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 note = save_res.m_get_message()
                 if note != StorageConstants.MSG_SAVED_OK:  # another file was in the way
                     self.m_add_warning(note)
-                    self.__m_notice = note
+                    self.__m_add_notice_locked(note)
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_FLUSHED)
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_FLUSH_FAILED, exc, data=False)

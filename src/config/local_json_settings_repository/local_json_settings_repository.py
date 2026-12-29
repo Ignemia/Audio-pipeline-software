@@ -10,8 +10,10 @@ from src.config.i_settings_repository import ISettingsRepository
 from src.config.local_json_settings_repository.utils import (
     Config_Describe_Copy,
     Config_Is_Eq_Usable,
+    Config_Join_Notes,
     Config_Write_Atomic_Text,
 )
+from src.config.settings_file_content import SettingsFileContent
 from src.config.settings_file_probe import SettingsFileProbe
 from src.config.settings_file_reader import SettingsFileReader
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -102,17 +104,15 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             parsed = SettingsFileReader.s_Read(self.__m_settings_path)
             content = parsed.m_get_data()
             if parsed.m_is_ok() and content is not None:
-                doc = content.m_get_document()
                 migrated, raw = content.m_was_migrated(), content.m_get_raw_text()
-                self.__m_keep_refused_content(doc, raw, warnings)
                 return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
-                        document=doc,
+                        document=content.m_get_document(),
                         origin=StorageOrigin.DISK_PRIMARY,
                         migrated=migrated,
+                        notice=self.__m_keep_refused_content(content, warnings),
                         warnings=tuple(warnings),
-                        notice=self.__m_keep_before_upgrade(raw, migrated),
-                        notice_needs_save=migrated,
+                        notice_after_save=self.__m_keep_before_upgrade(raw, migrated),
                     ),
                     StorageConstants.MSG_LOADED_PRIMARY,
                 )
@@ -155,7 +155,6 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     f"{StorageConstants.PREFIX_BACKUP_REJECTED}: {parsed.m_get_message()}"
                 )
                 return None
-            doc = content.m_get_document()
             migrated, raw = content.m_was_migrated(), content.m_get_raw_text()
             recovery_msg = (
                 StorageConstants.MSG_LOADED_BACKUP_AFTER_CORRUPT
@@ -163,15 +162,14 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 else StorageConstants.MSG_LOADED_BACKUP_PRIMARY_MISSING
             )
             warnings.append(recovery_msg)
-            self.__m_keep_refused_content(doc, raw, warnings)
             return ServiceResult.s_Ok(
                 SettingsLoadOutcome(
-                    document=doc,
+                    document=content.m_get_document(),
                     origin=StorageOrigin.DISK_BACKUP,
                     migrated=migrated,
+                    notice=self.__m_keep_refused_content(content, warnings),
                     warnings=tuple(warnings),
-                    notice=self.__m_keep_before_upgrade(raw, migrated),
-                    notice_needs_save=migrated,
+                    notice_after_save=self.__m_keep_before_upgrade(raw, migrated),
                 ),
                 recovery_msg,
             )
@@ -219,15 +217,21 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def __m_keep_refused_content(
-        self, document: UserSettingsDocument, raw_text: str, warnings: list[str]
-    ) -> bool:
-        """Copy the file when presets or the equalizer in it cannot be used, before a save.
+    def __m_keep_refused_content(self, content: SettingsFileContent, warnings: list[str]) -> str:
+        """Copy the file before a save when a part of it cannot be used; add the warnings.
 
-        Returns True when something was refused.
+        Returns the note for the user, empty when only the equalizer or its presets are damaged.
         """
         try:
-            refused = False
+            document, raw_text = content.m_get_document(), content.m_get_raw_text()
+            note = ""
+            if content.m_get_refused():
+                note = Config_Describe_Copy(
+                    self.__m_archive.m_keep_damaged_settings(raw_text),
+                    StorageConstants.MSG_SETTINGS_KEPT,
+                    StorageConstants.MSG_SETTINGS_NOT_KEPT,
+                )
+                warnings.extend((note, *content.m_get_refused()))
             if document.m_get_eq_presets().m_get_problems():
                 warnings.append(
                     Config_Describe_Copy(
@@ -236,7 +240,6 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         StorageConstants.MSG_PRESETS_NOT_KEPT,
                     )
                 )
-                refused = True
             if not Config_Is_Eq_Usable(document):
                 warnings.append(
                     Config_Describe_Copy(
@@ -245,11 +248,10 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         StorageConstants.MSG_CURVE_NOT_KEPT,
                     )
                 )
-                refused = True
-            return refused
+            return note
         except Exception:
-            warnings.append(StorageConstants.MSG_PRESETS_NOT_KEPT)
-            return True
+            warnings.append(StorageConstants.MSG_SETTINGS_NOT_KEPT)
+            return StorageConstants.MSG_SETTINGS_NOT_KEPT
         finally:
             pass
 
@@ -262,15 +264,16 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 content = SettingsFileReader.s_Read(path).m_get_data()
                 if content is None:
                     continue
-                document = content.m_get_document()
-                self.__m_keep_refused_content(document, content.m_get_raw_text(), warnings)
+                refused = self.__m_keep_refused_content(content, warnings)
                 return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
-                        document=document,
+                        document=content.m_get_document(),
                         origin=StorageOrigin.DISK_BACKUP,
                         migrated=content.m_was_migrated(),
                         warnings=tuple(warnings),
-                        notice=StorageConstants.MSG_NEWER_OLD_USED.format(name=newer),
+                        notice=Config_Join_Notes(
+                            StorageConstants.MSG_NEWER_OLD_USED.format(name=newer), refused
+                        ),
                     ),
                     StorageConstants.MSG_NEWER_SET_ASIDE,
                 )
