@@ -10,7 +10,7 @@ User request (2026-12-17): a push-to-talk scanner. People select their push-to-t
 Why the existing parts are not enough: the A/B recorder starts by hand and has no lead-in, and the debug capture needs `--telemetry` and has no labels.
 
 ## 1. Execution & Threading Model
-- Audio thread: `AudioTapFanout` forwards the raw block to `RawPreRollTap`, which copies it into a preallocated ring. No allocation, no lock, no file access.
+- Audio thread: `AudioTapFanOut` forwards the raw block to `RawPreRollTap`, which copies it into a preallocated ring. No allocation, no lock, no file access.
 - Scanner thread (daemon, only while the scanner is on): polls the key every 5 ms, moves audio from the ring into the open clip, and saves finished clips.
 - HTTP threads: read state, change the key, edit labels, delete, build a submission.
 - A press time is mapped to a sample through the timestamp of each audio block. Expected accuracy is one audio block plus 5 ms.
@@ -19,7 +19,7 @@ Why the existing parts are not enough: the A/B recorder starts by hand and has n
 | Class | Kind | Change | Layer | File |
 |---|---|---|---|---|
 | `IAudioTapSink` | interface | **existing** | dsp_core | `src/dsp_core/i_audio_tap_sink/i_audio_tap_sink.py` |
-| `AudioTapFanout` | class | **new** | dsp_graph | `src/dsp_graph/audio_tap_fanout/audio_tap_fanout.py` |
+| `AudioTapFanOut` | class | **existing** | dsp_graph | `src/dsp_graph/audio_tap_fan_out/audio_tap_fan_out.py` |
 | `PttScannerConstants` | class | **new** | labeling | `src/labeling/ptt_scanner_constants/ptt_scanner_constants.py` |
 | `PttKeyCatalog` | class | **new** | labeling | `src/labeling/ptt_key_catalog/ptt_key_catalog.py` |
 | `PttKey` | class | **new** | labeling | `src/labeling/ptt_key/ptt_key.py` |
@@ -42,7 +42,7 @@ Why the existing parts are not enough: the A/B recorder starts by hand and has n
 ```mermaid
 classDiagram
   class IAudioTapSink
-  class AudioTapFanout
+  class AudioTapFanOut
   class PttScannerConstants
   class PttKeyCatalog
   class PttKey
@@ -60,8 +60,8 @@ classDiagram
   class PttScannerPage
   class PttScannerApi
   class DatasetManifest
-  AudioTapFanout <|.. IAudioTapSink
-  AudioTapFanout ..> RawPreRollTap
+  AudioTapFanOut <|.. IAudioTapSink
+  AudioTapFanOut ..> RawPreRollTap
   RawPreRollTap <|.. IAudioTapSink
   WindowsKeyStateProvider <|.. IKeyStateProvider
   PttKeyWatcher ..> IKeyStateProvider
@@ -91,12 +91,13 @@ classDiagram
 Audio-thread sink; the raw microphone block is already offered to it before any filter.
 
 
-### `AudioTapFanout` (new, dsp_graph)
-Composite tap: the pipeline has one sink slot, which the debug capture uses today. Fixed slots, no allocation, no lock.
+### `AudioTapFanOut` (existing, dsp_graph)
+Built since M15: offers every block to the armed listeners. The scanner adds its tap as one more (`AudioPipelineService.m_add_tap_sink`), so the debug capture keeps working.
 
-- `m_set_sink(slot: int, sink: IAudioTapSink | None) -> bool`: Install or remove one sink.
-- `m_is_armed() -> bool`: True when any sink is armed.
-- `m_offer(tap_id: str, block: np.ndarray) -> bool`: Forward to the armed sinks.
+- `m_add_sink(sink: IAudioTapSink) -> bool`: Add a listener; False when it is already there.
+- `m_remove_sink(sink: IAudioTapSink) -> bool`: Remove a listener; False when it is not there.
+- `m_is_armed() -> bool`: True when at least one listener is armed.
+- `m_offer(tap_id: str, block: np.ndarray) -> bool`: Pass the block on.
 
 ### `PttScannerConstants` (new, labeling)
 PRE_ROLL_S 10, POST_ROLL_S 10, POLL_MS 5, MAX_PRESS_S 300, MAX_STORE_BYTES 2 GB, routes and texts.
@@ -237,7 +238,7 @@ sequenceDiagram
 | Step | Title | Layer | Files | Gate |
 |---|---|---|---|---|
 | S1 | Key catalog, key state provider and watcher | labeling | `src/labeling/ptt_key_catalog/ptt_key_catalog.py`, `src/labeling/windows_key_state_provider/windows_key_state_provider.py`, `src/labeling/ptt_key_watcher/ptt_key_watcher.py` | `pytest tests/test_labeling -q` |
-| S2 | Tap fan-out and 10 s raw pre-roll | dsp_graph/labeling | `src/dsp_graph/audio_tap_fanout/audio_tap_fanout.py`, `src/labeling/raw_pre_roll_tap/raw_pre_roll_tap.py` | `pytest tests/test_labeling tests/test_dsp_graph tests/test_diagnostics -q` |
+| S2 | 10 s raw pre-roll on the built tap fan-out | dsp_graph/labeling | `src/labeling/raw_pre_roll_tap/raw_pre_roll_tap.py` | `pytest tests/test_labeling tests/test_dsp_graph tests/test_diagnostics -q` |
 | S3 | Clip recorder, manifest, local store | labeling | `src/labeling/ptt_clip_recorder/ptt_clip_recorder.py`, `src/labeling/labeled_clip_manifest/labeled_clip_manifest.py`, `src/labeling/labeled_clip_store/labeled_clip_store.py` | `pytest tests/test_labeling -q` |
 | S4 | Service, REST routes, wiring | labeling/api | `src/labeling/ptt_scanner_service/ptt_scanner_service.py`, `src/api/ptt_scanner_controller/ptt_scanner_controller.py` | `pytest tests/test_api/test_ptt_scanner_api.py tests/integration/test_ptt_scanner_integration.py -q` |
 | S5 | Scanner page in the webapp | webapp | `frontend/webapp/src/components/PttScannerPage.vue`, `frontend/webapp/src/workstation/pttScannerApi.ts` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
