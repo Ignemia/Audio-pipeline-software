@@ -1,10 +1,12 @@
 """Per-block audio processing, diagnostics, and lifecycle helpers for AudioEngineService."""
 
 import contextlib
+import functools
 import math
 import threading
 import time
 from collections.abc import Callable
+from typing import ParamSpec, TypeVar
 
 import numpy as np
 
@@ -28,6 +30,9 @@ from src.dsp_math import (
 )
 from src.visualizer import TelemetryCollectorService
 from src.win32 import AudioThreadPriority
+
+Params = ParamSpec("Params")
+Data = TypeVar("Data")
 
 
 def Audio_Process_Engine_Block(
@@ -195,6 +200,36 @@ def Audio_Reset_Engine_Buffers(
                 input_rate=cfg.m_get_input_sample_rate(), rate=sample_rate, reason=exc
             )
         ) from exc
+    finally:
+        pass
+
+
+def Audio_Log_Error_Result(
+    action: Callable[Params, ServiceResult[Data]],
+) -> Callable[Params, ServiceResult[Data]]:
+    """Decorate an engine action: an error it returns is logged, not only its new state."""
+    try:
+
+        @functools.wraps(action)
+        def RunAndLog(*args: Params.args, **kwargs: Params.kwargs) -> ServiceResult[Data]:
+            """Run the action and pass its result on."""
+            try:
+                result = action(*args, **kwargs)
+                if result.m_is_err():
+                    RuntimeLog.s_Error(
+                        AudioEngineConstants.MSG_ACTION_FAILED.format(action=action.__name__.strip("_")),
+                        RuntimeEventCategory.ENGINE,
+                        reason=result.m_get_message(),
+                    )
+                return result
+            except Exception:
+                raise
+            finally:
+                pass
+
+        return RunAndLog
+    except Exception:
+        raise
     finally:
         pass
 

@@ -95,6 +95,7 @@ class WasapiLoopbackConstants:
     MSG_FORMAT_UNKNOWN: str = "The speaker's sample format is not supported ({bits} bits, {kind})"
     MSG_GET_CAPTURE_SVC_FAIL: str = "Failed to get IAudioCaptureClient service"
     MSG_OPEN_SLOW: str = "The speaker does not answer yet; its capture starts when it does"
+    MSG_THREAD_ENDED: str = "The speaker capture ended by an error"
     MSG_START_FAIL: str = "Failed to start the speaker capture"
     MSG_CLOCK_FAIL: str = "Failed to match the speaker's clock"
     MSG_CAPTURE_LOST: str = "Speaker capture for echo cancelling lost; waiting for the speaker"

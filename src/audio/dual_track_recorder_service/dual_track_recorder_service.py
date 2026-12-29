@@ -14,6 +14,7 @@ from src.audio.recording_manifest import RecordingManifest
 from src.audio.track_level_accumulator import TrackLevelAccumulator
 from src.audio.wav_track_writer import WavTrackWriter
 from src.common import RuntimeEnvironmentMode
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
 from src.dsp_math import RingBufferConstants, SpscRingBuffer
@@ -145,6 +146,7 @@ class DualTrackRecorderService:
                 )
                 if open_res.m_is_err():
                     self.__m_status = RecorderStatus.ERROR
+                    RuntimeLog.s_Error(open_res.m_get_message(), RuntimeEventCategory.RECORDING)
                     return open_res.m_as_error()
 
                 self.__m_raw_ring = SpscRingBuffer.s_Ensure(self.__m_raw_ring, self.__m_ring_frames)
@@ -175,6 +177,9 @@ class DualTrackRecorderService:
                 self.__m_writer_thread.start()
                 return ServiceResult.s_Ok(rec_id, RecorderConstants.MSG_STARTED)
         except Exception as exc:
+            RuntimeLog.s_Error(
+                RecorderConstants.MSG_START_FAILED, RuntimeEventCategory.RECORDING, exc=exc
+            )
             return ServiceResult.s_Err(f"Failed starting recording: {exc}", code=StatusCode.ERROR)
         finally:
             pass
@@ -236,7 +241,10 @@ class DualTrackRecorderService:
                     break
                 time.sleep(RecorderConstants.WRITER_POLL_SEC)
             return self.__m_wav_writer.m_get_frames_written()
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                RecorderConstants.MSG_WRITER_ENDED, RuntimeEventCategory.RECORDING, exc=exc
+            )
             return self.__m_wav_writer.m_get_frames_written()
         finally:
             pass
@@ -279,6 +287,8 @@ class DualTrackRecorderService:
                 self.__m_writer_thread = None
 
                 close_res = self.__m_wav_writer.m_close_pair()
+                if close_res.m_is_err():
+                    RuntimeLog.s_Error(close_res.m_get_message(), RuntimeEventCategory.RECORDING)
                 total_frames = close_res.m_get_data() or 0
 
                 manifest = RecordingManifest(
@@ -307,6 +317,9 @@ class DualTrackRecorderService:
                 return ServiceResult.s_Ok(manifest, RecorderConstants.MSG_STOPPED)
         except Exception as exc:
             self.__m_status = RecorderStatus.ERROR
+            RuntimeLog.s_Error(
+                RecorderConstants.MSG_STOP_FAILED, RuntimeEventCategory.RECORDING, exc=exc
+            )
             return ServiceResult.s_Err(f"Stop recording failed: {exc}", code=StatusCode.ERROR)
         finally:
             pass

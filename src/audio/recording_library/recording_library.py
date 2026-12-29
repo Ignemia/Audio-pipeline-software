@@ -9,6 +9,7 @@ from src.audio.enums import TrackKind
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
 from src.common import AtomicFileWriter
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
 
@@ -21,6 +22,7 @@ class RecordingLibrary:
         try:
             self.__m_storage_dir: Path = storage_dir.resolve()
             self.__m_id_regex: re.Pattern[str] = re.compile(RecorderConstants.SAFE_ID_PATTERN)
+            self.__m_reported_files: set[str] = set()  # damaged ones, each logged once
         except Exception as exc:
             raise RuntimeError(f"Failed initializing RecordingLibrary: {exc}") from exc
         finally:
@@ -57,7 +59,10 @@ class RecordingLibrary:
             name = f"{manifest.m_get_recording_id()}{RecorderConstants.META_SUFFIX}"
             payload = json.dumps(manifest.m_to_dict(), indent=2).encode("utf-8")
             return AtomicFileWriter.s_Write(self.__m_storage_dir / name, payload)
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                RecorderConstants.MSG_MANIFEST_NOT_SAVED, RuntimeEventCategory.RECORDING, exc=exc
+            )
             return False
         finally:
             pass
@@ -101,18 +106,36 @@ class RecordingLibrary:
         try:
             if not self.__m_storage_dir.exists():
                 return []
-            manifests: list[RecordingManifest] = []
-            for meta_file in self.__m_storage_dir.glob(f"*{RecorderConstants.META_SUFFIX}"):
-                try:
-                    parsed = json.loads(meta_file.read_text(encoding="utf-8"))
-                    if isinstance(parsed, dict):
-                        manifests.append(RecordingManifest.s_FromDict(parsed))
-                except (OSError, ValueError):
-                    continue
+            files = self.__m_storage_dir.glob(f"*{RecorderConstants.META_SUFFIX}")
+            read = (self.__m_read_manifest(meta_file) for meta_file in files)
+            manifests = [manifest for manifest in read if manifest is not None]
             manifests.sort(key=lambda manifest: manifest.m_get_recording_id(), reverse=True)
             return manifests
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                RecorderConstants.MSG_LIST_FAILED, RuntimeEventCategory.RECORDING, exc=exc
+            )
             return []
+        finally:
+            pass
+
+    def __m_read_manifest(self, meta_file: Path) -> RecordingManifest | None:
+        """Read one description; None for a damaged one, which is logged the first time."""
+        try:
+            parsed = json.loads(meta_file.read_text(encoding="utf-8"))
+            if not isinstance(parsed, dict):
+                raise ValueError(RecorderConstants.MSG_NOT_AN_OBJECT)
+            return RecordingManifest.s_FromDict(parsed)
+        except Exception as exc:
+            if meta_file.name not in self.__m_reported_files:
+                self.__m_reported_files.add(meta_file.name)
+                RuntimeLog.s_Error(
+                    RecorderConstants.MSG_MANIFEST_UNREADABLE,
+                    RuntimeEventCategory.RECORDING,
+                    exc=exc,
+                    file=meta_file.name,
+                )
+            return None
         finally:
             pass
 

@@ -11,6 +11,7 @@ from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.virtual_cable_detector import VirtualCableDetector
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult
 from src.win32 import AudioThreadPriority, WindowsComApartmentScope
 
@@ -114,6 +115,9 @@ class LoopbackCaptureLink:
             with WindowsComApartmentScope():
                 return self.__m_capture()
         except Exception as exc:
+            RuntimeLog.s_Error(
+                WasapiLoopbackConstants.MSG_THREAD_ENDED, RuntimeEventCategory.DEVICE, exc=exc
+            )
             if not self.__m_stop_event.is_set():
                 self.__m_go_lost(str(exc))
             return 0
@@ -126,7 +130,9 @@ class LoopbackCaptureLink:
         try:
             if self.__m_is_first_open_done.wait(timeout_s):
                 return self.__m_first_open
-            return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_OPEN_SLOW, data=False)
+            slow = WasapiLoopbackConstants.MSG_OPEN_SLOW
+            RuntimeLog.s_Warning(slow, RuntimeEventCategory.DEVICE)
+            return ServiceResult.s_Err(slow, data=False)
         except Exception as exc:
             return ServiceResult.s_Err(f"Speaker capture could not be opened: {exc}", data=False)
         finally:

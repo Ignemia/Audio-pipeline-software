@@ -113,6 +113,9 @@ class DeviceDiscoveryService:
                 self.__m_default_input_index = self.__m_pick_microphone(microphones).m_get_index()
             return ServiceResult.s_Ok(list(self.__m_cached_devices), DeviceConstants.MSG_SCAN_OK)
         except Exception as exc:
+            RuntimeLog.s_Error(
+                DeviceConstants.MSG_SCAN_FAILED, RuntimeEventCategory.DEVICE, exc=exc
+            )
             return ServiceResult.s_Err(f"Audio device scan failed: {exc}")
         finally:
             pass

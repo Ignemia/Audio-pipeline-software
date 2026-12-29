@@ -22,6 +22,7 @@ class AudioEngineConstants:
     KEY_INPUT_RING: str = "input_ring"
     KEY_BROWSER_RING: str = "browser_monitor_ring"
     MSG_STARTED: str = "Real-time audio engine started"
+    MSG_ACTION_FAILED: str = "Audio engine: {action} failed"
     MSG_ALREADY_RUNNING: str = "Audio engine is already running"
     MSG_STOPPED: str = "Real-time audio engine stopped"
     MSG_NOT_PREPARED: str = (

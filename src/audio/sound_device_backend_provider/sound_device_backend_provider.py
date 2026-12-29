@@ -6,6 +6,7 @@ from src.audio.device_constants import DeviceConstants
 from src.audio.i_audio_backend_provider import IAudioBackendProvider
 from src.audio.port_audio_library import PortAudioLibrary
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.win32 import WindowsComApartmentScope
 
 
@@ -28,7 +29,8 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
             with WindowsComApartmentScope():
                 raw_apis = sd.query_hostapis()
                 return [dict(item) for item in raw_apis]
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(DeviceConstants.MSG_NO_BACKEND, RuntimeEventCategory.DEVICE, exc=exc)
             return []
         finally:
             pass
@@ -40,7 +42,10 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
             with WindowsComApartmentScope():
                 raw_devs = sd.query_devices()
                 return [dict(item) for item in raw_devs]
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                DeviceConstants.MSG_NO_DEVICE_RECORDS, RuntimeEventCategory.DEVICE, exc=exc
+            )
             return []
         finally:
             pass
@@ -58,7 +63,10 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
                     int(pair[1]) if pair[1] is not None else DeviceConstants.INVALID_DEVICE_INDEX
                 )
                 return (in_idx, out_idx)
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                DeviceConstants.MSG_NO_DEFAULT_DEVICES, RuntimeEventCategory.DEVICE, exc=exc
+            )
             return (
                 DeviceConstants.INVALID_DEVICE_INDEX,
                 DeviceConstants.INVALID_DEVICE_INDEX,
@@ -104,13 +112,19 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
             sd = self.__m_library.m_load()
             with PortAudioLibrary.LOCK, WindowsComApartmentScope():
                 if SoundDeviceManagedStream.s_HasOpenStream():
+                    RuntimeLog.s_Warning(
+                        DeviceConstants.MSG_RESTART_REFUSED, RuntimeEventCategory.DEVICE
+                    )
                     return False
                 # Fails when the last _initialize failed: PortAudio is then already down.
                 with suppress(Exception):
                     sd._terminate()
                 sd._initialize()
                 return True
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                DeviceConstants.MSG_RESTART_FAILED, RuntimeEventCategory.DEVICE, exc=exc
+            )
             return False
         finally:
             pass

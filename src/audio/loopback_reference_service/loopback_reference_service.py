@@ -149,6 +149,9 @@ class LoopbackReferenceService:
                 )
                 return result if opened.m_is_ok() else opened
         except Exception as exc:
+            RuntimeLog.s_Error(
+                WasapiLoopbackConstants.MSG_START_FAIL, RuntimeEventCategory.DEVICE, exc=exc
+            )
             return ServiceResult.s_Err(f"Speaker capture could not be started: {exc}", data=False)
         finally:
             pass

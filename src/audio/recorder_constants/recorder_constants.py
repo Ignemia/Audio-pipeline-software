@@ -49,6 +49,12 @@ class RecorderConstants:
     MSG_MANIFEST_NOT_SAVED: str = (
         "The recording is on disk, but its description could not be saved, so it is not listed"
     )
+    MSG_MANIFEST_UNREADABLE: str = "The description of a recording cannot be read; it is not listed"
+    MSG_NOT_AN_OBJECT: str = "not a JSON object"
+    MSG_LIST_FAILED: str = "The recordings could not be listed"
+    MSG_START_FAILED: str = "The recording could not be started"
+    MSG_STOP_FAILED: str = "The recording could not be finished"
+    MSG_WRITER_ENDED: str = "The recording stopped writing to the disk"
     MSG_DELETED: str = "Recording deleted"
     MSG_WAV_PAIR_OPENED: str = "WAV pair opened"
     MSG_WAV_OPEN_FAILED: str = "Failed to open WAV files: {error}"

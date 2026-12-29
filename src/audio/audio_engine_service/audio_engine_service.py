@@ -14,6 +14,7 @@ from src.audio.audio_engine_service.utils import (
     Audio_Close_Input,
     Audio_Ensure_Input_Ring,
     Audio_Is_Worker_Alive,
+    Audio_Log_Error_Result,
     Audio_Process_Engine_Block,
     Audio_Reset_Engine_Buffers,
     Audio_Retire_Worker,
@@ -288,6 +289,7 @@ class AudioEngineService:
         finally:
             pass
 
+    @Audio_Log_Error_Result
     def m_start(self) -> ServiceResult[bool]:
         """Open hardware mic input stream and start background DSP worker thread."""
         try:
@@ -299,7 +301,6 @@ class AudioEngineService:
                     return valid
                 if Audio_Is_Worker_Alive(self.m_worker_thread):
                     return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
-
                 self.__m_status = AudioEngineStatus.STARTING
                 prepared = self.__m_reallocate_buffers(config)
                 if prepared.m_is_err():
@@ -350,6 +351,7 @@ class AudioEngineService:
         finally:
             pass
 
+    @Audio_Log_Error_Result
     def m_stop(
         self, end_status: AudioEngineStatus = AudioEngineStatus.STOPPED
     ) -> ServiceResult[bool]:
@@ -401,13 +403,13 @@ class AudioEngineService:
         finally:
             pass
 
+    @Audio_Log_Error_Result
     def __m_change_config(
         self, new_config: AudioEngineConfig, late_config: AudioEngineConfig
     ) -> ServiceResult[ReconfigureOutcome]:
         """Restart with new_config, or with the present one when that fails (lock held)."""
         try:
-            valid = new_config.m_validate()
-            if valid.m_is_err():
+            if (valid := new_config.m_validate()).m_is_err():
                 return valid.m_as_error(ReconfigureOutcome.REFUSED)
             prev_config = self.__m_config
             was_running = self.__m_status.m_owes_audio()  # a lost mic restarts here
@@ -432,8 +434,7 @@ class AudioEngineService:
                 return ServiceResult.s_Ok(
                     ReconfigureOutcome.STAGED, AudioEngineConstants.MSG_STAGED
                 )
-            started = self.m_start()
-            if started.m_is_ok():
+            if (started := self.m_start()).m_is_ok():
                 return ServiceResult.s_Ok(
                     ReconfigureOutcome.APPLIED, AudioEngineConstants.MSG_RECONFIGURED
                 )
@@ -490,7 +491,8 @@ class AudioEngineService:
                     self.m_record_dsp_error(exc)
                     time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)
             return self.__m_blocks_processed
-        except Exception:
+        except Exception as exc:
+            self.m_record_dsp_error(exc)  # the probe logs it: this thread writes no log
             return self.__m_blocks_processed
         finally:
             DspLog.s_UnmarkRealtimeThread()
