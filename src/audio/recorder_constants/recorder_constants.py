@@ -31,6 +31,7 @@ class RecorderConstants:
     ID_DEFAULT_TAG: str = "master"
     ID_TAG_MAX_CHARS: int = 24
     WRITER_THREAD_NAME: str = "SimplyVoiceDualTrackWriter"
+    FULL_TAKE_THREAD_NAME: str = "SimplyVoiceFullTakeEnd"
     NOTICE_RATE_CHANGED: str = (
         "It ends where the sample rate was changed; start a new recording for the new rate."
     )
@@ -52,7 +53,12 @@ class RecorderConstants:
         "It holds no sound, because it is shorter than the filters hold the voice back."
     )
     NOTICE_INTERRUPTED: str = (
-        "The app was closed during this recording; which nodes and settings it used is unknown."
+        "The app was closed before this recording was described; which nodes and settings it "
+        "used is unknown."
+    )
+    NOTICE_NOT_DESCRIBED: str = (
+        "Its description could not be saved: once the app restarts, the nodes and settings it "
+        "used are unknown."
     )
     MSG_ALREADY_RECORDING: str = "Recording is already in progress"
     MSG_STILL_SAVING: str = (
@@ -67,7 +73,7 @@ class RecorderConstants:
     MSG_STARTED: str = "Dual-track A/B recording started"
     MSG_STOPPED: str = "Dual-track A/B recording finalized"
     MSG_MANIFEST_NOT_SAVED: str = (
-        "The recording is on disk, but its description could not be saved, so it is not listed"
+        "The recording is on disk and listed, but its description could not be saved"
     )
     MSG_MANIFEST_UNREADABLE: str = "The description of a recording cannot be read; it is not listed"
     MSG_NOT_AN_OBJECT: str = "not a JSON object"

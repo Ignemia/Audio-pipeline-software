@@ -66,7 +66,8 @@ class RunningTake:
             self.__m_proc_levels: TrackLevelAccumulator = TrackLevelAccumulator()
             self.__m_wav_writer: WavTrackWriter = WavTrackWriter()
             self.__m_stop_event: threading.Event = threading.Event()
-            self.__m_all_written: threading.Event = threading.Event()
+            self.__m_has_outcome: threading.Event = threading.Event()
+            self.__m_outcome: ServiceResult[RecordingManifest] | None = None
         except Exception as exc:
             raise RuntimeError(f"Failed initializing RunningTake: {exc}") from exc
         finally:
@@ -172,7 +173,7 @@ class RunningTake:
             pass
 
     def m_write_until_end(self) -> bool:
-        """Writer thread: fill and close both files; True when the take ended by itself.
+        """Writer thread: fill and close both files; True when nobody has ended the take yet.
 
         Only this thread touches the files, so a stalled disk holds nobody else.
         """
@@ -185,7 +186,7 @@ class RunningTake:
         except Exception:
             raise
         finally:
-            self.__m_all_written.set()
+            pass
 
     def __m_drain_rings(self) -> bool:
         """Write both rings to the files until stopped; True when the take is full."""
@@ -266,10 +267,30 @@ class RunningTake:
         finally:
             pass
 
-    def m_wait_until_written(self) -> bool:
-        """Wait for the end of the files; False when the disk stalls for too long."""
+    def m_wait_for_end(self) -> bool:
+        """Writer thread: wait until a full take is ended, by itself or by the user."""
         try:
-            return self.__m_all_written.wait(timeout=RecorderConstants.WRITER_JOIN_TIMEOUT_SEC)
+            return self.__m_stop_event.wait()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_set_outcome(self, outcome: ServiceResult[RecordingManifest]) -> bool:
+        """Writer thread, at its end: tell whoever waits how the saving went."""
+        try:
+            self.__m_outcome = outcome
+            return True
+        except Exception:
+            raise
+        finally:
+            self.__m_has_outcome.set()
+
+    def m_wait_for_outcome(self) -> ServiceResult[RecordingManifest] | None:
+        """Wait until the take is saved; None when the disk stalls for too long."""
+        try:
+            self.__m_has_outcome.wait(timeout=RecorderConstants.WRITER_JOIN_TIMEOUT_SEC)
+            return self.__m_outcome
         except Exception:
             raise
         finally:

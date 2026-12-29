@@ -347,6 +347,37 @@ class TestDualTrackRecorderService:
         finally:
             pass
 
+    def test_a_take_without_its_description_is_found_and_says_so(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """NEW-43: it is listed at once and after a restart, each time with a notice."""
+        try:
+            write_file = MagicMock(side_effect=OSError("disk full"))
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
+            take_id = recorder.m_start_recording(audition=AuditionSelection()).m_get_data()
+            assert take_id is not None
+            block = np.full(480, 0.25, dtype=np.float32)
+            assert recorder.m_push_aligned_pair(block, block) == 480
+            with monkeypatch.context() as full_disk:
+                full_disk.setattr(AtomicFileWriter, "s_Write", write_file)
+                stopped = recorder.m_stop_recording()
+            assert stopped.m_get_message() == RecorderConstants.MSG_MANIFEST_NOT_SAVED
+            (listed,) = recorder.m_get_library().m_list_recordings()
+            assert (listed.m_recording_id, listed.m_frame_count) == (take_id, 480)
+            assert listed.m_notice == RecorderConstants.NOTICE_NOT_DESCRIBED
+
+            restarted = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
+            assert restarted.m_restore_interrupted_takes() == 1
+            (restored,) = restarted.m_get_library().m_list_recordings()
+            assert restored.m_notice == RecorderConstants.NOTICE_INTERRUPTED
+
+            assert recorder.m_get_library().m_delete_recording(take_id).m_is_ok()
+            assert recorder.m_get_library().m_list_recordings() == []
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_chunk_that_cannot_be_converted_keeps_both_tracks_equal(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

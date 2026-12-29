@@ -95,6 +95,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - When the disk stalls as a recording ends, the recording is no longer saved empty or cut short. The page says that the
   disk does not answer, and offers the recording once it is saved. Until then no new recording starts: before, two
   recordings could write into the same files.
+- A disk that stalls while the description of a recording is written no longer holds the stop. A recording whose
+  description cannot be saved is listed in Compare all the same, and says so.
 
 ## A lost or late microphone (2026-12-29)
 

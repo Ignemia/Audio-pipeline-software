@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from src.audio import DualTrackRecorderService, RecorderConstants, RecorderStatus, TrackKind
+from src.common import AtomicFileWriter
 from src.dsp_core import StatusCode
 from src.dsp_graph import AuditionSelection
 
@@ -98,6 +99,47 @@ class TestStalledDiskAtTheStop:
             monkeypatch.undo()
             assert recorder.m_start_recording(AuditionSelection()).m_is_ok()
             assert recorder.m_stop_recording().m_is_ok()
+        except Exception:
+            raise
+        finally:
+            may_answer.set()
+
+    def test_a_stall_at_the_description_does_not_hold_the_stop(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """NEW-43: the writer thread writes it too; the take is listed once the disk answers."""
+        may_answer = threading.Event()
+        try:
+            write_file = AtomicFileWriter.s_Write
+
+            def stall(target: Path, payload: bytes) -> bool:
+                """Hold the writer thread until the disk answers; nobody else may come here."""
+                try:
+                    assert threading.current_thread().name == RecorderConstants.WRITER_THREAD_NAME
+                    assert may_answer.wait(WAIT_S)
+                    return write_file(target, payload)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(RecorderConstants, "WRITER_JOIN_TIMEOUT_SEC", 0.05)
+            monkeypatch.setattr(AtomicFileWriter, "s_Write", staticmethod(stall))
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
+            take_id = recorder.m_start_recording(AuditionSelection()).m_get_data()
+            assert recorder.m_push_aligned_pair(SOUND, -SOUND) == SOUND.size
+            stopped = recorder.m_stop_recording()
+            assert stopped.m_get_message() == RecorderConstants.MSG_SAVED_LATER
+            refused = recorder.m_start_recording(AuditionSelection())
+            assert refused.m_get_code() == StatusCode.CONFLICT
+
+            (writer,) = self.c_FindWriters()
+            may_answer.set()
+            writer.join(WAIT_S)
+            assert recorder.m_get_status() == RecorderStatus.IDLE
+            (manifest,) = recorder.m_get_library().m_list_recordings()
+            assert (manifest.m_recording_id, manifest.m_notice) == (take_id, "")
+            assert manifest.m_frame_count == SOUND.size
         except Exception:
             raise
         finally:

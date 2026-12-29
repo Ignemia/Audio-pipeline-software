@@ -131,7 +131,7 @@ class DualTrackRecorderService(ITakeBlockSink):
         """Open dual WAV files and start background writer thread; returns recording_id.
 
         A take that reached the longest duration or cannot be written any more ends by itself:
-        the writer thread calls end_full_take with its id, or else saves it without details.
+        end_full_take is called with its id, or else it is saved without details.
         """
         try:
             with self.__m_lifecycle_lock:
@@ -196,21 +196,44 @@ class DualTrackRecorderService(ITakeBlockSink):
     def __m_write_take(
         self, take: RunningTake, end_full_take: Callable[[str], object] | None
     ) -> bool:
-        """Writer thread: write one take; True when it ended the take because it is full.
+        """Writer thread: write one take and its description; True when both are on the disk.
 
-        A stop that did not wait so long leaves the saving to this thread.
+        Only this thread waits for the disk. A take that is full is ended by a thread of its
+        own, as the user would end it: whoever ends a take waits for this thread.
         """
         try:
-            if not take.m_write_until_end():
-                with self.__m_lifecycle_lock:  # after the stop, which has saved the take or not
-                    is_owed = self.__m_status == RecorderStatus.FINALIZING
-                    if is_owed and take is self.__m_take:
-                        self.__m_save_take(take)
-                return False
+            if take.m_write_until_end():
+                threading.Thread(
+                    target=self.__m_end_full_take,
+                    args=(take.m_get_id(), end_full_take),
+                    name=RecorderConstants.FULL_TAKE_THREAD_NAME,
+                    daemon=True,
+                ).start()
+                take.m_wait_for_end()
+            outcome = self.__m_save_take(take)
+            take.m_set_outcome(outcome)
+            return outcome.m_is_ok()
+        except Exception as exc:
+            self.__m_status = RecorderStatus.ERROR
+            take.m_set_outcome(ServiceResult.s_Err(RecorderConstants.MSG_STOP_FAILED))
+            return not RuntimeLog.s_Error(
+                RecorderConstants.MSG_STOP_FAILED, RuntimeEventCategory.RECORDING, exc=exc
+            )
+        finally:
+            pass
+
+    def __m_end_full_take(
+        self, take_id: str, end_full_take: Callable[[str], object] | None
+    ) -> bool:
+        """End a take that can hold no more sound; False when that failed.
+
+        The take then stays open, so that the user's stop saves it.
+        """
+        try:
             if end_full_take is not None:
-                end_full_take(take.m_get_id())
+                end_full_take(take_id)
                 return True
-            return self.m_stop_recording(take_id=take.m_get_id()).m_is_ok()
+            return self.m_stop_recording(take_id=take_id).m_is_ok()
         except Exception as exc:
             return not RuntimeLog.s_Error(
                 RecorderConstants.MSG_STOP_FAILED, RuntimeEventCategory.RECORDING, exc=exc
@@ -225,9 +248,10 @@ class DualTrackRecorderService(ITakeBlockSink):
         notice: str = "",
         take_id: str = "",
     ) -> ServiceResult[RecordingManifest]:
-        """End the take once all its sound is on the disk, and return its manifest.
+        """End the take once it is on the disk with its description, and return that manifest.
 
         With a disk that stalls this is an error; the writer thread then saves the take later.
+        Nothing else waits meanwhile: only the change of the status holds the lock.
         A notice says why the take ends without the user; one it has already stays.
         With a take_id only that take is ended, never one that was started after it.
         """
@@ -243,11 +267,12 @@ class DualTrackRecorderService(ITakeBlockSink):
 
                 self.__m_status = RecorderStatus.FINALIZING
                 take.m_end(notice, aec_avg_erle_db, loopback_device_name)
-                if take.m_wait_until_written():
-                    return self.__m_save_take(take)
-                saved_later = RecorderConstants.MSG_SAVED_LATER
-                RuntimeLog.s_Error(saved_later, RuntimeEventCategory.RECORDING)
-                return ServiceResult.s_Err(saved_later)
+            outcome = take.m_wait_for_outcome()
+            if outcome is not None:
+                return outcome
+            saved_later = RecorderConstants.MSG_SAVED_LATER
+            RuntimeLog.s_Error(saved_later, RuntimeEventCategory.RECORDING)
+            return ServiceResult.s_Err(saved_later)
         except Exception as exc:
             self.__m_status = RecorderStatus.ERROR
             RuntimeLog.s_Error(
@@ -258,11 +283,12 @@ class DualTrackRecorderService(ITakeBlockSink):
             pass
 
     def __m_save_take(self, take: RunningTake) -> ServiceResult[RecordingManifest]:
-        """Describe the take whose files are closed; the recorder is free again (lock held)."""
+        """Writer thread: describe the take whose files are closed; then the recorder is free."""
         try:
             manifest = take.m_make_manifest(self.__m_environment_mode)
+            is_saved = self.__m_library.m_save_manifest(manifest)
             self.__m_status = RecorderStatus.IDLE
-            if not self.__m_library.m_save_manifest(manifest):
+            if not is_saved:
                 return ServiceResult.s_Err(RecorderConstants.MSG_MANIFEST_NOT_SAVED)
             return ServiceResult.s_Ok(manifest, RecorderConstants.MSG_STOPPED)
         except Exception as exc:
