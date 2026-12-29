@@ -83,7 +83,7 @@ class TestDualTrackRecorderService:
             manifest = stop_res.m_get_data()
             assert manifest is not None
             assert recorder.m_get_status() == RecorderStatus.IDLE
-            assert manifest.m_get_recording_id() == rec_id
+            assert manifest.m_recording_id == rec_id
             payload = manifest.m_to_dict()
             assert payload[RecordingManifestKeys.FRAME_COUNT] == total
             assert abs(float(str(payload[RecordingManifestKeys.DURATION_SEC])) - 0.1) < 0.002
@@ -109,7 +109,7 @@ class TestDualTrackRecorderService:
 
             listed = recorder.m_get_library().m_list_recordings()
             assert len(listed) == 1
-            assert listed[0].m_get_recording_id() == rec_id
+            assert listed[0].m_recording_id == rec_id
 
             del_res = recorder.m_get_library().m_delete_recording(rec_id)
             assert del_res.m_is_ok()
@@ -337,7 +337,7 @@ class TestDualTrackRecorderService:
                 encoding="utf-8",
             )
             takes = RecordingLibrary(tmp_path).m_list_recordings()
-            assert [take.m_get_recording_id() for take in takes] == ["rec_damaged"]
+            assert [take.m_recording_id for take in takes] == ["rec_damaged"]
             payload = takes[0].m_to_dict()
             assert payload[RecordingManifestKeys.SAMPLE_RATE] == 48000
             assert payload[RecordingManifestKeys.RAW_PEAK_DBFS] == -120.0

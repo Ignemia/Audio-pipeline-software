@@ -77,7 +77,7 @@ class RecordingController(BaseApiController):
         try:
             payload = manifest.m_to_dict()
             prefix = (
-                f"{ApiRouteConstants.ROUTE_RECORDING_AUDIO_PREFIX}{manifest.m_get_recording_id()}"
+                f"{ApiRouteConstants.ROUTE_RECORDING_AUDIO_PREFIX}{manifest.m_recording_id}"
                 f"{ApiRouteConstants.ROUTE_RECORDING_AUDIO_SEGMENT}"
             )
             payload[RecordingManifestKeys.RAW_AUDIO_URL] = f"{prefix}{TrackKind.RAW_INPUT.value}"

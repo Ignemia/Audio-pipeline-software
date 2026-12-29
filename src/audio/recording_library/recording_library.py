@@ -56,7 +56,7 @@ class RecordingLibrary:
     def m_save_manifest(self, manifest: RecordingManifest) -> bool:
         """Write the description of a take completely or not at all; False when it failed."""
         try:
-            name = f"{manifest.m_get_recording_id()}{RecorderConstants.META_SUFFIX}"
+            name = f"{manifest.m_recording_id}{RecorderConstants.META_SUFFIX}"
             payload = json.dumps(manifest.m_to_dict(), indent=2).encode("utf-8")
             return AtomicFileWriter.s_Write(self.__m_storage_dir / name, payload)
         except Exception as exc:
@@ -109,7 +109,7 @@ class RecordingLibrary:
             files = self.__m_storage_dir.glob(f"*{RecorderConstants.META_SUFFIX}")
             read = (self.__m_read_manifest(meta_file) for meta_file in files)
             manifests = [manifest for manifest in read if manifest is not None]
-            manifests.sort(key=lambda manifest: manifest.m_get_recording_id(), reverse=True)
+            manifests.sort(key=lambda manifest: manifest.m_recording_id, reverse=True)
             return manifests
         except Exception as exc:
             RuntimeLog.s_Error(

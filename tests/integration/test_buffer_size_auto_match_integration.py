@@ -197,7 +197,7 @@ class TestBufferSizeAutoMatchIntegration:
                 frame_count = int(str(manifest.m_to_dict()[RecordingManifestKeys.FRAME_COUNT]))
                 assert frame_count >= min_blocks * preset.value
 
-                rec_id = manifest.m_get_recording_id()
+                rec_id = manifest.m_recording_id
                 suffixes = RecorderConstants.TRACK_SUFFIXES
                 raw_wav = self.s_ReadWavFloat(rec_dir / f"{rec_id}{suffixes[TrackKind.RAW_INPUT]}")
                 proc_wav = self.s_ReadWavFloat(
