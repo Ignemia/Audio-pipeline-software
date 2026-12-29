@@ -83,6 +83,8 @@ class SettingsImportService:
                     code=apply_res.m_get_code(),
                     data=self.__m_build_data(report, callback_data),
                 )
+            for warning in self.__m_list_warnings(callback_data):
+                report.m_add_note(warning)
             return ServiceResult.s_Ok(
                 self.__m_build_data(report, callback_data),
                 SettingsImportConstants.MSG_IMPORT_OK,
@@ -98,15 +100,23 @@ class SettingsImportService:
     def __m_describe_hydration(self, callback_data: dict[str, object]) -> str:
         """Return the warnings of the refused live apply, or a general reason without any."""
         try:
-            hydration = callback_data.get(SettingsImportConstants.HYDRATION)
-            if not isinstance(hydration, dict):
-                return SettingsImportConstants.MSG_LIVE_FAILED
-            warnings = hydration.get(StateStoreJsonKeys.WARNINGS)
-            if not isinstance(warnings, list) or not warnings:
-                return SettingsImportConstants.MSG_LIVE_FAILED
-            return "; ".join(str(warning) for warning in warnings)
+            warnings = self.__m_list_warnings(callback_data)
+            return "; ".join(warnings) or SettingsImportConstants.MSG_LIVE_FAILED
         except Exception:
             return SettingsImportConstants.MSG_LIVE_FAILED
+        finally:
+            pass
+
+    def __m_list_warnings(self, callback_data: dict[str, object]) -> list[str]:
+        """Return what the live audio took over differently from the file."""
+        try:
+            hydration = callback_data.get(SettingsImportConstants.HYDRATION)
+            if not isinstance(hydration, dict):
+                return []
+            warnings = hydration.get(StateStoreJsonKeys.WARNINGS)
+            return [str(line) for line in warnings] if isinstance(warnings, list) else []
+        except Exception as exc:
+            raise ValueError("Failed to read the warnings of the live audio") from exc
         finally:
             pass
 

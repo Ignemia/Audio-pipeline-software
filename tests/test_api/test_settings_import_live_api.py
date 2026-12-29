@@ -202,6 +202,23 @@ class TestSettingsImportLiveApi:
         finally:
             pass
 
+    def test_the_report_names_what_is_not_live_as_the_file_says(self) -> None:
+        """A microphone this computer does not have is a note of the report the page shows."""
+        try:
+            code, reply = self.m_harness.m_request_json(
+                "POST",
+                ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
+                {"global": {"input_device_name": "Microphone of another PC"}},
+            )
+            assert code == HTTPStatus.OK
+            missing = StateStoreConstants.MSG_SAVED_MIC_MISSING_PREFIX
+            notes = reply["data"]["report"]["notes"]
+            assert [note for note in notes if note.startswith(missing)]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_microphone_the_engine_cannot_open_refuses_the_import(self) -> None:
         """The old microphone runs on, so the file with the other one is not called imported."""
         try:
