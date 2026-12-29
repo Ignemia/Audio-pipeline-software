@@ -8,7 +8,6 @@ import pytest
 from src.dsp_core import AudioNode
 from src.dsp_graph.chain_executor import ChainExecutor
 from src.dsp_math import SilenceSleepController, SleepState
-from src.dsp_nodes.denoise import DenoiseConstants
 from src.dsp_nodes.speech_gate import FailPolicy, SpeechGateNode
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.dummy_gain_node import DummyGainNode
@@ -106,6 +105,22 @@ class TestDenoiseSleep:
         finally:
             pass
 
+    def test_falling_asleep_clears_the_model_once(self) -> None:
+        """What the model remembers of the last sentence is gone when the next one begins."""
+        try:
+            node, engine = self.c_Node()
+            gate = StubGateNode()
+            signal = DenoiseHarness.s_Tone(TOTAL / 48000)
+            self.c_Run((gate, node), gate, signal[:CLOSE_AT], (TOTAL, TOTAL))
+            resets = engine.m_resets
+            self.c_Run((gate, node), gate, signal[CLOSE_AT:], (0, OPEN_AT - CLOSE_AT))
+            assert node.m_get_denoise_status().m_asleep is False
+            assert engine.m_resets == resets + 1
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_opening_while_draining_changes_nothing(self) -> None:
         """T-16005-04: a short pause sounds as if the node had never thought of resting."""
         try:
@@ -172,7 +187,6 @@ class TestDenoiseSleep:
             assert controller.m_update(True, False, 100, 250) == SleepState.ACTIVE
             assert controller.m_update(True, True, 100, 250) == SleepState.DRAINING
             assert controller.m_update(False, True, 100, 250) == SleepState.ACTIVE
-            assert DenoiseConstants.CLEAR_MODEL_MEMORY
         except Exception:
             raise
         finally:
