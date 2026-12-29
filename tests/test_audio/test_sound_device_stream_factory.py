@@ -136,6 +136,7 @@ class TestSoundDeviceStreamFactory:
             stream = opened.m_get_data()
             assert stream is not None
             assert stream.m_get_latency_ms() == pytest.approx(delay_ms)
+            assert stream.m_get_capture_buffer_ms() == pytest.approx(whole_buffer / 48)
         except Exception:
             raise
         finally:
@@ -150,6 +151,7 @@ class TestSoundDeviceStreamFactory:
             assert stream.m_settings["latency"] is None  # the default of the device
             stream.m_handle.latency = 0.180
             assert opened.m_get_latency_ms() == pytest.approx(180.0)
+            assert opened.m_get_capture_buffer_ms() == 0.0  # one of several buffers: unknown
         except Exception:
             raise
         finally:

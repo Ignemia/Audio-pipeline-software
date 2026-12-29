@@ -24,14 +24,15 @@ class SoundDeviceManagedStream(IManagedAudioStream):
 
     OPEN_STREAMS: ClassVar["weakref.WeakSet[SoundDeviceManagedStream]"] = weakref.WeakSet()
 
-    def __init__(self, stream: object, reserve_ms: float = 0.0) -> None:
+    def __init__(self, stream: object, reserve_ms: float | None = None) -> None:
         """Wrap raw sounddevice stream handle.
 
         reserve_ms is the part of the buffer that stays empty as long as every callback is in time.
+        Give it only for a stream that reports its whole buffer, which a WASAPI microphone does.
         """
         try:
             self.__m_stream: Any = stream
-            self.__m_reserve_ms: float = reserve_ms
+            self.__m_reserve_ms: float | None = reserve_ms
             self.__m_close_lock: threading.Lock = threading.Lock()
             self.__m_is_open: bool = True
             with PortAudioLibrary.LOCK:
@@ -100,13 +101,31 @@ class SoundDeviceManagedStream(IManagedAudioStream):
     def m_get_latency_ms(self) -> float:
         """Return the delay PortAudio reports for the open stream (0.0 if unreported).
 
-        PortAudio reports its whole buffer; the reserve in it delays nothing and is left out.
+        The reserve in the buffer delays nothing and is left out.
         """
+        try:
+            return max(0.0, self.__m_read_latency_ms() - (self.__m_reserve_ms or 0.0))
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    def m_get_capture_buffer_ms(self) -> float:
+        """Return how long a WASAPI microphone keeps sound for a late callback, else 0.0."""
+        try:
+            return 0.0 if self.__m_reserve_ms is None else self.__m_read_latency_ms()
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    def __m_read_latency_ms(self) -> float:
+        """Return PortAudio's own figure in ms; 0.0 when it is missing or makes no sense."""
         try:
             latency_s = float(self.__m_stream.latency)
             if not math.isfinite(latency_s) or latency_s < 0.0:
                 return 0.0
-            return max(0.0, latency_s * DspBaseConstants.MS_PER_SEC - self.__m_reserve_ms)
+            return latency_s * DspBaseConstants.MS_PER_SEC
         except Exception:
             return 0.0
         finally:

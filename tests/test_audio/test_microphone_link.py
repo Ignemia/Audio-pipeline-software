@@ -13,6 +13,7 @@ from src.dsp_math import AudioFormatAdapter
 from tests.support.allocation_meter import AllocationMeter
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.mock_managed_stream import MockManagedStream
+from tests.support.virtual_clock import VirtualClock
 
 
 class TestMicrophoneLink:
@@ -98,6 +99,66 @@ class TestMicrophoneLink:
                 stream.m_inject_samples(sound)
             assert link.m_get_available() == (1 + arriving) * block
             assert link.m_get_ring_metrics().m_get_overrun_count() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(("buffer_ms", "losses"), [(61.0, [0, 0, 0, 1, 1]), (0.0, [0] * 5)])
+    def test_a_callback_later_than_the_buffer_lasts_is_a_loss(
+        self, buffer_ms: float, losses: list[int]
+    ) -> None:
+        """KD-072: Windows tells nobody. A device that hides its buffer cannot be judged."""
+        try:
+            clock = VirtualClock()
+            clock.m_set(1.0)
+            factory = MockAudioStreamFactory()
+            preset = BufferSizePreset.BALANCED
+            link = MicrophoneLink(factory, preset.value, clock.m_now)
+            assert link.m_open(AudioEngineConfig(m_buffer_size=preset)).m_is_ok()
+            stream = factory.m_last_stream
+            assert stream is not None
+            stream.m_capture_buffer_ms = buffer_ms
+            assert link.m_start()
+            counted: list[int] = []
+            for gap_ms in (500, 21, 60, 62, 21):  # the first one is no gap: nothing came before
+                clock.m_set(clock.m_now() + gap_ms / 1000.0)
+                stream.m_inject_samples(np.zeros((preset.value, 1), dtype=np.float32))
+                counted.append(link.m_get_loss_metrics().m_get_overrun_count())
+            assert counted == losses
+            clock.m_set(clock.m_now() + 5.0)
+            assert link.m_start()  # a stopped microphone was not late
+            stream.m_inject_samples(np.zeros((preset.value, 1), dtype=np.float32))
+            assert link.m_get_loss_metrics().m_get_overrun_count() == losses[-1]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("channels", [1, 2])
+    @pytest.mark.parametrize("preset", [BufferSizePreset.ULTRA_LOW, BufferSizePreset.BALANCED])
+    def test_the_voice_goes_on_without_a_step_after_a_full_ring(
+        self, preset: BufferSizePreset, channels: int
+    ) -> None:
+        """KD-072: the sound after the gap starts where the sound before it ended."""
+        try:
+            link, stream = self.s_Open(preset)
+            before = np.full((preset.value, channels), 0.5, dtype=np.float32)
+            while link.m_get_ring_metrics().m_get_overrun_count() == 0:
+                stream.m_inject_samples(before)
+            stream.m_inject_samples(before)
+            heard = np.zeros(link.m_get_available(), dtype=np.float32)
+            link.m_read_into(heard)
+            after = np.full((512 // preset.value or 1) * preset.value, -0.5, dtype=np.float32)
+            for start in range(0, after.shape[0], preset.value):
+                part = after[start : start + preset.value]
+                stream.m_inject_samples(np.stack([part] * channels, axis=1))
+            joined = np.zeros(after.shape[0], dtype=np.float32)
+            assert link.m_read_into(joined) == after.shape[0]
+            whole = np.concatenate([heard, joined])
+            fade = int(AudioEngineConstants.CAPTURE_JOIN_MS * 48)
+            assert np.max(np.abs(np.diff(whole))) < 2.0 / fade
+            assert np.array_equal(joined[fade:], after[fade:])
         except Exception:
             raise
         finally:

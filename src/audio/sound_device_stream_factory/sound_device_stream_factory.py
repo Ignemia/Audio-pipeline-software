@@ -125,7 +125,11 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                             )
                         # PortAudio reports its whole buffer: a block and the longer of both
                         block_ms = DspUnitConverter.s_SamplesToMs(blk, sample_rate)
-                        reserve_ms = max(latency_ms, block_ms) - max(usual_ms, block_ms)
+                        reserve_ms = (
+                            max(latency_ms, block_ms) - max(usual_ms, block_ms)
+                            if latency_ms > 0.0
+                            else None
+                        )
                         return ServiceResult.s_Ok(
                             SoundDeviceManagedStream(stream, reserve_ms),
                             AudioEngineConstants.MSG_INPUT_OPENED,

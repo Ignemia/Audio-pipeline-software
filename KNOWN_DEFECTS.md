@@ -13,7 +13,7 @@ kept as history; there is nothing left to check for them.
 | :--- | :--- | :--- | :--- |
 | `KD-068` | Critical | Mitigated | A Preempted Web or Telemetry Thread Stops All Audio Threads for up to 100 ms (Interpreter Lock) |
 | `KD-069` | Critical | Open | The Echo Canceller Makes Steps Every 2.7 ms While the Headset Plays Sound |
-| `KD-072` | High | In Progress | A Late Microphone Callback or a Full Input Buffer Cuts Samples Out of the Voice |
+| `KD-072` | High | Mitigated | A Late Microphone Callback or a Full Input Buffer Cuts Samples Out of the Voice |
 | `KD-073` | High | Open | A Late Denoise Block Lets the Raw Microphone Through for About 21 ms |
 | `KD-074` | High | In Progress | The Output Skips Queued Sound Without a Blend After a Stall |
 | `KD-076` | High | Open | The Compressor Raises the Voice After the Limiter, and the Output Cuts the Peaks Off |
@@ -197,7 +197,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-072` — A Late Microphone Callback or a Full Input Buffer Cuts Samples Out of the Voice
 
-- **Status**: `In Progress` (2026-12-29: late callbacks up to about 50 ms lose nothing; counting and joining what is still lost is left)
+- **Status**: `Mitigated` (2026-12-29, automated tests and a simulation; not measured with a real microphone)
 - **Severity**: `High`
 - **Component**: `src/audio/microphone_link/microphone_link.py` (`__m_on_input_callback`), `src/dsp_math/spsc_ring_buffer/spsc_ring_buffer.py` (`m_write`)
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
@@ -208,20 +208,20 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Measured in the bench under load: up to about `100` microphone callbacks per minute late enough to lose samples. It is reasoned from PortAudio's code that Windows drops them; the bench has no real capture buffer.
 
 #### Technical Root Cause
-- Windows overwrites unread capture packets and PortAudio joins the rest. Since 2026-12-29 the callback counts the blocks PortAudio marks with `input_overflow` (ring counter `microphone`, logged as an overrun); how much was lost is still not known, and nothing is faded.
-- When the input ring is full, `m_write` drops the newest samples. The overrun counter moves, but the two ends are joined without a fade.
-
-#### Workaround
-- None. The measures of `KD-068` prevent most of it.
+- Windows overwrites unread capture packets and PortAudio joins the rest without a word: it never sets `input_overflow` for WASAPI, so the loss was not counted either.
+- When the input ring is full, `m_write` drops the newest samples. The overrun counter moved, but the two ends were joined without a fade.
 
 #### Done (2026-12-29)
 - A WASAPI microphone gets a buffer of one block and the longer of a block and 40 ms (`CAPTURE_RESERVE_MS`), at buffer `1024` 61 ms instead of 43, at `256` 45 ms instead of 15. The input ring takes all of it at once. PortAudio empties the buffer every few milliseconds, so it delays nothing; other sound systems fill it first and keep their own size.
 - Simulated (all threads stop, real output code, buffer `1024`, with the longer output of `KD-070` and `KD-071`): 45 ms cost `10` ms of the voice before and `0` now, 60 ms `23` and `3`. At buffer `256`, 30 ms cost `23` ms before and `0` now.
 - 40 ms is about as long as the output lasts, on purpose. A larger reserve saves only sound for which the output has already played silence: it then arrives late, up to 70 – 100 ms for more than ten seconds with a reserve of 100 ms. With 40 ms the voice is at most about 20 ms later than before for a few seconds after a stall that has emptied the output, never without one.
-- Tests: `test_all_that_a_late_callback_brings_fits` and `test_the_room_for_late_callbacks_is_not_shown_as_delay`.
+- A callback that comes later than the WASAPI buffer lasts counts as one loss (`microphone_losses`, "Lost at microphone" on the page). It can count up to one block too early, and one loss says nothing about its length.
+- When the input ring was full or a callback failed, the next sound starts at the last sample that was kept and moves to its own level within 5 ms (`CAPTURE_JOIN_MS`), so there is no step.
+- Tests: `tests/test_audio/test_microphone_link.py`, `tests/test_audio/test_sound_device_stream_factory.py`.
 
-#### Planned Resolution Path
-- Count missing samples from the interval between callbacks, and fade the edges around a loss.
+#### What Remains
+- A stall of more than about 50 ms still loses sound inside Windows. It is counted, but its edge is hard, because PortAudio does not say where it is. The output has run dry by then as well.
+- A larger reserve needs more delay after a stall, or an output that drops what is too late (`KD-074`).
 
 ---
 

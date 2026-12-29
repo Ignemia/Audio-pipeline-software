@@ -17,6 +17,7 @@ class MockManagedStream(IManagedAudioStream):
             self.__m_active: bool = False
             self.m_closed: bool = False
             self.m_latency_ms: float = 0.0
+            self.m_capture_buffer_ms: float = 0.0
             self.m_is_start_refused: bool = False
         except Exception:
             raise
@@ -69,6 +70,15 @@ class MockManagedStream(IManagedAudioStream):
         """Return the delay the test has set."""
         try:
             return self.m_latency_ms
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_get_capture_buffer_ms(self) -> float:
+        """Return how long the driver keeps sound, as the test has set it."""
+        try:
+            return self.m_capture_buffer_ms
         except Exception:
             raise
         finally:

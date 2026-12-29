@@ -14,7 +14,9 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   sound for a moment while the web page is open. On Linux and macOS this needs a right that most accounts do not have;
   the app then runs as before.
 - A moment in which the computer is too busy to fetch the microphone's sound (up to about 50 ms) no longer cuts a piece
-  out of your voice. With small buffers this happened after 10 ms already. The delay stays the same.
+  out of your voice. With small buffers this happened after 10 ms already. The delay stays the same (`KD-072`).
+- **Lost at microphone** also counts sound that Windows dropped because the app came too late. Until now this
+  loss was not shown. When the app itself has to leave sound out, the voice goes on without a click (`KD-072`).
 - Windows 11 can no longer slow the app's timers while its window is hidden, for example behind a full-screen game.
 - **Dropouts** also counts the short holes that Windows plays when the app hands over sound too late. Until now the
   number stayed at 0 while a listener heard clicks (`KD-071`).
