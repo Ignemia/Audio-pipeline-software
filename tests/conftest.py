@@ -12,6 +12,7 @@ from src.common import RepositoryRoot
 from src.config import StorageConstants
 from src.diagnostics import DiagnosticsConstants
 from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator
+from src.win32 import ProcessPriorityClass
 from tests.support.mock_loopback_factory import MockLoopbackFactory
 from tests.support.node_fault_watch import NodeFaultWatch
 from tests.support.real_file_guard import RealFileGuard
@@ -32,6 +33,30 @@ def Isolate_Debug_Directory(tmp_path_factory: pytest.TempPathFactory) -> Iterato
             os.environ.pop(DiagnosticsConstants.ENV_DEBUG_DIR, None)
         else:
             os.environ[DiagnosticsConstants.ENV_DEBUG_DIR] = previous
+
+
+@pytest.fixture(scope="session", autouse=True)
+def Keep_Test_Priority() -> Iterator[None]:
+    """No test may put its process before the programs that somebody uses on this computer."""
+
+    def refuse(*_arguments: int) -> bool:
+        """Answer as a system that does not allow it."""
+        try:
+            raise PermissionError("tests keep the priority they were started with")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    patch = pytest.MonkeyPatch()
+    try:
+        patch.setattr(ProcessPriorityClass, "s_Set", staticmethod(lambda _class: False))
+        patch.setattr(os, "setpriority", refuse, raising=False)
+        yield
+    except Exception:
+        raise
+    finally:
+        patch.undo()
 
 
 @pytest.fixture(scope="session", autouse=True)

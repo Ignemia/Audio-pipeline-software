@@ -847,6 +847,7 @@ Nobody has heard or seen these in the running app yet; the automated tests cover
 7. **Buffer size change**: with the monitor on and a virtual input streaming, save another **Buffer Size (Latency)** and switch back. Sound returns both times and the dropout number stays still afterwards.
 8. **Preset change**: on **Settings** choose an application preset, press **OK**, then another and the first again; do the same with a speech gate preset. The same preset gives the same values and the same sound.
 9. **Damaged settings notice**: stop the app, copy `settings.json` somewhere else, delete a closing brace in the original and start again. A message names the copy of the damaged file and says which settings are used. Put your file back afterwards.
+10. **Sound beside a game**: Task Manager (Details) shows the app's `python.exe` at priority **High**. Start a game that fills the processor, keep the web page open on **Stats**, and record `CABLE Output` in another program while you talk for a few minutes. No bursts of clicks in the recording, and the game runs as smoothly as without the app.
 
 ### Observed Verification Notes
 - **Live Result**: pending (deferred to `BACKLOG.md`).

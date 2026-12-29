@@ -91,7 +91,7 @@ The rules of the codebase (one class per directory and file, where module-level 
 | **Denoise supervisor** | `DenoiseSupervisor` | `main.py` | exit or restart | **no** | One denoise model per session (section 10) |
 | **Game warning window and its hotkeys** | `GameWarningWindow`, `GlobalHotkeyListener` | a warning is shown | the warning is closed | yes | Native window and global keys |
 
-The threads that carry audio (DSP worker, speaker capture, speech detector and denoise worker) ask Windows for the "Pro Audio" class (`AudioThreadPriority`, `src/win32`); the web and telemetry threads run at normal priority (`KD-068`). At the start, `RealTimePreparer` (`src/app`) forbids Windows to slow the timers of the app while its window is hidden (`KD-075`). Before audio starts, the launcher collects garbage once and calls `gc.freeze()`, so later full collections do not walk the start-up objects.
+The threads that carry audio (DSP worker, speaker capture, speech detector and denoise worker) ask Windows for the "Pro Audio" class (`AudioThreadPriority`, `src/win32`); the web and telemetry threads get no such class. At the start, `RealTimePreparer` (`src/app`) puts the whole process into Windows' high priority class (`ProcessPriority`; elsewhere a nice value of `-10`, if the account may), because a web thread that waits for the processor can hold the interpreter lock and stop the sound (`KD-068`), and forbids Windows to slow the timers of the app while its window is hidden (`KD-075`). A process that was not started at normal priority keeps the one it has. Before audio starts, the launcher collects garbage once and calls `gc.freeze()`, so later full collections do not walk the start-up objects.
 
 ### Server-Side Output Routing (Task 21-002A)
 
@@ -447,7 +447,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 | :--- | :--- | :--- |
 | `src/dsp_core` | Contracts (`AudioNode` with its guarded `m_process()` template + `m_apply_parameter_batch()`, `ServiceResult`, `StatusCode`, `TextEnum` (options read from text), `FloatParamSpec`, bypass contract `IBypassTransition` / `BypassAction` / `HardBypassSwitch`, capability interfaces `ICalibratable` / `ILoopbackConsumer` / `IReferenceAwareNode`), fault containment (`NodeFaultState`, `NodeFaultConstants`, `DspErrorText`), `NodeRegistry`, `NodeIds`, `NodeMeta` | nothing |
 | `src/common` | General helpers without any audio in them: `WorkerThread` (one background thread that can be stopped and started without ever running twice; use it for every new background loop), `PeriodicWorker` (a `WorkerThread` that runs one step per interval), `FixedRateLoop` (a thread body that keeps a rate), `RuntimeEnvironmentMode` (full or test environment, in `enums.py`), `JsonNumber` (strict numbers from requests and files), `PresetCatalog` (preset lookup), `AtomicFileWriter`, `FileDigest`, `FileDigestCache`, `VerifiedFileFetcher` (download with a pinned SHA-256), `VisibleCommandRunner` and `ServiceActionCli` for the tools, `NodeIdNormalizer`, `RepositoryRoot`, `UtcClock` (the current time as text), `UrlPath` (the path of a request URL as routes match it) | `dsp_core` |
-| `src/win32` | Windows calls through ctypes: `ComMethodCaller`, `GuidStruct`, `WindowsComApartmentScope`, `ProcessHandle`, `ProcessPowerThrottling`, `AudioThreadPriority`, `ForegroundWindow`, `GlobalHotkeyListener`, `WindowMessage`, the DXGI and D3DKMT structures, `GraphicsKernel`, `NamedEvent`. Importing it is safe on every system | `dsp_core` |
+| `src/win32` | Windows calls through ctypes: `ComMethodCaller`, `GuidStruct`, `WindowsComApartmentScope`, `ProcessHandle`, `ProcessPowerThrottling`, `ProcessPriorityClass`, `AudioThreadPriority`, `ForegroundWindow`, `GlobalHotkeyListener`, `WindowMessage`, the DXGI and D3DKMT structures, `GraphicsKernel`, `NamedEvent`. Importing it is safe on every system | `dsp_core` |
 | `src/dsp_math` | Constants, dB and time-constant conversion, `SampleSanitizer`, `LevelMeter`, `OnePoleSmoother`, `OnePoleRmsFollower`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `ScratchBufferSet`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader` with a linear or raised-cosine curve), `SwitchableSosFilter` (base of the detector filters in the gate and compressor), click-free node bypass (`BypassCrossfader`), and parts for heavy filters: `DryWetMixer` (click-free mix when the processed signal comes late), `SilenceSleepController` (rest while only silence arrives), `LateHopMonitor` (compute times and misses). For the equalizer: curve interpolators (`ICurveInterpolator`, `CurveInterpolatorFactory`), `EqGainFitter`, `EqSectionDesigner`, `SosResponseEvaluator`. For dynamics: `SoftKneeCurve` (soft-knee gain reduction). For the spectrum: `BandPowerAnalyzer`, `BlendedBandAnalyzer`, `DecayBallistics` | `dsp_core` |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`), `FaultFallbackStage` | `dsp_core`, `dsp_math` |
 | `src/dsp_inference` | Model inference shared by nodes: `OnnxSessionHost` (CPU or DirectML), pinned model files (`ModelAssetCatalog`, `ModelAssetLocator`, `PinnedModelFetcher`), graphics adapter detection (`GpuAdapterProbe`), and the separate Inworld process (`HopChannelParent` in the app and `HopChannelChild` in the process, on one `HopChannelMemory`; `InworldHopHandler`, `InworldRuntimeLocator` with `IInworldRuntimeLocator` and `InworldRuntimeState`; `DelayedHopHandler` holds what the CUDA and Mac handlers share). It must load without SciPy, because the Inworld process has none, so `dsp_math` is out of bounds | `dsp_core`, `common`, `win32` |
@@ -619,10 +619,10 @@ simply-voice/
     ├── common/                 # one class per directory (15): General helpers without audio: threads, files, downloads, tool commands
     │   atomic_file_writer, file_digest, file_digest_cache, fixed_rate_loop, json_number, node_id_normalizer, periodic_worker, preset_catalog, repository_root,
     │   service_action_cli, url_path, utc_clock, verified_file_fetcher, visible_command_runner, worker_thread
-    ├── win32/                  # one class per directory (15): Windows calls through ctypes; safe to import on every system
+    ├── win32/                  # one class per directory (16): Windows calls through ctypes; safe to import on every system
     │   audio_thread_priority, com_guard_constants, com_method_caller, com_task_memory, d3dkmt_open_adapter_struct,
     │   d3dkmt_query_adapter_struct, dxgi_adapter_desc_struct, foreground_window, global_hotkey_listener,
-    │   graphics_kernel, guid_struct, named_event, process_handle, process_power_throttling, windows_com_apartment_scope
+    │   graphics_kernel, guid_struct, named_event, process_handle, process_power_throttling, process_priority_class, windows_com_apartment_scope
     ├── dsp_output_controls/    # one class per directory (12): level stages behind ILevelStage: gain, ceiling cap, headroom meter and safety limiter
     │   ceiling_cap, fault_fallback_stage, gain_stage, gain_stage_config, geometry_fade_sequencer, headroom_meter, i_level_stage,
     │   level_stage_constants, limiter_geometry_coordinator, limiter_scratch_bank, safety_limiter,
@@ -699,7 +699,7 @@ simply-voice/
     ├── hardware/, scripting/, mcp/  # placeholders that hold only package information (planned: profiler,
     │                           #   sandbox API, MCP server): hardware_package_info/, scripting_package_info/,
     │                           #   mcp_package_info/
-    ├── app/                    # one class per directory (44): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
+    ├── app/                    # one class per directory (45): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, console_notice, core_api_wiring, default_pipeline_catalog, denoise_api_wiring,
     │   denoise_node_lookup, denoise_status_publisher, denoise_supervisor, device_routing_parts,
@@ -707,7 +707,7 @@ simply-voice/
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
     │   game_warning_theme_constants,
     │   game_warning_window, graph_api_wiring, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
-    │   model_change_restarter, part_stopper, real_time_preparer, running_game_detector, saved_settings_applier, settings_api_wiring, settings_parts, sound_parts, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
+    │   model_change_restarter, part_stopper, process_priority, real_time_preparer, running_game_detector, saved_settings_applier, settings_api_wiring, settings_parts, sound_parts, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   stop_signal_listener, voice_delay_reporter
     ├── config/                 # one class per directory (101):
     │   boolean_domain, canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_document_source, default_settings_factory, environment_constants, environment_json_keys,

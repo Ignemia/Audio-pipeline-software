@@ -10,6 +10,9 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 ## Clicks on calls (2026-12-29)
 
+- The app now runs at high priority (Task Manager shows "High"), so a game that fills the processor no longer stops its
+  sound for a moment while the web page is open. On Linux and macOS this needs a right that most accounts do not have;
+  the app then runs as before.
 - Windows 11 can no longer slow the app's timers while its window is hidden, for example behind a full-screen game.
 - **Dropouts** also counts the short holes that Windows plays when the app hands over sound too late. Until now the
   number stayed at 0 while a listener heard clicks (`KD-071`).

@@ -11,7 +11,7 @@ kept as history; there is nothing left to check for them.
 
 | Defect | Severity | Status | Problem |
 | :--- | :--- | :--- | :--- |
-| `KD-068` | Critical | Open | A Preempted Web or Telemetry Thread Stops All Audio Threads for up to 100 ms (Interpreter Lock) |
+| `KD-068` | Critical | Mitigated | A Preempted Web or Telemetry Thread Stops All Audio Threads for up to 100 ms (Interpreter Lock) |
 | `KD-069` | Critical | Open | The Echo Canceller Makes Steps Every 2.7 ms While the Headset Plays Sound |
 | `KD-070` | Critical | Open | One Block Later Than About 15 ms Empties the Output Buffer, With Hard Edges |
 | `KD-071` | Critical | In Progress | The Windows Output Buffer Holds Only 20 ms and Its Holes Are Never Counted |
@@ -130,7 +130,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-068` — A Preempted Web or Telemetry Thread Stops All Audio Threads for up to 100 ms (Interpreter Lock)
 
-- **Status**: `Open` (2026-12-28)
+- **Status**: `Mitigated` (2026-12-29: the app runs at high priority; automated tests, not yet heard beside a game). The full cure is `KD-079`
 - **Severity**: `Critical` (likely cause of the reported clicks; several bursts per minute under full load)
 - **Component**: process start (`src/app/application_launcher/`), `src/win32/`, every Python thread without a raised priority: `src/api/http_control_server_service/http_control_server_service.py` (the server thread), `src/api/telemetry_stream_service/`, `src/api/spectrum_stream_service/`
 - **Reported During**: call with a listener; diagnosis 2026-12-28
@@ -145,11 +145,19 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - The build before `a9fd094d` was worse: the DSP thread itself ran at normal priority (`28` – `242` empty rings per minute under the same load).
 
 #### Workaround
-- Close the web page during calls, or set the priority of the app's `python.exe` to "High" in Task Manager (lasts until the app is restarted).
+- If clicks are still heard: close the web page during calls.
 
-#### Planned Resolution Path
-- Raise the priority class of the process at start (`SetPriorityClass` with `HIGH_PRIORITY_CLASS`; `ABOVE_NORMAL` may not be enough, because Windows boosts the foreground game). Small: one class in `src/win32` and one call. It also ranks the app's web work above the game until `KD-079` separates the two. Approved by the maintainer on 2026-12-29.
-- Later: move the web server out of the audio process, or run the sound callbacks in C (Rust stage).
+#### Done
+- The whole process runs in Windows' high priority class, never realtime (approved by the maintainer, 2026-12-29): `RealTimePreparer` and `ProcessPriority` (`src/app`), `ProcessPriorityClass` (`src/win32`). Elsewhere it asks for a nice value of `-10`, which few accounts may set. When the system refuses, the app runs on at normal priority and its log says so once, also without `--dev`.
+- It rises only from normal. A priority chosen by whoever started the app stays, so a test copy started low stays behind a game, and no automated test can raise its own process (`Keep_Test_Priority` in `tests/conftest.py`).
+- Tests: `tests/test_app/test_process_priority.py`, `tests/test_app/test_real_time_preparer.py`. The bench above, where the load ran below the app's priority, showed `0` holes; it was not repeated.
+
+#### What Remains
+- The web, telemetry and sound threads still share one interpreter lock. Python work of the app itself can still hold up the sound for a few milliseconds, and another program at high priority can stop it as before.
+- The app's web work now goes before the game too.
+- Inworld runs in a process of its own, which stays at normal priority: under full load its blocks can still come late (`KD-073`).
+- Without the right to raise the priority (most Linux and macOS accounts, Docker) nothing has changed.
+- The cure is a separate process for the sound (`KD-079`), or sound callbacks in C (Rust stage).
 
 ---
 

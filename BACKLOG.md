@@ -12,7 +12,7 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 - **Tag:** `Manual testing pending`
 - **State:** implemented; automated tests pass, without a real microphone or speakers.
-- **Covers:** the monitor on a chosen device, a take in Compare, the gate with a fan starting, Solo, unplugging the headset, a buffer size change, a preset change and the notice about a damaged settings file
+- **Covers:** the monitor on a chosen device, a take in Compare, the gate with a fan starting, Solo, unplugging the headset, a buffer size change, a preset change, the notice about a damaged settings file, and the sound beside a game that fills the processor
 - **Manual tests:** Test Case 34
 - **Issues:** none
 

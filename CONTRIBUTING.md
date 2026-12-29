@@ -89,6 +89,7 @@ CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck check (`to
 - Never let a test write into the real `assets/models/` or `recordings/`: give `ModelDownloadService` / `SpeechGateApiWiring` a `tmp_path` model path. The session fixture `Guard_Real_Model_Assets` in `tests/conftest.py` fails the run when a real file changes and puts the models back. `Isolate_User_Folders` points `LOCALAPPDATA` and `XDG_CONFIG_HOME` to a temporary folder; on Linux and macOS the settings are in the home folder, so give the app a `config_dir` there.
 - A node that fails in a block hands its input back, which looks like clean audio. `Fail_On_Node_Faults` in `tests/conftest.py` therefore fails every test in which a node failed; mark a test that makes a node fail with `@pytest.mark.expects_node_faults`.
 - The setup scripts are tested with stand-ins for `winget`, `docker` and every package manager (`tests/test_tools/test_setup_paths_windows.py`, `test_setup_paths_unix.py`); never let a test install a program. `setup.sh` tests run on Linux only, for example in WSL.
+- Tests stay behind the programs in use on the computer: `Keep_Test_Priority` in `tests/conftest.py` keeps every test from raising its process. Start a copy of the app for a check below normal priority (`start /belownormal`, `nice`); it then keeps that instead of going to high.
 - No test may need a build: a fresh clone has none.
 - Respect the architecture tests in `tests/architecture/` (library import rules, one class per file, no node-to-node imports).
 - Ensure tests verify edge cases:

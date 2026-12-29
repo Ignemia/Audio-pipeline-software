@@ -15,6 +15,7 @@ from src.win32.guid_struct import GuidStruct
 from src.win32.named_event import NamedEvent
 from src.win32.process_handle import ProcessHandle
 from src.win32.process_power_throttling import ProcessPowerThrottling
+from src.win32.process_priority_class import ProcessPriorityClass
 from src.win32.windows_com_apartment_scope import ComApartmentResult, WindowsComApartmentScope
 
 __all__ = [
@@ -33,6 +34,7 @@ __all__ = [
     "NamedEvent",
     "ProcessHandle",
     "ProcessPowerThrottling",
+    "ProcessPriorityClass",
     "WindowMessage",
     "WindowsComApartmentScope",
 ]
