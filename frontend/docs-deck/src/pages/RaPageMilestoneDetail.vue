@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RaPillBadge } from '@shared/index';
+import { askedOrFirst } from '../components/askedEntry';
 import RaPlanView from '../components/RaPlanView.vue';
 import RaRichText from '../components/RaRichText.vue';
 import { milestoneProgress } from '../components/milestoneProgress';
@@ -34,10 +35,7 @@ const TAB_LABELS: Readonly<Record<MilestoneTabId, string>> = { progress: 'Progre
 
 const activeTab = computed<MilestoneTabId>(() => props.tab ?? MILESTONE_TABS[0]);
 
-/** The named milestone, the first one when none is named, nothing for an unknown name. */
-const milestone = computed(() =>
-  props.selectedId ? props.milestones.find((m) => m.id === props.selectedId) : props.milestones[0]
-);
+const milestone = computed(() => askedOrFirst(props.milestones, (entry) => entry.id, props.selectedId));
 const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []));
 </script>
 

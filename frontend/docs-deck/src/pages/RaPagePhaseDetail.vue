@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RaPillBadge } from '@shared/index';
+import { askedOrFirst } from '../components/askedEntry';
 import RaMilestoneCard from '../components/RaMilestoneCard.vue';
 import RaRichText from '../components/RaRichText.vue';
 import { plainText } from '../components/richTextTokens';
@@ -16,12 +17,7 @@ const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; p?: string; m?: string }): void;
 }>();
 
-/** The named phase, the first one when none is named, nothing for an unknown name. */
-const phase = computed(() =>
-  props.selectedPhaseId
-    ? props.phases.find((entry) => entry.id === props.selectedPhaseId)
-    : props.phases[0]
-);
+const phase = computed(() => askedOrFirst(props.phases, (entry) => entry.id, props.selectedPhaseId));
 const phaseMilestones = computed(() =>
   phase.value ? props.milestones.filter((milestone) => milestone.phase_id === phase.value?.id) : []
 );
