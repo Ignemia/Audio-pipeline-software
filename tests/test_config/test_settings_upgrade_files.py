@@ -142,6 +142,26 @@ class TestSettingsUpgradeFiles:
         finally:
             pass
 
+    def test_going_back_takes_the_copy_written_last(self, tmp_path: Path) -> None:
+        """Not the one with the highest version: that one may hold settings of months ago."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            self.c_Write(repo.m_get_settings_path(), CURRENT + 1, 64)
+            older, newer = tmp_path / f"settings.v{CURRENT}.json", tmp_path / "settings.v4.json"
+            self.c_Write(older, CURRENT, 512)
+            self.c_Write(newer, 4, 1024)
+            os.utime(older, (1_700_000_000, 1_700_000_000))
+            os.utime(newer, (1_710_000_000, 1_710_000_000))
+            outcome = repo.m_load().m_get_data()
+            assert outcome is not None
+            assert outcome.m_get_origin() == StorageOrigin.DISK_BACKUP
+            size = outcome.m_get_document().m_get_global_settings().m_get_buffer_size()
+            assert size.value == 1024
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_newer_file_without_own_settings_gives_defaults(self, tmp_path: Path) -> None:
         """The defaults are used, and saving them does not touch the newer file."""
         try:
