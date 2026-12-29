@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "done",
   "title": "Loopback Sync, Delay Re-Unlock, Howl/RES & Lifecycle Fixes (As-Built, M11.2 Steps 1-4)",
-  "summary": "Step 1 clock-drift control and adaptive resampling for the loopback reference; Step 2 adaptive delay re-unlock; Step 3 DTD-independent howl override and render-envelope RES fallback; Step 4 per-node dBFS metering, KD-003 shadow reset and Schema V3. Live 0 dB / +10 dB speaker checks pending. (Task id 11-003 is introduced by this back-fill; the POC plan gets a matching block.)",
+  "summary": "Step 1 clock-drift control and adaptive resampling for the loopback reference; Step 2 adaptive delay re-unlock; Step 3 DTD-independent howl override and render-envelope RES fallback; Step 4 per-node dBFS metering, KD-003 shadow reset and Schema V3. Live 0 dB / +10 dB speaker checks are deferred to BACKLOG.md. (Task id 11-003 was introduced by this back-fill and has its block in the POC plan.)",
   "source_md": "docs/plans/m11_2_loopback_aec_asbuilt.md",
   "research": [
     {
@@ -504,7 +504,7 @@
     {
       "id": "T-M112-01",
       "file": "tests/test_dsp_math/test_clock_drift.py",
-      "name": "test_clock_drift",
+      "name": "test_converges_cleanly_across_negative_and_positive_crystal_skews",
       "verifies": "Clock drift controller",
       "threshold": "",
       "status": "written"
@@ -512,7 +512,7 @@
     {
       "id": "T-M112-02",
       "file": "tests/test_dsp_math/test_packet_timing_dll.py",
-      "name": "test_packet_timing_dll",
+      "name": "test_constant_period_lock_and_progress_interpolation",
       "verifies": "Packet timing DLL",
       "threshold": "",
       "status": "written"
@@ -520,7 +520,7 @@
     {
       "id": "T-M112-03",
       "file": "tests/test_dsp_math/test_variable_rate_resampler.py",
-      "name": "test_variable_rate_resampler",
+      "name": "test_high_snr_across_voice_and_upper_band_at_drifted_rate",
       "verifies": "Variable-rate resampler",
       "threshold": "",
       "status": "written"
@@ -528,7 +528,7 @@
     {
       "id": "T-M112-04",
       "file": "tests/test_dsp/test_delay_lock_supervisor.py",
-      "name": "test_delay_lock_supervisor",
+      "name": "test_two_tier_erle_and_divergence_escalation_with_cooldown",
       "verifies": "Delay lock supervisor",
       "threshold": "",
       "status": "written"
@@ -536,7 +536,7 @@
     {
       "id": "T-M112-05",
       "file": "tests/test_dsp/test_aec_recovery_and_howl.py",
-      "name": "test_aec_recovery_and_howl",
+      "name": "test_howl_suppressor_notches_feedback_tone_and_preserves_dtd_speech",
       "verifies": "Recovery and howl",
       "threshold": "",
       "status": "written"
@@ -544,7 +544,7 @@
     {
       "id": "T-M112-06",
       "file": "tests/test_audio/test_periodic_clock_drift_loopback.py",
-      "name": "test_periodic_clock_drift_loopback",
+      "name": "test_periodic_asrc_200ppm_drift_eliminates_slips_and_restores_aec_erle",
       "verifies": "Periodic drift",
       "threshold": "",
       "status": "written"
@@ -552,7 +552,7 @@
     {
       "id": "T-M112-07",
       "file": "tests/test_dsp/test_audition_shadow_pool.py",
-      "name": "test_audition_shadow_pool",
+      "name": "test_shadow_pool_clear_and_reset",
       "verifies": "Shadow pool reset",
       "threshold": "",
       "status": "written"
@@ -561,7 +561,7 @@
   "decisions": [
     {
       "id": "D1",
-      "text": "KD-003 resolved via Step 4; KD-001/KD-002 remain In Progress."
+      "text": "KD-003 resolved via Step 4; KD-001/KD-002 resolved 2026-12-12 (live speaker check in BACKLOG.md)."
     },
     {
       "id": "D2",

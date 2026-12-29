@@ -337,7 +337,7 @@
     {
       "id": "T-M05-01",
       "file": "tests/test_audio/test_devices.py",
-      "name": "test_devices",
+      "name": "test_scan_filters_to_wasapi_and_probes_rates",
       "verifies": "Device discovery",
       "threshold": "",
       "status": "written"
@@ -345,7 +345,7 @@
     {
       "id": "T-M05-02",
       "file": "tests/test_api/test_phase2_api.py",
-      "name": "test_phase2_api",
+      "name": "test_health_devices_state_global_and_error_guards",
       "verifies": "Devices endpoint (phase 2 API)",
       "threshold": "",
       "status": "written"

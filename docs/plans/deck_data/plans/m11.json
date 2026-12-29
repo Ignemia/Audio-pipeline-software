@@ -173,21 +173,6 @@
           "doc": "Design float64 Butterworth SOS cascade for vocal sidechain detection."
         },
         {
-          "name": "m_is_enabled",
-          "signature": "() -> bool",
-          "doc": "Return True when vocal-band sidechain filtering is active."
-        },
-        {
-          "name": "m_get_hpf_hz",
-          "signature": "() -> float",
-          "doc": "Return configured sidechain high-pass corner frequency in Hz."
-        },
-        {
-          "name": "m_get_lpf_hz",
-          "signature": "() -> float",
-          "doc": "Return configured sidechain low-pass corner frequency in Hz."
-        },
-        {
           "name": "m_reset",
           "signature": "() -> bool",
           "doc": "Zero out internal DF2T biquad delay registers cleanly."
@@ -419,7 +404,7 @@
     {
       "id": "T-M11-01",
       "file": "tests/test_dsp/test_gate.py",
-      "name": "test_gate",
+      "name": "test_speech_opens_gate_to_unity",
       "verifies": "Gate behaviour",
       "threshold": "",
       "status": "written"
@@ -427,7 +412,7 @@
     {
       "id": "T-M11-02",
       "file": "tests/test_dsp/test_gate_level_detector.py",
-      "name": "test_gate_level_detector",
+      "name": "test_peak_vs_rms_impulse_response",
       "verifies": "Level detector",
       "threshold": "",
       "status": "written"
@@ -435,7 +420,7 @@
     {
       "id": "T-M11-03",
       "file": "tests/test_dsp/test_gate_contracts.py",
-      "name": "test_gate_contracts",
+      "name": "test_strict_parameter_validation",
       "verifies": "Gate contracts",
       "threshold": "",
       "status": "written"
@@ -443,7 +428,7 @@
     {
       "id": "T-M11-04",
       "file": "tests/test_api/test_m11_gate_api.py",
-      "name": "test_m11_gate_api",
+      "name": "test_gate_param_updates_presets_preview_and_atomic_rollback",
       "verifies": "Gate API",
       "threshold": "",
       "status": "written"
@@ -451,7 +436,7 @@
     {
       "id": "T-M11-05",
       "file": "tests/test_dsp/test_noise_gate_lookahead.py",
-      "name": "test_noise_gate_lookahead",
+      "name": "test_lookahead_keeps_the_soft_build_up",
       "verifies": "Lookahead (13-001c)",
       "threshold": "",
       "status": "written"

@@ -51,10 +51,9 @@
         "FLAG_DEV = '--dev', FLAG_TELEMETRY = '--telemetry', FLAG_DEBUG_DIR = '--debug-dir'",
         "ENV_DEBUG_DIR = 'SIMPLY_VOICE_DEBUG_DIR', DEFAULT_DIR_NAME = 'debug_probes'",
         "LOGS_SUBDIR = 'logs', TELEMETRY_SUBDIR = 'telemetry', SAMPLES_SUBDIR = 'samples'",
-        "TRACE_RATE_HZ = 10.0, TRACE_MAX_BYTES = 52_428_800, TRACE_RECENT_CAPACITY = 300",
-        "CAPTURE_MIN_SECONDS = 1.0, CAPTURE_MAX_SECONDS = 30.0, CAPTURE_MAX_TAPS = 8, CAPTURE_RAW_TAP_ID = 'raw', CAPTURE_TIMEOUT_MARGIN_S = 5.0, CAPTURE_POLL_S = 0.05",
+        "TRACE_RATE_HZ = 10.0, TRACE_MAX_BYTES = 52_428_800, TRACE_RECENT_CAPACITY = 3100",
+        "CAPTURE_MIN_SECONDS = 1.0, CAPTURE_MAX_SECONDS = 300.0, CAPTURE_MAX_TAPS = 8, CAPTURE_RAW_TAP_ID = 'raw', CAPTURE_TIMEOUT_MARGIN_S = 5.0, CAPTURE_POLL_S = 0.05",
         "SAMPLES_MAX_TOTAL_BYTES = 524_288_000, TAIL_DEFAULT_LINES = 200, TAIL_MAX_LINES = 2000, ENGINE_PROBE_INTERVAL_S = 0.25",
-        "UNLOGGED_GET_ROUTES = ('/api/telemetry/snapshot', '/api/telemetry/stream/status', '/api/debug/status', '/api/debug/log/tail')",
         "FLUSH_INTERVAL_S = 10.0, BUFFER_CAPACITY = 100_000, EARLY_FLUSH_THRESHOLD = 20_000, STACK_MAX_FRAMES = 16",
         "LOG_MAX_BYTES = 10_485_760, LOG_BACKUP_COUNT = 4 (5 files), FIELD_MAX_CHARS = 4096",
         "TELEMETRY_RISK_NOTICE = 'EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK' (console banner, --help, /api/debug/status, every manifest)",
@@ -351,10 +350,10 @@
       "change": "new",
       "layer": "dsp_core",
       "module": "src/dsp_core/dsp_log/dsp_log.py",
-      "doc": "Static logging facade for every DSP library (dsp_core, dsp_math, dsp_output_controls, dsp_nodes, dsp_graph, dsp_cli). Lane B: s_Debug..s_Critical forward to the installed IDspLogSink (no sink -> no-op, so libraries stay silent when used standalone). When called on the thread marked real-time (e.g. a parameter command applied between blocks), the entry is not forwarded there: the message object is parked in DspObjectRing as a DEFERRED_MESSAGE event and forwarded by the drain thread, without a stack. Lane C: s_RtEvent / s_RtException write into preallocated rings and never lock, format or create arrays.",
+      "doc": "Static logging facade for every DSP library (dsp_core, dsp_math, dsp_output_controls, dsp_nodes, dsp_graph, dsp_cli). Lane B: s_Debug..s_Critical forward to the installed IDspLogSink (no sink -> no-op, so libraries stay silent when used standalone). When called on the thread marked real-time (e.g. a parameter command applied between blocks), the entry is not forwarded there: it is parked in a bounded deque (256) and delivered later from a drain thread, without a stack. Lane C: s_RtEvent / s_RtException write into preallocated rings and never lock, format or create arrays.",
       "attributes": [
         "__c_sink: IDspLogSink | None = None",
-        "__c_rt_thread_ident: int = 0",
+        "__c_rt_ident: int = 0",
         "__c_events: DspEventRing",
         "__c_objects: DspObjectRing",
         "__c_components: DspComponentRegistry"
@@ -490,27 +489,6 @@
           "name": "m_to_status_dict",
           "signature": "() -> dict[str, object]",
           "doc": "For GET /api/debug/status."
-        }
-      ]
-    },
-    {
-      "name": "RuntimeEventCategorizer",
-      "stereotype": "class",
-      "change": "new",
-      "layer": "diagnostics",
-      "module": "src/diagnostics/runtime_event_categorizer/runtime_event_categorizer.py",
-      "doc": "Maps an API path to a category: /api/settings, /api/layout, /api/global -> SETTINGS; /api/nodes -> NODE; /api/graph -> GRAPH; /api/audition -> AUDITION; /api/devices, /api/output-routing, /api/monitor -> DEVICE; /api/recordings -> RECORDING; /api/debug -> PROBE; else API.",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "s_FromApiPath",
-          "signature": "(path: str) -> RuntimeEventCategory",
-          "doc": "Prefix table lookup."
-        },
-        {
-          "name": "s_IsLogged",
-          "signature": "(method: str, path: str) -> bool",
-          "doc": "False only for GETs on UNLOGGED_GET_ROUTES (polling noise)."
         }
       ]
     },
@@ -665,15 +643,20 @@
       "change": "edit",
       "layer": "dsp_graph",
       "module": "src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py",
-      "doc": "Holds an optional tap sink and passes it to Pipeline_Evaluate_Chain for the master chain only (never shadow/audition chains); offers raw_input as tap 'raw' first. Pipeline_Evaluate_Chain (utils.py) gains tap: IAudioTapSink | None = None and calls tap.m_offer(node.m_get_node_id(), signal) after each node when armed. m_process_block also calls DspLog.s_MarkRealtimeThread() first.",
+      "doc": "Holds its tap sinks in AudioTapFanOut and passes that to Pipeline_Evaluate_Chain for the master chain only (never shadow/audition chains); offers raw_input as tap 'raw' first. Pipeline_Evaluate_Chain (utils.py) gains tap: IAudioTapSink | None = None and calls tap.m_offer(node.m_get_node_id(), signal) after each node when armed. m_process_block also calls DspLog.s_MarkRealtimeThread() first.",
       "attributes": [
-        "__m_tap_sink: IAudioTapSink | None = None"
+        "__m_taps: AudioTapFanOut"
       ],
       "methods": [
         {
-          "name": "m_set_tap_sink",
-          "signature": "(sink: IAudioTapSink | None) -> bool",
-          "doc": "Set once at boot by DiagnosticsBootstrapper."
+          "name": "m_add_tap_sink",
+          "signature": "(sink: IAudioTapSink) -> bool",
+          "doc": "Add a listener for the processed blocks."
+        },
+        {
+          "name": "m_remove_tap_sink",
+          "signature": "(sink: IAudioTapSink) -> bool",
+          "doc": "Remove a listener."
         }
       ]
     },
@@ -683,9 +666,9 @@
       "change": "new",
       "layer": "dsp_core",
       "module": "src/dsp_core/enums.py",
-      "doc": "IntEnum of real-time event codes, append-only. Wired by this task: NODE_EXCEPTION, NODE_TRIPPED, SCRATCH_REALLOCATED, DEFERRED_MESSAGE. Nodes add codes when they adopt lane C (examples for later tasks: LIMITER_CEILING_HIT, AEC_DIVERGENCE_RESET, VAD_RESULT_LATE).",
+      "doc": "IntEnum of real-time event codes, append-only. Wired by this task: NODE_EXCEPTION, NODE_TRIPPED, SCRATCH_REALLOCATED. Nodes add codes when they adopt lane C (examples for later tasks: LIMITER_CEILING_HIT, AEC_DIVERGENCE_RESET, VAD_RESULT_LATE).",
       "attributes": [
-        "NODE_EXCEPTION = 1, NODE_TRIPPED = 2, SCRATCH_REALLOCATED = 3, DEFERRED_MESSAGE = 4"
+        "NODE_EXCEPTION = 1, NODE_TRIPPED = 2, SCRATCH_REALLOCATED = 3, GATE_OPENED = 4, GATE_CLOSED = 5, SPEECH_GATE_OPENED = 6, SPEECH_GATE_CLOSED = 7"
       ],
       "methods": []
     },
@@ -699,13 +682,14 @@
       "attributes": [
         "NODE_EXCEPTION: (ERROR, 'exception in m_process (failure #{a:.0f})')",
         "NODE_TRIPPED: (ERROR, 'circuit breaker tripped after {a:.0f} consecutive failures, node bypassed')",
-        "SCRATCH_REALLOCATED: (WARNING, 'scratch buffer grew {a:.0f} -> {b:.0f} samples on the audio thread')",
-        "DEFERRED_MESSAGE: (by entry, message parked from the real-time thread)"
+        "SCRATCH_REALLOCATED: (INFO, 'scratch buffer grew {a:.0f} -> {b:.0f} samples on the audio thread')",
+        "GATE_OPENED, GATE_CLOSED: (INFO, input level and open threshold)",
+        "SPEECH_GATE_OPENED, SPEECH_GATE_CLOSED: (INFO, speech probability and input level)"
       ],
       "methods": [
         {
           "name": "s_Get",
-          "signature": "(code: DspEventCode) -> tuple[DspLogSeverity, str]",
+          "signature": "(code: int) -> tuple[DspLogSeverity, str]",
           "doc": "Unknown codes -> (WARNING, 'unknown DSP event {code}')."
         }
       ]
@@ -752,7 +736,7 @@
       "change": "new",
       "layer": "dsp_core",
       "module": "src/dsp_core/dsp_object_ring/dsp_object_ring.py",
-      "doc": "Preallocated list of 256 object slots holding references the producer already owns (caught exceptions, deferred lane-B entries). Storing a reference does not create new objects; the consumer formats and clears the slot.",
+      "doc": "Preallocated list of 256 object slots holding references the producer already owns (caught exceptions). Storing a reference does not create new objects; the consumer formats and clears the slot.",
       "attributes": [
         "CAPACITY = 256",
         "slots: list[object | None]"
@@ -1001,38 +985,43 @@
       "attributes": [],
       "methods": [
         {
+          "name": "__init__",
+          "signature": "(options: DiagnosticsOptions, capture: DebugSampleCaptureService | None, trace: TelemetryTraceRecorder | None, list_known_taps: Callable[[], frozenset[str]], get_sample_rate: Callable[[], int], describe_context: Callable[[], dict[str, Any]], guard: HostOriginGuard | None) -> None",
+          "doc": "Bind the probe services and the providers used to describe a capture."
+        },
+        {
           "name": "m_register_routes",
           "signature": "(router: ApiRouter) -> bool",
           "doc": "GET status (any flag); GET log/tail, GET log/tail/<lines>, POST mark (--dev); POST samples, GET samples, GET samples/<capture_id> (--telemetry)."
         },
         {
           "name": "m_get_status",
-          "signature": "() -> ServiceResult[dict[str, object]]",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "Flags, RuntimeLog.s_GetStatusDict(), trace path, active capture, samples bytes, allowed hosts, and telemetry_warning = TELEMETRY_RISK_NOTICE when --telemetry is on."
         },
         {
           "name": "m_get_log_tail",
-          "signature": "(lines: int) -> ServiceResult[dict[str, object]]",
+          "signature": "(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "RuntimeLog.s_Flush() first, then the tail (clamped to TAIL_MAX_LINES)."
         },
         {
           "name": "m_post_mark",
-          "signature": "(payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "RuntimeLog.s_Info('mark: <note>', PROBE) then s_Flush (reproduction boundaries)."
         },
         {
           "name": "m_post_capture",
-          "signature": "(payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "{taps, seconds, label} -> 202-style OK with capture_id."
         },
         {
           "name": "m_list_captures",
-          "signature": "() -> ServiceResult[dict[str, object]]",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": ""
         },
         {
           "name": "m_get_capture",
-          "signature": "(capture_id: str) -> ServiceResult[dict[str, object]]",
+          "signature": "(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": ""
         }
       ]
@@ -1043,7 +1032,7 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py",
-      "doc": "__m_handle_api_dispatch times each dispatch and calls RuntimeLog.s_Info('<METHOD> <path> <status> (<ms> ms)', category=RuntimeEventCategorizer.s_FromApiPath(path), body=..., message=...) when s_IsLogged; any 5xx also goes to RuntimeLog.s_Error (always written). /api/debug/* goes through HostOriginGuard (403). No new ClassVar: the log is static.",
+      "doc": "__m_handle_api_dispatch times each dispatch and calls RuntimeLog.s_Info('<METHOD> <path> <status> (<ms> ms)', category=route.category, body=..., message=...) unless the route is polled (ApiRoute names both where it is registered); any 5xx also goes to RuntimeLog.s_Error (always written). /api/debug/* goes through HostOriginGuard (403). No new ClassVar: the log is static.",
       "attributes": [],
       "methods": []
     },
@@ -1089,28 +1078,38 @@
       "change": "new",
       "layer": "app",
       "module": "src/app/diagnostics_bootstrapper/diagnostics_bootstrapper.py",
-      "doc": "Builds and owns the probes from AppLaunchOptions so the launcher gains ~20 lines: RuntimeLog.s_Configure(dev_mode, logs_dir) + s_Start (always), EngineStatusProbe (always), and with --telemetry the trace recorder, capture service (set as the pipeline's tap sink) and a multi-line stderr banner with TELEMETRY_RISK_NOTICE plus RuntimeLog.s_Warning; DebugController routes when any flag is set; boot facts (version, python, platform, flags, devices, http host/port) logged with s_Info. Installs RuntimeLogDspSink via DspLog.s_InstallSink and wires DspEventDrain into EngineStatusProbe (always on, like the log).",
+      "doc": "Builds and owns the probes from AppLaunchOptions so the launcher gains ~20 lines: RuntimeLog.s_Configure(dev_mode, logs_dir) + s_Start (always), EngineStatusProbe (always), and with --telemetry the trace recorder, capture service (added as a tap sink of the pipeline) and a multi-line stderr banner with TELEMETRY_RISK_NOTICE plus RuntimeLog.s_Warning; DebugController routes when any flag is set; boot facts (version, python, platform, flags, devices, http host/port) logged with s_Info. Installs RuntimeLogDspSink via DspLog.s_InstallSink and wires DspEventDrain into EngineStatusProbe (always on, like the log).",
       "attributes": [],
       "methods": [
         {
-          "name": "m_build",
-          "signature": "(options: AppLaunchOptions, telemetry: ITelemetryPacketSource, engine: IEngineStatusView, pipeline: AudioPipelineService) -> ServiceResult[DiagnosticsOptions]",
-          "doc": "Create objects; nothing on disk when no flag."
+          "name": "__init__",
+          "signature": "(options: AppLaunchOptions, repo_root: Path, env: Mapping[str, str] | None) -> None",
+          "doc": "Resolve the probe root; nothing is created yet."
         },
         {
-          "name": "m_register_routes",
-          "signature": "(router: ApiRouter, state_store: PipelineStateStoreService, guard: HostOriginGuard) -> bool",
-          "doc": ""
+          "name": "m_configure",
+          "signature": "() -> ServiceResult[DiagnosticsOptions]",
+          "doc": "Configure RuntimeLog and install the DSP log sink."
+        },
+        {
+          "name": "m_attach_engine",
+          "signature": "(view: IEngineStatusView, read_output_status: Callable[[], dict[str, OutputSinkStatus]] | None, read_device_facts: Callable[[], dict[str, Any]] | None) -> bool",
+          "doc": "Create the engine status probe."
+        },
+        {
+          "name": "m_attach_probes",
+          "signature": "(telemetry: ITelemetryPacketSource, pipeline: AudioPipelineService, describe_context: Callable[[], dict[str, Any]], get_sample_rate: Callable[[], int], router: ApiRouter, guard: HostOriginGuard | None) -> bool",
+          "doc": "Create the --telemetry services and register the /api/debug routes."
         },
         {
           "name": "m_start",
           "signature": "() -> bool",
-          "doc": "Start probe threads; print one console line per active probe with its path."
+          "doc": "Start the log sync thread and probes, log the boot facts."
         },
         {
           "name": "m_stop",
           "signature": "() -> bool",
-          "doc": "Stop capture, trace and probe; RuntimeLog.s_Shutdown() is the very last call (final log push)."
+          "doc": "Stop probes, make the final log push, then remove sink and hook."
         }
       ]
     },
@@ -1217,12 +1216,6 @@
     {
       "src": "DebugController",
       "dst": "RuntimeLogTailReader",
-      "kind": "uses",
-      "label": ""
-    },
-    {
-      "src": "SimplyVoiceHttpRequestHandler",
-      "dst": "RuntimeEventCategorizer",
       "kind": "uses",
       "label": ""
     },
@@ -1674,7 +1667,8 @@
       ],
       "tests": [
         "T-4003-01",
-        "T-4003-02"
+        "T-4003-02",
+        "T-4003-40"
       ],
       "gate": "pytest tests/test_diagnostics tests/test_api/test_cli_argument_parser_service.py -q; pytest tests/architecture -q"
     },
@@ -1700,7 +1694,10 @@
         "T-4003-21",
         "T-4003-22",
         "T-4003-23",
-        "T-4003-24"
+        "T-4003-24",
+        "T-4003-37",
+        "T-4003-38",
+        "T-4003-50"
       ],
       "gate": "pytest tests/test_diagnostics -q"
     },
@@ -1717,7 +1714,8 @@
       ],
       "tests": [
         "T-4003-26",
-        "T-4003-27"
+        "T-4003-27",
+        "T-4003-51"
       ],
       "gate": "pytest tests/test_dsp_core tests/test_diagnostics -q; pytest tests/architecture -q"
     },
@@ -1735,7 +1733,9 @@
       "tests": [
         "T-4003-03",
         "T-4003-07",
-        "T-4003-08"
+        "T-4003-08",
+        "T-4003-39",
+        "T-4003-45"
       ],
       "gate": "full gate; restart main.py"
     },
@@ -1758,7 +1758,8 @@
         "T-4003-11",
         "T-4003-12",
         "T-4003-13",
-        "T-4003-17"
+        "T-4003-17",
+        "T-4003-48"
       ],
       "gate": "full gate incl. golden vectors byte-identical"
     },
@@ -1788,7 +1789,12 @@
         "T-4003-33",
         "T-4003-34",
         "T-4003-35",
-        "T-4003-36"
+        "T-4003-36",
+        "T-4003-41",
+        "T-4003-47",
+        "T-4003-49",
+        "T-4003-52",
+        "T-4003-57"
       ],
       "gate": "full gate incl. golden vectors byte-identical; restart main.py"
     },
@@ -1806,7 +1812,15 @@
         "T-4003-14",
         "T-4003-15",
         "T-4003-16",
-        "T-4003-25"
+        "T-4003-25",
+        "T-4003-42",
+        "T-4003-43",
+        "T-4003-44",
+        "T-4003-46",
+        "T-4003-53",
+        "T-4003-54",
+        "T-4003-55",
+        "T-4003-56"
       ],
       "gate": "full gate; restart main.py with --dev --telemetry added only if the user runs it that way"
     },

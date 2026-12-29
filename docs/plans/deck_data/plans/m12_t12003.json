@@ -98,7 +98,7 @@
       "methods": [
         {
           "name": "m_reconfigure",
-          "signature": "(new_config: AudioEngineConfig) -> ServiceResult[bool]",
+          "signature": "(new_config: AudioEngineConfig, is_saved: bool) -> ServiceResult[bool]",
           "doc": "Audited for races against the DSP worker; routed through the command executor if needed."
         }
       ]
@@ -114,7 +114,7 @@
       "methods": [
         {
           "name": "m_update_sample_rate",
-          "signature": "(sample_rate: int) -> bool",
+          "signature": "(sample_rate: int, block_size: int) -> bool",
           "doc": "Audited; thread-safety documented or fixed."
         }
       ]
@@ -350,7 +350,8 @@
       ],
       "tests": [
         "T-M12-003-01",
-        "T-M12-003-02"
+        "T-M12-003-02",
+        "T-M12-003-05"
       ],
       "gate": "pytest tests/test_dsp/test_parameter_batch_atomicity_contract.py -q"
     },

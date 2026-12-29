@@ -2,10 +2,10 @@
   "schema": 1,
   "milestone_id": "m16",
   "task_id": "16-001",
-  "version": "1.3 (as built, final test run pending)",
-  "status": "implementing",
+  "version": "1.3",
+  "status": "done",
   "title": "Denoise settings, GUI, API and shared model library",
-  "summary": "The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. The node stays a passthrough until Task 16-003, and the panel says so.",
+  "summary": "The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. Task 16-001 itself left the node a passthrough; it denoises since Task 16-003.",
   "source_md": "docs/plans/m16_ai_denoise_plan.md",
   "research": [
     {
@@ -51,7 +51,7 @@
       "methods": [
         {
           "name": "m_load",
-          "signature": "(model_path: str, device: InferenceDevice = CPU, adapter_index: int = 0) -> ServiceResult[bool]",
+          "signature": "(model_path: str, device: InferenceDeviceInfo | None) -> ServiceResult[bool]",
           "doc": "Create a sequential session; DirectML disables memory patterns."
         },
         {
@@ -72,7 +72,7 @@
       "change": "new",
       "layer": "dsp_inference",
       "module": "src/dsp_inference/enums.py",
-      "doc": "CPU, DIRECTML.",
+      "doc": "CPU, DIRECTML, NPU, APPLE_GPU.",
       "attributes": [],
       "methods": []
     },
@@ -97,7 +97,7 @@
       "methods": [
         {
           "name": "m_resolve",
-          "signature": "(spec: ModelAssetSpec, override: str = '') -> ServiceResult[str]",
+          "signature": "(spec: ModelAssetSpec, override: str) -> ServiceResult[str]",
           "doc": "Verified absolute path, or missing / hash mismatch."
         }
       ]
@@ -113,7 +113,7 @@
         {
           "name": "m_model_id",
           "type": "str",
-          "doc": "silero, dpdfnet8, dpdfnet2, inworld"
+          "doc": "silero, dpdfnet8, dpdfnet2, fastenhancer_s, fastenhancer_m"
         },
         {
           "name": "m_url",
@@ -126,26 +126,16 @@
           "doc": "pinned hash"
         },
         {
-          "name": "m_size_bytes",
-          "type": "int",
-          "doc": "shown before the download"
-        },
-        {
-          "name": "m_license_id",
+          "name": "m_license_url",
           "type": "str",
-          "doc": "SPDX id"
-        },
-        {
-          "name": "m_commercial_ok",
-          "type": "bool",
-          "doc": "Rust-rewrite filter"
+          "doc": "licence text saved next to the model"
         }
       ],
       "methods": [
         {
           "name": "m_to_dict",
           "signature": "() -> dict[str, object]",
-          "doc": "API form."
+          "doc": "API form, with download_bytes, license and commercial_ok."
         }
       ]
     },
@@ -214,11 +204,6 @@
           "name": "m_list_adapters",
           "signature": "() -> tuple[GpuAdapterInfo, ...]",
           "doc": "Hardware adapters only."
-        },
-        {
-          "name": "m_pick_best",
-          "signature": "() -> GpuAdapterInfo | None",
-          "doc": "Most dedicated memory, so an integrated GPU is never picked over a card."
         }
       ]
     },
@@ -228,7 +213,7 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/enums.py",
-      "doc": "AUTO, INWORLD, DPDFNET_8, DPDFNET_2.",
+      "doc": "AUTO, INWORLD, DPDFNET_8, DPDFNET_2, FASTENHANCER_S, FASTENHANCER_M.",
       "attributes": [],
       "methods": []
     },
@@ -268,7 +253,7 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/denoise_param_keys/denoise_param_keys.py",
-      "doc": "model, limit, failPolicy, stabilityMs, adapter, gpuPriority, preset.",
+      "doc": "model, limit, failPolicy, stabilityMs, device, gpuPriority, preset.",
       "attributes": [],
       "methods": []
     },
@@ -320,7 +305,7 @@
         {
           "name": "s_IsPriorityOn",
           "signature": "(setting: str, engine_id: str) -> bool",
-          "doc": "auto = on for Inworld and DPDFNet-8."
+          "doc": "auto = on for the demanding models, Inworld and FastEnhancer-M."
         }
       ]
     },
@@ -382,7 +367,7 @@
       "methods": [
         {
           "name": "m_fetch",
-          "signature": "(spec: ModelAssetSpec, target: Path) -> ServiceResult[str]",
+          "signature": "(spec: ModelAssetSpec, dest_dir: str | Path) -> ServiceResult[str]",
           "doc": ""
         }
       ]
@@ -392,8 +377,8 @@
       "stereotype": "class",
       "change": "new",
       "layer": "api",
-      "module": "src/api/denoise_controller/denoise_controller/denoise_controller.py",
-      "doc": "GET /api/denoise/status: adapters, detected tier, suitable engines, Inworld runtime state, live node status.",
+      "module": "src/api/denoise_controller/denoise_controller.py",
+      "doc": "GET /api/denoise/status: devices with their models, the recommended device, model, Inworld and NPU state, live node status.",
       "attributes": [],
       "methods": [
         {
@@ -515,18 +500,18 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/denoise_hardware_advisor/denoise_hardware_advisor.py",
-      "doc": "Graphics adapter to tier, and the one engine for the session.",
+      "doc": "Which models fit a device, and which device to recommend.",
       "attributes": [],
       "methods": [
         {
-          "name": "s_Candidates",
-          "signature": "(tier: DenoiseGpuTier, inworld_usable: bool) -> tuple[DenoiseEngineId, ...]",
-          "doc": "Best first; nothing switches later."
+          "name": "s_Order",
+          "signature": "(device: InferenceDeviceInfo, inworld_usable: bool) -> tuple[DenoiseEngineId, ...]",
+          "doc": "The models of a device, the preselected one first."
         },
         {
-          "name": "s_Pick",
-          "signature": "(tier: DenoiseGpuTier, requested: str, inworld_usable: bool, installed_models: frozenset[str]) -> DenoiseEngineId | None",
-          "doc": "A manual choice that cannot run falls back once, at startup."
+          "name": "s_Recommend",
+          "signature": "(devices: tuple[InferenceDeviceInfo, ...]) -> InferenceDeviceInfo | None",
+          "doc": "A free second graphics card or an NPU; None when the processor is the answer."
         }
       ]
     },
@@ -538,6 +523,38 @@
       "module": "src/app/denoise_api_wiring/denoise_api_wiring.py",
       "doc": "Registers the status route (added during implementation).",
       "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ModelAssetId",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/enums.py",
+      "doc": "Model files the app knows, by the id used in the API and in settings.",
+      "attributes": [
+        "DPDFNET_8 = 'dpdfnet8'",
+        "DPDFNET_2 = 'dpdfnet2'",
+        "FASTENHANCER_S = 'fastenhancer_s'",
+        "FASTENHANCER_M = 'fastenhancer_m'",
+        "SILERO = 'silero'"
+      ],
+      "methods": []
+    },
+    {
+      "name": "DenoisePresetId",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/enums.py",
+      "doc": "Suppression strength presets.",
+      "attributes": [
+        "NATURAL = 'natural'",
+        "BALANCED = 'balanced'",
+        "STRONG = 'strong'",
+        "MAXIMUM = 'maximum'",
+        "CUSTOM = 'custom'"
+      ],
       "methods": []
     }
   ],
@@ -685,7 +702,7 @@
           "from": "ModelController",
           "to": "ModelDownloadService",
           "text": "m_start(id)",
-          "note": "hash check, then the node reloads its ladder without a restart"
+          "note": "hash check, then the node loads the model without a restart"
         }
       ]
     }
@@ -746,6 +763,7 @@
       "tests": [
         "T-16001-05",
         "T-16001-06",
+        "T-16001-11",
         "T-16001-09"
       ],
       "gate": "pytest tests/test_api -q"
@@ -771,7 +789,7 @@
     {
       "id": "T-16001-01",
       "file": "tests/architecture/test_dependencies.py",
-      "name": "test_dsp_inference_layer",
+      "name": "test_all_edges_allowed",
       "verifies": "The new library imports only dsp_core and dsp_math; speech_gate and denoise do not import each other.",
       "threshold": "",
       "status": "written"
@@ -779,8 +797,8 @@
     {
       "id": "T-16001-02",
       "file": "tests/test_dsp_inference/test_gpu_adapter_probe.py",
-      "name": "test_adapters_and_best_pick",
-      "verifies": "A discrete card beats an integrated GPU; no adapter gives None.",
+      "name": "test_vendors_and_listing",
+      "verifies": "Known PCI ids map to their vendor; listing the cards never raises.",
       "threshold": "",
       "status": "written"
     },
@@ -811,8 +829,16 @@
     {
       "id": "T-16001-06",
       "file": "tests/test_api/test_m16_denoise_status_api.py",
-      "name": "test_status_reports_reason",
-      "verifies": "Status names the running engine and why a better one is not used.",
+      "name": "test_devices_come_with_their_models",
+      "verifies": "DPDFNet only on the processor, Inworld only on NVIDIA with the reason when it is missing.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16001-11",
+      "file": "tests/test_api/test_m16_denoise_status_api.py",
+      "name": "test_free_card_and_npu_are_recommended",
+      "verifies": "A second card first, else a supported NPU; Automatic does not move there.",
       "threshold": "",
       "status": "written"
     },
@@ -844,7 +870,7 @@
   "decisions": [
     {
       "id": "D10",
-      "text": "Automatic uses the detected GPU. The Simulated PC ribbon only changes the preview texts, because every existing settings file says 'high' by default and that is not a user choice."
+      "text": "Automatic uses the detected GPU. The Simulated PC ribbon only changes the preview texts, because every existing settings file says 'high' by default and that is not a user choice. Replaced (D2 of 16-004): Automatic uses the processor on Windows."
     },
     {
       "id": "D11",
@@ -852,7 +878,7 @@
     },
     {
       "id": "D12",
-      "text": "In --test-env the node is unlocked and offered under + Add Filter, not added to the default chain."
+      "text": "In --test-env the node is unlocked and offered under + Add Filter, not added to the default chain. Replaced: AI Denoise is now part of the default chain."
     },
     {
       "id": "D13",

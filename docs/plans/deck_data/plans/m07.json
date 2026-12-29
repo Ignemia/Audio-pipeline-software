@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "done",
   "title": "Telemetry Collector & Browser Meters (As-Built)",
-  "summary": "Per-node nanosecond timing and Peak/RMS dBFS metering collected off the audio thread into a lock-free telemetry queue, served as snapshots via GET /api/telemetry/snapshot (SSE streaming is planned in M04) and rendered by the webapp meters.",
+  "summary": "Per-node nanosecond timing and Peak/RMS dBFS metering collected off the audio thread into a lock-free telemetry queue, served as snapshots via GET /api/telemetry/snapshot (M04 added the SSE stream; polling is the fallback) and rendered by the webapp meters.",
   "source_md": "docs/plans/m07_telemetry_meters_asbuilt.md",
   "research": [
     {
@@ -372,7 +372,7 @@
     {
       "id": "T-M07-01",
       "file": "tests/test_dsp_math/test_level_meter.py",
-      "name": "test_level_meter",
+      "name": "test_full_scale_sine_is_minus_three_db",
       "verifies": "LevelMeter peak/RMS",
       "threshold": "",
       "status": "written"
@@ -380,7 +380,7 @@
     {
       "id": "T-M07-02",
       "file": "tests/test_visualizer/test_meter_ballistics.py",
-      "name": "test_meter_ballistics",
+      "name": "test_decay_ballistics_60_db_per_second",
       "verifies": "Meter ballistics",
       "threshold": "",
       "status": "written"
@@ -388,7 +388,7 @@
     {
       "id": "T-M07-03",
       "file": "tests/test_visualizer/test_telemetry.py",
-      "name": "test_telemetry",
+      "name": "test_collector_computes_headroom_and_node_metrics",
       "verifies": "Telemetry collector",
       "threshold": "",
       "status": "written"
@@ -397,7 +397,7 @@
   "decisions": [
     {
       "id": "D1",
-      "text": "Telemetry is snapshot-polled (160 ms) until M04 delivers the SSE stream."
+      "text": "M04 delivered the SSE stream; the 160 ms snapshot poll stays as the fallback."
     },
     {
       "id": "D2",

@@ -57,7 +57,7 @@
       "methods": [
         {
           "name": "m_start",
-          "signature": "() -> ServiceResult[bool]",
+          "signature": "(model_id: str) -> ServiceResult[bool]",
           "doc": "Start the download thread; ERROR ('already running', HTTP 409) while one is active."
         },
         {
@@ -72,7 +72,7 @@
         },
         {
           "name": "m_get_status_dict",
-          "signature": "() -> dict[str, object]",
+          "signature": "(model_id: str) -> dict[str, object]",
           "doc": "Return state, present, sha256_ok, size_bytes, error, loaded and path."
         }
       ]
@@ -103,12 +103,12 @@
         },
         {
           "name": "m_get_status",
-          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "signature": "(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "Return state, present, sha256_ok, size_bytes, error and path."
         },
         {
           "name": "m_post_download",
-          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "signature": "(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "Start the explicit background download (HTTP 409 while one is running)."
         }
       ]
@@ -170,14 +170,14 @@
       "name": "ModelAssetLocator",
       "stereotype": "class",
       "change": "existing",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/speech_gate/model_asset_locator/model_asset_locator.py",
-      "doc": "Path override or the git-ignored assets/models default, checked against the pin.",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/model_asset_locator/model_asset_locator.py",
+      "doc": "A user's model file, or the pinned download under assets/models, checked against its hash.",
       "attributes": [],
       "methods": [
         {
           "name": "m_resolve",
-          "signature": "(model_path: str) -> ServiceResult[str]",
+          "signature": "(spec: ModelAssetSpec, override: str) -> ServiceResult[str]",
           "doc": "Return the verified absolute model path, or an error (missing / hash mismatch)."
         }
       ]
@@ -219,12 +219,12 @@
       "methods": [
         {
           "name": "m_prepare_runner",
-          "signature": "(cfg: SpeechGateParameterConfig, backend: str) -> tuple[VadBackendId, str, Any] | None",
+          "signature": "(config: SpeechGateParameterConfig, backend: str) -> tuple[VadBackendId, str, Any] | None",
           "doc": "Off the DSP thread: build the runner for backend (runner None = already running)."
         },
         {
           "name": "m_reload_runner",
-          "signature": "(cfg: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None) -> bool",
+          "signature": "(config: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None) -> bool",
           "doc": "DSP thread: install a prepared runner, never build one; True when the backend runs."
         }
       ]
@@ -266,7 +266,7 @@
         },
         {
           "name": "s_Register",
-          "signature": "(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_fn: Callable[[Path], ServiceResult[str]] = SileroModelFetcher.s_FetchModelAndLicense, model_path: str | None = None) -> bool",
+          "signature": "(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_model: Callable[[Path], ServiceResult[str]], model_path: str | None) -> bool",
           "doc": "Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes."
         }
       ]
@@ -426,7 +426,7 @@
         {
           "from": "ModelController",
           "to": "ModelDownloadService",
-          "text": "m_start()",
+          "text": "m_start(model_id)",
           "note": "single-flight, 409 while running"
         },
         {

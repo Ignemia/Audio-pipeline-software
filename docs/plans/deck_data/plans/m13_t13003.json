@@ -449,7 +449,7 @@
         },
         {
           "name": "s_Register",
-          "signature": "(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_fn: Callable[[Path], ServiceResult[str]] = SileroModelFetcher.s_FetchModelAndLicense, model_path: str | None = None) -> bool",
+          "signature": "(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_model: Callable[[Path], ServiceResult[str]], model_path: str | None) -> bool",
           "doc": "Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes."
         }
       ]
