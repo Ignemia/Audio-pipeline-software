@@ -132,10 +132,11 @@ EOF
 
 give_volumes_to_user() {
     # Settings, recordings and models of an image with another user number stay readable but could
-    # not be saved any more. The user of the image just built gets them.
+    # not be saved any more. The user of the image just built gets them, and the debug_probes folder
+    # of the checkout: an earlier start or "chown 1000" may have given it to somebody else.
     for service in app app-test-env; do
         folders="/data/config /app/assets/models"
-        [ "$service" = app ] && folders="$folders /app/recordings"
+        [ "$service" = app ] && folders="$folders /app/recordings /app/debug_probes"
         # shellcheck disable=SC2086
         docker compose run --rm --no-deps --user root --entrypoint chown "$service" \
             -R simplyvoice:simplyvoice $folders || return 1

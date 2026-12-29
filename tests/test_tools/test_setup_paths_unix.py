@@ -319,6 +319,7 @@ class TestSetupPathsUnix:
             assert [step.split(" -R ")[0].split()[-1] for step in owners] == [
                 "app", "app-test-env",
             ]  # fmt: skip
+            assert owners[0].endswith(" /app/debug_probes"), "or the app writes no error log"
             assert steps.index(owners[-1]) < steps.index(next(s for s in steps if "store_" in s))
             assert "docker compose stop app" in output and "http://127.0.0.1:8765/" in output
             assert (m_checkout.m_root / "debug_probes").is_dir()
