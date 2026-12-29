@@ -354,12 +354,14 @@ Auditing Simply Voice's pre-research preset dictionary (`design/mockup/mockup.js
 
 | Preset ID & Name | $T_{\text{down}}$ (dBFS) | $R_{\text{down}}$ | Knee $W$ | Attack $\tau_A$ | Release (Fast / Slow PDR) | SC-HPF $f_c$ | RMS Win | Makeup $G_{\text{mk}}$ | Upward Compression ($G_{\text{up,max}}$, $R_{\text{up}}$, $T_{\text{up}}$, Floor/Cut) | Basic Macros (`wb` / `yt` / `tv`) | Target LUFS & Audit Fix vs. Draft |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`balanced`** *(Factory Default · Balanced Streamer)* | `-20.0` | `3.5 : 1` | `6.0 dB` | `12.0 ms` | `100 / 450 ms` | `100 Hz` | `10 ms` | **`+2.5 dB`** *(was +4.0)* | `+4.5 dB`, `2.0:1` below `-24`, `-50/-60` | `4.5 / 45% / 0.0` | `-16.0 LUFS` · Zero over-boost; `3–6 dB` peak GR |
-| **`uniform`** *(Uniform Vocal · Boost Whispers & Cap Yells)* | `-24.0` | `4.5 : 1` | `8.0 dB` | `8.0 ms` | `90 / 450 ms` | `100 Hz` | `10 ms` | **`+4.0 dB`** *(was +7.0)* | `+7.0 dB`, `2.5:1` below `-26`, `-50/-60` | `7.0 / 70% / 0.0` | `-15.0 LUFS` · Fixes `T=-28/+7 dB` saturation |
-| **`whispers`** *(Late-Night Quiet Speech)* | **`-26.0`** *(was -32.0)* | `3.5 : 1` | `10.0 dB` | `12.0 ms` | `110 / 500 ms` | `100 Hz` | `12 ms` | **`+4.5 dB`** *(was +8.5)* | **`+9.0 dB`** *(was +11)*, `2.8:1` below `-28`, `-52/-62` | `9.0 / 35% / 0.0` | `-16.0 LUFS` · Eliminates `4 dB` whisper inversion |
-| **`yells`** *(Gaming Scream & Laugh Tamer)* | `-16.0` | **`7.0 : 1`** *(was 8.0)* | `4.0 dB` | `4.0 ms` | `65 / 320 ms` | `120 Hz` | `5 ms` | **`+1.5 dB`** *(was +2.5)* | `+1.5 dB`, `1.3:1` below `-24`, `-48/-58` | `1.5 / 90% / 0.0` | `-14.0 LUFS` · Preserves consonant snap while clamping yells |
-| **`broadcast`** *(Pro Broadcast Radio / Podcast)* | `-21.0` | `4.0 : 1` | `8.0 dB` | `10.0 ms` | `110 / 500 ms` | `90 Hz` | `10 ms` | **`+3.5 dB`** *(was +5.5)* | `+4.0 dB`, `2.0:1` below `-25`, `-50/-60` | `4.0 / 60% / 0.0` | `-16` to `-18 LUFS` · Matches Symetrix / Pro-C 2 Vocal |
-| **`gentle`** *(Gentle Natural Voice / Audiobook)* | `-15.0` | `2.2 : 1` | `6.0 dB` | `18.0 ms` | `130 / 550 ms` | `80 Hz` | `15 ms` | **`+1.0 dB`** *(was +1.5)* | **`0.0 dB` (Off)** | `0.0 / 15% / 0.0` | `-18` to `-20 LUFS` · Transparent ACX/natural dynamics |
+| **`balanced`** *(Factory Default · Balanced Streamer)* | `-20.0` | `3.5 : 1` | `6.0 dB` | `12.0 ms` | `100 / 450 ms` | `100 Hz` | `10 ms` | **`+2.5 dB`** *(was +4.0)* | `+4.5 dB`, `1.9:1` below `-24`, `-50/-60` | `4.5 / 45% / 0.0` | `-16.0 LUFS` · Zero over-boost; `3–6 dB` peak GR |
+| **`uniform`** *(Uniform Vocal · Boost Whispers & Cap Yells)* | `-24.0` | `4.5 : 1` | `8.0 dB` | `8.0 ms` | `90 / 405 ms` | `100 Hz` | `10 ms` | **`+4.0 dB`** *(was +7.0)* | `+7.0 dB`, `2.4:1` below `-24`, `-50/-60` | `7.0 / 70% / 0.0` | `-15.0 LUFS` · Fixes `T=-28/+7 dB` saturation |
+| **`whispers`** *(Late-Night Quiet Speech)* | **`-26.0`** *(was -32.0)* | `3.5 : 1` | `10.0 dB` | `12.0 ms` | `110 / 495 ms` | `100 Hz` | `12 ms` | **`+4.5 dB`** *(was +8.5)* | **`+9.0 dB`** *(was +11)*, `2.8:1` below `-24`, `-50/-60` | `9.0 / 35% / 0.0` | `-16.0 LUFS` · Eliminates `4 dB` whisper inversion |
+| **`yells`** *(Gaming Scream & Laugh Tamer)* | `-16.0` | **`7.0 : 1`** *(was 8.0)* | `4.0 dB` | `4.0 ms` | `65 / 292.5 ms` | `120 Hz` | `5 ms` | **`+1.5 dB`** *(was +2.5)* | `+1.5 dB`, `1.3:1` below `-24`, `-50/-60` | `1.5 / 90% / 0.0` | `-14.0 LUFS` · Preserves consonant snap while clamping yells |
+| **`broadcast`** *(Pro Broadcast Radio / Podcast)* | `-21.0` | `4.0 : 1` | `8.0 dB` | `10.0 ms` | `110 / 495 ms` | `90 Hz` | `10 ms` | **`+3.5 dB`** *(was +5.5)* | `+4.0 dB`, `1.8:1` below `-24`, `-50/-60` | `4.0 / 60% / 0.0` | `-16` to `-18 LUFS` · Matches Symetrix / Pro-C 2 Vocal |
+| **`gentle`** *(Gentle Natural Voice / Audiobook)* | `-15.0` | `2.2 : 1` | `6.0 dB` | `18.0 ms` | `130 / 585 ms` | `80 Hz` | `15 ms` | **`+1.0 dB`** *(was +1.5)* | **`0.0 dB` (Off)** | `0.0 / 15% / 0.0` | `-18` to `-20 LUFS` · Transparent ACX/natural dynamics |
+
+As built (`CompressorPresetCatalog`, `CompressorConstants`): all presets share one upward set (`UPWARD_THRESH_DB = -24`, floor/cutoff `-50/-60`), only the boost differs, with $R_{\text{up}} = 1 + 0.20\,wb$ in Basic mode; the slow release is `PDR_SLOW_RATIO = 4.5` times the preset's release. Basic mode derives $T_{\text{down}}$, $R_{\text{down}}$, attack and makeup from the macros (Section 7.2); the columns for those four are the stored values that Advanced mode uses, without upward lift.
 
 ---
 
@@ -367,11 +369,13 @@ Auditing Simply Voice's pre-research preset dictionary (`design/mockup/mockup.js
 
 | Preset ID & Name | Ceiling ($C$) | Lookahead Smooth ($L_{\text{sm}}$) | Hold ($N_{\text{hold}}$) | Release (Fast / Slow PDR) | Reaction Mode | 4× BS.1770 True-Peak | Total Latency @ `48 kHz` | Audit Fix & Rationale |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`gamer_scream`** *(Factory Default)* | `-1.0 dBTP` | `1.5 ms` (`72 smp`, 3-box) | `0.5 ms` (`24 smp`) | `35 ms` / `180 ms` | `fast` | **On** | `~1.625 ms` (`78 smp`) | Sub-`2 ms` gaming shield; EBU `-1.0 dBTP` compliant. |
-| **`opus_discord_safe`** *(Codec-Hardened Variant)* | `-1.5 dBTP` | `1.5 ms` (`72 smp`, 3-box) | `0.75 ms` (`36 smp`) | `40 ms` / `220 ms` | `fast` | **On** | `~1.625 ms` (`78 smp`) | Extra `0.5 dB` margin against Opus MDCT quantization (`[CL-11]`). |
+| **`gamer_scream`** *(Factory Default)* | `-1.0 dBTP` | `1.5 ms` (`72 smp`, 3-box) | `0.5 ms` (`24 smp`) | `35 ms` / `175 ms` | `fast` | **On** | `~1.625 ms` (`78 smp`) | Sub-`2 ms` gaming shield; EBU `-1.0 dBTP` compliant. |
+| **`opus_discord_safe`** *(Codec-Hardened Variant)* | `-1.5 dBTP` | `1.5 ms` (`72 smp`, 3-box) | `0.75 ms` (`36 smp`) | `40 ms` / `200 ms` | `fast` | **On** | `~1.625 ms` (`78 smp`) | Extra `0.5 dB` margin against Opus MDCT quantization (`[CL-11]`). |
 | **`headphone_safe`** *(IEM Ear Guard & ACX)* | **`-3.0 dBTP`** *(was -2.5)* | `2.0 ms` (`96 smp`, 3-box) | `1.0 ms` (`48 smp`) | `50 ms` / `250 ms` | `fast` | **On** | `~2.125 ms` (`102 smp`) | Matches Audible ACX `-3.0 dBTP` strict peak & ear protection (`[CL-17]`). |
-| **`broadcast_master`** *(Podcast / Broadcast)* | **`-1.0 dBTP`** *(was -0.5)* | **`3.0 ms`** (`144 smp`, was 1.5) | `1.0 ms` (`48 smp`) | `75 ms` / `350 ms` | `smooth` | **On** | `~3.125 ms` (`150 smp`) | Compliant with EBU R128 / Apple Podcasts; ultra-low THD (`[CL-13, CL-17]`). |
-| **`loud_max`** *(Max Safe Digital Loudness)* | **`-0.3 dBTP`** *(was 0.0)* | `1.0 ms` (`48 smp`, 3-box) | `0.5 ms` (`24 smp`) | `40 ms` / `180 ms` | `fast` | **On** | `~1.125 ms` (`54 smp`) | Prevents `0.0 dBFS` DAC reconstruction overload (`[CL-9]`). |
+| **`broadcast_master`** *(Podcast / Broadcast)* | **`-1.0 dBTP`** *(was -0.5)* | **`3.0 ms`** (`144 smp`, was 1.5) | `1.0 ms` (`48 smp`) | `75 ms` / `375 ms` | `smooth` | **On** | `~3.125 ms` (`150 smp`) | Compliant with EBU R128 / Apple Podcasts; ultra-low THD (`[CL-13, CL-17]`). |
+| **`loud_max`** *(Max Safe Digital Loudness)* | **`-0.3 dBTP`** *(was 0.0)* | `1.0 ms` (`48 smp`, 3-box) | `0.5 ms` (`24 smp`) | `40 ms` / `200 ms` | `fast` | **On** | `~1.125 ms` (`54 smp`) | Prevents `0.0 dBFS` DAC reconstruction overload (`[CL-9]`). |
+
+The slow release is the one `SafetyLimiter` derives: 5 times the fast release, held within `100` to `500 ms`.
 
 ---
 
