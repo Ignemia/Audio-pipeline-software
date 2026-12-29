@@ -25,6 +25,12 @@ class TestPeakLimiterNode:
 
     RATE: int = 48000
     BLOCK: int = 128
+    LOUD_DBFS: float = 9.5
+    LOUD_SECONDS: float = 0.6
+    CHANGE_AT: int = 9600
+    # A limited loud tone is this close to a limiter with the same settings, and to the ceiling.
+    LEVEL_TOLERANCE_DB: float = 0.1
+    PEAK_SHORTFALL_DB: float = 0.3
 
     @classmethod
     def c_AsFloat(cls, val: object) -> float:
@@ -112,11 +118,13 @@ class TestPeakLimiterNode:
                 out_imp = self.c_RunBlocks(node_imp, impulse)
                 assert np.isfinite(out_imp).all()
                 assert TruePeakProbe.s_AssertCeiling(out_imp, ceiling, 0.05)
+                assert TruePeakProbe.s_Db(out_imp) >= ceiling - self.PEAK_SHORTFALL_DB
 
                 node_isp = PeakLimiterNode(sample_rate=self.RATE)
                 assert node_isp.m_apply_parameter_batch(preset).m_is_ok()
                 out_isp = self.c_RunBlocks(node_isp, isp)
                 assert TruePeakProbe.s_AssertCeiling(out_isp, ceiling, 0.05)
+                assert TruePeakProbe.s_Db(out_isp) >= ceiling - self.PEAK_SHORTFALL_DB
                 metrics = node_isp.m_get_telemetry().m_to_dict()["custom_metrics"]
                 assert metrics[LimiterTelemetryKeys.IS_LIMITING] is True
         except Exception:
@@ -339,6 +347,56 @@ class TestPeakLimiterNode:
             assert sr_out == self.RATE
             assert np.isfinite(rendered).all()
             assert TruePeakProbe.s_AssertCeiling(rendered.astype(np.float32), -1.5, 0.05)
+            assert TruePeakProbe.s_Db(rendered) >= -1.5 - self.PEAK_SHORTFALL_DB
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @classmethod
+    def c_RunLoud(
+        cls, freq_hz: float, change: dict[str, object], change_at: int
+    ) -> tuple[PeakLimiterNode, np.ndarray]:
+        """Play a tone far above the ceiling and apply the change at this sample."""
+        try:
+            count = int(cls.RATE * cls.LOUD_SECONDS)
+            t = np.arange(count, dtype=np.float64) / float(cls.RATE)
+            amp = DspUnitConverter.s_DbToLinear(cls.LOUD_DBFS)
+            sig = (amp * np.sin(2.0 * math.pi * freq_hz * t)).astype(np.float32)
+            node = PeakLimiterNode(sample_rate=cls.RATE)
+            out = np.zeros(count, dtype=np.float32)
+            for pos in range(0, count, cls.BLOCK):
+                if pos == change_at:
+                    params = {**node.m_get_all_parameters(), **change}
+                    assert node.m_apply_parameter_batch(params).m_is_ok()
+                cnt = min(cls.BLOCK, count - pos)
+                out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
+            return node, out
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @classmethod
+    def c_CheckLiveChange(cls, freq_hz: float, change: dict[str, object]) -> PeakLimiterNode:
+        """The ceiling holds all the time, and after the duck the tone is as loud as it should be.
+
+        That is as loud as in a limiter that had the change from the start, and at the ceiling.
+        """
+        try:
+            ceiling_db = LimiterConstants.DEFAULT_CEILING_DB
+            node, out = cls.c_RunLoud(freq_hz, change, cls.CHANGE_AT)
+            assert np.isfinite(out).all()
+            assert TruePeakProbe.s_AssertCeiling(out, ceiling_db, 0.02)
+            _, fresh = cls.c_RunLoud(freq_hz, change, 0)
+            tail = slice(-cls.CHANGE_AT, None)
+            levels = [
+                DspUnitConverter.s_LinearToDb(float(np.sqrt(np.mean(np.square(one[tail])))))
+                for one in (out, fresh)
+            ]
+            assert abs(levels[0] - levels[1]) <= cls.LEVEL_TOLERANCE_DB, levels
+            assert TruePeakProbe.s_Db(out[tail]) >= ceiling_db - cls.PEAK_SHORTFALL_DB
+            return node
         except Exception:
             raise
         finally:
@@ -347,30 +405,11 @@ class TestPeakLimiterNode:
     def test_live_reaction_mode_change_holds_the_ceiling(self) -> None:
         """KD-005: a mid-stream mode preset must duck, rebuild, and restore without overshoot."""
         try:
-            tone_dbfs = 9.5
-            ceiling_db = LimiterConstants.DEFAULT_CEILING_DB
-            tolerance_db = 0.02
-            seconds = 0.6
-            change_at = 9600
-            count = int(self.RATE * seconds)
-            t = np.arange(count, dtype=np.float64) / float(self.RATE)
-            amp = DspUnitConverter.s_DbToLinear(tone_dbfs)
+            change: dict[str, object] = {
+                LimiterParamKeys.REACTION_MODE: LimiterReactionMode.SMOOTH.value
+            }
             for freq_hz in (180.0, 3000.0, 11000.0):
-                node = PeakLimiterNode(sample_rate=self.RATE)
-                sig = (amp * np.sin(2.0 * math.pi * freq_hz * t)).astype(np.float32)
-                out = np.zeros(count, dtype=np.float32)
-                applied = False
-                for pos in range(0, count, self.BLOCK):
-                    cnt = min(self.BLOCK, count - pos)
-                    if not applied and pos >= change_at:
-                        echo = node.m_get_all_parameters()
-                        echo[LimiterParamKeys.REACTION_MODE] = LimiterReactionMode.SMOOTH.value
-                        assert node.m_apply_parameter_batch(echo).m_is_ok()
-                        applied = True
-                    out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
-                assert applied is True
-                assert np.isfinite(out).all()
-                assert TruePeakProbe.s_AssertCeiling(out, ceiling_db, tolerance_db)
+                node = self.c_CheckLiveChange(freq_hz, change)
                 assert self.c_Timing(node) == self.c_SmoothTiming()
                 assert node.m_get_latency_samples() == 150
         except Exception:
@@ -381,31 +420,10 @@ class TestPeakLimiterNode:
     def test_live_lookahead_change_holds_the_ceiling(self) -> None:
         """KD-005: a standalone live lookahead edit must not let the delay line through."""
         try:
-            tone_dbfs = 9.5
-            ceiling_db = LimiterConstants.DEFAULT_CEILING_DB
-            tolerance_db = 0.02
-            count = int(self.RATE * 0.6)
-            t = np.arange(count, dtype=np.float64) / float(self.RATE)
-            amp = DspUnitConverter.s_DbToLinear(tone_dbfs)
-            sig = (amp * np.sin(2.0 * math.pi * 3000.0 * t)).astype(np.float32)
             for lookahead_ms in (0.5, 3.0, 5.0):
-                node = PeakLimiterNode(sample_rate=self.RATE)
-                out = np.zeros(count, dtype=np.float32)
-                applied = False
-                for pos in range(0, count, self.BLOCK):
-                    cnt = min(self.BLOCK, count - pos)
-                    if not applied and pos >= 9600:
-                        assert node.m_set_parameter(
-                            LimiterParamKeys.LOOKAHEAD, lookahead_ms
-                        ).m_is_ok()
-                        applied = True
-                    out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
-                assert applied is True
-                assert TruePeakProbe.s_AssertCeiling(out, ceiling_db, tolerance_db)
-                assert (
-                    self.c_AsFloat(node.m_get_all_parameters()[LimiterParamKeys.LOOKAHEAD])
-                    == lookahead_ms
-                )
+                node = self.c_CheckLiveChange(3000.0, {LimiterParamKeys.LOOKAHEAD: lookahead_ms})
+                stored = node.m_get_all_parameters()[LimiterParamKeys.LOOKAHEAD]
+                assert self.c_AsFloat(stored) == lookahead_ms
         except Exception:
             raise
         finally:

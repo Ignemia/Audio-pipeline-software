@@ -1,10 +1,12 @@
 """SafetyLimiter live geometry-change (KD-005) and recorded steady-state vector tests."""
 
 from collections.abc import Callable
+from functools import partial
 
 import numpy as np
 import pytest
 
+from src.dsp_math import DspUnitConverter
 from src.dsp_output_controls import GeometryFadePhase, SafetyLimiter
 from tests.support.live_geometry_constants import LiveGeometryConstants
 from tests.support.true_peak_probe import TruePeakProbe
@@ -78,6 +80,27 @@ class TestSafetyLimiterLiveGeometry:
         finally:
             pass
 
+    @classmethod
+    def c_AssertComesBack(
+        cls, out: np.ndarray, sig: np.ndarray, change: Callable[[SafetyLimiter], object]
+    ) -> bool:
+        """After the duck the tone is as loud as with these times from the start, at the ceiling."""
+        try:
+            fix = LiveGeometryConstants
+            fresh = Limiter_Run(cls.c_LoudLimiter(), sig, 0, change, fix.BLOCK)
+            tail = slice(-fix.CHANGE_AT, None)
+            levels = [
+                DspUnitConverter.s_LinearToDb(float(np.sqrt(np.mean(np.square(one[tail])))))
+                for one in (out, fresh)
+            ]
+            assert abs(levels[0] - levels[1]) <= fix.LEVEL_TOLERANCE_DB, levels
+            assert TruePeakProbe.s_Db(out[tail]) >= fix.CEILING_DB - fix.PEAK_SHORTFALL_DB
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_live_lookahead_change_holds_the_ceiling(self) -> None:
         """Verify live lookahead rebuilds never overshoot ceiling across sweep."""
         try:
@@ -85,15 +108,12 @@ class TestSafetyLimiterLiveGeometry:
             for freq in fix.SWEEP_FREQUENCIES_HZ:
                 for target in fix.SWEEP_LOOKAHEAD_MS:
                     limiter = self.c_LoudLimiter()
-                    out = Limiter_Run(
-                        limiter,
-                        Limiter_Make_Tone(freq),
-                        fix.CHANGE_AT,
-                        lambda lim, ms=target: lim.m_set_lookahead_ms(ms),
-                        fix.BLOCK,
-                    )
+                    sig = Limiter_Make_Tone(freq)
+                    change = partial(SafetyLimiter.m_set_lookahead_ms, value=target)
+                    out = Limiter_Run(limiter, sig, fix.CHANGE_AT, change, fix.BLOCK)
                     assert limiter.m_get_geometry_coordinator().m_lookahead_ms == target
                     assert self.c_AssertHoldsCeiling(out) is True
+                    assert self.c_AssertComesBack(out, sig, change)
         except Exception:
             raise
         finally:
@@ -117,14 +137,10 @@ class TestSafetyLimiterLiveGeometry:
 
             for freq in fix.SWEEP_FREQUENCIES_HZ:
                 limiter = self.c_LoudLimiter()
-                out = Limiter_Run(
-                    limiter,
-                    Limiter_Make_Tone(freq),
-                    fix.CHANGE_AT,
-                    Limiter_To_Smooth,
-                    fix.BLOCK,
-                )
+                sig = Limiter_Make_Tone(freq)
+                out = Limiter_Run(limiter, sig, fix.CHANGE_AT, Limiter_To_Smooth, fix.BLOCK)
                 assert self.c_AssertHoldsCeiling(out) is True
+                assert self.c_AssertComesBack(out, sig, Limiter_To_Smooth)
                 assert limiter.m_get_latency_samples() == fix.SMOOTH_LATENCY_SAMPLES
         except Exception:
             raise
@@ -141,17 +157,13 @@ class TestSafetyLimiterLiveGeometry:
             )
             for freq in fix.SWEEP_FREQUENCIES_HZ:
                 for name, change in changes:
-                    out = Limiter_Run(
-                        self.c_LoudLimiter(),
-                        Limiter_Make_Tone(freq),
-                        fix.CHANGE_AT,
-                        change,
-                        fix.BLOCK,
-                    )
+                    sig = Limiter_Make_Tone(freq)
+                    out = Limiter_Run(self.c_LoudLimiter(), sig, fix.CHANGE_AT, change, fix.BLOCK)
                     assert TruePeakProbe.s_AssertCeiling(out, fix.CEILING_DB, fix.TOLERANCE_DB), (
                         name,
                         freq,
                     )
+                    assert self.c_AssertComesBack(out, sig, change), (name, freq)
         except Exception:
             raise
         finally:
