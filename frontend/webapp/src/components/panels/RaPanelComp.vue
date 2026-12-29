@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { COMP_TARGET_VOL_CHOICES } from '../../constants/basicChoices';
 import { CompressorUiConstants } from '../../constants/compressorUiConstants';
+import { DETECT_MODE_CHOICES, DETECT_MODE_PEAK, DETECT_MODE_RMS } from '../../constants/levelDetectorChoices';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { CompressorMacroUiMapper } from '../../workstation/compressorMacroUiMapper';
@@ -29,7 +30,7 @@ const yellTame = computed(() => settings.value.yellTame);
 const targetVolume = computed(() => settings.value.targetVol);
 /** The ratio in use; a preset stores another one for Advanced. */
 const runningRatio = computed(() => num(CompressorMacroUiMapper.running(props.nodeState).ratio));
-const detMode = computed(() => (settings.value.detectMode === CompressorUiConstants.DETECT_MODE_PEAK ? CompressorUiConstants.DETECT_MODE_PEAK : CompressorUiConstants.DETECT_MODE_RMS));
+const detMode = computed(() => (settings.value.detectMode === DETECT_MODE_PEAK ? DETECT_MODE_PEAK : DETECT_MODE_RMS));
 </script>
 
 <template>
@@ -116,7 +117,7 @@ const detMode = computed(() => (settings.value.detectMode === CompressorUiConsta
       </template>
       <template #detection>
         <RaParamChoice label="Level Detector Mode" help="comp_detect_mode" :text="detMode"
-          :options="[{ value: CompressorUiConstants.DETECT_MODE_RMS, label: 'RMS Envelope (Vocal Smooth)' }, { value: CompressorUiConstants.DETECT_MODE_PEAK, label: 'Peak Detector (Transient Fast)' }]"
+          :options="DETECT_MODE_CHOICES"
           :value="detMode" @change="applyPopupToggle('detectMode', $event)" />
         <RaParamSlider :slider="{
           id: 'ra-val-comp-rms-win', label: 'RMS Integration Window', help: 'comp_rms_window',

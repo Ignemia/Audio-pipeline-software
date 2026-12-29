@@ -1,6 +1,7 @@
 import { DEFAULT_BLOCK_SAMPLES } from './audioConstants.ts';
 import { CompressorUiConstants } from './compressorUiConstants.ts';
 import { HpfUiConstants } from './hpfUiConstants.ts';
+import { DETECT_MODE_RMS } from './levelDetectorChoices.ts';
 import { LimiterUiConstants } from './limiterUiConstants.ts';
 import { DEFAULT_MIC_SYSTEM } from './micConstants.ts';
 import { DEFAULT_CURVE_TYPE } from './eqCurveTypes.ts';
@@ -110,7 +111,7 @@ export function createDefaultNodeStates(): NodeStateMap {
       whisperBoost: CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB,
       yellTame: CompressorUiConstants.DEFAULT_YELL_TAME_PCT,
       targetVol: CompressorUiConstants.DEFAULT_TARGET_VOL_DB,
-      detectMode: CompressorUiConstants.DETECT_MODE_RMS,
+      detectMode: DETECT_MODE_RMS,
       rmsWindowMs: CompressorUiConstants.DEFAULT_RMS_WINDOW_MS,
       sidechainHpfHz: CompressorUiConstants.DEFAULT_SIDECHAIN_HPF_HZ,
       autoRelease: CompressorUiConstants.DEFAULT_AUTO_RELEASE,

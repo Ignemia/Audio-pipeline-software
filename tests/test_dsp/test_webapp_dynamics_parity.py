@@ -65,7 +65,6 @@ class TestWebappDynamicsParity:
                 const ui = {
                   ...await import('./src/constants/compressorUiConstants.ts'),
                   ...await import('./src/constants/limiterUiConstants.ts'),
-                  ...await import('./src/constants/gateUiConstants.ts'),
                   ...await import('./src/constants/hpfUiConstants.ts'),
                 };
                 const { CompressorMacroUiMapper: mapper } = await import(
@@ -73,6 +72,9 @@ class TestWebappDynamicsParity:
                 );
                 const { reactionTiming } = await import('./src/constants/limiterUiConstants.ts');
                 const { NODE_PRESETS } = await import('./src/constants/nodePresets.ts');
+                const { DETECT_MODE_CHOICES } = await import(
+                  './src/constants/levelDetectorChoices.ts'
+                );
                 const { GATE_STATE_LOOKS } = await import('./src/constants/gateStates.ts');
                 const samples = __SAMPLES__;
                 const statics = (type) => Object.fromEntries(Object.entries(type));
@@ -82,8 +84,8 @@ class TestWebappDynamicsParity:
                 process.stdout.write(JSON.stringify({
                   compressor: { ...statics(ui.CompressorUiConstants), ...statics(mapper) },
                   limiter: statics(ui.LimiterUiConstants),
-                  gate: statics(ui.GateUiConstants),
                   highPass: statics(ui.HpfUiConstants),
+                  detectModes: DETECT_MODE_CHOICES.map((choice) => choice.value),
                   gateStates: Object.keys(GATE_STATE_LOOKS),
                   compressorPresets: values(NODE_PRESETS.comp),
                   speechGatePresets: values(NODE_PRESETS.speech_gate),
@@ -114,8 +116,6 @@ class TestWebappDynamicsParity:
                 assert names
                 for name in names:
                     assert copy[name] == getattr(source, name), name
-            assert page["compressor"]["DETECT_MODE_RMS"] == LevelDetectMode.RMS.value
-            assert page["compressor"]["DETECT_MODE_PEAK"] == LevelDetectMode.PEAK.value
             assert page["limiter"]["REACTION_FAST"] == LimiterReactionMode.FAST.value
             assert page["limiter"]["REACTION_SMOOTH"] == LimiterReactionMode.SMOOTH.value
         except Exception:
@@ -127,12 +127,10 @@ class TestWebappDynamicsParity:
         """The page knows exactly the gate states, detector modes and slopes of the backend."""
         try:
             page = self.c_PageValues()
-            for copy, prefix, source in (
-                (page["gate"], "DETECT_MODE_", LevelDetectMode),
-                (page["highPass"], "SLOPE_", HpfSlopeOrder),
-            ):
-                shown = [value for name, value in copy.items() if name.startswith(prefix)]
-                assert shown == [member.value for member in source], prefix
+            constants = page["highPass"].items()
+            slopes = [value for name, value in constants if name.startswith("SLOPE_")]
+            assert slopes == [slope.value for slope in HpfSlopeOrder]
+            assert page["detectModes"] == [mode.value for mode in LevelDetectMode]
             assert sorted(page["gateStates"]) == sorted(state.value for state in GateState)
         except Exception:
             raise

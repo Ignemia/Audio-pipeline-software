@@ -1,9 +1,8 @@
 // The ranges, defaults and keys below mirror the Python source and are changed there first:
 //   src/dsp_nodes/compressor/: compressor_constants (CompressorConstants),
 //     compressor_param_keys, compressor_telemetry_keys,
-//     enums.py (CompressorPresetId); src/dsp_math/enums.py (LevelDetectMode)
+//     enums.py (CompressorPresetId)
 //   src/config/default_settings_factory (DefaultSettingsFactory.DEFAULT_NODE_PARAMS)
-import type { DetectMode } from '../types/nodeChoices.ts';
 
 export class CompressorUiConstants {
   // Parameter ranges (CompressorConstants MIN_*/MAX_*)
@@ -46,10 +45,6 @@ export class CompressorUiConstants {
   static DEFAULT_RMS_WINDOW_MS = 10.0;
   static DEFAULT_SIDECHAIN_HPF_HZ = 100.0;
   static DEFAULT_AUTO_RELEASE = true;
-
-  // LevelDetectMode members
-  static DETECT_MODE_RMS: DetectMode = 'RMS';
-  static DETECT_MODE_PEAK: DetectMode = 'Peak';
 
   /** The level display of Basic: its bar starts here, and at or below it the text says silence. */
   static METER_FLOOR_DB = -60.0;

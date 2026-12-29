@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { GATE_FLOOR_CHOICES } from '../../constants/basicChoices';
 import { GateUiConstants } from '../../constants/gateUiConstants';
+import { DETECT_MODE_CHOICES } from '../../constants/levelDetectorChoices';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { GATE_THRESH_MARKS } from '../../workstation/sliderScales';
 import { applyPopupToggle } from '../../workstation/wsPopup';
@@ -106,7 +107,7 @@ function onBasicThresh(thresh: number): void {
       </template>
       <template #detection>
         <RaParamChoice label="Level Detector Mode" help="gate_detect_mode" :text="detMode" layout="detect" is-two-line
-          :options="[{ value: GateUiConstants.DETECT_MODE_RMS, label: 'RMS Envelope (Vocal Smooth)' }, { value: GateUiConstants.DETECT_MODE_PEAK, label: 'Peak Detector (Transient Fast)' }]"
+          :options="DETECT_MODE_CHOICES"
           :value="detMode" @change="applyPopupToggle('detectMode', $event)" />
         <RaParamChoice label="Sidechain Voice Bandpass" help="gate_sidechain"
           :text="settings.sidechainEnabled !== false ? 'On' : 'Off'"
