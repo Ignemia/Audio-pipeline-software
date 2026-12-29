@@ -5,6 +5,8 @@
 
 $NodeMinimum = '22.18'   # as "engines" in frontend/webapp/package.json
 $MenuAttempts = 3
+# As in docker-compose.yml: the first one that is set.
+$DockerPort = @($env:SIMPLY_VOICE_HTTP_PORT, $env:RESONANT_HTTP_PORT, 8765) | Where-Object { $_ } | Select-Object -First 1
 # A further tool is one more entry here and one more check in Get-MissingPrograms.
 $Programs = @{
     Python = @{
@@ -105,7 +107,7 @@ function Show-DockerPath {
     Write-Host ''
     Write-Host '  To use it all the same, in a WSL terminal in this folder:'
     Write-Host '    start   docker compose -f docker-compose.yml -f docker-compose.wslg.yml up -d --build app'
-    Write-Host '    open    http://127.0.0.1:8765/'
+    Write-Host "    open    http://127.0.0.1:$DockerPort/"
     Write-Host '    stop    docker compose stop app'
 }
 

@@ -204,6 +204,31 @@ class TestSetupPathsWindows:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("new_name", "old_name", "port"),
+        [("", "", "8765"), ("", "9001", "9001"), ("9002", "9001", "9002")],
+    )
+    def test_docker_names_the_port_that_compose_publishes(
+        self,
+        m_checkout: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        new_name: str,
+        old_name: str,
+        port: str,
+    ) -> None:
+        """The new variable, else the old one, else the default; empty counts as not set."""
+        try:
+            monkeypatch.setenv("SIMPLY_VOICE_HTTP_PORT", new_name)
+            monkeypatch.setenv("RESONANT_HTTP_PORT", old_name)
+            docker = m_checkout / "tools-on-path" / "docker.cmd"
+            docker.write_text("@exit /b 0\n", encoding="utf-8")
+            code, output = self.c_Setup(m_checkout, "--docker")
+            assert code == 0 and f"http://127.0.0.1:{port}/" in output
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_two_paths_at_once_are_refused(self, m_checkout: Path) -> None:
         """Setup cannot know which one was meant."""
         try:

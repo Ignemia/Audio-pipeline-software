@@ -343,7 +343,9 @@ class TestSetupPathsUnix:
         try:
             m_checkout.m_add_tool("docker", f'[ "$2" = --format ] && echo "{facts}"\nexit 0\n')
             m_checkout.m_environment.update(changes)
+            m_checkout.m_environment["RESONANT_HTTP_PORT"] = "9001"  # the old name still counts
             code, output = m_checkout.m_setup("--docker")
+            assert "http://127.0.0.1:9001/" in output
             assert code == 0 and words in output, output
             assert "Recommended instead" in output and "docker compose stop app" in output
             assert not (m_checkout.m_root / "docker-compose.override.yml").exists()

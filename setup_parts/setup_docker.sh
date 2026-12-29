@@ -8,7 +8,7 @@
 DOCKER_OVERRIDE="docker-compose.override.yml"   # git-ignored; "docker compose" reads it by itself
 OVERRIDE_MARK="# Written by ./setup.sh --docker"
 SOUND_SOCKET_DIR="/run/simply-voice-pulse"      # inside the container
-DOCKER_PORT="${SIMPLY_VOICE_HTTP_PORT:-8765}"
+DOCKER_PORT="${SIMPLY_VOICE_HTTP_PORT:-${RESONANT_HTTP_PORT:-8765}}"   # as in docker-compose.yml
 SKIP_WORD="none"
 
 docker_works() { docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; }

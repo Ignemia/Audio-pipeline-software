@@ -13,6 +13,8 @@ PORT_PATTERNS = (
     ("run.sh", r"(?m)^DEFAULT_PORT=(\d+)$"),
     ("Dockerfile", r"(?m)^ENV SIMPLY_VOICE_CONTAINER_PORT=(\d+)$"),
     ("docker-compose.yml", r'SIMPLY_VOICE_HTTP_PORT[^"]*\}:(\d+)"'),
+    ("setup_parts/setup_docker.sh", r'(?m)^DOCKER_PORT=.*RESONANT_HTTP_PORT:-(\d+)\}\}"'),
+    ("setup_parts/setup_paths.ps1", r"(?m)^\$DockerPort = .*RESONANT_HTTP_PORT, (\d+)\)"),
     ("frontend/webapp/vite.config.ts", r"(?m)^const APP_ADDRESS = 'http://127\.0\.0\.1:(\d+)';$"),
 )
 
