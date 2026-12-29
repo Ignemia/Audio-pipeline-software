@@ -24,7 +24,9 @@ class PlanMarkdownParser:
     __RE_TASK: re.Pattern[str] = re.compile(
         r"^###\s+(?:Task\s+)?(?P<task_id>[A-Za-z0-9_.\-]+):\s+(?P<title>.+)$"
     )
-    __RE_ITEM: re.Pattern[str] = re.compile(r"^\s*[-*]\s+\[(?P<mark>x| )\]\s+(?P<text>.+)$")
+    __RE_ITEM: re.Pattern[str] = re.compile(r"^\s*[-*]\s+\[(?P<mark>[xX ])\]\s+(?P<text>.+)$")
+    # a list line with a box of at most one character; "[a](url)" is a link, not a box
+    __RE_BOX: re.Pattern[str] = re.compile(r"^\s*[-*]\s+\[[^\]]?\](?!\()")
     __RE_TABLE_ROW: re.Pattern[str] = re.compile(
         r"^\|\s*\*\*Phase\s+\d+[^|]*\|\s*\*\*(?P<mark>\d+|M-[A-Z]+)\*\*\s*\|"
         r"\s*(?P<title>[^|]+)\|\s*(?P<focus>[^|]+)\|\s*(?P<status>[^|]+)\|"
@@ -179,12 +181,17 @@ class PlanMarkdownParser:
     def __m_parse_task(self, heading: re.Match[str], body: list[str]) -> PlanTask:
         """Return a task with every checkbox line below its heading."""
         try:
-            items = [item for line in body if (item := self.__RE_ITEM.match(line))]
+            items = []
+            for line in body:
+                if item := self.__RE_ITEM.match(line):
+                    items.append(item)
+                elif self.__RE_BOX.match(line):
+                    raise ValueError(f"checkbox line not understood: '{line.strip()}'")
             return PlanTask(
                 m_id=heading.group("task_id").strip(),
                 m_title=Plan_Plain_Text(heading.group("title")),
                 m_deliverables=tuple(
-                    Deliverable(item.group("mark") == "x", Plan_Plain_Text(item.group("text")))
+                    Deliverable(item.group("mark") != " ", Plan_Plain_Text(item.group("text")))
                     for item in items
                 ),
             )
