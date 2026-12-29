@@ -1,4 +1,4 @@
-"""Milestone 11 optionality rewiring, static UI contracts, & non-blocking calibration."""
+"""Milestone 11 optionality rewiring and non-blocking calibration."""
 
 import math
 import time
@@ -12,7 +12,7 @@ from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 
 class TestM11GateRewireAndCalibrateApi:
-    """Optionality rewiring, static UI assertions, and async P95 calibration endpoint tests."""
+    """Optionality rewiring and async P95 calibration endpoint tests."""
 
     def test_optionality_rewiring_and_settings_restart_hydration(self, tmp_path: Path) -> None:
         """Remove gate/aec, re-add both, and verify settings persist across restart."""
@@ -115,49 +115,6 @@ class TestM11GateRewireAndCalibrateApi:
             raise
         finally:
             h2.m_shutdown()
-
-    def test_ui_static_contracts_for_m11_gate_and_chain_order(self) -> None:
-        """Verify Vue/TS webapp exposes aec before gate, live badges, and A/B review hooks."""
-        try:
-            src_dir = Path(__file__).resolve().parents[2] / "frontend" / "webapp" / "src"
-            combined = "\n".join(
-                p.read_text(encoding="utf-8")
-                for ext in ("*.ts", "*.vue")
-                for p in sorted(src_dir.rglob(ext))
-            )
-            defaults = (src_dir / "constants" / "pipelineDefaults.ts").read_text(encoding="utf-8")
-
-            gate_idx = defaults.find("'gate'")
-            aec_idx = defaults.find("'aec'")
-            assert gate_idx != -1 and aec_idx != -1
-            assert aec_idx < gate_idx, "'aec' must appear before 'gate' in ALL_CANVAS_NODES"
-
-            for token in (
-                "CANONICAL_MAIN_CHAIN",
-                "gate-live-close-marker",
-                "gate-live-floor-marker",
-                "gate-live-eff-open-marker",
-                "gate-live-gr",
-                "btn-gate-calibrate",
-                "calibrateGateRoomFloor",
-                "keepAecOnMonitor",
-                "STANDBY (NO SPEAKER REF)",
-                "aec-diag-howl",
-                "Natural Broadcast (-18 dB)",
-                "Clean Room (-40 dB)",
-                "Hard Mute (-80 dB)",
-                "input-mic-select",
-                "handleInputMicChange",
-                "elementId: 'btn-review-ab'",
-                'id="popup-review-btn"',
-                'id="kpi-mic"',
-                "input_device_name",
-            ):
-                assert token in combined, f"Missing frontend token: {token}"
-        except Exception:
-            raise
-        finally:
-            pass
 
     def test_gate_calibrate_endpoint_runs_non_blocking_and_updates_thresholds(
         self,

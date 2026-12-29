@@ -1,10 +1,12 @@
 // The status bar text follows what is monitored, and keeps naming the echo canceller guard.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, resetPage, settle } from './appHarness.ts';
+import { answers, resetPage, settle, writes } from './appHarness.ts';
 
-const { auditionPillText, enterPopupAudition, resetAuditionToMaster } = await import('../src/workstation/wsAudition.ts');
-const { activeNodes, bridge, nodeStates } = await import('../src/workstation/wsState.ts');
+const { auditionPillText, enterPopupAudition, resetAuditionToMaster, toggleKeepAecOnMonitor } = await import(
+  '../src/workstation/wsAudition.ts'
+);
+const { activeNodes, bridge, graphEdges, nodeStates, popup } = await import('../src/workstation/wsState.ts');
 
 beforeEach(resetPage);
 
@@ -22,4 +24,22 @@ test('the guard stays named after the app has answered, and goes with the guarde
   resetAuditionToMaster();
   await settle();
   assert.equal(auditionPillText.value, 'Master Output');
+});
+
+test('keeping the echo canceller on decides what an open node dialog plays', async () => {
+  bridge.online = true;
+  bridge.monitorEnabled = true;
+  for (const id of ['input', 'aec', 'gate', 'output'] as const) activeNodes.add(id);
+  nodeStates.aec.bypassed = false;
+  graphEdges.value = []; // without wires the list of all nodes gives the order: the canceller before the gate
+  popup.nodeType = 'gate';
+  assert.equal(toggleKeepAecOnMonitor(true), true);
+  await settle();
+  assert.equal(toggleKeepAecOnMonitor(false), true);
+  await settle();
+  const heard = writes()
+    .filter((request) => request.path === '/api/audition')
+    .map((request) => request.body?.selected_node_ids);
+  assert.deepEqual(heard, [['input', 'aec', 'gate'], ['gate']]);
+  popup.nodeType = null;
 });

@@ -1,6 +1,5 @@
-"""M09 AEC lifecycle, basic-mode override, telemetry state, and static UI contract tests."""
+"""M09 AEC lifecycle, basic-mode override and telemetry state tests."""
 
-import re
 import time
 from pathlib import Path
 from typing import Any
@@ -20,48 +19,7 @@ from tests.support.m09_api_harness import M09ApiHarness
 
 
 class TestM09AecLifecycleApi:
-    """Lifecycle, basic macro override, telemetry idle state, and UI contracts for M09 AEC."""
-
-    def test_ui_static_contracts_for_m09_aec_and_live_toggles(self) -> None:
-        """Verify Vue/TS webapp exposes #node-aec, echo burst player, and live toggle hooks."""
-        try:
-            src_dir = Path(__file__).resolve().parents[2] / "frontend" / "webapp" / "src"
-            combined = "\n".join(
-                p.read_text(encoding="utf-8")
-                for ext in ("*.ts", "*.vue")
-                for p in sorted(src_dir.rglob(ext))
-            )
-
-            # The card builds its element id from the node id, so read that rule from the sources.
-            card = (src_dir / "components" / "NodeCard.vue").read_text(encoding="utf-8")
-            assert ':id="toDomNodeId(meta.id)"' in card, "Card id is not built from the node id"
-            id_rule = re.search(
-                r"function toDomNodeId\(canonicalId: string\)[^}]*?"
-                r"return `(?P<prefix>[a-z-]*)\$\{canonicalId\.replace\(/_/g, '-'\)\}`;",
-                combined,
-            )
-            assert id_rule is not None, "Missing the toDomNodeId rule"
-            aec_id = NodeIds.AEC
-            assert f"{aec_id}: {{ id: '{aec_id}'" in combined, "Missing the echo canceller card"
-            assert id_rule.group("prefix") + aec_id.replace("_", "-") == "node-aec"
-
-            for token in (
-                "mon-btn-${meta.id}",
-                "stat-aec-erle",
-                "class AecEchoTestBurstPlayer",
-                "syncLoopbackDevice(",
-                "cancelSpeakerLoop",
-                "dereverbEnabled",
-                "gainSmoothMs",
-                "btn-aec-echo-burst",
-                "MonitorRingProcessor",
-                "aecStrength",
-            ):
-                assert token in combined, f"Missing frontend token: {token}"
-        except Exception:
-            raise
-        finally:
-            pass
+    """Lifecycle, basic macro override, telemetry idle state for M09 AEC."""
 
     def test_basic_mode_zero_strength_overrides_stale_adv_keys_and_bypasses_cleanly(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
