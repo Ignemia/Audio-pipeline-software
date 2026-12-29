@@ -59,7 +59,7 @@ class TestGateFadeEnvelope:
             pass
 
     def test_floor_is_honoured_and_force_close_fades_never_steps(self) -> None:
-        """Closed gain equals floorDb; m_force(False) closes over releaseMs while speech goes on."""
+        """Closed gain equals floorDb; m_force_closed() closes over releaseMs while speech is on."""
         try:
             env = self.c_Make(floor_db=-40.0)
             floor = 10.0 ** (-40.0 / 20.0)
@@ -69,7 +69,7 @@ class TestGateFadeEnvelope:
             env.m_fill_gain(g, g.shape[0], True)
             last = float(g[-1])
             assert abs(last - 1.0) < 1e-6
-            assert env.m_force(False)
+            assert env.m_force_closed()
             env.m_fill_gain(g, g.shape[0], True)
             n_rel = int(40.0 * K.RATE / 1000.0)
             bound = 1.05 * (1.0 - floor) * math.pi / (2.0 * n_rel)

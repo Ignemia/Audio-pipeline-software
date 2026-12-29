@@ -53,7 +53,7 @@ class GateOutputStage:
         """Fade out first; m_is_geometry_due says when the new delay may be applied (KD-005)."""
         try:
             self.__m_pending_geometry = True
-            return self.__m_fade.m_force(False)
+            return self.__m_fade.m_force_closed()
         except Exception:
             return False
         finally:
