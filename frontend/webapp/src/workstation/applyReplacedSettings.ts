@@ -6,12 +6,12 @@ import { readStoragePath } from './serverState';
 import { readSettingsDocument } from './settingsDocument';
 import { applyHydratedSettings } from './settingsHydration';
 import { refillSettings } from './settingsSession';
-import { ownSelection, returnToSelection } from './wsAudition';
+import { enterPopupAudition, ownSelection, returnToSelection } from './wsAudition';
 import { applyMonitorOutput } from './wsMonitorOutput';
 import { type ApiResult, dataOf } from './wsHttp';
 import { refreshOutputRouting } from './wsOutputRouting';
 import { closeReplacedNodePopup } from './wsPopup';
-import { globalState } from './wsState';
+import { globalState, popup } from './wsState';
 import { adoptBufferSize } from './wsTransport';
 
 /**
@@ -45,6 +45,7 @@ export async function replaceSettings(
     const res = await ask();
     const data = dataOf(res);
     if (data && isReplaced(res)) await show(data);
+    else if (popup.nodeType) enterPopupAudition(popup.nodeType); // the app may have gone back to the saved choice
     return res;
   });
 }

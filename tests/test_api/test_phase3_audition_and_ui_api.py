@@ -71,6 +71,25 @@ class TestPhase3AuditionAndUiApi:
         finally:
             h.m_shutdown()
 
+    def test_a_preview_is_heard_but_not_saved(self, tmp_path: Path) -> None:
+        """The node of an open dialog plays, while the user's own choice stays in the settings."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            own = {"selected_node_ids": ["output"]}
+            assert h.m_request_json("POST", "/api/audition", own)[0] == 200
+            before = h.m_request_json("GET", "/api/state")[1]["data"]
+            preview = {"selected_node_ids": ["gate"], "preview": True}
+            code, answer = h.m_request_json("POST", "/api/audition", preview)
+            assert code == 200 and answer["data"]["mode"] == "solo"
+            state = h.m_request_json("GET", "/api/state")[1]["data"]
+            assert state["audition"]["selected_node_ids"] == ["gate"]
+            assert state["settings"]["graph"]["audition"]["selected_node_ids"] == ["output"]
+            assert state["settings_status"]["revision"] == before["settings_status"]["revision"]
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
     def test_strict_multi_mode_single_and_empty_audition_http_and_hydration(
         self, tmp_path: Path
     ) -> None:

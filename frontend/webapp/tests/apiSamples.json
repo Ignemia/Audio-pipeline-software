@@ -446,7 +446,7 @@
   "POST /api/nodes/gate/calibrate": {"needs": [], "body": {}, "data": {"calibrating": true, "duration_ms": 1500}},
   "POST /api/audition": {
     "needs": ["selected_node_ids"],
-    "body": {"selected_node_ids": ["input"], "mode": "multi"},
+    "body": {"selected_node_ids": ["input"], "mode": "multi", "preview": false},
     "data": {"mode": "multi", "selected_node_ids": ["input"]}
   },
   "POST /api/monitor": {

@@ -136,13 +136,15 @@ export function closeReplacedNodePopup(keepsHeard = false): boolean {
   return true;
 }
 
-/** The app restarted: an open dialog stays on its tab and takes the new process's values. */
+/** The app's values were read again: an open dialog stays on its tab, takes them and is heard again. */
 export function refillNodePopup(): boolean {
   const type = popup.nodeType;
   if (!type) return false;
   dropWaitingSends();
   popup.snapshot = deepCopy(nodeStates[type]);
   popup.tempState = { ...deepCopy(nodeStates[type]), mode: popup.configMode };
+  ui.selectedNodeId = type;
+  enterPopupAudition(type);
   dialogHooks(type).onFilled?.();
   redrawPopup();
   return true;

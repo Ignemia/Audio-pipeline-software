@@ -126,15 +126,9 @@ async function sendAudition(request: number, payload: Record<string, unknown>, w
   }
 }
 
-/**
- * Tell the app what to monitor and take over its answer. One request at a time, so that quick clicks
- * arrive in their order; of those that wait only the newest is sent.
- */
-export async function syncAudition(nodeIds: string[], explicitMode: AuditionMode | null = null): Promise<boolean> {
-  if (!connection.online) return false;
+/** Send a selection once the ones before it are answered; of those that wait only the newest is sent. */
+async function queueAudition(payload: Record<string, unknown>): Promise<boolean> {
   const request = ++newestRequest;
-  const payload: Record<string, unknown> = { selected_node_ids: nodeIds };
-  if (explicitMode) payload.mode = explicitMode;
   const wanted = shownState();
   /** Send this choice. */
   const send = (): Promise<boolean> => sendAudition(request, payload, wanted);
@@ -143,6 +137,20 @@ export async function syncAudition(nodeIds: string[], explicitMode: AuditionMode
   const isAccepted = await sent;
   if (lastRequest === sent) lastRequest = null;
   return isAccepted;
+}
+
+/**
+ * Tell the app what to monitor and take over its answer. One request at a time, so that quick clicks
+ * arrive in their order. A preview is played, but not saved as the user's own choice.
+ */
+export async function syncAudition(
+  nodeIds: string[], explicitMode: AuditionMode | null = null, isPreview = false,
+): Promise<boolean> {
+  if (!connection.online) return false;
+  const payload: Record<string, unknown> = { selected_node_ids: nodeIds };
+  if (explicitMode) payload.mode = explicitMode;
+  if (isPreview) payload.preview = true;
+  return queueAudition(payload);
 }
 
 /** Show the chosen nodes as the chain that is heard. */
@@ -191,7 +199,7 @@ export function toggleGeneralMonitorNode(nodeType: NodeId): boolean {
   return true;
 }
 
-/** Hear the node whose settings open, behind the echo canceller if that guards. */
+/** Hear the node whose settings open, behind the echo canceller if that guards; the own choice stays saved. */
 export function enterPopupAudition(type: NodeId): boolean {
   const aec = nodeStates.aec;
   const canGuardWithAec =
@@ -207,13 +215,13 @@ export function enterPopupAudition(type: NodeId): boolean {
     const guardedIds = type === 'input' ? ['input', 'aec'] : ['input', 'aec', type];
     const ordered = orderNodeIdsByGraph(guardedIds);
     select({ mode: 'multi', selected_node_ids: ordered }, true);
-    void syncAudition(ordered, 'multi');
+    void syncAudition(ordered, 'multi', true);
     return true;
   }
   if (type === 'output') select(MASTER_AUDITION);
   else if (type === 'input') select({ mode: 'input', selected_node_ids: ['input'] });
   else select({ mode: 'solo', selected_node_ids: [type] });
-  void syncAudition([type]);
+  void syncAudition([type], null, true);
   return true;
 }
 
@@ -294,5 +302,22 @@ export function syncAuditionStateFromServer(aud: AuditionState | null): boolean 
     if (aud.mode === 'solo' && ids.length === 1) ui.selectedNodeId = ids[0];
   }
   accepted = shownState();
+  return true;
+}
+
+/** True when both are the same choice. */
+function isSameAudition(one: AuditionState, other: AuditionState): boolean {
+  return one.mode === other.mode && one.selected_node_ids.join() === other.selected_node_ids.join();
+}
+
+/**
+ * Take over the saved choice of the user. The app may still play the node of a dialog that was open when
+ * its page went away: without a dialog here it goes back to the saved choice.
+ */
+export function adoptSavedAudition(saved: AuditionState | null, heard: AuditionState | null): boolean {
+  if (!saved || !heard || isSameAudition(saved, heard)) return syncAuditionStateFromServer(heard ?? saved);
+  syncAuditionStateFromServer(saved);
+  accepted = { ...accepted, audition: heard };
+  if (!popup.nodeType) void queueAudition({ selected_node_ids: saved.selected_node_ids, mode: saved.mode });
   return true;
 }

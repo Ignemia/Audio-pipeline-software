@@ -1,7 +1,7 @@
 // What the user listens to: the wired chain, an own selection, one node, and what the app answers.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { answers, holdNext, resetPage, sentTo, settle } from './appHarness.ts';
+import { answers, holdNext, requests, resetPage, sentTo, settle } from './appHarness.ts';
 
 const { appFacts } = await import('../src/workstation/appFacts.ts');
 const { connection } = await import('../src/workstation/connection.ts');
@@ -10,6 +10,8 @@ const { liveMonitor } = await import('../src/workstation/wsTransport.ts');
 const { activeNodes, graphEdges, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { readAudition } = await import('../src/workstation/auditionAnswer.ts');
 const audition = await import('../src/workstation/wsAudition.ts');
+const { loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
+const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
 const { cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { DEFAULT_CHAIN } = await import('../src/constants/pipelineDefaults.ts');
 const { LOCKED_NODE_TEXT } = await import('../src/constants/testEnvironment.ts');
@@ -29,6 +31,11 @@ function wire(...ids: string[]): void {
 /** Lock nodes as an environment without them does. */
 function lock(...ids: string[]): void {
   appFacts.environment = { ...originalEnvironment, locked_nodes: ids } as typeof appFacts.environment;
+}
+
+/** Forget what was sent so far. */
+function resetRequests(): void {
+  requests.length = 0;
 }
 
 const heard = (): unknown => ({ ...listening.activeAudition, selected_node_ids: [...listening.activeAudition.selected_node_ids] });
@@ -105,7 +112,7 @@ test('an open dialog plays its node alone, and closing it plays the selection fr
   cancelNodePopup();
   await settle();
   assert.deepEqual(sentTo(AUDITION).slice(1), [
-    { selected_node_ids: ['hpf'] },
+    { selected_node_ids: ['hpf'], preview: true },
     { selected_node_ids: ['input', 'hpf', 'output'], mode: 'multi' },
   ]);
 });
@@ -124,7 +131,7 @@ test('while the monitor plays, the echo canceller stays in front of a single nod
   assert.deepEqual(heard(), { mode: 'multi', selected_node_ids: ['input', 'aec', 'gate'] });
   assert.match(audition.auditionPillText.value, /\(Echo Guard\)$/);
   await settle();
-  assert.deepEqual(sentTo(AUDITION), [{ selected_node_ids: ['input', 'aec', 'gate'], mode: 'multi' }]);
+  assert.deepEqual(sentTo(AUDITION), [{ selected_node_ids: ['input', 'aec', 'gate'], mode: 'multi', preview: true }]);
   audition.enterPopupAudition('input');
   assert.deepEqual(heard(), { mode: 'multi', selected_node_ids: ['input', 'aec'] });
 });
@@ -164,10 +171,10 @@ test('quick choices reach the app one after another, and those overtaken meanwhi
   const deliver = holdNext(AUDITION);
   for (const id of ['gate', 'hpf', 'input'] as const) audition.enterPopupAudition(id);
   await settle();
-  assert.deepEqual(sentTo(AUDITION), [{ selected_node_ids: ['gate'] }], 'the next one waits for the answer');
+  assert.deepEqual(sentTo(AUDITION), [{ selected_node_ids: ['gate'], preview: true }], 'the next one waits for the answer');
   deliver();
   await settle();
-  assert.deepEqual(sentTo(AUDITION), [{ selected_node_ids: ['gate'] }, { selected_node_ids: ['input'] }]);
+  assert.deepEqual(sentTo(AUDITION), [{ selected_node_ids: ['gate'], preview: true }, { selected_node_ids: ['input'], preview: true }]);
   assert.deepEqual(heard(), { mode: 'input', selected_node_ids: ['input'] });
 });
 
@@ -226,4 +233,58 @@ test('a node that leaves the canvas leaves the selection too', async () => {
   audition.onGraphTopologyChanged();
   await settle();
   assert.deepEqual(sentTo(AUDITION).at(-1), { selected_node_ids: ['input', 'output'], mode: 'multi' });
+});
+
+/** The app's state with a saved choice, while the node of a dialog is heard. */
+function stateWithPreview(saved: { mode: string; selected_node_ids: string[] }): Record<string, unknown> {
+  return { audition: { mode: 'solo', selected_node_ids: ['gate'] }, settings: { graph: { audition: saved } } };
+}
+
+test('a page that loads after one with an open dialog goes back to the saved choice', async () => {
+  const own = { mode: 'multi', selected_node_ids: ['input', 'hpf'] };
+  for (const saved of [own, MASTER]) {
+    resetPage();
+    connection.online = false; // as while the page loads
+    answers['GET /api/state'] = { data: stateWithPreview(saved) };
+    assert.equal(await loadInitialState(), true);
+    await settle();
+    assert.deepEqual(sentTo(AUDITION), [saved]);
+    assert.deepEqual([heard(), listening.generalMonitorCustom], [saved, saved === own]);
+    assert.equal(ui.selectedNodeId, null);
+  }
+});
+
+test('a saved choice the app refuses leaves what is really heard', async () => {
+  answers['GET /api/state'] = { data: stateWithPreview(MASTER) };
+  answers[AUDITION] = { isRefused: true };
+  await loadInitialState();
+  await settle();
+  assert.deepEqual(heard(), { mode: 'solo', selected_node_ids: ['gate'] });
+});
+
+test('after a restart an open dialog is heard again, and closing it brings the saved choice', async () => {
+  const saved = { mode: 'multi', selected_node_ids: ['input', 'hpf'] };
+  answers['GET /api/state'] = { data: { instance: 1, audition: saved, settings: { graph: { audition: saved } } } };
+  await loadInitialState();
+  openNodePopup('gate');
+  await settle();
+  answers['GET /api/state'] = { data: { instance: 2, audition: saved, settings: { graph: { audition: saved } } } };
+  resetRequests();
+  await pollServerState();
+  await settle();
+  assert.deepEqual(sentTo(AUDITION), [{ selected_node_ids: ['gate'], preview: true }]);
+  assert.deepEqual([heard(), ui.selectedNodeId], [{ mode: 'solo', selected_node_ids: ['gate'] }, 'gate']);
+  cancelNodePopup();
+  await settle();
+  assert.deepEqual(sentTo(AUDITION).at(-1), saved);
+});
+
+test('a refused import leaves the waiting dialog as what is heard', async () => {
+  openNodePopup('gate');
+  await settle();
+  resetRequests();
+  answers['POST /api/settings/import'] = { isRefused: true };
+  await importSettingsFile({ size: 2, text: async () => '{}' } as unknown as File);
+  await settle();
+  assert.deepEqual(sentTo(AUDITION), [{ selected_node_ids: ['gate'], preview: true }]);
 });

@@ -97,7 +97,7 @@ class AuditionController(BaseApiController):
         _params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Switch audition selection and trigger 5 ms raised-cosine crossfade."""
+        """Switch audition selection with a 5 ms crossfade; a preview is played but not saved."""
         try:
             raw_ids = payload.get(ApiResponseKeys.SELECTED_NODE_IDS)
             if raw_ids is None and isinstance(payload.get(ApiResponseKeys.NODE_ID), str):
@@ -129,6 +129,7 @@ class AuditionController(BaseApiController):
                         code=StatusCode.INVALID_PARAMETER,
                     )
 
+            is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
             with self.m_hold_changes(self.__m_state_store):
                 canonical_ids = Api_Order_Audition_Ids(self.__m_graph, normalized)
                 selection = AuditionSelection.s_FromNodeIds(
@@ -146,7 +147,7 @@ class AuditionController(BaseApiController):
                     return select_res.m_as_error()
                 captured = self.__m_speaker_capture.m_sync()
                 saved: ServiceResult[bool] = ServiceResult.s_Ok(False)
-                if self.__m_state_store is not None:
+                if self.__m_state_store is not None and not is_preview:
                     changed = self.__m_state_store.m_update_document(
                         lambda document: SettingsDocumentEditor.s_SetAudition(document, selection),
                         SettingsSaving.NOW_OR_NEXT,

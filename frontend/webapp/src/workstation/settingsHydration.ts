@@ -8,7 +8,7 @@ import { pickDefaultInputDevice } from './micOptions';
 import { forgetOpenChanges } from './savedChange';
 import type { SavedEdge, SavedGlobals, SavedNode, SettingsDocument } from './settingsDocument';
 import { showWindowSize } from './windowLayout';
-import { dropLockedNodes, syncAuditionStateFromServer } from './wsAudition';
+import { adoptSavedAudition, dropLockedNodes } from './wsAudition';
 import {
   activeNodes,
   adoptMicrophone,
@@ -102,7 +102,7 @@ function takePositions(positions: SettingsDocument['positions']): void {
 export interface HydrationExtras {
   storagePath?: string | null;
   engineMicIndex?: number | null;
-  /** What is heard now; without it the saved selection counts. */
+  /** What is heard now; it may be the node of a dialog instead of the saved selection. */
   audition?: AuditionState | null;
 }
 
@@ -122,7 +122,7 @@ export function applyHydratedSettings(settings: SettingsDocument | null, extras:
     takeGraph(settings.activeNodes, settings.edges);
     takePositions(settings.positions);
     if (settings.windowSize) showWindowSize(settings.windowSize.width, settings.windowSize.height);
-    syncAuditionStateFromServer(extras.audition ?? settings.audition);
+    adoptSavedAudition(settings.audition, extras.audition ?? null);
     ui.storagePath = extras.storagePath ?? ui.storagePath;
     return true;
   } finally {
