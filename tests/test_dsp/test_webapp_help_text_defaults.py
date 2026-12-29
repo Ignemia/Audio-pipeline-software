@@ -1,9 +1,12 @@
-"""The defaults that the webapp's help texts name equal the factory settings."""
+"""The defaults and limits that the webapp's help texts name are those of the backend."""
 
 import re
 from typing import Any
 
 from src.config.default_settings_factory import DefaultSettingsFactory
+from src.dsp_nodes.compressor import CompressorConstants as Comp
+from src.dsp_nodes.gate import GateConstants as Gate
+from src.dsp_nodes.speech_gate import SpeechGateConstants as Speech
 from tests.support.webapp_module_runner import WebappModuleRunner
 
 # Help text key, node, and the words that name its factory default.
@@ -52,6 +55,24 @@ NAMED_DEFAULTS = (
     ("aec_rt60", "aec", "{roomRt60Ms:g} ms (Default)"),
     ("aec_early", "aec", "Default: {earlyReflectMs:g} ms"),
 )
+# Help text key, its field, and the words that name a limit of the backend.
+NAMED_LIMITS = (
+    ("gate_room", "desc", f"for {Gate.CAL_DEFAULT_MS / 1000:g} seconds"),
+    ("comp_rms_window", "desc", f"({Comp.MIN_RMS_WINDOW_MS:g} – {Comp.MAX_RMS_WINDOW_MS:g} ms)"),
+    (
+        "sgate_sensitivity",
+        "desc",
+        f"({Speech.SENS_ON_AT_ZERO:.2f} → {Speech.SENS_ON_AT_ZERO - Speech.SENS_ON_SPAN:.2f} "
+        f"speech probability) and the close threshold {Speech.SENS_OFF_GAP:g} below it",
+    ),
+    (
+        "sgate_lookahead",
+        "suggestions",
+        f"Range {Speech.MIN_LOOKAHEAD_MS} ms – {Speech.MAX_LOOKAHEAD_MS // 1000} s",
+    ),
+    ("sgate_thresholds", "desc", f"at least {Speech.THRESH_GAP_MIN:g} below open"),
+    ("sgate_min_level", "desc", f"dips {Speech.LEVEL_HYSTERESIS_DB:g} dB below"),
+)
 NOT_INSIDE_A_NUMBER = r"(?<![\d.\-])"  # so that "0 ms" is not found in "20 ms"
 
 
@@ -85,6 +106,21 @@ class TestWebappHelpTextDefaults:
                     NOT_INSIDE_A_NUMBER + re.escape(words.format(**defaults[node])),
                     texts[key]["suggestions"],
                 )
+            }
+            assert wrong == {}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_named_limits_are_those_of_the_backend(self) -> None:
+        """A changed range or margin has to reach the help text that names it."""
+        try:
+            texts = TestWebappHelpTextDefaults.c_HelpTexts()
+            wrong = {
+                key: (words, texts[key][field])
+                for key, field, words in NAMED_LIMITS
+                if words not in texts[key][field]
             }
             assert wrong == {}
         except Exception:
