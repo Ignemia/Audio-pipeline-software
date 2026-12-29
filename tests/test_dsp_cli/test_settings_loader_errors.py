@@ -6,6 +6,7 @@ from pathlib import Path
 from src.dsp_cli import NodeSettingsLoader
 from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.aec import AecParamKeys
+from src.dsp_nodes.denoise import DenoiseNode
 from src.dsp_nodes.speech_gate import SpeechGateNode, SpeechGateParamKeys
 
 
@@ -45,6 +46,11 @@ class TestSettingsLoaderErrors:
             assert settings is not None and NodeSettingsLoader.s_Apply(node, settings).m_is_ok()
             assert node.m_parameters[keys.HANGOVER_MS] == 900
             assert node.m_parameters[keys.PRESET] == "custom"
+            path.write_text(json.dumps({"limit": 40, "preset": "balanced"}))
+            settings = NodeSettingsLoader.s_Load(path, "denoise").m_get_data()
+            denoise = DenoiseNode()
+            assert settings is not None and NodeSettingsLoader.s_Apply(denoise, settings).m_is_ok()
+            assert denoise.m_parameters["limit"] == 40
         except Exception:
             raise
         finally:
