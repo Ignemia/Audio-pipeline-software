@@ -5,7 +5,6 @@ import { CANVAS_MARGIN_PX, DRAG_CLICK_GUARD_MS, WIRE_TITLE } from '../constants/
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { InputPin, NodeId, NodePosition, PinId } from '../types/pipeline';
 import { isNodeLocked } from '../workstation/appFacts';
-import { connection } from '../workstation/connection';
 import { engineHealth } from '../workstation/statePoll';
 import { getAppliedMonitorNodeIds, listening, toggleGeneralMonitorNode } from '../workstation/wsAudition';
 import { showToast } from '../workstation/toast';
@@ -31,7 +30,7 @@ import {
   ui,
   windowSize,
 } from '../workstation/wsState';
-import { layoutPositionsPayload, syncLayout } from '../workstation/settingsSave';
+import { saveCardPlaces } from '../workstation/settingsSave';
 import {
   computeAdaptiveWireBezier,
   computePinDocks,
@@ -273,7 +272,7 @@ function onContainerPointerDown(ev: PointerEvent): void {
     window.setTimeout(() => {
       ui.justDraggedNode = false;
     }, DRAG_CLICK_GUARD_MS);
-    if (persist && !connection.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
+    if (persist) void saveCardPlaces();
   };
   stopActivePointer = startPointerDrag(ev, {
     /** Move the card with the pointer. */

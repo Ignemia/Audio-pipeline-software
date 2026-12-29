@@ -11,7 +11,7 @@ import { savedNotLiveText } from './savedNotLive';
 import { tellChangeLost } from './saveFailure';
 import { showToast } from './toast';
 import { listening } from './wsAudition';
-import { apiCall, dataOf, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
+import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { activeNodes, globalState, graphEdges, nodePositions, nodeStates, toDomNodeId, windowSize } from './wsState';
 import { adoptBufferSize } from './wsTransport';
 
@@ -65,21 +65,28 @@ export function markPresetCustom(alsoSave: GlobalSyncPayload = {}): void {
 }
 
 /** The card places as the app saves them. */
-export function layoutPositionsPayload(): Record<string, { x: number; y: number }> {
+function layoutPositionsPayload(): Record<string, { x: number; y: number }> {
   const out: Record<string, { x: number; y: number }> = {};
   for (const [nid, pos] of Object.entries(nodePositions)) out[toDomNodeId(nid)] = { x: pos.x, y: pos.y };
   return out;
 }
 
-/** Save card places or window size. */
-export async function syncLayout(payload: Record<string, unknown>): Promise<boolean> {
+/** Save a part of the layout; a failure names it. */
+export async function syncLayout(payload: Record<string, unknown>, name: string): Promise<boolean> {
   if (!connection.online || connection.isHydrating) return false;
   try {
     const res = await apiCall('PUT', API_PATHS.layout, payload);
+    if (!isSuccess(res)) showToast(`The ${name} not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error');
     return isSuccess(res);
-  } catch {
+  } catch (err) {
+    showToast(`The ${name} not saved. ${failureText(err)}`, 'error');
     return false;
   }
+}
+
+/** Save where the cards are now. */
+export async function saveCardPlaces(): Promise<boolean> {
+  return syncLayout({ node_positions: layoutPositionsPayload() }, 'card places were');
 }
 
 /** Save the whole page's settings at once. */

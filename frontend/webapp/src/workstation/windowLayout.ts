@@ -10,7 +10,6 @@ import {
   TIGHT_STATS_BELOW,
 } from '../constants/windowLayout';
 import { WIN_BOUNDS } from '../constants/pipelineDefaults';
-import { connection } from './connection';
 import { windowSize } from './wsState';
 import { syncLayout } from './settingsSave';
 
@@ -39,7 +38,7 @@ export function showWindowSize(w: number, h: number): void {
 
 /** Save the window size as it is now; nothing while the saved values are being loaded. */
 export function saveWindowSize(): void {
-  if (!connection.isHydrating) void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
+  void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } }, 'window size was');
 }
 
 /** A window size the user chose: take it and save it. */

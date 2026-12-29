@@ -13,7 +13,7 @@ import { APP_NOT_RUNNING_TOAST, TOAST_LONG_MS } from '../constants/toastConstant
 import { num, numOrNull, record } from './apiValues';
 import { connection } from './connection';
 import { showToast } from './toast';
-import { apiCall, dataOf, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
+import { apiCall, dataOf, fetchData, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { nodeStates, popup } from './wsState';
 
 /** Whether the room is measured now. Only this module changes it. */
@@ -24,7 +24,7 @@ async function waitForCalibration(durationMs: number): Promise<{ outcome: string
   let waitMs = durationMs;
   for (let poll = 0; poll < GateUiConstants.CALIBRATION_POLLS; poll++) {
     await new Promise((resolve) => window.setTimeout(resolve, waitMs));
-    const data = dataOf(await apiCall('GET', `${API_PATHS.nodes}/gate`));
+    const data = await fetchData(`${API_PATHS.nodes}/gate`); // one lost answer does not end the measurement
     const outcome = record(record(data?.telemetry).custom_metrics)[GATE_TELEMETRY.calibrationResult];
     if (typeof outcome === 'string' && outcome !== CALIBRATION_RUNNING) return { outcome, params: record(data?.params) };
     waitMs = GateUiConstants.CALIBRATION_POLL_MS;

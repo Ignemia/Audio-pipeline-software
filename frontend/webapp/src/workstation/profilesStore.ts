@@ -7,7 +7,7 @@ import { postProfileChoice, requestProfiles, type UsageProfile } from './profile
 import { pollServerState } from './statePoll';
 import { showToast } from './toast';
 import { openAppTab } from './useAppTab';
-import { acceptedData, isSuccess, messageOf } from './wsHttp';
+import { acceptedData, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 
 export const PROFILE_SKIPPED = 'skipped';
 
@@ -50,16 +50,26 @@ export async function askOnFirstStart(): Promise<boolean> {
   return isFirst;
 }
 
-/** Closing without a choice counts as "keep my settings", so the question does not come back. */
+/** Say that the app did not note the answer. */
+function tellNotSkipped(reason: string): false {
+  showToast(`Your answer was not saved, so the question comes back at the next start. ${reason}`, 'error', TOAST_LONG_MS);
+  return false;
+}
+
+/**
+ * Closing without a choice counts as "keep my settings", so the question does not come back. While a
+ * chosen profile is still being applied, that is the answer.
+ */
 export async function skipProfiles(): Promise<boolean> {
   profileStore.open = false;
-  if (profileStore.current !== '') return true;
+  if (profileStore.current !== '' || profileStore.busy) return true;
   try {
     const res = await postProfileChoice({ profile: PROFILE_SKIPPED });
-    if (isSuccess(res)) profileStore.current = PROFILE_SKIPPED;
-    return isSuccess(res);
-  } catch {
-    return false;
+    if (!isSuccess(res)) return tellNotSkipped(messageOf(res, REFUSED_TEXT));
+    profileStore.current = PROFILE_SKIPPED;
+    return true;
+  } catch (err) {
+    return tellNotSkipped(failureText(err));
   }
 }
 

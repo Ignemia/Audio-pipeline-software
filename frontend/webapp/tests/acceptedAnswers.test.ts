@@ -18,7 +18,7 @@ const { syncAudition } = await import('../src/workstation/wsAudition.ts');
 const CHANGES: Array<[string, () => Promise<boolean>]> = [
   ['a node', () => sync.syncNodeParams('gate', nodeStates.gate)],
   ['a global setting', () => sync.syncGlobalSettings({ buffer: 256 })],
-  ['the card places', () => sync.syncLayout({ node_positions: {} })],
+  ['the card places', () => sync.saveCardPlaces()],
   ['the wiring', () => sync.syncGraphEdges([...graphEdges.value])],
   ['all settings', () => sync.syncFullSettingsSnapshot()],
   ['the output', () => putOutputRouting({ master_output_device: '' })],
