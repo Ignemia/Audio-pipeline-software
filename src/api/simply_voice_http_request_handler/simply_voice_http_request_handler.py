@@ -405,7 +405,8 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             self.send_response(HttpServerConstants.HTTP_OK)
             self.send_header(HttpServerConstants.HEADER_CONTENT_LENGTH, "0")
-            self.send_header(HttpServerConstants.HEADER_ALLOW, "GET, POST, PUT, DELETE, OPTIONS")
+            verbs = ", ".join(verb.value for verb in HttpMethod)
+            self.send_header(HttpServerConstants.HEADER_ALLOW, verbs)
             self.end_headers()
             return True
         except Exception:

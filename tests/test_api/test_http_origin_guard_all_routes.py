@@ -6,7 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from src.api import ApiRoute, ApiRouter, HostOriginGuard, HttpControlServerService, HttpMethod
+from src.api import (
+    ApiRoute,
+    ApiRouter,
+    HostOriginGuard,
+    HttpControlServerService,
+    HttpMethod,
+    SimplyVoiceHttpRequestHandler,
+)
 from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
@@ -101,6 +108,25 @@ class TestHttpOriginGuardAllRoutes:
                 message = json.loads(conn.getresponse().read())["message"]
                 conn.close()
                 assert "stream" not in message.lower()
+            finally:
+                server.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_options_allows_every_verb_the_handler_answers(self, tmp_path: Path) -> None:
+        """The Allow header lists each do_<VERB> method of the handler, HEAD among them."""
+        try:
+            server, port = self.c_Start(tmp_path)
+            try:
+                allow = self.c_Request(port, "OPTIONS", PATHS[0], {})[1]["allow"]
+                handled = {
+                    name.removeprefix("do_")
+                    for name in dir(SimplyVoiceHttpRequestHandler)
+                    if name.startswith("do_")
+                }
+                assert set(allow.split(", ")) == handled
             finally:
                 server.m_stop()
         except Exception:
