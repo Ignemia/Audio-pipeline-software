@@ -15,6 +15,7 @@ from src.audio import (
     LoopbackReferenceService,
     WasapiComVtableCaller,
     WasapiLoopbackConstants,
+    WasapiMixFormat,
 )
 from src.audio.wasapi_loopback_stream.utils import Audio_Drain_Capture_Packets
 from tests.support.engine_stack import EngineStack
@@ -270,7 +271,9 @@ class TestLoopbackReopen:
             monkeypatch.setattr(
                 WasapiComVtableCaller, "s_CallHr", staticmethod(lambda *_args: hresult)
             )
-            packet = Audio_Drain_Capture_Packets(ctypes.c_void_p(1), 1920, 8, 2, 32, True)
+            packet = Audio_Drain_Capture_Packets(
+                ctypes.c_void_p(1), 1920, WasapiMixFormat(48000, 2, 32, 8, True)
+            )
             assert packet.m_frame_count() == 0
             assert packet.m_is_error is is_error
         except Exception:

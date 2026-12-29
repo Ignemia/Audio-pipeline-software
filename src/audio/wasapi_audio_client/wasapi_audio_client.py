@@ -48,6 +48,23 @@ class WasapiAudioClient:
             pass
 
     @staticmethod
+    def s_GetMixFormat(client_pointer: ctypes.c_void_p) -> ctypes.c_void_p | None:
+        """Return the format Windows mixes in, or None; the caller frees it as COM task memory."""
+        try:
+            format_pointer = ctypes.c_void_p()
+            hresult = WasapiComVtableCaller.s_CallHr(
+                client_pointer,
+                WasapiLoopbackConstants.SLOT_AC_GET_MIX_FORMAT,
+                [ctypes.POINTER(ctypes.c_void_p)],
+                [ctypes.byref(format_pointer)],
+            )
+            return format_pointer if hresult >= 0 and format_pointer.value else None
+        except Exception:
+            return None
+        finally:
+            pass
+
+    @staticmethod
     def s_GetService(
         client_pointer: ctypes.c_void_p, interface_id: str
     ) -> ctypes.c_void_p | None:

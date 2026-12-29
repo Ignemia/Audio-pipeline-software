@@ -9,10 +9,18 @@ from typing import Any
 import numpy as np
 import pytest
 
+from src.audio import (
+    WasapiComVtableCaller,
+    WasapiLoopbackEnumerator,
+    WasapiLoopbackStream,
+    WasapiMixFormat,
+    WasapiRenderEndpoint,
+    WaveFormatExStruct,
+)
 from src.audio import WasapiLoopbackConstants as Wasapi
-from src.audio import WasapiLoopbackEnumerator, WaveFormatExStruct
 from src.audio.wasapi_loopback_enumerator import wasapi_loopback_enumerator as enum_mod
 from src.audio.wasapi_loopback_stream import utils as stream_utils
+from src.audio.wasapi_loopback_stream import wasapi_loopback_stream as stream_mod
 from src.audio.wasapi_silent_render_keeper import utils as keeper_utils
 from src.dsp_core import ServiceResult
 from tests.support.scripted_com_calls import ScriptedComCalls
@@ -48,7 +56,7 @@ class TestWasapiCaptureCalls:
         """Drain the scripted capture client as stereo float32."""
         try:
             return stream_utils.Audio_Drain_Capture_Packets(
-                ctypes.c_void_p(CAPTURE), 1920, 8, 2, Wasapi.BITS_32, True
+                ctypes.c_void_p(CAPTURE), 1920, WasapiMixFormat(48000, 2, 32, 8, True)
             )
         except Exception:
             raise
@@ -139,16 +147,14 @@ class TestWasapiCaptureCalls:
             )
             flags: list[int] = []
             monkeypatch.setattr(stream_utils, "NamedEvent", lambda **_: event)
-            monkeypatch.setattr(
-                stream_utils,
-                "Audio_Activate_Audio_Client",
-                lambda _device: ctypes.c_void_p(FALLBACK),
-            )
+            com.m_on(DEVICE, Wasapi.SLOT_DEV_ACTIVATE, ScriptedComCalls.s_Set({3: FALLBACK}))
             com.m_on(CLIENT, Wasapi.SLOT_AC_INITIALIZE, lambda args: flags.append(args[1]) or 0)
             com.m_on(FALLBACK, Wasapi.SLOT_AC_INITIALIZE, lambda args: flags.append(args[1]) or 0)
             com.m_on(CLIENT, Wasapi.SLOT_AC_SET_EVENT_HANDLE, ScriptedComCalls.s_Set({}, -1))
             result = stream_utils.Audio_Init_Event_Or_Polling_Client(
-                ctypes.c_void_p(DEVICE), ctypes.c_void_p(CLIENT), ctypes.c_void_p(1)
+                WasapiRenderEndpoint(ctypes.c_void_p(DEVICE)),
+                ctypes.c_void_p(CLIENT),
+                ctypes.c_void_p(1),
             )
             handles = result.m_get_data()
             assert handles is not None and handles.m_event is None
@@ -157,10 +163,60 @@ class TestWasapiCaptureCalls:
             assert com.m_calls == [
                 (CLIENT, Wasapi.SLOT_AC_INITIALIZE),
                 (CLIENT, Wasapi.SLOT_AC_SET_EVENT_HANDLE),
+                (DEVICE, Wasapi.SLOT_DEV_ACTIVATE),
                 (FALLBACK, Wasapi.SLOT_AC_INITIALIZE),
             ]
             loopback = Wasapi.AUDCLNT_STREAMFLAGS_LOOPBACK
             assert flags == [loopback | Wasapi.AUDCLNT_STREAMFLAGS_EVENTCALLBACK, loopback]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("has_capture_client", [True, False])
+    def test_a_speaker_is_opened_and_every_object_given_back(
+        self, monkeypatch: pytest.MonkeyPatch, has_capture_client: bool
+    ) -> None:
+        """Enumerator and device go at once, the clients on close or when the opening fails."""
+        try:
+            com = ScriptedComCalls(monkeypatch)
+            enumerator = 0x100
+            monkeypatch.setattr(sys, "platform", "win32")
+            monkeypatch.setattr(stream_mod, "WindowsComApartmentScope", nullcontext)
+            monkeypatch.setattr(
+                WasapiComVtableCaller,
+                "s_CreateDeviceEnumerator",
+                lambda: ServiceResult.s_Ok(ctypes.c_void_p(enumerator)),
+            )
+            mix = WaveFormatExStruct(
+                wFormatTag=Wasapi.WAVE_FORMAT_IEEE_FLOAT,
+                nChannels=2,
+                nSamplesPerSec=44100,
+                nBlockAlign=8,
+                wBitsPerSample=32,
+            )
+            com.m_on(enumerator, Wasapi.SLOT_GET_DEVICE, ScriptedComCalls.s_Set({1: DEVICE}))
+            com.m_on(DEVICE, Wasapi.SLOT_DEV_ACTIVATE, ScriptedComCalls.s_Set({3: CLIENT}))
+            com.m_on(
+                CLIENT,
+                Wasapi.SLOT_AC_GET_MIX_FORMAT,
+                ScriptedComCalls.s_Set({0: ctypes.addressof(mix)}),
+            )
+            capture_client = CAPTURE if has_capture_client else 0
+            com.m_on(
+                CLIENT, Wasapi.SLOT_AC_GET_SERVICE, ScriptedComCalls.s_Set({1: capture_client})
+            )
+            stream = WasapiLoopbackStream("speaker")
+            assert stream.m_open().m_is_ok() is has_capture_client
+            assert stream.m_get_native_sample_rate() == 44100
+            assert stream.m_get_device_period_frames() == 441
+            if has_capture_client:
+                assert com.m_released == [enumerator, DEVICE]
+                assert stream.m_is_event_driven()
+                stream.m_close()
+                assert com.m_released == [enumerator, DEVICE, CAPTURE, CLIENT]
+            else:
+                assert com.m_released == [enumerator, DEVICE, CLIENT]
         except Exception:
             raise
         finally:
@@ -251,24 +307,15 @@ class TestWasapiCaptureCalls:
         """Without a buffer size nothing of it is kept; the device is released either way."""
         try:
             com = ScriptedComCalls(monkeypatch)
-            monkeypatch.setattr(
-                keeper_utils,
-                "Audio_Resolve_Device_Ptr",
-                lambda _enum, _id: ctypes.c_void_p(DEVICE),
-            )
-            monkeypatch.setattr(
-                keeper_utils,
-                "Audio_Activate_Audio_Client",
-                lambda _device: ctypes.c_void_p(CLIENT),
-            )
+            com.m_on(DEVICE, Wasapi.SLOT_DEV_ACTIVATE, ScriptedComCalls.s_Set({3: CLIENT}))
             com.m_on(CLIENT, Wasapi.SLOT_AC_GET_MIX_FORMAT, ScriptedComCalls.s_Set({0: 5}))
+            endpoint = WasapiRenderEndpoint(ctypes.c_void_p(DEVICE))
             com.m_on(
                 CLIENT, Wasapi.SLOT_AC_GET_BUFFER_SIZE, ScriptedComCalls.s_Set({0: buffer_frames})
             )
             com.m_on(CLIENT, Wasapi.SLOT_AC_GET_SERVICE, ScriptedComCalls.s_Set({1: RENDER}))
-            client, render, frames = keeper_utils.Audio_Resolve_Render_Client(
-                ctypes.c_void_p(1), "speaker"
-            )
+            client, render, frames = keeper_utils.Audio_Open_Render_Client(endpoint)
+            endpoint.m_release()
             assert frames == buffer_frames
             if buffer_frames:
                 assert client is not None and client.value == CLIENT
@@ -278,6 +325,7 @@ class TestWasapiCaptureCalls:
                 assert client is None and render is None
                 assert sorted(com.m_released) == [CLIENT, DEVICE, RENDER]
             assert [slot for _pointer, slot in com.m_calls] == [
+                Wasapi.SLOT_DEV_ACTIVATE,
                 Wasapi.SLOT_AC_GET_MIX_FORMAT,
                 Wasapi.SLOT_AC_INITIALIZE,
                 Wasapi.SLOT_AC_GET_BUFFER_SIZE,

@@ -6,7 +6,8 @@ import sys
 from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
-from src.audio.wasapi_silent_render_keeper.utils import Audio_Resolve_Render_Client
+from src.audio.wasapi_render_endpoint import WasapiRenderEndpoint
+from src.audio.wasapi_silent_render_keeper.utils import Audio_Open_Render_Client
 from src.dsp_core import ServiceResult
 from src.win32 import WindowsComApartmentScope
 
@@ -47,17 +48,13 @@ class WasapiSilentRenderKeeper:
                 return ServiceResult.s_Ok(True, WasapiLoopbackConstants.MSG_SILENT_KEEPER_STARTED)
 
             with WindowsComApartmentScope():
-                enum_ptr: ctypes.c_void_p | None = None
-                try:
-                    enum_res = WasapiComVtableCaller.s_CreateDeviceEnumerator()
-                    enum_ptr = enum_res.m_get_data()
-                    if enum_res.m_is_err() or enum_ptr is None:
-                        return ServiceResult.s_Err(
-                            WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
-                        )
-                    client_ptr, render_ptr, buf_frames = Audio_Resolve_Render_Client(
-                        enum_ptr, self.__m_endpoint_id
+                endpoint = WasapiRenderEndpoint.s_Open(self.__m_endpoint_id).m_get_data()
+                if endpoint is None:
+                    return ServiceResult.s_Err(
+                        WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
                     )
+                try:
+                    client_ptr, render_ptr, buf_frames = Audio_Open_Render_Client(endpoint)
                     if client_ptr is None or render_ptr is None or buf_frames <= 0:
                         return ServiceResult.s_Err(
                             WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
@@ -76,7 +73,7 @@ class WasapiSilentRenderKeeper:
                         True, WasapiLoopbackConstants.MSG_SILENT_KEEPER_STARTED
                     )
                 finally:
-                    WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
+                    endpoint.m_release()
         except Exception:
             self.m_stop()
             return ServiceResult.s_Err(

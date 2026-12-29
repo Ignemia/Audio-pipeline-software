@@ -1,4 +1,4 @@
-"""COM format inspection, activation, and packet drain helpers for WasapiLoopbackStream."""
+"""COM activation and packet drain helpers for WasapiLoopbackStream."""
 
 import ctypes
 import time
@@ -9,40 +9,12 @@ from src.audio.loopback_client_handles import LoopbackClientHandles
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
-from src.audio.wasapi_com_vtable_caller.utils import Audio_Activate_Audio_Client
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
-from src.audio.wave_format_ex_struct import WaveFormatExStruct
-from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
+from src.audio.wasapi_mix_format import WasapiMixFormat
+from src.audio.wasapi_render_endpoint import WasapiRenderEndpoint
 from src.dsp_core import DspBaseConstants, ServiceResult
 from src.win32 import NamedEvent
-
-
-def Audio_Parse_Wave_Format(fmt_ptr: ctypes.c_void_p) -> tuple[int, int, int, int, bool]:
-    """Extract (sample_rate, channels, bits_per_sample, block_align, is_float) from WAVEFORMATEX."""
-    try:
-        wfx = ctypes.cast(fmt_ptr, ctypes.POINTER(WaveFormatExStruct)).contents
-        tag = int(wfx.wFormatTag)
-        sample_rate = int(wfx.nSamplesPerSec)
-        channels = max(1, int(wfx.nChannels))
-        bits = int(wfx.wBitsPerSample)
-        align = int(wfx.nBlockAlign)
-        is_float = tag == WasapiLoopbackConstants.WAVE_FORMAT_IEEE_FLOAT
-        if tag == WasapiLoopbackConstants.WAVE_FORMAT_EXTENSIBLE:
-            ext = ctypes.cast(fmt_ptr, ctypes.POINTER(WaveFormatExtensibleStruct)).contents
-            sub_uuid = ext.SubFormat.m_to_uuid_str()
-            is_float = sub_uuid == WasapiLoopbackConstants.SUBTYPE_IEEE_FLOAT
-        return (sample_rate, channels, bits, align, is_float)
-    except Exception:
-        return (
-            DspBaseConstants.DEFAULT_SAMPLE_RATE,
-            WasapiLoopbackConstants.FALLBACK_CHANNELS,
-            WasapiLoopbackConstants.BITS_32,
-            WasapiLoopbackConstants.DEFAULT_BLOCK_ALIGN,
-            True,
-        )
-    finally:
-        pass
 
 
 def Audio_Query_Period_Frames(client_ptr: ctypes.c_void_p, sample_rate: int) -> int:
@@ -70,7 +42,7 @@ def Audio_Query_Period_Frames(client_ptr: ctypes.c_void_p, sample_rate: int) -> 
 
 
 def Audio_Init_Event_Or_Polling_Client(
-    dev_ptr: ctypes.c_void_p,
+    endpoint: WasapiRenderEndpoint,
     initial_client: ctypes.c_void_p,
     fmt_ptr: ctypes.c_void_p,
 ) -> ServiceResult[LoopbackClientHandles]:
@@ -97,7 +69,7 @@ def Audio_Init_Event_Or_Polling_Client(
                 wake_up.m_close()
 
         WasapiComVtableCaller.s_ReleaseCom(initial_client)
-        fallback_client = Audio_Activate_Audio_Client(dev_ptr)
+        fallback_client = endpoint.m_activate_client()
         if fallback_client is None:
             return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL)
         hr_fb = WasapiAudioClient.s_Initialize(
@@ -156,10 +128,7 @@ def Audio_Query_Next_Packet_Frames(capture_client: ctypes.c_void_p) -> tuple[int
 
 def Audio_Read_Capture_Packet(
     capture_client: ctypes.c_void_p,
-    block_align: int,
-    channels: int,
-    bits_per_sample: int,
-    is_float: bool,
+    mix_format: WasapiMixFormat,
 ) -> LoopbackPacket:
     """Take one queued packet out of IAudioCaptureClient and give its buffer back."""
     try:
@@ -196,10 +165,8 @@ def Audio_Read_Capture_Packet(
             if n_frames > 0 and pkt_flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_SILENT:
                 samples = np.zeros(n_frames, dtype=np.float32)
             elif n_frames > 0 and data_ptr.value:
-                raw = ctypes.string_at(data_ptr.value, n_frames * block_align)
-                samples = Audio_Decode_Loopback_Bytes(
-                    raw, n_frames, channels, bits_per_sample, is_float
-                )
+                raw = ctypes.string_at(data_ptr.value, n_frames * mix_format.m_block_align)
+                samples = Audio_Decode_Loopback_Bytes(raw, n_frames, mix_format)
                 is_silent = False
             return LoopbackPacket(
                 samples=samples,
@@ -225,10 +192,7 @@ def Audio_Read_Capture_Packet(
 def Audio_Drain_Capture_Packets(
     capture_client: ctypes.c_void_p,
     max_frames: int,
-    block_align: int,
-    channels: int,
-    bits_per_sample: int,
-    is_float: bool,
+    mix_format: WasapiMixFormat,
 ) -> LoopbackPacket:
     """Drain queued IAudioCaptureClient packets into one merged LoopbackPacket."""
     try:
@@ -242,9 +206,7 @@ def Audio_Drain_Capture_Packets(
         read_failed = False
 
         while queued_frames > 0 and collected < max_frames:
-            packet = Audio_Read_Capture_Packet(
-                capture_client, block_align, channels, bits_per_sample, is_float
-            )
+            packet = Audio_Read_Capture_Packet(capture_client, mix_format)
             if packet.m_is_error:
                 read_failed = True
                 break

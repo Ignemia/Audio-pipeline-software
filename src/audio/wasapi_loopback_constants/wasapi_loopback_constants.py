@@ -46,7 +46,6 @@ class WasapiLoopbackConstants:
     DEFAULT_FRIENDLY_NAME: str = "OS Default Speaker Output"
     FALLBACK_CHANNELS: int = 2
     MAX_PACKET_FRAMES: int = 1920
-    DEFAULT_BLOCK_ALIGN: int = 8
     BYTES_PER_INT24: int = 3
     CAPTURE_POLL_SLEEP_S: float = 0.002
     STOP_JOIN_TIMEOUT_S: float = 1.5

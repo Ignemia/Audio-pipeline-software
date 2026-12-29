@@ -6,13 +6,9 @@ import sys
 from src.audio.loopback_device_info import LoopbackDeviceInfo
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
-from src.audio.wasapi_loopback_enumerator.utils import (
-    Audio_Probe_Mix_Format,
-    Audio_Read_Default_Render_Id,
-    Audio_Read_Device_Id,
-    Audio_Read_Friendly_Name,
-)
-from src.dsp_core import ServiceResult
+from src.audio.wasapi_mix_format import WasapiMixFormat
+from src.audio.wasapi_render_endpoint import WasapiRenderEndpoint
+from src.dsp_core import DspBaseConstants, ServiceResult
 from src.win32 import WindowsComApartmentScope
 
 
@@ -34,7 +30,7 @@ class WasapiLoopbackEnumerator:
                     if enum_res.m_is_err() or enum_ptr is None:
                         return ServiceResult.s_Err(enum_res.m_get_message(), data=[])
 
-                    default_id = Audio_Read_Default_Render_Id(enum_ptr)
+                    default_id = self.c_ReadDefaultId(enum_ptr)
                     hr_col = WasapiComVtableCaller.s_CallHr(
                         enum_ptr,
                         WasapiLoopbackConstants.SLOT_ENUM_ENDPOINTS,
@@ -67,21 +63,9 @@ class WasapiLoopbackEnumerator:
                         )
                         if hr_item < 0 or not item_ptr.value:
                             continue
-                        try:
-                            dev_id = Audio_Read_Device_Id(item_ptr)
-                            name = Audio_Read_Friendly_Name(item_ptr)
-                            sample_rate, channels = Audio_Probe_Mix_Format(item_ptr)
-                            devices.append(
-                                LoopbackDeviceInfo(
-                                    endpoint_id=dev_id,
-                                    name=name,
-                                    sample_rate=sample_rate,
-                                    channels=channels,
-                                    is_default=bool(default_id and dev_id == default_id),
-                                )
-                            )
-                        finally:
-                            WasapiComVtableCaller.s_ReleaseCom(item_ptr)
+                        devices.append(
+                            self.c_Describe(WasapiRenderEndpoint(item_ptr), default_id)
+                        )
 
                     devices.sort(
                         key=lambda device: (
@@ -98,6 +82,39 @@ class WasapiLoopbackEnumerator:
         finally:
             pass
 
+    @staticmethod
+    def c_Describe(endpoint: WasapiRenderEndpoint, default_id: str) -> LoopbackDeviceInfo:
+        """Read what the page shows of one speaker, then release it."""
+        try:
+            endpoint_id = endpoint.m_get_id()
+            mix: WasapiMixFormat | None = endpoint.m_read_mix_format()
+            return LoopbackDeviceInfo(
+                endpoint_id=endpoint_id,
+                name=endpoint.m_get_name(),
+                sample_rate=mix.m_sample_rate if mix else DspBaseConstants.DEFAULT_SAMPLE_RATE,
+                channels=mix.m_channels if mix else WasapiLoopbackConstants.FALLBACK_CHANNELS,
+                is_default=bool(default_id and endpoint_id == default_id),
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Speaker cannot be described: {exc}") from exc
+        finally:
+            endpoint.m_release()
+
+    @staticmethod
+    def c_ReadDefaultId(enumerator: ctypes.c_void_p) -> str:
+        """Return the id of the Windows default speaker ('' when there is none)."""
+        endpoint: WasapiRenderEndpoint | None = None
+        try:
+            endpoint = WasapiRenderEndpoint.s_Find(
+                enumerator, WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
+            )
+            return endpoint.m_get_id() if endpoint is not None else ""
+        except Exception:
+            return ""
+        finally:
+            if endpoint is not None:
+                endpoint.m_release()
+
     def m_get_default_endpoint_id(self) -> str:
         """Return the ID of the default speaker without scanning the others ('' if unknown)."""
         try:
@@ -108,7 +125,7 @@ class WasapiLoopbackEnumerator:
                 if enum_ptr is None:
                     return ""
                 try:
-                    return Audio_Read_Default_Render_Id(enum_ptr)
+                    return self.c_ReadDefaultId(enum_ptr)
                 finally:
                     WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
         except Exception:

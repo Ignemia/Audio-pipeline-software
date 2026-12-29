@@ -71,8 +71,10 @@ from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_enumerator import WasapiLoopbackEnumerator
 from src.audio.wasapi_loopback_stream import WasapiLoopbackStream
 from src.audio.wasapi_loopback_stream_factory import WasapiLoopbackStreamFactory
+from src.audio.wasapi_mix_format import WasapiMixFormat
 from src.audio.wasapi_prop_variant_struct import WasapiPropVariantStruct
 from src.audio.wasapi_property_key_struct import WasapiPropertyKeyStruct
+from src.audio.wasapi_render_endpoint import WasapiRenderEndpoint
 from src.audio.wasapi_silent_render_keeper import WasapiSilentRenderKeeper
 from src.audio.wav_track_writer import WavTrackWriter
 from src.audio.wave_format_ex_struct import WaveFormatExStruct
@@ -161,8 +163,10 @@ __all__ = [
     "WasapiLoopbackEnumerator",
     "WasapiLoopbackStream",
     "WasapiLoopbackStreamFactory",
+    "WasapiMixFormat",
     "WasapiPropVariantStruct",
     "WasapiPropertyKeyStruct",
+    "WasapiRenderEndpoint",
     "WasapiSilentRenderKeeper",
     "WavTrackWriter",
     "WaveFormatExStruct",

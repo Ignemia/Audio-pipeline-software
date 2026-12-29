@@ -9,6 +9,7 @@ from src.audio import (
     LoopbackJsonKeys,
     LoopbackPacket,
     LoopbackReferenceService,
+    WasapiMixFormat,
 )
 from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
@@ -26,21 +27,27 @@ class TestLoopbackReferenceService:
         try:
             f32_raw = np.array([[0.5, -0.1], [0.2, 0.4]], dtype="<f4").tobytes()
             np.testing.assert_allclose(
-                Audio_Decode_Loopback_Bytes(f32_raw, 2, 2, 32, True),
+                Audio_Decode_Loopback_Bytes(
+                    f32_raw, 2, WasapiMixFormat(48000, 2, 32, 8, True)
+                ),
                 np.array([0.2, 0.3], dtype=np.float32),
                 atol=1e-6,
             )
 
             i16_raw = np.array([[16384, 16384], [-16384, -16384]], dtype="<i2").tobytes()
             np.testing.assert_allclose(
-                Audio_Decode_Loopback_Bytes(i16_raw, 2, 2, 16, False),
+                Audio_Decode_Loopback_Bytes(
+                    i16_raw, 2, WasapiMixFormat(48000, 2, 16, 4, False)
+                ),
                 np.array([0.5, -0.5], dtype=np.float32),
                 atol=1e-4,
             )
 
             i24_raw = bytes([0x00, 0x00, 0x40])
             np.testing.assert_allclose(
-                Audio_Decode_Loopback_Bytes(i24_raw, 1, 1, 24, False),
+                Audio_Decode_Loopback_Bytes(
+                    i24_raw, 1, WasapiMixFormat(48000, 1, 24, 3, False)
+                ),
                 np.array([0.5], dtype=np.float32),
                 atol=1e-5,
             )
@@ -150,7 +157,9 @@ class TestLoopbackReferenceService:
             stereo = (0.4 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
             buf[:, 0] = stereo
             buf[:, 1] = stereo
-            decoded = Audio_Decode_Loopback_Bytes(buf.tobytes(), frames, 8, 32, True)
+            decoded = Audio_Decode_Loopback_Bytes(
+                buf.tobytes(), frames, WasapiMixFormat(48000, 8, 32, 32, True)
+            )
             np.testing.assert_allclose(decoded, stereo, atol=1e-5)
         except Exception:
             raise

@@ -11,6 +11,7 @@ from src.audio import (
     WasapiComVtableCaller,
     WasapiLoopbackEnumerator,
     WasapiLoopbackStream,
+    WasapiRenderEndpoint,
     WasapiSilentRenderKeeper,
 )
 from src.audio.wasapi_loopback_enumerator import wasapi_loopback_enumerator as enum_mod
@@ -53,7 +54,7 @@ class TestWasapiComLifetime:
                 "s_CreateDeviceEnumerator",
                 staticmethod(lambda: ServiceResult.s_Ok(fake_enum)),
             )
-            monkeypatch.setattr(stream_mod, "Audio_Resolve_Device_Ptr", lambda _e, _id: None)
+            monkeypatch.setattr(WasapiRenderEndpoint, "s_Find", lambda _enum, _id: None)
             monkeypatch.setattr(
                 WasapiComVtableCaller,
                 "s_ReleaseCom",
@@ -154,9 +155,12 @@ class TestWasapiComLifetime:
                 staticmethod(lambda: ServiceResult.s_Ok(fake_enum)),
             )
             monkeypatch.setattr(
-                keeper_mod,
-                "Audio_Resolve_Render_Client",
-                lambda _e, _id: (None, None, 0),
+                WasapiRenderEndpoint,
+                "s_Find",
+                lambda _enum, _id: WasapiRenderEndpoint(ctypes.c_void_p(0x3103)),
+            )
+            monkeypatch.setattr(
+                keeper_mod, "Audio_Open_Render_Client", lambda _endpoint: (None, None, 0)
             )
             monkeypatch.setattr(
                 WasapiComVtableCaller,
@@ -166,7 +170,8 @@ class TestWasapiComLifetime:
 
             res = WasapiSilentRenderKeeper().m_start()
             assert res.m_is_err()
-            assert events == ["com_enter", f"release:{fake_enum.value}", "com_exit"]
+            released = [f"release:{fake_enum.value}", f"release:{0x3103}"]
+            assert events == ["com_enter", *released, "com_exit"]
         except Exception:
             raise
         finally:
@@ -190,10 +195,10 @@ class TestWasapiComLifetime:
             )
             fallback = ctypes.c_void_p(0x4004) if activates else None
             monkeypatch.setattr(
-                stream_utils, "Audio_Activate_Audio_Client", lambda _device: fallback
+                WasapiRenderEndpoint, "m_activate_client", lambda _endpoint: fallback
             )
             res = stream_utils.Audio_Init_Event_Or_Polling_Client(
-                ctypes.c_void_p(1), ctypes.c_void_p(2), ctypes.c_void_p(3)
+                WasapiRenderEndpoint(ctypes.c_void_p(1)), ctypes.c_void_p(2), ctypes.c_void_p(3)
             )
             assert res.m_is_err()
             assert reason in res.m_get_message()

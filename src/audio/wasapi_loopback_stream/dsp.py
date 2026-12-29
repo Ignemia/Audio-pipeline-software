@@ -3,18 +3,20 @@
 import numpy as np
 
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
+from src.audio.wasapi_mix_format import WasapiMixFormat
 from src.dsp_math import AudioFormatAdapter, SurroundDownmixer
 
 
 def Audio_Decode_Loopback_Bytes(
     raw: bytes,
     frames: int,
-    channels: int,
-    bits_per_sample: int,
-    is_float: bool,
+    mix_format: WasapiMixFormat,
 ) -> np.ndarray:
     """Decode raw interleaved float32 or PCM 16/24/32 bytes into normalized mono float32."""
     try:
+        channels = mix_format.m_channels
+        bits_per_sample = mix_format.m_bits_per_sample
+        is_float = mix_format.m_is_float
         if frames <= 0 or channels <= 0 or not raw:
             return np.zeros(0, dtype=np.float32)
 

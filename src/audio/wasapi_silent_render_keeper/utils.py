@@ -1,50 +1,33 @@
-"""COM initialization helper for companion shared-mode silent render streams."""
+"""Set-up of the shared-mode stream that plays silence."""
 
 import ctypes
 
 from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
-from src.audio.wasapi_com_vtable_caller.utils import (
-    Audio_Activate_Audio_Client,
-    Audio_Resolve_Device_Ptr,
-)
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
+from src.audio.wasapi_render_endpoint import WasapiRenderEndpoint
 from src.win32 import ComTaskMemory
 
 
-def Audio_Resolve_Render_Client(
-    enum_ptr: ctypes.c_void_p,
-    endpoint_id: str,
+def Audio_Open_Render_Client(
+    endpoint: WasapiRenderEndpoint,
 ) -> tuple[ctypes.c_void_p | None, ctypes.c_void_p | None, int]:
-    """Open endpoint, activate IAudioClient, initialize silent render, and return handles."""
-    dev_ptr: ctypes.c_void_p | None = None
-    fmt_ptr = ctypes.c_void_p()
+    """Return audio client, render client and buffer frames, or (None, None, 0)."""
+    format_pointer: ctypes.c_void_p | None = None
     client_ptr: ctypes.c_void_p | None = None
     render_ptr: ctypes.c_void_p | None = None
+    is_ready = False
     try:
-        dev_ptr = Audio_Resolve_Device_Ptr(enum_ptr, endpoint_id)
-        if dev_ptr is None:
-            return (None, None, 0)
-
-        client_ptr = Audio_Activate_Audio_Client(dev_ptr)
+        client_ptr = endpoint.m_activate_client()
         if client_ptr is None:
             return (None, None, 0)
-
-        hr_fmt = WasapiComVtableCaller.s_CallHr(
-            client_ptr,
-            WasapiLoopbackConstants.SLOT_AC_GET_MIX_FORMAT,
-            [ctypes.POINTER(ctypes.c_void_p)],
-            [ctypes.byref(fmt_ptr)],
-        )
-        if hr_fmt < 0 or not fmt_ptr.value:
-            WasapiComVtableCaller.s_ReleaseCom(client_ptr)
+        format_pointer = WasapiAudioClient.s_GetMixFormat(client_ptr)
+        if format_pointer is None:
             return (None, None, 0)
-
         hr_init = WasapiAudioClient.s_Initialize(
-            client_ptr, 0, WasapiLoopbackConstants.SILENT_KEEPER_BUFFER_HNS, fmt_ptr
+            client_ptr, 0, WasapiLoopbackConstants.SILENT_KEEPER_BUFFER_HNS, format_pointer
         )
         if hr_init < 0:
-            WasapiComVtableCaller.s_ReleaseCom(client_ptr)
             return (None, None, 0)
 
         buf_frames = ctypes.c_uint32(0)
@@ -57,15 +40,12 @@ def Audio_Resolve_Render_Client(
         render_ptr = WasapiAudioClient.s_GetService(
             client_ptr, WasapiLoopbackConstants.IID_IAUDIO_RENDER_CLIENT
         )
-        if hr_bs < 0 or render_ptr is None or buf_frames.value == 0:
-            WasapiComVtableCaller.s_ReleaseCom(render_ptr)
-            WasapiComVtableCaller.s_ReleaseCom(client_ptr)
-            return (None, None, 0)
-        return (client_ptr, render_ptr, buf_frames.value)
+        is_ready = hr_bs >= 0 and render_ptr is not None and buf_frames.value > 0
+        return (client_ptr, render_ptr, buf_frames.value) if is_ready else (None, None, 0)
     except Exception:
-        WasapiComVtableCaller.s_ReleaseCom(render_ptr)
-        WasapiComVtableCaller.s_ReleaseCom(client_ptr)
         return (None, None, 0)
     finally:
-        ComTaskMemory.s_Free(fmt_ptr)
-        WasapiComVtableCaller.s_ReleaseCom(dev_ptr)
+        ComTaskMemory.s_Free(format_pointer)
+        if not is_ready:
+            WasapiComVtableCaller.s_ReleaseCom(render_ptr)
+            WasapiComVtableCaller.s_ReleaseCom(client_ptr)
