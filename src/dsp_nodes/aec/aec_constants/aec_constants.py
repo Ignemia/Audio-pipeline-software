@@ -198,14 +198,22 @@ class AecConstants:
     MSG_HOP_QUEUE_LOSS: str = "Hop queue could not take or deliver every sample of the block"
     MSG_INVALID_BOOL: str = "Boolean flag expected for Echo Cancellation parameter"
     MSG_INVALID_REF_DEVICE: str = "Loopback device identifier must be a string"
-    MSG_INVALID_TAIL: str = "AEC tail length must be in [32.0, 256.0] ms"
+    MSG_INVALID_TAIL: str = f"AEC tail length must be in [{MIN_TAIL_MS}, {MAX_TAIL_MS}] ms"
     MSG_INVALID_DELAY_MODE: str = "delayMode must be 'auto' or 'manual'"
-    MSG_INVALID_DELAY_MS: str = "manualDelayMs must be in [0.0, 250.0] ms"
-    MSG_INVALID_STEP: str = "stepSize must be in [0.05, 0.85]"
-    MSG_INVALID_DTD: str = "dtdSensitivity must be in [0.10, 0.90]"
-    MSG_INVALID_RES: str = "resDepthDb must be in [0.0, 36.0] dB"
-    MSG_INVALID_FLOOR: str = "gainFloorDb must be in [-60.0, -6.0] dBFS"
-    MSG_INVALID_STRENGTH: str = "Strength percentage must be in [0.0, 100.0]"
-    MSG_INVALID_RT60: str = "roomRt60Ms must be in [150.0, 1200.0] ms"
-    MSG_INVALID_EARLY: str = "earlyReflectMs must be in [20.0, 60.0] ms"
-
+    MSG_INVALID_DELAY_MS: str = f"manualDelayMs must be in [{MIN_DELAY_MS}, {MAX_DELAY_MS}] ms"
+    MSG_INVALID_STEP: str = f"stepSize must be in [{MIN_STEP_SIZE:.2f}, {MAX_STEP_SIZE:.2f}]"
+    MSG_INVALID_DTD: str = f"dtdSensitivity must be in [{MIN_DTD_SENS:.2f}, {MAX_DTD_SENS:.2f}]"
+    MSG_INVALID_RES: str = f"resDepthDb must be in [{MIN_RES_DEPTH_DB}, {MAX_RES_DEPTH_DB}] dB"
+    MSG_INVALID_FLOOR: str = (
+        f"gainFloorDb must be in [{MIN_GAIN_FLOOR_DB}, {MAX_GAIN_FLOOR_DB}] dB"
+    )
+    MSG_INVALID_STRENGTH: str = (
+        f"Strength percentage must be in [{MIN_AEC_STRENGTH}, {MAX_AEC_STRENGTH}]"
+    )
+    MSG_INVALID_DEREVERB_STRENGTH: str = (
+        f"Strength percentage must be in [{MIN_DEREVERB_STRENGTH}, {MAX_DEREVERB_STRENGTH}]"
+    )
+    MSG_INVALID_RT60: str = f"roomRt60Ms must be in [{MIN_RT60_MS}, {MAX_RT60_MS}] ms"
+    MSG_INVALID_EARLY: str = (
+        f"earlyReflectMs must be in [{MIN_EARLY_REFLECT_MS}, {MAX_EARLY_REFLECT_MS}] ms"
+    )

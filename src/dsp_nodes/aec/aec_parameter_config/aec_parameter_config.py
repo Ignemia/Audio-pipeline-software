@@ -180,7 +180,7 @@ class AecParameterConfig:
                 AecParamKeys.DEREVERB_STRENGTH: FloatParamSpec(
                     AecConstants.MIN_DEREVERB_STRENGTH,
                     AecConstants.MAX_DEREVERB_STRENGTH,
-                    AecConstants.MSG_INVALID_STRENGTH,
+                    AecConstants.MSG_INVALID_DEREVERB_STRENGTH,
                     "m_dereverb_strength",
                 ),
                 AecParamKeys.ROOM_RT60_MS: FloatParamSpec(

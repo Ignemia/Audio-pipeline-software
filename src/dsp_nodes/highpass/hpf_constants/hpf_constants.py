@@ -21,10 +21,12 @@ class HpfConstants:
     METRIC_DECIMALS: int = 3
     Q_DECIMALS: int = 4
 
-    MSG_INVALID_CUTOFF: str = "cutoff must be a finite number in [20, 300] Hz"
+    MSG_INVALID_CUTOFF: str = (
+        f"cutoff must be a finite number in [{MIN_CUTOFF_HZ:g}, {MAX_CUTOFF_HZ:g}] Hz"
+    )
     MSG_INVALID_SLOPE: str = (
         "slope must be one of '6 dB/oct', '12 dB/oct', '18 dB/oct', '24 dB/oct'"
     )
-    MSG_INVALID_Q: str = "qFactor must be a finite number in [0.5, 2.0]"
+    MSG_INVALID_Q: str = f"qFactor must be a finite number in [{MIN_Q_FACTOR}, {MAX_Q_FACTOR}]"
     MSG_UNKNOWN_PRESET: str = "Unknown high-pass preset"
     MSG_DSP_REJECTED: str = "The high-pass filter could not apply the new settings"
