@@ -1,12 +1,15 @@
 """dB/linear and time-constant conversion."""
 
 import math
+from typing import TypeVar
 
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
+
+TNumber = TypeVar("TNumber", int, float)
 
 
 class DspUnitConverter:
@@ -19,6 +22,16 @@ class DspUnitConverter:
             return float(DspConstants.DB_BASE ** (float(db) / DspConstants.DB_AMP_FACTOR))
         except Exception:
             return DspConstants.ZERO
+        finally:
+            pass
+
+    @staticmethod
+    def s_Clamp(value: TNumber, low: TNumber, high: TNumber) -> TNumber:
+        """Return value kept within [low, high]; low wins if the limits cross."""
+        try:
+            return max(low, min(high, value))
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_Clamp failed") from exc
         finally:
             pass
 

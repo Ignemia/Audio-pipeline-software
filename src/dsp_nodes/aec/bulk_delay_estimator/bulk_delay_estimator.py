@@ -318,7 +318,8 @@ class BulkDelayEstimator:
                 target_delay = self.__m_applied_delay
             else:
                 manual_samples = DspUnitConverter.s_MsToSamples(manual_ms, self.m_sample_rate)
-                target_delay = max(0, min(self.__m_max_delay_samples, manual_samples))
+                longest = self.__m_max_delay_samples
+                target_delay = DspUnitConverter.s_Clamp(manual_samples, 0, longest)
                 self.__m_applied_delay = target_delay
                 self.__m_estimated_lag = target_delay
                 self.__m_is_locked = True

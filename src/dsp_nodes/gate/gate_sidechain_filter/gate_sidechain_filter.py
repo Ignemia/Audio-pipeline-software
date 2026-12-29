@@ -6,6 +6,7 @@ from src.dsp_core import DspBaseConstants
 from src.dsp_math import (
     BiquadDesigner,
     DspConstants,
+    DspUnitConverter,
     FilterKind,
     SwitchableSosFilter,
 )
@@ -48,29 +49,19 @@ class GateSidechainFilter(SwitchableSosFilter):
         try:
             sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             nyq = float(sr) * DspConstants.HALF
-            hp = max(
-                GateConstants.MIN_SIDECHAIN_HPF_HZ,
-                min(
-                    min(
-                        GateConstants.MAX_SIDECHAIN_HPF_HZ,
-                        nyq * GateConstants.SIDECHAIN_NYQ_HPF_CAP,
-                    ),
-                    float(hpf_hz),
-                ),
+            hpf_ceiling = min(
+                GateConstants.MAX_SIDECHAIN_HPF_HZ, nyq * GateConstants.SIDECHAIN_NYQ_HPF_CAP
+            )
+            hp = DspUnitConverter.s_Clamp(
+                float(hpf_hz), GateConstants.MIN_SIDECHAIN_HPF_HZ, hpf_ceiling
             )
             lp_min = max(
                 GateConstants.MIN_SIDECHAIN_LPF_HZ, hp + GateConstants.SIDECHAIN_MIN_BAND_GAP_HZ
             )
-            lp = max(
-                lp_min,
-                min(
-                    min(
-                        GateConstants.MAX_SIDECHAIN_LPF_HZ,
-                        nyq * GateConstants.SIDECHAIN_NYQ_LPF_CAP,
-                    ),
-                    float(lpf_hz),
-                ),
+            lpf_ceiling = min(
+                GateConstants.MAX_SIDECHAIN_LPF_HZ, nyq * GateConstants.SIDECHAIN_NYQ_LPF_CAP
             )
+            lp = DspUnitConverter.s_Clamp(float(lpf_hz), lp_min, lpf_ceiling)
             sos_hp = BiquadDesigner.s_ButterSos(
                 FilterKind.HIGHPASS, GateConstants.SIDECHAIN_HPF_ORDER, hp / nyq
             )

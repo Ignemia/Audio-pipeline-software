@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_math import DspConstants, DspPrimitiveConstants
+from src.dsp_math import DspConstants, DspPrimitiveConstants, DspUnitConverter
 from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
@@ -25,7 +25,7 @@ def Aec_Project_Non_Amplifying(
         echo_pow = float(np.dot(echo_fg, echo_fg))
         if echo_pow > DspPrimitiveConstants.EPSILON:
             beta = float(np.dot(mic_hop[:blk], echo_fg)) / echo_pow
-            beta = max(DspConstants.ZERO, min(DspConstants.UNITY, beta))
+            beta = DspUnitConverter.s_Clamp(beta, DspConstants.ZERO, DspConstants.UNITY)
         else:
             beta = DspConstants.ZERO
         if beta <= DspConstants.ZERO:

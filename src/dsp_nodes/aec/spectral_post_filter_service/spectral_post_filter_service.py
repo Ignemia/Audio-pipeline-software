@@ -234,12 +234,8 @@ class SpectralPostFilterService:
             hop_ms = DspUnitConverter.s_SamplesToMs(
                 DspPrimitiveConstants.DEFAULT_STFT_HOP, self.m_sample_rate
             )
-            d_early = max(
-                1,
-                min(
-                    AecConstants.POST_PSD_RING_FRAMES - 1,
-                    round(self.__m_early_reflect_ms / hop_ms),
-                ),
+            d_early = DspUnitConverter.s_Clamp(
+                round(self.__m_early_reflect_ms / hop_ms), 1, AecConstants.POST_PSD_RING_FRAMES - 1
             )
             delayed_psd = self.__m_psd_ring[
                 (self.__m_ring_head - d_early) % AecConstants.POST_PSD_RING_FRAMES

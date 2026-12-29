@@ -204,6 +204,18 @@ class TestDspPrimitives:
         finally:
             pass
 
+    def test_clamp_keeps_the_type_and_the_limits(self) -> None:
+        """Values outside the limits land on them; whole numbers stay whole."""
+        try:
+            assert DspUnitConverter.s_Clamp(5, 1, 3) == 3
+            assert isinstance(DspUnitConverter.s_Clamp(5, 1, 3), int)
+            assert DspUnitConverter.s_Clamp(-2.0, -1.0, 1.0) == -1.0
+            assert DspUnitConverter.s_Clamp(0.5, -1.0, 1.0) == 0.5
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_one_pole_blend_picks_alpha_by_direction(self) -> None:
         """A rising value uses one coefficient, a falling one the other; ties are chosen."""
         try:

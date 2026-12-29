@@ -7,6 +7,7 @@ import numpy as np
 from src.dsp_math import (
     DspConstants,
     DspPrimitiveConstants,
+    DspUnitConverter,
     LevelMeter,
     OnePoleSmoother,
 )
@@ -39,9 +40,8 @@ class DoubleTalkDetector:
     def m_set_sensitivity(self, sensitivity: float) -> bool:
         """Set double-talk protection sensitivity in [0.10, 0.90]."""
         try:
-            self.__m_sensitivity = max(
-                AecConstants.MIN_DTD_SENS,
-                min(AecConstants.MAX_DTD_SENS, float(sensitivity)),
+            self.__m_sensitivity = DspUnitConverter.s_Clamp(
+                float(sensitivity), AecConstants.MIN_DTD_SENS, AecConstants.MAX_DTD_SENS
             )
             return True
         except Exception:
@@ -165,9 +165,8 @@ class DoubleTalkDetector:
                         max_ref_tail,
                         AecConstants.DTD_MIN_REF_ENERGY,
                     )
-                    clamped_gain = max(
-                        DspConstants.UNITY,
-                        min(AecConstants.DTD_MAX_PATH_GAIN, inst_path_gain),
+                    clamped_gain = DspUnitConverter.s_Clamp(
+                        inst_path_gain, DspConstants.UNITY, AecConstants.DTD_MAX_PATH_GAIN
                     )
                     self.__m_path_gain_est = OnePoleSmoother.s_BlendRiseFall(
                         self.__m_path_gain_est,

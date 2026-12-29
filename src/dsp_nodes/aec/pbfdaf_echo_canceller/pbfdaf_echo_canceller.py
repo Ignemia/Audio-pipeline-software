@@ -79,10 +79,14 @@ class PbfdafEchoCanceller:
         """Compute partition count P for tail_ms and preserve compatible partitions."""
         try:
             sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            t_ms = max(AecConstants.MIN_TAIL_MS, min(AecConstants.MAX_TAIL_MS, float(tail_ms)))
+            t_ms = DspUnitConverter.s_Clamp(
+                float(tail_ms), AecConstants.MIN_TAIL_MS, AecConstants.MAX_TAIL_MS
+            )
             samples_per_ms = float(sr) / DspBaseConstants.MS_PER_SEC
             needed = math.ceil((t_ms * samples_per_ms) / float(AecConstants.PBFDAF_BLOCK_SIZE))
-            new_p = max(AecConstants.MIN_PARTITIONS, min(AecConstants.MAX_PARTITIONS, needed))
+            new_p = DspUnitConverter.s_Clamp(
+                needed, AecConstants.MIN_PARTITIONS, AecConstants.MAX_PARTITIONS
+            )
             self.m_sample_rate = sr
             self.__m_tail_ms = t_ms
 
@@ -190,12 +194,10 @@ class PbfdafEchoCanceller:
             n_fft = AecConstants.PBFDAF_FFT_SIZE
             p_count = self.__m_partitions
             mu_cap = (
-                min(
+                DspUnitConverter.s_Clamp(
+                    float(step_size) * AecConstants.VALIN_MU_STEP_MULT,
+                    AecConstants.VALIN_MU_MIN_CAP,
                     AecConstants.MAX_STEP_SIZE,
-                    max(
-                        AecConstants.VALIN_MU_MIN_CAP,
-                        float(step_size) * AecConstants.VALIN_MU_STEP_MULT,
-                    ),
                 )
                 if float(step_size) > DspConstants.ZERO
                 else DspConstants.ZERO
@@ -243,9 +245,10 @@ class PbfdafEchoCanceller:
                 )
 
             g_cold = (
-                max(
+                DspUnitConverter.s_Clamp(
+                    dtd.m_get_path_gain_estimate(),
                     AecConstants.VALIN_COLD_GAIN_MIN,
-                    min(AecConstants.VALIN_COLD_GAIN_MAX, dtd.m_get_path_gain_estimate()),
+                    AecConstants.VALIN_COLD_GAIN_MAX,
                 )
                 if dtd is not None
                 else AecConstants.VALIN_COLD_GAIN_MIN

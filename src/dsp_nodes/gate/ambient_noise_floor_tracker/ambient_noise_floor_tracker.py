@@ -90,7 +90,9 @@ class AmbientNoiseFloorTracker:
     def m_start_calibration(self, duration_ms: float = GateConstants.CAL_DEFAULT_MS) -> bool:
         """Begin non-blocking room-floor P95 calibration over duration_ms on audio thread."""
         try:
-            dur = max(GateConstants.CAL_MIN_MS, min(GateConstants.CAL_MAX_MS, float(duration_ms)))
+            dur = DspUnitConverter.s_Clamp(
+                float(duration_ms), GateConstants.CAL_MIN_MS, GateConstants.CAL_MAX_MS
+            )
             self.__m_cal_target_samples = max(
                 1, DspUnitConverter.s_MsToSamples(dur, self.m_sample_rate)
             )
@@ -144,18 +146,18 @@ class AmbientNoiseFloorTracker:
                 np.percentile(self.__m_cal_buf[: self.__m_cal_count], GateConstants.CAL_PERCENTILE)
             )
             open_cal = round(
-                max(
+                DspUnitConverter.s_Clamp(
+                    p95_overall + GateConstants.CAL_OPEN_OFFSET_DB,
                     GateConstants.MIN_THRESH_DB,
-                    min(
-                        GateConstants.MAX_THRESH_DB, p95_overall + GateConstants.CAL_OPEN_OFFSET_DB
-                    ),
+                    GateConstants.MAX_THRESH_DB,
                 ),
                 GateConstants.CAL_DECIMALS,
             )
             close_cal = round(
-                max(
+                DspUnitConverter.s_Clamp(
+                    p95_overall + GateConstants.CAL_CLOSE_OFFSET_DB,
                     GateConstants.MIN_THRESH_DB,
-                    min(open_cal, p95_overall + GateConstants.CAL_CLOSE_OFFSET_DB),
+                    open_cal,
                 ),
                 GateConstants.CAL_DECIMALS,
             )
@@ -276,13 +278,15 @@ class AmbientNoiseFloorTracker:
                 float(user_open_db),
                 self.__m_floor_dbfs + GateConstants.FLOOR_OPEN_MARGIN_DB,
             )
-            t_open = max(GateConstants.MIN_THRESH_DB, min(GateConstants.MAX_THRESH_DB, t_open))
+            t_open = DspUnitConverter.s_Clamp(
+                t_open, GateConstants.MIN_THRESH_DB, GateConstants.MAX_THRESH_DB
+            )
             t_close_floor = self.__m_floor_dbfs + GateConstants.FLOOR_CLOSE_MARGIN_DB
             t_close = min(
                 t_open - GateConstants.FLOOR_MIN_HYST_GAP_DB,
                 max(float(base_close), t_close_floor),
             )
-            t_close = max(GateConstants.MIN_THRESH_DB, min(t_open, t_close))
+            t_close = DspUnitConverter.s_Clamp(t_close, GateConstants.MIN_THRESH_DB, t_open)
             return (t_open, t_close)
         except Exception:
             base = min(float(user_open_db), float(user_close_db))
