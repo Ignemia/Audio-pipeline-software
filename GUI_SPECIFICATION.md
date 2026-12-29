@@ -254,7 +254,7 @@ While the bridge is offline (`bridge.online` is false) or has no telemetry yet, 
 - **Fail-safe**: `applyDspHealth(null, null)` hides the pill and strips every badge. `noteServerGone()` calls it when the page cannot reach the app at its start and whenever a `GET /api/state` poll fails, and a state reply without `dsp_health` has the same effect, so a missing payload can never masquerade as a health verdict. A failed poll also shows **Offline** in the status bar until the next good poll or live packet.
 - **Live values age**: everything that shows a live value reads `liveTelemetry` (`workstation/telemetryAge.ts`), which is null while the app does not answer and once the newest packet is older than `TELEMETRY_STALE_MS` (about 2 s). Levels, gate states and Stats then show dashes instead of the last packet.
 
-What remains open here is narrower: a hydration failure (`PUT /api/settings`, `POST /api/settings/reset` answering HTTP `500` with `hydration.nodes_applied = false` plus `warnings`) is still surfaced only as the generic `The settings were not saved. …` / `The settings were not reset. …` toast, and `hydration.warnings` is not displayed.
+A hydration failure (`PUT /api/settings`, `POST /api/settings/reset` answering HTTP `500` with `hydration.nodes_applied = false` plus `warnings`) means that the settings are saved but not all of them are heard. The toast says so with the `warnings` (`workstation/savedNotLive.ts`), and a reset also shows the saved factory values, so that the next OK does not write the old ones back.
 
 
 ---

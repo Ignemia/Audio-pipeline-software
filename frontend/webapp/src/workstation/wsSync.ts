@@ -14,6 +14,7 @@ import { parseResponse, type EqResponse } from './eqView';
 import { restoreUnlessSaved } from './savedChange';
 import { onGraphTopologyChanged } from './wsAudition';
 import { micDeviceIndex } from './micDevices';
+import { savedNotLiveText } from './savedNotLive';
 import { showToast } from './toast';
 import { isAncEdge } from './wireGeometry';
 import { apiCall, dataOf, fetchData, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
@@ -198,7 +199,7 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
     };
     const res = await apiCall('PUT', API_PATHS.settings, { settings: docPayload });
     if (!isSuccess(res)) {
-      showToast(`The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error');
+      showToast(savedNotLiveText(res) ?? `The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
       return false;
     }
     showToast('Preset and settings saved', 'success', TOAST_BRIEF_MS);

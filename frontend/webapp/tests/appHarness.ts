@@ -141,7 +141,7 @@ async function fakeServer(path: string, init: { method: string; body?: string })
     status: isAccepted ? 200 : 400,
     json: async () => (isAccepted
       ? { success: true, message: '', data: answer.data ?? sampleAnswer(key, sample, body) }
-      : { success: false, message: answer.message ?? REFUSAL, data: null }),
+      : { success: false, message: answer.message ?? REFUSAL, data: answer.data ?? null }),
   };
 }
 
