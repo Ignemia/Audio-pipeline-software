@@ -1,17 +1,17 @@
-"""Stationarity-gated Minimum Statistics floor estimator (Martin 2001) & 1.5 s calibrator."""
+"""Stationarity-gated Minimum Statistics floor estimator (Martin 2001)."""
 
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import DspConstants, DspUnitConverter
+from src.dsp_math import DspConstants, DspUnitConverter, OnePoleSmoother
 from src.dsp_nodes.gate.gate_constants import GateConstants
 
 
 class AmbientNoiseFloorTracker:
-    """Stationarity-gated Minimum Statistics floor estimator & 1.5 s room calibrator."""
+    """Stationarity-gated Minimum Statistics floor estimator with threshold guard."""
 
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
-        """Initialize minimum-statistics ring buffer and room calibration state."""
+        """Initialize the minimum-statistics ring buffer."""
         try:
             self.m_sample_rate: int = sample_rate
             self.__m_sub_len: int = 1
@@ -31,14 +31,6 @@ class AmbientNoiseFloorTracker:
             self.__m_initialized: bool = False
             self.__m_seen_active_samples: int = 0
 
-            self.__m_calibrating: bool = False
-            self.__m_cal_target_samples: int = 0
-            self.__m_cal_samples_collected: int = 0
-            self.__m_cal_buf: np.ndarray = np.zeros(
-                GateConstants.CAL_MAX_BLOCKS, dtype=np.float32
-            )
-            self.__m_cal_count: int = 0
-            self.__m_cal_result: tuple[float, float] | None = None
             if not self.m_configure(sample_rate=sample_rate):
                 raise RuntimeError("Failed configuring AmbientNoiseFloorTracker")
         except Exception as exc:
@@ -47,15 +39,15 @@ class AmbientNoiseFloorTracker:
             pass
 
     def m_configure(self, sample_rate: int) -> bool:
-        """Update sub-window lengths and startup guard cleanly for sample_rate."""
+        """Update sub-window lengths and startup guard for sample_rate."""
         try:
-            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            self.m_sample_rate = sr
+            rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            self.m_sample_rate = rate_hz
             self.__m_sub_len = max(
-                1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_SUBWIN_MS, sr)
+                1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_SUBWIN_MS, rate_hz)
             )
             self.__m_prime_samples = max(
-                1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_STARTUP_PRIME_MS, sr)
+                1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_STARTUP_PRIME_MS, rate_hz)
             )
             return True
         except Exception:
@@ -64,7 +56,7 @@ class AmbientNoiseFloorTracker:
             pass
 
     def m_reset(self) -> bool:
-        """Reset minimum-statistics ring, ambient floor estimate, and pending calibration."""
+        """Reset the minimum-statistics ring and the ambient floor estimate."""
         try:
             self.__m_sub_ring.fill(GateConstants.FLOOR_INIT_DBFS)
             self.__m_sub_idx = 0
@@ -76,94 +68,8 @@ class AmbientNoiseFloorTracker:
             self.__m_floor_dbfs = GateConstants.FLOOR_INIT_DBFS
             self.__m_initialized = False
             self.__m_seen_active_samples = 0
-            self.__m_calibrating = False
-            self.__m_cal_target_samples = 0
-            self.__m_cal_samples_collected = 0
-            self.__m_cal_count = 0
-            self.__m_cal_result = None
             return True
         except Exception:
-            return False
-        finally:
-            pass
-
-    def m_start_calibration(self, duration_ms: float = GateConstants.CAL_DEFAULT_MS) -> bool:
-        """Begin non-blocking room-floor P95 calibration over duration_ms on audio thread."""
-        try:
-            dur = max(GateConstants.CAL_MIN_MS, min(GateConstants.CAL_MAX_MS, float(duration_ms)))
-            self.__m_cal_target_samples = max(
-                1, DspUnitConverter.s_MsToSamples(dur, self.m_sample_rate)
-            )
-            self.__m_cal_samples_collected = 0
-            self.__m_cal_count = 0
-            self.__m_cal_result = None
-            self.__m_calibrating = True
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_is_calibrating(self) -> bool:
-        """Return True while audio-thread room calibration window is collecting samples."""
-        try:
-            return self.__m_calibrating
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_consume_calibrated_thresholds(self) -> tuple[float, float] | None:
-        """Return and clear calibrated (open_db, close_db) pair once calibration finishes."""
-        try:
-            res = self.__m_cal_result
-            if res is not None:
-                self.__m_cal_result = None
-            return res
-        except Exception:
-            return None
-        finally:
-            pass
-
-    def m_get_floor_dbfs(self) -> float:
-        """Return currently tracked stationary ambient noise floor in dBFS."""
-        try:
-            return self.__m_floor_dbfs
-        except Exception:
-            return GateConstants.FLOOR_INIT_DBFS
-        finally:
-            pass
-
-    def __m_finish_calibration_block(self) -> bool:
-        """Compute calibrated open/close thresholds from pre-allocated P95 block stats."""
-        try:
-            if self.__m_cal_count <= 0:
-                self.__m_calibrating = False
-                return False
-            p95_overall = float(
-                np.percentile(self.__m_cal_buf[: self.__m_cal_count], GateConstants.CAL_PERCENTILE)
-            )
-            open_cal = round(
-                max(
-                    GateConstants.MIN_THRESH_DB,
-                    min(
-                        GateConstants.MAX_THRESH_DB, p95_overall + GateConstants.CAL_OPEN_OFFSET_DB
-                    ),
-                ),
-                1,
-            )
-            close_cal = round(
-                max(
-                    GateConstants.MIN_THRESH_DB,
-                    min(open_cal, p95_overall + GateConstants.CAL_CLOSE_OFFSET_DB),
-                ),
-                1,
-            )
-            self.__m_cal_result = (open_cal, close_cal)
-            self.__m_calibrating = False
-            return True
-        except Exception:
-            self.__m_calibrating = False
             return False
         finally:
             pass
@@ -193,18 +99,17 @@ class AmbientNoiseFloorTracker:
                     GateConstants.FLOOR_STATIONARY_CEILING_DBFS,
                     float(np.median(self.__m_sub_ring)),
                 )
-                alpha = (
-                    GateConstants.FLOOR_DOWN_SMOOTH
-                    if target < self.__m_floor_dbfs
-                    else GateConstants.FLOOR_UP_SMOOTH
-                )
-                self.__m_floor_dbfs = (
-                    alpha * self.__m_floor_dbfs + (DspConstants.UNITY - alpha) * target
+                self.__m_floor_dbfs = OnePoleSmoother.s_BlendRiseFall(
+                    self.__m_floor_dbfs,
+                    target,
+                    rising=GateConstants.FLOOR_UP_SMOOTH,
+                    falling=GateConstants.FLOOR_DOWN_SMOOTH,
+                    tie_rises=True,
                 )
             elif sub_mean < self.__m_floor_dbfs:
                 alpha_v = GateConstants.FLOOR_VALLEY_SMOOTH
-                self.__m_floor_dbfs = (
-                    alpha_v * self.__m_floor_dbfs + (DspConstants.UNITY - alpha_v) * sub_mean
+                self.__m_floor_dbfs = OnePoleSmoother.s_Blend(
+                    self.__m_floor_dbfs, sub_mean, alpha_v
                 )
 
             self.__m_sub_cnt = 0
@@ -213,13 +118,13 @@ class AmbientNoiseFloorTracker:
             self.__m_cur_sub_sum = DspConstants.ZERO
             self.__m_cur_sub_n = 0
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"Noise floor window failed: {exc}") from exc
         finally:
             pass
 
     def m_update_block(self, env_db: np.ndarray, count: int) -> float:
-        """Track stationary ambient noise floor and advance optional calibration."""
+        """Track the stationary ambient noise floor."""
         try:
             if count <= 0:
                 return self.__m_floor_dbfs
@@ -227,18 +132,6 @@ class AmbientNoiseFloorTracker:
             blk_mean = float(np.mean(env_view))
             blk_min = float(np.min(env_view))
             blk_max = float(np.max(env_view))
-
-            if self.__m_calibrating:
-                if self.__m_cal_count < GateConstants.CAL_MAX_BLOCKS:
-                    blk_p95 = float(np.percentile(env_view, GateConstants.CAL_PERCENTILE))
-                    self.__m_cal_buf[self.__m_cal_count] = np.float32(blk_p95)
-                    self.__m_cal_count += 1
-                self.__m_cal_samples_collected += count
-                if (
-                    self.__m_cal_samples_collected >= self.__m_cal_target_samples
-                    or self.__m_cal_count >= GateConstants.CAL_MAX_BLOCKS
-                ):
-                    self.__m_finish_calibration_block()
 
             if blk_mean > GateConstants.FLOOR_ACTIVE_SIGNAL_DBFS:
                 self.__m_seen_active_samples += count
@@ -266,27 +159,33 @@ class AmbientNoiseFloorTracker:
         user_open_db: float,
         user_close_db: float,
         auto_margin: bool,
+        crest_db: float = DspConstants.ZERO,
     ) -> tuple[float, float]:
-        """Compute hysteresis thresholds guarded against stationary noise latch-up."""
-        try:
-            base_close = user_open_db if user_open_db < user_close_db else user_close_db
-            if not auto_margin or self.__m_seen_active_samples <= 0:
-                return (float(user_open_db), float(base_close))
+        """Compute hysteresis thresholds guarded against stationary noise latch-up.
 
+        user_close_db is at most user_open_db, as GateSettings gives it.
+        crest_db: how far the detector of the gate reads noise above its RMS level.
+        """
+        try:
+            if not auto_margin or self.__m_seen_active_samples <= 0:
+                return (float(user_open_db), float(user_close_db))
+
+            noise_db = self.__m_floor_dbfs + crest_db
             t_open = max(
                 float(user_open_db),
-                self.__m_floor_dbfs + GateConstants.FLOOR_OPEN_MARGIN_DB,
+                noise_db + GateConstants.FLOOR_OPEN_MARGIN_DB,
             )
-            t_open = max(GateConstants.MIN_THRESH_DB, min(GateConstants.MAX_THRESH_DB, t_open))
-            t_close_floor = self.__m_floor_dbfs + GateConstants.FLOOR_CLOSE_MARGIN_DB
+            t_open = DspUnitConverter.s_Clamp(
+                t_open, GateConstants.MIN_THRESH_DB, GateConstants.MAX_THRESH_DB
+            )
+            t_close_floor = noise_db + GateConstants.FLOOR_CLOSE_MARGIN_DB
             t_close = min(
                 t_open - GateConstants.FLOOR_MIN_HYST_GAP_DB,
-                max(float(base_close), t_close_floor),
+                max(float(user_close_db), t_close_floor),
             )
-            t_close = max(GateConstants.MIN_THRESH_DB, min(t_open, t_close))
+            t_close = DspUnitConverter.s_Clamp(t_close, GateConstants.MIN_THRESH_DB, t_open)
             return (t_open, t_close)
-        except Exception:
-            base = min(float(user_open_db), float(user_close_db))
-            return (float(user_open_db), base)
+        except Exception as exc:
+            raise RuntimeError(f"Gate threshold guard failed: {exc}") from exc
         finally:
             pass

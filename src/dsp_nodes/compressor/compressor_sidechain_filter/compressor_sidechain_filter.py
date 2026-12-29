@@ -6,7 +6,7 @@ from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 
 
 class CompressorSidechainFilter(SwitchableSosFilter):
-    """Detector-only 2nd-order Butterworth HPF blocking sub-100 Hz rumble and plosives."""
+    """Detector-only 2nd-order Butterworth HPF against rumble and plosives (settable, 0-250 Hz)."""
 
     def __init__(
         self,
@@ -16,6 +16,7 @@ class CompressorSidechainFilter(SwitchableSosFilter):
         """Initialize sidechain high-pass SOS cascade."""
         try:
             super().__init__()
+            self.__m_designed_corner: float | None = None  # relative to half the sample rate
             if not self.m_configure(sample_rate=sample_rate, hpf_hz=hpf_hz):
                 raise RuntimeError("Failed configuring CompressorSidechainFilter")
         except Exception as exc:
@@ -24,7 +25,7 @@ class CompressorSidechainFilter(SwitchableSosFilter):
             pass
 
     def m_configure(self, sample_rate: int, hpf_hz: float) -> bool:
-        """Design 2nd-order Butterworth HPF SOS or bypass when hpf_hz < 5 Hz."""
+        """Take over the corner or bypass below 5 Hz; design only when the corner moved."""
         try:
             if sample_rate <= 0:
                 return False
@@ -33,14 +34,17 @@ class CompressorSidechainFilter(SwitchableSosFilter):
                 min(CompressorConstants.MAX_SIDECHAIN_HPF_HZ, float(hpf_hz)),
             )
             if corner_hz < CompressorConstants.SC_HPF_MIN_ACTIVE_HZ:
-                return self.m_switch(False) and self.m_reset()
+                return self.m_set_active(False)
             nyquist = DspConstants.HALF * float(sample_rate)
-            clamped_hz = min(corner_hz, nyquist * CompressorConstants.NYQUIST_GUARD_RATIO)
-            wn = clamped_hz / nyquist
-            sos = BiquadDesigner.s_ButterSos(
-                FilterKind.HIGHPASS, CompressorConstants.SC_HPF_ORDER, wn
-            )
-            return self.m_switch(True, sos)
+            normalized_corner = corner_hz / nyquist
+            if normalized_corner != self.__m_designed_corner:
+                sos = BiquadDesigner.s_ButterSos(
+                    FilterKind.HIGHPASS, CompressorConstants.SC_HPF_ORDER, normalized_corner
+                )
+                if not self.m_set_sections(sos):
+                    return False
+                self.__m_designed_corner = normalized_corner
+            return self.m_set_active(True)
         except Exception:
             return False
         finally:

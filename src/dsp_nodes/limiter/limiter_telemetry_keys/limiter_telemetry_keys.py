@@ -11,7 +11,4 @@ class LimiterTelemetryKeys:
     OUTPUT_TRUE_PEAK_DBTP: str = "output_true_peak_dbtp"
     HEADROOM_DB: str = "headroom_db"
     LATENCY_SAMPLES: str = "latency_samples"
-    REACTION_MODE: str = "reaction_mode"
-    TRUE_PEAK: str = "true_peak"
-    AUTO_RELEASE: str = "auto_release"
 

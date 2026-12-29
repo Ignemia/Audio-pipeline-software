@@ -12,7 +12,13 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(
         0,
-        str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
+        str(
+            next(
+                folder
+                for folder in Path(__file__).resolve().parents
+                if (folder / "pyproject.toml").is_file()
+            )
+        ),
     )
 
 from src.dsp_nodes.virtual_output.virtual_output_node import VirtualOutputNode

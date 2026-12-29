@@ -1,12 +1,20 @@
 """One model per session: chosen at startup, kept when late, changed only by a restart."""
 
+import pytest
+
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import InferenceDevice, InferenceDeviceInfo
 from src.dsp_nodes.denoise import (
+    DenoiseConstants,
+    DenoiseEngineChoice,
     DenoiseEngineId,
     DenoiseEngineLoader,
     DenoiseHealth,
     DenoiseInferenceWorker,
-    DenoiseParameterConfig,
+    DenoiseNode,
     DenoiseParamKeys,
+    DenoisePriorityController,
+    DenoiseSpeedCheck,
 )
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
@@ -19,7 +27,7 @@ class TestDenoiseFixedModel:
     def test_gpu_priority_follows_the_model(self) -> None:
         """Automatic: on for the two demanding models only; on and off always win."""
         try:
-            resolve = DenoiseParameterConfig.s_IsPriorityOn
+            resolve = DenoisePriorityController.s_IsPriorityOn
             engines = ("inworld", "fastenhancer_m", "fastenhancer_s")
             assert [resolve("auto", engine) for engine in engines] == [
                 True,
@@ -40,7 +48,7 @@ class TestDenoiseFixedModel:
             DenoiseHarness.s_Run(node, DenoiseHarness.s_Tone(1.0), 512)
             assert factory.m_planned == ["auto@auto"]
             assert factory.m_created == [DenoiseEngineId.DPDFNET_2]
-            assert node.m_publish_denoise_status()["engine"] == "dpdfnet2"
+            assert node.m_get_denoise_status().m_engine == "dpdfnet2"
         except Exception:
             raise
         finally:
@@ -51,7 +59,9 @@ class TestDenoiseFixedModel:
         try:
             worker = DenoiseInferenceWorker()
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine())
-            loader = DenoiseEngineLoader(factory, worker)
+            loader = DenoiseEngineLoader(
+                factory, factory, worker, DenoiseSpeedCheck(is_paced=False)
+            )
             seen: list[DenoiseHealth] = []
 
             def on_loaded() -> bool:
@@ -66,6 +76,42 @@ class TestDenoiseFixedModel:
         finally:
             pass
 
+    def test_an_engine_that_cannot_be_switched_in_is_an_error(self) -> None:
+        """The model does not count as loaded, and the reason is kept for the panel."""
+        try:
+            engine = FakeDenoiseEngine()
+            factory = FakeDenoiseEngineFactory(engine)
+            loader = DenoiseEngineLoader(
+                factory, factory, DenoiseInferenceWorker(), DenoiseSpeedCheck(is_paced=False)
+            )
+            result = loader.m_load("auto", "auto", 48000, lambda: False)
+            assert result.m_is_err() and loader.m_get_choice() is None
+            assert loader.m_get_message() == result.m_get_message()
+            assert loader.m_get_idle_health() == DenoiseHealth.FAULT
+            assert loader.m_forget_failure()  # a new attempt is possible
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_worker_that_does_not_start_fails_the_load(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The node is not ready without its thread, and says so."""
+        refused = ServiceResult.s_Err("no thread", StatusCode.ERROR, False)
+        monkeypatch.setattr(DenoiseInferenceWorker, "m_start", lambda _: refused)
+        parts = DenoiseHarness.s_Parts(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+        node = DenoiseNode(**parts)
+        try:
+            assert node.m_start_async_worker().m_is_ok()  # nothing to run yet
+            loaded = node.m_load_engine()
+            assert loaded.m_is_err() and node.m_get_engine_id() is None
+            assert node.m_get_latency_samples() == 0
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()
+
     def test_no_switch_when_late(self) -> None:
         """Ten seconds of trouble change the health, never the engine."""
         try:
@@ -74,19 +120,19 @@ class TestDenoiseFixedModel:
             node = DenoiseHarness.s_Make(factory)
             tone = DenoiseHarness.s_Tone(1.0)
             DenoiseHarness.s_Run(node, tone, 480)
-            assert node.m_publish_denoise_status()["health"] == DenoiseHealth.RUNNING.value
+            assert node.m_get_denoise_status().m_health == DenoiseHealth.RUNNING.value
             engine.m_late = True
             for _ in range(10):
                 DenoiseHarness.s_Run(node, tone, 480)
-            status = node.m_publish_denoise_status()
-            assert status["health"] == DenoiseHealth.DRY.value and status["engine"] == "dpdfnet8"
-            assert float(str(status["late_percent"])) > 90.0
+            status = node.m_get_denoise_status()
+            assert status.m_health == DenoiseHealth.DRY.value and status.m_engine == "dpdfnet8"
+            assert status.m_late_percent > 90.0
             engine.m_late = False
             for _ in range(3):
                 DenoiseHarness.s_Run(node, tone, 480)
-            status = node.m_publish_denoise_status()
+            status = node.m_get_denoise_status()
             assert (
-                status["health"] == DenoiseHealth.RUNNING.value and status["engine"] == "dpdfnet8"
+                status.m_health == DenoiseHealth.RUNNING.value and status.m_engine == "dpdfnet8"
             )
             assert len(factory.m_created) == 1 and engine.m_starts == 1
         except Exception:
@@ -107,7 +153,7 @@ class TestDenoiseFixedModel:
                 assert node.m_set_parameter(key, other).m_is_ok()
                 assert node.m_is_restart_required() is True
                 DenoiseHarness.s_Run(node, DenoiseHarness.s_Tone(0.2), 480)
-                assert node.m_publish_denoise_status()["engine"] == "dpdfnet8"
+                assert node.m_get_denoise_status().m_engine == "dpdfnet8"
                 assert node.m_set_parameter(key, "auto").m_is_ok()
                 assert node.m_is_restart_required() is False
             for key, value in (
@@ -123,12 +169,93 @@ class TestDenoiseFixedModel:
         finally:
             pass
 
+    @pytest.mark.parametrize("starts", [True, False])
+    def test_a_download_of_the_asked_model_restarts_the_app(
+        self, monkeypatch: pytest.MonkeyPatch, starts: bool
+    ) -> None:
+        """A substitute gives way once the chosen model is here, unless that was refused before."""
+        try:
+            processor = FakeDenoiseEngineFactory.PROCESSOR
+            small, large = (
+                DenoiseEngineChoice(engine, processor)
+                for engine in (DenoiseEngineId.DPDFNET_2, DenoiseEngineId.DPDFNET_8)
+            )
+            choices = [small] if starts else [large, small]
+            engine, broken = FakeDenoiseEngine(), FakeDenoiseEngine()
+            broken.m_can_start = False
+            factory = FakeDenoiseEngineFactory(engine)
+            monkeypatch.setattr(factory, "m_plan", lambda *_: ServiceResult.s_Ok(tuple(choices)))
+            monkeypatch.setattr(
+                factory,
+                "m_create",
+                lambda choice: ServiceResult.s_Ok(broken if choice is large else engine),
+            )
+            node = DenoiseHarness.s_Make(factory, {DenoiseParamKeys.MODEL: "dpdfnet8"})
+            assert node.m_get_denoise_status().m_engine == "dpdfnet2"
+            assert node.m_is_restart_required() is False
+            choices[:] = [large, small]  # downloaded
+            assert node.m_is_restart_required() is starts
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_choosing_what_already_runs_needs_no_restart(self) -> None:
         """Automatic running DPDFNet-8, then DPDFNet-8 picked by hand: nothing changes."""
         try:
             node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
             assert node.m_set_parameter(DenoiseParamKeys.MODEL, "dpdfnet8").m_is_ok()
             assert node.m_is_restart_required() is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("processor_works", [True, False])
+    def test_a_garbled_npu_is_closed_and_the_next_choice_tried(
+        self, monkeypatch: pytest.MonkeyPatch, processor_works: bool
+    ) -> None:
+        """Half the level on the NPU: the processor carries the voice, or a reason is given."""
+        try:
+            npu = InferenceDeviceInfo(InferenceDevice.NPU, "npu", "NPU")
+            processor = InferenceDeviceInfo.s_Processor()
+            built: list[FakeDenoiseEngine] = []
+            factory = FakeDenoiseEngineFactory(FakeDenoiseEngine())
+            choices = tuple(
+                DenoiseEngineChoice(DenoiseEngineId.FASTENHANCER_M, place)
+                for place in (npu, processor)
+            )
+
+            def create(choice: DenoiseEngineChoice) -> ServiceResult[FakeDenoiseEngine]:
+                """The NPU halves the level; the processor is right, when it starts at all."""
+                try:
+                    is_npu = choice.m_device.m_kind == InferenceDevice.NPU
+                    engine = FakeDenoiseEngine(gain=0.5 if is_npu else 1.0)
+                    # Built in order: the NPU engine, its reference, then the processor's turn.
+                    engine.m_can_start = processor_works or len(built) < 2
+                    built.append(engine)
+                    return ServiceResult.s_Ok(engine, "")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(factory, "m_create", create)
+            monkeypatch.setattr(factory, "m_plan", lambda *_: ServiceResult.s_Ok(choices, ""))
+            loader = DenoiseEngineLoader(
+                factory, factory, DenoiseInferenceWorker(), DenoiseSpeedCheck(is_paced=False)
+            )
+            result = loader.m_load("auto", "auto", 48000)
+            assert result.m_is_ok() == processor_works
+            tried, reference, used = built
+            assert not tried.m_alive and not reference.m_alive
+            if processor_works:
+                assert loader.m_get_choice() == choices[1] and used.m_alive
+                assert DenoiseConstants.MSG_WRONG_OUTPUT in result.m_get_message()
+            else:
+                assert loader.m_get_choice() is None
+                assert result.m_get_message().startswith(DenoiseConstants.MSG_STAYS_OFF)
+                assert "scripted start failure" in result.m_get_message()
         except Exception:
             raise
         finally:

@@ -148,14 +148,24 @@ class TestDelayLockSupervisor:
                 )
                 assert trig_s is False
 
+            # Silence froze the count: 12 more bad blocks reach the probe at 112.
+            for blocks in range(101, 113):
+                allow_p, _ = sup.m_observe(True, True, 1e-2, 0.0, 0)
+                assert allow_p is (blocks == 112)
+            assert sup.m_is_degraded() is True
+
+            for healthy in range(1, 33):
+                sup.m_observe(True, True, 1e-2, 8.0, 5)
+                assert sup.m_is_degraded() is (healthy < 32)
+
+            # The healthy run also forgot the bad blocks: the next probe needs all 112 again.
+            needed = 0
+            while not sup.m_observe(True, True, 1e-2, 0.0, 5)[0] and needed < 500:
+                needed += 1
+            assert needed + 1 == 112
+
             for _ in range(32):
-                sup.m_observe(
-                    is_locked=True,
-                    has_ref=True,
-                    ref_energy=1e-2,
-                    erle_db=8.0,
-                    divergence_resets=5,
-                )
+                sup.m_observe(True, True, 1e-2, 8.0, 5)
             assert sup.m_is_degraded() is False
 
             sup.m_observe(

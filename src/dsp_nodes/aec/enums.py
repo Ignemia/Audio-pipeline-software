@@ -2,12 +2,23 @@
 
 from enum import Enum
 
+from src.dsp_core import TextEnum
 
-class AecDelayMode(Enum):
+
+class AecDelayMode(TextEnum):
     """Acoustic delay alignment mode."""
 
     AUTO = "auto"
     MANUAL = "manual"
+
+
+class AecPresetId(TextEnum):
+    """Built-in Echo Cancellation preset identifiers."""
+
+    DESK_SPEAKERS = "desk_speakers"
+    LIVING_ROOM = "living_room"
+    HEADPHONE_LEAK = "headphone_leak"
+    DEREVERB_ONLY = "dereverb_only"
 
 
 class AecOperatingState(Enum):
@@ -19,7 +30,7 @@ class AecOperatingState(Enum):
     DOUBLE_TALK = "DOUBLE_TALK"
 
     @classmethod
-    def from_runtime_flags(
+    def c_FromRuntimeFlags(
         cls,
         has_ref: bool,
         locked: bool,

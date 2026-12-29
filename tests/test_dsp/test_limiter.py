@@ -8,7 +8,7 @@ import numpy as np
 from scipy.io import wavfile
 
 from src.dsp_cli import NodeCliRunner
-from src.dsp_math import DspUnitConverter, TruePeakOversampler
+from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.limiter import (
     LimiterConstants,
     LimiterParamKeys,
@@ -17,6 +17,7 @@ from src.dsp_nodes.limiter import (
     LimiterTelemetryKeys,
     PeakLimiterNode,
 )
+from tests.support.true_peak_probe import TruePeakProbe
 
 
 class TestPeakLimiterNode:
@@ -45,22 +46,6 @@ class TestPeakLimiterNode:
                 cnt = min(cls.BLOCK, sig.shape[0] - pos)
                 out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
             return out
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @classmethod
-    def c_ProbeTruePeakDb(cls, sig: np.ndarray) -> float:
-        """Measure maximum 4x true-peak level across a signal in dBTP."""
-        try:
-            probe = TruePeakOversampler()
-            peaks = np.zeros(cls.BLOCK, dtype=np.float64)
-            mx = 0.0
-            for pos in range(0, sig.shape[0], cls.BLOCK):
-                cnt = min(cls.BLOCK, sig.shape[0] - pos)
-                mx = max(mx, probe.m_detect_peaks_into(sig[pos : pos + cnt], peaks[:cnt], cnt))
-            return DspUnitConverter.s_LinearToDb(mx, floor_db=-120.0)
         except Exception:
             raise
         finally:
@@ -112,14 +97,14 @@ class TestPeakLimiterNode:
     def test_all_five_presets_zero_overshoot_on_impulse_and_isp(self) -> None:
         """Verify all 5 limiter presets clamp impulses and intersample peaks under ceiling."""
         try:
-            assert len(LimiterPresetCatalog.c_ListPresetIds()) == 5
+            assert len(LimiterPresetCatalog.PRESETS) == 5
             impulse = np.zeros(1024, dtype=np.float32)
             impulse[200] = 4.0
             idx = np.arange(4800, dtype=np.float64)
             isp = (2.0 * np.sin(2.0 * math.pi * 0.25 * idx + math.pi / 4.0)).astype(np.float32)
 
-            for pid in LimiterPresetCatalog.c_ListPresetIds():
-                preset = LimiterPresetCatalog.c_GetPreset(pid)
+            for pid in LimiterPresetCatalog.PRESETS:
+                preset = LimiterPresetCatalog.s_GetPreset(pid)
                 assert preset is not None
                 ceiling = self.c_AsFloat(preset[LimiterParamKeys.CEILING])
 
@@ -127,12 +112,12 @@ class TestPeakLimiterNode:
                 assert node_imp.m_apply_parameter_batch(preset).m_is_ok()
                 out_imp = self.c_RunBlocks(node_imp, impulse)
                 assert np.isfinite(out_imp).all()
-                assert self.c_ProbeTruePeakDb(out_imp) <= ceiling + 0.05
+                assert TruePeakProbe.s_AssertCeiling(out_imp, ceiling, 0.05)
 
                 node_isp = PeakLimiterNode(sample_rate=self.RATE)
                 assert node_isp.m_apply_parameter_batch(preset).m_is_ok()
                 out_isp = self.c_RunBlocks(node_isp, isp)
-                assert self.c_ProbeTruePeakDb(out_isp) <= ceiling + 0.05
+                assert TruePeakProbe.s_AssertCeiling(out_isp, ceiling, 0.05)
                 metrics = node_isp.m_get_telemetry().m_to_dict()["custom_metrics"]
                 assert metrics[LimiterTelemetryKeys.IS_LIMITING] is True
         except Exception:
@@ -162,7 +147,7 @@ class TestPeakLimiterNode:
         """Verify preset batch timings and standalone reactionMode toggle behavior."""
         try:
             node = PeakLimiterNode(sample_rate=self.RATE)
-            loud_max = LimiterPresetCatalog.c_GetPreset("loud_max")
+            loud_max = LimiterPresetCatalog.s_GetPreset("loud_max")
             assert loud_max is not None
             assert node.m_apply_parameter_batch(loud_max).m_is_ok()
             params = node.m_get_all_parameters()
@@ -315,11 +300,18 @@ class TestPeakLimiterNode:
             orig = dirty.copy()
             out = node.m_process(dirty)
             assert np.isfinite(out).all()
-            np.testing.assert_array_equal(np.isnan(dirty), np.isnan(orig))
+            np.testing.assert_array_equal(dirty, orig)  # NaN equals NaN here
+            loud = self.c_RunBlocks(node, np.full(256, 0.9, dtype=np.float32))  # settle
+            assert not np.array_equal(loud, np.full(256, 0.9, dtype=np.float32))
+            plain = np.full(128, 0.9, dtype=np.float32)
+            node.m_process(plain)
+            np.testing.assert_array_equal(plain, np.full(128, 0.9, dtype=np.float32))
 
+            assert node.m_set_parameter(LimiterParamKeys.RELEASE, 40.0).m_is_ok()
             clone = node.m_create_audition_clone()
             assert isinstance(clone, PeakLimiterNode)
             assert clone.m_get_all_parameters() == node.m_get_all_parameters()
+            assert clone.m_get_all_parameters()[LimiterParamKeys.RELEASE] == 40.0
             assert clone.m_clear_parameters() is True
 
             in_wav = tmp_path / "in.wav"
@@ -340,7 +332,7 @@ class TestPeakLimiterNode:
             sr_out, rendered = wavfile.read(str(out_wav))
             assert sr_out == self.RATE
             assert np.isfinite(rendered).all()
-            assert self.c_ProbeTruePeakDb(rendered.astype(np.float32)) <= -1.5 + 0.05
+            assert TruePeakProbe.s_AssertCeiling(rendered.astype(np.float32), -1.5, 0.05)
         except Exception:
             raise
         finally:
@@ -372,7 +364,7 @@ class TestPeakLimiterNode:
                     out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
                 assert applied is True
                 assert np.isfinite(out).all()
-                assert self.c_ProbeTruePeakDb(out) <= ceiling_db + tolerance_db
+                assert TruePeakProbe.s_AssertCeiling(out, ceiling_db, tolerance_db)
                 assert self.c_Timing(node) == self.c_SmoothTiming()
                 assert node.m_get_latency_samples() == 150
         except Exception:
@@ -403,7 +395,7 @@ class TestPeakLimiterNode:
                         applied = True
                     out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
                 assert applied is True
-                assert self.c_ProbeTruePeakDb(out) <= ceiling_db + tolerance_db
+                assert TruePeakProbe.s_AssertCeiling(out, ceiling_db, tolerance_db)
                 assert (
                     self.c_AsFloat(node.m_get_all_parameters()[LimiterParamKeys.LOOKAHEAD])
                     == lookahead_ms

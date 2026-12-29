@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from scipy.signal import sosfilt
 
-from src.dsp_math import KWeightingLoudnessMeter
+from src.dsp_math import KWeightingSosDesigner
 from tests.support.eq_probe import EqProbe
 from tests.support.sample_audio import SampleAudio
 from tests.support.sample_audio_constants import SampleAudioConstants
@@ -22,7 +22,7 @@ class TestEqPresetsOnVoices:
     def c_LoudnessDb(signal: np.ndarray) -> float:
         """K-weighted (ITU-R BS.1770) mean square of a whole clip, in dB."""
         try:
-            sos = KWeightingLoudnessMeter.c_BuildKWeightingSos(SampleAudioConstants.RATE)
+            sos = KWeightingSosDesigner.s_KWeightingSos(SampleAudioConstants.RATE)
             weighted = sosfilt(sos, signal.astype(np.float64))
             return float(10.0 * np.log10(np.mean(weighted**2)))
         except Exception:

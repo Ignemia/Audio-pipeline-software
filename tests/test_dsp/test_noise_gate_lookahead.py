@@ -1,6 +1,7 @@
 """Plan 13-001c: Noise Gate look-ahead (pre-open) keeps soft word onsets and tails."""
 
 import numpy as np
+import pytest
 
 from src.dsp_nodes.gate import GateConstants, GateParamKeys, GateTelemetryKeys, NoiseGateNode
 
@@ -110,6 +111,26 @@ class TestNoiseGateLookahead:
             assert node.m_get_latency_samples() == 960
             metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
             assert metrics[GateTelemetryKeys.LATENCY_SAMPLES] == 960
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(("old_ms", "new_ms"), [(0.0, 50.0), (50.0, 0.0), (10.0, 20.0)])
+    def test_a_changed_lookahead_leaves_no_hole(self, old_ms: float, new_ms: float) -> None:
+        """The tone goes on at its level, without the silence of an empty delay line."""
+        try:
+            time_s = np.arange(RATE) / RATE
+            tone = (0.3 * np.sin(2 * np.pi * 100.0 * time_s)).astype(np.float32)
+            node = self.c_Node(old_ms)
+            change = BLOCK * 100
+            before = self.c_Run(node, tone[:change])
+            assert node.m_set_parameter(GateParamKeys.LOOKAHEAD_MS, new_ms).m_is_ok()
+            out = np.concatenate((before, self.c_Run(node, tone[change:])))
+            around = out[change - 480 : change + 4800]
+            loudest = [float(np.max(np.abs(part))) for part in np.split(around, 11)]
+            assert min(loudest) > 0.25, loudest
+            assert float(np.max(np.abs(np.diff(around)))) < 0.006
         except Exception:
             raise
         finally:

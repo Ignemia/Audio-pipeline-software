@@ -1,10 +1,10 @@
 """M10 review (2026-12-19): lifecycle, bypass and preset behaviour of HighPassFilterNode.
 
-KD-020 and KD-021 are fixed (Task 10-002). Tests marked xfail(strict) reproduce open defects;
-remove the marker together with the fix.
+KD-020 and KD-021 are fixed (Task 10-002).
 """
 
 import re
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -20,7 +20,7 @@ from tests.support.m10_review_constants import M10ReviewConstants as R
 
 
 class TestHighPassReview:
-    """T-REV-01..09."""
+    """T-REV-01..11."""
 
     @staticmethod
     def c_Gain(node: HighPassFilterNode, freq: float, fs: int = K.FS) -> float:
@@ -41,6 +41,19 @@ class TestHighPassReview:
             assert node.m_set_parameter(HpfParamKeys.SLOPE, "24 dB/oct").m_is_ok()
             assert node.m_set_parameter(HpfParamKeys.SLOPE, "6 dB/oct").m_is_ok()
             return node
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_ResolvedSource(source: Path) -> str:
+        """Return a webapp source with the neutral Q constant replaced by its declared value."""
+        try:
+            declared = re.search(R.TS_NEUTRAL_Q_PATTERN, R.HPF_UI_TS.read_text(encoding="utf-8"))
+            assert declared is not None
+            text = source.read_text(encoding="utf-8").replace("\r\n", "\n")
+            return text.replace(R.TS_NEUTRAL_Q_NAME, declared.group(1))
         except Exception:
             raise
         finally:
@@ -138,7 +151,7 @@ class TestHighPassReview:
             node = HighPassFilterNode(sample_rate=K.FS)
             node.m_set_config_mode(NodeConfigMode.ADVANCED)
             assert node.m_set_parameter(HpfParamKeys.Q_FACTOR, K.MAX_Q).m_is_ok()
-            assert node.m_apply_preset(preset_id).m_is_ok()
+            assert node.m_apply_parameter_batch(HpfPresetCatalog.PRESETS[preset_id]).m_is_ok()
             gain = self.c_Gain(node, K.PRESETS[preset_id][0])
             assert abs(gain - K.GAIN_AT_FC_DB) < K.STEADY_TOL_DB, gain
         except Exception:
@@ -149,7 +162,7 @@ class TestHighPassReview:
     def test_t_rev_10_whole_pipeline_presets_set_the_neutral_q(self) -> None:
         """T-REV-10: each whole-pipeline preset sets the high-pass Q next to its cutoff."""
         try:
-            text = R.OVERARCHING_TS.read_text(encoding="utf-8")
+            text = self.c_ResolvedSource(R.OVERARCHING_TS)
             lines = re.findall(R.TS_OVERARCHING_HPF_PATTERN, text)
             assert len(lines) == R.OVERARCHING_COUNT
             assert all(R.TS_OVERARCHING_Q in line for line in lines), lines
@@ -158,15 +171,39 @@ class TestHighPassReview:
         finally:
             pass
 
-    @pytest.mark.parametrize("method", ["m_request_order", "m_set_targets"])
+    @pytest.mark.parametrize("method", ["m_set_order_now", "m_set_targets"])
     def test_t_rev_11_a_dsp_failure_is_reported(
         self, method: str, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """T-REV-11: a slope the DSP could not apply is an error, not a silent success."""
+        """T-REV-11: a slope the DSP could not apply is an error and is not stored."""
         try:
             node = HighPassFilterNode(sample_rate=K.FS)
+            slope = node.m_get_parameter(HpfParamKeys.SLOPE).m_get_data()
             monkeypatch.setattr(HighPassSlopeCrossfader, method, lambda *_args: False)
             assert node.m_set_parameter(HpfParamKeys.SLOPE, "24 dB/oct").m_is_err()
+            assert node.m_get_parameter(HpfParamKeys.SLOPE).m_get_data() == slope
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_t_rev_11_a_refused_slope_order_is_not_heard(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """T-REV-11: the old slope keeps filtering, also after the next accepted change."""
+        try:
+            node = HighPassFilterNode(sample_rate=K.FS)
+            cutoff = float(str(node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data()))
+            before = self.c_Gain(node, cutoff / 2.0)
+            freqs = np.array([cutoff / 4.0, cutoff / 2.0, cutoff, 2.0 * cutoff])
+            response = node.m_get_magnitude_response_db(freqs)
+            with monkeypatch.context() as patch:
+                patch.setattr(HighPassSlopeCrossfader, "m_fade_to_order", lambda *_args: False)
+                assert node.m_set_parameter(HpfParamKeys.SLOPE, "24 dB/oct").m_is_err()
+            np.testing.assert_array_equal(node.m_get_magnitude_response_db(freqs), response)
+            assert abs(self.c_Gain(node, cutoff / 2.0) - before) < K.STEADY_TOL_DB
+            assert node.m_set_parameter(HpfParamKeys.CUTOFF, cutoff).m_is_ok()
+            assert abs(self.c_Gain(node, cutoff / 2.0) - before) < K.STEADY_TOL_DB
         except Exception:
             raise
         finally:
@@ -197,7 +234,7 @@ class TestHighPassReview:
     def test_t_rev_07_webapp_presets_equal_backend_catalog(self) -> None:
         """T-REV-07: nodePresets.ts hpf entries hold exactly the HpfPresetCatalog values."""
         try:
-            text = R.PRESETS_TS.read_text(encoding="utf-8").replace("\r\n", "\n")
+            text = self.c_ResolvedSource(R.PRESETS_TS)
             block = re.search(R.TS_HPF_BLOCK_PATTERN, text, re.DOTALL)
             assert block is not None
             webapp: dict[str, dict[str, Any]] = {}

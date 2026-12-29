@@ -1,8 +1,8 @@
-"""Noise Gate enumerations for 5-state FSM phases and sidechain detector modes."""
+"""Noise Gate enumerations: phases, calibration outcomes and presets."""
 
 from enum import Enum
 
-from src.common import TextEnum
+from src.dsp_core import TextEnum
 
 
 class GateState(Enum):
@@ -15,8 +15,21 @@ class GateState(Enum):
     RELEASE = "RELEASE"
 
 
-class GateDetectMode(TextEnum):
-    """Sidechain level detection topology for NoiseGateNode."""
+class CalibrationOutcome(TextEnum):
+    """What became of the last room calibration."""
 
-    RMS = "RMS"
-    PEAK = "Peak"
+    RUNNING = "RUNNING"
+    DONE = "DONE"
+    CANCELLED = "CANCELLED"
+    SILENT = "SILENT"
+    UNSTEADY = "UNSTEADY"
+
+
+class GatePresetId(TextEnum):
+    """Built-in Noise Gate preset identifiers."""
+
+    CLOSE_QUIET = "close_quiet"
+    CLOSE_NOISY = "close_noisy"
+    CLOSE_CONSTRUCTION = "close_construction"
+    FAR_QUIET = "far_quiet"
+    FAR_NOISY = "far_noisy"

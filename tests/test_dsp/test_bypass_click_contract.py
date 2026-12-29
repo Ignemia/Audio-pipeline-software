@@ -37,6 +37,20 @@ class TestBypassClickContract:
             pass
 
     @pytest.mark.parametrize("block", B.BLOCKS)
+    def test_t_byp_14_aec_with_speakers_playing_is_click_free(self, block: int) -> None:
+        """T-BYP-14: the same limit while the canceller receives a running speaker signal."""
+        try:
+            for phase in range(0, B.PHASES, 2 if block < B.BLOCK else 1):
+                clicks = BypassProbe.s_SwitchClicks(
+                    BypassProbe.s_Node(NodeIds.AEC, {}), block, phase, with_speaker=True
+                )
+                assert max(clicks) <= B.MAX_CLICK_DBFS, (phase, clicks)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("block", B.BLOCKS)
     @pytest.mark.parametrize(("node_id", "params"), B.SILENT_CASES)
     def test_t_byp_15_silence_after_bypass_stays_silent(
         self, node_id: str, params: dict[str, object], block: int
@@ -69,7 +83,7 @@ class TestBypassClickContract:
             pass
 
     def test_t_byp_17_aec_keeps_its_echo_model(self) -> None:
-        """T-BYP-17: 0.1 to 0.5 s after a 2 s bypass the echo is still cut by >= 25 dB."""
+        """T-BYP-17: after a 2 s bypass the echo is cut again from the end of the fade on."""
         try:
             off = BypassProbe.s_Blocks(B.ECHO_CONVERGE_S, B.BLOCK)
             on = off + BypassProbe.s_Blocks(B.ECHO_BYPASS_S, B.BLOCK)
@@ -77,10 +91,23 @@ class TestBypassClickContract:
             ref, mic = BypassProbe.s_EchoPair(total)
             node = BypassProbe.s_Node(NodeIds.AEC, {})
             y = BypassProbe.s_RunSwitched(node, mic, B.BLOCK, {off: False, on: True}, ref)
-            start = on * B.BLOCK + round(B.ECHO_FROM_S * B.FS)
-            power = float(np.mean(y[start:] ** 2) / np.mean(mic[start:].astype(np.float64) ** 2))
-            left = 10.0 * np.log10(max(power, 1e-12))
-            assert left <= B.MAX_ECHO_DB, left
+            resumed = on * B.BLOCK
+            faded = resumed + B.BLOCK + B.FADE_48K
+            settled = resumed + round(B.ECHO_SETTLED_FROM_S * B.FS)
+            early_end = resumed + round(B.ECHO_FROM_S * B.FS)
+            for start, end, limit in (
+                (faded, early_end, B.MAX_ECHO_EARLY_DB),
+                (settled, early_end, B.MAX_ECHO_DB),
+                (early_end, total, B.MAX_ECHO_DB),
+            ):
+                left = 10.0 * np.log10(
+                    max(
+                        float(np.mean(y[start:end] ** 2))
+                        / float(np.mean(mic[start:end].astype(np.float64) ** 2)),
+                        1e-12,
+                    )
+                )
+                assert left <= limit, (start - resumed, end - resumed, left)
         except Exception:
             raise
         finally:
@@ -121,7 +148,7 @@ class TestBypassClickContract:
         finally:
             pass
 
-    @pytest.mark.parametrize("node_id", B.NODE_IDS)
+    @pytest.mark.parametrize("node_id", B.CONTROL_IDS)
     def test_t_byp_22_the_meter_hears_a_hard_switch(self, node_id: str) -> None:
         """T-BYP-22: control: the same node with HardBypassSwitch fails the T-BYP-14 limit."""
         try:

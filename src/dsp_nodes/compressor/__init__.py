@@ -12,7 +12,13 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(
         0,
-        str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
+        str(
+            next(
+                folder
+                for folder in Path(__file__).resolve().parents
+                if (folder / "pyproject.toml").is_file()
+            )
+        ),
     )
 
 from src.dsp_nodes.compressor.compressor_ballistics_smoother import CompressorBallisticsSmoother
@@ -25,11 +31,10 @@ from src.dsp_nodes.compressor.compressor_preset_catalog import CompressorPresetC
 from src.dsp_nodes.compressor.compressor_sidechain_filter import CompressorSidechainFilter
 from src.dsp_nodes.compressor.compressor_telemetry_keys import CompressorTelemetryKeys
 from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
-from src.dsp_nodes.compressor.enums import CompressorDetectMode, CompressorPresetId
+from src.dsp_nodes.compressor.enums import CompressorPresetId
 from src.dsp_nodes.compressor.soft_knee_gain_computer import SoftKneeGainComputer
 
 __all__ = [
-    "CompressorDetectMode",
     "CompressorPresetId",
     "CompressorParamKeys",
     "CompressorTelemetryKeys",

@@ -18,8 +18,10 @@ from tests.support.gate_signal_factory import GateSignalFactory
 class TestNoiseGateCoreBehavior:
     """Verify attenuation floor, speech opening, hysteresis, hold, and mid-release recovery."""
 
+    GLIDE_BLOCKS: int = 400  # about 2 s: ten release times
+
     def test_silence_attenuation_floor_and_mute_snap(self) -> None:
-        """Closed gate attenuates by -80 dB (+-0.1 dB) and snaps to bit-exact 0.0 at -96 dB."""
+        """Closed gate attenuates by -40 dB, the default (+-0.1 dB); -96 dB gives bit-exact 0.0."""
         try:
             node = NoiseGateNode()
             assert node.m_get_implementation_status() == NodeImplementationStatus.IMPLEMENTED
@@ -35,6 +37,9 @@ class TestNoiseGateCoreBehavior:
 
             res = node.m_set_parameter(GateParamKeys.FLOOR, GateConstants.MUTE_SNAP_DB)
             assert res.m_is_ok()
+            for _ in range(self.GLIDE_BLOCKS):  # the gain glides to a floor moved under sound
+                node.m_process(sig)
+            assert node.m_get_gate_state() == GateState.CLOSED
             out_mute = node.m_process(sig)
             assert np.all(out_mute == 0.0)
         except Exception:
@@ -204,6 +209,29 @@ class TestNoiseGateCoreBehavior:
             assert g_retrig[0] > mid_gain
             assert (g_retrig[0] - mid_gain) < 0.05
             assert np.all(np.diff(g_retrig) >= 0.0)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_thresholds_of_a_batch_do_not_depend_on_key_order(self) -> None:
+        """An explicit closeThresh survives the Basic hysteresis, even one above thresh."""
+        try:
+            pair: dict[str, object] = {
+                GateParamKeys.CLOSE_THRESH: -20.0,
+                GateParamKeys.THRESH: -40.0,
+            }
+            stored: list[object] = []
+            for batch in (pair, dict(reversed(pair.items()))):
+                node = NoiseGateNode()
+                assert node.m_apply_parameter_batch(batch, mode=NodeConfigMode.BASIC).m_is_ok()
+                stored.append(
+                    tuple(
+                        node.m_get_parameter(key).m_get_data()
+                        for key in (GateParamKeys.THRESH, GateParamKeys.CLOSE_THRESH)
+                    )
+                )
+            assert stored == [(-40.0, -20.0), (-40.0, -20.0)]
         except Exception:
             raise
         finally:
