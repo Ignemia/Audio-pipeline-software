@@ -542,7 +542,7 @@
       "change": "new",
       "layer": "diagnostics",
       "module": "src/diagnostics/telemetry_trace_recorder/telemetry_trace_recorder.py",
-      "doc": "Daemon thread at 10 Hz reading ITelemetryPacketSource.m_pop_latest, skipping unchanged timestamp_ns, appending {t, mono_ns, data} lines to telemetry/run-<ts>.jsonl (stops writing at TRACE_MAX_BYTES and logs a PROBE warning) and keeping the last 300 packets in a deque for capture manifests.",
+      "doc": "Daemon thread at 10 Hz reading ITelemetryPacketSource.m_get_latest (planned as m_pop_latest), skipping unchanged timestamp_ns, appending {t, mono_ns, data} lines to telemetry/run-<ts>.jsonl (stops writing at TRACE_MAX_BYTES and logs a PROBE warning) and keeping the last 300 packets in a deque for capture manifests.",
       "attributes": [],
       "methods": [
         {

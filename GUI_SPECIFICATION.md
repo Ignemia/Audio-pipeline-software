@@ -495,7 +495,7 @@ The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`) is 
 | Persistence | `/api/settings`, `/api/settings/reset` |
 | Settings file transfer (Task 21-001A) | `/api/settings/export`, `/api/settings/import` |
 
-Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `eq`, `limiter`, `output`, `anc_input`, `anc_filter`) come from `NodeIds` in `src/dsp_core`; DOM ids such as `node-anc-input` are normalised by `NodeIdNormalizer` (`src/common`). Node availability, order and the implemented/stub flag come from the backend node registry.
+Node ids used on the canvas (`input`, `aec`, `gate`, `speech_gate`, `denoise`, `hpf`, `comp`, `eq`, `limiter`, `output`, `anc_input`, `anc_filter`) come from `NodeIds` in `src/dsp_core`; DOM ids such as `node-anc-input` are normalised by `NodeIdNormalizer` (`src/common`). Node availability, order and the implemented/stub flag come from the backend node registry.
 
 **Time limit**: a read is given up after `15 s` and a change after `30 s` (Windows can take over ten seconds to open a wireless speaker); the page then says "The app does not answer." No poll asks again while its last question is still open.
 
