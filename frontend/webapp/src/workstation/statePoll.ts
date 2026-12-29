@@ -1,7 +1,7 @@
 // GET /api/state: everything at the start, then regularly what changes by itself.
 import { API_PATHS } from '../constants/apiPaths';
 import { DSP_HEALTH_POLL_MS } from '../constants/pollingConstants';
-import { TOAST_MIC_LOST_MS } from '../constants/toastConstants';
+import { TOAST_MIC_LOST_MS, TOAST_NOTICE_MS } from '../constants/toastConstants';
 import type { EngineStatus } from '../types/engineStatus';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { createPoller } from './polling';
@@ -77,11 +77,13 @@ async function reloadAfterRestart(): Promise<boolean> {
   try {
     await loadServerDevices();
     await loadOutputRouting();
-    if (await loadInitialState()) refillNodePopup();
+    const isRead = await loadInitialState();
+    if (isRead) refillNodePopup();
     refillSettings(true); // after a restart the user's unsaved changes still wait
     void refreshDenoiseStatus();
-    showToast('The app restarted', 'success');
-    return true;
+    if (isRead) showToast('The app restarted', 'success');
+    else showToast('The app restarted, but its settings could not be read. Reload this page before you change anything.', 'error', TOAST_NOTICE_MS);
+    return isRead;
   } finally {
     bridge.isHydrating = false;
   }

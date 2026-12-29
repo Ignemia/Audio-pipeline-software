@@ -91,6 +91,13 @@ test('reading the devices again shows the new lists and the routing after it', a
   assert.deepEqual([ui.toast.message, ui.toast.variant], ['Device list refreshed', 'success']);
 });
 
+test('a refresh whose lists cannot be read afterwards is no success', async () => {
+  answers[REFRESH] = { data: samples[REFRESH].data };
+  answers[READ] = { isLost: true };
+  assert.equal(await refreshDevices(), false);
+  assert.deepEqual([ui.toast.message, ui.toast.variant], ['The device list was refreshed only in part. Try it again.', 'error']);
+});
+
 test('a refused or unanswered refresh keeps the lists and says why', async () => {
   const kept = [{ index: 1, name: 'Shure MV7' }];
   bridge.inputDevices = kept;

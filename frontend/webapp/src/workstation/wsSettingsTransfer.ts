@@ -24,8 +24,12 @@ export async function exportSettings(): Promise<boolean> {
     }
     const filename = text(data.filename) || SettingsTransferConstants.FALLBACK_FILENAME;
     const written = triggerBrowserDownload(JSON.stringify(data.document, null, 2), filename, SettingsTransferConstants.MIME_JSON);
-    if (written) showToast(SettingsTransferConstants.TOASTS.exported.replace('{filename}', filename), 'success', TOAST_BRIEF_MS);
-    return written;
+    if (!written) {
+      showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', 'the browser did not save the file'), 'error', TOAST_NORMAL_MS);
+      return false;
+    }
+    showToast(SettingsTransferConstants.TOASTS.exported.replace('{filename}', filename), 'success', TOAST_BRIEF_MS);
+    return true;
   } catch (err) {
     showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', failureText(err)), 'error', TOAST_NORMAL_MS);
     return false;

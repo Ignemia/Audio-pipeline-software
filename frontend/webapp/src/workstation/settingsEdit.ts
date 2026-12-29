@@ -2,6 +2,7 @@
 import { reactive } from 'vue';
 import { PRESET_TEXT } from '../constants/eqPresetConstants';
 import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
+import { MONITOR_NOT_SET_TOAST, TOAST_LONG_MS } from '../constants/toastConstants';
 import { isOverarchingPresetId, OVERARCHING_PRESETS, type OverarchingValues } from '../constants/overarchingPresets';
 import type { MonitorChoice } from '../types/outputRouting';
 import type { ConfigMode, NodeId, NodeStateMap } from '../types/pipeline';
@@ -12,7 +13,7 @@ import { showToast } from './toast';
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
 import { adoptDetailLevel, adoptInputDevice, closeReplacedNodePopup } from './wsPopup';
 import { isServerMonitor, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
-import { saveGlobalSettingsAndSay, syncFullSettingsSnapshot, syncGlobalSettings } from './wsSync';
+import { saveGlobalSettingsAndSay, syncFullSettingsSnapshot, syncGlobalSettings, type GlobalSyncPayload } from './wsSync';
 import { adoptBufferSize } from './wsTransport';
 import { adoptMicrophone, globalState, nodeStates, ui } from './wsState';
 
@@ -73,13 +74,12 @@ export function monitorChoiceOf(server: boolean, name: string): MonitorChoice {
   return { target: server ? 'hardware' : 'browser', device: name === MONITOR_DEFAULT_LABEL ? '' : name };
 }
 
-/** Send the monitor to the chosen place and device. */
+/** Send the monitor to the chosen place and device; false when the app refuses, then the old device stays. */
 async function applyMonitorChoice({ target, device }: MonitorChoice): Promise<boolean> {
   const server = target === 'hardware';
   const name = device || (server ? '' : MONITOR_DEFAULT_LABEL);
+  if ((server || isServerMonitor()) && !(await setMonitorRoute(target, name))) return false;
   globalState.phones = name;
-  const wasServer = isServerMonitor();
-  if (server || wasServer) await setMonitorRoute(target, name);
   if (!server) await applyMonitorOutput(name);
   return true;
 }
@@ -168,11 +168,11 @@ export function applySettingsDraft(): void {
   const equalizer = shouldApplyPreset && preset?.eqPreset
     ? loadChainEqualizer(preset.eqPreset, serial)
     : Promise.resolve(true);
-  void Promise.allSettled([applyMonitorChoice(settingsDraft.monitorChoice), equalizer]).then(() => {
+  void Promise.allSettled([applyMonitorChoice(settingsDraft.monitorChoice), equalizer]).then(([monitor]) => {
     if (serial !== globalApplySerial) return;
     const syncFull = pendingFullSnapshot;
     pendingFullSnapshot = false;
-    finishGlobalApply(syncFull);
+    void finishGlobalApply(syncFull, monitor.status === 'fulfilled' && monitor.value);
   });
   ui.hasSettingsDraft = false;
 }
@@ -198,21 +198,24 @@ async function loadChainEqualizer(presetId: string, serial: number): Promise<boo
   return loaded;
 }
 
-/** Save the values, everything after a preset. */
-function finishGlobalApply(shouldApplyPreset: boolean): void {
-  if (shouldApplyPreset) {
-    void syncFullSettingsSnapshot();
-  } else {
-    void saveGlobalSettingsAndSay({
-      app_mode: globalState.appMode,
-      active_overarching: globalState.activeOverarching,
-      hardware_tier: globalState.hardwareTier,
-      mic: globalState.mic,
-      phones: globalState.phones,
-      input_device_index: micDeviceIndex(globalState.mic),
-      buffer: parseInt(globalState.buffer, 10),
-    });
-  }
+/** The global values as the app saves them. */
+function globalPayload(): GlobalSyncPayload {
+  return {
+    app_mode: globalState.appMode,
+    active_overarching: globalState.activeOverarching,
+    hardware_tier: globalState.hardwareTier,
+    mic: globalState.mic,
+    phones: globalState.phones,
+    input_device_index: micDeviceIndex(globalState.mic),
+    buffer: parseInt(globalState.buffer, 10),
+  };
+}
+
+/** Save the values, everything after a preset; the success message must not hide a refused monitor. */
+async function finishGlobalApply(shouldApplyPreset: boolean, isMonitorSet: boolean): Promise<boolean> {
+  const isSaved = await (shouldApplyPreset ? syncFullSettingsSnapshot() : saveGlobalSettingsAndSay(globalPayload()));
+  if (isSaved && !isMonitorSet) showToast(MONITOR_NOT_SET_TOAST, 'error', TOAST_LONG_MS);
+  return isSaved && isMonitorSet;
 }
 
 /** Drop the changes. */

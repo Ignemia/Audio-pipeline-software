@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, REFUSAL, resetPage, sentTo, settle } from './appHarness.ts';
 
-const { bridge, popup, ui } = await import('../src/workstation/wsState.ts');
+const { bridge, globalState, popup, ui } = await import('../src/workstation/wsState.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
-const { onSelectGlobalMic, onSelectGlobalOverarching } = await import('../src/workstation/settingsEdit.ts');
+const { onSelectGlobalMic, onSelectGlobalOverarching, settingsDraft } = await import('../src/workstation/settingsEdit.ts');
 const { applyNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 
 const NO_ANSWER = 'The app does not answer. Your change was not saved.';
@@ -78,5 +78,21 @@ for (const { name, request, told, press } of OKS) {
     await settle();
     assert.equal(sentTo(request).length, 1);
     assert.deepEqual([ui.toast.visible, ui.toast.message, ui.toast.variant], [true, NO_ANSWER, 'error']);
+  });
+}
+
+for (const [preset, saved] of [[false, 'PUT /api/global'], [true, 'PUT /api/settings']] as const) {
+  test(`OK whose monitor device the app refuses keeps the old one and says so${preset ? ', also with a preset' : ''}`, async () => {
+    globalState.phones = 'Headphones';
+    answers['PUT /api/output-routing'] = { isRefused: true };
+    enterSettings();
+    settingsDraft.monitorChoice = { target: 'hardware', device: 'Speakers' };
+    if (preset) onSelectGlobalOverarching('far_quiet');
+    saveSettings();
+    await settle();
+    assert.equal(sentTo(saved).length, 1);
+    assert.equal(globalState.phones, 'Headphones');
+    assert.match(ui.toast.message, /^The settings were saved, but the monitor stays where it was\./);
+    assert.equal(ui.toast.variant, 'error');
   });
 }

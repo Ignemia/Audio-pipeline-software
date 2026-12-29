@@ -172,7 +172,10 @@ export async function refreshDevices(): Promise<boolean> {
       return false;
     }
     applyDevices(data);
-    await refreshOutputRouting();
+    if (!(await refreshOutputRouting())) {
+      showToast('The device list was refreshed only in part. Try it again.', 'error', TOAST_LONG_MS);
+      return false;
+    }
     showToast('Device list refreshed', 'success', TOAST_BRIEF_MS);
     return true;
   } catch (err) {

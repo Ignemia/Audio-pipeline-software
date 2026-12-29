@@ -1,7 +1,7 @@
 // The page connects to the app, keeps asking, falls back from the stream to asking, and stops again.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, resetPage, samples, sentTo, settle } from './appHarness.ts';
+import { answers, holdNext, resetPage, samples, sentTo, settle } from './appHarness.ts';
 import { FakeEventSource, FakeTimers, lastSource } from './fakeEventSource.ts';
 
 const { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS, TELEMETRY_STALE_MS } = await import('../src/constants/pollingConstants.ts');
@@ -227,6 +227,18 @@ test('a new process of the app is told once and its settings are read again', as
   ui.toast.message = '';
   await pollFinds({ instance: 77 });
   assert.equal(ui.toast.message, '');
+});
+
+test('a restart whose settings cannot be read says so', async () => {
+  await initBridge();
+  answers['GET /api/state'] = { data: { ...samples['GET /api/state'].data, instance: 78 } };
+  const answerPoll = holdNext('GET /api/state');
+  const polled = pollServerState();
+  answerPoll({ data: { ...samples['GET /api/state'].data, instance: 78 } });
+  answers['GET /api/state'] = { isLost: true };
+  await polled;
+  assert.match(ui.toast.message, /^The app restarted, but its settings could not be read\./);
+  assert.equal(ui.toast.variant, 'error');
 });
 
 test('a closed page neither listens nor asks', async () => {

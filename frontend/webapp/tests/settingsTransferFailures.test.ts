@@ -125,6 +125,13 @@ test('an export downloads the document under the name of the server', async () =
   assert.deepEqual(toast(), ['↓ Exported mine.json', 'success']);
 });
 
+test('an export that the browser does not save is told', async () => {
+  serverAnswers({ success: true, data: { document: { global: {} }, filename: 'mine.json' } });
+  globalThis.document = { createElement: () => { throw new Error('blocked'); } } as unknown as Document;
+  assert.equal(await exportSettings(), false);
+  assert.deepEqual(toast(), ['Export failed: the browser did not save the file', 'error']);
+});
+
 test('the report counts each action and groups the rows by section', () => {
   const report = {
     summary: { applied: 2, rejected: '1' },

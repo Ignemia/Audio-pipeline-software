@@ -8,6 +8,7 @@ export const TOAST_MIC_LOST_MS = 8000; // the microphone stopped: the user has t
 export const TOAST_RECORDING_LINK_MS = 6500; // long enough to press the link to the new recording
 
 export const NO_ANSWER_TOAST = 'The app does not answer. Your change was not saved.'; // the request of a save failed
+export const MONITOR_NOT_SET_TOAST = 'The settings were saved, but the monitor stays where it was. Choose its device again.';
 // An action that needs the app while it is not there; {action} names it.
 export const APP_NOT_RUNNING_TOAST = 'The app is not running. Start it to {action}.';
 // Shown where the list of recordings would be.
