@@ -27,7 +27,7 @@ from src.dsp_nodes.highpass.hpf_parameter_config import HpfParameterConfig
 
 
 class HighPassFilterNode(AudioNode):
-    """Orchestrates HPF parameters, presets and telemetry; DSP lives in src/dsp_math."""
+    """Orchestrates HPF parameters and telemetry; DSP lives in src/dsp_math."""
 
     def __init__(
         self,
