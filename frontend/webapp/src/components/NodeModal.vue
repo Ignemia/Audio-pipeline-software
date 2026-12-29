@@ -3,7 +3,6 @@ import { computed, nextTick, ref, watch } from 'vue';
 import type { Component } from 'vue';
 import type { ConfigMode, NodeId } from '../types/pipeline';
 import { eqPresetState } from '../workstation/eqPresetStore';
-import { spectrumPrefs, toggleShowSpectrum, toggleViewAb } from '../workstation/spectrumPrefs';
 import { applyNodePopup, cancelNodePopup, onPopupBodyMutated, popupTitle, setNodeConfigMode, togglePopupBypass } from '../workstation/wsPopup';
 import { activeTab } from '../workstation/useAppTab';
 import { showsGraph } from '../workstation/viewRules';
@@ -12,6 +11,7 @@ import { bridge, popup, reviewHref } from '../workstation/wsState';
 import { popupRecordLabel, toggleRecord } from '../workstation/wsTransport';
 import DialogCloseButton from './DialogCloseButton.vue';
 import EqPresetBar from './EqPresetBar.vue';
+import EqSpectrumSwitches from './EqSpectrumSwitches.vue';
 import NodePresetBar from './NodePresetBar.vue';
 import TabRow, { type TabItem } from './TabRow.vue';
 import PanelAec from './panels/PanelAec.vue';
@@ -26,22 +26,35 @@ import PanelIo from './panels/PanelIo.vue';
 import PanelLimiter from './panels/PanelLimiter.vue';
 import PanelSpeechGate from './panels/PanelSpeechGate.vue';
 
-const PANELS: Record<NodeId, Component> = {
-  input: PanelIo,
-  output: PanelIo,
-  anc_input: PanelAncInput,
-  anc_filter: PanelAncFilter,
-  aec: PanelAec,
-  gate: PanelGate,
-  speech_gate: PanelSpeechGate,
-  denoise: PanelDenoise,
-  hpf: PanelHpf,
-  comp: PanelComp,
-  eq: PanelEq,
-  limiter: PanelLimiter,
+/** What the dialog of one node consists of, and how it differs from the others. */
+interface NodeDialog {
+  panel: Component;
+  /** A preset row of its own instead of the common one; it stays when a preset redraws the panel. */
+  presetBar?: Component;
+  /** More switches in the header. */
+  headerExtras?: Component;
+  /** A wider window. */
+  isWide?: boolean;
+  /** True while OK has to wait. */
+  isBusy?: () => boolean;
+}
+
+const PANELS: Record<NodeId, NodeDialog> = {
+  input: { panel: PanelIo },
+  output: { panel: PanelIo },
+  anc_input: { panel: PanelAncInput },
+  anc_filter: { panel: PanelAncFilter },
+  aec: { panel: PanelAec },
+  gate: { panel: PanelGate },
+  speech_gate: { panel: PanelSpeechGate },
+  denoise: { panel: PanelDenoise },
+  hpf: { panel: PanelHpf },
+  comp: { panel: PanelComp },
+  eq: { panel: PanelEq, presetBar: EqPresetBar, headerExtras: EqSpectrumSwitches, isWide: true, isBusy: () => eqPresetState.busy },
+  limiter: { panel: PanelLimiter },
 };
 
-const panel = computed(() => (popup.nodeType ? PANELS[popup.nodeType] : null));
+const entry = computed(() => (popup.nodeType ? PANELS[popup.nodeType] : null));
 const isAdv = computed(() => popup.configMode === 'adv');
 const isOpen = computed(() => Boolean(popup.nodeType) && showsGraph(activeTab.value));
 const dialog = ref<HTMLElement | null>(null);
@@ -56,8 +69,8 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
 
 <template>
   <div id="node-modal" class="ra-modal-overlay ra-node-overlay" :class="{ 'is-open': isOpen, 'is-compact': isTightDialog }">
-    <div id="node-modal-window" ref="dialog" class="ra-modal-window ra-node-dialog" :class="{ 'ra-modal-window-wide': popup.nodeType === 'eq' }" role="dialog" aria-modal="true" aria-labelledby="popup-node-title" tabindex="-1">
-      <div class="ra-modal-header" :class="{ 'has-spectrum-switch': popup.nodeType === 'eq' }">
+    <div id="node-modal-window" ref="dialog" class="ra-modal-window ra-node-dialog" :class="{ 'ra-modal-window-wide': entry?.isWide }" role="dialog" aria-modal="true" aria-labelledby="popup-node-title" tabindex="-1">
+      <div class="ra-modal-header" :class="{ 'has-spectrum-switch': entry?.headerExtras }">
         <div class="ra-modal-title-left">
           <span id="popup-node-title" class="ra-modal-title">{{ popupTitle() }}</span>
           <button id="popup-bypass-btn" class="ra-btn-bypass-badge" :class="{ 'is-bypassed': popup.tempState?.bypassed }" @click="togglePopupBypass()">
@@ -69,14 +82,7 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
             <span id="popup-rec-label">{{ popupRecordLabel }}</span>
           </button>
           <a id="popup-review-btn" class="ra-live-pill-btn ra-live-review-link ra-popup-review-link" :href="reviewHref" title="Open in Compare: hear before and after the filters">Compare ↗</a>
-          <!-- Display choices of this browser: not node settings, so neither previewed nor saved with the node. -->
-          <div v-if="popup.nodeType === 'eq'" class="ra-mode-switch-wrap">
-            <button id="ra-eq-spectrum-btn" type="button" class="ra-mode-switch-btn" :class="{ 'is-active': spectrumPrefs.showSpectrum }"
-              :aria-pressed="spectrumPrefs.showSpectrum" title="Show your live voice spectrum behind the curve" @click="toggleShowSpectrum()">Spectrum</button>
-            <button id="ra-eq-view-ab-btn" type="button" class="ra-mode-switch-btn" :class="{ 'is-active': spectrumPrefs.viewAb }"
-              :aria-pressed="spectrumPrefs.viewAb" :disabled="!spectrumPrefs.showSpectrum"
-              title="Show the level before the equalizer too" @click="toggleViewAb()">View A/B</button>
-          </div>
+          <component :is="entry.headerExtras" v-if="entry?.headerExtras" />
         </div>
         <DialogCloseButton title="Cancel changes" @click="cancelNodePopup()" />
       </div>
@@ -84,12 +90,12 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
       <TabRow id="popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tab" @select="setNodeConfigMode" />
 
       <div id="popup-node-body" class="ra-modal-body" role="tabpanel" :aria-labelledby="isAdv ? 'btn-mode-adv' : 'btn-mode-basic'" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
-        <template v-if="popup.nodeType && popup.tempState && panel">
+        <template v-if="popup.nodeType && popup.tempState && entry">
           <!-- Not keyed: an open name field stays when a preset or the mode redraws the panel. -->
-          <EqPresetBar v-if="popup.nodeType === 'eq'" :state="popup.tempState" :adv="isAdv" />
+          <component :is="entry.presetBar" v-if="entry.presetBar" :state="popup.tempState" :adv="isAdv" />
           <NodePresetBar v-else :key="`preset-${popup.renderKey}`" :type="popup.nodeType" :state="popup.tempState" />
           <component
-            :is="panel"
+            :is="entry.panel"
             :key="`${popup.nodeType}-${popup.configMode}-${popup.renderKey}`"
             :type="popup.nodeType"
             :node-state="popup.tempState"
@@ -100,7 +106,7 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
 
       <div class="ra-modal-footer">
         <button type="button" class="ra-btn-secondary" @click="cancelNodePopup()">Cancel</button>
-        <button type="button" class="ra-btn-primary" :disabled="popup.nodeType === 'eq' && eqPresetState.busy" @click="applyNodePopup()">OK</button>
+        <button type="button" class="ra-btn-primary" :disabled="entry?.isBusy?.()" @click="applyNodePopup()">OK</button>
       </div>
     </div>
   </div>
