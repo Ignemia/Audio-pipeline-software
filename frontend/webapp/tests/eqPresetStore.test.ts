@@ -66,10 +66,10 @@ test('a delete that ends after the popup was opened again still forgets the pres
   /** Open the equalizer popup. */
   const open = (): void => {
     popup.nodeType = 'eq';
-    popup.tempState = equalizer() as never;
-    popup.snapshot = equalizer() as never;
+    popup.tempState = equalizer();
+    popup.snapshot = equalizer();
   };
-  nodeStates.eq = equalizer() as never;
+  nodeStates.eq = equalizer();
   open();
   assert.equal(await loadEqLibrary(), true);
   const deleting = deletePreset('p-1');
@@ -92,12 +92,12 @@ test('a change made while another one runs is reported as not sent', async () =>
     return envelope(libraryWith(['p-1']));
   });
   popup.nodeType = 'eq';
-  popup.tempState = equalizer() as never;
+  popup.tempState = equalizer();
   await loadEqLibrary();
   const renaming = renamePreset('p-1', 'New name');
   const saving = await saveAsPreset('Second');
   assert.equal(saving.outcome, 'notSent');
-  assert.ok(saving.outcome !== 'done' && saving.error, 'the name field stays open and says why');
+  assert.ok(saving.error, 'the name field stays open and says why');
   assert.equal(await deletePreset('p-1'), false);
   assert.equal(await setPresetHidden('p-1', true), false);
   assert.equal(eqPresetState.error, '');
@@ -113,7 +113,7 @@ test('saving without an open equalizer is not a success', async () => {
 
 test('a refused change gives the text of the backend', async () => {
   popup.nodeType = 'eq';
-  popup.tempState = equalizer() as never;
+  popup.tempState = equalizer();
   serveLibrary(async (_url: unknown, init?: RequestInit) => (init?.method === 'GET'
     ? envelope(libraryWith(['p-1']))
     : new Response(JSON.stringify({ success: false, message: 'That name is taken.' }), { status: 400 })));
@@ -153,11 +153,11 @@ test('reopening the popup during an in-flight mutation preserves the mutation lo
     return envelope(libraryWith(['p-1']));
   });
   popup.nodeType = 'eq';
-  popup.tempState = equalizer() as never;
+  popup.tempState = equalizer();
   assert.equal(await loadEqLibrary(), true);
   const first = renamePreset('p-1', 'First');
   assert.equal(eqPresetState.busy, true);
-  popup.tempState = equalizer() as never;
+  popup.tempState = equalizer();
   assert.equal(await loadEqLibrary(), true);
   assert.equal(eqPresetState.busy, true, 'reopening must not release the mutation lock');
   const second = await saveAsPreset('Second');
@@ -178,7 +178,7 @@ test('saveAsPreset does not overwrite _activePreset if the curve changed while s
   });
   popup.nodeType = 'eq';
   const eq = { ...equalizer(), _activePreset: null as string | null };
-  popup.tempState = eq as never;
+  popup.tempState = eq;
   await loadEqLibrary();
   const saving = saveAsPreset('New');
   assert.equal(choosePreset('flat'), true);
@@ -197,7 +197,7 @@ test('an earlier loadEqLibrary resolving after a mutation does not overwrite the
     return envelope(libraryWith(['p-old', 'p-new']));
   });
   popup.nodeType = 'eq';
-  popup.tempState = equalizer() as never;
+  popup.tempState = equalizer();
   const loading = loadEqLibrary();
   assert.deepEqual(await renamePreset('p-old', 'Renamed'), { outcome: 'done' });
   assert.deepEqual(eqPresetState.library?.own.map((own) => own.id), ['p-old', 'p-new']);
@@ -213,7 +213,7 @@ test('a chosen preset and a chosen pitch are sent as live previews', async () =>
   serveLibrary(async () => envelope(library));
   connection.online = true;
   popup.nodeType = 'eq';
-  popup.tempState = equalizer() as never;
+  popup.tempState = equalizer();
   await loadEqLibrary();
   assert.equal(choosePitch('high'), false, 'an own preset has no pitch');
   assert.equal(choosePreset('radio'), true);

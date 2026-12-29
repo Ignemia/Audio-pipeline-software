@@ -37,6 +37,7 @@ test('a card has the headphones button and the canvas answers it', () => {
 
 // Another denoise model restarts the app, so no preset picks one.
 test('no preset of a node or of the pipeline changes the denoise model', () => {
+  assert.ok(NODE_PRESETS.denoise);
   for (const preset of Object.values(NODE_PRESETS.denoise)) assert.ok(!('model' in preset.values), preset.label);
   for (const preset of Object.values(OVERARCHING_PRESETS)) {
     assert.ok(!('model' in (preset.values?.denoise ?? {})), preset.label);

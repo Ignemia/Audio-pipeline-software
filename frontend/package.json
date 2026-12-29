@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@types/lodash-es": "^4.17.12",
+    "@types/node": "^22.20.8",
     "@vitejs/plugin-vue": "^5.2.1",
     "stylus": "^0.64.0",
     "typescript": "^5.7.2",

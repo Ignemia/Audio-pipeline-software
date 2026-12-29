@@ -212,16 +212,18 @@ test('each poll also asks what noise removal and the virtual input do', async ()
 
 test('values are live only while packets keep coming', async () => {
   await initBridge();
+  // Read through a function: an assertion on the value itself would narrow its type for good.
+  const shownTotal = (): number | undefined => liveTelemetry.value?.total_dsp_us;
   sendPacket({ total_dsp_us: 100 });
   draw();
   checkTelemetryAge();
-  assert.equal(liveTelemetry.value?.total_dsp_us, 100);
+  assert.equal(shownTotal(), 100);
   nowMs += TELEMETRY_STALE_MS + 1;
   checkTelemetryAge();
   assert.equal(liveTelemetry.value, null);
   sendPacket({ total_dsp_us: 200 });
   draw();
-  assert.equal(liveTelemetry.value?.total_dsp_us, 200);
+  assert.equal(shownTotal(), 200);
 });
 
 test('a new process of the app is told once and its settings are read again', async () => {

@@ -1,6 +1,7 @@
 // What OK of the Settings page saves: the whole document after a preset, the global values without one.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
+import type { AuditionState } from '../src/types/pipeline.ts';
 import { answers, resetPage, samples, sentTo, settle, writes } from './appHarness.ts';
 
 const { appFacts } = await import('../src/workstation/appFacts.ts');
@@ -83,7 +84,8 @@ test('a preset saves one complete document', async () => {
 });
 
 test('a preset saves what is heard now, so that the app does not switch it', async () => {
-  for (const heard of [{ mode: 'multi', selected_node_ids: ['input', 'gate'] }, { mode: 'output', selected_node_ids: ['output'] }]) {
+  const auditions: AuditionState[] = [{ mode: 'multi', selected_node_ids: ['input', 'gate'] }, { mode: 'output', selected_node_ids: ['output'] }];
+  for (const heard of auditions) {
     syncAuditionStateFromServer(heard);
     resetPage();
     const [document] = await saveWith(() => onSelectGlobalOverarching('far_quiet'));

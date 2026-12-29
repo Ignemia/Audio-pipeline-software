@@ -64,6 +64,7 @@ class StandardsConfig:
     ALLOWED_JS_DEV_DEPS: frozenset[str] = frozenset(
         {
             "@types/lodash-es",
+            "@types/node",  # types only: the frontend tests run under Node.js
             "@vitejs/plugin-vue",
             "stylus",
             "typescript",

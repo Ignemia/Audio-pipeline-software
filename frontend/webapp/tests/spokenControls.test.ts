@@ -22,12 +22,6 @@ const templates = readdirSync(FOLDER).filter((name) => name.endsWith('.vue')).ma
   return { name, text: source.slice(source.indexOf('<template>')) };
 });
 
-/** The opening tags of one kind of element, with the panel they stand in. */
-function tagsOf(element: string): { name: string; tag: string }[] {
-  const pattern = new RegExp(`<${element}\\b(?:[^<>"]|"[^"]*")*>`, 'g');
-  return templates.flatMap(({ name, text }) => [...text.matchAll(pattern)].map(([tag]) => ({ name, tag })));
-}
-
 /** Every node dialog, in Basic and in Advanced. */
 async function openPanels(): Promise<PageNode[]> {
   const pages: PageNode[] = [];
