@@ -1,5 +1,6 @@
 // Equalizer plot: grid, removed regions, the two backend lines, points and tangent handles.
 import { EQ_MAX_DB, EQ_MAX_HZ, EQ_MIN_HZ } from '../constants/eqLimits';
+import { scaleCanvas } from './canvasScale';
 import { gainTag } from './eqGeometry';
 import { formatHz } from './eqMath';
 import { EQ_THEME, PLOT_POINT_FONT, PLOT_SMALL_FONT, PLOT_SMALL_TEXT_PX } from '../constants/eqTheme';
@@ -124,8 +125,7 @@ export function drawEqCanvas(canvas: HTMLCanvasElement | null, input: EqDrawInpu
   const w = parent.clientWidth;
   const h = parent.clientHeight;
   if (w <= 0 || h <= 0) return null;
-  if (canvas.width !== w) canvas.width = w;
-  if (canvas.height !== h) canvas.height = h;
+  scaleCanvas(canvas, ctx, w, h);
   drawGrid(ctx, w, h);
   if (input.response) {
     drawRemoved(ctx, input.response, w, h);

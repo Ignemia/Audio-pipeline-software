@@ -14,7 +14,7 @@ const SLOPES = [HpfUiConstants.SLOPE_ORDER_1, HpfUiConstants.SLOPE_ORDER_2, HpfU
 function drawn(cutoff: number, slope: string, q: number): number[] {
   const heights: number[] = [];
   const context = {
-    fillRect() {}, beginPath() {}, moveTo() {}, stroke() {}, setLineDash() {},
+    fillRect() {}, beginPath() {}, moveTo() {}, stroke() {}, setLineDash() {}, setTransform() {},
     lineTo: (_x: number, y: number) => { heights.push(y); },
   };
   const canvas = { parentElement: { clientWidth: WIDTH, clientHeight: HEIGHT }, getContext: () => context };

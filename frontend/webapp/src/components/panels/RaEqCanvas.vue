@@ -75,15 +75,16 @@ watchEffect(() => {
   handles = res ? res.handles : [];
 }, { flush: 'post' });
 
-/** Pointer position in canvas pixels, with the canvas size; null when unmounted or zero-sized. */
+/** Pointer position in the CSS pixels the plot is drawn in, with its size; null when unmounted or zero-sized. */
 function localXY(e: PointerEvent): { x: number; y: number; w: number; h: number } | null {
   const el = canvas.value;
   if (!el) return null;
   const rect = el.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0 || el.width <= 2 * PLOT_MARGIN || el.height <= 0) return null;
-  const x = (e.clientX - rect.left) * (el.width / rect.width);
-  const y = (e.clientY - rect.top) * (el.height / rect.height);
-  return { x, y, w: el.width, h: el.height };
+  const { clientWidth: w, clientHeight: h } = el; // el.width counts screen pixels
+  if (rect.width <= 0 || rect.height <= 0 || w <= 2 * PLOT_MARGIN || h <= 0) return null;
+  const x = (e.clientX - rect.left) * (w / rect.width);
+  const y = (e.clientY - rect.top) * (h / rect.height);
+  return { x, y, w, h };
 }
 
 /** The point or handle under the pointer, whichever is closer. */
