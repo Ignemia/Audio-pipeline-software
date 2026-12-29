@@ -1,8 +1,8 @@
-import { CompressorUiConstants, HpfUiConstants, LimiterUiConstants } from './dspUiConstants';
-import { DEFAULT_CURVE_TYPE } from './eqCurveTypes';
-import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits';
-import { MONITOR_DEFAULT_LABEL } from './monitorOutput';
-import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline';
+import { CompressorUiConstants, HpfUiConstants, LimiterUiConstants } from './dspUiConstants.ts';
+import { DEFAULT_CURVE_TYPE } from './eqCurveTypes.ts';
+import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits.ts';
+import { MONITOR_DEFAULT_LABEL } from './monitorOutput.ts';
+import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline.ts';
 
 export const SETTINGS_SCHEMA_FALLBACK_VERSION = 9;
 
