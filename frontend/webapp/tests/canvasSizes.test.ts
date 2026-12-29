@@ -21,10 +21,14 @@ test('the card has the size the server arranges with', () => {
 
 test('the default places are the same on both sides', () => {
   const places = [...(python.match(/GRID_PLACES[^=]*= \(\n([\s\S]*?)\n    \)/)?.[1] ?? '').matchAll(/\(([\d.]+), ([\d.]+)\)/g)];
+  // The server keys its places by the names of NodeIds; the ids themselves are declared there.
+  const nodeIds = read('../../../src/dsp_core/node_ids/node_ids.py');
   const server = Object.fromEntries(
-    [...python.matchAll(/"node-([a-z-]+)": GRID_PLACES\[(\d+)\]/g)].map(([, id, index]) => {
+    [...python.matchAll(/NodeIds\.([A-Z_]+): GRID_PLACES\[(\d+)\]/g)].map(([, name, index]) => {
+      const id = nodeIds.match(new RegExp(`^    ${name}: str = "([a-z_]+)"`, 'm'))?.[1];
+      assert.ok(id, name);
       const place = places[Number(index)];
-      return [id.replaceAll('-', '_'), { x: Number(place[1]), y: Number(place[2]) }];
+      return [id, { x: Number(place[1]), y: Number(place[2]) }];
     })
   );
   assert.equal(places.length, 12);
