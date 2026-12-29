@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { resolve, sep } from 'path';
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { shortNames } from '../shared/viteShortNames';
 import { DECK_TITLE } from './src/deckTitle';
 
 const DECK_DATA_DIR = resolve(__dirname, '../../docs/deck_data');
@@ -47,10 +48,7 @@ export default defineConfig({
   plugins: [vue(), serveDeckDataPlugin(), deckTitlePlugin()],
   base: './',
   resolve: {
-    alias: {
-      '@shared': resolve(__dirname, '../shared/src'),
-      '@': resolve(__dirname, './src'),
-    },
+    alias: shortNames(__dirname),
   },
   css: {
     preprocessorOptions: {
