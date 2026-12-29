@@ -1,6 +1,7 @@
 // Node popup controller: open, apply and cancel with snapshot, Basic and Advanced mode, presets,
 // bypass, toggle chips, echo canceller, compressor and limiter macro handlers, help popover.
 import { DEFAULT_SPEAKER_ID, NODE_CATALOG_META } from '../constants/pipelineDefaults';
+import { clampNumber } from '../../../shared/src/types/common.ts';
 import { NODE_PRESETS } from '../constants/nodePresets';
 import { AecMacroUiConstants, CompressorMacroUiMapper, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants';
 import type { ConfigMode, NodeBaseState, NodeId } from '../types/pipeline';
@@ -46,7 +47,7 @@ export function setNodeConfigMode(mode: ConfigMode): void {
 
 /** Set the echo canceller's values from its Basic strength. */
 export function applyAecBasicMacros(nodeState: NodeBaseState): boolean {
-  const pct = Math.max(0, Math.min(100, Number(nodeState.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT)));
+  const pct = clampNumber(Number(nodeState.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT), 0, 100);
   nodeState.aecStrength = pct;
   if (pct <= 0) {
     nodeState.stepSize = AecMacroUiConstants.STEP_SIZE_BASE;
@@ -65,7 +66,7 @@ export function applyAecBasicMacros(nodeState: NodeBaseState): boolean {
 export function handleAecStrengthInput(rawVal: string): void {
   const nodeState = popup.tempState;
   if (!nodeState) return;
-  nodeState.aecStrength = Math.max(0, Math.min(100, parseFloat(rawVal) || 0));
+  nodeState.aecStrength = clampNumber(parseFloat(rawVal), 0, 100);
   if (popup.configMode !== 'adv') applyAecBasicMacros(nodeState);
 }
 

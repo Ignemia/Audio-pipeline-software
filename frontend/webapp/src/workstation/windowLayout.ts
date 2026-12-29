@@ -1,5 +1,6 @@
 // The size of the app window: how it is set and how it changes the layout.
 import { computed } from 'vue';
+import { clampNumber } from '../../../shared/src/types/common.ts';
 import {
   COMPACT_BELOW,
   COMPACT_CANVAS_SCALE,
@@ -31,8 +32,8 @@ export const canvasScale = computed(() => (isCompact.value ? COMPACT_CANVAS_SCAL
 
 /** Take a window size, kept within its limits. */
 export function showWindowSize(w: number, h: number): void {
-  windowSize.width = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(w)));
-  windowSize.height = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(h)));
+  windowSize.width = clampNumber(Math.round(w), WIN_BOUNDS.MIN_W, WIN_BOUNDS.MAX_W);
+  windowSize.height = clampNumber(Math.round(h), WIN_BOUNDS.MIN_H, WIN_BOUNDS.MAX_H);
 }
 
 /** Save the window size as it is now; nothing while the saved values are being loaded. */

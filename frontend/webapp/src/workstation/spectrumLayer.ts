@@ -1,5 +1,6 @@
 // Live spectrum behind the equalizer curve (M-15): the curve's frequency axis and dB per pixel.
 import type { NodeBaseState } from '../types/pipeline.ts';
+import { clampNumber } from '../../../shared/src/types/common.ts';
 import { EQ_THEME, PLOT_SMALL_FONT } from './eqTheme.ts';
 import { PLOT_SPAN_DB, xOfHz } from './eqView.ts';
 import type { SpectrumFrame } from './spectrumStream.ts';
@@ -23,7 +24,7 @@ export interface PlotPoint { x: number; y: number }
 
 /** Height of a level on the spectrum's scale; levels outside it are cut here, only for drawing. */
 export function spectrumY(db: number, height: number): number {
-  const shown = Math.max(SPECTRUM_BOTTOM_DB, Math.min(SPECTRUM_TOP_DB, db));
+  const shown = clampNumber(db, SPECTRUM_BOTTOM_DB, SPECTRUM_TOP_DB);
   return ((SPECTRUM_TOP_DB - shown) / PLOT_SPAN_DB) * height;
 }
 

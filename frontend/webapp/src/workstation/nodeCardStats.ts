@@ -1,5 +1,6 @@
 // Badge text and class and the parameter rows of each canvas node, derived from the
 // committed node state.
+import { clampNumber } from '../../../shared/src/types/common.ts';
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
 import { AecUiConstants, AncUiConstants, LevelMeterUiConstants } from '../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../types/pipeline';
@@ -38,7 +39,7 @@ function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): 
   const nodeMetrics = record(record(telem.node_metrics)[key]);
   const peakDb = num(nodeMetrics.peak_dbfs, num(telem[`${key}_peak_dbfs`], LevelMeterUiConstants.NO_LEVEL_DBFS));
   const floorDb = LevelMeterUiConstants.FLOOR_DBFS;
-  return Math.max(0, Math.min(100, ((peakDb - floorDb) / -floorDb) * 100));
+  return clampNumber(((peakDb - floorDb) / -floorDb) * 100, 0, 100);
 }
 
 /** The card of the echo canceller. */

@@ -1,6 +1,7 @@
 // Synchronized dual-track Web Audio playback of two takes with click-free A/B gain
 // switching. The reactive `review` state drives the Vue templates.
 import { reactive } from 'vue';
+import { clampNumber } from '../../../shared/src/types/common.ts';
 import type { RecordingTake, ReviewTrack } from '../types/review';
 import { ReviewConstants } from './ReviewConstants.ts';
 import { WaveformRenderer } from './WaveformRenderer.ts';
@@ -260,7 +261,7 @@ export function releaseAudio(): void {
 
 /** Jump to a position in seconds. */
 export function seekTo(targetSec: number): boolean {
-  offsetSec = Math.max(0, Math.min(getDurationSec(), targetSec));
+  offsetSec = clampNumber(targetSec, 0, getDurationSec());
   if (review.isPlaying) startPlayback();
   else {
     updateTimeReadout();

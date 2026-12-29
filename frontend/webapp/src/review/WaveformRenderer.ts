@@ -1,5 +1,6 @@
 // Draws a take: mono peak envelope, middle line and playhead on a HiDPI canvas.
 import { ReviewConstants } from './ReviewConstants.ts';
+import { clampNumber } from '../../../shared/src/types/common.ts';
 
 /** Draws the waveform of a track. */
 export class WaveformRenderer {
@@ -52,7 +53,7 @@ export class WaveformRenderer {
       ctx.strokeStyle = strokeColor;
       ctx.lineWidth = 1.1;
       ctx.stroke();
-      const playX = Math.max(0, Math.min(width, progressRatio * width));
+      const playX = clampNumber(progressRatio * width, 0, width);
       ctx.strokeStyle = ReviewConstants.COLOR_PLAYHEAD;
       ctx.lineWidth = 2;
       ctx.beginPath();

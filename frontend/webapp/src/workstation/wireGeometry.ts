@@ -1,5 +1,6 @@
 // Adaptive docking of several edges on one pin, and cable routing.
 import type { GraphEdge, NodeId, NodePinLayout, PinId } from '../types/pipeline';
+import { clampNumber } from '../../../shared/src/types/common.ts';
 
 /** Side of a card a wire leaves or enters. */
 export type DockSide = 'left' | 'right' | 'top' | 'bottom';
@@ -115,7 +116,7 @@ export function computePinDocks(
 /** The SVG path of a wire between two pins. */
 export function computeAdaptiveWireBezier(x1: number, y1: number, side1: DockSide, x2: number, y2: number, side2: DockSide): string {
   const dist = Math.hypot(x2 - x1, y2 - y1);
-  let tension = Math.min(Math.max(dist * TENSION_DISTANCE_FACTOR, MIN_CABLE_TENSION), MAX_CABLE_TENSION);
+  let tension = clampNumber(dist * TENSION_DISTANCE_FACTOR, MIN_CABLE_TENSION, MAX_CABLE_TENSION);
   if (side1 === 'right' && side2 === 'left' && x2 >= x1) tension = Math.min(tension, (x2 - x1) * 0.45);
   else if (side1 === 'left' && side2 === 'right' && x1 >= x2) tension = Math.min(tension, (x1 - x2) * 0.45);
   else if (side1 === 'bottom' && side2 === 'top' && y2 >= y1) tension = Math.min(tension, (y2 - y1) * 0.45);

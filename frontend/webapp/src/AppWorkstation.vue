@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, type WatchStopHandle } from 'vue';
+import { clampNumber } from '../../shared/src/types/common.ts';
 import AddNodeDropup from './components/AddNodeDropup.vue';
 import AddVirtualInputDialog from './components/AddVirtualInputDialog.vue';
 import AppStatusBar from './components/AppStatusBar.vue';
@@ -67,8 +68,8 @@ function startResize(dir: string, ev: MouseEvent): void {
     if (dir.includes('l')) width = startW - dx;
     if (dir.includes('b')) height = startH + dy;
     if (dir.includes('t')) height = startH - dy;
-    windowSize.width = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(width)));
-    windowSize.height = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(height)));
+    windowSize.width = clampNumber(Math.round(width), WIN_BOUNDS.MIN_W, WIN_BOUNDS.MAX_W);
+    windowSize.height = clampNumber(Math.round(height), WIN_BOUNDS.MIN_H, WIN_BOUNDS.MAX_H);
   };
   const cleanup = (persist: boolean): void => {
     stopActiveResize = null;
