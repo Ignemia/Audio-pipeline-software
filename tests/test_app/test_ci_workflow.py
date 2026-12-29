@@ -1,4 +1,4 @@
-"""The GitHub workflow stops at the first failure of a step with several commands."""
+"""The GitHub workflow fails when it should: first failing command, stale webapp build."""
 
 import re
 from pathlib import Path
@@ -29,6 +29,21 @@ class TestCiWorkflow:
             assert several
             for step in several:
                 assert "        shell: bash\n" in step, step
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_forgotten_webapp_build_fails(self) -> None:
+        """After its build, the frontend job compares dist with the committed one."""
+        try:
+            steps = self.c_Steps()
+            build = next(i for i, step in enumerate(steps) if "frontend run build" in step)
+            compare = r"git diff --cached .*--exit-code -- frontend/webapp/dist"
+            assert any(re.search(compare, step) for step in steps[build + 1 :])
+            checkout = next(i for i, step in enumerate(steps) if "core.autocrlf false" in step)
+            assert "actions/checkout" in steps[checkout + 1]
+            assert checkout < build
         except Exception:
             raise
         finally:

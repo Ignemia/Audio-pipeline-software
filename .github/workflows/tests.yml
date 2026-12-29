@@ -55,6 +55,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
+      # The file names in dist come from the sources' bytes: keep LF, as the committed build has.
+      - name: Check out with LF line endings
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v5
 
       # check:standards is a Python script that needs only the standard library.
@@ -75,6 +78,13 @@ jobs:
           npm --prefix frontend run typecheck
           npm --prefix frontend test
           npm --prefix frontend run build
+
+      # Users and the Docker image run the committed dist, not this build.
+      - name: The committed webapp is the build of these sources
+        shell: bash
+        run: |
+          git add --all -- frontend/webapp/dist
+          git diff --cached --stat --exit-code -- frontend/webapp/dist
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})
