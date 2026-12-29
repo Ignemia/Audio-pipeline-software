@@ -3,11 +3,18 @@ import type { ParamClarification } from '../clarifications.ts';
 
 export const IO_CLARIFICATIONS = {
   io_gain: {
-    title: 'Microphone gain / Output Master Gain',
-    desc: 'Digital volume adjustment applied at the start or end of the processing chain.',
-    higher: 'Lifts a naturally quiet microphone before processing.',
-    lower: 'Reduces digital level if the hardware microphone preamp is coming in too hot.',
-    suggestions: 'Aim for raw microphone dialogue to sit around -18 to -12 dBFS (Default: 0.0 dB)'
+    title: 'Microphone gain',
+    desc: 'Makes your microphone louder or quieter before the filters work on it.',
+    higher: 'For a quiet microphone. The noise of your room gets louder with your voice.',
+    lower: 'For a microphone that is too loud. A voice that already arrives distorted stays distorted.',
+    suggestions: 'Normal speech should sit around -18 to -12 dBFS (Default: 0.0 dB)'
+  },
+  io_out_gain: {
+    title: 'Output Master Gain',
+    desc: 'How loud the others hear you: it turns the finished sound up or down.',
+    higher: 'You are louder for the others. The Output Volume Cap holds back what gets too loud, and much of that sounds distorted.',
+    lower: 'You are quieter for the others.',
+    suggestions: 'Raise it when others say you are too quiet (Default: 0.0 dB)'
   },
   io_smooth: {
     title: 'Gain Smoothing Time',

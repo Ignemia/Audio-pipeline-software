@@ -12,6 +12,7 @@ from tests.support.webapp_module_runner import WebappModuleRunner
 # Help text key, node, and the words that name its factory default.
 NAMED_DEFAULTS = (
     ("io_gain", "input", "Default: {trim:.1f} dB"),
+    ("io_out_gain", "output", "Default: {gain:.1f} dB"),
     ("io_smooth", "input", "{gainSmoothMs:.1f} ms (Default)"),
     ("gate_thresh", "gate", "Default: {thresh:g} dB"),
     ("gate_close_thresh", "gate", "Default: {closeThresh:g} dB"),

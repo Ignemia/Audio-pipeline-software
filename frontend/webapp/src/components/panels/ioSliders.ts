@@ -1,10 +1,11 @@
 // The sliders the input and the output dialog share.
 import { IoUiConstants } from '../../constants/ioUiConstants';
+import type { HelpKey } from '../../constants/clarifications';
 import type { SliderSpec } from './sliderSpec';
 
-/** The gain card of the input and of the output differ only in the name. */
-export function gainSlider(label: string, gainDb: number): SliderSpec {
-  return { id: 'ra-val-io-gain', label, help: 'io_gain', value: gainDb, ...IoUiConstants.GAIN_SLIDER, text: `${gainDb} dB` };
+/** The gain card of the input and of the output differ in the name and the help. */
+export function gainSlider(label: string, help: HelpKey, gainDb: number): SliderSpec {
+  return { id: 'ra-val-io-gain', label, help, value: gainDb, ...IoUiConstants.GAIN_SLIDER, text: `${gainDb} dB` };
 }
 
 /** How fast a changed gain is reached. */

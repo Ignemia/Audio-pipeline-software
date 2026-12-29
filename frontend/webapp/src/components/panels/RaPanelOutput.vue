@@ -17,7 +17,7 @@ const settings = computed(() => settingsOf('output', props.nodeState));
 
 const outCap = computed(() => settings.value.outputCap);
 // A state from before the output kept its level as 'gain' holds it as 'trim'.
-const gain = computed(() => gainSlider('Output Master Gain', typeof props.nodeState.gain === 'number' ? settings.value.gain : num(props.nodeState.trim)));
+const gain = computed(() => gainSlider('Output Master Gain', 'io_out_gain', typeof props.nodeState.gain === 'number' ? settings.value.gain : num(props.nodeState.trim)));
 const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
 </script>
 
