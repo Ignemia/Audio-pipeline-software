@@ -28,10 +28,20 @@ class LevelMeter:
             pass
 
     @staticmethod
-    def s_Energy(samples: np.ndarray, dtype: type | None = None) -> float:
-        """Sum of the squared samples, computed in dtype (default: the type of the samples)."""
+    def s_Energy(
+        samples: np.ndarray, dtype: type | None = None, scratch: np.ndarray | None = None
+    ) -> float:
+        """Sum of the squared samples, computed in dtype (default: the type of the samples).
+
+        On the audio thread pass a scratch of that type for the squares; the result is the same
+        bit for bit. Without one, or with one that is too short, a new array is made.
+        """
         try:
-            return float(np.sum(np.square(samples, dtype=dtype)))
+            if scratch is None or scratch.shape[0] < samples.shape[0]:
+                return float(np.sum(np.square(samples, dtype=dtype)))
+            squares = scratch[: samples.shape[0]]
+            np.square(samples, dtype=dtype, out=squares)
+            return float(np.sum(squares))
         except Exception as exc:
             raise RuntimeError("LevelMeter.s_Energy failed") from exc
         finally:

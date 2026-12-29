@@ -52,17 +52,21 @@ class TestLevelMeter:
             block[100] = -0.9
             scratch = np.zeros(8192, dtype=np.float32)
 
-            def measure() -> tuple[float, float, float]:
+            def measure() -> tuple[float, float, float, float]:
                 """Take the readings of one block."""
                 return (
                     LevelMeter.s_Peak(block),
                     LevelMeter.s_Power(block, scratch=scratch),
                     LevelMeter.s_BlockRmsDbfs(block),
+                    LevelMeter.s_Energy(block, scratch=scratch),
                 )
 
-            peak, power, rms_db = measure()
+            peak, power, rms_db, energy = measure()
             assert peak == float(np.max(np.abs(block)))
             assert power == LevelMeter.s_Power(block) == LevelMeter.s_Power(
+                block, scratch=scratch[:1]
+            )
+            assert energy == LevelMeter.s_Energy(block) == LevelMeter.s_Energy(
                 block, scratch=scratch[:1]
             )
             assert abs(rms_db - LevelMeter.s_RmsDbfs(block, np.float64)) < 1e-4

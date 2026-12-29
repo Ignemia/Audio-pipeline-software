@@ -29,9 +29,7 @@ class BulkDelayEstimator:
             self.__m_mic_hist: np.ndarray = np.zeros(
                 AecConstants.CORR_WINDOW_SAMPLES, dtype=np.float32
             )
-            self.__m_squares: np.ndarray = np.zeros(
-                AecConstants.PBFDAF_BLOCK_SIZE, dtype=np.float32
-            )
+            self.__m_squares: np.ndarray = np.zeros(AecConstants.CORR_FFT_SIZE, dtype=np.float32)
             self.__m_block_counter: int = 0
             self.__m_estimated_lag: int = 0
             self.__m_applied_delay: int = 0
@@ -173,7 +171,7 @@ class BulkDelayEstimator:
         """Evaluate GCC-PHAT peak and apply non-destructive re-lock hysteresis."""
         try:
             res = Aec_Compute_Gcc_Phat_Peak(
-                self.__m_ref_hist, self.__m_mic_hist, self.__m_max_delay_samples
+                self.__m_ref_hist, self.__m_mic_hist, self.__m_max_delay_samples, self.__m_squares
             )
             if res is None:
                 self.__m_count_missed_peak()

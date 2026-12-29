@@ -10,10 +10,14 @@ def Aec_Compute_Gcc_Phat_Peak(
     ref_hist: np.ndarray,
     mic_hist: np.ndarray,
     max_delay_samples: int,
+    squares: np.ndarray,
 ) -> tuple[int, float] | None:
-    """Compute GCC-PHAT peak lag and PSR over sliding history; return None if inactive."""
+    """Compute GCC-PHAT peak lag and PSR over sliding history; return None if inactive.
+
+    squares is float32 work space for CORR_FFT_SIZE samples.
+    """
     try:
-        ref_energy = LevelMeter.s_Power(ref_hist)
+        ref_energy = LevelMeter.s_Power(ref_hist, scratch=squares)
         if ref_energy < AecConstants.CORR_MIN_REF_ENERGY:
             return None
 
@@ -39,7 +43,9 @@ def Aec_Compute_Gcc_Phat_Peak(
         neighbourhood = AecConstants.CORR_NEIGHBORHOOD_SAMPLES
         peak_start = max(0, peak_idx - neighbourhood)
         peak_end = min(search_len, peak_idx + neighbourhood + 1)
-        sq_sum = LevelMeter.s_Energy(search) - LevelMeter.s_Energy(search[peak_start:peak_end])
+        sq_sum = LevelMeter.s_Energy(search, scratch=squares) - LevelMeter.s_Energy(
+            search[peak_start:peak_end], scratch=squares
+        )
         count_other = max(1, search_len - (peak_end - peak_start))
         noise_rms = LevelMeter.s_RmsOfEnergy(
             sq_sum, count_other, min_power=DspPrimitiveConstants.EPSILON
