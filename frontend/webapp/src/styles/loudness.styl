@@ -192,7 +192,7 @@ $target-zone-width = 40%
   font-weight: 700;
   padding: 3px 8px;
   border: 1px solid;
-  state-tint('status-danger')
+  state-tint('text-muted-soft')
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -200,7 +200,12 @@ $target-zone-width = 40%
   border-radius: var(--radius-pill);
 }
 
+.ra-scream-guard__blocked.is-ok {
+  state-tint('status-success', 'status-green-bright')
+}
+
 .ra-scream-guard__blocked.is-active {
+  state-edge('status-danger')
   background: var(--status-danger);
   box-shadow: 0 0 14px token-mix('status-danger', 70%);
   animation: screamPulse 0.35s ease;

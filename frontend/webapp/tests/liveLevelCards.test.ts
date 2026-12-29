@@ -49,3 +49,13 @@ test('the limiter counts as at work at its ceiling, and never when it is off', (
   assert.match(shown(RaLimiterGuardCard, LIMITER, packet).textContent, /Scream Blocked \(−2\.5 dB\)/);
   assert.match(shown(RaLimiterGuardCard, { ...LIMITER, isBypassed: true }, packet).textContent, /Limiter is off/);
 });
+
+test('the limiter badge is green below the ceiling, neutral when off and names no reduction of nothing', () => {
+  const badge = (props: Record<string, unknown>, packet: Record<string, unknown>): PageNode => shown(RaLimiterGuardCard, props, packet).find('#ra-scream-blocked-badge');
+  const states = (node: PageNode): boolean[] => ['is-ok', 'is-active'].map((name) => node.classList.contains(name));
+  assert.deepEqual(states(badge(LIMITER, { output_peak_dbfs: -6 })), [true, false]);
+  assert.deepEqual(states(badge({ ...LIMITER, isBypassed: true }, { output_peak_dbfs: -6 })), [false, false]);
+  const atCeiling = badge(LIMITER, { output_peak_dbfs: -1 });
+  assert.deepEqual(states(atCeiling), [false, true]);
+  assert.match(atCeiling.textContent, /At the ceiling/);
+});

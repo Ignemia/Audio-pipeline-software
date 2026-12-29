@@ -29,6 +29,7 @@ const view = computed(() => {
   const reductionDb = reading?.gainReductionDb ?? null;
   return {
     isLimiting,
+    isBelow: !props.isBypassed && peakDb !== null && !isLimiting,
     badge: limiterGuardText({
       isBypassed: props.isBypassed, isMeasured: peakDb !== null, isLimiting,
       gainReductionDb: reductionDb === null ? Math.max(0, (peakDb ?? props.ceiling) - props.ceiling) : Math.abs(reductionDb),
@@ -46,7 +47,7 @@ const view = computed(() => {
         <span>Brickwall Peak &amp; Scream Guard</span>
         <RaHelpBtn help-key="lim_ceiling" />
       </span>
-      <span id="ra-scream-blocked-badge" class="ra-scream-guard__blocked" :class="{ 'is-active': view.isLimiting }">
+      <span id="ra-scream-blocked-badge" class="ra-scream-guard__blocked" :class="{ 'is-active': view.isLimiting, 'is-ok': view.isBelow }">
         <span id="ra-scream-blocked-icon">{{ view.isLimiting ? '🛡️' : '●' }}</span> <span id="ra-scream-blocked-text">{{ view.badge }}</span>
       </span>
     </div>
