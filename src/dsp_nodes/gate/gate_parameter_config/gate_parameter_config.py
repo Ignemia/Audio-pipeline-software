@@ -98,14 +98,13 @@ class GateParameterConfig:
         param_name: str,
         numeric: float,
         config_mode: NodeConfigMode,
-        batch_preserves_close: bool,
         target_params: dict[str, object],
     ) -> bool:
         """Store validated float parameter and return True when engines need reconfigure."""
         try:
             if param_name == GateParamKeys.THRESH:
                 self.m_thresh_db = numeric
-                if config_mode == NodeConfigMode.BASIC and not batch_preserves_close:
+                if config_mode == NodeConfigMode.BASIC:
                     self.m_close_thresh_db = max(
                         GateConstants.MIN_THRESH_DB,
                         numeric - GateConstants.BASIC_HYSTERESIS_DB,

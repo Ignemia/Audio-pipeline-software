@@ -8,41 +8,6 @@ from src.dsp_nodes.gate.gate_param_keys import GateParamKeys
 from src.dsp_nodes.gate.gate_telemetry_keys import GateTelemetryKeys
 
 
-def Gate_Batch_Preserves_Close_Thresh(params: dict[str, object]) -> bool:
-    """Return True when batch includes valid closeThresh <= thresh pair."""
-    preserves = False
-    try:
-        if GateParamKeys.THRESH not in params or GateParamKeys.CLOSE_THRESH not in params:
-            return False
-        parsed_t = DspValueValidator.s_ParseFiniteFloat(
-            params[GateParamKeys.THRESH],
-            GateConstants.MIN_THRESH_DB,
-            GateConstants.MAX_THRESH_DB,
-            GateConstants.MSG_INVALID_THRESH,
-        )
-        parsed_c = DspValueValidator.s_ParseFiniteFloat(
-            params[GateParamKeys.CLOSE_THRESH],
-            GateConstants.MIN_THRESH_DB,
-            GateConstants.MAX_THRESH_DB,
-            GateConstants.MSG_INVALID_CLOSE_THRESH,
-        )
-        t_val = parsed_t.m_get_data()
-        c_val = parsed_c.m_get_data()
-        if (
-            parsed_t.m_is_ok()
-            and parsed_c.m_is_ok()
-            and t_val is not None
-            and c_val is not None
-            and c_val <= t_val
-        ):
-            preserves = True
-        return preserves
-    except Exception:
-        return False
-    finally:
-        pass
-
-
 def Gate_Parse_Float_Param(param_name: str, value: object) -> ServiceResult[float]:
     """Validate finite numeric NoiseGateNode parameter using canonical bounds table."""
     try:

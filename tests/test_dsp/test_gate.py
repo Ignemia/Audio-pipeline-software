@@ -208,3 +208,26 @@ class TestNoiseGateCoreBehavior:
             raise
         finally:
             pass
+
+    def test_thresholds_of_a_batch_do_not_depend_on_key_order(self) -> None:
+        """An explicit closeThresh survives the Basic hysteresis, even one above thresh."""
+        try:
+            pair: dict[str, object] = {
+                GateParamKeys.CLOSE_THRESH: -20.0,
+                GateParamKeys.THRESH: -40.0,
+            }
+            stored: list[object] = []
+            for batch in (pair, dict(reversed(pair.items()))):
+                node = NoiseGateNode()
+                assert node.m_apply_parameter_batch(batch, mode=NodeConfigMode.BASIC).m_is_ok()
+                stored.append(
+                    tuple(
+                        node.m_get_parameter(key).m_get_data()
+                        for key in (GateParamKeys.THRESH, GateParamKeys.CLOSE_THRESH)
+                    )
+                )
+            assert stored == [(-40.0, -20.0), (-40.0, -20.0)]
+        except Exception:
+            raise
+        finally:
+            pass

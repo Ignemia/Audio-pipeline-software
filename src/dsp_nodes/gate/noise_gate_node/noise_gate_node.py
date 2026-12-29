@@ -33,7 +33,6 @@ from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
 from src.dsp_nodes.gate.gate_telemetry_keys import GateTelemetryKeys
 from src.dsp_nodes.gate.noise_gate_node.dsp import Gate_Reconfigure_Engines, Gate_Run_Block
 from src.dsp_nodes.gate.noise_gate_node.utils import (
-    Gate_Batch_Preserves_Close_Thresh,
     Gate_Parse_Param,
 )
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
@@ -60,7 +59,6 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
             if not self.m_install_bypass_transition(BypassCrossfader(sample_rate)):
                 raise RuntimeError(GateConstants.MSG_SETUP_FAILED)
             self.__m_cfg: GateParameterConfig = GateParameterConfig()
-            self.__m_batch_preserves_close_thresh: bool = False
             self.__m_pending_cal_persist: tuple[float, float] | None = None
 
             self.__m_sidechain_filter: GateSidechainFilter = GateSidechainFilter(
@@ -318,17 +316,17 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         enabled: bool | None = None,
         mode: NodeConfigMode | None = None,
     ) -> ServiceResult[bool]:
-        """Atomically apply batch while preserving explicit preset closeThresh <= thresh."""
-        prev_flag = self.__m_batch_preserves_close_thresh
+        """Apply a batch with thresh first, so its closeThresh wins over the Basic hysteresis."""
         try:
-            self.__m_batch_preserves_close_thresh = Gate_Batch_Preserves_Close_Thresh(params)
+            if GateParamKeys.THRESH in params:
+                params = {GateParamKeys.THRESH: params[GateParamKeys.THRESH], **params}
             return super().m_apply_parameter_batch(params=params, enabled=enabled, mode=mode)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"Gate batch update failed: {exc}", code=StatusCode.ERROR, data=False
             )
         finally:
-            self.__m_batch_preserves_close_thresh = prev_flag
+            pass
 
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check of m_set_parameter: a batch is checked before any is set."""
@@ -364,11 +362,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 self.__m_cfg.m_auto_floor_margin = canonical is True
             elif isinstance(canonical, float):
                 needs_set_up = self.__m_cfg.m_apply_float_param(
-                    param_name,
-                    canonical,
-                    self.m_config_mode,
-                    self.__m_batch_preserves_close_thresh,
-                    self.m_parameters,
+                    param_name, canonical, self.m_config_mode, self.m_parameters
                 )
             if needs_set_up and not self.__m_reconfigure_engines():
                 return ServiceResult.s_Err(
