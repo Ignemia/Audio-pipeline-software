@@ -8,6 +8,9 @@ class HostOriginGuard:
 
     LOOPBACK_HOSTS: frozenset[str] = frozenset({"localhost", "127.0.0.1", "::1"})
     WILDCARD_HOSTS: frozenset[str] = frozenset({"", "0.0.0.0", "::"})  # noqa: S104
+    # What a browser sends as Sec-Fetch-Site for the app's own page and for an address the user
+    # typed.
+    OWN_FETCH_SITES: frozenset[str] = frozenset({"same-origin", "none"})
 
     def __init__(self, allowed_hosts: frozenset[str]) -> None:
         """Store the immutable set of allowed lower-case hostnames."""
@@ -46,12 +49,19 @@ class HostOriginGuard:
         finally:
             pass
 
-    def m_is_allowed(self, host: str | None, origin: str | None) -> bool:
-        """Host must be allowed; Origin may be absent, otherwise its hostname must be allowed."""
+    def m_is_allowed(
+        self, host: str | None, origin: str | None, fetch_site: str | None = None
+    ) -> bool:
+        """Host must be allowed, and so must Origin and Sec-Fetch-Site where they are sent.
+
+        Browsers send no Origin for the <img> and <audio> of a foreign page, only Sec-Fetch-Site.
+        """
         try:
             if not host:
                 return False
             if HostOriginGuard.c_ParseHostname(host) not in self.__m_allowed_hosts:
+                return False
+            if fetch_site is not None and fetch_site not in HostOriginGuard.OWN_FETCH_SITES:
                 return False
             if origin is None:
                 return True

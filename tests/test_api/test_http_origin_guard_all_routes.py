@@ -22,6 +22,7 @@ from src.dsp_core import ServiceResult
 PATHS = ("/api/probe", "/api/other/nested")
 EVIL_HOST = {"Host": "evil.example"}
 CROSS_SITE = {"Origin": "https://evil.example"}
+FOREIGN_MEDIA = {"Sec-Fetch-Site": "cross-site"}  # an <audio> or <img>: no Origin
 MONITOR_PATH = "/api/audio/monitor/stream"
 RECORDING_PATH = "/api/recordings/rec_1/audio/raw"
 WAV_BYTES = b"RIFF-private-voice"
@@ -111,7 +112,7 @@ class TestHttpOriginGuardAllRoutes:
         finally:
             pass
 
-    @pytest.mark.parametrize("foreign", [EVIL_HOST, CROSS_SITE])
+    @pytest.mark.parametrize("foreign", [EVIL_HOST, CROSS_SITE, FOREIGN_MEDIA])
     def test_live_microphone_stream_is_refused(
         self, tmp_path: Path, foreign: dict[str, str]
     ) -> None:
@@ -136,7 +137,7 @@ class TestHttpOriginGuardAllRoutes:
         finally:
             pass
 
-    @pytest.mark.parametrize("foreign", [EVIL_HOST, CROSS_SITE])
+    @pytest.mark.parametrize("foreign", [EVIL_HOST, CROSS_SITE, FOREIGN_MEDIA])
     def test_recorded_voice_is_refused(self, tmp_path: Path, foreign: dict[str, str]) -> None:
         """A foreign page gets no byte of a recording; the own page gets the file."""
         try:

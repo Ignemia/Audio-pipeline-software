@@ -32,6 +32,7 @@ class HttpServerConstants:
     HEADER_ALLOW: str = "Allow"
     HEADER_HOST: str = "Host"
     HEADER_ORIGIN: str = "Origin"
+    HEADER_FETCH_SITE: str = "Sec-Fetch-Site"
     CACHE_POLICY_NONE: str = "no-cache, no-store, must-revalidate"
     CONNECTION_CLOSE: str = "close"
     TRANSFER_CHUNKED: str = "chunked"

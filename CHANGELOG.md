@@ -111,6 +111,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - A debug capture that cannot finish keeps the audio it has and ends as failed.
 - The log is no longer flooded by an error that goes on. A lost microphone is logged without `--dev`, and the app's
   console lines are in the runtime log too.
+- A sound or picture element of a foreign web page can no longer end your headphone monitoring (`Sec-Fetch-Site`).
+  Numbers like `1e999` are refused.
 - A refused `Host` or `Origin` now reads **Host or Origin not allowed**. A monitor stream that carries no sound ends
   about 1 s after its client leaves. Answers and streams carry `null` instead of `Infinity` or `NaN`. `OPTIONS` also
   lists `HEAD`.

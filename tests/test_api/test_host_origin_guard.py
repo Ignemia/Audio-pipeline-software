@@ -47,6 +47,19 @@ class TestHostOriginGuard:
         finally:
             pass
 
+    def test_fetch_site_must_be_the_own_page_when_present(self) -> None:
+        """The own page and a typed address pass; another site or another local port do not."""
+        try:
+            guard = HostOriginGuard.s_Build("127.0.0.1")
+            assert guard.m_is_allowed("127.0.0.1:8765", None, "same-origin")
+            assert guard.m_is_allowed("127.0.0.1:8765", None, "none")
+            assert not guard.m_is_allowed("127.0.0.1:8765", None, "cross-site")
+            assert not guard.m_is_allowed("127.0.0.1:8765", None, "same-site")
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_configured_bind_host_is_allowed(self) -> None:
         """A concrete --http-host joins the allow-list."""
         try:

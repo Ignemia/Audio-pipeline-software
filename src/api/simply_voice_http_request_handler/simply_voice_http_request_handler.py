@@ -193,13 +193,14 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             pass
 
     def __m_is_origin_allowed(self) -> bool:
-        """Return True when no guard is bound or the Host/Origin headers pass the allow-list."""
+        """Return True when no guard is bound or it lets the headers of the request pass."""
         try:
             if self.m_dependencies.m_origin_guard is None:
                 return True
             return self.m_dependencies.m_origin_guard.m_is_allowed(
                 self.headers.get(HttpServerConstants.HEADER_HOST),
                 self.headers.get(HttpServerConstants.HEADER_ORIGIN),
+                self.headers.get(HttpServerConstants.HEADER_FETCH_SITE),
             )
         except Exception:
             return False
