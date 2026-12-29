@@ -103,7 +103,8 @@ classDiagram
     }
     class HpfParameterConfig {
         <<new>>
-        +m_set(key, v) ServiceResult
+        +m_parse(key, v) ServiceResult
+        +m_store(key, canonical) bool
         +m_resolve_effective_q(mode) float
     }
     class HighPassSlopeCrossfader {
@@ -240,16 +241,14 @@ def m_get_section_count(self) -> int: ...       # BiquadSosCascade
 ### 3.4 `src/dsp_nodes/highpass/enums.py`
 
 ```python
-class HpfSlopeOrder(Enum):
+class HpfSlopeOrder(TextEnum):
     ORDER_1 = "6 dB/oct"; ORDER_2 = "12 dB/oct"; ORDER_3 = "18 dB/oct"; ORDER_4 = "24 dB/oct"
     @classmethod
     def c_TryFromInput(cls, raw: object) -> "HpfSlopeOrder | None": ...   # UI strings (case-insensitive) or int 1..4, rejects bool
     def m_get_order_int(self) -> int: ...
 
-class HpfPresetId(Enum):
-    CLOSE = "close"; FAR = "far"; HEAVY_DESK = "heavy_desk"
-    @classmethod
-    def c_TryFromStr(cls, raw: object) -> "HpfPresetId | None": ...
+class HpfPresetId(TextEnum):
+    CLOSE = "close"; FAR = "far"; HEAVY_DESK = "heavy_desk"    # parsed with TextEnum.s_TryFromStr
 ```
 
 ### 3.5 Parameter store (`dsp_nodes/highpass`) and the two relocated `dsp_math` classes
@@ -258,14 +257,14 @@ class HpfPresetId(Enum):
 class HpfParameterConfig:
     """Validated HPF parameter store and effective-Q resolver."""
     def __init__(self) -> None: ...
-    def m_validate(self, key: str, value: object) -> ServiceResult[bool]: ...
-    def m_set(self, key: str, value: object) -> ServiceResult[bool]: ...
+    def m_parse(self, key: str, value: object) -> ServiceResult[object]: ...   # canonical value or error
+    def m_store(self, key: str, canonical: object) -> bool: ...
     def m_get_cutoff_hz(self) -> float: ...
     def m_get_slope(self) -> HpfSlopeOrder: ...
     def m_get_q_factor(self) -> float: ...
     def m_resolve_effective_q(self, mode: NodeConfigMode) -> float: ...   # BASIC -> 1/sqrt(2)
-    def m_snapshot(self) -> dict[str, object]: ...
-    def m_restore(self, snapshot: dict[str, object]) -> bool: ...          # atomic batch rollback
+    def m_snapshot_params(self) -> dict[str, object]: ...
+    def m_reset_defaults(self) -> bool: ...
 
 class SmoothedHighPassCascade:          # src/dsp_math/smoothed_high_pass_cascade/
     """One high-pass cascade with log2-cutoff / Q smoothing and a sub-block coefficient ramp."""
