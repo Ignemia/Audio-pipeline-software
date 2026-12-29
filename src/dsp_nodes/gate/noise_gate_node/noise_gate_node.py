@@ -163,8 +163,9 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode, IPreparedDe
             self.__m_report_calibration(CalibrationOutcome.RUNNING)
             return ServiceResult.s_Ok(True, GateConstants.MSG_CAL_STARTED)
         except Exception as exc:
+            DspLog.s_Error(GateConstants.MSG_CAL_REFUSED, self.m_get_node_id(), exc=exc)
             return ServiceResult.s_Err(
-                f"Failed starting calibration: {exc}", code=StatusCode.ERROR, data=False
+                GateConstants.MSG_CAL_REFUSED, code=StatusCode.ERROR, data=False
             )
         finally:
             pass

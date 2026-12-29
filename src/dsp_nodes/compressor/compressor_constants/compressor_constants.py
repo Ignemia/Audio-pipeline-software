@@ -101,33 +101,42 @@ class CompressorConstants:
     MIN_TAPER_SPAN_DB: float = 1e-6  # keeps the upward taper division finite
 
     MSG_INVALID_THRESH: str = (
-        f"thresh must be finite within [{MIN_THRESH_DB}, {MAX_THRESH_DB}] dBFS"
+        f"The compression threshold must be between {MIN_THRESH_DB:g} and {MAX_THRESH_DB:g} dBFS"
     )
-    MSG_INVALID_RATIO: str = f"ratio must be finite within [{MIN_RATIO}, {MAX_RATIO}]"
-    MSG_INVALID_KNEE: str = f"knee must be finite within [{MIN_KNEE_DB}, {MAX_KNEE_DB}] dB"
-    MSG_INVALID_ATTACK: str = f"attack must be finite within [{MIN_ATTACK_MS}, {MAX_ATTACK_MS}] ms"
+    MSG_INVALID_RATIO: str = (
+        f"The compression ratio must be between {MIN_RATIO:g} and {MAX_RATIO:g}"
+    )
+    MSG_INVALID_KNEE: str = (
+        f"The knee width must be between {MIN_KNEE_DB:g} and {MAX_KNEE_DB:g} dB"
+    )
+    MSG_INVALID_ATTACK: str = (
+        f"The compressor attack must be between {MIN_ATTACK_MS:g} and {MAX_ATTACK_MS:g} ms"
+    )
     MSG_INVALID_RELEASE: str = (
-        f"release must be finite within [{MIN_RELEASE_MS}, {MAX_RELEASE_MS}] ms"
+        f"The compressor release must be between {MIN_RELEASE_MS:g} and {MAX_RELEASE_MS:g} ms"
     )
     MSG_INVALID_LOOKAHEAD: str = (
-        f"lookahead must be finite within [{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}] ms"
+        f"The look-ahead must be between {MIN_LOOKAHEAD_MS:g} and {MAX_LOOKAHEAD_MS:g} ms"
     )
-    MSG_INVALID_MAKEUP: str = f"makeup must be finite within [{MIN_MAKEUP_DB}, {MAX_MAKEUP_DB}] dB"
+    MSG_INVALID_MAKEUP: str = (
+        f"The makeup gain must be between {MIN_MAKEUP_DB:g} and {MAX_MAKEUP_DB:g} dB"
+    )
     MSG_INVALID_WHISPER_BOOST: str = (
-        f"whisperBoost must be finite within [{MIN_WHISPER_BOOST_DB}, {MAX_WHISPER_BOOST_DB}] dB"
+        f"The boost of whispers must be between {MIN_WHISPER_BOOST_DB:g} "
+        f"and {MAX_WHISPER_BOOST_DB:g} dB"
     )
     MSG_INVALID_YELL_TAME: str = (
-        f"yellTame must be finite within [{MIN_YELL_TAME_PCT}, {MAX_YELL_TAME_PCT}] %"
+        f"The limit of yells must be between {MIN_YELL_TAME_PCT:g} and {MAX_YELL_TAME_PCT:g} %"
     )
     MSG_INVALID_TARGET_VOL: str = (
-        f"targetVol must be finite within [{MIN_TARGET_VOL_DB}, {MAX_TARGET_VOL_DB}] dB"
+        f"The target volume must be between {MIN_TARGET_VOL_DB:g} and {MAX_TARGET_VOL_DB:g} dB"
     )
-    MSG_INVALID_DETECT_MODE: str = "detectMode must be 'RMS' or 'Peak'"
+    MSG_INVALID_DETECT_MODE: str = "The level detector must be 'RMS' or 'Peak'"
     MSG_INVALID_RMS_WINDOW: str = (
-        f"rmsWindowMs must be finite within [{MIN_RMS_WINDOW_MS}, {MAX_RMS_WINDOW_MS}] ms"
+        f"The RMS window must be between {MIN_RMS_WINDOW_MS:g} and {MAX_RMS_WINDOW_MS:g} ms"
     )
     MSG_INVALID_SC_HPF: str = (
-        "sidechainHpfHz must be finite within "
-        f"[{MIN_SIDECHAIN_HPF_HZ}, {MAX_SIDECHAIN_HPF_HZ}] Hz"
+        f"The sidechain high-pass must be between {MIN_SIDECHAIN_HPF_HZ:g} "
+        f"and {MAX_SIDECHAIN_HPF_HZ:g} Hz"
     )
 

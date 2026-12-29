@@ -18,14 +18,12 @@ class IoNodeConstants:
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     DEFAULT_INPUT_DEV: str = ""
     MSG_DC_RESUME_FAILED: str = "The DC blocker could not be started again"
-    MSG_INVALID_GAIN: str = (
-        f"Gain/trim must be a finite number in [{MIN_GAIN_DB}, +{MAX_GAIN_DB}] dB"
-    )
+    MSG_INVALID_GAIN: str = f"The gain must be between {MIN_GAIN_DB:g} and {MAX_GAIN_DB:g} dB"
     MSG_INVALID_CAP: str = (
-        "Output cap ceiling must be a finite number in "
-        f"[{LevelStageConstants.MIN_CAP_DB}, {LevelStageConstants.MAX_CAP_DB}] dBFS"
+        f"The output volume cap must be between {LevelStageConstants.MIN_CAP_DB:g} and "
+        f"{LevelStageConstants.MAX_CAP_DB:g} dBFS"
     )
     MSG_INVALID_SMOOTH: str = (
-        f"Smoothing duration must be a finite number in [{MIN_SMOOTH_MS}, {MAX_SMOOTH_MS}] ms"
+        f"The gain smoothing time must be between {MIN_SMOOTH_MS:g} and {MAX_SMOOTH_MS:g} ms"
     )
 

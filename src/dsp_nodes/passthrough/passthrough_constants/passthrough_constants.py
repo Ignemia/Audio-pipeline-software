@@ -10,10 +10,8 @@ class PassthroughConstants:
     ANC_FILTER_TITLE: str = "ANC Filter"
     MIN_GAIN_DB: float = -48.0
     MAX_GAIN_DB: float = 48.0
-    MSG_INVALID_GAIN: str = (
-        f"Gain/trim parameter must be a finite number in [{MIN_GAIN_DB}, {MAX_GAIN_DB}] dB"
-    )
+    MSG_INVALID_GAIN: str = f"The gain must be between {MIN_GAIN_DB:g} and {MAX_GAIN_DB:g} dB"
     DEFAULT_SMOOTH_MS: float = 0.0
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
-    MSG_INVALID_SMOOTH: str = "Smoothing is fixed at 0 ms for passthrough nodes"
+    MSG_INVALID_SMOOTH: str = "The gain smoothing time of this filter is always 0 ms"
 

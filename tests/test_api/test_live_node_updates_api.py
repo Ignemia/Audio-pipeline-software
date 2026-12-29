@@ -7,7 +7,12 @@ import pytest
 
 from src.api import ApiResponseKeys, NodeController
 from src.audio import AudioEngineConstants
-from src.config import GlobalSettingsApplyService, SettingsRuntimeHydrator
+from src.config import (
+    GlobalSettingsApplyService,
+    SettingsRuntimeHydrator,
+    StateStoreConstants,
+)
+from src.dsp_core import AudioNode, DspLog, ServiceResult
 from src.dsp_graph import GraphConstants
 from tests.support.api_harness import ApiHarness
 from tests.support.live_audio_feeder import LiveAudioFeeder
@@ -40,6 +45,31 @@ class TestLiveNodeUpdatesApi:
             raise
         finally:
             pass
+
+    def test_an_inner_failure_of_a_filter_is_told_in_plain_words(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """NEW-74: the page gets a sentence, the log the cause; the status stays 400."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        logged: list[object] = []
+        refusal: ServiceResult[bool] = ServiceResult.s_Err("KeyError: 'coeffs'")
+        try:
+            monkeypatch.setattr(
+                AudioNode, "m_apply_parameter_batch", lambda *_args, **_named: refusal
+            )
+            monkeypatch.setattr(
+                DspLog, "s_Error", lambda *_args, **fields: logged.append(fields.get("reason"))
+            )
+            code, reply = h.m_request_json(
+                "PUT", f"/api/nodes/{LiveUpdateTestConstants.GATE_ID}", {"enabled": True}
+            )
+            assert code == HTTPStatus.BAD_REQUEST
+            assert reply["message"] == StateStoreConstants.MSG_NODE_FAILED
+            assert logged == ["KeyError: 'coeffs'"]
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
 
     def test_structural_limiter_and_aec_changes_never_cost_dsp_blocks(self, tmp_path: Path) -> None:
         """Live structural updates raise nothing and every fed block is processed."""

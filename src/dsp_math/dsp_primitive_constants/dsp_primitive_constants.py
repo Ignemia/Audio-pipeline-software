@@ -27,7 +27,7 @@ class DspPrimitiveConstants:
     MIN_FRAMER_CAPACITY: int = 512
     MIN_HOP_SIZE: int = 16
     FRAMER_MIN_HOPS: int = 4  # a hop framer holds at least this many hops
-    MSG_INVALID_FLOAT: str = "Expected a finite numeric value within allowed range"
-    MSG_INVALID_BOOL: str = "Expected a strict boolean flag"
-    MSG_INVALID_PARAM_BOOL: str = "{name} must be true or false"
-    MSG_INVALID_CHOICE: str = "Value is not one of the permitted options"
+    MSG_INVALID_FLOAT: str = "This value is not a number, too low or too high"
+    MSG_INVALID_BOOL: str = "This can only be on or off (true or false)"
+    MSG_INVALID_PARAM_BOOL: str = "'{name}' can only be on or off (true or false)"
+    MSG_INVALID_CHOICE: str = "This is none of the possible choices"

@@ -102,12 +102,12 @@ class SpeechGateConstants:
     INFERENCE_US_DECIMALS: int = 1  # telemetry, microseconds
     LEVEL_DB_DECIMALS: int = 1  # telemetry, dBFS
 
-    MSG_INVALID_FLOAT: str = "Speech gate parameter out of range"
-    MSG_INVALID_BOOL: str = "Speech gate flag must be a boolean"
-    MSG_INVALID_CHOICE: str = "Speech gate option not recognised"
+    MSG_INVALID_FLOAT: str = "A value of the speech gate is too low or too high"
+    MSG_INVALID_BOOL: str = "A switch of the speech gate can only be on or off"
+    MSG_INVALID_CHOICE: str = "The speech gate does not know this choice"
     MSG_INVALID_LOOKAHEAD: str = (
-        "lookaheadMs must be a whole number of ms in "
-        f"[{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}]"
+        "The look-ahead must be a whole number of milliseconds "
+        f"between {MIN_LOOKAHEAD_MS} and {MAX_LOOKAHEAD_MS}"
     )
     MSG_MODEL_UNKNOWN: str = "The Silero model is missing from the catalog"
     MSG_ONNX_IO: str = "ONNX model inputs do not match the Silero v5 contract"

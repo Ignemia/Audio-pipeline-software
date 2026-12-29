@@ -18,10 +18,12 @@ from src.config import (
     RuntimeEnvironmentPolicy,
     SettingsDocumentEditor,
     SettingsSaving,
+    StateStoreConstants,
 )
 from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import (
     AudioNode,
+    DspLog,
     ICalibratable,
     IPreparedDesignNode,
     IVoiceModelHost,
@@ -185,9 +187,12 @@ class NodeController(BaseApiController):
                 request.m_params, enabled=request.m_enabled, mode=request.m_mode
             )
             if batch_res.m_is_err():
-                return ServiceResult.s_Err(
-                    batch_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
-                )
+                message = batch_res.m_get_message()
+                if batch_res.m_get_code() is not StatusCode.INVALID_PARAMETER:  # an inner failure
+                    plain = StateStoreConstants.MSG_NODE_FAILED
+                    DspLog.s_Error(plain, node.m_get_node_id(), reason=message)
+                    message = plain
+                return ServiceResult.s_Err(message, code=StatusCode.INVALID_PARAMETER)
             return ServiceResult.s_Ok({**request.m_params, **node.m_get_all_parameters()})
         except Exception:
             raise  # the waiting request answers and logs it

@@ -23,10 +23,10 @@ class HpfConstants:
     Q_DECIMALS: int = 4
 
     MSG_INVALID_CUTOFF: str = (
-        f"cutoff must be a finite number in [{MIN_CUTOFF_HZ:g}, {MAX_CUTOFF_HZ:g}] Hz"
+        f"The cutoff frequency must be between {MIN_CUTOFF_HZ:g} and {MAX_CUTOFF_HZ:g} Hz"
     )
-    MSG_INVALID_SLOPE: str = "slope must be one of " + ", ".join(
+    MSG_INVALID_SLOPE: str = "The filter slope must be " + " or ".join(
         f"'{member.value}'" for member in HpfSlopeOrder
     )
-    MSG_INVALID_Q: str = f"qFactor must be a finite number in [{MIN_Q_FACTOR}, {MAX_Q_FACTOR}]"
+    MSG_INVALID_Q: str = f"The resonance (Q) must be between {MIN_Q_FACTOR:g} and {MAX_Q_FACTOR:g}"
     MSG_DSP_REJECTED: str = "The high-pass filter could not apply the new settings"

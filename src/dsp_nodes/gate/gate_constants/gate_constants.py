@@ -106,43 +106,41 @@ class GateConstants:
     CLOSE_SNAP_EPSILON: float = 1e-6
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     MSG_INVALID_THRESH: str = (
-        f"Gate open threshold must be a finite number in [{MIN_THRESH_DB}, {MAX_THRESH_DB}] dBFS"
+        f"The open threshold must be between {MIN_THRESH_DB:g} and {MAX_THRESH_DB:g} dBFS"
     )
     MSG_INVALID_CLOSE_THRESH: str = (
-        f"Gate close threshold must be a finite number in [{MIN_THRESH_DB}, {MAX_THRESH_DB}] dBFS"
+        f"The close threshold must be between {MIN_THRESH_DB:g} and {MAX_THRESH_DB:g} dBFS"
     )
     MSG_INVALID_ATTACK: str = (
-        f"Gate attack time must be a finite number in [{MIN_ATTACK_MS}, {MAX_ATTACK_MS}] ms"
+        f"The attack time must be between {MIN_ATTACK_MS:g} and {MAX_ATTACK_MS:g} ms"
     )
-    MSG_INVALID_HOLD: str = (
-        f"Gate hold time must be a finite number in [{MIN_HOLD_MS}, {MAX_HOLD_MS}] ms"
-    )
+    MSG_INVALID_HOLD: str = f"The hold time must be between {MIN_HOLD_MS:g} and {MAX_HOLD_MS:g} ms"
     MSG_INVALID_LOOKAHEAD: str = (
-        f"Gate lookahead must be a finite number in [{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}] ms"
+        f"The look-ahead must be between {MIN_LOOKAHEAD_MS:g} and {MAX_LOOKAHEAD_MS:g} ms"
     )
     MSG_INVALID_RELEASE: str = (
-        f"Gate release time must be a finite number in [{MIN_RELEASE_MS}, {MAX_RELEASE_MS}] ms"
+        f"The release time must be between {MIN_RELEASE_MS:g} and {MAX_RELEASE_MS:g} ms"
     )
     MSG_INVALID_FLOOR: str = (
-        f"Gate attenuation floor must be a finite number in [{MIN_FLOOR_DB}, {MAX_FLOOR_DB}] dB"
+        f"The level when closed must be between {MIN_FLOOR_DB:g} and {MAX_FLOOR_DB:g} dB"
     )
-    MSG_INVALID_DETECT_MODE: str = "Gate detectMode must be " + " or ".join(
+    MSG_INVALID_DETECT_MODE: str = "The level detector must be " + " or ".join(
         f"'{member.value}'" for member in LevelDetectMode
     )
-    MSG_INVALID_BOOL: str = "Boolean flag expected for Noise Gate parameter"
+    MSG_INVALID_BOOL: str = "A switch of the noise gate can only be on or off"
     MSG_INVALID_SC_HPF: str = (
-        "sidechainHpfHz must be a finite number in "
-        f"[{MIN_SIDECHAIN_HPF_HZ}, {MAX_SIDECHAIN_HPF_HZ}] Hz"
+        f"The sidechain high-pass must be between {MIN_SIDECHAIN_HPF_HZ:g} "
+        f"and {MAX_SIDECHAIN_HPF_HZ:g} Hz"
     )
     MSG_INVALID_SC_LPF: str = (
-        "sidechainLpfHz must be a finite number in "
-        f"[{MIN_SIDECHAIN_LPF_HZ}, {MAX_SIDECHAIN_LPF_HZ}] Hz"
+        f"The sidechain low-pass must be between {MIN_SIDECHAIN_LPF_HZ:g} "
+        f"and {MAX_SIDECHAIN_LPF_HZ:g} Hz"
     )
     MSG_INVALID_RMS_WINDOW: str = (
-        f"rmsWindowMs must be a finite number in [{MIN_RMS_WINDOW_MS}, {MAX_RMS_WINDOW_MS}] ms"
+        f"The RMS window must be between {MIN_RMS_WINDOW_MS:g} and {MAX_RMS_WINDOW_MS:g} ms"
     )
     MSG_INVALID_CAL_DURATION: str = (
-        f"The measuring time (duration_ms) must be in [{CAL_MIN_MS}, {CAL_MAX_MS}] ms"
+        f"The measuring time must be between {CAL_MIN_MS:g} and {CAL_MAX_MS:g} ms"
     )
     MSG_CAL_STARTED: str = "The noise gate measures the room"
     MSG_CAL_GATE_OFF: str = "The noise gate is off. Switch it on, then measure again."

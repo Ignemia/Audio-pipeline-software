@@ -246,26 +246,43 @@ class AecConstants:
     # Error texts.
     MSG_HOP_QUEUE_LOSS: str = "Hop queue could not take or deliver every sample of the block"
     MSG_SETUP_FAILED: str = "Echo Cancelling could not set up its filters"
-    MSG_INVALID_BOOL: str = "Boolean flag expected for Echo Cancelling parameter"
-    MSG_INVALID_REF_DEVICE: str = "Loopback device identifier must be a string"
-    MSG_INVALID_TAIL: str = f"AEC tail length must be in [{MIN_TAIL_MS}, {MAX_TAIL_MS}] ms"
-    MSG_INVALID_DELAY_MODE: str = "delayMode must be " + " or ".join(
+    MSG_INVALID_BOOL: str = "A switch of Echo Cancelling can only be on or off"
+    MSG_INVALID_REF_DEVICE: str = "The speakers to listen to are not valid; choose them again"
+    MSG_INVALID_TAIL: str = (
+        f"The tail length must be between {MIN_TAIL_MS:g} and {MAX_TAIL_MS:g} ms"
+    )
+    MSG_INVALID_DELAY_MODE: str = "The delay alignment must be " + " or ".join(
         f"'{member.value}'" for member in AecDelayMode
     )
-    MSG_INVALID_DELAY_MS: str = f"manualDelayMs must be in [{MIN_DELAY_MS}, {MAX_DELAY_MS}] ms"
-    MSG_INVALID_STEP: str = f"stepSize must be in [{MIN_STEP_SIZE:.2f}, {MAX_STEP_SIZE:.2f}]"
-    MSG_INVALID_DTD: str = f"dtdSensitivity must be in [{MIN_DTD_SENS:.2f}, {MAX_DTD_SENS:.2f}]"
-    MSG_INVALID_RES: str = f"resDepthDb must be in [{MIN_RES_DEPTH_DB}, {MAX_RES_DEPTH_DB}] dB"
+    MSG_INVALID_DELAY_MS: str = (
+        f"The manual delay must be between {MIN_DELAY_MS:g} and {MAX_DELAY_MS:g} ms"
+    )
+    MSG_INVALID_STEP: str = (
+        f"The adaptation step size must be between {MIN_STEP_SIZE:g} and {MAX_STEP_SIZE:g}"
+    )
+    MSG_INVALID_DTD: str = (
+        f"The double-talk sensitivity must be between {MIN_DTD_SENS:g} and {MAX_DTD_SENS:g}"
+    )
+    MSG_INVALID_RES: str = (
+        f"The residual echo suppression must be between {MIN_RES_DEPTH_DB:g} "
+        f"and {MAX_RES_DEPTH_DB:g} dB"
+    )
     MSG_INVALID_FLOOR: str = (
-        f"gainFloorDb must be in [{MIN_GAIN_FLOOR_DB}, {MAX_GAIN_FLOOR_DB}] dB"
+        f"The spectral gain floor must be between {MIN_GAIN_FLOOR_DB:g} "
+        f"and {MAX_GAIN_FLOOR_DB:g} dB"
     )
     MSG_INVALID_STRENGTH: str = (
-        f"Strength percentage must be in [{MIN_AEC_STRENGTH}, {MAX_AEC_STRENGTH}]"
+        f"The echo cancelling strength must be between {MIN_AEC_STRENGTH:g} "
+        f"and {MAX_AEC_STRENGTH:g} %"
     )
     MSG_INVALID_DEREVERB_STRENGTH: str = (
-        f"Strength percentage must be in [{MIN_DEREVERB_STRENGTH}, {MAX_DEREVERB_STRENGTH}]"
+        f"The dereverb strength must be between {MIN_DEREVERB_STRENGTH:g} "
+        f"and {MAX_DEREVERB_STRENGTH:g} %"
     )
-    MSG_INVALID_RT60: str = f"roomRt60Ms must be in [{MIN_RT60_MS}, {MAX_RT60_MS}] ms"
+    MSG_INVALID_RT60: str = (
+        f"The room decay (RT60) must be between {MIN_RT60_MS:g} and {MAX_RT60_MS:g} ms"
+    )
     MSG_INVALID_EARLY: str = (
-        f"earlyReflectMs must be in [{MIN_EARLY_REFLECT_MS}, {MAX_EARLY_REFLECT_MS}] ms"
+        f"The early reflection time must be between {MIN_EARLY_REFLECT_MS:g} "
+        f"and {MAX_EARLY_REFLECT_MS:g} ms"
     )

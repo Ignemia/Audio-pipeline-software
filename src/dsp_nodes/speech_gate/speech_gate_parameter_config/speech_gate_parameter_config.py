@@ -156,7 +156,7 @@ class SpeechGateParameterConfig:
                 member = parsers[key](value)
                 if member is None:
                     return ServiceResult.s_Err(
-                        f"{SpeechGateConstants.MSG_INVALID_CHOICE}: {key}={value!r}",
+                        f"{SpeechGateConstants.MSG_INVALID_CHOICE}: '{key}'",
                         StatusCode.INVALID_PARAMETER,
                     )
                 return ServiceResult.s_Ok(member.value)
@@ -171,7 +171,7 @@ class SpeechGateParameterConfig:
         """Prefix a parse error with the offending key."""
         try:
             if res.m_is_err():
-                return ServiceResult.s_Err(f"{res.m_get_message()}: {key}", res.m_get_code())
+                return ServiceResult.s_Err(f"{res.m_get_message()}: '{key}'", res.m_get_code())
             return ServiceResult.s_Ok(res.m_get_data())
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
