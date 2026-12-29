@@ -66,15 +66,15 @@ def Graph_Find_Active_Nodes(
 ) -> tuple[frozenset[str], bool]:
     """Return (node ids on input -> output paths, whether such a path exists).
 
-    Disconnected orphans are left out. Without both an input and an output node, every
-    node counts as active.
+    Disconnected orphans are left out. Without both an input and an output node there is
+    no path, so no node is active.
     """
     try:
         if (
             GraphConstants.INPUT_NODE_ID not in nodes
             or GraphConstants.OUTPUT_NODE_ID not in nodes
         ):
-            return (frozenset(nodes.keys()), bool(nodes))
+            return (frozenset(), False)
         fwd: dict[str, list[str]] = {nid: [] for nid in nodes}
         rev: dict[str, list[str]] = {nid: [] for nid in nodes}
         for edge in edges:
