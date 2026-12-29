@@ -32,6 +32,8 @@ class ClockDriftConstants:
     JITTER_GUARD_MS: float = 5.0
     EMERGENCY_HIGH_MULT: int = 8
     EMERGENCY_MIN_SAMPLES: int = 4096
+    # A long block that comes late is caught up by the next read, not skipped.
+    EMERGENCY_START_LEVELS: float = 1.5
 
     MSG_INVALID_RATE: str = "Invalid clock-drift resampler sample rate"
     MSG_CONFIGURED: str = "Clock-drift synchronizer configured"

@@ -157,7 +157,7 @@ Unlike rational fixed-ratio polyphase resampling (`StreamingResampler`, rational
    - Until `avail_src >= unit + jitter_guard + 0.5 * pkt_frames` and the timing DLL has initialized on its first packet, `read_aligned_block()` outputs clean silence, sets `has_signal = False`, and holds the PI integrator (`z_int`) frozen at `0.0` (anti-windup).
 3. **Catastrophic Stall / Sleep-Wake Recovery**:
    - If the OS suspends the loopback thread longer than the buffer cushion (`avail_src < needed_src`), `read_aligned_block()` marks `primed = False`, increments `underrun_count`, zeroes `dst[:count]`, returns `False`, and cleanly re-primes before resuming — eliminating piecemeal partial slips.
-   - Conversely, if the DSP consumer pauses and the ring exceeds `emergency_max = max(4096, 8 * pkt_frames)`, an emergency trim resets fill to `unit + jitter_guard` and increments `hard_skip_count`.
+   - Conversely, if the DSP consumer pauses and the ring still exceeds `emergency_max = max(4096, 8 * pkt_frames, 1.5 * prime_threshold)` after a block was read, an emergency trim resets fill to `prime_threshold` minus the source samples of that block and increments `hard_skip_count`.
 4. **Lock-Free SPSC Thread Isolation**:
    - Producer (`_capture_loop`) writes raw mono source samples into `_ring` and updates an immutable timing snapshot (`PacketTimingSnapshot`: `(pkt_frames, qpc_or_wall_s, flags)`) only after the sample write completes.
    - Consumer (`read_aligned_block` on the DSP worker thread) exclusively owns `PacketTimingDll`, `ClockDriftController`, `VariableRateResampler`, and pre-allocated read scratch buffers (`ScratchBuffer`), ensuring zero cross-thread state mutation and zero locks on the audio DSP loop.

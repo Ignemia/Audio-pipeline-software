@@ -259,25 +259,29 @@ class LoopbackClockSynchronizer:
             self.__m_resampler.m_synthesize_into(
                 source, destination[:count], count, ratio_corr=ratio_correction
             )
-            self.__m_skip_backlog()
+            self.__m_skip_backlog(needed)
             return True
         except Exception:
             raise
         finally:
             pass
 
-    def __m_skip_backlog(self) -> bool:
-        """Cut a queue the ratio can no longer shorten in time down to the start level."""
+    def __m_skip_backlog(self, taken: int) -> bool:
+        """Cut a queue the ratio can no longer shorten in time down to the start level.
+
+        taken is what the block just read took out of the queue: the start level included it.
+        """
         try:
+            start_level = self.__m_drift_ctrl.m_get_prime_threshold_src()
             limit = max(
+                round(ClockDriftConstants.EMERGENCY_START_LEVELS * start_level),
                 ClockDriftConstants.EMERGENCY_MIN_SAMPLES,
                 ClockDriftConstants.EMERGENCY_HIGH_MULT * self.__m_get_measured_packet_frames(),
             )
             queued = self.__m_ring.m_available_read()
             if queued <= limit:
                 return False
-            kept = min(queued, self.__m_drift_ctrl.m_get_prime_threshold_src())
-            self.__m_ring.m_skip(queued - kept)
+            self.__m_ring.m_skip(queued - max(0, start_level - taken))
             self.__m_hard_skips += 1
             return True
         except Exception:
