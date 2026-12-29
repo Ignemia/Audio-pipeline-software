@@ -2,7 +2,8 @@
 
 import numpy as np
 
-from src.dsp_math import AudioHopFramer, DspConstants
+from src.dsp_core import BypassAction
+from src.dsp_math import AudioHopFramer, BypassCrossfader, DspConstants, LevelMeter
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.aec_settings import AecSettings
 from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
@@ -35,6 +36,7 @@ class EchoHopProcessor:
             self.__m_framer: AudioHopFramer = AudioHopFramer(
                 hop_size=hop, capacity=AecConstants.HOP_QUEUE_CAPACITY
             )
+            self.__m_cancel_fade: BypassCrossfader = BypassCrossfader(sample_rate)
             self.__m_is_framed: bool = True  # last block went through the hop queue
             self.__m_hop_mic: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_ref: np.ndarray = np.zeros(hop, dtype=np.float32)
@@ -42,6 +44,7 @@ class EchoHopProcessor:
             self.__m_hop_err: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_echo: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_out: np.ndarray = np.zeros(hop, dtype=np.float32)
+            self.__m_squares: np.ndarray = np.zeros(hop, dtype=np.float32)
             if not self.m_apply_settings(settings):
                 raise RuntimeError(AecConstants.MSG_SETUP_FAILED)
         except Exception as exc:
@@ -72,6 +75,7 @@ class EchoHopProcessor:
                 self.__m_delay_est.m_configure(sample_rate),
                 self.m_apply_settings(self.__m_settings),
                 self.__m_post.m_configure_sample_rate(sample_rate),
+                self.__m_cancel_fade.m_configure(sample_rate),
             )
             return all(configured)
         except Exception:
@@ -96,11 +100,18 @@ class EchoHopProcessor:
             pass
 
     def m_clear_audio(self) -> bool:
-        """Forget queued microphone sound; keep the learned echo path and delay."""
+        """Forget queued microphone sound; keep the learned echo path and delay.
+
+        The next hop cancels, or does not, without a blend.
+        """
         try:
             self.__m_hop_echo.fill(DspConstants.ZERO)
-            is_queue_empty = self.__m_framer.m_reset()
-            return self.__m_post.m_reset() and is_queue_empty
+            results = (
+                self.__m_framer.m_reset(),
+                self.__m_post.m_reset(),
+                self.__m_cancel_fade.m_reset(),
+            )
+            return all(results)
         except Exception:
             return False
         finally:
@@ -202,6 +213,24 @@ class EchoHopProcessor:
         finally:
             pass
 
+    def __m_start_cancelling(self, mic_hop: np.ndarray) -> bool:
+        """Start at once in silence, else blend when the speaker sound of the whole echo is known.
+
+        An estimate from less speaker sound jumps at the moment the echo sets in.
+        """
+        try:
+            level = LevelMeter.s_Power(mic_hop, scratch=self.__m_squares)
+            if level <= AecConstants.ENERGY_ACTIVE_FLOOR:
+                self.__m_cancel_fade.m_reset()
+                return self.__m_cancel_fade.m_begin_block(True) == BypassAction.PROCESS
+            tail = self.__m_pbfdaf.m_get_partitions() * AecConstants.PBFDAF_BLOCK_SIZE
+            delay = self.__m_delay_est.m_get_applied_delay_samples()
+            return self.__m_cancel_fade.m_start_warmup(delay + tail)
+        except Exception as exc:
+            raise RuntimeError(f"Echo cancelling did not start: {exc}") from exc
+        finally:
+            pass
+
     def __m_process_hop(
         self,
         mic_hop: np.ndarray,
@@ -211,10 +240,17 @@ class EchoHopProcessor:
         ref_active: bool,
         keep_path: bool,
     ) -> bool:
-        """Run one 128-sample hop through delay search, adaptive filter and post filter."""
+        """Run one 128-sample hop through delay search, adaptive filter and post filter.
+
+        Cancelling stops with a blend: it goes on until the blend has ended.
+        """
         try:
             erle_db = DspConstants.ZERO
-            if aec_on:
+            action = self.__m_cancel_fade.m_begin_block(aec_on)
+            is_cancelling = action != BypassAction.PASSTHROUGH
+            if action == BypassAction.RESUME:
+                self.__m_start_cancelling(mic_hop)
+            if is_cancelling:
                 self.__m_align_reference(mic_hop, ref_hop, ref_active)
                 erle_db = self.__m_pbfdaf.m_process_hop(
                     mic_hop=mic_hop,
@@ -226,17 +262,19 @@ class EchoHopProcessor:
                     dtd=self.__m_dtd,
                     has_ref=ref_active,
                 )
+                blended = self.__m_cancel_fade.m_finish_block(mic_hop, self.__m_hop_err)
+                np.copyto(self.__m_hop_err, blended)
             else:
                 np.copyto(self.__m_hop_err, mic_hop, casting="unsafe")
                 self.__m_hop_echo.fill(DspConstants.ZERO)
             self.__m_post.m_process_hop(
                 err_hop=self.__m_hop_err,
                 echo_hop=self.__m_hop_echo,
-                aec_active=(aec_on and ref_active),
+                aec_active=(is_cancelling and ref_active),
                 out_hop=out_hop,
-                stft_required=aec_on,
+                stft_required=is_cancelling,
                 dtd_active=self.__m_dtd.m_is_double_talk(),
-                aligned_ref=(self.__m_hop_aligned if aec_on else None),
+                aligned_ref=(self.__m_hop_aligned if is_cancelling else None),
                 linear_erle_db=erle_db,
                 keep_path=keep_path,
             )
