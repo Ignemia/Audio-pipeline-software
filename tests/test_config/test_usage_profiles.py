@@ -105,6 +105,7 @@ class TestUsageProfiles:
                 "input": {"dev": "My microphone"},
                 "output": {"dest": "My cable"},
                 "aec": {"refDevice": "My speakers"},
+                "speech_gate": {"backend": "heuristic", "failPolicy": "fail_closed"},
             }
             for node_id, params in kept.items():
                 assert self.m_store.m_update_document(

@@ -16,16 +16,23 @@ from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.denoise import DenoiseParamKeys
+from src.dsp_nodes.speech_gate import SpeechGateParamKeys
 
 
 class UsageProfileService:
     """Applies the chosen usage profile to the settings as one change.
 
-    Sound devices, the noise removal model and where it runs stay as the user set them.
+    Sound devices, the speech detector, the noise removal model and where it runs stay as the
+    user set them.
     """
 
     KEPT: ClassVar[dict[str, tuple[str, ...]]] = {
         NodeIds.AEC: (AecParamKeys.REF_DEVICE,),
+        NodeIds.SPEECH_GATE: (
+            SpeechGateParamKeys.BACKEND,
+            SpeechGateParamKeys.MODEL_PATH,
+            SpeechGateParamKeys.FAIL_POLICY,
+        ),
         NodeIds.DENOISE: (
             DenoiseParamKeys.MODEL,
             DenoiseParamKeys.DEVICE,
@@ -110,7 +117,8 @@ class UsageProfileService:
                 before = saved.get(node_id, NodeSettingsModel(node_id))
                 old_params = before.m_get_params()
                 for key in UsageProfileService.KEPT.get(node_id, ()):
-                    params[key] = old_params.get(key, params.get(key))
+                    if key in old_params:
+                        params[key] = old_params[key]
                 switched[node_id] = NodeSettingsModel(
                     node_id=node_id,
                     enabled=True,
