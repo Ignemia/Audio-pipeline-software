@@ -1,5 +1,7 @@
 """Game-start warning: once per game, only for a demanding model, and its three buttons."""
 
+import pytest
+
 from src.app import (
     GameSessionState,
     GameWarningAction,
@@ -7,6 +9,7 @@ from src.app import (
     GameWarningService,
     RunningGameDetector,
 )
+from src.diagnostics import RuntimeLog
 from tests.support.fake_game_warning_window import FakeGameWarningWindow
 
 
@@ -58,7 +61,7 @@ class TestGameWarning:
         finally:
             pass
 
-    def m_make_service(self) -> GameWarningService:
+    def m_make_service(self, can_restart: bool = True) -> GameWarningService:
         """Build the coordinator around the scripted parts."""
         try:
             return GameWarningService(
@@ -69,6 +72,7 @@ class TestGameWarning:
                 is_warning_enabled=lambda: self.m_enabled,
                 disable_warning=self.m_disable,
                 use_smaller_model=self.m_use_smaller,
+                can_restart=can_restart,
             )
         except Exception:
             raise
@@ -211,3 +215,37 @@ class TestGameWarning:
             raise
         finally:
             pass
+
+    def test_the_smaller_model_is_offered_only_when_the_app_can_restart(self) -> None:
+        """With --no-persist the button would close the warning and change nothing."""
+        try:
+            for can_restart in (True, False):
+                self.m_window = FakeGameWarningWindow()
+                self.m_game = True
+                self.m_make_service(can_restart).m_tick()
+                offered = self.m_window.m_offered
+                assert (GameWarningAction.SMALLER_MODEL in offered) is can_restart
+                assert {GameWarningAction.DISMISS, GameWarningAction.NEVER_AGAIN} <= offered
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_action_is_logged(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The window closes all the same, so the log is the only sign."""
+        try:
+            logged: list[str] = []
+            monkeypatch.setattr(
+                RuntimeLog, "s_Error", lambda message, *_args, **_kwargs: logged.append(message)
+            )
+            monkeypatch.setattr(self, "m_use_smaller", lambda: False)
+            service = self.m_make_service()
+            self.m_game = True
+            service.m_tick()
+            assert not self.m_window.m_press(GameWarningAction.SMALLER_MODEL)
+            assert logged == ["The game warning's action failed: smaller_model"]
+        except Exception:
+            raise
+        finally:
+            pass
+

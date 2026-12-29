@@ -19,6 +19,8 @@ class GameWarningThemeConstants:
         GameWarningAction.SMALLER_MODEL: (174, 122, 250, 46),
         GameWarningAction.NEVER_AGAIN: (16, 176, 408, 46),
     }
+    # Dismiss takes the whole line when no smaller model can be offered beside it.
+    DISMISS_ALONE_BOX: tuple[int, int, int, int] = (16, 122, 408, 46)
     LABEL_TOP: int = 5
     HOTKEY_TOP: int = 25
     LABEL_ROW_HEIGHT: int = 20

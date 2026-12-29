@@ -60,6 +60,7 @@ class MainEntryPoint:
                 is_warning_enabled=buttons.m_is_warning_enabled,
                 disable_warning=buttons.m_disable_warning,
                 use_smaller_model=buttons.m_use_smaller_model,
+                can_restart=can_restart,
             )
 
             def leave() -> bool:

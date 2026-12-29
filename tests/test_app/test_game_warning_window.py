@@ -154,6 +154,24 @@ class TestGameWarningWindow:
         finally:
             pass
 
+    def test_dismiss_fills_the_line_when_no_smaller_model_is_offered(self) -> None:
+        """A missing button leaves neither a gap nor a place to click."""
+        try:
+            painter = GameWarningPainter()
+            painter.m_set_offered(
+                frozenset({GameWarningAction.DISMISS, GameWarningAction.NEVER_AGAIN})
+            )
+            boxes = painter.m_get_boxes()
+            assert set(boxes) == {GameWarningAction.DISMISS, GameWarningAction.NEVER_AGAIN}
+            left, top, width, _ = boxes[GameWarningAction.DISMISS]
+            assert width == boxes[GameWarningAction.NEVER_AGAIN][2]
+            assert painter.m_find_button(left + width - 4, top + 4) == GameWarningAction.DISMISS
+            painter.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_closing_it_is_not_a_choice(self) -> None:
         """The app closes the window when the game ends; no action runs."""
         try:

@@ -44,8 +44,15 @@ class GameWarningWindow:
         finally:
             pass
 
-    def m_show(self, on_action: Callable[[GameWarningAction], bool]) -> ServiceResult[bool]:
-        """Open the window; on_action runs after a button, a hotkey or the countdown."""
+    def m_show(
+        self,
+        on_action: Callable[[GameWarningAction], bool],
+        offered: frozenset[GameWarningAction] = frozenset(GameWarningAction),
+    ) -> ServiceResult[bool]:
+        """Open the window with the offered buttons.
+
+        on_action runs after a button, a hotkey or the countdown.
+        """
         try:
             if sys.platform != "win32":
                 return ServiceResult.s_Err("The warning needs Windows", StatusCode.ERROR)
@@ -53,7 +60,7 @@ class GameWarningWindow:
             ready = threading.Event()
             threading.Thread(
                 target=self.__m_run,
-                args=(on_action, ready),
+                args=(on_action, offered, ready),
                 name=GameWarningConstants.WINDOW_THREAD_NAME,
                 daemon=True,
             ).start()
@@ -90,7 +97,10 @@ class GameWarningWindow:
             pass
 
     def __m_run(
-        self, on_action: Callable[[GameWarningAction], bool], ready: threading.Event
+        self,
+        on_action: Callable[[GameWarningAction], bool],
+        offered: frozenset[GameWarningAction],
+        ready: threading.Event,
     ) -> bool:
         """Thread body: show, handle messages until closed, then carry out the choice."""
         if sys.platform != "win32":
@@ -100,6 +110,7 @@ class GameWarningWindow:
         try:
             user = ctypes.WinDLL("user32")
             window, painter = self.__m_build(user)
+            painter.m_set_offered(offered)
             handler = GameWarningMessageHandler(user, window, painter, self.__m_auto_dismiss_s)
             attached = handler.m_attach()
             hotkeys = GlobalHotkeyListener(
@@ -107,12 +118,13 @@ class GameWarningWindow:
                 {
                     button.m_get_key_code(): self.__m_make_command(window, index)
                     for index, button in enumerate(GameWarningConstants.BUTTONS)
+                    if button.m_action in offered
                 },
                 GameWarningConstants.HOTKEY_THREAD_NAME,
                 GameWarningConstants.HOTKEY_READY_TIMEOUT_S,
             )
             hotkeys.m_start()
-            self.__m_label_hotkeys(painter, hotkeys.m_get_registered())
+            self.__m_label_hotkeys(painter, offered, hotkeys.m_get_registered())
             user.SetTimer(ctypes.c_void_p(window), 1, GameWarningConstants.TIMER_MS, None)
             user.ShowWindow(ctypes.c_void_p(window), self.SHOW_WITHOUT_FOCUS)
             self.__m_window = window
@@ -133,7 +145,12 @@ class GameWarningWindow:
             if painter is not None:
                 painter.m_close()
 
-    def __m_label_hotkeys(self, painter: GameWarningPainter, registered: frozenset[int]) -> bool:
+    def __m_label_hotkeys(
+        self,
+        painter: GameWarningPainter,
+        offered: frozenset[GameWarningAction],
+        registered: frozenset[int],
+    ) -> bool:
         """Name only the hotkeys Windows gave us, and log the ones another program owns."""
         try:
             owned: list[GameWarningAction] = []
@@ -141,7 +158,7 @@ class GameWarningWindow:
             for button in GameWarningConstants.BUTTONS:
                 if button.m_get_key_code() in registered:
                     owned.append(button.m_action)
-                else:
+                elif button.m_action in offered:
                     taken.append(button.m_get_hotkey_label())
             painter.m_set_hotkeys(frozenset(owned))
             if taken:

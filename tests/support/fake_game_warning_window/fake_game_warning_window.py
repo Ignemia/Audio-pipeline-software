@@ -16,12 +16,15 @@ class FakeGameWarningWindow:
             self.m_shown_count: int = 0
             self.m_is_open: bool = False
             self.m_on_action: Callable[[Any], bool] | None = None
+            self.m_offered: frozenset[Any] = frozenset()
         except Exception:
             raise
         finally:
             pass
 
-    def m_show(self, on_action: Callable[[Any], bool]) -> ServiceResult[bool]:
+    def m_show(
+        self, on_action: Callable[[Any], bool], offered: frozenset[Any] = frozenset()
+    ) -> ServiceResult[bool]:
         """Open, unless opening is set to fail."""
         try:
             self.m_shown_count += 1
@@ -29,6 +32,7 @@ class FakeGameWarningWindow:
                 return ServiceResult.s_Err("no window", StatusCode.ERROR, False)
             self.m_is_open = True
             self.m_on_action = on_action
+            self.m_offered = offered
             return ServiceResult.s_Ok(True, "")
         except Exception:
             raise

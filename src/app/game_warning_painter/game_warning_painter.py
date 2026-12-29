@@ -23,6 +23,7 @@ class GameWarningPainter:
             self.__m_scale: float = scale
             self.__m_token: ctypes.c_void_p = ctypes.c_void_p()
             self.__m_hotkeys: frozenset[GameWarningAction] = frozenset(GameWarningAction)
+            self.__m_offered: frozenset[GameWarningAction] = frozenset(GameWarningAction)
             if sys.platform == "win32":
                 self.__m_library: ctypes.CDLL = ctypes.WinDLL("gdiplus")
                 startup = (ctypes.c_uint64 * 3)(1, 0, 0)
@@ -55,6 +56,32 @@ class GameWarningPainter:
         finally:
             pass
 
+    def m_set_offered(self, actions: frozenset[GameWarningAction]) -> bool:
+        """actions are the buttons this warning shows."""
+        try:
+            self.__m_offered = actions
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_boxes(self) -> dict[GameWarningAction, tuple[int, int, int, int]]:
+        """Return the place of every button that is shown."""
+        try:
+            boxes = {
+                action: box
+                for action, box in Theme.BUTTON_BOXES.items()
+                if action in self.__m_offered
+            }
+            if GameWarningAction.SMALLER_MODEL not in self.__m_offered:
+                boxes[GameWarningAction.DISMISS] = Theme.DISMISS_ALONE_BOX
+            return boxes
+        except Exception:
+            return {}
+        finally:
+            pass
+
     def m_get_hotkey_label(self, button: GameWarningButton) -> str:
         """Return the hotkey text of a button; empty when its hotkey does not work."""
         try:
@@ -78,7 +105,7 @@ class GameWarningPainter:
     def m_find_button(self, x: int, y: int) -> GameWarningAction | None:
         """The button at a window position in screen pixels."""
         try:
-            for action, (left, top, width, height) in Theme.BUTTON_BOXES.items():
+            for action, (left, top, width, height) in self.m_get_boxes().items():
                 inside = 0 <= x / self.__m_scale - left < width
                 if inside and 0 <= y / self.__m_scale - top < height:
                     return action
@@ -161,18 +188,22 @@ class GameWarningPainter:
                 is_bold=False,
                 is_centered=False,
             )
-            self.__m_text(
-                canvas,
-                GameWarningConstants.NOTE,
-                Theme.NOTE_BOX,
-                Theme.NOTE_SIZE,
-                Theme.TEXT_MUTED,
-                is_bold=False,
-                is_centered=False,
-            )
+            boxes = self.m_get_boxes()
+            if GameWarningAction.SMALLER_MODEL in boxes:  # the note is about switching
+                self.__m_text(
+                    canvas,
+                    GameWarningConstants.NOTE,
+                    Theme.NOTE_BOX,
+                    Theme.NOTE_SIZE,
+                    Theme.TEXT_MUTED,
+                    is_bold=False,
+                    is_centered=False,
+                )
             for button in GameWarningConstants.BUTTONS:
+                if button.m_action not in boxes:
+                    continue
                 fill, hover, text, dim = Theme.BUTTON_COLORS[button.m_action]
-                box = Theme.BUTTON_BOXES[button.m_action]
+                box = boxes[button.m_action]
                 left, top, width, _ = box
                 color = hover if button.m_action == hovered else fill
                 self.__m_box(canvas, box, Theme.RADIUS, color)
