@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from src.dsp_inference import InferenceConstants
+
 
 class TestDockerContext:
     """Reads .dockerignore; no Docker needed."""
@@ -25,6 +27,22 @@ class TestDockerContext:
             root = Path(__file__).resolve().parents[2]
             ignored = (root / ".dockerignore").read_text(encoding="utf-8").splitlines()
             assert not {"Dockerfile", "docker-compose.yml", ".dockerignore"} & set(ignored)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_downloaded_models_live_in_a_volume(self) -> None:
+        """A new image must not lose them; the volume takes its owner from the image folder."""
+        try:
+            root = Path(__file__).resolve().parents[2]
+            compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
+            folder = f"/app/{InferenceConstants.MODEL_DIR_REL}"
+            assert f"- &models-mount simply-voice-models:{folder}\n" in compose
+            assert "- *models-mount\n" in compose[compose.index("\n  app-test-env:") :]
+            assert "\n  simply-voice-models:\n" in compose[compose.index("\nvolumes:") :]
+            image = (root / "Dockerfile").read_text(encoding="utf-8")
+            assert folder in image[image.index("RUN useradd") : image.index("\nUSER ")]
         except Exception:
             raise
         finally:

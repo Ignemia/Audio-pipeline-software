@@ -59,9 +59,11 @@ COPY src ./src
 COPY frontend/webapp/dist ./frontend/webapp/dist
 
 # Recordings are written to <repo root>/recordings (/app/recordings); compose mounts the
-# resonant-recordings volume there so takes survive container rebuilds.
-RUN useradd --create-home --shell /usr/sbin/nologin simplyvoice \
-    && mkdir -p /data/config /app/recordings \
+# resonant-recordings volume there so takes survive container rebuilds, and simply-voice-models at
+# assets/models. A new volume takes the owner of the folder in the image. The user number is fixed
+# for the host's debug_probes folder (docker-compose.yml).
+RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin simplyvoice \
+    && mkdir -p /data/config /app/recordings /app/assets/models \
     && chown -R simplyvoice:simplyvoice /data /app
 USER simplyvoice
 

@@ -69,7 +69,11 @@ services:
     volumes:
       - resonant-config:/data/config
       - resonant-recordings:/app/recordings
-      # --dev / --telemetry output (untracked; see docs/plans/m04_003_debug_probes_plan.md)
+      # The models downloaded in the app; without a volume each new image would lose them.
+      - &models-mount simply-voice-models:/app/assets/models
+      # Error log and --dev / --telemetry output (untracked; docs/plans/m04_003_debug_probes_plan.md).
+      # Docker on Linux creates a missing folder as root, and the app cannot write there. Before the
+      # first start: mkdir -p debug_probes && sudo chown 1000 debug_probes
       - &debug-mount ./debug_probes:/app/debug_probes
 
   # Same runtime image, launched with --test-env (locks unimplemented DSP stubs, isolated settings).
@@ -80,6 +84,7 @@ services:
       - "${SIMPLY_VOICE_TEST_ENV_HTTP_PORT:-${RESONANT_TEST_ENV_HTTP_PORT:-8766}}:8766"
     volumes:
       - resonant-config-test:/data/config
+      - *models-mount
       - *debug-mount
     environment:
       SIMPLY_VOICE_CONTAINER_PORT: "8766"
@@ -90,3 +95,4 @@ volumes:
   resonant-config:
   resonant-recordings:
   resonant-config-test:
+  simply-voice-models:

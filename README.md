@@ -221,6 +221,7 @@ docker compose run --rm sca                         # Ruff + Pyrefly reports in 
 docker compose -f docker-compose.yml -f docker-compose.wslg.yml up --build app-test-env
                                                     # WSL2: audio through the WSLg PulseAudio server (:8766)
 ```
+Settings, recordings and downloaded models stay in Docker volumes, so a new image keeps them. The error log goes to `./debug_probes`: on a Linux host run `mkdir -p debug_probes && sudo chown 1000 debug_probes` before the first start, or the app cannot write there.
 
 ---
 
