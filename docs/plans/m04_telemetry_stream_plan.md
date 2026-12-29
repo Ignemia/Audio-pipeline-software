@@ -304,7 +304,7 @@ Built strictly in this order, one step at a time (no parallel agents), each step
 - **D2**: The publisher reads the newest packet through ITelemetryPacketSource.m_pop_latest (non-consuming peek), so no single-consumer problem with the existing /api/telemetry/snapshot reader.
 - **D3**: One publisher thread serializes once and broadcasts; each client costs one handler thread (ThreadingHTTPServer). Hard cap 8 clients; the 9th gets HTTP 503.
 - **D4**: SseClientChannel capacity is per use: telemetry uses 2 (coalescing, latest wins, deviation from the legacy deck's 30-packet queue because stale telemetry has no value); the M13 hook (13-003) uses 30 because events must not be lost silently.
-- **D5**: The webapp opens exactly ONE EventSource per page (HTTP/1.1 allows ~6 connections per origin; the monitor PCM stream and REST also need slots). The webapp never opens the VAD hook stream.
+- **D5**: The webapp opens one telemetry EventSource per page. Since M15 the spectrum (`/api/spectrum/stream`) opens a second one while the equalizer popup shows it. With the monitor PCM stream that is up to three long-lived requests of the ~6 HTTP/1.1 connections per origin, which leaves about three for REST. The webapp never opens the VAD hook stream.
 - **D6**: The 160 ms poller remains as fallback and for file:// / offline mode; after 3 consecutive EventSource errors the client switches to polling and retries the stream every 10 s.
 - **D7**: O1 decided 2026-12-10: same-origin only. The telemetry stream sends no Access-Control-Allow-Origin header and is guarded by HostOriginGuard (built here, reused by 13-003 and the 4-003 debug routes). Existing wildcard CORS on other routes is out of scope and logged for later.
 - **D8**: Allow-list decided 2026-12-10: localhost, 127.0.0.1, ::1 plus the configured --http-host; hostname-only match so Docker port mappings (host port != 8765) still work.
@@ -324,7 +324,7 @@ Built strictly in this order, one step at a time (no parallel agents), each step
 
 ## 11. Risks
 - Thread cost: 8 idle SSE handlers on ThreadingHTTPServer (T-M04-09/10/15/16 cover cleanup and cap).
-- Browser connection budget (~6 per origin over HTTP/1.1): mitigated by one EventSource per page (D5).
+- Browser connection budget (~6 per origin over HTTP/1.1): at most two EventSources per page (telemetry, and the spectrum while it is shown) plus the monitor PCM stream (D5).
 - Windows firewall/antivirus buffering of streamed responses: flush after every frame, `Cache-Control: no-cache`, `X-Accel-Buffering: no`.
 - Remaining wildcard CORS on the monitor PCM stream and REST routes: out of scope (D7), to be logged in `KNOWN_DEFECTS.md` during S6.
 
