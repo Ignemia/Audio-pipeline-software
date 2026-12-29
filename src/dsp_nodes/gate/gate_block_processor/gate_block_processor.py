@@ -224,6 +224,8 @@ class GateBlockProcessor:
         try:
             bank = self.__m_bank
             if self.__m_detect_mode == LevelDetectMode.RMS:
+                # Fed here too, so that a switch to Peak does not start from an old level.
+                self.__m_floor_detector.m_follow_only(bank.m_sc_buf, count)
                 return bank.m_env_db_buf
             self.__m_floor_detector.m_detect_dbfs_into(bank.m_sc_buf, bank.m_floor_db_buf, count)
             return bank.m_floor_db_buf

@@ -90,6 +90,17 @@ class GateLevelDetector:
         finally:
             pass
 
+    def m_follow_only(self, samples: np.ndarray, count: int) -> bool:
+        """Take a block into the RMS power without working out its levels."""
+        try:
+            if count > 0:
+                self.__m_rms.m_follow(samples[:count])
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"GateLevelDetector could not follow a block: {exc}") from exc
+        finally:
+            pass
+
     def m_detect_dbfs_into(
         self,
         samples: np.ndarray,
@@ -105,6 +116,8 @@ class GateLevelDetector:
                 raise RuntimeError("scratch buffers cannot be grown")
             src_view = samples[:count]
             out_view = out_db[:count]
+            # Fed in Peak mode too, so that going back to RMS does not bring back old energy.
+            power = self.__m_rms.m_follow(src_view)
 
             if self.__m_mode == LevelDetectMode.PEAK:
                 work = self.__m_work_f32[:count]
@@ -119,7 +132,6 @@ class GateLevelDetector:
                 self.__m_peak.m_follow(out_view)
                 return float(np.max(out_view))
 
-            power = self.__m_rms.m_follow(src_view)
             DspUnitConverter.s_PowerToDbInto(
                 power,
                 power,
