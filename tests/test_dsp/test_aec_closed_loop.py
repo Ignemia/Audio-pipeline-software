@@ -179,11 +179,6 @@ class TestAecClosedLoopFeedback:
         finally:
             pass
 
-    @pytest.mark.xfail(
-        reason="KD-061: AEC divergence resets on the new test speech",
-        strict=True,
-        raises=AssertionError,
-    )
     @pytest.mark.parametrize("trim_db", [0.0, 5.0])
     def test_continuous_speech_never_makes_the_canceller_start_over(self, trim_db: float) -> None:
         """What it learned about the room is kept while somebody speaks."""

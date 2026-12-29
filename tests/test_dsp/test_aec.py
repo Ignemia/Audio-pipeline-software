@@ -387,11 +387,12 @@ class TestEchoCancellationNode:
                 aec.m_process(echo_full[idx : idx + 128])
 
             zero_mic = np.zeros(128, dtype=np.float32)
+            filter_tail = 2 * AecConstants.POST_OVERLAP_SAMPLES // 128
             for blk_i, idx in enumerate(range(n_train, n_train + n_gated, 128)):
                 aec.m_set_reference_buffer(ref[idx : idx + 128], has_signal=True)
                 gated_out = aec.m_process(zero_mic)
-                if blk_i >= 5:
-                    assert float(np.max(np.abs(gated_out))) <= 1e-6
+                if blk_i >= filter_tail:  # the last sound has left the post filter
+                    assert not np.any(gated_out)
 
             resume_in: list[np.ndarray] = []
             resume_out: list[np.ndarray] = []

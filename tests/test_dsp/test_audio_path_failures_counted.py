@@ -10,7 +10,7 @@ from src.dsp_core import AudioNode, NodeConfigMode
 from src.dsp_math import DspUnitConverter, ScratchBufferSet, SubWindowMinimum
 from src.dsp_nodes.aec import AecParamKeys, DoubleTalkDetector, EchoCancellationNode
 from src.dsp_nodes.aec.gcc_phat_search import GccPhatSearch
-from src.dsp_nodes.aec.pbfdaf_echo_canceller.dsp import Aec_Project_Non_Amplifying
+from src.dsp_nodes.aec.pbfdaf_echo_canceller.dsp import Aec_Subtract_Blended
 from src.dsp_nodes.gate import NoiseGateNode
 from tests.test_dsp.utils import Aec_Make_Far_End_Signal
 
@@ -77,9 +77,9 @@ class TestAudioPathFailuresCounted:
         try:
             hop = np.zeros(128, dtype=np.float32)
             with pytest.raises(RuntimeError):
-                Aec_Project_Non_Amplifying(
-                    mic_hop=hop, echo_fg=hop, err_fg=hop, e_err_fg=0.0, e_mic=0.0,
-                    err_out=np.zeros(64, dtype=np.float32), echo_out=hop.copy(), blk=128,
+                Aec_Subtract_Blended(
+                    mic=hop, echo_before=hop, echo_now=hop, fade_in=hop,
+                    err_out=np.zeros(64, dtype=np.float32), echo_out=hop.copy(),
                 )
         except Exception:
             raise

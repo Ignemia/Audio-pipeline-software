@@ -175,9 +175,19 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - With a headset, set the echo canceller to "OFF — Headphones Only".
 
 #### Planned Resolution Path
-- Blend each block from the previous block's filter and scale to the new one, as SpeexDSP does ("Apply a smooth transition so as to not introduce blocking artifacts", `mdf.c`). Tried in a scratch copy: `26` – `82` events become `1` – `13`, the app's output has no more of them than without the canceller (one of eight cases: 3 more), and the level stays the same. Cost: one or two more inverse FFTs per 128 samples (about 30 µs per 2.7 ms, not optimised). Golden vectors with the canceller change, so this needs approval.
-- New golden vectors for the echo canceller: approved by the maintainer on 2026-12-29, for this change only.
-- Then: pause the canceller while it finds no echo. Check `KD-061` again afterwards.
+- Done on 2026-12-29, see "Fixed". Left: "Left to do".
+
+#### Fixed (2026-12-29)
+- Each block goes over from the filter and scale of the previous block to the new ones with a raised cosine (`Aec_Subtract_Blended`), as SpeexDSP does ("Apply a smooth transition so as to not introduce blocking artifacts", `mdf.c`). A silent microphone switches at once. The better filter is taken over before it learns from the same block, so both ends of the blend are estimates that exist anyway: no additional FFT, about `4` µs more per 2.7 ms block (`246` to `250` µs).
+- Measured with the user's settings on eight cases of 20 s (two speakers; voice or game sound in the headset; no echo or a weak one): the input has `7` – `9` click-like events, the canceller's output had `56` – `190` and has `8` – `10` now. Whole chain, two cases: `10` and `7` before, `3` and `3` now, `2` and `6` with the canceller off; without AI Denoise `23` and `103` before, `3` and `3` now, `4` and `8` with the canceller off.
+- Echo reduction on a real echo path, mean of six cases: `45.6` dB before, `45.4` dB now (worst case `0.4` dB less). While both speak: `0.8` and `0.9` dB. The voice level changes by at most `0.07` dB.
+- New golden vector `out__node_aec` only (approved by the maintainer on 2026-12-29, for this change only): largest difference `0.019`, `-54` dBFS on average. All other arrays are the same bit for bit.
+- Test: `tests/test_dsp/test_aec_block_edges.py`.
+
+#### Left to do
+- Pause the canceller while it finds no echo: it still works on the voice, only without steps.
+- A delay jump (`EchoHopProcessor.__m_align_reference`) or a missing reference block after a stall (`KD-068`) still changes the estimate at once.
+- A listening test on a call.
 
 ---
 
@@ -461,15 +471,16 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - **Reported During**: replacing the old test recording with the six `tests/samples/speaker_*_48k.wav` clips, 2026-12-21
 
 #### Observed Behavior
-- `test_continuous_speech_never_makes_the_canceller_start_over` asserts `divergence_resets == 0`, which held on the old recording. On the new clean clips (all three speakers, several 7 s windows) the echo canceller resets itself once or twice at trim `0 dB` and `+5 dB`. The test is marked `xfail` until this is understood.
-- At `+5 dB` trim more echo stays in the voice than the test allows (correlation `0.845` of `0.88`, signal-to-noise ratio `5.4 dB` of `6 dB`); that case of `test_kd002_continuous_speech_stays_clean_in_the_loop` is marked `xfail` too. At `0 dB` it passes.
+- `test_continuous_speech_never_makes_the_canceller_start_over` asserts `divergence_resets == 0`, which held on the old recording. On the new clean clips (all three speakers, several 7 s windows) the echo canceller resets itself once or twice at trim `0 dB` and `+5 dB`. The test was marked `xfail` until this is understood.
+- Since the blend of `KD-069` (2026-12-29) the clip of the test (speaker 2) causes no reset any more, and its mark is gone. Speaker 1 still causes one reset at both trims, speaker 3 one at `0 dB`.
+- At `+5 dB` trim more echo stays in the voice than the test allows (correlation `0.845` of `0.88`, signal-to-noise ratio `5.4 dB` of `6 dB`; since `KD-069` `0.867` and `6.0 dB`); that case of `test_kd002_continuous_speech_stays_clean_in_the_loop` is marked `xfail` too. At `0 dB` it passes.
 - The first closed-loop test (`+5 dB` trim, gate and AEC silence the feedback) passes on the new clips.
 
 #### Technical Root Cause
 - Not investigated yet. The new clips are louder and have no long pauses, so the old tuning may sit too close to the divergence check.
 
 #### Resolution
-- Open. Find what triggers the reset, then remove the `xfail` marks (they are strict: a fix makes the tests fail until then).
+- Open. Find what triggers the reset, then remove the `xfail` mark that is left (it is strict: a fix makes the test fail until then).
 
 ---
 

@@ -6,37 +6,47 @@ from src.dsp_math import DspConstants, DspPrimitiveConstants, DspUnitConverter
 from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
-def Aec_Project_Non_Amplifying(
-    mic_hop: np.ndarray,
-    echo_fg: np.ndarray,
-    err_fg: np.ndarray,
-    e_err_fg: float,
-    e_mic: float,
-    err_out: np.ndarray,
-    echo_out: np.ndarray,
-    blk: int,
-) -> bool:
-    """Apply non-amplifying orthogonal projection guard onto 128-sample foreground residual."""
+def Aec_Non_Amplifying_Scale(
+    mic: np.ndarray, echo: np.ndarray, e_err: float, e_mic: float
+) -> float:
+    """Return how much of the echo estimate may be subtracted without making the block louder.
+
+    All of it while that leaves less than the microphone, else its projection onto the microphone.
+    """
     try:
-        if e_err_fg <= e_mic:
-            np.copyto(err_out[:blk], err_fg, casting="unsafe")
-            np.copyto(echo_out[:blk], echo_fg, casting="unsafe")
-            return True
-        echo_pow = float(np.dot(echo_fg, echo_fg))
-        if echo_pow > DspPrimitiveConstants.EPSILON:
-            beta = float(np.dot(mic_hop[:blk], echo_fg)) / echo_pow
-            beta = DspUnitConverter.s_Clamp(beta, DspConstants.ZERO, DspConstants.UNITY)
-        else:
-            beta = DspConstants.ZERO
-        if beta <= DspConstants.ZERO:
-            np.copyto(err_out[:blk], mic_hop[:blk], casting="unsafe")
-            echo_out[:blk] = DspConstants.ZERO
-        else:
-            np.multiply(echo_fg, np.float32(beta), out=echo_out[:blk])
-            np.subtract(mic_hop[:blk], echo_out[:blk], out=err_out[:blk])
-        return True
+        if e_err <= e_mic:
+            return DspConstants.UNITY
+        echo_pow = float(np.dot(echo, echo))
+        if echo_pow <= DspPrimitiveConstants.EPSILON:
+            return DspConstants.ZERO
+        projection = float(np.dot(mic, echo)) / echo_pow
+        return DspUnitConverter.s_Clamp(projection, DspConstants.ZERO, DspConstants.UNITY)
     except Exception as exc:
         raise RuntimeError(f"Echo subtraction guard failed: {exc}") from exc
+    finally:
+        pass
+
+
+def Aec_Subtract_Blended(
+    mic: np.ndarray,
+    echo_before: np.ndarray,
+    echo_now: np.ndarray,
+    fade_in: np.ndarray,
+    err_out: np.ndarray,
+    echo_out: np.ndarray,
+) -> bool:
+    """Subtract an echo that goes over from echo_before to echo_now within the block.
+
+    Both are estimates of this block. A jump between two filters is heard as a click (KD-069).
+    """
+    try:
+        np.subtract(echo_now, echo_before, out=echo_out)
+        np.multiply(echo_out, fade_in, out=echo_out)
+        np.add(echo_out, echo_before, out=echo_out)
+        np.subtract(mic, echo_out, out=err_out)
+        return True
+    except Exception as exc:
+        raise RuntimeError(f"Echo subtraction failed: {exc}") from exc
     finally:
         pass
 

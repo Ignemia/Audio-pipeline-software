@@ -12,12 +12,14 @@ from src.dsp_math import (
     FftEngine,
     LevelMeter,
     OnePoleSmoother,
+    WindowFactory,
 )
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
 from src.dsp_nodes.aec.pbfdaf_echo_canceller.dsp import (
     Aec_Foreground_Diverged,
-    Aec_Project_Non_Amplifying,
+    Aec_Non_Amplifying_Scale,
+    Aec_Subtract_Blended,
 )
 from src.dsp_nodes.aec.shadow_weight_adapter import ShadowWeightAdapter
 
@@ -57,6 +59,12 @@ class PbfdafEchoCanceller:
             self.__m_squares: np.ndarray = np.zeros(
                 AecConstants.PBFDAF_BLOCK_SIZE, dtype=np.float32
             )
+            self.__m_fade_in: np.ndarray = WindowFactory.s_HannPeriodic(2 * block)[:block].astype(
+                np.float32
+            )
+            self.__m_echo_before: np.ndarray = np.zeros(block, dtype=np.float32)
+            self.__m_echo_now: np.ndarray = np.zeros(block, dtype=np.float32)
+            self.__m_echo_scale: float = DspConstants.UNITY  # the last block ended with it
             self.__m_x_head: int = 0
             self.__m_mic_energy_erle: float = DspPrimitiveConstants.EPSILON
             self.__m_err_energy_erle: float = DspPrimitiveConstants.EPSILON
@@ -258,6 +266,7 @@ class PbfdafEchoCanceller:
             ):
                 return False
             self.__m_weights *= np.float32(AecConstants.FG_DIV_DECAY)
+            self.__m_echo_scale /= AecConstants.FG_DIV_DECAY  # the blend starts where it was
             return True
         except Exception as exc:
             raise RuntimeError(f"PBFDAF foreground guard failed: {exc}") from exc
@@ -287,6 +296,40 @@ class PbfdafEchoCanceller:
             return True
         except Exception as exc:
             raise RuntimeError(f"PBFDAF promotion failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_subtract_echo(
+        self,
+        mic: np.ndarray,
+        echo_before: np.ndarray,
+        echo_now: np.ndarray,
+        scale_now: float,
+        e_mic: float,
+        err_out: np.ndarray,
+        echo_out: np.ndarray,
+    ) -> bool:
+        """Go over from the filter and scale of the last block to those of this one.
+
+        At once in silence: nothing in the microphone would hide the end of the old estimate.
+        """
+        try:
+            if e_mic <= AecConstants.ENERGY_ACTIVE_FLOOR:
+                echo_before = echo_now
+                self.__m_echo_scale = scale_now
+            np.multiply(echo_before, np.float32(self.__m_echo_scale), out=self.__m_echo_before)
+            np.multiply(echo_now, np.float32(scale_now), out=self.__m_echo_now)
+            self.__m_echo_scale = scale_now
+            return Aec_Subtract_Blended(
+                mic=mic,
+                echo_before=self.__m_echo_before,
+                echo_now=self.__m_echo_now,
+                fade_in=self.__m_fade_in,
+                err_out=err_out,
+                echo_out=echo_out,
+            )
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF subtraction failed: {exc}") from exc
         finally:
             pass
 
@@ -340,7 +383,19 @@ class PbfdafEchoCanceller:
                 self.__m_track_energies(e_mic, e_err_fg, e_err_bg)
             if self.__m_guard_shadow(divergence_guard and has_speaker):
                 err_bg, e_err_bg = err_fg, e_err_fg
-            if divergence_guard:
+            # Before the shadow learns: the foreground takes over the filter that gave echo_bg.
+            is_promoted = self.__m_promote_shadow(is_active and e_err_bg < e_mic)
+            echo_now, e_err_now = (echo_bg, e_err_bg) if is_promoted else (echo_fg, e_err_fg)
+            self.__m_subtract_echo(
+                mic=mic,
+                echo_before=echo_fg,
+                echo_now=echo_now,
+                scale_now=Aec_Non_Amplifying_Scale(mic, echo_now, e_err_now, e_mic),
+                e_mic=e_mic,
+                err_out=err_out[:blk],
+                echo_out=echo_out[:blk],
+            )
+            if divergence_guard and not is_promoted:
                 self.__m_guard_foreground(e_ref, e_err_fg, e_mic)
 
             self.__m_adapter.m_track_reference(spectra)
@@ -353,12 +408,6 @@ class PbfdafEchoCanceller:
                     step_size=step_size,
                     path_gain=dtd.m_get_path_gain_estimate(),
                 )
-            if self.__m_promote_shadow(is_active and e_err_bg < e_mic):
-                echo_fg, err_fg, e_err_fg = echo_bg, err_bg, e_err_bg
-            Aec_Project_Non_Amplifying(
-                mic_hop=mic_hop, echo_fg=echo_fg, err_fg=err_fg, e_err_fg=e_err_fg, e_mic=e_mic,
-                err_out=err_out, echo_out=echo_out, blk=blk,
-            )
             return self.__m_measure_erle(is_active)
         except Exception as exc:
             raise RuntimeError(f"PBFDAF 128-frame failed: {exc}") from exc
