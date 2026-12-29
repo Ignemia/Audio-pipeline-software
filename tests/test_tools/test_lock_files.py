@@ -75,7 +75,7 @@ class TestLockFiles:
                 text = (ROOT / name).read_text(encoding="utf-8")
                 commands = [
                     line
-                    for line in text.splitlines()
+                    for line in text.replace("\\\n", " ").splitlines()
                     if re.search(r"pip\W{1,4}install\b", line)
                 ]
                 assert commands, name

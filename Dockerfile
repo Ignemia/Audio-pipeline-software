@@ -47,9 +47,11 @@ FROM python:${PYTHON_VERSION}-slim AS docs-deck-data
 WORKDIR /build
 
 # The generator reads the sources without running them; of the packages it needs only NumPy.
-COPY requirements.txt ./
-RUN grep -iE '^numpy\b' requirements.txt > numpy.txt \
-    && pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore -r numpy.txt
+# NumPy's line of the lock file and the checksum lines below it.
+COPY requirements.lock ./
+RUN awk '/^[^ \t]/{keep=/^numpy==/} keep' requirements.lock > numpy.lock \
+    && pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore \
+        --require-hashes -r numpy.lock
 
 COPY main.py POC_DEVELOPMENT_PLAN.md ./
 COPY docs/deck_data ./docs/deck_data
