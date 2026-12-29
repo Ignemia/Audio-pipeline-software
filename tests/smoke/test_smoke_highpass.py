@@ -28,7 +28,7 @@ class TestSmokeHighPass:
             rumble = (self.RUMBLE_AMP * np.sin(2.0 * np.pi * self.RUMBLE_HZ * t)).astype(np.float32)
             node = HighPassFilterNode(sample_rate=SmokeConstants.RATE)
             assert (
-                node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data()
+                node.m_parameters[HpfParamKeys.CUTOFF]
                 == HpfConstants.DEFAULT_CUTOFF_HZ
             )
             cut = Smoke_Run_Blocks(node, rumble)[self.SETTLE_SAMPLES :]

@@ -1,8 +1,8 @@
 """Paths, payload keys, and expected values shared by M12 dynamics API tests."""
 
 from src.dsp_core import NodeIds
+from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.compressor import (
-    CompressorDetectMode,
     CompressorParamKeys,
     CompressorTelemetryKeys,
 )
@@ -12,8 +12,6 @@ from src.dsp_nodes.limiter import LimiterTelemetryKeys
 class CompLimiterApiConstants:
     """Paths, payload keys, and expected values shared by the M12 API tests."""
 
-    HTTP_OK: int = 200
-    HTTP_BAD_REQUEST: int = 400
     DATA: str = "data"
     ORDERED_IDS: str = "ordered_ids"
     NODE_METRICS: str = "node_metrics"
@@ -62,7 +60,7 @@ class CompLimiterApiConstants:
         CompressorParamKeys.RELEASE: 160.0,
         CompressorParamKeys.LOOKAHEAD: 2.0,
         CompressorParamKeys.MAKEUP: 5.0,
-        CompressorParamKeys.DETECT_MODE: CompressorDetectMode.PEAK.value,
+        CompressorParamKeys.DETECT_MODE: LevelDetectMode.PEAK.value,
         CompressorParamKeys.RMS_WINDOW_MS: 20.0,
         CompressorParamKeys.SIDECHAIN_HPF_HZ: 90.0,
         CompressorParamKeys.AUTO_RELEASE: False,
@@ -70,7 +68,6 @@ class CompLimiterApiConstants:
     COMP_ROLLBACK_THRESH_DB: float = -18.0
     COMP_LIVE_THRESH_DB: float = -30.0
     LIMITER_EXPLICIT_RELEASE_MS: float = 120.0
-    SETTLE_S: float = 0.2
     TELEMETRY_KEYS: tuple[str, ...] = (
         CompressorTelemetryKeys.INPUT_DBFS,
         CompressorTelemetryKeys.GAIN_REDUCTION_DB,

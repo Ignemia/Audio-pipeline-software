@@ -12,6 +12,9 @@ class LiveGeometryConstants:
     TONE_SECONDS: float = 0.6
     CEILING_DB: float = -1.0
     TOLERANCE_DB: float = 0.02
+    # A limited loud tone is this close to a limiter with the same times, and to the ceiling.
+    LEVEL_TOLERANCE_DB: float = 0.1
+    PEAK_SHORTFALL_DB: float = 0.3
     CHANGE_AT: int = 9600
     BLOCK_ALIGNED_CHANGE_AT: int = 10240
     FAST_LATENCY_SAMPLES: int = 78

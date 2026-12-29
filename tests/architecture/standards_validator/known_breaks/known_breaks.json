@@ -1,0 +1,542 @@
+{
+  "'__m_run': only assignments and definitions may stand before the try block": {
+    "src/app/game_warning_window/game_warning_window.py": 1,
+    "src/win32/global_hotkey_listener/global_hotkey_listener.py": 1
+  },
+  "'m_request_restart': only assignments and definitions may stand before the try block": {
+    "src/app/app_restart_service/app_restart_service.py": 1
+  },
+  "'test_a_dead_thread_is_logged_with_its_name_and_cause': only assignments and definitions may stand before the try block": {
+    "tests/test_common/test_worker_thread.py": 1
+  },
+  "'test_a_key_another_program_owns_is_not_reported_as_ours': only assignments and definitions may stand before the try block": {
+    "tests/test_app/test_global_hotkey_listener.py": 1
+  },
+  "'test_a_node_that_refuses_the_rate_is_named': only assignments and definitions may stand before the try block": {
+    "tests/test_dsp_graph/test_pipeline.py": 1
+  },
+  "'test_a_thread_that_never_leaves_is_reported': only assignments and definitions may stand before the try block": {
+    "tests/test_common/test_worker_thread.py": 1
+  },
+  "'test_a_worker_that_does_not_start_fails_the_load': only assignments and definitions may stand before the try block": {
+    "tests/test_dsp/test_m16_ladder.py": 1
+  },
+  "'test_abrupt_keep_alive_disconnect_emits_no_stderr_traceback': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_server.py": 1
+  },
+  "'test_api_global_accepts_expanded_presets_and_persists_8192': nothing may stand after the try block": {
+    "tests/test_api/test_buffer_size_api.py": 1
+  },
+  "'test_audio_starting_as_the_engine_loads_starts_the_worker': only assignments and definitions may stand before the try block": {
+    "tests/test_dsp/test_m16_audio_restart.py": 1
+  },
+  "'test_basic_mode_zero_strength_overrides_stale_adv_keys_and_bypasses_cleanly': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_m09_aec_lifecycle_api.py": 1
+  },
+  "'test_blocked_worker_makes_hydrate_runtime_fail_instead_of_silently_succeeding': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_settings_hydration_failure_api.py": 1
+  },
+  "'test_clone_of_a_running_node_starts_its_own_worker_silently': only assignments and definitions may stand before the try block": {
+    "tests/test_dsp/test_speech_gate_shadow.py": 1
+  },
+  "'test_engine_runs_a_child_process': only assignments and definitions may stand before the try block": {
+    "tests/test_dsp_inference/test_inworld_runtime_locator.py": 1
+  },
+  "'test_engine_worker_raises_and_restores': nothing may stand after the try block": {
+    "tests/test_audio/test_worker_thread_priority.py": 1
+  },
+  "'test_first_failed_picture_of_a_run_is_logged': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_spectrum_stream.py": 1
+  },
+  "'test_fresh_install_hydrates_mic_recommended_buffer_and_restart_preserves_override': nothing may stand after the try block": {
+    "tests/integration/test_buffer_size_auto_match_integration.py": 1
+  },
+  "'test_global_mode_and_runtime_hydration_run_on_the_worker': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_live_node_updates_api.py": 1
+  },
+  "'test_http_mutations_persist_across_full_server_restart': nothing may stand after the try block": {
+    "tests/test_api/test_settings_api.py": 1
+  },
+  "'test_hung_restart_ends_no_old_id': only assignments and definitions may stand before the try block": {
+    "tests/test_dsp/test_m16_inworld_child_id.py": 1
+  },
+  "'test_idle_keep_alive_connection_times_out_cleanly': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_server.py": 1
+  },
+  "'test_keys_run_their_own_action_and_are_given_back': only assignments and definitions may stand before the try block": {
+    "tests/test_app/test_global_hotkey_listener.py": 1
+  },
+  "'test_launcher_connects_the_engine_settings_with_the_sinks': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_output_routing_buffer_change.py": 1
+  },
+  "'test_live_route_streams_and_stops_with_the_last_viewer': nothing may stand after the try block": {
+    "tests/test_api/test_spectrum_stream.py": 1
+  },
+  "'test_log_and_trace_of_one_run_share_their_time_stamp': only assignments and definitions may stand before the try block": {
+    "tests/test_diagnostics/test_diagnostics_bootstrapper.py": 1
+  },
+  "'test_loopback_arming_and_sample_rate_update_are_single_writer': only assignments and definitions may stand before the try block": {
+    "tests/test_audio/test_loopback_rearm_race.py": 1
+  },
+  "'test_loopback_capture_raises_and_restores': nothing may stand after the try block": {
+    "tests/test_audio/test_worker_thread_priority.py": 1
+  },
+  "'test_node_updates_run_on_the_worker_and_rejected_updates_roll_back': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_live_node_updates_api.py": 1
+  },
+  "'test_optionality_rewiring_and_settings_restart_hydration': nothing may stand after the try block": {
+    "tests/test_api/test_m11_gate_rewire_and_calibrate_api.py": 1
+  },
+  "'test_parts_that_do_not_start_are_logged': only assignments and definitions may stand before the try block": {
+    "tests/test_diagnostics/test_diagnostics_bootstrapper.py": 1
+  },
+  "'test_preset_catalog_returns_copies': only assignments and definitions may stand before the try block": {
+    "tests/test_common/test_values.py": 1
+  },
+  "'test_restart_after_a_stuck_worker_uses_the_saved_mic': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_input_reconnect_pass.py": 1
+  },
+  "'test_restart_while_the_publisher_is_busy_keeps_one_thread': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_telemetry_stream_service.py": 1
+  },
+  "'test_route_without_service_is_not_found': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_spectrum_stream.py": 1
+  },
+  "'test_settings_roundtrip_hydrates_aec_and_io_params': nothing may stand after the try block": {
+    "tests/test_api/test_m09_io_and_aec_api.py": 1
+  },
+  "'test_solo_keeps_its_worker_after_an_audio_restart': only assignments and definitions may stand before the try block": {
+    "tests/test_dsp_graph/test_solo_clone_workers.py": 1
+  },
+  "'test_speech_detector_worker_raises_and_restores': nothing may stand after the try block": {
+    "tests/test_audio/test_worker_thread_priority.py": 1
+  },
+  "'test_start_collects_and_freezes_once_before_the_engine': only assignments and definitions may stand before the try block": {
+    "tests/test_app/test_startup_heap_freeze.py": 1
+  },
+  "'test_start_fails_when_a_route_is_refused': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_route_registration.py": 1
+  },
+  "'test_status_follows_start_and_stop': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_http_server_status_and_mime.py": 1
+  },
+  "'test_text_enum_ignores_case_and_outer_spaces': only assignments and definitions may stand before the try block": {
+    "tests/test_common/test_values.py": 1
+  },
+  "'test_the_answer_decides': only assignments and definitions may stand before the try block": {
+    "tests/test_app/test_docker_healthcheck.py": 1
+  },
+  "'test_the_test_server_has_the_routes_of_the_app': only assignments and definitions may stand before the try block": {
+    "tests/test_api/test_route_registration.py": 1
+  },
+  "'test_thread_that_is_leaving_is_replaced': only assignments and definitions may stand before the try block": {
+    "tests/test_common/test_worker_thread.py": 1
+  },
+  "'test_thread_waits_for_the_app_and_ends_after_the_stop': only assignments and definitions may stand before the try block": {
+    "tests/test_app/test_denoise_supervisor_wiring.py": 1
+  },
+  "'test_worker_that_was_too_busy_to_stop_goes_on': only assignments and definitions may stand before the try block": {
+    "tests/test_dsp/test_m16_stalls_and_restarts.py": 1,
+    "tests/test_dsp/test_speech_gate_lifecycle.py": 1
+  },
+  "Attribute 'self._config_path' must use m_snake_case or __m_snake_case": {
+    "tests/test_toolchain.py": 1
+  },
+  "Attribute 'self._parsed' must use m_snake_case or __m_snake_case": {
+    "tests/test_toolchain.py": 1
+  },
+  "Attribute 'self._project_root' must use m_snake_case or __m_snake_case": {
+    "tests/test_toolchain.py": 1
+  },
+  "Attribute 'self.daemon' must use m_snake_case or __m_snake_case": {
+    "tests/support/manual_timer/manual_timer.py": 1
+  },
+  "Attribute 'self.name' must use m_snake_case or __m_snake_case": {
+    "tests/support/manual_timer/manual_timer.py": 1
+  },
+  "Attribute 'self.telemetry' must use m_snake_case or __m_snake_case": {
+    "tests/test_dsp_core/test_node_telemetry.py": 1
+  },
+  "Class 'Answer' must not stand inside a class or function": {
+    "tests/test_app/test_docker_healthcheck.py": 1
+  },
+  "Class '_Mode' must not stand inside a class or function": {
+    "tests/test_common/test_values.py": 1
+  },
+  "Class '_Presets' must not stand inside a class or function": {
+    "tests/test_common/test_values.py": 1
+  },
+  "Class '_SlowSource' must not stand inside a class or function": {
+    "tests/test_api/test_telemetry_stream_service.py": 1
+  },
+  "Class alias 'K' must be a readable name": {
+    "tests/test_api/test_output_routing_buffer_change.py": 1,
+    "tests/test_api/test_output_routing_robustness.py": 1,
+    "tests/test_api/test_output_routing_sync.py": 1,
+    "tests/test_audio/test_hardware_output_stream_confirm.py": 1,
+    "tests/test_audio/test_hardware_output_stream_guards.py": 1,
+    "tests/test_audio/test_hardware_output_stream_long_push.py": 1
+  },
+  "Class alias 'c' must be a readable name": {
+    "tests/test_api/test_m12_comp_and_limiter_api.py": 3,
+    "tests/test_api/test_m12_limiter_contract_api.py": 3
+  },
+  "Class alias 'k' must be a readable name": {
+    "tests/test_audio/test_hardware_output_stream_service.py": 1
+  },
+  "Enum '_Mode' must live in enums.py": {
+    "tests/test_common/test_values.py": 1
+  },
+  "Import alias 'B' must be a readable name": {
+    "tests/integration/test_bypass_integration.py": 1,
+    "tests/test_dsp_core/test_bypass_transition_contract.py": 1,
+    "tests/test_dsp_graph/test_resume_after_gap.py": 1,
+    "tests/test_dsp_math/test_bypass_crossfader.py": 1
+  },
+  "Import alias 'C' must be a readable name": {
+    "tests/test_api/test_live_engine_reconfigure_race_api.py": 1,
+    "tests/test_api/test_settings_param_validation_api.py": 1,
+    "tests/test_audio/test_command_executor_lifecycle_lock.py": 1,
+    "tests/test_audio/test_loopback_rearm_race.py": 1,
+    "tests/test_dsp/test_speech_gate_latency.py": 1,
+    "tests/test_dsp/test_speech_gate_level.py": 1,
+    "tests/test_dsp/test_speech_level_gate.py": 1
+  },
+  "Import alias 'F' must be a readable name": {
+    "tests/test_dsp/test_heuristic_vad_runner.py": 1,
+    "tests/test_dsp/test_silero_onset_latency.py": 1,
+    "tests/test_dsp/test_silero_vad_runner.py": 1,
+    "tests/test_dsp/test_vad_runner_contract.py": 1
+  },
+  "Import alias 'H' must be a readable name": {
+    "tests/integration/test_vad_hook_topology_integration.py": 1,
+    "tests/smoke/test_smoke_speech_gate.py": 1,
+    "tests/test_api/test_vad_hook_broadcaster_service.py": 1,
+    "tests/test_dsp/test_speech_gate_async_hops.py": 1,
+    "tests/test_dsp/test_speech_gate_edge_events.py": 1,
+    "tests/test_dsp/test_speech_gate_fault.py": 1,
+    "tests/test_dsp/test_speech_gate_hook_state.py": 1,
+    "tests/test_dsp/test_speech_gate_latency.py": 1,
+    "tests/test_dsp/test_speech_gate_level.py": 1,
+    "tests/test_dsp/test_speech_gate_lifecycle.py": 1,
+    "tests/test_dsp/test_speech_gate_node.py": 1,
+    "tests/test_dsp/test_speech_gate_params.py": 1,
+    "tests/test_dsp/test_speech_gate_realtime.py": 1,
+    "tests/test_dsp/test_speech_gate_reload.py": 1,
+    "tests/test_dsp/test_speech_gate_shadow.py": 1,
+    "tests/test_golden/test_speech_gate_determinism.py": 1,
+    "tests/validation/test_gate_oracle_validation.py": 1
+  },
+  "Import alias 'K' must be a readable name": {
+    "tests/integration/test_highpass_integration.py": 1,
+    "tests/integration/test_vad_hook_topology_integration.py": 1,
+    "tests/smoke/test_smoke_speech_gate.py": 1,
+    "tests/test_api/test_m10_hpf_api.py": 1,
+    "tests/test_api/test_m13_vad_hook_api.py": 1,
+    "tests/test_api/test_vad_hook_broadcaster_service.py": 1,
+    "tests/test_dsp/test_heuristic_vad_runner.py": 1,
+    "tests/test_dsp/test_silero_onset_latency.py": 1,
+    "tests/test_dsp/test_silero_vad_runner.py": 1,
+    "tests/test_dsp/test_speech_gate_async_hops.py": 1,
+    "tests/test_dsp/test_speech_gate_edge_events.py": 1,
+    "tests/test_dsp/test_speech_gate_fault.py": 1,
+    "tests/test_dsp/test_speech_gate_hook_state.py": 1,
+    "tests/test_dsp/test_speech_gate_latency.py": 1,
+    "tests/test_dsp/test_speech_gate_level.py": 1,
+    "tests/test_dsp/test_speech_gate_lifecycle.py": 1,
+    "tests/test_dsp/test_speech_gate_node.py": 1,
+    "tests/test_dsp/test_speech_gate_params.py": 1,
+    "tests/test_dsp/test_speech_gate_realtime.py": 1,
+    "tests/test_dsp/test_speech_gate_reload.py": 1,
+    "tests/test_dsp/test_speech_gate_shadow.py": 1,
+    "tests/test_dsp/test_speech_level_gate.py": 1,
+    "tests/test_dsp/test_vad_runner_contract.py": 1,
+    "tests/test_dsp_cli/test_speech_gate_cli.py": 1,
+    "tests/test_dsp_graph/test_solo_switch_api.py": 1,
+    "tests/test_dsp_math/test_biquad_sos_cascade_inplace.py": 1,
+    "tests/test_dsp_math/test_high_pass_slope_crossfader.py": 1,
+    "tests/test_dsp_math/test_high_pass_sos_designer.py": 1,
+    "tests/test_dsp_math/test_parameter_smoother_advance.py": 1,
+    "tests/test_dsp_math/test_parametric_crossfader.py": 1,
+    "tests/test_dsp_math/test_smoothed_high_pass_cascade.py": 1,
+    "tests/test_golden/test_speech_gate_determinism.py": 1,
+    "tests/test_tools/test_silero_model_fetcher.py": 1,
+    "tests/validation/test_gate_oracle_validation.py": 1,
+    "tests/validation/test_gate_segment_validator.py": 1
+  },
+  "Import alias 'L' must be a readable name": {
+    "tests/integration/test_bypass_integration.py": 1,
+    "tests/integration/test_highpass_integration.py": 1
+  },
+  "Import alias 'R' must be a readable name": {
+    "tests/integration/test_highpass_integration.py": 1,
+    "tests/test_dsp_math/test_high_pass_slope_crossfader.py": 1,
+    "tests/test_dsp_math/test_smoothed_high_pass_cascade.py": 1
+  },
+  "Import alias 'V' must be a readable name": {
+    "tests/integration/test_vad_hook_topology_integration.py": 1
+  },
+  "Internal helper 'AecOperatingState.c_FromRuntimeFlags' is used from another class": {
+    "src/dsp_nodes/aec/echo_cancellation_node/utils.py": 1
+  },
+  "Internal helper 'HpfSlopeOrder.c_TryFromInput' is used from another class": {
+    "src/dsp_nodes/highpass/hpf_parameter_config/hpf_parameter_config.py": 2
+  },
+  "Local name 'f' must be a readable name": {
+    "src/diagnostics/debug_retention_policy/debug_retention_policy.py": 1
+  },
+  "Local name 'g' must be a readable name": {
+    "src/diagnostics/process_load_probe/process_load_probe.py": 1
+  },
+  "Local name 'k' must be a readable name": {
+    "src/config/settings_runtime_hydrator/utils.py": 2,
+    "src/diagnostics/debug_sample_capture_service/debug_sample_capture_service.py": 1
+  },
+  "Local name 'm' must be a readable name": {
+    "src/app/default_pipeline_catalog/default_pipeline_catalog.py": 2,
+    "src/diagnostics/ring_watcher/ring_watcher.py": 1
+  },
+  "Local name 'n' must be a readable name": {
+    "src/app/diagnostics_bootstrapper/diagnostics_bootstrapper.py": 1
+  },
+  "Local name 'p' must be a readable name": {
+    "src/diagnostics/debug_retention_policy/debug_retention_policy.py": 2
+  },
+  "Local name 'r' must be a readable name": {
+    "src/diagnostics/runtime_log_formatter/runtime_log_formatter.py": 1,
+    "src/diagnostics/telemetry_trace_recorder/telemetry_trace_recorder.py": 1
+  },
+  "Local name 'sd' must be a readable name": {
+    "src/audio/sound_device_backend_provider/sound_device_backend_provider.py": 5,
+    "src/audio/sound_device_stream_factory/sound_device_stream_factory.py": 2
+  },
+  "Local name 't' must be a readable name": {
+    "src/diagnostics/debug_sample_capture_service/debug_sample_capture_service.py": 1,
+    "src/diagnostics/debug_sample_manifest/debug_sample_manifest.py": 1
+  },
+  "Local name 'v' must be a readable name": {
+    "src/config/settings_runtime_hydrator/utils.py": 2
+  },
+  "Nested 'Broken_Load' must declare an explicit non-None return annotation": {
+    "tests/test_config/test_settings_upgrade_files.py": 1
+  },
+  "Nested 'Broken_Save' must declare an explicit non-None return annotation": {
+    "tests/test_config/test_settings_upgrade_files.py": 1
+  },
+  "Nested 'Hold_Once' must declare an explicit non-None return annotation": {
+    "tests/test_config/test_settings_upgrade_files.py": 1
+  },
+  "Nested 'Watched_Init' must declare an explicit non-None return annotation": {
+    "tests/test_dsp/test_m16_audio_restart.py": 1
+  },
+  "Nested 'Watched_Start' must declare an explicit non-None return annotation": {
+    "tests/test_dsp/test_m16_audio_restart.py": 1
+  },
+  "Nested '_body' must declare an explicit non-None return annotation": {
+    "tests/test_common/test_worker_thread.py": 8
+  },
+  "Nested '_busy' must declare an explicit non-None return annotation": {
+    "tests/test_common/test_files_and_commands.py": 1
+  },
+  "Nested '_finish' must declare an explicit non-None return annotation": {
+    "tests/test_api/test_server.py": 1
+  },
+  "Nested '_hold' must declare an explicit non-None return annotation": {
+    "tests/test_common/test_worker_thread.py": 1
+  },
+  "Nested '_reader' must declare an explicit non-None return annotation": {
+    "tests/test_api/test_vad_hook_broadcaster_service.py": 1
+  },
+  "Nested '_refuse' must declare an explicit non-None return annotation": {
+    "tests/test_app/test_default_pipeline_catalog.py": 1
+  },
+  "Nested '_step' must declare an explicit non-None return annotation": {
+    "tests/test_common/test_periodic_worker.py": 1
+  },
+  "Nested 'answer' must declare an explicit non-None return annotation": {
+    "tests/test_api/test_sse_test_client.py": 1
+  },
+  "Nested 'body' must declare an explicit non-None return annotation": {
+    "tests/test_common/test_worker_thread.py": 1
+  },
+  "Nested 'boom' must declare an explicit non-None return annotation": {
+    "tests/test_diagnostics/test_runtime_log.py": 1
+  },
+  "Nested 'consumer' must declare an explicit non-None return annotation": {
+    "tests/test_dsp_core/test_dsp_event_ring.py": 1
+  },
+  "Nested 'fill_up' must declare an explicit non-None return annotation": {
+    "tests/test_config/test_storage.py": 1
+  },
+  "Nested 'ignore_excepthook' must declare an explicit non-None return annotation": {
+    "tests/test_diagnostics/test_runtime_log.py": 1
+  },
+  "Nested 'overfill' must declare an explicit non-None return annotation": {
+    "tests/test_diagnostics/test_dsp_event_drain.py": 1
+  },
+  "Nested 'press' must declare an explicit non-None return annotation": {
+    "tests/test_app/test_main_entry_point.py": 1
+  },
+  "Nested 'previous_hook' must declare an explicit non-None return annotation": {
+    "tests/test_diagnostics/test_runtime_log.py": 1
+  },
+  "Nested 'previous_thread_hook' must declare an explicit non-None return annotation": {
+    "tests/test_diagnostics/test_runtime_log.py": 1
+  },
+  "Nested 'producer' must declare an explicit non-None return annotation": {
+    "tests/test_diagnostics/test_runtime_log_buffer.py": 1
+  },
+  "Nested 'report_end' must declare an explicit non-None return annotation": {
+    "tests/test_api/test_server.py": 1
+  },
+  "Nested 'rt_thread' must declare an explicit non-None return annotation": {
+    "tests/test_dsp_core/test_dsp_log.py": 4
+  },
+  "Nested 'submit' must declare an explicit non-None return annotation": {
+    "tests/test_audio/test_command_executor_lifecycle_lock.py": 1
+  },
+  "Nested 'waiter' must declare an explicit non-None return annotation": {
+    "tests/test_api/test_sse_client_registry.py": 1
+  },
+  "Nested 'worker' must declare an explicit non-None return annotation": {
+    "tests/test_diagnostics/test_dsp_event_drain.py": 1
+  },
+  "Nested function: Missing try...except...finally block": {
+    "tests/integration/test_bypass_integration.py": 2,
+    "tests/integration/test_highpass_integration.py": 1,
+    "tests/integration/test_vad_hook_topology_integration.py": 1,
+    "tests/support/allocation_meter/allocation_meter.py": 3,
+    "tests/support/bypass_probe/bypass_probe.py": 1,
+    "tests/support/fake_port_audio_stream/fake_port_audio_stream.py": 1,
+    "tests/support/folder_migration_harness/folder_migration_harness.py": 9,
+    "tests/test_api/test_http_failure_log.py": 2,
+    "tests/test_api/test_http_request_bodies.py": 1,
+    "tests/test_api/test_input_reconnect_pass.py": 1,
+    "tests/test_api/test_live_detector_change_api.py": 2,
+    "tests/test_api/test_m16_denoise_status_api.py": 1,
+    "tests/test_api/test_m16_model_api.py": 1,
+    "tests/test_api/test_model_download_service.py": 7,
+    "tests/test_api/test_model_download_wiring_and_security.py": 1,
+    "tests/test_api/test_output_reconnect_shutdown.py": 3,
+    "tests/test_api/test_output_routing_buffer_change.py": 1,
+    "tests/test_api/test_output_routing_robustness.py": 2,
+    "tests/test_api/test_route_registration.py": 2,
+    "tests/test_api/test_server.py": 1,
+    "tests/test_api/test_settings_api.py": 1,
+    "tests/test_api/test_spectrum_stream.py": 3,
+    "tests/test_api/test_speech_hook_engine_state.py": 1,
+    "tests/test_api/test_sse_client_registry.py": 3,
+    "tests/test_api/test_sse_test_client.py": 1,
+    "tests/test_api/test_telemetry_stream_service.py": 3,
+    "tests/test_api/test_vad_hook_broadcaster_service.py": 3,
+    "tests/test_app/test_app_restart_service.py": 2,
+    "tests/test_app/test_default_pipeline_catalog.py": 1,
+    "tests/test_app/test_docker_healthcheck.py": 2,
+    "tests/test_app/test_global_hotkey_listener.py": 1,
+    "tests/test_app/test_launch_settings_home_move.py": 3,
+    "tests/test_app/test_launch_settings_migration.py": 6,
+    "tests/test_app/test_startup_heap_freeze.py": 1,
+    "tests/test_audio/test_engine_failed_starts.py": 1,
+    "tests/test_audio/test_engine_stale_worker_handoff.py": 1,
+    "tests/test_audio/test_failures_are_logged.py": 1,
+    "tests/test_audio/test_full_take_ends_itself.py": 2,
+    "tests/test_audio/test_loopback_com_apartment.py": 2,
+    "tests/test_audio/test_loopback_event_capture.py": 1,
+    "tests/test_audio/test_loopback_read_state.py": 1,
+    "tests/test_audio/test_loopback_rearm_race.py": 1,
+    "tests/test_audio/test_output_reconnect_supervisor.py": 2,
+    "tests/test_audio/test_ownership_aware_detach.py": 5,
+    "tests/test_audio/test_port_audio_refresh.py": 2,
+    "tests/test_audio/test_recorder.py": 5,
+    "tests/test_audio/test_wasapi_capture_calls.py": 1,
+    "tests/test_audio/test_wasapi_com_lifetime.py": 4,
+    "tests/test_common/test_files_and_commands.py": 1,
+    "tests/test_common/test_no_console_windows.py": 1,
+    "tests/test_common/test_worker_thread.py": 3,
+    "tests/test_config/test_eq_preset_upgrade.py": 1,
+    "tests/test_config/test_settings_file_held.py": 2,
+    "tests/test_config/test_settings_file_safety.py": 4,
+    "tests/test_config/test_settings_upgrade_files.py": 4,
+    "tests/test_config/test_state_store_autosave.py": 1,
+    "tests/test_config/test_state_store_full_disk.py": 1,
+    "tests/test_diagnostics/test_debug_sample_capture_service.py": 6,
+    "tests/test_diagnostics/test_dsp_event_drain.py": 1,
+    "tests/test_diagnostics/test_runtime_log.py": 4,
+    "tests/test_diagnostics/test_runtime_log_buffer.py": 1,
+    "tests/test_dsp/test_aec.py": 2,
+    "tests/test_dsp/test_aec_allocation.py": 2,
+    "tests/test_dsp/test_aec_closed_loop.py": 1,
+    "tests/test_dsp/test_aec_idle_parts.py": 1,
+    "tests/test_dsp/test_aec_switch_fade.py": 3,
+    "tests/test_dsp/test_compressor_lookahead_change.py": 1,
+    "tests/test_dsp/test_denoise_worker_parts.py": 1,
+    "tests/test_dsp/test_gate_contracts.py": 1,
+    "tests/test_dsp/test_gate_setting_changes.py": 2,
+    "tests/test_dsp/test_gcc_phat_search.py": 1,
+    "tests/test_dsp/test_highpass_review.py": 1,
+    "tests/test_dsp/test_highpass_transients.py": 3,
+    "tests/test_dsp/test_m16_ladder.py": 1,
+    "tests/test_dsp/test_m16_node.py": 1,
+    "tests/test_dsp/test_m16_speed_check.py": 2,
+    "tests/test_dsp/test_m16_stalls_and_restarts.py": 1,
+    "tests/test_dsp/test_mic_input_dc_switch.py": 1,
+    "tests/test_dsp/test_node_allocation.py": 4,
+    "tests/test_dsp/test_node_refusals_reported.py": 1,
+    "tests/test_dsp/test_speech_gate_crash_fallback.py": 2,
+    "tests/test_dsp/test_speech_gate_detector_change.py": 2,
+    "tests/test_dsp/test_speech_gate_fault.py": 2,
+    "tests/test_dsp/test_speech_gate_fault_log.py": 1,
+    "tests/test_dsp/test_speech_gate_params.py": 1,
+    "tests/test_dsp/test_speech_gate_realtime.py": 1,
+    "tests/test_dsp/test_speech_gate_reload.py": 4,
+    "tests/test_dsp/test_vad_runner_contract.py": 1,
+    "tests/test_dsp_cli/test_runner_error_exit_codes.py": 1,
+    "tests/test_dsp_core/test_dsp_event_ring.py": 2,
+    "tests/test_dsp_core/test_dsp_log.py": 1,
+    "tests/test_dsp_graph/test_audio_tap_fan_out.py": 2,
+    "tests/test_dsp_inference/test_gpu_adapter_probe.py": 1,
+    "tests/test_dsp_inference/test_inworld_install.py": 3,
+    "tests/test_dsp_inference/test_inworld_runtime_locator.py": 2,
+    "tests/test_dsp_inference/test_pinned_model_fetcher.py": 1,
+    "tests/test_dsp_inference/test_shared_hop_channel.py": 1,
+    "tests/test_dsp_inference/test_windows_ml_catalog.py": 2,
+    "tests/test_dsp_math/test_biquad_sos_cascade_inplace.py": 1,
+    "tests/test_dsp_math/test_bypass_crossfader.py": 1,
+    "tests/test_dsp_math/test_fault_cover_crossfader.py": 1,
+    "tests/test_dsp_math/test_largest_blocks.py": 2,
+    "tests/test_dsp_math/test_level_meter.py": 1,
+    "tests/test_dsp_math/test_spsc_ring_buffer.py": 1,
+    "tests/test_dsp_math/test_variable_rate_resampler.py": 1,
+    "tests/test_golden/test_golden_recorder_cli.py": 1,
+    "tests/test_tools/test_lock_files.py": 1,
+    "tests/test_tools/test_model_setup.py": 4,
+    "tests/test_tools/test_silero_model_fetcher.py": 1,
+    "tests/test_visualizer/test_spectrum_analyzer.py": 4,
+    "tests/test_visualizer/test_telemetry.py": 3,
+    "tests/test_win32/test_windows_calls.py": 2,
+    "tests/test_win32/test_windows_com_apartment_scope.py": 2
+  },
+  "Nested function: only assignments and definitions may stand before the try block": {
+    "tests/support/allocation_meter/allocation_meter.py": 1
+  },
+  "Nested function: try block missing except handler": {
+    "tests/test_api/test_lost_changes_api.py": 1,
+    "tests/test_api/test_server.py": 1,
+    "tests/test_audio/test_command_executors.py": 1,
+    "tests/test_audio/test_loopback_com_apartment.py": 1,
+    "tests/test_audio/test_wasapi_com_lifetime.py": 3,
+    "tests/test_audio/test_workerless_command_executor.py": 1,
+    "tests/test_common/test_files_and_commands.py": 1,
+    "tests/test_common/test_periodic_worker.py": 5,
+    "tests/test_common/test_worker_thread.py": 8,
+    "tests/test_config/test_settings_import_service.py": 2,
+    "tests/test_diagnostics/test_dsp_event_drain.py": 1,
+    "tests/test_diagnostics/test_engine_status_probe.py": 1,
+    "tests/test_diagnostics/test_runtime_log.py": 1,
+    "tests/test_dsp/test_eq_design_worker.py": 2,
+    "tests/test_dsp/test_output_fail_safe.py": 1,
+    "tests/test_dsp/test_refused_node_settings.py": 1,
+    "tests/test_dsp/test_sidechain_design_count.py": 4,
+    "tests/test_dsp_core/test_dsp_log.py": 3
+  }
+}

@@ -1,32 +1,31 @@
-"""M11 harness paired with a custom EngineControlController executor."""
+"""ApiHarness paired with a custom GlobalSettingsController executor."""
 
 from pathlib import Path
 
-from src.api import EngineControlController
+from src.api import GlobalSettingsController, SpeakerCaptureSwitch
 from src.audio import INodeCommandExecutor
 from src.dsp_core import NodeConfigMode, ServiceResult
 from src.dsp_graph import GraphConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 
 
 class GlobalConsistencyHarness:
-    """M11 harness plus a second EngineControlController wired to a custom executor."""
+    """ApiHarness plus a second GlobalSettingsController wired to a custom executor."""
 
     def __init__(self, tmp_path: Path, executor: INodeCommandExecutor | None) -> None:
-        """Boot M11GateApiHarness and controller wired to ``executor``."""
+        """Boot ApiHarness and controller wired to ``executor``."""
         try:
-            self.m_harness: M11GateApiHarness = M11GateApiHarness(
+            self.m_harness: ApiHarness = ApiHarness(
                 tmp_path / "cfg", tmp_path / "rec"
             )
-            self.m_controller: EngineControlController = EngineControlController(
+            self.m_controller: GlobalSettingsController = GlobalSettingsController(
                 self.m_harness.m_engine,
                 self.m_harness.m_discovery,
                 self.m_harness.m_pipeline,
-                self.m_harness.m_recorder,
-                self.m_harness.m_browser_stream,
+                SpeakerCaptureSwitch(self.m_harness.m_engine, self.m_harness.m_pipeline),
                 state_store=self.m_harness.m_state_store,
-                env_policy=self.m_harness.m_env_policy,
                 command_executor=executor,
+                write_lock=self.m_harness.m_write_lock,
             )
         except Exception:
             raise
@@ -34,7 +33,7 @@ class GlobalConsistencyHarness:
             pass
 
     def m_put_global(self, payload: dict[str, object]) -> ServiceResult[dict[str, object]]:
-        """Invoke EngineControlController.m_update_global directly."""
+        """Invoke GlobalSettingsController.m_update_global directly."""
         try:
             return self.m_controller.m_update_global({}, payload)
         except Exception:

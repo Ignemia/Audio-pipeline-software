@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from tests.architecture.dependency_rules import DependencyRules
 from tests.architecture.import_edge import ImportEdge
 from tests.architecture.import_graph_scanner import ImportGraphScanner
@@ -21,7 +23,7 @@ class TestArchitectureDependencies:
                 edges.extend(ImportGraphScanner.s_Scan(REPO, importer, rel))
             return edges
         except Exception:
-            return []
+            raise
         finally:
             pass
 
@@ -29,54 +31,16 @@ class TestArchitectureDependencies:
         """Verify every cross-library import matches DependencyRules.ALLOWED."""
         try:
             offenders: list[str] = []
-            for edge in self.c_AllEdges():
+            edges = self.c_AllEdges()
+            # A library without an import was not looked at.
+            assert {edge.m_importer for edge in edges} == set(DependencyRules.LIBRARY_DIRS)
+            for edge in edges:
                 target = ImportGraphScanner.s_LibraryOf(edge.m_module)
                 if target == edge.m_importer:
                     continue
                 if target not in DependencyRules.ALLOWED[edge.m_importer]:
                     offenders.append(f"{edge.m_file} imports {edge.m_module}")
             assert offenders == []
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_dsp_inference_layer(self) -> None:
-        """The inference library uses only core and the general helpers, never a node."""
-        try:
-            allowed = {
-                DependencyRules.CORE,
-                DependencyRules.COMMON,
-                DependencyRules.WIN32,
-                "src.dsp_inference",
-            }
-            edges = ImportGraphScanner.s_Scan(
-                REPO, "src.dsp_inference", DependencyRules.LIBRARY_DIRS["src.dsp_inference"]
-            )
-            assert edges
-            bad = [
-                f"{edge.m_file} -> {edge.m_module}"
-                for edge in edges
-                if ImportGraphScanner.s_LibraryOf(edge.m_module) not in allowed
-            ]
-            assert bad == []
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_core_has_no_dependencies(self) -> None:
-        """Verify src.dsp_core imports no other src.* libraries."""
-        try:
-            edges = ImportGraphScanner.s_Scan(
-                REPO, DependencyRules.CORE, DependencyRules.LIBRARY_DIRS[DependencyRules.CORE]
-            )
-            external = [
-                f"{e.m_file} -> {e.m_module}"
-                for e in edges
-                if ImportGraphScanner.s_LibraryOf(e.m_module) != DependencyRules.CORE
-            ]
-            assert external == []
         except Exception:
             raise
         finally:
@@ -107,6 +71,73 @@ class TestArchitectureDependencies:
                     offenders.append(f"{edge.m_file} imports {edge.m_module}")
             assert offenders == []
             assert node_root.is_dir()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_every_folder_of_the_app_has_a_rule(self) -> None:
+        """A new package under src is a library with allowed imports or a part of the host."""
+        try:
+            folders = {f"src/{init.parent.name}" for init in (REPO / "src").glob("*/*.py")}
+            libraries = set(DependencyRules.LIBRARY_DIRS.values())
+            hosts = {path for path in DependencyRules.HOST_PATHS if path.startswith("src/")}
+            assert folders == libraries | hosts
+            assert not libraries & hosts
+            assert DependencyRules.LIBRARY_DIRS.keys() == DependencyRules.ALLOWED.keys()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_scan_without_files_fails(self, tmp_path: Path) -> None:
+        """A folder that is gone or empty, and a file that is no Python, are no clean result."""
+        try:
+            with pytest.raises(FileNotFoundError):
+                ImportGraphScanner.s_Scan(tmp_path, "src.gone", "src/gone")
+            (tmp_path / "broken.py").write_text("def (:\n", encoding="utf-8")
+            with pytest.raises(SyntaxError):
+                ImportGraphScanner.s_Scan(tmp_path, "broken", "broken.py")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_app_imports_no_tools_and_no_tests(self) -> None:
+        """Nothing under src needs a folder that is not part of the app."""
+        try:
+            offenders = [
+                f"{edge.m_file} imports {edge.m_module}"
+                for edge in ImportGraphScanner.s_Scan(REPO, "src", "src")
+                if edge.m_module.split(".")[0] in DependencyRules.OUTSIDE_THE_APP
+            ]
+            assert offenders == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_scanner_reports_the_full_name_of_every_import(self, tmp_path: Path) -> None:
+        """Packages imported from src, relative imports and our other folders are all seen."""
+        try:
+            own = tmp_path / "src" / "dsp_nodes" / "gate"
+            own.mkdir(parents=True)
+            (own / "bad.py").write_text(
+                "import os\nimport numpy as np\nfrom src import dsp_cli\nfrom .. import eq\n"
+                "from ..limiter import LimiterNode\nfrom .utils import Gate_Help\n"
+                "import tools.bench\nfrom tests.support import Fake\nimport main\n",
+                encoding="utf-8",
+            )
+            edges = ImportGraphScanner.s_Scan(tmp_path, "src.dsp_nodes", "src/dsp_nodes")
+            assert [edge.m_module for edge in edges] == [
+                "src.dsp_cli",
+                "src.dsp_nodes.eq",
+                "src.dsp_nodes.limiter.LimiterNode",
+                "src.dsp_nodes.gate.utils.Gate_Help",
+                "tools.bench",
+                "tests.support.Fake",
+                "main",
+            ]
         except Exception:
             raise
         finally:

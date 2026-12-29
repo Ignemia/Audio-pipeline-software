@@ -1,4 +1,4 @@
-"""Constants for WorkerCommandExecutor and InlineCommandExecutor tests."""
+"""Constants for WorkerCommandExecutor tests."""
 
 
 class ExecutorTestConstants:
@@ -6,7 +6,6 @@ class ExecutorTestConstants:
 
     SHORT_TIMEOUT_S: float = 0.1
     LONG_TIMEOUT_S: float = 3.0
-    SLOW_COMMAND_S: float = 0.4
     JOIN_S: float = 3.0
     POLL_S: float = 0.002
     PRODUCERS: int = 4

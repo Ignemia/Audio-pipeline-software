@@ -7,9 +7,9 @@ from src.config import (
     SettingsJsonKeys,
     SettingsSchemaConstants,
     SettingsSchemaMigrator,
-    UserSettingsDocument,
 )
 from src.dsp_graph import GraphEdge
+from tests.support.parsed_document import ParsedDocument
 
 
 class V4MigrationTestData:
@@ -81,7 +81,7 @@ class V4MigrationTestData:
             if limiter is not None:
                 nodes[cls.LIMITER_ID] = {SettingsJsonKeys.PARAMS: deepcopy(limiter)}
             return {
-                SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.SCHEMA_V3,
+                SettingsJsonKeys.SCHEMA_VERSION: 3,
                 SettingsJsonKeys.GRAPH: {
                     SettingsJsonKeys.ACTIVE_NODES: list(active),
                     SettingsJsonKeys.EDGES: [GraphEdge(s, d).m_to_dict() for s, d in edges],
@@ -130,9 +130,8 @@ class V4MigrationTestData:
     def c_EdgePairs(cls, migrated: dict[str, object]) -> list[tuple[str, str]]:
         """Parse migrated dict into UserSettingsDocument and return (source, target) tuples."""
         try:
-            doc = UserSettingsDocument.s_FromDict(migrated).m_get_data()
-            assert doc is not None
-            return [(e.m_get_source_id(), e.m_get_target_id()) for e in doc.m_get_edges()]
+            doc = ParsedDocument.s_Of(migrated)
+            return [(e.m_source_id, e.m_target_id) for e in doc.m_get_edges()]
         except Exception:
             raise
         finally:
