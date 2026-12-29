@@ -4,7 +4,6 @@ import { SpeechGateUiConstants } from '../../constants/speechGateUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
-import { isCompact } from '../../workstation/windowLayout';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import { releaseSlider } from '../../workstation/releaseSlider';
 import {
@@ -21,10 +20,9 @@ import type { SliderSpec } from './sliderSpec';
 import RaSubTabs from './RaSubTabs.vue';
 import RaSpeechGateLiveCard from './RaSpeechGateLiveCard.vue';
 import RaSpeechGateModelCard from './RaSpeechGateModelCard.vue';
-import RaSpeechGateSingingHint from './RaSpeechGateSingingHint.vue';
 
-// Popup for SpeechGateNode (plan v2.1 §4, Q5): the "Singing opens gate" toggle sits at the top of
-// Basic mode; Advanced exposes every SpeechGateParamKeys value with the backend's ranges.
+// Popup for SpeechGateNode (plan v2.1 §4): Basic shows the common settings; Advanced exposes
+// every SpeechGateParamKeys value with the backend's ranges.
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
 const settings = computed(() => settingsOf('speech_gate', props.nodeState));
@@ -97,15 +95,9 @@ function setOpenThreshold(value: number): void {
 
 <template>
   <div class="ra-param-grid">
-    <RaParamChoice class="ra-param-card--wide ra-param-card--accent" label="Singing Opens Gate" help="sgate_singing"
-      :text="settings.singingOpensGate ? 'On' : 'Off (Speech Only)'"
-      :options="[{ value: false, label: 'Speech Only', id: 'ra-btn-sgate-singing-off' }, { value: true, label: 'Speech + Singing', id: 'ra-btn-sgate-singing-on' }]"
-      :value="Boolean(settings.singingOpensGate)" @change="applyPopupToggle('singingOpensGate', $event)">
-      <RaSpeechGateSingingHint v-if="settings.singingOpensGate && !isCompact" />
-    </RaParamChoice>
     <RaSubTabs v-if="!adv" :type="type" :adv="adv" :is-split="isModelMissing">
       <template #live><RaSpeechGateLiveCard :node-state="nodeState" :adv="adv" /></template>
-      <template #model><RaSpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><RaSpeechGateModelCard :adv="adv" /></template>
+      <template #model><RaSpeechGateModelCard :adv="adv" /></template>
       <template #detection>
         <RaParamSlider :slider="{
           id: 'ra-val-sgate-sens', inputId: 'ra-slider-sgate-sens', label: 'Speech Sensitivity', help: 'sgate_sensitivity',
@@ -134,7 +126,7 @@ function setOpenThreshold(value: number): void {
     </RaSubTabs>
     <RaSubTabs v-else :type="type" :adv="adv" :is-split="isModelMissing">
       <template #live><RaSpeechGateLiveCard :node-state="nodeState" :adv="adv" /></template>
-      <template #model><RaSpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><RaSpeechGateModelCard :adv="adv" /></template>
+      <template #model><RaSpeechGateModelCard :adv="adv" /></template>
       <template #detection>
         <RaParamChoice label="Detector Backend" help="sgate_backend"
           :options="[{ value: 'silero_onnx', label: 'Silero VAD (Neural)' }, { value: 'heuristic', label: 'Heuristic (Built‑in)' }]"

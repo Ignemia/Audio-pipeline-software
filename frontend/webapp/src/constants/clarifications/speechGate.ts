@@ -9,15 +9,6 @@ export const SPEECH_GATE_CLARIFICATIONS = {
     lower: 'Only clear, confident speech opens the gate; very quiet words may be missed.',
     suggestions: 'Normal speaking: 50 (Default) | Whispering / far mic: 65 – 80 | Very noisy room: 30 – 40'
   },
-  sgate_singing: {
-    title: 'Singing Opens Gate',
-    desc: 'Whether singing counts as speaking. Off by default: only speech opens the gate.',
-    higherTag: 'Speech + Singing',
-    higher: 'Humming and singing also open the gate (needs a detector with a singing head; Silero tends to treat singing as speech anyway).',
-    lowerTag: 'Speech Only',
-    lower: 'The gate is tuned for spoken words only.',
-    suggestions: 'Speech Only for gaming / calls (Default) | Speech + Singing for karaoke or music streams'
-  },
   sgate_lookahead: {
     title: 'Look-ahead',
     desc: 'How far the audio is delayed so the detector can decide before the first syllable reaches the output. Prevents clipped word onsets.',

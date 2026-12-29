@@ -138,21 +138,6 @@
   gap: 1px;
 }
 
-// One line: the name, its state and the two choices
-.is-compact .ra-node-dialog .ra-param-card--accent {
-  display: grid;
-  grid-template-columns: 1fr 340px;
-  align-items: center;
-}
-
-.is-compact .ra-node-dialog .ra-param-card--accent > .ra-param-label-row > .ra-param-val {
-  display: none;
-}
-
-.is-compact .ra-node-dialog .ra-param-card--accent > .ra-form-hint {
-  grid-column: 1 / -1;
-}
-
 .is-compact .ra-live-card--gate, .is-compact .ra-scream-guard-card, .is-compact .ra-live-card--dsp {
   padding: 8px 12px;
   gap: 6px;
@@ -166,19 +151,9 @@
   row-gap: 6px;
 }
 
-.is-compact .ra-node-dialog .ra-param-card--accent > .ra-param-label-row > .ra-param-name-wrap {
-  align-self: center;
-  margin-bottom: 0;
-}
-
 // AI Denoise: the device list is in half a card, too narrow for why a device is not a good choice.
 .is-compact .ra-denoise-device-card > .ra-form-select:not(.ra-denoise-device-card__model)::picker(select) {
   width: max-content;
-}
-
-// The singing hint on the Model tab: a line across it, the card keeps the full width.
-.is-compact .ra-subtabs__panel > .ra-sgate-singing-hint, .is-compact .ra-subtabs__panel > .ra-sgate-singing-hint + .ra-param-card {
-  grid-column: 1 / -1;
 }
 
 // Messages in the small window: the same shape, smaller
