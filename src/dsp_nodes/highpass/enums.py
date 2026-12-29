@@ -1,6 +1,6 @@
 """High-pass filter slope order and preset identifier enumerations."""
 
-from src.common import TextEnum
+from src.dsp_core import TextEnum
 from src.dsp_math import DspConstants
 
 

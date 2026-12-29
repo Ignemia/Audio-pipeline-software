@@ -2,7 +2,6 @@
 
 from copy import deepcopy
 
-from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_settings_model.enums import PresetChange
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
@@ -151,7 +150,7 @@ class NodeSettingsModel:
             elif isinstance(data.get(SettingsJsonKeys.BYPASSED), bool):
                 next_enabled = not bool(data[SettingsJsonKeys.BYPASSED])
 
-            next_mode = GlobalSettingsModel.s_TryParseMode(data.get(SettingsJsonKeys.MODE))
+            next_mode = NodeConfigMode.s_TryFromStr(data.get(SettingsJsonKeys.MODE))
 
             next_preset: str | None | PresetChange = PresetChange.KEEP
             if SettingsJsonKeys.ACTIVE_PRESET in data:
@@ -197,7 +196,7 @@ class NodeSettingsModel:
             usable = {
                 keys.ENABLED: isinstance(data.get(keys.ENABLED), bool),
                 keys.BYPASSED: isinstance(data.get(keys.BYPASSED), bool),
-                keys.MODE: GlobalSettingsModel.s_TryParseMode(data.get(keys.MODE)) is not None,
+                keys.MODE: NodeConfigMode.s_TryFromStr(data.get(keys.MODE)) is not None,
                 keys.ACTIVE_PRESET: preset is None or isinstance(preset, str),
                 keys.PARAMS: isinstance(data.get(keys.PARAMS), dict),
             }

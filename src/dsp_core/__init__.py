@@ -22,6 +22,7 @@ from src.dsp_core.enums import (
     NodeConfigMode,
     NodeImplementationStatus,
     StatusCode,
+    TextEnum,
     VoiceActivityReason,
     VoiceActivityState,
 )
@@ -84,6 +85,7 @@ __all__ = [
     "ILoopbackConsumer",
     "StatusCode",
     "NodeConfigMode",
+    "TextEnum",
     "NodeImplementationStatus",
     "DspBaseConstants",
     "DspErrorText",

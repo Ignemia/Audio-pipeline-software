@@ -1,6 +1,6 @@
 """Speech Gate enumerations: fail policy, output mode, backends, execution mode, presets."""
 
-from src.common import TextEnum
+from src.dsp_core import TextEnum
 
 
 class FailPolicy(TextEnum):

@@ -1,6 +1,6 @@
 """Compressor detector mode and preset identifier enumerations."""
 
-from src.common import TextEnum
+from src.dsp_core import TextEnum
 
 
 class CompressorDetectMode(TextEnum):

@@ -2,7 +2,7 @@
 
 from enum import Enum
 
-from src.common import TextEnum
+from src.dsp_core import TextEnum
 
 
 class GateState(Enum):

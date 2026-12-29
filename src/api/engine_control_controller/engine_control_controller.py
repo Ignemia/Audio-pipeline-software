@@ -29,7 +29,6 @@ from src.audio import (
     WasapiLoopbackConstants,
 )
 from src.config import (
-    GlobalSettingsModel,
     ISettingsDocumentStore,
     NumericClampHelper,
     RuntimeEnvironmentPolicy,
@@ -267,7 +266,7 @@ class EngineControlController(BaseApiController):
         try:
             if SettingsJsonKeys.APP_MODE not in payload:
                 return ServiceResult.s_Ok(None)
-            mode = GlobalSettingsModel.s_TryParseMode(payload[SettingsJsonKeys.APP_MODE])
+            mode = NodeConfigMode.s_TryFromStr(payload[SettingsJsonKeys.APP_MODE])
             if mode is None:
                 return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_APP_MODE,

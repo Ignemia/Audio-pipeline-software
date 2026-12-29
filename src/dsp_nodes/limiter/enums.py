@@ -1,6 +1,6 @@
 """Peak limiter reaction mode and preset identifier enumerations."""
 
-from src.common import TextEnum
+from src.dsp_core import TextEnum
 
 
 class LimiterReactionMode(TextEnum):

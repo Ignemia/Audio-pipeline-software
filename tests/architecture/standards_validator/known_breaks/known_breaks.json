@@ -176,7 +176,7 @@
     "tests/test_api/test_telemetry_stream_service.py": 1
   },
   "Class method 's_TryFromStr' must use c_UpperCamelCase": {
-    "src/common/enums.py": 1
+    "src/dsp_core/enums.py": 1
   },
   "Enum '_Mode' must live in enums.py": {
     "tests/test_common/test_values.py": 1

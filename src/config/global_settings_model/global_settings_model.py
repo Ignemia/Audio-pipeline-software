@@ -156,16 +156,6 @@ class GlobalSettingsModel:
         finally:
             pass
 
-    @staticmethod
-    def s_TryParseMode(raw: object) -> NodeConfigMode | None:
-        """Parse 'basic' or 'adv' strictly, returning None if unrecognized."""
-        try:
-            return GlobalSettingsPatch.s_TryParseMode(raw)
-        except Exception:
-            return None
-        finally:
-            pass
-
     def m_with_updates(self, patch: dict[str, object]) -> ServiceResult["GlobalSettingsModel"]:
         """Return a new strictly validated GlobalSettingsModel with patch fields applied."""
         try:

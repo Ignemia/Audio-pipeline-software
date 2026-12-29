@@ -1,6 +1,6 @@
 """Preset identifier enumerations of the mic input and virtual output nodes."""
 
-from src.common import TextEnum
+from src.dsp_core import TextEnum
 
 
 class InputPresetId(TextEnum):

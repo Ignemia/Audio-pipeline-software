@@ -4,8 +4,9 @@ from typing import ClassVar
 
 import pytest
 
-from src.common import JsonNumber, PresetCatalog, TextEnum
+from src.common import JsonNumber, PresetCatalog
 from src.config import NumericClampHelper
+from src.dsp_core import TextEnum
 
 
 class TestValues:

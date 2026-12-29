@@ -1,6 +1,7 @@
 """Core enumerations shared across Simply Voice DSP libraries."""
 
 from enum import Enum, IntEnum
+from typing import Self
 
 
 class StatusCode(Enum):
@@ -15,7 +16,27 @@ class StatusCode(Enum):
     CONFLICT = "CONFLICT"
 
 
-class NodeConfigMode(Enum):
+class TextEnum(Enum):
+    """Members have text values; reading ignores case and surrounding spaces."""
+
+    @classmethod
+    def s_TryFromStr(cls, raw: object) -> Self | None:
+        """Return the member for a text, or None."""
+        try:
+            if not isinstance(raw, str):
+                return None
+            wanted = raw.strip().lower()
+            for member in cls:
+                if str(member.value).lower() == wanted:
+                    return member
+            return None
+        except Exception:
+            return None
+        finally:
+            pass
+
+
+class NodeConfigMode(TextEnum):
     """Operational mode tier for nodes and workstation state."""
 
     BASIC = "basic"

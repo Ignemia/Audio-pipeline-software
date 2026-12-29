@@ -94,26 +94,10 @@ class GlobalSettingsPatch:
             pass
 
     @staticmethod
-    def s_TryParseMode(raw: object) -> NodeConfigMode | None:
-        """Parse 'basic' or 'adv' strictly, returning None if unrecognized."""
-        try:
-            if isinstance(raw, str):
-                norm = raw.strip().lower()
-                if norm == NodeConfigMode.ADVANCED.value:
-                    return NodeConfigMode.ADVANCED
-                if norm == NodeConfigMode.BASIC.value:
-                    return NodeConfigMode.BASIC
-            return None
-        except Exception:
-            return None
-        finally:
-            pass
-
-    @staticmethod
     def s_ReadMode(raw: object) -> object:
         """Read a config mode."""
         try:
-            mode = GlobalSettingsPatch.s_TryParseMode(raw)
+            mode = NodeConfigMode.s_TryFromStr(raw)
             return PatchValue.REFUSED if mode is None else mode
         except Exception:
             return PatchValue.REFUSED

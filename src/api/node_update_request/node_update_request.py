@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.controller_constants import ControllerConstants
-from src.config import GlobalSettingsModel, SettingsJsonKeys, SettingsSchemaConstants
+from src.config import SettingsJsonKeys, SettingsSchemaConstants
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 
 
@@ -42,7 +42,7 @@ class NodeUpdateRequest:
 
             parsed_mode: NodeConfigMode | None = None
             if SettingsJsonKeys.MODE in payload:
-                parsed_mode = GlobalSettingsModel.s_TryParseMode(payload[SettingsJsonKeys.MODE])
+                parsed_mode = NodeConfigMode.s_TryFromStr(payload[SettingsJsonKeys.MODE])
                 if parsed_mode is None:
                     return ServiceResult.s_Err(
                         SettingsSchemaConstants.MSG_INVALID_APP_MODE,
