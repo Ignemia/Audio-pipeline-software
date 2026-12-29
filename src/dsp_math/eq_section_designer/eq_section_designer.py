@@ -5,12 +5,39 @@ import math
 import numpy as np
 
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
+from src.dsp_math.enums import EqSectionKind
 
 
 class EqSectionDesigner:
     """Writes one equalizer section [b0, b1, b2, 1, a1, a2] into a caller's row."""
 
     MAX_NYQUIST_RATIO: float = 0.45
+
+    @staticmethod
+    def s_WriteSection(
+        kind: EqSectionKind,
+        center_hz: float,
+        gain_db: float,
+        quality: float,
+        sample_rate: int,
+        row: np.ndarray,
+    ) -> bool:
+        """Write the section of one kind into row."""
+        try:
+            match kind:
+                case EqSectionKind.BELL:
+                    write_section = EqSectionDesigner.s_WriteMatchedBell
+                case EqSectionKind.LOW_SHELF:
+                    write_section = EqSectionDesigner.s_WriteLowShelf
+                case EqSectionKind.HIGH_SHELF:
+                    write_section = EqSectionDesigner.s_WriteHighShelf
+                case _:
+                    return False
+            return write_section(float(center_hz), float(gain_db), float(quality), sample_rate, row)
+        except Exception:
+            return False
+        finally:
+            pass
 
     @staticmethod
     def s_WriteMatchedBell(

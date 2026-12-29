@@ -5,7 +5,12 @@ from typing import Any
 import numpy as np
 import pytest
 
-from src.dsp_math import EqGainFitter, EqSectionKind, SosResponseEvaluator
+from src.dsp_math import (
+    EqGainFitter,
+    EqSectionDesigner,
+    EqSectionKind,
+    SosResponseEvaluator,
+)
 
 RATE = 48000
 KINDS = (
@@ -29,7 +34,7 @@ class TestEqGainFitter:
         try:
             sos = np.zeros((len(KINDS), 6), dtype=np.float64)
             for i, kind in enumerate(KINDS):
-                assert EqGainFitter.s_Write(
+                assert EqSectionDesigner.s_WriteSection(
                     kind, CENTERS[i], gains[i], QUALITIES[i], RATE, sos[i]
                 )
             return SosResponseEvaluator.s_MagnitudeDb(sos, GRID, RATE)
@@ -93,7 +98,7 @@ class TestEqGainFitter:
         try:
             row = np.zeros(6, dtype=np.float64)
             unknown: Any = None
-            assert not EqGainFitter.s_Write(unknown, 100.0, 1.0, 1.0, RATE, row)
+            assert not EqSectionDesigner.s_WriteSection(unknown, 100.0, 1.0, 1.0, RATE, row)
             with pytest.raises(RuntimeError, match="s_Fit failed"):
                 self.c_Fit(np.zeros(GRID.shape), (unknown,))
         except Exception:

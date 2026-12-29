@@ -9,6 +9,7 @@ from src.dsp_math import (
     CurveKnots,
     CurveType,
     EqGainFitter,
+    EqSectionDesigner,
     ICurveInterpolator,
     SosResponseEvaluator,
 )
@@ -173,7 +174,7 @@ class EqDesigner:
             )
             sos = np.zeros((len(kinds), BiquadSosCascade.SOS_COLUMNS), dtype=np.float64)
             for index, kind in enumerate(kinds):
-                if not EqGainFitter.s_Write(
+                if not EqSectionDesigner.s_WriteSection(
                     kind,
                     centers[kept][index],
                     gains[index],
