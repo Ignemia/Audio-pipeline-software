@@ -1,8 +1,10 @@
 // The add dialog says "every device is listed" only after the devices were read.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answers, resetPage } from './appHarness.ts';
+import { answers, resetPage, settle } from './appHarness.ts';
+import { mountComponent } from './mountComponent.ts';
 
+const { default: RaAddVirtualInputDialog } = await import('../src/components/RaAddVirtualInputDialog.vue');
 const { audioDevices } = await import('../src/workstation/audioDevices.ts');
 const { loadOutputRouting, loadServerDevices, noCableText, noPlaybackText, outputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 
@@ -38,4 +40,20 @@ test('speakers that cannot be read keep the last list and give the reason', asyn
   await loadServerDevices();
   assert.equal(audioDevices.playbackOutputs.length, 1);
   assert.equal(audioDevices.playbackProblem, 'Windows could not list the speakers');
+});
+
+test('the add dialog names the recording devices only when there are some', async () => {
+  resetPage();
+  audioDevices.inputDevices = [];
+  const { page, unmount } = mountComponent(RaAddVirtualInputDialog);
+  outputRouting.addOpen = true;
+  await settle();
+  const titles = (): string[] => page.findAll('.ra-settings__title').map((title) => title.textContent);
+  assert.equal(titles().length, 1);
+  audioDevices.inputDevices = [{ index: 1, name: 'Desk Mic' }] as typeof audioDevices.inputDevices;
+  await settle();
+  assert.match(titles()[1], /^Recording devices/);
+  outputRouting.addOpen = false;
+  audioDevices.inputDevices = [];
+  unmount();
 });

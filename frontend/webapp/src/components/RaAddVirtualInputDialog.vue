@@ -67,8 +67,8 @@ function close(): void {
         </button>
         <div v-if="playback.length === 0" class="ra-vout__hint">{{ noPlaybackText() }}</div>
       </div>
-      <div class="ra-settings__title">Recording devices (cannot receive the stream)</div>
-      <div class="ra-vout__list">
+      <div v-if="recording.length > 0" class="ra-settings__title">Recording devices (cannot receive the stream)</div>
+      <div v-if="recording.length > 0" class="ra-vout__list">
         <button v-for="d in recording" :key="`i-${d.index}`" type="button" class="ra-vout__item is-recording" :disabled="busy" @click="warnAbout(d)">
           <span>🎙 {{ d.name }}</span><span class="ra-vout__item-tag">Recording device</span>
         </button>
