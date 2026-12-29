@@ -9,9 +9,9 @@
 
 | # | Authority / Standard | Scope & Title | Verified Canonical URL |
 | :- | :--- | :--- | :--- |
-| **[PML-1]** | Audio Engineering Society | **AES17-2020**: *AES Standard Method for Digital Audio Engineering — Measurement of Digital Audio Equipment* (Full-Scale sine & dBFS digital peak/RMS definitions) | [aes.org/publications/standards](https://www.aes.org/publications/standards/) |
+| **[PML-1]** | Audio Engineering Society | **AES17-2020**: *AES Standard Method for Digital Audio Engineering — Measurement of Digital Audio Equipment* (Full-Scale sine & dBFS digital peak/RMS definitions) | [aes.org/publications/standards](https://www.aes.org/publications/standards/) (home page only; no direct link recorded) |
 | **[PML-2]** | International Telecommunication Union | **ITU-R BS.1770-5**: *Algorithms to Measure Audio Programme Loudness and True-Peak Audio Level* (dBFS digital headroom & silence floor conventions) | [itu.int/rec/R-REC-BS.1770](https://www.itu.int/rec/R-REC-BS.1770) |
-| **[PML-3]** | International Electrotechnical Commission | **IEC 61606**: *Audio and Audiovisual Equipment — Digital Audio Parts — Basic Measurement Methods of Audio Characteristics* | [webstore.iec.ch](https://webstore.iec.ch/) |
+| **[PML-3]** | International Electrotechnical Commission | **IEC 61606**: *Audio and Audiovisual Equipment — Digital Audio Parts — Basic Measurement Methods of Audio Characteristics* | [webstore.iec.ch](https://webstore.iec.ch/) (home page only; no direct link recorded) |
 | **[PML-4]** | Simply Voice Architecture Specification | **DSP Library Dependency Hierarchy & Single-Home Formula Rule** (`dsp_core` zero dependencies; formulas reside strictly in `dsp_math`; [`ARCHITECTURE.md`](../../ARCHITECTURE.md) §10) | Local Contract (`tests/architecture/`) |
 
 ---

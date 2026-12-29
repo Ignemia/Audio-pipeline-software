@@ -16,7 +16,7 @@
 | **[NG-5]** | I. Cohen, B. Berdugo (2002) | *Noise Estimation by Minima Controlled Recursive Averaging for Robust Speech Enhancement* (MCRA), **IEEE Signal Processing Letters**, vol. 9, no. 1, pp. 12–15 | [doi.org/10.1109/97.988717](https://doi.org/10.1109/97.988717) |
 | **[NG-6]** | ITU-T Rec. P.340 / G.712 | *Transmission Parameters and Objective Test Methods for Hands-Free Terminals* (vocal speech intelligibility passband `300–3400 Hz` narrowband / `250–4500 Hz` wideband core) | [itu.int/rec/T-REC-P.340](https://www.itu.int/rec/T-REC-P.340) |
 | **[NG-7]** | FabFilter Software Instruments | *FabFilter Pro-G Official User Manual* (Vocal Style, Hysteresis, Hold, Range, and Internal Sidechain HPF/LPF filtering) | [fabfilter.com/help/pro-g/](https://www.fabfilter.com/help/pro-g/) · *(former Expert/Sidechain page `/using/expert` is HTTP 404 as of 2026-12-09; removed)* · [Time controls / Lookahead (pre-open, up to 10 ms)](https://www.fabfilter.com/help/pro-g/using/timecontrols) |
-| **[NG-8]** | iZotope & Shure Engineering / *Sound On Sound* | *iZotope Nectar Gate Guide*, *Shure Broadcast Vocal Guidelines*, *Sound On Sound: Gate Expectations* (consonant-safe attack, natural vocal range `-10` to `-20 dB` vs. hard mute) | [izotope.com](https://www.izotope.com/) · [shure.com/en-US/insights](https://www.shure.com/en-US/insights) |
+| **[NG-8]** | iZotope & Shure Engineering / *Sound On Sound* | *iZotope Nectar Gate Guide*, *Shure Broadcast Vocal Guidelines*, *Sound On Sound: Gate Expectations* (consonant-safe attack, natural vocal range `-10` to `-20 dB` vs. hard mute) | [izotope.com](https://www.izotope.com/) · [shure.com/en-US/insights](https://www.shure.com/en-US/insights) (home page only; no direct link recorded) |
 
 ---
 

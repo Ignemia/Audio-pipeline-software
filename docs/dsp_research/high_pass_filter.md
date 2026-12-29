@@ -12,7 +12,7 @@
 
 | # | Source | DOI / URL | Access | Role |
 | :- | :--- | :--- | :- | :- |
-| **[HPF-1]** | S. Butterworth, "On the Theory of Filter Amplifiers", *Experimental Wireless & the Wireless Engineer* 7:536–541, 1930 | archival | — | Historical origin |
+| **[HPF-1]** | S. Butterworth, "On the Theory of Filter Amplifiers", *Experimental Wireless & the Wireless Engineer* 7:536–541, 1930 | archival (no public link recorded) | — | Historical origin |
 | **[HPF-2]** | R. Bristow-Johnson, *Audio EQ Cookbook*, W3C Audio WG Note, ed. R. Toy, 2021 (`#HPF-coef`) | https://www.w3.org/TR/audio-eq-cookbook/ | Open | Core: biquad HPF + prewarp |
 | **[HPF-3]** | J. O. Smith III, *Introduction to Digital Filters with Audio Applications*, W3K, 2007 (bilinear transform, Butterworth, transposed direct forms, SOS) | https://ccrma.stanford.edu/~jos/filters/ | Open | Core |
 | **[HPF-4]** | SciPy reference: `signal.butter`, `zpk2sos` (section pairing/ordering), `sosfilt` | https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.zpk2sos.html | Open | Core: parity reference |
@@ -32,8 +32,8 @@
 | **[HPF-18]** | N. Redmon, "Cascading filters", EarLevel Engineering, 2016 | https://www.earlevel.com/main/2016/09/29/cascading-filters/ | Open | Practitioner: Butterworth stage Qs |
 | **[HPF-19]** | WebRTC Audio Processing Module: capture high-pass filter (90 Hz) placed before AEC3 (commits `a806731`, `bcce453`, `09226fc`) | https://webrtc.googlesource.com/src/+/a806731feaeed38dff0ef738f70efb8a9441aa38 | Open | Production precedent |
 | **[HPF-20]** | R. J. Baken, *Clinical Measurement of Speech and Voice*, 2nd ed., 2000, citing Fitch & Holbrook, *Arch. Otolaryngol.* 92:379–382, 1970 | (book) | Paywalled | Speaking F0 ranges |
-| **[HPF-21]** | Normative speaking-F0 data, n = 2,472 adults | https://pubmed.ncbi.nlm.nih.gov/27370073 | Abstract | Supporting F0 |
-| **[HPF-22]** | Habitual speaking F0, 154 adults | https://pmc.ncbi.nlm.nih.gov/articles/PMC8478519 | Open | Supporting F0 |
+| **[HPF-21]** | Normative speaking-F0 data, n = 2,472 adults (authors and year not recorded) | https://pubmed.ncbi.nlm.nih.gov/27370073 | Abstract | Supporting F0 |
+| **[HPF-22]** | Habitual speaking F0, 154 adults (authors and year not recorded) | https://pmc.ncbi.nlm.nih.gov/articles/PMC8478519 | Open | Supporting F0 |
 | **[HPF-23]** | Neumann, *U 87 Ai Operating Manual* (low-cut use against proximity, structure-borne, wind and pop noise) | https://www.neumann.com/globalassets/digizuite/16474-en-opin0134_u87ai_06-10.pdf | Open | Supporting |
 | **[HPF-24]** | Knowles, *AN-21: Microphone Wind Noise*, Rev. B, 2018 | https://www.knowles.com/docs/default-source/default-document-library/an-21-microphone-wind-noise.pdf | Open | Supporting: wind is LF-dominated |
 | **[HPF-25]** | S. Inglis, "Proximity Effect", *Sound On Sound*, Nov. 2021 | https://www.soundonsound.com/techniques/proximity-effect | Open | Supporting (specialist press) |
