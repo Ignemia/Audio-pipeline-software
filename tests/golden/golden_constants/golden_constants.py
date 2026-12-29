@@ -1,9 +1,9 @@
 """Constants for golden-vector geometry, tolerances, and file locations."""
 
-from src.dsp_math import CurveType
-from src.dsp_nodes.compressor import CompressorDetectMode, CompressorParamKeys
+from src.dsp_math import CurveType, LevelDetectMode
+from src.dsp_nodes.compressor import CompressorParamKeys
 from src.dsp_nodes.eq import EqConstants, EqParamKeys
-from src.dsp_nodes.highpass import HpfParamKeys, HpfPresetCatalog, HpfPresetId, HpfSlopeOrder
+from src.dsp_nodes.highpass import HpfConstants, HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.limiter import LimiterParamKeys, LimiterReactionMode
 
 
@@ -31,10 +31,7 @@ class GoldenConstants:
     MIC_VARIANT_CASE: str = "node_mic_input_invert"
     OUT_VARIANT_CASE: str = "node_virtual_output_capped"
     PASS_TRIM_CASE: str = "node_passthrough_trim_invert"
-    PASS_OUT_CASE: str = "node_passthrough_output_cap"
     PASS_TRIM_DB: float = 6.0
-    PASS_OUT_GAIN_DB: float = 3.0
-    PASS_OUT_CAP_DB: float = -6.0
     MIC_VARIANT_TRIM_DB: float = -6.0
     OUT_VARIANT_GAIN_DB: float = -3.0
     OUT_VARIANT_CAP_DB: float = -12.0
@@ -44,17 +41,29 @@ class GoldenConstants:
     SPEECH_GATE_SEGMENT: int = 8000
     HPF_PRESET_CASE_PREFIX: str = "node_hpf_preset_"
     HPF_RESONANT_CASE: str = "node_hpf_q2_24db"
-    HPF_PRESET_IDS: tuple = (
-        HpfPresetId.CLOSE.value,
-        HpfPresetId.FAR.value,
-        HpfPresetId.HEAVY_DESK.value,
-    )
     HPF_RESONANT_PARAMS: dict = {
         HpfParamKeys.CUTOFF: 120.0,
         HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_4.value,
         HpfParamKeys.Q_FACTOR: 2.0,
     }
-    HPF_PRESETS: dict = HpfPresetCatalog.PRESETS
+    # The presets as recorded: the outputs belong to exactly these inputs.
+    HPF_PRESETS: dict = {
+        "close": {
+            HpfParamKeys.CUTOFF: 85.0,
+            HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_3.value,
+            HpfParamKeys.Q_FACTOR: HpfConstants.DEFAULT_Q_FACTOR,
+        },
+        "far": {
+            HpfParamKeys.CUTOFF: 65.0,
+            HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_2.value,
+            HpfParamKeys.Q_FACTOR: HpfConstants.DEFAULT_Q_FACTOR,
+        },
+        "heavy_desk": {
+            HpfParamKeys.CUTOFF: 110.0,
+            HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_4.value,
+            HpfParamKeys.Q_FACTOR: HpfConstants.DEFAULT_Q_FACTOR,
+        },
+    }
     DENOISE_CASE: str = "denoise_identity"
     DENOISE_ENGINE_GAIN: float = 0.25
     DENOISE_LIMIT_DB: float = 12.0
@@ -130,7 +139,7 @@ class GoldenConstants:
         CompressorParamKeys.KNEE: COMP_BASIC_KNEE_DB,
         CompressorParamKeys.RELEASE: COMP_BASIC_RELEASE_MS,
         CompressorParamKeys.SIDECHAIN_HPF_HZ: COMP_BASIC_SIDECHAIN_HPF_HZ,
-        CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
+        CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
         CompressorParamKeys.AUTO_RELEASE: True,
     }
     COMP_ADV_PARAMS: dict = {
@@ -143,7 +152,7 @@ class GoldenConstants:
         CompressorParamKeys.MAKEUP: COMP_ADV_MAKEUP_DB,
         CompressorParamKeys.RMS_WINDOW_MS: COMP_ADV_RMS_WINDOW_MS,
         CompressorParamKeys.SIDECHAIN_HPF_HZ: COMP_ADV_SIDECHAIN_HPF_HZ,
-        CompressorParamKeys.DETECT_MODE: CompressorDetectMode.PEAK.value,
+        CompressorParamKeys.DETECT_MODE: LevelDetectMode.PEAK.value,
         CompressorParamKeys.AUTO_RELEASE: False,
     }
     LIMITER_FAST_PARAMS: dict = {

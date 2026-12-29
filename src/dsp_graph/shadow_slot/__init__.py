@@ -1,4 +1,4 @@
-"""Shadow slot package."""
+"""One audition copy of a node and the parameter version it was synced to."""
 
 from .shadow_slot import ShadowSlot
 

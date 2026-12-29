@@ -2,7 +2,7 @@
 
 
 class NodeIdNormalizer:
-    """Converts mockup DOM ids (e.g. 'node-anc-input') to canonical node ids ('anc_input')."""
+    """Converts the web app's node names ('node-anc-input') to canonical ids ('anc_input')."""
 
     NODE_DOM_PREFIX: str = "node-"
     DOM_SEPARATOR: str = "-"
@@ -22,5 +22,20 @@ class NodeIdNormalizer:
             )
         except Exception:
             return raw_id
+        finally:
+            pass
+
+    @staticmethod
+    def s_ToDomNodeId(raw_id: str) -> str:
+        """Convert a canonical id ('anc_input') into the web app's name ('node-anc-input')."""
+        try:
+            norm = NodeIdNormalizer.s_Normalize(raw_id)
+            hyphenated = norm.replace(
+                NodeIdNormalizer.ID_SEPARATOR,
+                NodeIdNormalizer.DOM_SEPARATOR,
+            )
+            return f"{NodeIdNormalizer.NODE_DOM_PREFIX}{hyphenated}"
+        except Exception:
+            return f"{NodeIdNormalizer.NODE_DOM_PREFIX}{raw_id}"
         finally:
             pass

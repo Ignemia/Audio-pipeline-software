@@ -1,22 +1,20 @@
 """M10 S3: ParametricCrossfader equal-gain linear crossfade (dsp_math)."""
 
-from typing import Any
 
 import numpy as np
 
+from src.dsp_math import ParametricCrossfader
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
-from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 
 class TestParametricCrossfader:
     """T-XF-01..04."""
 
     @staticmethod
-    def c_Make(fs: int) -> Any:
-        """Build a crossfader for fs with the M10 slope-fade length, or skip until it exists."""
+    def c_Make(fs: int) -> ParametricCrossfader:
+        """Build a crossfader for fs with the M10 slope-fade length."""
         try:
-            cls = MilestonePlanLoader.s_Require(K.MILESTONE, K.MOD_MATH, "ParametricCrossfader")
-            return cls(fs, K.SLOPE_XFADE_MS, K.BLOCK)
+            return ParametricCrossfader(fs, K.SLOPE_XFADE_MS, K.BLOCK)
         except Exception:
             raise
         finally:
@@ -27,8 +25,10 @@ class TestParametricCrossfader:
         try:
             for fs in K.FS_LIST:
                 xf = self.c_Make(fs)
-                assert xf.m_get_fade_length() == round(K.SLOPE_XFADE_MS * fs / 1000.0)
-            assert self.c_Make(K.FS).m_get_fade_length() == K.SLOPE_XFADE_SAMPLES_48K
+                assert xf.m_start()
+                sample = np.zeros(1, dtype=np.float32)
+                left_after_one = xf.m_blend_into(sample, sample, np.zeros(1, np.float32), 1)
+                assert left_after_one == round(K.SLOPE_XFADE_MS * fs / 1000.0) - 1
         except Exception:
             raise
         finally:
@@ -38,7 +38,7 @@ class TestParametricCrossfader:
         """T-XF-02: old=1,new=0 fades 1 -> 0 linearly; old=new=1 stays 1 (gains sum to 1)."""
         try:
             xf = self.c_Make(K.FS)
-            n = xf.m_get_fade_length()
+            n = K.SLOPE_XFADE_SAMPLES_48K
             ones = np.ones(n, dtype=np.float32)
             zeros = np.zeros(n, dtype=np.float32)
             dst = np.zeros(n, dtype=np.float32)
@@ -61,7 +61,7 @@ class TestParametricCrossfader:
         try:
             one = self.c_Make(K.FS)
             split = self.c_Make(K.FS)
-            n = one.m_get_fade_length()
+            n = K.SLOPE_XFADE_SAMPLES_48K
             old = np.ones(n, dtype=np.float32)
             new = np.zeros(n, dtype=np.float32)
             ref = np.zeros(n, dtype=np.float32)

@@ -1,12 +1,12 @@
-"""Offline-runner log sink: lane-B entries and ring events go to stderr (never real-time)."""
+"""Offline-runner log sink: control-thread entries and ring events go to stderr."""
 
 import sys
 import traceback
 from collections.abc import Mapping
 
 from src.dsp_core import (
-    DspEventCatalog,
-    DspEventCode,
+    DecodedDspEvent,
+    DspEventRing,
     DspLog,
     DspLogSeverity,
     IDspLogSink,
@@ -16,7 +16,7 @@ from src.dsp_core import (
 class CliDspLogSink(IDspLogSink):
     """Quiet mode prints ERROR and above; verbose mode prints every severity and event."""
 
-    DRAIN_BATCH: int = 4096
+    DRAIN_BATCH: int = DspEventRing.DEFAULT_CAPACITY  # one drain empties a full ring
     PREFIX: str = "[dsp] "
 
     def __init__(self, verbose: bool = False) -> None:
@@ -34,6 +34,18 @@ class CliDspLogSink(IDspLogSink):
         try:
             sys.stderr.write(f"{CliDspLogSink.PREFIX}{line}\n")
             return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def c_EmitException(exc: BaseException | None) -> bool:
+        """Write the type and text of an exception, if there is one."""
+        try:
+            if exc is None:
+                return False
+            return CliDspLogSink.c_Emit("".join(traceback.format_exception_only(exc)).strip())
         except Exception:
             return False
         finally:
@@ -57,15 +69,13 @@ class CliDspLogSink(IDspLogSink):
         fields: Mapping[str, object],
         stack_skip: int,
     ) -> bool:
-        """Print one lane-B entry (the offline run is not real-time)."""
+        """Print one control-thread entry (the offline run is not real-time)."""
         try:
             _ = stack_skip
             who = f" {component}:" if component else ""
-            extra = "".join(f" {k}={v!r}" for k, v in fields.items())
+            extra = "".join(f" {key}={value!r}" for key, value in fields.items())
             self.c_Emit(f"{severity.name}{who} {message}{extra}")
-            if exc is not None:
-                tail = traceback.format_exception_only(type(exc), exc)
-                self.c_Emit("".join(tail).strip())
+            self.c_EmitException(exc)
             return True
         except Exception:
             return False
@@ -77,17 +87,12 @@ class CliDspLogSink(IDspLogSink):
         try:
             printed = 0
             names = DspLog.s_GetComponents()
-            for code, slot, a, b, _t_ns in DspLog.s_GetEventRing().m_drain(self.DRAIN_BATCH):
-                is_exception = code == DspEventCode.NODE_EXCEPTION and b >= 0
-                exc_obj = DspLog.s_GetObjectRing().m_take(int(b)) if is_exception else None
-                severity, template = DspEventCatalog.s_Get(code)
-                if not self.m_is_enabled(severity):
+            for event in DspLog.s_GetEventRing().m_drain(self.DRAIN_BATCH):
+                shown = DecodedDspEvent.s_Decode(event, names)
+                if not self.m_is_enabled(shown.m_severity):
                     continue
-                text = template.format(a=a, b=b, code=code)
-                self.c_Emit(f"{severity.name} {names.m_get_name(slot)}: {text}")
-                if isinstance(exc_obj, BaseException):
-                    tail = traceback.format_exception_only(type(exc_obj), exc_obj)
-                    self.c_Emit("".join(tail).strip())
+                self.c_Emit(f"{shown.m_severity.name} {shown.m_component}: {shown.m_text}")
+                self.c_EmitException(shown.m_exception)
                 printed += 1
             return printed
         except Exception:

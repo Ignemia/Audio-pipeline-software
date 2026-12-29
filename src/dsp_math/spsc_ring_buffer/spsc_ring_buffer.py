@@ -2,13 +2,15 @@
 
 import numpy as np
 
+from src.dsp_core import PowerOfTwo
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.ring_buffer_constants import RingBufferConstants
 from src.dsp_math.ring_buffer_metrics import RingBufferMetrics
+from src.dsp_math.ring_copy import RingCopy
 
 
 class SpscRingBuffer:
-    """Zero-allocation power-of-two float32 circular ring buffer (Rust rtrb parity)."""
+    """Zero-allocation power-of-two float32 circular ring buffer."""
 
     def __init__(self, capacity: int = RingBufferConstants.DEFAULT_CAPACITY) -> None:
         """Pre-allocate power-of-two circular storage buffer."""
@@ -26,6 +28,19 @@ class SpscRingBuffer:
             pass
 
     @staticmethod
+    def s_Ensure(ring: "SpscRingBuffer | None", frames: int) -> "SpscRingBuffer":
+        """Return ring when its size already fits frames, else a new empty ring that does."""
+        try:
+            wanted = SpscRingBuffer.c_NextPowerOfTwo(frames)
+            if ring is not None and ring.m_get_capacity() == wanted:
+                return ring
+            return SpscRingBuffer(wanted)
+        except Exception as exc:
+            raise RuntimeError(f"Failed sizing SpscRingBuffer: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
     def c_NextPowerOfTwo(requested: int) -> int:
         """Clamp requested capacity and round up to nearest power of two."""
         try:
@@ -33,7 +48,7 @@ class SpscRingBuffer:
                 RingBufferConstants.MIN_CAPACITY,
                 min(RingBufferConstants.MAX_CAPACITY, requested),
             )
-            return 1 << (clamped - 1).bit_length()
+            return PowerOfTwo.s_AtLeast(clamped)
         except Exception:
             return RingBufferConstants.DEFAULT_CAPACITY
         finally:
@@ -67,7 +82,11 @@ class SpscRingBuffer:
             pass
 
     def m_write(self, samples: np.ndarray) -> int:
-        """Write contiguous float32 samples without blocking or allocating."""
+        """Write contiguous float32 samples without blocking or allocating.
+
+        Returns how many were taken. Lost samples, also those of a failed write, count as an
+        overrun.
+        """
         try:
             n = int(samples.shape[0])
             if n == 0:
@@ -81,23 +100,20 @@ class SpscRingBuffer:
                 self.__m_overrun_count += 1
 
             w_idx = self.__m_write_pos & self.__m_mask
-            first_chunk = self.__m_capacity - w_idx
-            if to_write < first_chunk:
-                first_chunk = to_write
-            second_chunk = to_write - first_chunk
-
-            self.__m_buffer[w_idx : w_idx + first_chunk] = samples[:first_chunk]
-            if second_chunk > 0:
-                self.__m_buffer[:second_chunk] = samples[first_chunk:to_write]
+            RingCopy.s_CopyIn(self.__m_buffer, w_idx, samples, to_write)
             self.__m_write_pos += to_write
             return to_write
         except Exception:
+            self.__m_overrun_count += 1
             return 0
         finally:
             pass
 
     def m_read_into(self, out_buffer: np.ndarray) -> int:
-        """Copy available samples into pre-allocated out_buffer; zero-fills on underrun."""
+        """Copy available samples into pre-allocated out_buffer; zero-fills on underrun.
+
+        A failed read counts as an underrun too and gives silence, never the old samples.
+        """
         try:
             requested = int(out_buffer.shape[0])
             if requested == 0:
@@ -107,14 +123,7 @@ class SpscRingBuffer:
 
             if to_read > 0:
                 r_idx = self.__m_read_pos & self.__m_mask
-                first_chunk = self.__m_capacity - r_idx
-                if to_read < first_chunk:
-                    first_chunk = to_read
-                second_chunk = to_read - first_chunk
-
-                out_buffer[:first_chunk] = self.__m_buffer[r_idx : r_idx + first_chunk]
-                if second_chunk > 0:
-                    out_buffer[first_chunk:to_read] = self.__m_buffer[:second_chunk]
+                RingCopy.s_CopyOut(self.__m_buffer, r_idx, out_buffer, to_read)
                 self.__m_read_pos += to_read
 
             if to_read < requested:
@@ -122,7 +131,18 @@ class SpscRingBuffer:
                 self.__m_underrun_count += 1
             return to_read
         except Exception:
+            return self.__m_fail_read(out_buffer)
+        finally:
+            pass
+
+    def __m_fail_read(self, out_buffer: np.ndarray) -> int:
+        """Count a failed read and silence out_buffer; it returns 0 samples."""
+        try:
+            self.__m_underrun_count += 1
+            out_buffer.fill(DspConstants.ZERO)
             return 0
+        except Exception:
+            return 0  # the audio callback goes on; there is no buffer to silence
         finally:
             pass
 

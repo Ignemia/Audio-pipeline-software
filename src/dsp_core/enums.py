@@ -1,20 +1,42 @@
 """Core enumerations shared across Simply Voice DSP libraries."""
 
 from enum import Enum, IntEnum
+from typing import Self
 
 
 class StatusCode(Enum):
-    """Operation status codes mirroring Rust's Result/Error semantics."""
+    """Outcome of an operation, carried by every ServiceResult."""
 
     OK = "OK"
     ERROR = "ERROR"
-    WARNING = "WARNING"
+    WARNING = "WARNING"  # only for a success with a remark
     INVALID_PARAMETER = "INVALID_PARAMETER"
-    BYPASSED = "BYPASSED"
+    NOT_FOUND = "NOT_FOUND"
+    NO_DATA = "NO_DATA"  # nothing there yet, or nothing to do
     CONFLICT = "CONFLICT"
 
 
-class NodeConfigMode(Enum):
+class TextEnum(Enum):
+    """Members have text values; reading ignores case and surrounding spaces."""
+
+    @classmethod
+    def s_TryFromStr(cls, raw: object) -> Self | None:
+        """Return the member for a text, or None."""
+        try:
+            if not isinstance(raw, str):
+                return None
+            wanted = raw.strip().lower()
+            for member in cls:
+                if str(member.value).lower() == wanted:
+                    return member
+            return None
+        except Exception:
+            return None
+        finally:
+            pass
+
+
+class NodeConfigMode(TextEnum):
     """Operational mode tier for nodes and workstation state."""
 
     BASIC = "basic"
@@ -75,3 +97,5 @@ class DspEventCode(IntEnum):
     GATE_CLOSED = 5
     SPEECH_GATE_OPENED = 6
     SPEECH_GATE_CLOSED = 7
+    MODEL_RESET_FAILED = 8
+    SLOPE_CHANGE_FAILED = 9

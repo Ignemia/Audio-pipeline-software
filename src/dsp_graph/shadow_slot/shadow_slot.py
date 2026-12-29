@@ -1,4 +1,4 @@
-"""Shadow slot."""
+"""One audition copy of a node and the parameter version it was synced to."""
 
 from src.dsp_core import AudioNode
 
@@ -11,6 +11,7 @@ class ShadowSlot:
         try:
             self.__m_node: AudioNode = node
             self.__m_synced_version: int = synced_version
+            self.__m_failed_version: int | None = None
             self.__m_last_block: int = 0
         except Exception as exc:
             raise ValueError("Failed to initialize ShadowSlot") from exc
@@ -39,6 +40,25 @@ class ShadowSlot:
         """Record synchronized parameter version."""
         try:
             self.__m_synced_version = version
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_failed_version(self) -> int | None:
+        """Return the primary version whose copy was refused last, or None."""
+        try:
+            return self.__m_failed_version
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_set_failed_version(self, version: int) -> bool:
+        """Record a refused copy, so that the audio thread does not repeat it every block."""
+        try:
+            self.__m_failed_version = version
             return True
         except Exception:
             return False

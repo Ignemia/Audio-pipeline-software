@@ -4,7 +4,7 @@ from src.dsp_core import DspBaseConstants
 
 
 class DspPrimitiveConstants:
-    """Numerical epsilons, smoothing bounds, STFT geometry, and validation messages."""
+    """Limits and messages shared by the DSP math classes."""
 
     EPSILON: float = 1e-12
     DEFAULT_FLOOR_DB: float = DspBaseConstants.SILENCE_DBFS
@@ -12,6 +12,9 @@ class DspPrimitiveConstants:
     MAX_SMOOTH_MS: float = 50.0
     DEFAULT_SMOOTH_MS: float = 5.0
     SNAP_EPSILON: float = 1e-7
+    GLIDE_STAGES: int = 4  # one-pole smoothers in a row in a SoftStartGlide
+    # That many time constants of one of them until a step has arrived by 63 % (1 - 1/e).
+    GLIDE_STAGE_TIMES: float = 4.352
     COLA_DEFAULT_SCALE: float = 0.5
     DEFAULT_STFT_SIZE: int = 512
     DEFAULT_STFT_HOP: int = 128
@@ -19,11 +22,12 @@ class DspPrimitiveConstants:
     DC_BLOCK_DEFAULT_HZ: float = 5.0
     MIN_DC_HZ: float = 1.0
     MAX_DC_HZ: float = 40.0
-    DEFAULT_DELAY_BLOCK_CAPACITY: int = 1024
-    DEFAULT_MAX_DELAY_SAMPLES: int = 12000
+    DEFAULT_DELAY_BLOCK_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     DEFAULT_FRAMER_CAPACITY: int = 2048
     MIN_FRAMER_CAPACITY: int = 512
     MIN_HOP_SIZE: int = 16
+    FRAMER_MIN_HOPS: int = 4  # a hop framer holds at least this many hops
     MSG_INVALID_FLOAT: str = "Expected a finite numeric value within allowed range"
     MSG_INVALID_BOOL: str = "Expected a strict boolean flag"
+    MSG_INVALID_PARAM_BOOL: str = "{name} must be true or false"
     MSG_INVALID_CHOICE: str = "Value is not one of the permitted options"

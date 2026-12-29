@@ -46,6 +46,21 @@ class TestBandPowerAnalyzer:
         finally:
             pass
 
+    def test_band_range_follows_the_two_limit_constants(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """LOWEST_HZ and HIGHEST_HZ alone decide how far the bands reach."""
+        try:
+            monkeypatch.setattr(BlendedBandAnalyzer, "LOWEST_HZ", 2.0)
+            monkeypatch.setattr(BlendedBandAnalyzer, "HIGHEST_HZ", 90000.0)
+            centers = BlendedBandAnalyzer.c_Centers(384000)
+            assert centers[0] < 2.2
+            assert centers[-1] > 80000.0
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("rate", RATES)
     def test_r1_full_scale_sine_reads_zero_db(self, rate: int) -> None:
         """RTA-R1: 0 +-0.5 dB in the band of the tone or the next one, and nowhere above."""
@@ -162,19 +177,24 @@ class TestBandPowerAnalyzer:
         finally:
             pass
 
-    def test_too_short_input_or_wrong_output_returns_zero(self) -> None:
+    def test_too_short_input_or_wrong_output_raises(self) -> None:
         """Nothing is written when the history is too short or the result array does not fit."""
         try:
             blended = BlendedBandAnalyzer(48000)
             levels = np.full(blended.m_get_centers_hz().shape[0], 7.0)
             short = np.ones(blended.m_get_history_length() - 1)
-            assert blended.m_analyze_into(short, levels) == 0
-            assert blended.m_analyze_into(np.ones(8192), levels[:-1]) == 0
+            with pytest.raises(RuntimeError, match="8191 samples, 8192 needed"):
+                blended.m_analyze_into(short, levels)
+            with pytest.raises(RuntimeError):
+                blended.m_analyze_into(np.ones(8192), levels[:-1])
             assert np.all(levels == 7.0)
             single = BandPowerAnalyzer(2048, 48000, np.asarray([1000.0]))
             power = np.full(1, 7.0)
-            assert single.m_analyze_into(np.ones(2047), power) == 0 and power[0] == 7.0
-            assert single.m_analyze_into(np.ones(2048), np.zeros(2)) == 0
+            with pytest.raises(RuntimeError):
+                single.m_analyze_into(np.ones(2047), power)
+            assert power[0] == 7.0
+            with pytest.raises(RuntimeError):
+                single.m_analyze_into(np.ones(2048), np.zeros(2))
         except Exception:
             raise
         finally:

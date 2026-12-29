@@ -26,22 +26,15 @@ class ConfiguredNodeFactory:
         finally:
             pass
 
-    def m_get_settings(self) -> NodeSettings:
-        """Return configured NodeSettings instance."""
-        try:
-            return self.__m_settings
-        except Exception:
-            return NodeSettings(enabled=True, mode=None, params={})
-        finally:
-            pass
-
     def __call__(self) -> AudioNode:
         """Construct and configure one AudioNode instance."""
         try:
             node = self.__m_node_class(sample_rate=self.m_sample_rate)
-            NodeSettingsLoader.s_Apply(node, self.__m_settings)
+            applied = NodeSettingsLoader.s_Apply(node, self.__m_settings)
+            if applied.m_is_err():
+                raise ValueError(applied.m_get_message())
             return node
         except Exception as exc:
-            raise RuntimeError("ConfiguredNodeFactory invocation failed") from exc
+            raise RuntimeError(f"ConfiguredNodeFactory invocation failed: {exc}") from exc
         finally:
             pass

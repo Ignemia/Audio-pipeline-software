@@ -2,38 +2,16 @@
 
 import numpy as np
 
-from src.dsp_math.dsp_constants import DspConstants
-from src.dsp_math.enums import InputSampleType
+from src.dsp_math.audio_format_adapter.enums import InputSampleType
 from src.dsp_math.resampler_constants import ResamplerConstants
+from src.dsp_math.sample_sanitizer import SampleSanitizer
 
 
 class AudioFormatAdapter:
-    """Converts hardware int16/int24/stereo audio into sanitized mono float32."""
+    """Converts between PCM and float32, and hardware audio into sanitized mono float32."""
 
     @staticmethod
-    def s_SanitizeNonFinite(samples: np.ndarray) -> np.ndarray:
-        """Replace any NaN or +/-Inf values with 0.0 and clamp within [-1.0, +1.0]."""
-        try:
-            if samples is None or samples.size == 0:
-                return np.zeros(0, dtype=np.float32)
-            cleaned = np.nan_to_num(
-                samples.astype(np.float32, copy=False),
-                nan=DspConstants.ZERO,
-                posinf=ResamplerConstants.MAX_CLIP,
-                neginf=ResamplerConstants.MIN_CLIP,
-            )
-            return np.clip(
-                cleaned,
-                ResamplerConstants.MIN_CLIP,
-                ResamplerConstants.MAX_CLIP,
-            ).astype(np.float32, copy=False)
-        except Exception as exc:
-            raise RuntimeError("AudioFormatAdapter.s_SanitizeNonFinite failed") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_DownmixToMono(samples: np.ndarray) -> np.ndarray:
+    def c_DownmixToMono(samples: np.ndarray) -> np.ndarray:
         """Downmix multi-channel (N, C) audio to 1D mono float32 by channel averaging."""
         try:
             if samples is None or samples.size == 0:
@@ -44,7 +22,71 @@ class AudioFormatAdapter:
                 return samples[:, 0].astype(np.float32, copy=False)
             return np.mean(samples, axis=1, dtype=np.float32)
         except Exception as exc:
-            raise RuntimeError("AudioFormatAdapter.s_DownmixToMono failed") from exc
+            raise RuntimeError("AudioFormatAdapter.c_DownmixToMono failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_DownmixInto(samples: np.ndarray, mono: np.ndarray) -> int:
+        """Average the channels of (N, C) float32 audio into mono without allocating; returns N."""
+        try:
+            frames, channels = samples.shape
+            out = mono[:frames]
+            # np.mean divides in float64 and takes a buffer for that; the result is the same.
+            np.add.reduce(samples, axis=1, dtype=np.float32, out=out)
+            np.divide(out, np.float32(channels), out=out)
+            return frames
+        except Exception as exc:
+            raise RuntimeError("AudioFormatAdapter.s_DownmixInto failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_PcmToFloat32(data: np.ndarray) -> np.ndarray:
+        """Return float32 samples in [-1, 1] from int16, int32 or uint8 PCM, or from floats.
+
+        Keeps the shape; raises ValueError for any other sample type.
+        """
+        try:
+            if data.dtype == np.int16:
+                return data.astype(np.float32) / ResamplerConstants.INT16_SCALE
+            if data.dtype == np.int32:
+                wide = data.astype(np.float64) / ResamplerConstants.INT32_SCALE
+                return wide.astype(np.float32)
+            if data.dtype == np.uint8:
+                centered = data.astype(np.float32) - ResamplerConstants.UINT8_SCALE
+                return centered / ResamplerConstants.UINT8_SCALE
+            if data.dtype in (np.float32, np.float64):
+                return data.astype(np.float32)
+            raise ValueError(f"Unsupported PCM sample type: {data.dtype}")
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise RuntimeError("AudioFormatAdapter.s_PcmToFloat32 failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Float32ToPcm(samples: np.ndarray, sample_type: InputSampleType) -> np.ndarray:
+        """Round to int16, or to 24-bit values held in int32, with the scale used for reading.
+
+        Samples read from PCM come back unchanged; +1.0 and above give the largest value.
+        """
+        try:
+            if sample_type == InputSampleType.INT16:
+                scale, pcm_type = ResamplerConstants.INT16_SCALE, "<i2"
+                highest = ResamplerConstants.INT16_MAX_SCALE
+            elif sample_type == InputSampleType.INT24:
+                scale, pcm_type = ResamplerConstants.INT24_SCALE, "<i4"
+                highest = ResamplerConstants.INT24_MAX_SCALE
+            else:
+                raise ValueError(f"Not a PCM sample type: {sample_type}")
+            clipped = np.clip(samples, ResamplerConstants.MIN_CLIP, ResamplerConstants.MAX_CLIP)
+            return np.minimum(np.rint(clipped * scale), highest).astype(pcm_type)
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise RuntimeError("AudioFormatAdapter.s_Float32ToPcm failed") from exc
         finally:
             pass
 
@@ -73,29 +115,21 @@ class AudioFormatAdapter:
                 raw_i32,
             )
             scaled = signed.astype(np.float32) / ResamplerConstants.INT24_SCALE
-            return AudioFormatAdapter.s_SanitizeNonFinite(scaled)
+            return SampleSanitizer.s_SanitizeNonFinite(scaled)
         except Exception as exc:
             raise RuntimeError("AudioFormatAdapter.s_Int24BytesToFloat32 failed") from exc
         finally:
             pass
 
     @staticmethod
-    def s_ToFloat32Mono(
-        raw_samples: np.ndarray,
-        sample_type: InputSampleType = InputSampleType.FLOAT32,
-    ) -> np.ndarray:
-        """Convert integer or float multi-channel buffer into sanitized mono float32."""
+    def s_ToFloat32Mono(raw_samples: np.ndarray) -> np.ndarray:
+        """Convert a float multi-channel buffer into sanitized mono float32."""
         try:
             if raw_samples is None or raw_samples.size == 0:
                 return np.zeros(0, dtype=np.float32)
-            if sample_type == InputSampleType.INT16:
-                converted = raw_samples.astype(np.float32) / ResamplerConstants.INT16_SCALE
-            elif sample_type == InputSampleType.INT24:
-                converted = raw_samples.astype(np.float32) / ResamplerConstants.INT24_SCALE
-            else:
-                converted = raw_samples.astype(np.float32, copy=False)
-            mono = AudioFormatAdapter.s_DownmixToMono(converted)
-            return AudioFormatAdapter.s_SanitizeNonFinite(mono)
+            converted = raw_samples.astype(np.float32, copy=False)
+            mono = AudioFormatAdapter.c_DownmixToMono(converted)
+            return SampleSanitizer.s_SanitizeNonFinite(mono)
         except Exception as exc:
             raise RuntimeError("AudioFormatAdapter.s_ToFloat32Mono failed") from exc
         finally:

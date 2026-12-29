@@ -1,15 +1,18 @@
 """SafetyLimiter live geometry-change (KD-005) and recorded steady-state vector tests."""
 
 from collections.abc import Callable
+from functools import partial
 
 import numpy as np
+import pytest
 
-from src.dsp_output_controls import GeometryFadePhase, LevelStageConstants, SafetyLimiter
+from src.dsp_math import DspUnitConverter
+from src.dsp_output_controls import GeometryFadePhase, SafetyLimiter
 from tests.support.live_geometry_constants import LiveGeometryConstants
+from tests.support.true_peak_probe import TruePeakProbe
 from tests.test_dsp_output_controls.utils import (
     Limiter_Make_Tone,
     Limiter_Run,
-    Limiter_True_Peak_Db,
 )
 
 
@@ -24,6 +27,27 @@ class TestSafetyLimiterLiveGeometry:
                 sample_rate=LiveGeometryConstants.RATE,
                 ceiling_db=LiveGeometryConstants.CEILING_DB,
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Phase(limiter: SafetyLimiter) -> GeometryFadePhase:
+        """Return the phase of the limiter's geometry fade."""
+        try:
+            return limiter.m_get_geometry_coordinator().m_fade.m_get_phase()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_IsChanging(limiter: SafetyLimiter) -> bool:
+        """Return True while a geometry change is staged or fading."""
+        try:
+            geometry = limiter.m_get_geometry_coordinator()
+            return geometry.m_geometry_pending or geometry.m_fade.m_get_phase().m_is_active()
         except Exception:
             raise
         finally:
@@ -45,12 +69,32 @@ class TestSafetyLimiterLiveGeometry:
 
     @staticmethod
     def c_AssertHoldsCeiling(out: np.ndarray) -> bool:
-        """Assert an independent 4x True-Peak probe never exceeds the configured ceiling."""
+        """Assert the limiter and an independent probe never exceeds the configured ceiling."""
         try:
             fix = LiveGeometryConstants
-            peak = Limiter_True_Peak_Db(out)
-            assert peak <= fix.CEILING_DB + fix.TOLERANCE_DB, peak
+            assert TruePeakProbe.s_AssertCeiling(out, fix.CEILING_DB, fix.TOLERANCE_DB)
             assert np.isfinite(out).all()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @classmethod
+    def c_AssertComesBack(
+        cls, out: np.ndarray, sig: np.ndarray, change: Callable[[SafetyLimiter], object]
+    ) -> bool:
+        """After the duck the tone is as loud as with these times from the start, at the ceiling."""
+        try:
+            fix = LiveGeometryConstants
+            fresh = Limiter_Run(cls.c_LoudLimiter(), sig, 0, change, fix.BLOCK)
+            tail = slice(-fix.CHANGE_AT, None)
+            levels = [
+                DspUnitConverter.s_LinearToDb(float(np.sqrt(np.mean(np.square(one[tail])))))
+                for one in (out, fresh)
+            ]
+            assert abs(levels[0] - levels[1]) <= fix.LEVEL_TOLERANCE_DB, levels
+            assert TruePeakProbe.s_Db(out[tail]) >= fix.CEILING_DB - fix.PEAK_SHORTFALL_DB
             return True
         except Exception:
             raise
@@ -64,15 +108,12 @@ class TestSafetyLimiterLiveGeometry:
             for freq in fix.SWEEP_FREQUENCIES_HZ:
                 for target in fix.SWEEP_LOOKAHEAD_MS:
                     limiter = self.c_LoudLimiter()
-                    out = Limiter_Run(
-                        limiter,
-                        Limiter_Make_Tone(freq),
-                        fix.CHANGE_AT,
-                        lambda lim, ms=target: lim.m_set_lookahead_ms(ms),
-                        fix.BLOCK,
-                    )
-                    assert limiter.m_get_lookahead_ms() == target
+                    sig = Limiter_Make_Tone(freq)
+                    change = partial(SafetyLimiter.m_set_lookahead_ms, value=target)
+                    out = Limiter_Run(limiter, sig, fix.CHANGE_AT, change, fix.BLOCK)
+                    assert limiter.m_get_geometry_coordinator().m_lookahead_ms == target
                     assert self.c_AssertHoldsCeiling(out) is True
+                    assert self.c_AssertComesBack(out, sig, change)
         except Exception:
             raise
         finally:
@@ -96,14 +137,10 @@ class TestSafetyLimiterLiveGeometry:
 
             for freq in fix.SWEEP_FREQUENCIES_HZ:
                 limiter = self.c_LoudLimiter()
-                out = Limiter_Run(
-                    limiter,
-                    Limiter_Make_Tone(freq),
-                    fix.CHANGE_AT,
-                    Limiter_To_Smooth,
-                    fix.BLOCK,
-                )
+                sig = Limiter_Make_Tone(freq)
+                out = Limiter_Run(limiter, sig, fix.CHANGE_AT, Limiter_To_Smooth, fix.BLOCK)
                 assert self.c_AssertHoldsCeiling(out) is True
+                assert self.c_AssertComesBack(out, sig, Limiter_To_Smooth)
                 assert limiter.m_get_latency_samples() == fix.SMOOTH_LATENCY_SAMPLES
         except Exception:
             raise
@@ -120,15 +157,13 @@ class TestSafetyLimiterLiveGeometry:
             )
             for freq in fix.SWEEP_FREQUENCIES_HZ:
                 for name, change in changes:
-                    out = Limiter_Run(
-                        self.c_LoudLimiter(),
-                        Limiter_Make_Tone(freq),
-                        fix.CHANGE_AT,
-                        change,
-                        fix.BLOCK,
+                    sig = Limiter_Make_Tone(freq)
+                    out = Limiter_Run(self.c_LoudLimiter(), sig, fix.CHANGE_AT, change, fix.BLOCK)
+                    assert TruePeakProbe.s_AssertCeiling(out, fix.CEILING_DB, fix.TOLERANCE_DB), (
+                        name,
+                        freq,
                     )
-                    peak = Limiter_True_Peak_Db(out)
-                    assert peak <= fix.CEILING_DB + fix.TOLERANCE_DB, f"{name} @{freq}: {peak}"
+                    assert self.c_AssertComesBack(out, sig, change), (name, freq)
         except Exception:
             raise
         finally:
@@ -140,28 +175,26 @@ class TestSafetyLimiterLiveGeometry:
             limiter = self.c_LoudLimiter()
             sig = Limiter_Make_Tone(1000.0)
             assert self.c_WarmUp(limiter, sig) is True
-            assert limiter.m_is_geometry_transition_active() is False
-            assert (
-                limiter.m_get_geometry_fade_ms() == LevelStageConstants.LIMITER_GEOMETRY_FADE_MS
-            )
+            assert self.c_IsChanging(limiter) is False
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
 
             assert limiter.m_set_lookahead_ms(
                 LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
             ).m_is_ok()
-            assert limiter.m_get_lookahead_ms() == LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
-            assert limiter.m_is_geometry_transition_active() is True
-            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.FADE_OUT
+            geometry = limiter.m_get_geometry_coordinator()
+            assert geometry.m_lookahead_ms == LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
+            assert self.c_IsChanging(limiter) is True
+            assert self.c_Phase(limiter) is GeometryFadePhase.FADE_OUT
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
 
             block = np.zeros(LiveGeometryConstants.BLOCK, dtype=np.float32)
             assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
-            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.REFILL
+            assert self.c_Phase(limiter) is GeometryFadePhase.REFILL
 
             assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
             assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
-            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.IDLE
-            assert limiter.m_is_geometry_transition_active() is False
+            assert self.c_Phase(limiter) is GeometryFadePhase.IDLE
+            assert self.c_IsChanging(limiter) is False
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.SMOOTH_LATENCY_SAMPLES
         except Exception:
             raise
@@ -184,9 +217,10 @@ class TestSafetyLimiterLiveGeometry:
             def Limiter_Echo_Current(lim: SafetyLimiter) -> bool:
                 """Re-apply unchanged lookahead, hold, and true-peak flags."""
                 try:
-                    assert lim.m_set_lookahead_ms(lim.m_get_lookahead_ms()).m_is_ok()
-                    assert lim.m_set_hold_ms(lim.m_get_hold_ms()).m_is_ok()
-                    return lim.m_set_true_peak(lim.m_get_true_peak()) is True
+                    geometry = lim.m_get_geometry_coordinator()
+                    assert lim.m_set_lookahead_ms(geometry.m_lookahead_ms).m_is_ok()
+                    assert lim.m_set_hold_ms(geometry.m_hold_ms).m_is_ok()
+                    return lim.m_set_true_peak(geometry.m_true_peak).m_is_ok()
                 except Exception:
                     raise
                 finally:
@@ -201,7 +235,7 @@ class TestSafetyLimiterLiveGeometry:
                 fix.BLOCK,
             )
             np.testing.assert_array_equal(reference, echoed)
-            assert echoed_limiter.m_is_geometry_transition_active() is False
+            assert self.c_IsChanging(echoed_limiter) is False
         except Exception:
             raise
         finally:
@@ -227,8 +261,8 @@ class TestSafetyLimiterLiveGeometry:
                 LiveGeometryConstants.LARGE_BLOCK,
             )
             np.testing.assert_array_equal(small, large)
-            assert Limiter_True_Peak_Db(large) <= (
-                LiveGeometryConstants.CEILING_DB + LiveGeometryConstants.TOLERANCE_DB
+            assert TruePeakProbe.s_AssertCeiling(
+                large, LiveGeometryConstants.CEILING_DB, LiveGeometryConstants.TOLERANCE_DB
             )
         except Exception:
             raise
@@ -241,14 +275,14 @@ class TestSafetyLimiterLiveGeometry:
             limiter = self.c_LoudLimiter()
             sig = Limiter_Make_Tone(3000.0)
             assert self.c_WarmUp(limiter, sig) is True
-            assert limiter.m_set_true_peak(False) is True
-            assert limiter.m_get_true_peak() is False
-            assert limiter.m_get_active_true_peak() is True
+            assert limiter.m_set_true_peak(False).m_is_ok()
+            assert limiter.m_get_geometry_coordinator().m_true_peak is False
+            assert limiter.m_get_geometry_coordinator().m_active_true_peak is True
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
             for _ in range(4):
                 block = np.zeros(LiveGeometryConstants.BLOCK, dtype=np.float32)
                 assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
-            assert limiter.m_get_active_true_peak() is False
+            assert limiter.m_get_geometry_coordinator().m_active_true_peak is False
             assert (
                 limiter.m_get_latency_samples()
                 == LiveGeometryConstants.SAMPLE_PEAK_LATENCY_SAMPLES
@@ -267,10 +301,10 @@ class TestSafetyLimiterLiveGeometry:
             assert limiter.m_set_lookahead_ms(
                 LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
             ).m_is_ok()
-            assert limiter.m_is_geometry_transition_active() is True
+            assert self.c_IsChanging(limiter) is True
             assert limiter.m_reset() is True
-            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.IDLE
-            assert limiter.m_is_geometry_transition_active() is False
+            assert self.c_Phase(limiter) is GeometryFadePhase.IDLE
+            assert self.c_IsChanging(limiter) is False
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.SMOOTH_LATENCY_SAMPLES
         except Exception:
             raise
@@ -363,6 +397,29 @@ class TestSafetyLimiterLiveGeometry:
                 )
                 is True
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_fade_that_does_not_advance_ends_the_block(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The limiter reports the failure instead of waiting for the next phase for ever."""
+        try:
+            limiter = self.c_LoudLimiter()
+            sig = Limiter_Make_Tone(1000.0)
+            assert self.c_WarmUp(limiter, sig)
+            assert limiter.m_set_lookahead_ms(3.0).m_is_ok()
+            geometry = limiter.m_get_geometry_coordinator()
+            advance = geometry.m_advance_phase
+            refusals = [False, False, False]  # few, so that a limiter that repeats comes back
+            monkeypatch.setattr(
+                geometry,
+                "m_advance_phase",
+                lambda: refusals.pop() if refusals else advance(),
+            )
+            assert limiter.m_process_inplace(sig[:4096].copy(), 4096) is False
         except Exception:
             raise
         finally:

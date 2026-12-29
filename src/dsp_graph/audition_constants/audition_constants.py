@@ -1,4 +1,7 @@
-"""Audition constants."""
+"""Crossfade time, labels and JSON keys of click-to-audition."""
+
+from src.dsp_core import AudioNodeConstants
+from src.dsp_graph.enums import AuditionMode
 
 
 class AuditionConstants:
@@ -6,15 +9,21 @@ class AuditionConstants:
 
     CROSSFADE_MS: float = 5.0
     LABEL_MASTER: str = "Master Output"
-    LABEL_INPUT_NODE: str = "Mic Input"
-    LABEL_RAW_MIC: str = "Mic Input"
-    LABEL_RAW_BYPASS: str = "Raw Bypass (No Nodes)"
+    LABEL_INPUT_NODE: str = AudioNodeConstants.INPUT_NODE_NAME
+    LABEL_RAW_BYPASS: str = "Microphone without filters"
+    LABEL_SOLO: str = "Solo ({input_id} -> {node_id})"
+    LABEL_CHAIN: str = "Chain ({node_ids})"
+    CHAIN_SEPARATOR: str = " -> "
     KEY_MODE: str = "mode"
     KEY_SELECTED_IDS: str = "selected_node_ids"
     KEY_LABEL: str = "label"
-    MIN_MULTI_NODES: int = 2
-    MSG_AUDITION_UPDATED: str = "Audition selection updated"
-    MSG_INVALID_AUDITION_MODE: str = (
-        "Invalid audition mode; expected one of: output, input, solo, multi"
+    MSG_AUDITION_UPDATED: str = "What you hear was changed"
+    MSG_AUDITION_FAILED: str = "What you hear could not be changed"
+    MSG_AUDITION_MODE_MISMATCH: str = "This way of listening does not fit the chosen filters"
+    MSG_AUDITION_NOT_READY: str = (
+        "The filter could not be prepared for listening, so you still hear what you heard before"
+    )
+    MSG_INVALID_AUDITION_MODE: str = "This way of listening is unknown; the app knows " + ", ".join(
+        mode.value for mode in AuditionMode
     )
 

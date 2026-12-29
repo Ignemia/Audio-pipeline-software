@@ -9,7 +9,7 @@ from src.dsp_math.window_factory import WindowFactory
 
 
 class StftFrameProcessor:
-    """Pre-allocated 512-pt sqrt-Hann STFT analyzer and 75%-overlap COLA synthesizer."""
+    """Pre-allocated STFT analyzer and COLA synthesizer; the caller picks size and window."""
 
     def __init__(
         self,
@@ -25,8 +25,10 @@ class StftFrameProcessor:
             self.__m_in_hist: np.ndarray = np.zeros(fft_size, dtype=np.float32)
             self.__m_frame_buf: np.ndarray = np.zeros(fft_size, dtype=np.float32)
             self.__m_ola_acc: np.ndarray = np.zeros(fft_size, dtype=np.float32)
+            self.__m_spectrum: np.ndarray = np.zeros(fft_size // 2 + 1, dtype=np.complex64)
             self.__m_cola_inv_scale: float = DspPrimitiveConstants.COLA_DEFAULT_SCALE
-            self.m_configure(fft_size=fft_size, hop_size=hop_size)
+            if not self.m_configure(fft_size=fft_size, hop_size=hop_size):
+                raise ValueError(f"Invalid FFT size {fft_size} or hop {hop_size}")
         except Exception as exc:
             raise RuntimeError("Failed to initialize StftFrameProcessor") from exc
         finally:
@@ -60,6 +62,7 @@ class StftFrameProcessor:
             self.__m_in_hist = np.zeros(n_fft, dtype=np.float32)
             self.__m_frame_buf = np.zeros(n_fft, dtype=np.float32)
             self.__m_ola_acc = np.zeros(n_fft, dtype=np.float32)
+            self.__m_spectrum = np.zeros(n_fft // 2 + 1, dtype=np.complex64)
             self.__m_synthesis = self.__m_win
             if is_exact:
                 return self.__m_set_exact_synthesis(win_sq, hop)
@@ -72,7 +75,7 @@ class StftFrameProcessor:
     def __m_set_exact_synthesis(self, squared_window: np.ndarray, hop: int) -> bool:
         """Divide the synthesis window by the window sum of each sample."""
         try:
-            total = StftFrameProcessor.s_OverlapSum(squared_window, hop)
+            total = StftFrameProcessor.c_OverlapSum(squared_window, hop)
             self.__m_synthesis = (self.__m_win / total).astype(np.float32)
             self.__m_cola_inv_scale = DspConstants.UNITY
             return True
@@ -100,7 +103,7 @@ class StftFrameProcessor:
             pass
 
     @staticmethod
-    def s_OverlapSum(squared_window: np.ndarray, hop: int) -> np.ndarray:
+    def c_OverlapSum(squared_window: np.ndarray, hop: int) -> np.ndarray:
         """Return, for each sample of a frame, the sum of all windows that cover it."""
         try:
             size = squared_window.shape[0]
@@ -110,25 +113,7 @@ class StftFrameProcessor:
                 total[:-offset] += squared_window[offset:]
             return np.maximum(total, DspPrimitiveConstants.EPSILON)
         except Exception as exc:
-            raise RuntimeError("StftFrameProcessor.s_OverlapSum failed") from exc
-        finally:
-            pass
-
-    def m_get_fft_size(self) -> int:
-        """Return STFT frame size in samples."""
-        try:
-            return self.__m_fft_size
-        except Exception:
-            return DspPrimitiveConstants.DEFAULT_STFT_SIZE
-        finally:
-            pass
-
-    def m_get_hop_size(self) -> int:
-        """Return hop increment in samples."""
-        try:
-            return self.__m_hop_size
-        except Exception:
-            return DspPrimitiveConstants.DEFAULT_STFT_HOP
+            raise RuntimeError("StftFrameProcessor.c_OverlapSum failed") from exc
         finally:
             pass
 
@@ -145,17 +130,20 @@ class StftFrameProcessor:
             pass
 
     def m_analyze_block(self, hop_in: np.ndarray) -> np.ndarray:
-        """Slide hop_in into history window and compute complex rfft spectrum."""
+        """Slide hop_in into history window and compute complex rfft spectrum.
+
+        The spectrum stands in a work array of this object: the next call overwrites it.
+        """
         try:
             if hop_in is None:
                 return np.empty(0, dtype=np.complex128)
-            h = self.__m_hop_size
+            hop = self.__m_hop_size
             n_fft = self.__m_fft_size
-            keep = n_fft - h
-            self.__m_in_hist[:keep] = self.__m_in_hist[h:]
-            self.__m_in_hist[keep:] = hop_in[:h]
+            keep = n_fft - hop
+            self.__m_in_hist[:keep] = self.__m_in_hist[hop:]
+            self.__m_in_hist[keep:] = hop_in[:hop]
             np.multiply(self.__m_in_hist, self.__m_win, out=self.__m_frame_buf)
-            return FftEngine.s_Rfft(self.__m_frame_buf)
+            return FftEngine.s_Rfft(self.__m_frame_buf, out=self.__m_spectrum)
         except Exception as exc:
             raise RuntimeError("StftFrameProcessor.m_analyze_block failed") from exc
         finally:
@@ -166,20 +154,20 @@ class StftFrameProcessor:
         try:
             if spectrum is None or hop_out is None:
                 return 0
-            h = self.__m_hop_size
+            hop = self.__m_hop_size
             n_fft = self.__m_fft_size
-            keep = n_fft - h
-            frame_time = FftEngine.s_Irfft(spectrum, n=n_fft).astype(np.float32)
-            np.multiply(frame_time, self.__m_synthesis, out=self.__m_frame_buf)
+            keep = n_fft - hop
+            FftEngine.s_Irfft(spectrum, n=n_fft, out=self.__m_frame_buf)
+            self.__m_frame_buf *= self.__m_synthesis
             self.__m_ola_acc += self.__m_frame_buf
             np.multiply(
-                self.__m_ola_acc[:h],
+                self.__m_ola_acc[:hop],
                 np.float32(self.__m_cola_inv_scale),
-                out=hop_out[:h],
+                out=hop_out[:hop],
             )
-            self.__m_ola_acc[:keep] = self.__m_ola_acc[h:]
+            self.__m_ola_acc[:keep] = self.__m_ola_acc[hop:]
             self.__m_ola_acc[keep:] = DspConstants.ZERO
-            return h
+            return hop
         except Exception as exc:
             raise RuntimeError("StftFrameProcessor.m_synthesize_block failed") from exc
         finally:
