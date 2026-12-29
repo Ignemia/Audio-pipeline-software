@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { LOW_QUALITY_MIC_HINT } from '../constants/micConstants';
-import { EARBUDS_QUESTION } from '../constants/profileText';
+import { EARBUDS_QUESTION, OTHERS_HEAR_HINT } from '../constants/profileText';
 import { audioDevices } from '../workstation/audioDevices';
 import { isLowQualityMic } from '../workstation/micOptions';
 import { findProfile, profileStore } from '../workstation/profileList';
 import { applyProfile, skipProfiles } from '../workstation/profilesStore';
 import { engineHealth } from '../workstation/statePoll';
-import { NO_STREAM_HINT, OBS_DELAY_HINT } from '../workstation/statsView';
+import { OBS_DELAY_HINT } from '../workstation/statsView';
 import { voiceDelayText } from '../workstation/statusBarTexts';
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { isTightDialog } from '../workstation/windowLayout';
@@ -18,6 +18,8 @@ const chosen = ref('');
 const earbuds = ref(false);
 const profile = computed(() => findProfile(chosen.value) ?? null);
 const isDone = computed(() => Boolean(profile.value) && profileStore.current === chosen.value);
+/** Only then do other programs get the voice with the filters. */
+const isStreaming = computed(() => outputRouting.master?.state === 'streaming');
 const micHint = computed(() => isLowQualityMic(audioDevices.inputDevices.find((dev) => dev.name === globalState.mic)));
 
 watch(() => profileStore.open, (open) => {
@@ -30,9 +32,9 @@ watch(() => profileStore.open, (open) => {
     window-class="ra-modal__window--wide" close-title="Keep my settings" @close="skipProfiles()">
     <div class="ra-modal__body ra-modal__body--profile">
       <!-- One text at a time, so that every card stays in sight in a small window. -->
-      <div v-if="isDone && engineHealth.voiceDelayMs > 0" id="ra-profile-delay" class="ra-hint">
+      <div v-if="isDone && !isStreaming" id="ra-profile-no-stream" class="ra-hint">{{ OTHERS_HEAR_HINT }}</div>
+      <div v-else-if="isDone && engineHealth.voiceDelayMs > 0" id="ra-profile-delay" class="ra-hint">
         Your voice now comes {{ voiceDelayText(engineHealth.voiceDelayMs) }} later. {{ OBS_DELAY_HINT }}
-        <template v-if="outputRouting.master?.state !== 'streaming'">{{ NO_STREAM_HINT }}</template>
       </div>
       <div v-else class="ra-hint">Your answer sets up everything. It replaces the filters and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
       <div class="ra-mode-cards">

@@ -72,7 +72,7 @@ export function delayHelp(isStreaming: boolean): string {
 }
 
 export const OBS_DELAY_HINT = 'In OBS, enter this number as the delay of your camera and game.';
-export const NO_STREAM_HINT = 'Choose a virtual input first, then the number is complete.';
+const NO_STREAM_HINT = 'Choose a virtual input first, then the number is complete.';
 
 /** What the howl guard does: unknown without a measurement, else at work or not needed. */
 function howlText({ loopbackDbfs, howlBins }: AecReading): string {

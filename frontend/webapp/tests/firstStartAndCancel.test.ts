@@ -11,6 +11,8 @@ const { connection } = await import('../src/workstation/connection.ts');
 const { globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { profileStore } = await import('../src/workstation/profileList.ts');
 const { askOnFirstStart, skipProfiles } = await import('../src/workstation/profilesStore.ts');
+const { engineHealth } = await import('../src/workstation/statePoll.ts');
+const { outputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
 const { cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { handleInputMicChange } = await import('../src/workstation/micInputDialog.ts');
@@ -232,4 +234,25 @@ test('the question about earbuds stands beside the buttons, where nothing cuts i
   assert.equal(page.find('.ra-modal__footer').findAll('#ra-chk-profile-earbuds').length, 1);
   unmount();
   Object.assign(profileStore, { open: false, profiles: [] });
+});
+
+test('the answered question says that others need a virtual input, and the delay once one is streaming', async () => {
+  const calls = { id: 'calls', title: 'Calls', text: 'Gentle.', asks_for_earbuds: false };
+  Object.assign(profileStore, { open: true, profiles: [calls], current: 'calls' });
+  const { page, unmount } = mountComponent(RaProfilePicker);
+  const hint = (): string => page.find('.ra-modal__body').find('.ra-hint').textContent.trim();
+  page.find('#ra-card-profile-calls').fire('click');
+  for (const [state, voiceDelayMs, expected] of [
+    ['', 0, /^So that others hear it, open Virtual Output/], ['missing', 80, /^So that others hear it/],
+    ['streaming', 80, /^Your voice now comes 80 ms later/], ['streaming', 0, /^Your answer sets up everything/],
+  ] as [string, number, RegExp][]) {
+    outputRouting.master = state ? ({ state } as never) : null;
+    engineHealth.voiceDelayMs = voiceDelayMs;
+    await nextTick();
+    assert.match(hint(), expected, `${state} ${voiceDelayMs}`);
+  }
+  unmount();
+  outputRouting.master = null;
+  engineHealth.voiceDelayMs = 0;
+  Object.assign(profileStore, { open: false, profiles: [], current: '' });
 });

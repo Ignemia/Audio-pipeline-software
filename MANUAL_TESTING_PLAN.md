@@ -775,7 +775,7 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 4. On **Stats**, speak: the numbers move. Switch a node off: its numbers become a dash.
 5. On **Settings**, change a value, look at another tab and come back: the change waits. **Cancel** discards it, **OK** keeps it.
 
-6. With a microphone and a virtual cable running, **Total delay** in the status bar shows a number. A longer **Look-ahead** in the Speech Gate raises it by the same amount within 5 seconds. At a first start (no saved settings), once a setup is chosen in **What do you mostly do?** and applied, `#ra-profile-delay` shows the same number. Resting the mouse on a name in **Stats** explains it.
+6. With a microphone and a virtual cable running, **Total delay** in the status bar shows a number. A longer **Look-ahead** in the Speech Gate raises it by the same amount within 5 seconds. At a first start (no saved settings), once a setup is chosen in **What do you mostly do?** and applied, the window says to choose a virtual input under **Virtual Output** (`#ra-profile-no-stream`) while none is streaming; with one streaming, `#ra-profile-delay` shows the same number. Resting the mouse on a name in **Stats** explains it.
 
 **Part C, nodes and the right-click menu** (Task GUI-003)
 

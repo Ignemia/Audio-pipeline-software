@@ -317,7 +317,7 @@ The same eight setups are the list **Set Up Everything at Once** on the Settings
 | Microphone further away, quiet room | the whole default chain (120 ms look-ahead), microphone level +5 dB, a compressor that lifts quiet speech, equalizer preset `radio` for the pitch in use |
 | Microphone further away, noisy place | the whole default chain (120 ms look-ahead), microphone level +4.5 dB, denoise at 40 dB, noise gate that closes further, equalizer preset `clarity` for the pitch in use |
 
-The other five use 60 ms of speech gate look-ahead to keep calls quick. Afterwards the window shows the total delay to enter in OBS.
+The other five use 60 ms of speech gate look-ahead to keep calls quick. Afterwards the window says that others hear the filters only through a virtual input chosen under **Virtual Output**; once one is streaming, it shows the total delay to enter in OBS instead.
 
 **Low-quality microphone hint:** a microphone that runs at 24 kHz or less, such as Bluetooth earbuds in a call, shows a hint in the microphone popup and in this window.
 
