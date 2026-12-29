@@ -196,7 +196,7 @@ User report: the gate opened on a voice call heard from another room and closed 
 
 **Latency budget (G1, hop-quantised):** `T_det = T_align + (k − 1)·T_hop + T_res + T_inf + T_poll + T_block`, with T_align ~ U(0, T_hop], k = hops until p̂ ≥ θ_on (typically 1–2, **to be measured**), T_res ≈ 0.32 ms (48→16 kHz, 32-tap polyphase, group delay 15.5 input samples), T_inf ≤ 1–3 ms, T_poll ≤ 2 ms, T_block ≤ one DSP block (2.7 ms @ 128/48 kHz). Silero: k = 1 → ≤ 40 ms, k = 2 → ≤ 72 ms, k = 4 → ≤ 136 ms, so k = 1 and 2 are inside the **120 ms default** lookahead (section 4b) and k = 4 is not (Q4: ≤ 250 ms acceptable). The guard `L ≥ T_det + ONSET_SAFETY_MS` is still measured online → `onset_clip_risk` (diagnostic only). T-LAT-1 is informative, not gating.
 
-**FSM** (per new `seq`): SILENT→ONSET when p̂ ≥ θ_on · ONSET→ACTIVE when held ≥ onsetMs (0 ⇒ immediate) · ONSET→SILENT when p̂ < θ_on · ACTIVE→HANGOVER when p̂ < θ_off ∧ held ≥ minHoldMs · HANGOVER→ACTIVE when p̂ ≥ θ_on · HANGOVER→SILENT after hangoverMs.
+**FSM** (per new `seq`): SILENT→ONSET when p̂ ≥ θ_on · ONSET→ACTIVE when held ≥ onsetMs (0 ⇒ immediate) · ONSET→SILENT when p̂ < θ_on · ACTIVE→HANGOVER when p̂ < θ_off ∧ held ≥ minHoldMs · HANGOVER→ACTIVE when p̂ ≥ θ_on · HANGOVER→SILENT after hangoverMs and p̂ < θ_off.
 
 **Fade (G2):** phase φ ∈ [0,1]; per sample φ += 1/(attack·fs) toward open, −1/(release·fs) toward closed; `g = g_floor + (1 − g_floor)·½(1 − cos πφ)`, `g_floor = 10^(floorDb/20)`.
 

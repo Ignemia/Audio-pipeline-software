@@ -22,7 +22,7 @@
 | `ModelController` | class | **new** | api | `src/api/model_controller/model_controller.py` |
 | `VadHealthReporter` | class | **new** | api | `src/api/vad_health_reporter/vad_health_reporter.py` |
 | `HealthController` | class | **edit** | api | `src/api/health_controller/health_controller.py` |
-| `SileroModelFetcher` | class | **edit** | model_fetcher | `tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py` |
+| `PinnedModelFetcher` (planned as `SileroModelFetcher`, which was removed) | class | **existing** | dsp_inference | `src/dsp_inference/pinned_model_fetcher/pinned_model_fetcher.py` |
 | `ModelAssetLocator` | class | **existing** | dsp_inference | `src/dsp_inference/model_asset_locator/model_asset_locator.py` |
 | `SpeechGateNode` | class | **edit** | dsp_nodes | `src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py` |
 | `SpeechDecisionEngine` | class | **edit** | dsp_nodes | `src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py` |
@@ -43,7 +43,7 @@ classDiagram
   class VadHealthReporter
   class IVoiceActivitySource
   class HealthController
-  class SileroModelFetcher
+  class PinnedModelFetcher
   class ModelAssetLocator
   class SpeechGateNode
   class SpeechDecisionEngine
@@ -53,7 +53,7 @@ classDiagram
   class RaSpeechGateModelCard
   class GoldenVectorSuite
   ModelController ..> ModelDownloadService
-  ModelDownloadService ..> SileroModelFetcher
+  ModelDownloadService ..> PinnedModelFetcher
   ModelDownloadService ..> ModelDownloadState
   ModelDownloadService ..> ModelAssetLocator
   ModelDownloadService ..> AudioPipelineService
@@ -87,7 +87,7 @@ Never starts implicitly (user decision 20261206-015); the HTTP thread only reads
 - `m_get_status_dict(model_id: str = ModelAssetId.SILERO.value) -> dict[str, object]`: Return state, present, sha256_ok, size_bytes, error, loaded and path of one model.
 
 ### `ModelDownloadState` (new, api)
-IDLE, RUNNING, DONE, FAILED.
+IDLE, RUNNING, CANCELLING, DONE, FAILED (`src/api/model_download_record/enums.py`).
 
 
 ### `ModelController` (new, api)
@@ -107,11 +107,10 @@ Exposes GET /api/health: app version, uptime, engine status and the speech gate 
 
 - `m_get_health(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: Return server version, uptime in seconds, and engine status.
 
-### `SileroModelFetcher` (edit, model_fetcher)
-Downloads one pinned file, verifies SHA-256 and writes it atomically into dest_dir.
+### `PinnedModelFetcher` (existing, dsp_inference; planned as `SileroModelFetcher`)
+Saves the licence of one catalog model, then downloads the model beside it and verifies the SHA-256.
 
-- `m_fetch(dest_dir: str | Path) -> ServiceResult[str]`: Download, verify and atomically write; nothing is written on any error.
-- `s_FetchModelAndLicense(dest_dir: str | Path, opener: Callable[[str], bytes] | None = None) -> ServiceResult[str]`: Fetch the MIT LICENSE first, then the pinned model; returns the model path.
+- `m_fetch(spec: ModelAssetSpec, dest_dir: str | Path) -> ServiceResult[str]`: Download, verify and atomically write; nothing is written on any error.
 
 ### `ModelAssetLocator` (existing, dsp_inference)
 Path override or the git-ignored assets/models default, checked against the pin.
@@ -122,26 +121,28 @@ Path override or the git-ignored assets/models default, checked against the pin.
 Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes.
 
 - `m_get_vad_status() -> VadStatus`: Return the hook state merged with model_loaded / vad_fault telemetry.
-- `m_prepare_vad_model(backend: str) -> Any`: Off the DSP thread: load the detector when this node is configured for backend.
-- `m_reload_vad_model(prepared: Any) -> bool`: DSP thread: install the prepared detector (no restart); True when it runs.
+- `m_prepare_vad_model(backend: str) -> IPreparedVoiceDetector | None` (of `IVoiceModelHost`): Off the DSP thread: load the detector when this node is configured for backend.
+- `m_reload_vad_model(prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]` (of `IVoiceModelHost`): DSP thread: install the prepared detector (no restart).
 
 ### `SpeechDecisionEngine` (edit, dsp_nodes)
 Owns the VAD runner and turns hop probabilities into a gate decision.
 
-- `m_prepare_runner(config: SpeechGateParameterConfig, backend: str) -> tuple[VadBackendId, str, Any] | None`: Off the DSP thread: build the runner for backend (runner None = already running).
-- `m_reload_runner(config: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None) -> bool`: DSP thread: install a prepared runner, never build one; True when the backend runs.
+- `DetectorRunnerHost.m_prepare_runner(config: SpeechGateParameterConfig, backend: str) -> PreparedDetectorRunner | None`: Off the DSP thread: build the runner for backend (runner None = already running). Planned on this class, built on `DetectorRunnerHost`.
+- `DetectorRunnerHost.m_reload_runner(config: SpeechGateParameterConfig, prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]`: DSP thread: install a prepared runner, never build one.
 
 ### `AudioPipelineService` (edit, dsp_graph)
 Evaluates Master DAG chain and dynamic 4-mode Audition monitor output.
 
-- `m_prepare_voice_models(backend: str) -> list[tuple[IVoiceActivitySource, Any]]`: Off the DSP thread: load a detector for every source configured for backend.
-- `m_reload_voice_models(prepared: list[tuple[IVoiceActivitySource, Any]]) -> ServiceResult[bool]`: DSP thread: install prepared detectors; ERROR when none or any one did not load.
+- `m_prepare_voice_models(backend: str) -> list[PreparedVoiceModel]`: Off the DSP thread: load a detector for every source configured for backend.
+- `m_reload_voice_models(prepared: list[PreparedVoiceModel]) -> ServiceResult[bool]`: DSP thread: install prepared detectors; ERROR when none or any one did not load.
 
 ### `SpeechGateApiWiring` (new, app)
 Binds the explicit model download (reloading detectors when done) and the hook routes.
 
 - `s_ReloadDetectors(pipeline: AudioPipelineService, executor: INodeCommandExecutor) -> ServiceResult[bool]`: Load detectors on the calling thread, then swap them in on the DSP thread.
-- `s_Register(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_fn: Callable[[Path], ServiceResult[str]] = SileroModelFetcher.s_FetchModelAndLicense, model_path: str | None = None) -> bool`: Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes.
+- `s_BuildDownloads(pipeline: AudioPipelineService, executor: INodeCommandExecutor, fetch_model: Callable[[Path], ServiceResult[str]] | None = None, model_path: str | None = None) -> ModelDownloadService`: Create the download of every catalog model, each fetched by `PinnedModelFetcher`.
+- `s_BuildHook(pipeline: AudioPipelineService, engine: AudioEngineService) -> VadHookBroadcasterService`: Create the push hook over the live speech sources.
+- `s_Register(router: ApiRouter, downloads: ModelDownloadService, hook: VadHookBroadcasterService) -> bool`: Register the model download routes and the /api/hooks/vad status and test routes.
 
 ### `SpeechGateModelApi` (new, webapp)
 Reactive speechGateModel state with fetchModelStatus, startModelDownload and fetchHookClients (explicit download only).
@@ -174,12 +175,12 @@ sequenceDiagram
   participant SpeechGateModelApi
   participant ModelController
   participant ModelDownloadService
-  participant SileroModelFetcher
+  participant PinnedModelFetcher
   participant AudioPipelineService
   RaSpeechGateModelCard->>SpeechGateModelApi: startModelDownload()
   SpeechGateModelApi->>ModelController: POST /api/models/silero/download
   ModelController->>ModelDownloadService: m_start()
-  ModelDownloadService->>SileroModelFetcher: s_FetchModelAndLicense(dir)
+  ModelDownloadService->>PinnedModelFetcher: m_fetch(spec, dir)
   ModelDownloadService->>AudioPipelineService: m_reload_voice_models()
   SpeechGateModelApi->>ModelController: GET /api/models/silero
 ```
@@ -189,7 +190,7 @@ sequenceDiagram
 |---|---|---|---|---|
 | S1 | Golden vectors for the heuristic runner (append-only) | tests | `tests/golden/golden_vector_suite/golden_vector_suite.py`, `tests/golden/golden_constants/golden_constants.py` | `pytest tests/test_golden -q` |
 | S2 | IVoiceActivitySource.m_get_vad_status, VadHealthReporter and the HealthController vad block | api | `src/api/vad_health_reporter/vad_health_reporter.py`, `src/api/health_controller/health_controller.py`, `src/dsp_nodes/speech_gate/speech_gate_node/utils.py` | `pytest tests/test_api/test_m13_health_vad_api.py -q` |
-| S3 | ModelDownloadState, ModelDownloadService (single-flight, reload hook), fetcher s_FetchModelAndLicense | api | `src/api/model_download_service/model_download_service.py`, `src/api/model_download_service/enums.py`, `tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py` | `pytest tests/test_api/test_model_download_service.py tests/test_dsp_inference/test_pinned_model_fetcher.py -q` |
+| S3 | ModelDownloadState, ModelDownloadService (single-flight, reload hook), pinned model fetch | api | `src/api/model_download_service/model_download_service.py`, `src/api/model_download_record/enums.py`, `src/dsp_inference/pinned_model_fetcher/pinned_model_fetcher.py` | `pytest tests/test_api/test_model_download_service.py tests/test_dsp_inference/test_pinned_model_fetcher.py -q` |
 | S4 | ModelController, routes, HTTP 409 mapping, runner reload chain, composition | api | `src/api/model_controller/model_controller.py`, `src/api/api_route_constants/api_route_constants.py`, `src/api/http_status_mapper/http_status_mapper.py`, `src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py`, `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` | `pytest tests/test_api/test_model_api.py tests/test_dsp/test_speech_gate_reload.py -q` |
 | S5 | Webapp download card, health-driven banner and hook client count | webapp | `frontend/webapp/src/workstation/speechGateModelApi.ts`, `frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue`, `frontend/webapp/src/components/panels/RaPanelSpeechGate.vue` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
 | S6 | Docs: GUI_SPECIFICATION 8.1, MANUAL_TESTING_PLAN TC21, ARCHITECTURE routes | docs | `MANUAL_TESTING_PLAN.md`, `GUI_SPECIFICATION.md`, `ARCHITECTURE.md` | `py tools/docs_extractor/__init__.py --verify` |
@@ -221,7 +222,7 @@ sequenceDiagram
 - **D4**: The pinned SHA-256 and URL live in the fetcher constants (one home); the API never accepts a URL from the client.
 - **D5**: AS-BUILT: the health aggregation lives in VadHealthReporter (new api class, fed by pipeline.m_get_voice_activity_sources) instead of AudioEngineService.m_get_vad_health, because the engine file is at its 500-line limit.
 - **D6**: AS-BUILT: after a download only the gates set to Silero get a new detector, built on the download thread (gates already running it are skipped). The prepared runners travel inside the executor command, so the DSP thread only installs them, never builds, and refuses a preparation made stale by a settings change. The status reports `loaded`, or why not (no gate uses the model, or a fallback still runs). Injected (pinned) runners are never replaced.
-- **D7**: AS-BUILT: the service receives the fetcher as an injected callable (SileroModelFetcher.s_FetchModelAndLicense, licence first, then the model) from SpeechGateApiWiring, so src/api never imports tools/. The Docker runtime image copies tools/model_fetcher for that reason.
+- **D7**: AS-BUILT: `SpeechGateApiWiring` (`src/app`) builds the download of each catalog model from `PinnedModelFetcher` (`src/dsp_inference`; licence first, then the model) and gives it to `ModelDownloadService`. Nothing is injected from `tools/`, and the Docker runtime image does not copy `tools/model_fetcher`.
 - **D8**: AS-BUILT: a second start returns StatusCode.CONFLICT, which HttpStatusMapper maps to HTTP 409.
 - **O1**: DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. Built as the info text of RaSpeechGateModelCard plus the existing live-card banner.
 - **O2**: DECIDED 2026-12-10 (user): deferred: the installer download step belongs to M21.

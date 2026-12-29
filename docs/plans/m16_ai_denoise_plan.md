@@ -95,7 +95,7 @@ The shared model library and GPU detection, schema V5 settings, the model and st
 | `DependencyRules` | class | **edit** | tests | `tests/architecture/dependency_rules/dependency_rules.py` | Adds src.dsp_inference (may import dsp_core, dsp_math); dsp_nodes may import it. |
 | `ModelDownloadService` | class | **edit** | api | `src/api/model_download_service/model_download_service.py` | One download at a time, any catalog model. |
 | `ModelController` | class | **edit** | api | `src/api/model_controller/model_controller.py` | GET /api/models, GET /api/models/<id>, POST /api/models/<id>/download. The silero routes keep working. |
-| `PinnedModelFetcher` | class | **new** | tools | `tools/model_fetcher/pinned_model_fetcher/pinned_model_fetcher.py` | SileroModelFetcher generalised to any ModelAssetSpec; atomic write, hash check, licence file. |
+| `PinnedModelFetcher` | class | **new** | dsp_inference | `src/dsp_inference/pinned_model_fetcher/pinned_model_fetcher.py` | SileroModelFetcher generalised to any ModelAssetSpec; atomic write, hash check, licence file. |
 | `DenoiseController` | class | **new** | api | `src/api/denoise_controller/denoise_controller/denoise_controller.py` | GET /api/denoise/status: adapters, detected tier, ladder, Inworld runtime state, live node status. |
 | `DefaultSettingsFactory` | class | **edit** | config | `src/config/default_settings_factory/default_settings_factory.py` | New denoise defaults (section 5). |
 | `SettingsSchemaMigrator` | class | **edit** | config | `src/config/settings_schema_migrator/settings_schema_migrator.py` | V4 to V5. |
@@ -630,7 +630,7 @@ Commits stay separate: code, Markdown docs, generated deck. Branch `feature/M-16
 **Differences from the plan**
 - Added classes: `InferenceConstants`, `DenoiseHardwareAdvisor` (the adapter-to-engines table; 16-003's ladder uses it), `DenoiseApiWiring`, and the enums `DenoiseGpuTier` (since removed), `DenoisePresetId`.
 - The model catalog has no `inworld` entry: Inworld is installed by command, not downloaded as a file.
-- `ModelAssetSpec` also carries the title, file name and licence URL. `PinnedModelFetcher` reuses `SileroModelFetcher`, which stays.
+- `ModelAssetSpec` also carries the title, file name and licence URL. `PinnedModelFetcher` reused `SileroModelFetcher` when built; that class was removed later, and `PinnedModelFetcher` (in `src/dsp_inference`) fetches every model.
 - The installer takes the Inworld package as a zip of the pinned commit, so it does not need git.
 - Inworld's delay inside its process measures 2,944 samples; with hop framing that is the planned 3,424.
 - T-16001-07 is the existing GUI contract test. The live Inworld test (T-16002-04) runs only with `RA_LIVE_GPU=1`.

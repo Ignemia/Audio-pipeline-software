@@ -88,8 +88,8 @@ A node whose decisions are broadcast (push hook, virtual push-to-talk).
 - `m_consume_vad_events(out: list[VoiceActivityEvent], max_n: int) -> int`: Move up to max_n pending edge events into out; returns the count (broadcaster).
 - `m_is_vad_broadcast_enabled() -> bool`: Return False for audition shadow clones, which must never drive external hooks.
 - `m_release_vad(reason: VoiceActivityReason) -> bool`: DSP thread: publish active:false now when the node stops being processed.
-- `m_reload_vad_model(prepared: Any) -> bool`: DSP thread: install the prepared detector (never builds); True when it runs.
-- `m_get_vad_status() -> dict[str, object]`: Return node_id, active, probability, state, backend, model_loaded and vad_fault.
+- `m_reload_vad_model(prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]`: DSP thread: install the prepared detector (never builds). Now declared by `IVoiceModelHost`, not by `IVoiceActivitySource`.
+- `m_get_vad_status() -> VadStatus`: Return node_id, active, probability, state, backend, model_loaded and vad_fault.
 
 ### `SpeechGateEventRing` (existing, dsp_nodes)
 Fixed-capacity FIFO; when full the newest event is dropped and counted.
@@ -105,11 +105,11 @@ active:true is published at decision time (L ms of free pre-roll before the audi
 Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes.
 
 - `m_get_vad_snapshot() -> VoiceActivityEvent`: Return the currently published hook state.
-- `m_get_vad_status() -> dict[str, object]`: Return the hook state merged with model_loaded / vad_fault telemetry.
+- `m_get_vad_status() -> VadStatus`: Return the hook state merged with model_loaded / vad_fault telemetry.
 - `m_consume_vad_events(out: list[VoiceActivityEvent], max_n: int) -> int`: Broadcaster thread: pop pending edge events.
 - `m_is_vad_broadcast_enabled() -> bool`: False for audition shadow clones.
 - `m_release_vad(reason: VoiceActivityReason) -> bool`: Unwired from the chain: release the hook and forget the decision (no stale re-press).
-- `m_reload_vad_model(prepared: Any) -> bool`: DSP thread: install the prepared detector (no restart); True when it runs.
+- `m_reload_vad_model(prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]` (of `IVoiceModelHost`): DSP thread: install the prepared detector (no restart).
 
 ### `SseClientRegistry` (edit, api)
 Registers, broadcasts to and closes client channels; never blocks the publisher.
@@ -187,14 +187,14 @@ Microservice managing embedded HTTP server lifecycle, socket binding, and daemon
 Evaluates Master DAG chain and dynamic 4-mode Audition monitor output.
 
 - `m_get_voice_activity_sources() -> list[IVoiceActivitySource]`: Return the graph's broadcasting speech sources (audition shadow clones excluded).
-- `m_reload_voice_models(prepared: list[tuple[IVoiceActivitySource, Any]]) -> ServiceResult[bool]`: DSP thread: install prepared detectors; ERROR when none or any one did not load.
+- `m_reload_voice_models(prepared: list[PreparedVoiceModel]) -> ServiceResult[bool]`: DSP thread: install prepared detectors; ERROR when none or any one did not load.
 - `m_process_block(raw_input: np.ndarray, far_end_reference: np.ndarray | None = None, ref_has_signal: bool = False) -> PipelineBlockOutput`: Compute Master DAG output and crossfaded Monitor output for one block.
 
 ### `SpeechGateApiWiring` (new, app)
 Binds the explicit model download (reloading detectors when done) and the hook routes.
 
 - `s_ReloadDetectors(pipeline: AudioPipelineService, executor: INodeCommandExecutor) -> ServiceResult[bool]`: Load detectors on the calling thread, then swap them in on the DSP thread.
-- `s_Register(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_fn: Callable[[Path], ServiceResult[str]] = SileroModelFetcher.s_FetchModelAndLicense, model_path: str | None = None) -> bool`: Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes.
+- `s_Register(router: ApiRouter, downloads: ModelDownloadService, hook: VadHookBroadcasterService) -> bool`: Register the model download routes and the /api/hooks/vad status and test routes; `s_BuildDownloads` and `s_BuildHook` beside it create the two services (the models are fetched by `PinnedModelFetcher`).
 
 ## 5. Constants & Parameters
 | Constant | Value | Unit | Rationale |
