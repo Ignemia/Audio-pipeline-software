@@ -63,10 +63,10 @@ class TestSpeechGateAsyncHops:
 
     @staticmethod
     def c_WaitForHops(engine: Any, hops: int) -> bool:
-        """Block until the worker has inferred `hops` hops (its published sequence number)."""
+        """Block until the worker has inferred `hops` hops (the scripted runner counts them)."""
         try:
             deadline = time.time() + WAIT_S
-            while engine.m_get_worker().m_get_slot().m_read()[1] < hops:
+            while engine.m_get_runner().m_index < hops:
                 if time.time() > deadline:
                     return False
                 time.sleep(0.001)

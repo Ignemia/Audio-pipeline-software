@@ -8,13 +8,7 @@ import numpy as np
 
 from src.common import WorkerThread
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
-from src.dsp_math import (
-    DspUnitConverter,
-    LatestValueSlot,
-    MonoHopFramer,
-    SpscRingBuffer,
-    StreamingResampler,
-)
+from src.dsp_math import DspUnitConverter, MonoHopFramer, SpscRingBuffer, StreamingResampler
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.win32 import AudioThreadPriority
 
@@ -25,8 +19,8 @@ class VadInferenceWorker:
     The DSP thread only calls m_push (ring write, drop-newest when full) and m_drain_hops.
     The thread queues the effective probability (speech, or max(speech, singing) when singing
     opens the gate) of every hop in a hop queue, so the DSP thread steps the decision once per
-    hop (KD-018 C1), and also publishes it with a sequence number into a LatestValueSlot. Any
-    runner exception latches a fault until m_reset so the node can apply its fail policy.
+    hop (KD-018 C1). Any runner exception latches a fault until m_reset so the node can apply
+    its fail policy.
     """
 
     def __init__(self, ring_capacity: int = SpeechGateConstants.SAMPLE_RING_CAPACITY) -> None:
@@ -46,14 +40,12 @@ class VadInferenceWorker:
                 SpeechGateConstants.SYNC_RESULT_CAPACITY, dtype=np.float32
             )
             self.__m_result_count: int = 0
-            self.__m_slot: LatestValueSlot = LatestValueSlot()
             self.__m_hop_queue: SpscRingBuffer = SpscRingBuffer(
                 SpeechGateConstants.HOP_QUEUE_CAPACITY
             )
             self.__m_hop_one: np.ndarray = np.zeros(1, dtype=np.float32)
             self.__m_dropped_hops: int = 0
             self.__m_runner: Any = None
-            self.__m_seq: int = 0
             self.__m_fault: bool = False
             self.__m_fault_message: str = ""
             self.__m_singing_opens: bool = False
@@ -179,8 +171,6 @@ class VadInferenceWorker:
                 return False
             self.__m_last_inference_us = (time.perf_counter_ns() - t0) / DspBaseConstants.NS_PER_US
             p = self.__m_effective_probability(runner)
-            self.__m_seq += 1
-            self.__m_slot.m_publish(p, self.__m_seq)
             if queue_hops:
                 return self.__m_queue_hop(p)
             if self.__m_result_count >= self.__m_results.shape[0]:
@@ -290,7 +280,7 @@ class VadInferenceWorker:
             pass
 
     def m_reset(self) -> bool:
-        """Clear queued audio and hops, resampler/framer/runner state, slot and the fault."""
+        """Clear queued audio and hops, resampler/framer/runner state and the fault."""
         try:
             self.__m_ring.m_reset()
             self.__m_hop_queue.m_skip(self.__m_hop_queue.m_available_read())
@@ -299,8 +289,6 @@ class VadInferenceWorker:
             self.__m_framer.m_reset()
             if self.__m_runner is not None:
                 self.__m_runner.m_reset()
-            self.__m_slot.m_reset()
-            self.__m_seq = 0
             self.__m_result_count = 0
             self.__m_fault = False
             self.__m_fault_message = ""
@@ -308,15 +296,6 @@ class VadInferenceWorker:
             return True
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_get_slot(self) -> LatestValueSlot:
-        """Return the (p_eff, seq) mailbox, written after every hop."""
-        try:
-            return self.__m_slot
-        except Exception as exc:
-            raise RuntimeError("VAD worker slot unavailable") from exc
         finally:
             pass
 

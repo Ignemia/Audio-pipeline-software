@@ -84,14 +84,14 @@
 - Tooling: PyTorch in a separate training venv (`requirements-training.txt`, D7; never imported by `src/`), exported to stateful ONNX (`assets/models/resonant_vad_cnn.onnx`) with parity ≤ `1e-4`.
 
 ## 7. Real-time architecture notes (AGENTS rules)
-- **Zero-allocation audio thread (C6)**: `StreamingResampler.process()` allocates (`np.concatenate` + `np.empty`), so **both `StreamingResampler` and `MonoHopFramer` live on `VadInferenceWorker`**, NOT the audio thread! The audio thread only does: `CircularDelayLine.write_and_read()` + `SpscSampleRing.try_push(raw_host_rate_buf)` (pure slice copy, 0 allocations) + `LatestValueSlot.read()` (since the KD-018 fix, 2026-12-14: a drain of the per-hop decision queue, one smoother/FSM step per hop) + `SpeechProbabilitySmoother` + `SpeechGateStateMachine` + `GateFadeEnvelope`.
+- **Zero-allocation audio thread (C6)**: `StreamingResampler.process()` allocates (`np.concatenate` + `np.empty`), so **both `StreamingResampler` and `MonoHopFramer` live on `VadInferenceWorker`**, NOT the audio thread! The audio thread only does: `CircularDelayLine.write_and_read()` + `SpscSampleRing.try_push(raw_host_rate_buf)` (pure slice copy, 0 allocations) + a drain of the per-hop decision queue (one smoother/FSM step per hop, KD-018 fix, 2026-12-14) + `SpeechProbabilitySmoother` + `SpeechGateStateMachine` + `GateFadeEnvelope`.
 - **Dual execution mode for deterministic offline/CI tests (C7)**: `VadExecutionMode.SYNCHRONOUS` (default when constructed standalone — used by `NodeCliRunner` / `OfflineBlockRenderer`, `GoldenVectorStore`, and unit tests; 100% bit-exact deterministic, zero thread leaks) vs `VadExecutionMode.ASYNC_WORKER` (started/stopped by `AudioEngineService` via `IAsyncWorkerNode` capability interface in `src/dsp_core/`).
 - **Optional `onnxruntime` for CI compatibility (C8)**: `requirements-ci.txt` intentionally excludes `onnxruntime`. `OnnxSessionHost` imports `onnxruntime` dynamically via `importlib.import_module("onnxruntime")` so `pyrefly check` and `pytest` pass with 0 errors / 0 warnings in CI, falling back cleanly to `HeuristicVadRunner` when `onnxruntime` or the model file is absent.
 - One class per file and folder (the `keys.py` / `modes.py` bundle exception that M13 was planned with no longer exists), every method returns a typed non-`None` value, all constants in `Enum`/constant classes.
 
 ## 8. How this reshapes M13
 - **13-000** (this research & full plan deck) → **done**; 13-001 and 13-003 below are built, of 13-002 the toolchain (no trained weights yet).
-- **13-001** `SpeechGateNode` + runners (Silero v5 MIT adapter, Heuristic fallback, `SpscSampleRing`, `LatestValueSlot`, `MonoHopFramer`, `MelFilterbank`, `VadInferenceWorker`, `IAsyncWorkerNode`, FSM, fade, catalog, `DefaultSettingsFactory`, `import_domains.py`, CLI, UI).
+- **13-001** `SpeechGateNode` + runners (Silero v5 MIT adapter, Heuristic fallback, `SpscSampleRing`, `MonoHopFramer`, `MelFilterbank`, `VadInferenceWorker`, `IAsyncWorkerNode`, FSM, fade, catalog, `DefaultSettingsFactory`, `import_domains.py`, CLI, UI).
 - **13-002** `ResonantVAD-CNN` training pipeline (`tools/vad_training/`), log-mel vs MFCC ablation, stateful ONNX export & benchmark report.
 - **13-003** Multi-client SSE/PTT hook (`VadHookBroadcasterService`, `VadHookController`, 3 routes) on top of `IVoiceActivitySource`.
 

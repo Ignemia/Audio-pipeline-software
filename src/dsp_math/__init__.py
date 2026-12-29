@@ -37,7 +37,6 @@ from src.dsp_math.high_pass_sos_designer import HighPassSosDesigner
 from src.dsp_math.i_curve_interpolator import ICurveInterpolator
 from src.dsp_math.k_weighting_loudness_meter import KWeightingLoudnessMeter
 from src.dsp_math.late_hop_monitor import LateHopMonitor
-from src.dsp_math.latest_value_slot import LatestValueSlot
 from src.dsp_math.level_meter import LevelMeter
 from src.dsp_math.mel_filterbank import MelFilterbank
 from src.dsp_math.mono_hop_framer import MonoHopFramer
@@ -73,7 +72,6 @@ from src.dsp_math.variable_rate_resampler import VariableRateResampler
 from src.dsp_math.window_factory import WindowFactory
 
 __all__ = [
-    "LatestValueSlot",
     "MonoHopFramer",
     "RingBufferConstants",
     "RingBufferKeys",
