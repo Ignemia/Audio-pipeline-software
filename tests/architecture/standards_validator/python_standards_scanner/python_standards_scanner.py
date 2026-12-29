@@ -10,6 +10,8 @@ from tests.architecture.standards_validator.python_standards_scanner.utils impor
     Ast_Has_Decorator,
     Ast_Has_Docstring,
     Ast_Is_Enum_Class,
+    Ast_Module_Level,
+    Ast_Nested_Functions,
     Naming_To_Snake_Case,
 )
 from tests.architecture.standards_validator.python_structure_scanner import (
@@ -123,7 +125,7 @@ class PythonStandardsScanner:
         """Validate directory-per-class and one-class-per-file rules."""
         ok: bool = True
         try:
-            top_classes = [n for n in tree.body if isinstance(n, ast.ClassDef)]
+            top_classes = [n for n in Ast_Module_Level(tree.body) if isinstance(n, ast.ClassDef)]
             non_enum = [c for c in top_classes if not Ast_Is_Enum_Class(c)]
             fname = py_path.name
             if fname in ("__init__.py", "__main__.py"):
@@ -202,6 +204,17 @@ class PythonStandardsScanner:
                     )
                 )
                 ok = False
+            elif not (py_path.parent / "__init__.py").is_file():
+                violations.append(
+                    StandardsViolation(
+                        StandardsRuleId.DIR_PER_CLASS,
+                        ViolationSeverity.ERROR,
+                        rel_str,
+                        1,
+                        f"Class folder {expected} needs an __init__.py",
+                    )
+                )
+                ok = False
             return ok
         except Exception:
             raise
@@ -217,16 +230,43 @@ class PythonStandardsScanner:
         """Validate naming, return annotations, docstrings, and try/except/finally."""
         ok: bool = True
         try:
-            for node in tree.body:
+            may_be_loose = rel_str.startswith(StandardsConfig.TEST_ROOT) or (
+                rel_str.rsplit("/", 1)[-1] in StandardsConfig.LOOSE_FUNCTION_FILES
+            )
+            for node in Ast_Module_Level(tree.body):
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     if not self.__m_validate_function(rel_str, node, None, violations):
                         ok = False
+                    if not may_be_loose:
+                        ok = False
+                        violations.append(
+                            StandardsViolation(
+                                StandardsRuleId.ONE_CLASS_PER_FILE,
+                                ViolationSeverity.ERROR,
+                                rel_str,
+                                node.lineno,
+                                f"Function '{node.name}' must stand in utils.py or dsp.py",
+                            )
+                        )
                 elif isinstance(node, ast.ClassDef):
                     for item in node.body:
                         if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and not (
                             self.__m_validate_function(rel_str, item, node, violations)
                         ):
                             ok = False
+            for node in Ast_Nested_Functions(tree):
+                is_shell, problem = Ast_Check_Try_Except_Finally(node)
+                if not is_shell:
+                    ok = False
+                    violations.append(
+                        StandardsViolation(
+                            StandardsRuleId.CONTROL_FLOW,
+                            ViolationSeverity.ERROR,
+                            rel_str,
+                            node.lineno,
+                            f"Nested function: {problem}",
+                        )
+                    )
             return ok
         except Exception:
             raise

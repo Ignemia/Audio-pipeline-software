@@ -25,6 +25,10 @@ class StandardsConfig:
         }
     )
 
+    # Only these files, and tests, may hold functions outside a class (main.py: the entry point).
+    LOOSE_FUNCTION_FILES: frozenset[str] = frozenset({"utils.py", "dsp.py", "main.py"})
+    TEST_ROOT: str = "tests/"
+
     # Names a class must take over from a library base; no other class may use them.
     LIBRARY_NAMES: dict[str, frozenset[str]] = {
         "BaseHTTPRequestHandler": frozenset(

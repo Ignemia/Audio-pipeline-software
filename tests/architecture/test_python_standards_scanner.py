@@ -33,6 +33,8 @@ class TestPythonStandardsScanner:
             target = tmp_path / rel_path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(source, encoding="utf-8")
+            if target.stem == target.parent.name:  # a class folder is a package
+                (target.parent / "__init__.py").write_text('"""Doc."""\n', encoding="utf-8")
             found = PythonStandardsScanner(tmp_path).m_scan_file(target)
             return [one.m_message for one in found if one.m_is_error()]
         except Exception:
@@ -209,6 +211,86 @@ class TestPythonStandardsScanner:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("rel_path", "is_allowed"),
+        [
+            ("src/probe/probe.py", False),
+            ("src/probe/__init__.py", False),
+            ("src/probe/utils.py", True),
+            ("src/probe/dsp.py", True),
+            ("tests/probe/probe.py", True),
+        ],
+    )
+    def test_reports_a_loose_function_where_no_function_belongs(
+        self, tmp_path: Path, rel_path: str, is_allowed: bool
+    ) -> None:
+        """Only utils.py, dsp.py and tests hold functions outside a class."""
+        try:
+            loose = f'\n\ndef Probe_Run() -> bool:\n{SHELL}'
+            is_class_file = rel_path.endswith("probe.py")
+            source = CLASS_SOURCE + loose if is_class_file else '"""Doc."""\n' + loose
+            found = self.c_Messages(tmp_path, rel_path, source)
+            expected = ["Function 'Probe_Run' must stand in utils.py or dsp.py"]
+            assert found == ([] if is_allowed else expected)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_reports_a_class_folder_without_init(self, tmp_path: Path) -> None:
+        """A class folder is a package."""
+        try:
+            target = tmp_path / "src" / "probe" / "probe.py"
+            target.parent.mkdir(parents=True)
+            target.write_text(CLASS_SOURCE, encoding="utf-8")
+            found = PythonStandardsScanner(tmp_path).m_scan_file(target)
+            assert [one.m_message for one in found] == ["Class folder probe needs an __init__.py"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("opening", ["if FLAG:", "try:", "for one in ():", "with lock:"])
+    def test_reports_definitions_inside_a_top_level_block(
+        self, tmp_path: Path, opening: str
+    ) -> None:
+        """A function and a second class in a block follow the same rules as outside it."""
+        try:
+            closing = "except ImportError:\n    pass\n" if opening == "try:" else ""
+            inside = (
+                f"\n\n{opening}\n    class Other:\n        \"\"\"Doc.\"\"\"\n\n"
+                f"    def lower_case():\n        return 1\n{closing}"
+            )
+            found = self.c_Messages(tmp_path, "src/probe/utils.py", '"""Doc."""' + inside)
+            for part in (
+                "utils.py must not hold classes",
+                "'lower_case' must use Capital_Snake_Case",
+                "'lower_case' must declare",
+                "'lower_case' must begin with a docstring",
+                "'lower_case': Missing try",
+            ):
+                assert any(part in message for message in found), (part, found)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_reports_a_nested_function_without_the_shell(self, tmp_path: Path) -> None:
+        """A helper inside a method wraps its work like the method does."""
+        try:
+            inside = (
+                'def helper() -> bool:\n                """Doc."""\n'
+                "                return True\n\n            return helper()"
+            )
+            method = METHOD_SHELL.replace("return True", inside)
+            source = self.c_ClassFile(f"    def m_run(self) -> bool:\n{method}")
+            found = self.c_Messages(tmp_path, "src/probe/probe.py", source)
+            assert found == ["Nested function: Missing try...except...finally block"]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_reports_what_stands_inside_a_method(self, tmp_path: Path) -> None:
         """A class, an untyped helper without docstring and a quoted None are reported."""
         try:
@@ -228,6 +310,8 @@ class TestPythonStandardsScanner:
                 "Nested 'helper' must begin with a docstring",
                 "Nested 'helper' must declare an explicit non-None return annotation",
                 "Nested 'told' must declare an explicit non-None return annotation",
+                "Nested function: Missing try...except...finally block",
+                "Nested function: Missing try...except...finally block",
             ]
         except Exception:
             raise

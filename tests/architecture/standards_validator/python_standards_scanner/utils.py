@@ -138,3 +138,43 @@ def Ast_Check_Try_Except_Finally(
         return (False, f"AST inspection error: {exc}")
     finally:
         pass
+
+
+def Ast_Module_Level(body: list[ast.stmt]) -> list[ast.stmt]:
+    """Return the statements of a module, with what its if, try and loop blocks hold."""
+    try:
+        found: list[ast.stmt] = []
+        for stmt in body:
+            found.append(stmt)
+            if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            for child in ast.iter_child_nodes(stmt):
+                if isinstance(child, ast.stmt):
+                    found.extend(Ast_Module_Level([child]))
+                elif isinstance(child, (ast.ExceptHandler, ast.match_case)):
+                    found.extend(Ast_Module_Level(child.body))
+        return found
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Ast_Nested_Functions(tree: ast.Module) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
+    """Return every function that stands inside another function, each once."""
+    try:
+        found: dict[ast.FunctionDef | ast.AsyncFunctionDef, None] = {}
+        for outer in ast.walk(tree):
+            if not isinstance(outer, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for inner in ast.walk(outer):
+                if inner is not outer and isinstance(
+                    inner, (ast.FunctionDef, ast.AsyncFunctionDef)
+                ):
+                    found[inner] = None
+        return list(found)
+    except Exception:
+        raise
+    finally:
+        pass
+
