@@ -771,7 +771,7 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 
 **Part B, three window sizes** (Task GUI-002)
 
-3. Open each tab (**Graph view**, **Stats**, **Settings**, **Compare**) at 720 x 480 (the minimize button in the title bar), 1200 x 800 (the close button) and 1600 x 900 (the maximize button). Nothing is cut off and the text is readable. In the small window, **Settings** shows four tabs and **Compare** has **Sound** and **Details**.
+3. Open each tab (**Graph view**, **Stats**, **Settings**, **Compare**) at 720 x 480 (the minimize button in the title bar), 1200 x 800 (the close button) and 1600 x 900 (the maximize button). Nothing is cut off and the text is readable. In the small window, **Settings** shows five tabs (four while the app sends no hardware report: **Your PC** is missing then) and **Compare** has **Sound** and **Details**.
 4. On **Stats**, speak: the numbers move. Switch a node off: its numbers become a dash.
 5. On **Settings**, change a value, look at another tab and come back: the change waits. **Cancel** discards it, **OK** keeps it.
 
