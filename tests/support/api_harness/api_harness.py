@@ -14,6 +14,7 @@ from src.api import (
     ApiRouter,
     DeviceController,
     EngineControlController,
+    HardwareController,
     HealthController,
     HostOriginGuard,
     HttpControlServerService,
@@ -51,6 +52,7 @@ from src.config import (
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.dsp_inference import ModelAssetId
+from src.hardware import HardwareFactReader, HardwareReportService
 from src.visualizer import TelemetryCollectorService
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
@@ -213,6 +215,9 @@ class ApiHarness:
                     )
                 ),
                 VadHookController(self.m_vad_hook),
+                HardwareController(
+                    HardwareReportService(HardwareFactReader(), lambda: ()).m_get_report
+                ),
                 recordings,
             )
             for controller in controllers:
