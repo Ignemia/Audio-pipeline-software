@@ -29,7 +29,6 @@ class RecorderConstants:
     ID_TIME_CUT_DIGITS: int = 3  # microseconds cut down to milliseconds
     ID_DEFAULT_TAG: str = "master"
     ID_TAG_MAX_CHARS: int = 24
-    ID_FALLBACK: str = f"{ID_PREFIX}fallback"
     WRITER_THREAD_NAME: str = "SimplyVoiceDualTrackWriter"
     NOTICE_RATE_CHANGED: str = (
         "It ends where the sample rate was changed; start a new recording for the new rate."
@@ -40,6 +39,7 @@ class RecorderConstants:
     NOTICE_SAMPLES_LOST: str = (
         "The disk was too slow: {lost_ms} ms of sound are missing, so the recording has jumps."
     )
+    NOTICE_NOT_WRITTEN: str = "{lost_ms} ms of sound could not be written; is the disk full?"
     MSG_ALREADY_RECORDING: str = "Recording is already in progress"
     MSG_NOT_RECORDING: str = "No active recording to stop"
     MSG_NOT_FOUND: str = "Recording not found"

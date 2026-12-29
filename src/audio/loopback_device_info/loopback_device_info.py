@@ -1,8 +1,6 @@
 """Immutable descriptor of a Windows playback endpoint eligible for WASAPI loopback."""
 
 from src.audio.loopback_json_keys import LoopbackJsonKeys
-from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
-from src.dsp_core import DspBaseConstants
 
 
 class LoopbackDeviceInfo:
@@ -12,16 +10,16 @@ class LoopbackDeviceInfo:
         self,
         endpoint_id: str,
         name: str,
-        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
-        channels: int = WasapiLoopbackConstants.FALLBACK_CHANNELS,
+        sample_rate: int | None = None,
+        channels: int | None = None,
         is_default: bool = False,
     ) -> None:
-        """Initialize loopback playback endpoint descriptor."""
+        """Describe one speaker; a rate or channel count of None is unknown."""
         try:
             self.__m_endpoint_id: str = endpoint_id
             self.__m_name: str = name
-            self.__m_sample_rate: int = sample_rate
-            self.__m_channels: int = channels
+            self.__m_sample_rate: int | None = sample_rate
+            self.__m_channels: int | None = channels
             self.__m_is_default: bool = is_default
         except Exception as exc:
             raise RuntimeError(f"Failed initializing LoopbackDeviceInfo: {exc}") from exc
@@ -46,12 +44,12 @@ class LoopbackDeviceInfo:
         finally:
             pass
 
-    def m_get_sample_rate(self) -> int:
-        """Return native mix sample rate in Hz."""
+    def m_get_sample_rate(self) -> int | None:
+        """Return native mix sample rate in Hz, None when the speaker did not tell."""
         try:
             return self.__m_sample_rate
         except Exception:
-            return DspBaseConstants.DEFAULT_SAMPLE_RATE
+            return None
         finally:
             pass
 

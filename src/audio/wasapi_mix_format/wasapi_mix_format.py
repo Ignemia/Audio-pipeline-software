@@ -18,6 +18,17 @@ class WasapiMixFormat:
     m_block_align: int
     m_is_float: bool
 
+    def m_is_supported(self) -> bool:
+        """Return True for the sample types the capture can decode: float32 and PCM 16/24/32."""
+        try:
+            if self.m_is_float:
+                return self.m_bits_per_sample == WasapiLoopbackConstants.BITS_32
+            return self.m_bits_per_sample in WasapiLoopbackConstants.PCM_BITS
+        except Exception:
+            return False
+        finally:
+            pass
+
     @staticmethod
     def s_Read(format_pointer: ctypes.c_void_p) -> "WasapiMixFormat":
         """Read the structure Windows handed out; the caller still frees it."""

@@ -39,6 +39,7 @@ class DualTrackRecorderService:
             self.__m_take_rate: int = sample_rate  # rate of both files of the running take
             self.__m_take_notice: str = ""  # why the running take accepts no more sound
             self.__m_dropped_frames: int = 0  # did not fit into the rings of the running take
+            self.__m_unwritten_frames: int = 0  # reached the writer thread, but not the files
             self.__m_ring_frames: int = RecorderConstants.REC_RING_CAPACITY
             self.__m_environment_mode: RuntimeEnvironmentMode | None = environment_mode
             self.__m_status: RecorderStatus = RecorderStatus.IDLE
@@ -153,6 +154,7 @@ class DualTrackRecorderService:
                 self.__m_raw_ring.m_reset()
                 self.__m_proc_ring.m_reset()
                 self.__m_dropped_frames = 0
+                self.__m_unwritten_frames = 0
                 self.__m_stop_event.clear()
 
                 self.__m_active_id = rec_id
@@ -222,7 +224,8 @@ class DualTrackRecorderService:
                     self.__m_raw_ring.m_read_into(raw_view)
                     self.__m_proc_ring.m_read_into(proc_view)
                     if self.__m_wav_writer.m_get_frames_written() < max_frames:
-                        self.__m_wav_writer.m_write_frames(raw_view, proc_view)
+                        written = self.__m_wav_writer.m_write_frames(raw_view, proc_view)
+                        self.__m_unwritten_frames += avail - written
                         self.__m_raw_levels.m_add(raw_view)
                         self.__m_proc_levels.m_add(proc_view)
                     elif not self.__m_take_notice:
@@ -241,11 +244,15 @@ class DualTrackRecorderService:
     def __m_describe_take(self) -> str:
         """Return what the user should know about a take that is not complete ('' if it is)."""
         try:
-            if self.__m_dropped_frames <= 0:
-                return self.__m_take_notice
-            lost_ms = DspBaseConstants.MS_PER_SEC * self.__m_dropped_frames / self.__m_take_rate
-            lost = RecorderConstants.NOTICE_SAMPLES_LOST.format(lost_ms=round(lost_ms))
-            return f"{self.__m_take_notice} {lost}".strip()
+            sentences = [self.__m_take_notice] if self.__m_take_notice else []
+            for sentence, frames in (
+                (RecorderConstants.NOTICE_SAMPLES_LOST, self.__m_dropped_frames),
+                (RecorderConstants.NOTICE_NOT_WRITTEN, self.__m_unwritten_frames),
+            ):
+                if frames > 0:
+                    lost_ms = round(DspBaseConstants.MS_PER_SEC * frames / self.__m_take_rate)
+                    sentences.append(sentence.format(lost_ms=lost_ms))
+            return " ".join(sentences)
         except Exception:
             return self.__m_take_notice
         finally:
@@ -291,7 +298,7 @@ class DualTrackRecorderService:
                     input_device_name=self.__m_active_input_device_name,
                     input_device_index=self.__m_active_input_device_index,
                     notice=self.__m_describe_take(),
-                    dropped_frames=self.__m_dropped_frames,
+                    dropped_frames=self.__m_dropped_frames + self.__m_unwritten_frames,
                 )
 
                 self.__m_status = RecorderStatus.IDLE

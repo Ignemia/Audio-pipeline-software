@@ -173,6 +173,60 @@ class TestWasapiCaptureCalls:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("bits", "is_float", "is_supported"),
+        [
+            (32, True, True),
+            (16, False, True),
+            (24, False, True),
+            (32, False, True),
+            (64, True, False),
+            (16, True, False),
+            (8, False, False),
+        ],
+    )
+    def test_only_formats_the_capture_can_decode_are_supported(
+        self, bits: int, is_float: bool, is_supported: bool
+    ) -> None:
+        """A format it cannot decode is an error, never sound that reads as silence."""
+        try:
+            mix_format = WasapiMixFormat(48000, 2, bits, bits // 4, is_float)
+            assert mix_format.m_is_supported() is is_supported
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_speaker_with_an_unknown_format_is_not_opened(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The error names the format, and every object is given back."""
+        try:
+            com = ScriptedComCalls(monkeypatch)
+            mix = WaveFormatExStruct(
+                wFormatTag=Wasapi.WAVE_FORMAT_IEEE_FLOAT, nChannels=2, wBitsPerSample=64
+            )
+            monkeypatch.setattr(sys, "platform", "win32")
+            monkeypatch.setattr(stream_mod, "WindowsComApartmentScope", nullcontext)
+            endpoint = WasapiRenderEndpoint(ctypes.c_void_p(DEVICE))
+            monkeypatch.setattr(
+                WasapiRenderEndpoint, "s_Open", lambda _id: ServiceResult.s_Ok(endpoint)
+            )
+            com.m_on(DEVICE, Wasapi.SLOT_DEV_ACTIVATE, ScriptedComCalls.s_Set({3: CLIENT}))
+            com.m_on(
+                CLIENT,
+                Wasapi.SLOT_AC_GET_MIX_FORMAT,
+                ScriptedComCalls.s_Set({0: ctypes.addressof(mix)}),
+            )
+            opened = WasapiLoopbackStream("speaker").m_open()
+            assert opened.m_is_err()
+            assert "64 bits, float" in opened.m_get_message()
+            assert com.m_released == [CLIENT, DEVICE]
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("has_capture_client", [True, False])
     def test_a_speaker_is_opened_and_every_object_given_back(
         self, monkeypatch: pytest.MonkeyPatch, has_capture_client: bool
@@ -279,21 +333,24 @@ class TestWasapiCaptureCalls:
                 ScriptedComCalls.s_Set({1: first}),
                 ScriptedComCalls.s_Set({1: second}),
             )
-            for device, name in ((first, "id-a"), (second, "id-b")):
-                com.m_on(device, Wasapi.SLOT_DEV_GET_ID, ScriptedComCalls.s_Set({0: name}))
-                com.m_on(device, Wasapi.SLOT_DEV_ACTIVATE, ScriptedComCalls.s_Set({3: device + 1}))
-                com.m_on(
-                    device + 1,
-                    Wasapi.SLOT_AC_GET_MIX_FORMAT,
-                    ScriptedComCalls.s_Set({0: ctypes.addressof(mix)}),
-                )
+            com.m_on(first, Wasapi.SLOT_DEV_ACTIVATE, ScriptedComCalls.s_Set({}, hresult=-1))
+            com.m_on(first, Wasapi.SLOT_DEV_GET_ID, ScriptedComCalls.s_Set({0: "id-a"}))
+            com.m_on(second, Wasapi.SLOT_DEV_GET_ID, ScriptedComCalls.s_Set({0: "id-b"}))
+            com.m_on(second, Wasapi.SLOT_DEV_ACTIVATE, ScriptedComCalls.s_Set({3: second + 1}))
+            com.m_on(
+                second + 1,
+                Wasapi.SLOT_AC_GET_MIX_FORMAT,
+                ScriptedComCalls.s_Set({0: ctypes.addressof(mix)}),
+            )
             listed = WasapiLoopbackEnumerator().m_enumerate_render_devices().m_get_data()
             assert listed is not None
             assert [device.m_get_endpoint_id() for device in listed] == ["id-b", "id-a"]
             assert [device.m_is_default() for device in listed] == [True, False]
             assert listed[0].m_get_sample_rate() == 44100
             assert listed[0].m_to_dict()["channels"] == 6
-            opened = {enumerator, collection, first, second, first + 1, second + 1}
+            assert listed[1].m_get_sample_rate() is None  # it did not answer: not "48 kHz"
+            assert listed[1].m_to_dict()["channels"] is None
+            opened = {enumerator, collection, first, second, second + 1}
             assert opened <= set(com.m_released)
         except Exception:
             raise

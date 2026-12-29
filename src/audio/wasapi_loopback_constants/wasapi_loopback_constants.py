@@ -41,10 +41,10 @@ class WasapiLoopbackConstants:
     BITS_16: int = 16
     BITS_24: int = 24
     BITS_32: int = 32
+    PCM_BITS: tuple[int, ...] = (BITS_16, BITS_24, BITS_32)
 
     DEFAULT_ENDPOINT_ID: str = DspBaseConstants.DEFAULT_SPEAKER_ID
     DEFAULT_FRIENDLY_NAME: str = "OS Default Speaker Output"
-    FALLBACK_CHANNELS: int = 2
     MAX_PACKET_FRAMES: int = 1920
     BYTES_PER_INT24: int = 3
     CAPTURE_POLL_SLEEP_S: float = 0.002
@@ -91,6 +91,7 @@ class WasapiLoopbackConstants:
     MSG_INITIALIZE_FAIL: str = "IAudioClient::Initialize loopback failed: {code}"
     MSG_CLIENT_SETUP_FAIL: str = "IAudioClient setup failed: {error}"
     MSG_READ_MIX_FMT_FAIL: str = "Failed to read loopback mix format"
+    MSG_FORMAT_UNKNOWN: str = "The speaker's sample format is not supported ({bits} bits, {kind})"
     MSG_GET_CAPTURE_SVC_FAIL: str = "Failed to get IAudioCaptureClient service"
     MSG_START_FAIL: str = "Failed to start the speaker capture"
     MSG_CLOCK_FAIL: str = "Failed to match the speaker's clock"

@@ -18,7 +18,8 @@ from src.win32 import NamedEvent
 
 
 def Audio_Query_Period_Frames(client_ptr: ctypes.c_void_p, sample_rate: int) -> int:
-    """Query IAudioClient::GetDevicePeriod default period in source frames."""
+    """Query IAudioClient::GetDevicePeriod in source frames; 10 ms when Windows has no answer."""
+    period_s = WasapiLoopbackConstants.DEFAULT_PERIOD_MS / DspBaseConstants.MS_PER_SEC
     try:
         def_hns = ctypes.c_int64(0)
         min_hns = ctypes.c_int64(0)
@@ -28,15 +29,11 @@ def Audio_Query_Period_Frames(client_ptr: ctypes.c_void_p, sample_rate: int) -> 
             [ctypes.POINTER(ctypes.c_int64), ctypes.POINTER(ctypes.c_int64)],
             [ctypes.byref(def_hns), ctypes.byref(min_hns)],
         )
-        period_s = (
-            float(def_hns.value) / WasapiLoopbackConstants.HNS_PER_SEC
-            if hr_p >= 0 and def_hns.value > 0
-            else WasapiLoopbackConstants.DEFAULT_PERIOD_MS / DspBaseConstants.MS_PER_SEC
-        )
-        est = round(period_s * float(sample_rate))
-        return max(WasapiLoopbackConstants.MIN_PERIOD_FRAMES, est)
+        if hr_p >= 0 and def_hns.value > 0:
+            period_s = float(def_hns.value) / WasapiLoopbackConstants.HNS_PER_SEC
+        return max(WasapiLoopbackConstants.MIN_PERIOD_FRAMES, round(period_s * sample_rate))
     except Exception:
-        return WasapiLoopbackConstants.MIN_PERIOD_FRAMES
+        return max(WasapiLoopbackConstants.MIN_PERIOD_FRAMES, round(period_s * sample_rate))
     finally:
         pass
 

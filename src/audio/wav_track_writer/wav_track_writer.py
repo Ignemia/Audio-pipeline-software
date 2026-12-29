@@ -66,25 +66,26 @@ class WavTrackWriter:
         """Clamp float32 [-1.0, +1.0] samples and encode as signed int16 bytes."""
         try:
             return AudioFormatAdapter.s_Float32ToPcm(samples, InputSampleType.INT16).tobytes()
-        except Exception:
-            return b""
+        except Exception as exc:
+            raise RuntimeError(f"Recorded sound cannot be converted: {exc}") from exc
         finally:
             pass
 
     def m_write_frames(self, raw_chunk: np.ndarray, proc_chunk: np.ndarray) -> int:
-        """Write identical sample count to both WAV files; returns frames written."""
+        """Write identical sample count to both WAV files; returns frames written.
+
+        Both chunks are converted first: when one fails, neither file gets longer.
+        """
         try:
             if self.__m_raw_wav is None or self.__m_proc_wav is None:
                 return 0
             count = min(int(raw_chunk.shape[0]), int(proc_chunk.shape[0]))
             if count <= 0:
                 return 0
-            self.__m_raw_wav.writeframes(
-                WavTrackWriter.c_Float32ToPcm16Bytes(raw_chunk[:count])
-            )
-            self.__m_proc_wav.writeframes(
-                WavTrackWriter.c_Float32ToPcm16Bytes(proc_chunk[:count])
-            )
+            raw_bytes = WavTrackWriter.c_Float32ToPcm16Bytes(raw_chunk[:count])
+            proc_bytes = WavTrackWriter.c_Float32ToPcm16Bytes(proc_chunk[:count])
+            self.__m_raw_wav.writeframes(raw_bytes)
+            self.__m_proc_wav.writeframes(proc_bytes)
             self.__m_frames_written += count
             return count
         except Exception:

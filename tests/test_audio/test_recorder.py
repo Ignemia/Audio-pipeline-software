@@ -20,6 +20,7 @@ from src.audio import (
 from src.audio.wav_track_writer import WavTrackWriter
 from src.common import AtomicFileWriter
 from src.dsp_graph import AuditionSelection
+from src.dsp_math import AudioFormatAdapter, InputSampleType
 
 
 class TestDualTrackRecorderService:
@@ -258,6 +259,42 @@ class TestDualTrackRecorderService:
             assert recorder.m_stop_recording().m_is_err()
             assert recorder.m_get_status() == RecorderStatus.IDLE
             assert sorted(path.suffix for path in tmp_path.iterdir()) == [".wav", ".wav"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_chunk_that_cannot_be_converted_keeps_both_tracks_equal(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Neither file gets longer, nothing counts as written, and the take says it is short."""
+        try:
+            to_pcm = AudioFormatAdapter.s_Float32ToPcm
+
+            def refuse_quiet_sound(
+                samples: np.ndarray, sample_type: InputSampleType
+            ) -> np.ndarray:
+                """Fail for the processed track only."""
+                if samples[0] < 0.3:
+                    raise MemoryError("no memory")
+                return to_pcm(samples, sample_type)
+
+            monkeypatch.setattr(
+                AudioFormatAdapter, "s_Float32ToPcm", staticmethod(refuse_quiet_sound)
+            )
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
+            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
+            loud = np.full(480, 0.5, dtype=np.float32)
+            assert recorder.m_push_aligned_pair(loud, loud * 0.5) == 480
+            manifest = recorder.m_stop_recording().m_get_data()
+            assert manifest is not None
+            payload = manifest.m_to_dict()
+            assert payload[RecordingManifestKeys.FRAME_COUNT] == 0
+            assert payload[RecordingManifestKeys.DROPPED_FRAMES] == 480
+            assert "10 ms" in str(payload[RecordingManifestKeys.NOTICE])
+            for track in tmp_path.glob("*.wav"):
+                with wave.open(str(track), "rb") as wav_file:
+                    assert wav_file.getnframes() == 0
         except Exception:
             raise
         finally:

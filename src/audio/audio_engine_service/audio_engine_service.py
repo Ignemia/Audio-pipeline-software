@@ -168,8 +168,8 @@ class AudioEngineService:
                 self.__m_dsp_error_count
                 + self.__m_pipeline.m_build_fault_summary().m_get_total_failures()
             )
-        except Exception:
-            return self.__m_dsp_error_count
+        except Exception as exc:  # the own count alone would hide the failed nodes
+            raise RuntimeError(f"DSP error count unavailable: {exc}") from exc
         finally:
             pass
 

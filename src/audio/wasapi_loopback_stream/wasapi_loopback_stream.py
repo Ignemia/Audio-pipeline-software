@@ -96,6 +96,14 @@ class WasapiLoopbackStream(ILoopbackStream):
                     WasapiLoopbackConstants.MSG_READ_MIX_FMT_FAIL, data=False
                 )
             self.__m_format = WasapiMixFormat.s_Read(format_pointer)
+            if not self.__m_format.m_is_supported():
+                return ServiceResult.s_Err(
+                    WasapiLoopbackConstants.MSG_FORMAT_UNKNOWN.format(
+                        bits=self.__m_format.m_bits_per_sample,
+                        kind="float" if self.__m_format.m_is_float else "PCM",
+                    ),
+                    data=False,
+                )
             self.__m_period_frames = Audio_Query_Period_Frames(
                 client, self.__m_format.m_sample_rate
             )

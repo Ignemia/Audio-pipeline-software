@@ -8,7 +8,7 @@ from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_mix_format import WasapiMixFormat
 from src.audio.wasapi_render_endpoint import WasapiRenderEndpoint
-from src.dsp_core import DspBaseConstants, ServiceResult
+from src.dsp_core import ServiceResult
 from src.win32 import WindowsComApartmentScope
 
 
@@ -91,8 +91,8 @@ class WasapiLoopbackEnumerator:
             return LoopbackDeviceInfo(
                 endpoint_id=endpoint_id,
                 name=endpoint.m_get_name(),
-                sample_rate=mix.m_sample_rate if mix else DspBaseConstants.DEFAULT_SAMPLE_RATE,
-                channels=mix.m_channels if mix else WasapiLoopbackConstants.FALLBACK_CHANNELS,
+                sample_rate=mix.m_sample_rate if mix else None,
+                channels=mix.m_channels if mix else None,
                 is_default=bool(default_id and endpoint_id == default_id),
             )
         except Exception as exc:

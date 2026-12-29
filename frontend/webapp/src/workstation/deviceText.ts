@@ -7,7 +7,8 @@ export function formatSampleRate(hz: number | undefined): string {
   return `${(rate / 1000).toFixed(rate % 1000 === 0 ? 0 : 1)} kHz`;
 }
 
-/** A device with its rate, and a star on the default one. */
+/** A device with its rate, when that is known, and a star on the default one. */
 export function deviceText(name: string, hz: number | undefined, isDefault: unknown): string {
-  return `${name} (${formatSampleRate(hz)})${isDefault ? ' ★' : ''}`;
+  const rate = hz ? ` (${formatSampleRate(hz)})` : '';
+  return `${name}${rate}${isDefault ? ' ★' : ''}`;
 }

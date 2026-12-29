@@ -35,11 +35,11 @@ def Audio_Decode_Loopback_Bytes(
                 np.frombuffer(raw, dtype="<i4", count=frames * channels)
             )
         else:
-            return np.zeros(frames, dtype=np.float32)
+            raise ValueError(f"Unsupported sample format: {bits_per_sample} bits")
 
         return SurroundDownmixer.s_ToMono(arr.reshape(frames, channels))
-    except Exception:
-        return np.zeros(max(0, frames), dtype=np.float32)
+    except Exception as exc:  # the caller marks the packet as failed; it is not silence
+        raise RuntimeError(f"Speaker sound cannot be decoded: {exc}") from exc
     finally:
         pass
 

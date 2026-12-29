@@ -37,8 +37,8 @@ class RecordingLibrary:
             safe_tag = re.sub(RecorderConstants.UNSAFE_ID_RUN_PATTERN, "_", raw_tag)
             safe_tag = safe_tag[: RecorderConstants.ID_TAG_MAX_CHARS]
             return f"{RecorderConstants.ID_PREFIX}{stamp}_{safe_tag}"
-        except Exception:
-            return RecorderConstants.ID_FALLBACK
+        except Exception as exc:  # a shared fallback name would overwrite an earlier take
+            raise RuntimeError(f"No name for the recording: {exc}") from exc
         finally:
             pass
 
