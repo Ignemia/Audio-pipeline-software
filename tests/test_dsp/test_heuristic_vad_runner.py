@@ -25,9 +25,9 @@ class TestHeuristicVadRunner:
             pass
 
     def test_works_without_any_model_file_or_onnxruntime(self) -> None:
-        """The heuristic backend is created with an empty model path and reports ready."""
+        """The heuristic backend is created without a model file and reports ready."""
         try:
-            runner = F.s_Make(K.BACKEND_HEURISTIC, "")
+            runner = F.s_Make(K.BACKEND_HEURISTIC)
             assert runner.m_is_ready() and runner.m_get_hop_samples() == K.HOP_20MS
         except Exception:
             raise

@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from main import DefaultPipelineCatalog
-from src.config import DefaultSettingsFactory, RuntimeEnvironmentMode
+from src.app import DefaultPipelineCatalog
+from src.config import DefaultSettingsFactory, RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.denoise import DenoiseNode
 from src.dsp_nodes.speech_gate import FailPolicy, SpeechGateNode
@@ -49,8 +49,8 @@ class TestDenoiseIntegration:
     def c_Pipeline(engine: FakeDenoiseEngine) -> tuple[AudioPipelineService, AudioGraphService]:
         """Build the default chain around a scripted speech gate and a loaded denoise node."""
         try:
-            graph = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=RuntimeEnvironmentMode.FULL_WORKSTATION
+            built = DefaultPipelineCatalog.s_BuildGraph(
+                RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
             )
             gate = SpeechGateNode(
                 runner=ScriptedVadRunner(
@@ -62,9 +62,10 @@ class TestDenoiseIntegration:
             )
             assert applied.m_is_ok(), applied.m_get_message()
             denoise = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
-            for node in (gate, denoise):
-                assert graph.m_remove_node(node.m_get_node_id()).m_is_ok()
-                assert graph.m_register_node(node).m_is_ok()
+            swapped = {node.m_get_node_id(): node for node in (gate, denoise)}
+            graph = AudioGraphService()
+            for node in built.m_get_all_nodes():
+                assert graph.m_register_node(swapped.get(node.m_get_node_id(), node)).m_is_ok()
             edges = [GraphEdge(*pair) for pair in DefaultSettingsFactory.DEFAULT_EDGE_CHAIN]
             assert graph.m_replace_edges(edges).m_is_ok()
             pipeline = AudioPipelineService(
@@ -93,7 +94,7 @@ class TestDenoiseIntegration:
                 time_s = np.arange(position, position + block) / IntegrationConstants.RATE
                 mic = (0.3 * np.sin(2.0 * np.pi * 220.0 * time_s)).astype(np.float32)
                 result = pipeline.m_process_block(mic, silence, False)
-                out[index * block : (index + 1) * block] = result.m_get_master_buffer()
+                out[index * block : (index + 1) * block] = result.m_master_buffer
                 position += block
             return out, position
         except Exception:
@@ -109,17 +110,17 @@ class TestDenoiseIntegration:
             denoise = graph.m_get_node("denoise").m_get_data()
             assert isinstance(denoise, DenoiseNode)
             _, position = self.c_Run(pipeline, self.SPEECH_S, 0)
-            status = denoise.m_publish_denoise_status()
-            assert status["speech_gate_first"] is True and status["asleep"] is False
+            status = denoise.m_get_denoise_status()
+            assert status.m_speech_gate_first is True and status.m_asleep is False
             assert engine.m_hops > 0
             _, position = self.c_Run(pipeline, self.SETTLE_S, position)
-            assert denoise.m_publish_denoise_status()["asleep"] is True
+            assert denoise.m_get_denoise_status().m_asleep is True
             hops_asleep = engine.m_hops
             quiet, position = self.c_Run(pipeline, self.SILENCE_S - self.SETTLE_S - 0.1, position)
             assert engine.m_hops == hops_asleep
             assert np.max(np.abs(quiet)) < 1e-4
             voice, _ = self.c_Run(pipeline, self.RESUME_S, position)
-            assert denoise.m_publish_denoise_status()["asleep"] is False
+            assert denoise.m_get_denoise_status().m_asleep is False
             assert engine.m_hops > hops_asleep
             assert np.isfinite(voice).all() and np.max(np.abs(voice)) > 0.01
         except Exception:
@@ -139,7 +140,7 @@ class TestDenoiseIntegration:
             _, position = self.c_Run(pipeline, self.SPEECH_S + self.SETTLE_S, 0)
             hops = engine.m_hops
             self.c_Run(pipeline, self.SETTLE_S, position)
-            assert denoise.m_publish_denoise_status()["asleep"] is False
+            assert denoise.m_get_denoise_status().m_asleep is False
             assert engine.m_hops > hops
         except Exception:
             raise

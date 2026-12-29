@@ -2,7 +2,7 @@
 
 import json
 
-from src.api import SseClientChannel, VadHookBroadcasterService
+from src.api import SseClientChannel, SsePopOutcome, VadHookBroadcasterService
 
 
 class VadHookTestHelpers:
@@ -26,8 +26,8 @@ class VadHookTestHelpers:
         try:
             frames: list[bytes] = []
             while channel.m_get_pending_count() > 0:
-                frame = channel.m_pop(0.01).m_get_data()
-                assert frame is not None
+                outcome, frame = channel.m_pop(0.01)
+                assert outcome == SsePopOutcome.FRAME
                 frames.append(frame)
             return frames
         except Exception:

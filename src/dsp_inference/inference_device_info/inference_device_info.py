@@ -16,7 +16,7 @@ class InferenceDeviceInfo:
         memory_mb: int = 0,
         index: int = 0,
         is_game_card: bool = False,
-        cuda_index: int = -1,
+        cuda_index: int = InferenceConstants.CUDA_INDEX_UNKNOWN,
     ) -> None:
         """index is DirectML's number, cuda_index NVIDIA's (-1 unknown)."""
         try:
@@ -34,10 +34,12 @@ class InferenceDeviceInfo:
             pass
 
     @staticmethod
-    def s_Processor(name: str = InferenceConstants.NAME_PROCESSOR) -> "InferenceDeviceInfo":
+    def s_Processor() -> "InferenceDeviceInfo":
         """Return the processor, which every computer has."""
         try:
-            return InferenceDeviceInfo(InferenceDevice.CPU, InferenceDeviceKey.CPU.value, name)
+            return InferenceDeviceInfo(
+                InferenceDevice.CPU, InferenceDeviceKey.CPU.value, InferenceConstants.NAME_PROCESSOR
+            )
         except Exception as exc:
             raise RuntimeError("Failed to describe the processor") from exc
         finally:
@@ -68,7 +70,6 @@ class InferenceDeviceInfo:
                 "key": self.m_key,
                 "kind": self.m_kind.value,
                 "name": self.m_name,
-                "vendor": self.m_vendor.value,
                 "memory_mb": self.m_memory_mb,
                 "used_by_games": self.m_is_game_card,
                 "untried": self.m_is_untried(),

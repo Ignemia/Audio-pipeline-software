@@ -9,6 +9,7 @@ from src.dsp_inference import (
     InferenceDeviceInfo,
     InferenceDeviceKey,
     InworldRuntimeProbe,
+    InworldRuntimeState,
     ModelAssetCatalog,
     ModelAssetLocator,
 )
@@ -17,36 +18,27 @@ from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_hardware_advisor import DenoiseHardwareAdvisor
 from src.dsp_nodes.denoise.denoise_model_matrix import DenoiseModelMatrix
 from src.dsp_nodes.denoise.enums import DenoiseEngineId
+from src.dsp_nodes.denoise.i_denoise_engine_planner import IDenoiseEnginePlanner
 
 
-class DenoiseEnginePlanner:
+class DenoiseEnginePlanner(IDenoiseEnginePlanner):
     """Device placement, fallback order and the words that explain a substitution."""
 
     def __init__(
         self,
         devices: InferenceDeviceCatalog | None = None,
         locator: ModelAssetLocator | None = None,
-        inworld_state: Callable[[], dict[str, object]] | None = None,
+        inworld_state: Callable[[], InworldRuntimeState] | None = None,
     ) -> None:
         """Tests pass scripted parts; None uses the real PC."""
         try:
             self.__m_devices: InferenceDeviceCatalog = devices or InferenceDeviceCatalog()
             self.__m_locator: ModelAssetLocator = locator or ModelAssetLocator()
-            self.__m_inworld_state: Callable[[], dict[str, object]] = (
+            self.__m_inworld_state: Callable[[], InworldRuntimeState] = (
                 inworld_state or InworldRuntimeProbe.s_Probe
             )
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseEnginePlanner") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_Name(engine: str) -> str:
-        """Return the name people know a model by."""
-        try:
-            return DenoiseConstants.ENGINE_NAMES.get(engine, engine)
-        except Exception:
-            return engine
         finally:
             pass
 
@@ -74,45 +66,42 @@ class DenoiseEnginePlanner:
             pass
 
     def __m_place(self, model: str, device: str, inworld_usable: bool) -> InferenceDeviceInfo:
-        """Return the wanted device, or the processor.
-
-        Automatic is the processor, which never competes with a game; on a Mac it is the graphics
-        part, once Inworld is installed there.
-        """
+        """Return the wanted device, or the processor."""
         try:
-            processor = InferenceDeviceInfo.s_Processor(DenoiseConstants.NAME_THE_PROCESSOR)
+            processor = InferenceDeviceInfo.s_Processor()
             if DenoiseModelMatrix.s_IsProcessorModel(model):
                 return processor
             if device != InferenceDeviceKey.AUTO.value:
                 return self.__m_devices.m_find(device) or processor
-            apple = self.__m_devices.m_find(InferenceDeviceKey.APPLE.value)
-            return apple if apple is not None and inworld_usable else processor
+            return DenoiseHardwareAdvisor.s_Automatic(self.__m_devices.m_list(), inworld_usable)
         except Exception as exc:
             raise RuntimeError("Failed to choose a device") from exc
         finally:
             pass
 
     def __m_explain(
-        self, model: str, device: str, place: InferenceDeviceInfo, first: DenoiseEngineChoice
+        self,
+        model: str,
+        device: str,
+        place: InferenceDeviceInfo,
+        first: DenoiseEngineChoice,
+        inworld: InworldRuntimeState,
     ) -> str:
         """Return why something else than the request runs, or an empty string."""
         try:
             automatic = (InferenceDeviceKey.AUTO.value, InferenceDeviceKey.CPU.value)
+            used = DenoiseConstants.MSG_USED.format(choice=first.m_describe())
             if model == DenoiseEngineId.INWORLD.value and first.m_engine_id.value != model:
-                reason = self.__m_inworld_state().get("reason") or DenoiseConstants.MSG_INWORLD_CARD
-                return f"{reason}. {DenoiseConstants.MSG_USED.format(choice=first.m_describe())}"
+                return f"{inworld.m_reason or DenoiseConstants.MSG_INWORLD_CARD}. {used}"
             on_processor = place.m_kind == InferenceDevice.CPU
             if DenoiseModelMatrix.s_IsProcessorModel(model) and device not in automatic:
                 return DenoiseConstants.MSG_PROCESSOR_ONLY
             if on_processor and device not in automatic:
-                used = DenoiseConstants.MSG_USED.format(choice=first.m_describe())
                 return f"{DenoiseConstants.MSG_DEVICE_GONE}. {used}"
             if first.m_device.m_key != place.m_key:
-                used = DenoiseConstants.MSG_USED.format(choice=first.m_describe())
                 return f"{DenoiseConstants.MSG_NO_CARD_MODEL}. {used}"
             if model not in (DenoiseEngineId.AUTO.value, first.m_engine_id.value):
-                name = DenoiseEnginePlanner.s_Name(model)
-                used = DenoiseConstants.MSG_USED.format(choice=first.m_describe())
+                name = DenoiseEngineChoice.s_Name(model)
                 return f"{DenoiseConstants.MSG_REPLACED.format(requested=name)}. {used}"
             return ""
         except Exception:
@@ -127,17 +116,19 @@ class DenoiseEnginePlanner:
         what was asked for.
         """
         try:
-            usable = bool(self.__m_inworld_state().get("installed"))
+            inworld = self.__m_inworld_state()
+            usable = inworld.m_installed
             place = self.__m_place(model, device, usable)
             order = DenoiseHardwareAdvisor.s_Order(place, usable)
             allowed = DenoiseModelMatrix.s_ModelsFor(place)
             wanted = [item for item in allowed if item.value == model]
-            if wanted == [DenoiseEngineId.DPDFNET_2]:
+            lightest = DenoiseEngineId.DPDFNET_2  # chosen for a weak processor: no heavier one
+            if wanted == [lightest] and self.__m_is_installed(lightest, usable):
                 order = tuple(wanted)
             elif wanted:
                 order = (*wanted, *(item for item in order if item not in wanted))
             ready = [item for item in order if self.__m_is_installed(item, usable)]
-            processor = InferenceDeviceInfo.s_Processor(DenoiseConstants.NAME_THE_PROCESSOR)
+            processor = InferenceDeviceInfo.s_Processor()
             choices = [DenoiseEngineChoice(item, place) for item in ready]
             if place.m_kind != InferenceDevice.CPU:
                 choices = choices[:1]
@@ -148,9 +139,8 @@ class DenoiseEnginePlanner:
                 ]
             if not choices:
                 return ServiceResult.s_Err(DenoiseConstants.MSG_NO_MODEL, StatusCode.ERROR)
-            return ServiceResult.s_Ok(
-                tuple(choices), self.__m_explain(model, device, place, choices[0])
-            )
+            why = self.__m_explain(model, device, place, choices[0], inworld)
+            return ServiceResult.s_Ok(tuple(choices), why)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:

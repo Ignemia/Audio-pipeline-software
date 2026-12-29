@@ -1,6 +1,6 @@
 """Enumerations shared by the inference library."""
 
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 
 
 class InferenceDevice(StrEnum):
@@ -39,3 +39,41 @@ class GpuVendor(StrEnum):
     AMD = "amd"
     INTEL = "intel"
     OTHER = "other"
+
+
+class HopChannelStatus(IntEnum):
+    """State of the child process, as published in the shared header."""
+
+    STARTING = 0
+    READY = 1
+    FAILED = 2
+    STOP = 3
+
+
+class HopChannelWord(IntEnum):
+    """Position of each 64-bit word in the shared header."""
+
+    STATUS = 0
+    REQUEST = 1
+    REPLY = 2
+    DELAY = 3
+    RESET = 4
+    CHILD_PID = 5
+    RESET_DONE = 6
+
+
+class GpuSchedulingLevel(IntEnum):
+    """Windows GPU scheduling class of a process; Realtime is never used."""
+
+    UNKNOWN = -1
+    NORMAL = 2
+    HIGH = 4
+
+
+class InworldChildExit(IntEnum):
+    """Exit code of the Inworld process."""
+
+    OK = 0
+    USAGE = 1
+    NOT_READY = 2
+    FAILED = 3

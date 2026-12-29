@@ -1,4 +1,4 @@
-"""Lazy onnxruntime session wrapper: CI and the core need no onnxruntime (plan C8)."""
+"""Lazy onnxruntime session wrapper: CI and the core run without it."""
 
 import importlib
 import importlib.util
@@ -16,9 +16,10 @@ from src.dsp_inference.windows_ml_catalog import WindowsMlCatalog
 class OnnxSessionHost:
     """Single-threaded inference session on the processor, one graphics card or the NPU."""
 
-    def __init__(self) -> None:
-        """Start without a session."""
+    def __init__(self, winml: WindowsMlCatalog | None = None) -> None:
+        """Start without a session; winml replaces Windows ML, which the NPU needs, in tests."""
         try:
+            self.__m_winml: WindowsMlCatalog = winml or WindowsMlCatalog()
             self.__m_session: Any = None
             self.__m_input_names: tuple[str, ...] = ()
             self.__m_input_shapes: dict[str, tuple[int, ...]] = {}
@@ -80,7 +81,9 @@ class OnnxSessionHost:
             return self.__m_adopt(session)
         except Exception as exc:
             self.m_unload()
-            return ServiceResult.s_Err(f"ONNX load failed: {exc}", StatusCode.ERROR, False)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_ONNX_LOAD_FAILED}: {exc}", StatusCode.ERROR, False
+            )
         finally:
             pass
 
@@ -100,7 +103,9 @@ class OnnxSessionHost:
             return ServiceResult.s_Err(wrong_model, StatusCode.ERROR, False)
         except Exception as exc:
             self.m_unload()
-            return ServiceResult.s_Err(f"ONNX load failed: {exc}", StatusCode.ERROR, False)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_ONNX_LOAD_FAILED}: {exc}", StatusCode.ERROR, False
+            )
         finally:
             pass
 
@@ -111,7 +116,7 @@ class OnnxSessionHost:
         """
         try:
             name = InferenceConstants.OPENVINO_PROVIDER
-            registered = WindowsMlCatalog().m_register(name, ort)
+            registered = self.__m_winml.m_register(name, ort)
             if registered.m_is_err():
                 return registered
             npu = ort.OrtHardwareDeviceType.NPU
@@ -131,7 +136,9 @@ class OnnxSessionHost:
             return self.__m_adopt(ort.InferenceSession(model_path, sess_options=options))
         except Exception as exc:
             self.m_unload()
-            return ServiceResult.s_Err(f"NPU load failed: {exc}", StatusCode.ERROR, False)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_NPU_LOAD_FAILED}: {exc}", StatusCode.ERROR, False
+            )
         finally:
             pass
 
@@ -148,7 +155,9 @@ class OnnxSessionHost:
             return ServiceResult.s_Ok(True, InferenceConstants.MSG_ONNX_LOADED)
         except Exception as exc:
             self.m_unload()
-            return ServiceResult.s_Err(f"ONNX load failed: {exc}", StatusCode.ERROR, False)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_ONNX_LOAD_FAILED}: {exc}", StatusCode.ERROR, False
+            )
         finally:
             pass
 
@@ -203,10 +212,10 @@ class OnnxSessionHost:
         """Run the session; raises when not loaded (callers convert to a fault)."""
         try:
             if self.__m_session is None:
-                raise RuntimeError("ONNX session not loaded")
+                raise RuntimeError(InferenceConstants.MSG_ONNX_NOT_LOADED)
             return list(self.__m_session.run(None, feeds))
         except Exception as exc:
-            raise RuntimeError(f"ONNX inference failed: {exc}") from exc
+            raise RuntimeError(f"{InferenceConstants.MSG_ONNX_INFERENCE_FAILED}: {exc}") from exc
         finally:
             pass
 
