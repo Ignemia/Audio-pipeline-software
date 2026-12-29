@@ -226,7 +226,8 @@ class TestHardwareOutputStreamGuards:
             blk = np.full(BLOCK, 0.1, dtype=np.float32)
             for _ in range(12):
                 svc.m_push_block(blk)
-            ring = vars(svc)["_HardwareOutputStreamService__m_ring"]
+            feed = vars(svc)["_HardwareOutputStreamService__m_feed"]
+            ring = vars(feed)["_DriftCorrectedOutputFeed__m_ring"]
             fills: list[int] = []
 
             def PushWhileReading() -> float:

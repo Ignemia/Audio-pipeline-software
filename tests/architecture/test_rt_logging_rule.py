@@ -142,7 +142,7 @@ class TestRtLoggingRule:
             names = {f"{owner}.{name}" for owner, name, _ in reached}
             assert {
                 "AudioEngineService.__m_on_input_callback",
-                "HardwareOutputStreamService.m_audio_callback",
+                "DriftCorrectedOutputFeed.m_audio_callback",
                 "AudioPipelineService.m_process_block",
                 "SafetyLimiter.m_process_inplace",
                 "NoiseGateNode.m_process_core",

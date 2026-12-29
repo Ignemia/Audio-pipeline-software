@@ -1,13 +1,12 @@
 """Drift-corrected server-side output stream feeding one playback device (Task 21-002A)."""
 
-import math
 import threading
-import time
 from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 
+from src.audio.drift_corrected_output_feed import DriftCorrectedOutputFeed
 from src.audio.enums import OutputSinkState
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
@@ -15,69 +14,31 @@ from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.output_sink_json_keys import OutputSinkJsonKeys
 from src.audio.output_sink_status import OutputSinkStatus
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
-from src.dsp_math import (
-    ConsumerPhaseFillEstimator,
-    DspConstants,
-    FillLevelDriftController,
-    RingBufferConstants,
-    SpscRingBuffer,
-    VariableRateResampler,
-)
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_math import DspConstants
 
 
 class HardwareOutputStreamService:
-    """Streams mono DSP blocks into a device on its own clock via producer-side ASRC.
+    """One playback device: opens, watches and closes its stream and reports its state.
 
-    The DSP worker calls m_push_block: a PI loop on the ring fill picks the resampling ratio once
-    per block, the resampler renders the block in bounded chunks at that ratio and the result is
-    written into an SPSC ring, so blocks of any length (a low-rate mic upsampled to the engine
-    rate) are absorbed. The PortAudio callback only copies from the ring into every output channel
-    (mono duplicated) and never allocates or blocks.
-
-    Stability guards follow docs/dsp_research/loopback_clock_sync.md section 4. The callback primes
-    once target + half a device period + half a push is queued and trims any excess, so the loop
-    starts at its target. The integrator is held while unprimed (anti-windup), a ring over-filled
-    past max(4096, 8 pushes), clamped below the ring capacity, is trimmed back in one step (hard
-    skip), and the smoothed fill is re-seeded after every underrun or hard skip.
+    The sound itself goes through a DriftCorrectedOutputFeed. The lock keeps the DSP worker out of
+    the feed while the device is opened or closed.
     """
 
     def __init__(
         self, stream_factory: IAudioStreamFactory, clock: Callable[[], float] | None = None
     ) -> None:
-        """Bind the stream factory and clock; pre-allocate ring, resampler and scratch buffers.
-
-        clock (seconds, monotonic; default time.perf_counter) timestamps device reads for the
-        sawtooth-free fill estimate; simulations and tests inject a virtual clock.
-        """
+        """Bind the stream factory; clock (seconds, monotonic) is for simulations and tests."""
         try:
             self.__m_factory: IAudioStreamFactory = stream_factory
-            self.__m_clock: Callable[[], float] = clock if clock is not None else time.perf_counter
-            self.__m_estimator: ConsumerPhaseFillEstimator = ConsumerPhaseFillEstimator()
-            self.__m_read_seq: int = 0
-            self.__m_read_time: float = DspConstants.ZERO
-            self.__m_read_frames: int = 0
+            self.__m_feed: DriftCorrectedOutputFeed = DriftCorrectedOutputFeed(clock)
+            self.m_audio_callback: Callable[[np.ndarray, int, object, object], bool] = (
+                self.__m_feed.m_audio_callback  # called by the device, not under the lock
+            )
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_stream: IManagedAudioStream | None = None
-            self.__m_ring: SpscRingBuffer = SpscRingBuffer(MasterOutputConstants.RING_CAPACITY)
-            self.__m_resampler: VariableRateResampler = VariableRateResampler()
-            self.__m_ctrl: FillLevelDriftController = FillLevelDriftController()
-            self.__m_cb_scratch: np.ndarray = np.zeros(
-                MasterOutputConstants.CALLBACK_SCRATCH_FRAMES, dtype=np.float32
-            )
-            self.__m_out_scratch: np.ndarray = np.zeros(
-                MasterOutputConstants.PUSH_CHUNK_FRAMES * 2
-                + MasterOutputConstants.OUT_SCRATCH_MARGIN,
-                dtype=np.float32,
-            )
-            self.__m_primed: bool = False
-            self.__m_target: int = 1
             self.__m_rate: int = 0
-            self.__m_last_push: int = 0
-            self.__m_hard_skips: int = 0
             self.__m_dropped_blocks: int = 0
-            self.__m_seen_events: int = 0
-            self.__m_out_acc: float = DspConstants.ZERO
             self.__m_device_name: str = ""
             self.__m_device_index: int = -1
             self.__m_state: OutputSinkState = OutputSinkState.NONE
@@ -104,23 +65,9 @@ class HardwareOutputStreamService:
                 self.__m_device_name = device_name
                 self.__m_device_index = device_index
                 self.__m_rate = sample_rate
-                self.__m_target = self.c_TargetFill(sample_rate, block_size)
                 self.__m_stop_checks = 0
-                self.__m_ctrl.m_configure(sample_rate, float(self.__m_target))
-                self.__m_estimator.m_configure(sample_rate)
-                self.__m_read_frames = 0
-                self.__m_resampler.m_configure(sample_rate, sample_rate)
-                frames = block_size * RingBufferConstants.BLOCK_MULTIPLIER
-                self.__m_ring = SpscRingBuffer.s_Ensure(
-                    self.__m_ring, max(MasterOutputConstants.RING_CAPACITY, frames)
-                )
-                self.__m_ring.m_reset()
-                self.__m_out_acc = DspConstants.ZERO
-                self.__m_primed = False
-                self.__m_last_push = 0
-                self.__m_hard_skips = 0
                 self.__m_dropped_blocks = 0
-                self.__m_seen_events = 0
+                self.__m_feed.m_configure(sample_rate, block_size)
                 res = self.__m_factory.m_open_output_stream(
                     device_index,
                     sample_rate,
@@ -142,18 +89,6 @@ class HardwareOutputStreamService:
         except Exception as exc:
             with self.__m_lock:  # the old stream is closed by now: an error the pass retries
                 return self.__m_fail_locked(f"Failed opening output: {exc}")
-        finally:
-            pass
-
-    @staticmethod
-    def c_TargetFill(sample_rate: int, block_size: int) -> int:
-        """Return the ring fill target in samples: max(block_size, TARGET_FILL_MS at the rate)."""
-        try:
-            target_ms = MasterOutputConstants.TARGET_FILL_MS
-            ms_fill = sample_rate * target_ms / DspBaseConstants.MS_PER_SEC
-            return max(block_size, int(ms_fill))
-        except Exception as exc:
-            raise RuntimeError(f"Failed computing output fill target: {exc}") from exc
         finally:
             pass
 
@@ -293,7 +228,8 @@ class HardwareOutputStreamService:
                 stream is not None
                 and self.__m_device_index == device_index
                 and self.__m_rate == sample_rate
-                and self.__m_target == self.c_TargetFill(sample_rate, block_size)
+                and self.__m_feed.m_get_target_fill()
+                == self.__m_feed.s_TargetFill(sample_rate, block_size)
                 and stream.m_is_active()
             )
         except Exception:
@@ -302,7 +238,7 @@ class HardwareOutputStreamService:
             pass
 
     def m_push_block(self, block: np.ndarray) -> int:
-        """DSP worker: resample block by the PI ratio in bounded chunks; return samples queued.
+        """DSP worker: hand one block to the feed; return samples queued.
 
         The worker never waits: a block that meets a taken lock is dropped and counted.
         """
@@ -316,141 +252,12 @@ class HardwareOutputStreamService:
                 return 0
             if self.__m_stream is None:
                 return 0
-            total = int(block.shape[0])
-            if total <= 0:
-                return 0
-            events = self.__m_ring.m_get_underrun_count() + self.__m_hard_skips
-            if events != self.__m_seen_events:
-                self.__m_seen_events = events
-                self.__m_ctrl.m_reseed_fill()
-            self.__m_last_push = total
-            ratio = (
-                self.__m_ctrl.m_update(self.__m_estimate_fill(), total)
-                if self.__m_primed
-                else self.__m_ctrl.m_get_hold_ratio()
-            )
-            chunks = math.ceil(total / MasterOutputConstants.PUSH_CHUNK_FRAMES)
-            step = math.ceil(total / chunks)
-            queued = 0
-            for start in range(0, total, step):
-                queued += self.__m_render_locked(block[start : start + step], ratio)
-            return queued
+            return self.__m_feed.m_push_block(block)
         except Exception:
             return 0
         finally:
             if locked:
                 self.__m_lock.release()
-
-    def __m_estimate_fill(self) -> float:
-        """Return the sawtooth-free ring fill (KD-010), consistent with the last device read.
-
-        The callback bumps __m_read_seq to odd before it reads and to even after it has published
-        the read time and length, so a fill sampled between two equal even values belongs to that
-        read. After READ_SEQ_ATTEMPTS failed snapshots the raw fill is used.
-        """
-        try:
-            ring = self.__m_ring
-            for _ in range(MasterOutputConstants.READ_SEQ_ATTEMPTS):
-                seq = self.__m_read_seq
-                if seq % 2:
-                    continue
-                fill = ring.m_available_read()
-                read_time = self.__m_read_time
-                read_frames = self.__m_read_frames
-                if seq == self.__m_read_seq:
-                    return self.__m_estimator.m_estimate(
-                        fill, self.__m_clock(), read_time, read_frames
-                    )
-            return float(ring.m_available_read())
-        except Exception:
-            return float(self.__m_ring.m_available_read())
-        finally:
-            pass
-
-    def __m_render_locked(self, src: np.ndarray, ratio: float) -> int:
-        """Render one chunk (at most PUSH_CHUNK_FRAMES) at ratio into the ring (lock held)."""
-        try:
-            self.__m_out_acc += float(src.shape[0]) / ratio
-            out_n = min(int(self.__m_out_acc), int(self.__m_out_scratch.shape[0]))
-            self.__m_out_acc -= float(out_n)
-            if out_n <= 0:
-                return 0
-            done = self.__m_resampler.m_synthesize_into(src, self.__m_out_scratch, out_n, ratio)
-            return self.__m_ring.m_write(self.__m_out_scratch[:done])
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def __m_emergency_limit(self, frames: int, push: int, level: int) -> int:
-        """Return the ring fill above which the callback hard-skips back to level.
-
-        base = frames + max(EMERGENCY_MIN_FRAMES, EMERGENCY_PUSH_FACTOR * push) is clamped to
-        ceiling = capacity - push, so the ring trims while the next push still fits instead of
-        overrunning (base alone exceeds the 16384-sample ring once push >= ~2048). It never drops
-        below floor = level + push + frames: the normal peak seen by a callback is the priming level
-        plus one push, and one device period covers pushes landing in a burst, so a healthy
-        stream never false-triggers. floor wins only when a push is too long for the ring.
-        """
-        try:
-            base = frames + max(
-                MasterOutputConstants.EMERGENCY_MIN_FRAMES,
-                MasterOutputConstants.EMERGENCY_PUSH_FACTOR * push,
-            )
-            ceiling = self.__m_ring.m_get_capacity() - push
-            return max(min(base, ceiling), level + push + frames)
-        except Exception:
-            return self.__m_ring.m_get_capacity()
-        finally:
-            pass
-
-    def m_audio_callback(
-        self, outdata: np.ndarray, frames: int, time_info: object, status: object
-    ) -> bool:
-        """PortAudio callback: copy queued mono into every channel; silence until primed.
-
-        Priming waits for target + (frames + last push) / 2 and trims any excess to exactly that
-        level, the mean pre-push fill then sits at target. A ring over-filled past the emergency
-        limit is trimmed to the same level (hard skip). Returns True when queued audio was played
-        (sounddevice ignores the value).
-        """
-        try:
-            _ = (time_info, status)
-            ring = self.__m_ring
-            if frames > self.__m_cb_scratch.shape[0]:
-                outdata.fill(DspConstants.ZERO)
-                return False
-            push = self.__m_last_push
-            level = self.__m_target + (frames + push) // 2
-            avail = ring.m_available_read()
-            if not self.__m_primed and avail < level:
-                outdata.fill(DspConstants.ZERO)
-                return False
-            self.__m_read_seq += 1
-            if not self.__m_primed:
-                ring.m_skip(avail - level)
-                self.__m_primed = True
-            elif avail > self.__m_emergency_limit(frames, push, level):
-                ring.m_skip(avail - level)
-                self.__m_hard_skips += 1
-            mono = self.__m_cb_scratch[:frames]
-            short = ring.m_available_read() < frames
-            ring.m_read_into(mono)
-            self.__m_read_time = self.__m_clock()
-            self.__m_read_frames = frames
-            self.__m_read_seq += 1
-            for channel in range(int(outdata.shape[1])):
-                outdata[:frames, channel] = mono
-            if short:
-                self.__m_primed = False
-            return True
-        except Exception:
-            if self.__m_read_seq % 2:
-                self.__m_read_seq += 1
-            outdata.fill(DspConstants.ZERO)
-            return False
-        finally:
-            pass
 
     def m_get_status_dict(self) -> dict[str, Any]:
         """Return m_get_status() as the API's dictionary."""
@@ -483,14 +290,14 @@ class HardwareOutputStreamService:
                 m_device_index=self.__m_device_index,
                 m_message=message,
                 m_retryable=retryable,
-                m_drift_ppm=round(self.__m_ctrl.m_get_drift_ppm(), 2),
-                m_fill_ms=round(self.__m_ctrl.m_get_fill_ms(), 2),
+                m_drift_ppm=round(self.__m_feed.m_get_drift_ppm(), 2),
+                m_fill_ms=round(self.__m_feed.m_get_fill_ms(), 2),
                 m_device_latency_ms=(
                     round(stream.m_get_latency_ms(), 2) if stream is not None else DspConstants.ZERO
                 ),
-                m_underruns=self.__m_ring.m_get_underrun_count(),
-                m_overruns=self.__m_ring.m_get_overrun_count(),
-                m_hard_skips=self.__m_hard_skips,
+                m_underruns=self.__m_feed.m_get_underruns(),
+                m_overruns=self.__m_feed.m_get_overruns(),
+                m_hard_skips=self.__m_feed.m_get_hard_skips(),
                 m_dropped_blocks=self.__m_dropped_blocks,
             )
         except Exception:

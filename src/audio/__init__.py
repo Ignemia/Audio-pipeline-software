@@ -12,6 +12,7 @@ from src.audio.command_executor_constants import CommandExecutorConstants
 from src.audio.device_constants import DeviceConstants
 from src.audio.device_discovery_service import DeviceDiscoveryService
 from src.audio.device_json_keys import DeviceJsonKeys
+from src.audio.drift_corrected_output_feed import DriftCorrectedOutputFeed
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.enums import (
     AudioDeviceDirection,
@@ -117,6 +118,7 @@ __all__ = [
     "DeviceConstants",
     "DeviceDiscoveryService",
     "DeviceJsonKeys",
+    "DriftCorrectedOutputFeed",
     "DualTrackRecorderService",
     "HardwareOutputBus",
     "HardwareOutputStreamService",
