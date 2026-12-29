@@ -8,7 +8,7 @@ import type { AuditionMode, AuditionState, NodeId } from '../types/pipeline';
 import { formatAuditionSelectionLabel } from './auditionLabel';
 import { signalOrder, wiredChain } from './graphOrder';
 import { showToast } from './toast';
-import { apiCall, dataOf, isSuccess } from './wsHttp';
+import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import {
   activeNodes,
   ALL_CANVAS_NODES,
@@ -74,27 +74,73 @@ function auditionModeOf(value: unknown, fallback: AuditionMode): AuditionMode {
   return AUDITION_MODES.find((mode) => mode === value) ?? fallback;
 }
 
-/** Tell the app what to monitor and take over its answer. */
+/** What is heard, and the own selection it goes back to when a dialog closes. */
+interface HeardState {
+  audition: AuditionState;
+  isGuarded: boolean;
+  ownIds: string[] | null; // null: the whole chain
+}
+
+/** What the page shows as heard now. */
+function shownState(): HeardState {
+  return {
+    audition: bridge.activeAudition,
+    isGuarded: bridge.auditionGuarded,
+    ownIds: bridge.generalMonitorCustom ? [...bridge.generalMonitorIds] : null,
+  };
+}
+
+let accepted = shownState(); // what the app last said yes to
+let newestRequest = 0;
+let lastRequest: Promise<boolean> | null = null; // null while the app owes no answer
+
+/** Show again what is really heard, and say why the choice did not work. */
+function takeBack(reason: string): boolean {
+  select(accepted.audition, accepted.isGuarded);
+  bridge.generalMonitorCustom = accepted.ownIds !== null;
+  bridge.generalMonitorIds.clear();
+  for (const id of accepted.ownIds ?? []) bridge.generalMonitorIds.add(id);
+  showToast(`What you hear was not changed. ${reason}`, 'error');
+  return false;
+}
+
+/** Send one selection; an answer to an older one than the newest is noted but not shown. */
+async function sendAudition(request: number, payload: Record<string, unknown>, wanted: HeardState): Promise<boolean> {
+  if (request !== newestRequest) return false; // a newer choice waits, this one was never heard
+  try {
+    const res = await apiCall('POST', API_PATHS.audition, payload);
+    const isNewest = request === newestRequest;
+    if (!res.ok || !isSuccess(res)) return isNewest && takeBack(messageOf(res, REFUSED_TEXT));
+    const data = dataOf(res);
+    const audition = data ? {
+      mode: auditionModeOf(data.mode, wanted.audition.mode ?? 'output'),
+      selected_node_ids: Array.isArray(data.selected_node_ids) ? (data.selected_node_ids as string[]) : [],
+    } : wanted.audition;
+    accepted = { ...wanted, audition };
+    if (isNewest) bridge.activeAudition = audition;
+    return isNewest;
+  } catch (err) {
+    return request === newestRequest && takeBack(failureText(err));
+  }
+}
+
+/**
+ * Tell the app what to monitor and take over its answer. One request at a time, so that quick clicks
+ * arrive in their order; of those that wait only the newest is sent.
+ */
 export async function syncAudition(nodeIds: string[], explicitMode: AuditionMode | null = null): Promise<boolean> {
   if (!bridge.online) return false;
-  const reqSeq = ++bridge.auditionRequestSeq;
-  try {
-    const payload: Record<string, unknown> = { selected_node_ids: nodeIds };
-    if (explicitMode) payload.mode = explicitMode;
-    const res = await apiCall('POST', API_PATHS.audition, payload);
-    if (!res.ok) return false;
-    if (reqSeq !== bridge.auditionRequestSeq) return false;
-    const data = dataOf(res);
-    if (isSuccess(res) && data) {
-      bridge.activeAudition = {
-        mode: auditionModeOf(data.mode, explicitMode || 'output'),
-        selected_node_ids: Array.isArray(data.selected_node_ids) ? (data.selected_node_ids as string[]) : [],
-      };
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  const request = ++newestRequest;
+  const payload: Record<string, unknown> = { selected_node_ids: nodeIds };
+  if (explicitMode) payload.mode = explicitMode;
+  const wanted = shownState();
+  /** Send this choice. */
+  const send = (): Promise<boolean> => sendAudition(request, payload, wanted);
+  const sent = lastRequest ? lastRequest.then(send) : send();
+  lastRequest = sent;
+  const isAccepted = await sent;
+  if (lastRequest === sent) lastRequest = null;
+  return isAccepted;
 }
 
 /** Show the chosen nodes as the chain that is heard. */
@@ -224,5 +270,6 @@ export function syncAuditionStateFromServer(aud: Record<string, unknown>): boole
     select({ mode: auditionModeOf(aud.mode, 'output'), selected_node_ids: [...ids] });
     if (aud.mode === 'solo' && ids.length === 1) ui.selectedNodeId = ids[0];
   }
+  accepted = shownState();
   return true;
 }

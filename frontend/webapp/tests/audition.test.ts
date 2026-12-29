@@ -148,11 +148,51 @@ test('the echo guard is off without the monitor, for the canceller itself, and w
 test('a late answer does not replace a newer choice', async () => {
   const deliver = holdNext(AUDITION);
   const old = audition.syncAudition(['gate']);
-  answers[AUDITION] = { data: { mode: 'solo', selected_node_ids: ['hpf'] } };
-  assert.equal(await audition.syncAudition(['hpf']), true);
+  const newer = audition.syncAudition(['hpf']);
   deliver({ data: { mode: 'solo', selected_node_ids: ['gate'] } });
   assert.equal(await old, false);
+  assert.equal(await newer, true);
   assert.deepEqual(heard(), { mode: 'solo', selected_node_ids: ['hpf'] });
+});
+
+test('quick choices reach the app one after another, and those overtaken meanwhile not at all', async () => {
+  const deliver = holdNext(AUDITION);
+  for (const id of ['gate', 'hpf', 'input'] as const) audition.enterPopupAudition(id);
+  await settle();
+  assert.deepEqual(sentTo(AUDITION), [{ selected_node_ids: ['gate'] }], 'the next one waits for the answer');
+  deliver();
+  await settle();
+  assert.deepEqual(sentTo(AUDITION), [{ selected_node_ids: ['gate'] }, { selected_node_ids: ['input'] }]);
+  assert.deepEqual(heard(), { mode: 'input', selected_node_ids: ['input'] });
+});
+
+test('a choice the app does not take is taken back and told', async () => {
+  audition.toggleGeneralMonitorNode('gate');
+  await settle();
+  const before = heard();
+  for (const answer of [{ isRefused: true, message: 'No such node.' }, { isLost: true }]) {
+    ui.toast.message = '';
+    answers[AUDITION] = answer;
+    audition.toggleGeneralMonitorNode('hpf');
+    assert.notDeepEqual(heard(), before);
+    await settle();
+    assert.deepEqual([heard(), [...bridge.generalMonitorIds]], [before, ['input', 'hpf', 'output']]);
+    assert.match(ui.toast.message, answer.isLost ? /^What you hear was not changed\. ./ : /No such node\.$/);
+    assert.equal(ui.toast.variant, 'error');
+    audition.resetAuditionToMaster();
+    await settle();
+    assert.deepEqual([heard(), bridge.generalMonitorCustom], [before, true]);
+  }
+});
+
+test('a refused choice goes back to the last one that was taken, not to one that was only shown', async () => {
+  const deliver = holdNext(AUDITION);
+  audition.enterPopupAudition('gate');
+  audition.enterPopupAudition('hpf');
+  answers[AUDITION] = { isRefused: true };
+  deliver({ data: { mode: 'solo', selected_node_ids: ['gate'] } });
+  await settle();
+  assert.deepEqual(heard(), { mode: 'solo', selected_node_ids: ['gate'] });
 });
 
 test('a refused or lost request keeps the state', async () => {

@@ -94,7 +94,6 @@ export const bridge = reactive({
   keepAecOnMonitor: true,
   activeAudition: MASTER_AUDITION as AuditionState,
   auditionGuarded: false, // the echo canceller guards the node that is heard
-  auditionRequestSeq: 0,
   burstPlaying: false,
   calibrating: false,
 });
