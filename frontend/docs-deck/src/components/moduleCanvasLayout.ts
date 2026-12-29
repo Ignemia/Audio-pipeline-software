@@ -12,7 +12,8 @@ const TOP = 70;
 const CLASS_W = 220;
 const CLASS_GAP = 16;
 const CLASS_HEAD = 28;
-const METHOD_LINE = 14;
+/** The height of one method line in a class box. */
+export const METHOD_LINE = 14;
 const MAX_METHODS = 6;
 const EXP_PAD = 16;
 const EXP_HEAD = 46;

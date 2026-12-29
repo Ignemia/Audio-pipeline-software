@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { PlanClass, PlanRelation, PlanRelationKind } from '../types/plan';
 import RaPanZoomCanvas from './RaPanZoomCanvas.vue';
-import { layoutPlanDiagram, PLAN_VIEW_MAX_H } from './planDiagramLayout';
+import { layoutPlanDiagram, LINE_H, PLAN_VIEW_MAX_H } from './planDiagramLayout';
 
 const props = defineProps<{
   classes: PlanClass[];
@@ -80,7 +80,7 @@ function isLinked(src: string, dst: string): boolean {
         <text :x="box.x + 10" :y="box.y + 32" class="ra-plan-box__meta">
           «{{ box.cls.stereotype }}» · {{ box.cls.change }}{{ inCode.has(box.cls.name) ? ' · ✓ in code' : '' }}
         </text>
-        <text v-for="(line, lineIndex) in box.lines" :key="lineIndex" :x="box.x + 10" :y="box.y + 52 + lineIndex * 15" class="ra-plan-box__line">{{ line }}</text>
+        <text v-for="(line, lineIndex) in box.lines" :key="lineIndex" :x="box.x + 10" :y="box.y + 52 + lineIndex * LINE_H" class="ra-plan-box__line">{{ line }}</text>
       </g>
   </RaPanZoomCanvas>
 </template>

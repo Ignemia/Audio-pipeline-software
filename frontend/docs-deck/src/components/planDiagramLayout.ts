@@ -5,7 +5,8 @@ const COL_WIDTH = 250;
 const COL_GAP = 90;
 const PAD = 24;
 const HEADER_H = 40;
-const LINE_H = 15;
+/** The height of one line in a class box. */
+export const LINE_H = 15;
 const MAX_LINES = 4;
 const ROW_GAP = 16;
 const LANE_STEP = 6;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ClassBox, InnerLink } from './moduleCanvasLayout';
+import { METHOD_LINE, type ClassBox, type InnerLink } from './moduleCanvasLayout';
 
 defineProps<{
   classes: ClassBox[];
@@ -45,12 +45,12 @@ const emit = defineEmits<{
         v-for="(method, idx) in box.methods"
         :key="method + idx"
         :x="box.x + 10"
-        :y="box.y + 40 + idx * 14"
+        :y="box.y + 40 + idx * METHOD_LINE"
         class="ra-modcanvas-uml__method"
       >
         {{ method }}
       </text>
-      <text v-if="box.more > 0" :x="box.x + 10" :y="box.y + 40 + box.methods.length * 14" class="ra-modcanvas-uml__more">
+      <text v-if="box.more > 0" :x="box.x + 10" :y="box.y + 40 + box.methods.length * METHOD_LINE" class="ra-modcanvas-uml__more">
         +{{ box.more }} more
       </text>
     </g>
