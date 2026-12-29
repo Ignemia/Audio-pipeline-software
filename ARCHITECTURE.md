@@ -665,6 +665,7 @@ simply-voice/
     │   ├── class_node_factory/, default_node_catalog/, catalog_entry/, node_parameter_rules/   # the single list of nodes (NodeRegistry entries)
     │   ├── denoise/        aligned_output_ring, denoise_constants, denoise_engine, denoise_engine_choice, denoise_engine_factory,
     │   │                          denoise_engine_loader, denoise_engine_planner, denoise_engine_qualifier,
+    │   │                          denoise_engine_switch,
     │   │                          denoise_hardware_advisor, denoise_inference_worker, denoise_model_facts,
     │   │                          denoise_model_matrix,
     │   │                          denoise_node, denoise_output_check, denoise_param_keys, denoise_parameter_config,

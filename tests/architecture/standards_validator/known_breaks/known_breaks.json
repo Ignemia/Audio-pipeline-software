@@ -160,9 +160,6 @@
   "Class 'Answer' must not stand inside a class or function": {
     "tests/test_app/test_docker_healthcheck.py": 1
   },
-  "Class 'RacingNode' must not stand inside a class or function": {
-    "tests/test_dsp/test_m16_audio_restart.py": 1
-  },
   "Class '_Mode' must not stand inside a class or function": {
     "tests/test_common/test_values.py": 1
   },

@@ -1,7 +1,5 @@
 """AI Denoise: one model per session on a worker thread, mixed with the delayed microphone."""
 
-import threading
-
 import numpy as np
 
 from src.dsp_core import (
@@ -26,6 +24,7 @@ from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
 from src.dsp_nodes.denoise.denoise_engine_planner import DenoiseEnginePlanner
+from src.dsp_nodes.denoise.denoise_engine_switch import DenoiseEngineSwitch
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
@@ -96,14 +95,13 @@ class DenoiseNode(
                 self.__m_worker, self.__m_loader, self.__m_boost
             )
             self.__m_rest: DenoiseRestController = DenoiseRestController(self.__m_stream)
-            self.__m_rate_change: DenoiseRateChange = DenoiseRateChange(
-                self.__m_worker, self.__m_loader, self.__m_take_rate, self.m_on_engine_loaded
+            self.__m_switch: DenoiseEngineSwitch = DenoiseEngineSwitch(
+                self.__m_worker, self.__m_loader, self.m_parameters, self.__m_size_for_engine
             )
-            self.__m_ready: bool = False
-            self.__m_async: bool = False
-            self.__m_switch: threading.Lock = threading.Lock()  # guards ready against async
+            self.__m_rate_change: DenoiseRateChange = DenoiseRateChange(
+                self.__m_worker, self.__m_loader, self.__m_take_rate, self.__m_switch.m_switch_in
+            )
             self.__m_previews: DenoisePreviewCopies = DenoisePreviewCopies(self.__m_build_preview)
-            self.__m_preview_model: str = ""  # set: this node is a preview copy
             self.__m_stream.m_apply_mix(self.m_parameters)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing DenoiseNode: {exc}") from exc
@@ -134,7 +132,7 @@ class DenoiseNode(
             if changed and param_name == DenoiseParamKeys.STABILITY_MS:
                 self.__m_stream.m_request_geometry()
             elif changed and param_name == DenoiseParamKeys.GPU_PRIORITY:
-                self.__m_boost.m_apply_parameters(self.m_parameters, bool(self.__m_preview_model))
+                self.__m_boost.m_apply_parameters(self.m_parameters, self.__m_switch.m_is_preview())
             elif changed and param_name in (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE):
                 self.__m_loader.m_forget_failure()
             self.m_bump_param_version()
@@ -150,7 +148,7 @@ class DenoiseNode(
             super().m_clear_parameters()
             self.m_parameters.update(self.__m_config.m_get_defaults())
             self.__m_stream.m_request_geometry()
-            self.__m_boost.m_apply_parameters(self.m_parameters, bool(self.__m_preview_model))
+            self.__m_boost.m_apply_parameters(self.m_parameters, self.__m_switch.m_is_preview())
             return self.__m_stream.m_apply_mix(self.m_parameters)
         except Exception:
             return False
@@ -160,7 +158,7 @@ class DenoiseNode(
     def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Rebuild the resamplers and fades; the engine stays loaded."""
         try:
-            return self.__m_rate_change.m_change(sample_rate, self.__m_ready)
+            return self.__m_rate_change.m_change(sample_rate, self.__m_switch.m_is_ready())
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -172,7 +170,7 @@ class DenoiseNode(
             result = super().m_set_sample_rate(sample_rate)
             if result.m_is_ok():
                 self.__m_stream.m_set_sample_rate(sample_rate, self.m_parameters)
-                self.__m_ready = False
+                self.__m_switch.m_set_aside()
             return result
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
@@ -182,32 +180,19 @@ class DenoiseNode(
     def m_load_engine(self) -> ServiceResult[bool]:
         """Choose and load the engine now; blocks until it is warm."""
         try:
-            if self.__m_ready:
-                return ServiceResult.s_Ok(True, "")
-            return self.__m_loader.m_load(
-                *self.__m_config.m_get_asked(self.m_parameters, self.__m_preview_model),
-                self.m_sample_rate,
-                self.m_on_engine_loaded,
-            )
+            return self.__m_switch.m_load(self.m_sample_rate)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             pass
 
-    def m_on_engine_loaded(self) -> bool:
-        """Size the delay line, start the worker when audio runs, then switch the engine in."""
+    def __m_size_for_engine(self) -> bool:
+        """An engine is loaded: size the delay line and take the settings over."""
         try:
             if not self.__m_stream.m_size(self.m_sample_rate):
                 return False
             self.__m_rest.m_reset()
-            self.__m_boost.m_apply_parameters(self.m_parameters, bool(self.__m_preview_model))
-            with self.__m_switch:
-                if self.__m_async:
-                    started = self.__m_worker.m_start()
-                    if started.m_is_err():
-                        DspLog.s_Warning(started.m_get_message(), DenoiseConstants.LOG_COMPONENT)
-                        return False
-                self.__m_ready = True
+            self.__m_boost.m_apply_parameters(self.m_parameters, self.__m_switch.m_is_preview())
             return True
         except Exception:
             return False
@@ -217,12 +202,7 @@ class DenoiseNode(
     def m_is_restart_required(self, model: str = "", device: str = "") -> bool:
         """Return True when this choice (default: the current one) is not what runs."""
         try:
-            asked_model, asked_device = self.__m_config.m_get_asked(
-                self.m_parameters, self.__m_preview_model
-            )
-            return self.__m_loader.m_is_restart_required(
-                model or asked_model, device or asked_device
-            )
+            return self.__m_switch.m_is_restart_required(model, device)
         except Exception:
             return False
         finally:
@@ -259,19 +239,17 @@ class DenoiseNode(
         """Audio starts: run on the worker thread from now on, and so do the previews."""
         try:
             self.__m_rate_change.m_prepare_start()
-            with self.__m_switch:
-                self.__m_async = True
-                ready = self.__m_ready
-                started = self.__m_worker.m_start() if ready else ServiceResult.s_Ok(True, "")
+            started = self.__m_switch.m_start()
             armed = self.__m_loader.m_arm() and self.__m_rate_change.m_finish_start()
-            if not self.__m_preview_model and not self.__m_previews.m_start(self.m_sample_rate):
+            is_original = not self.__m_switch.m_is_preview()  # previews have none of their own
+            if is_original and not self.__m_previews.m_start(self.m_sample_rate):
                 DspLog.s_Warning(
                     DenoiseConstants.MSG_PREVIEWS_NOT_STARTED, DenoiseConstants.LOG_COMPONENT
                 )
             if not armed:
                 message = DenoiseConstants.MSG_LOADER_NOT_STARTED
                 DspLog.s_Warning(message, DenoiseConstants.LOG_COMPONENT)
-                if not ready:  # without it nothing is loaded
+                if not self.__m_switch.m_is_ready():  # without it nothing is loaded
                     return ServiceResult.s_Err(message, StatusCode.ERROR, False)
             return started
         except Exception as exc:
@@ -282,13 +260,11 @@ class DenoiseNode(
     def m_stop_async_worker(self) -> ServiceResult[bool]:
         """Audio stops: join the threads. The model stays loaded, except in a preview copy."""
         try:
-            with self.__m_switch:
-                self.__m_async = False
-                stopped = self.__m_worker.m_stop()
+            stopped = self.__m_switch.m_stop()
             self.__m_loader.m_disarm()
             self.__m_previews.m_stop()
-            if self.__m_preview_model and stopped.m_is_ok():
-                self.__m_ready = False
+            if self.__m_switch.m_is_preview() and stopped.m_is_ok():
+                self.__m_switch.m_set_aside()
                 self.__m_rate_change.m_forget()
                 self.__m_loader.m_unload()
             return stopped
@@ -300,7 +276,7 @@ class DenoiseNode(
     def m_is_async_worker_running(self) -> bool:
         """Return True between start and stop, also while the model is still loading."""
         try:
-            return self.__m_async
+            return self.__m_switch.m_is_async()
         except Exception:
             return False
         finally:
@@ -345,7 +321,7 @@ class DenoiseNode(
         try:
             keep = original == DenoiseEngineId.DPDFNET_2
             model = DenoiseEngineId.DPDFNET_2 if keep else DenoiseEngineId.DPDFNET_8
-            self.__m_preview_model = model.value
+            self.__m_switch.m_set_preview_model(model.value)
             return self.__m_loader.m_skip_timing()
         except Exception:
             return False
@@ -367,7 +343,7 @@ class DenoiseNode(
     def m_prepare_resume(self) -> int:
         """Switched on again: forget old audio, stay hidden until the voice is through."""
         try:
-            if not self.__m_ready:
+            if not self.__m_switch.m_is_ready():
                 return 0
             self.__m_rest.m_reset()
             self.__m_stream.m_restart_stream(clear_model=False)
@@ -380,7 +356,7 @@ class DenoiseNode(
     def m_get_latency_samples(self) -> int:
         """Return engine delay + hop + block + stability; 0 while nothing is loaded."""
         try:
-            if not self.__m_ready:
+            if not self.__m_switch.m_is_ready():
                 return 0
             stability_ms = DenoiseParameterConfig.s_StabilityMs(self.m_parameters)
             return self.__m_stream.m_get_latency_samples(stability_ms)
@@ -392,7 +368,8 @@ class DenoiseNode(
     def m_get_waiting_samples(self) -> int:
         """Return the hop and the block of that delay; 0 while nothing is loaded."""
         try:
-            return self.__m_stream.m_get_waiting_samples() if self.__m_ready else 0
+            is_ready = self.__m_switch.m_is_ready()
+            return self.__m_stream.m_get_waiting_samples() if is_ready else 0
         except Exception:
             return 0
         finally:
@@ -402,21 +379,6 @@ class DenoiseNode(
         """Audio thread, before each block: what the speech gate earlier in the chain does."""
         try:
             return self.__m_rest.m_set_upstream_gate(is_present, is_silent, delay_samples)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_request_engine(self, sample_count: int) -> bool:
-        """Audio thread: while audio runs, ask the loader to load in the background."""
-        try:
-            return self.__m_async and self.__m_loader.m_request(
-                *self.__m_config.m_get_asked(self.m_parameters, self.__m_preview_model),
-                self.m_sample_rate,
-                self.m_on_engine_loaded,
-                sample_count,
-                DenoiseParameterConfig.s_StabilityMs(self.m_parameters),
-            )
         except Exception:
             return False
         finally:
@@ -439,8 +401,8 @@ class DenoiseNode(
             sample_count = int(audio_buffer.shape[0])
             if sample_count <= 0 or sample_count > DenoiseConstants.MAX_BLOCK_SAMPLES:
                 return audio_buffer
-            if not self.__m_ready:
-                self.__m_request_engine(sample_count)
+            if not self.__m_switch.m_is_ready():
+                self.__m_switch.m_request(self.m_sample_rate, sample_count)
                 return self.__m_play_without_engine(audio_buffer, sample_count)
             if self.__m_stream.m_needs_geometry(sample_count):
                 stability_ms = DenoiseParameterConfig.s_StabilityMs(self.m_parameters)
@@ -452,7 +414,8 @@ class DenoiseNode(
                 if before != SleepState.ASLEEP:  # clear everything once, on falling asleep
                     self.__m_stream.m_restart_stream(DenoiseConstants.CLEAR_MODEL_MEMORY)
                 return self.__m_stream.m_get_silence(sample_count)
-            out = self.__m_stream.m_process(audio_buffer, sample_count, self.__m_async)
+            run_async = self.__m_switch.m_is_async()
+            out = self.__m_stream.m_process(audio_buffer, sample_count, run_async)
             self.__m_reporter.m_publish_block(
                 self.m_telemetry, self.__m_stream.m_get_reduction_db()
             )
@@ -465,8 +428,7 @@ class DenoiseNode(
     def m_retry_load_after_download(self) -> bool:
         """Status thread: after a finished download, let the next audio block load the model."""
         try:
-            asked = self.__m_config.m_get_asked(self.m_parameters, self.__m_preview_model)
-            return self.__m_loader.m_retry_when_installed(*asked)
+            return self.__m_switch.m_retry_after_download()
         except Exception:
             return False
         finally:
@@ -485,7 +447,7 @@ class DenoiseNode(
         """Return what runs, how hard it works and whether a restart is needed."""
         try:
             status = self.__m_reporter.m_build(
-                self.__m_reporter.m_get_health(self.m_enabled, self.__m_ready),
+                self.__m_reporter.m_get_health(self.m_enabled, self.__m_switch.m_is_ready()),
                 DspUnitConverter.s_SamplesToMs(self.m_get_latency_samples(), self.m_sample_rate),
                 self.__m_stream.m_get_reduction_db(),
             )
