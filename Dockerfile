@@ -1,16 +1,18 @@
 # syntax=docker/dockerfile:1
 # Multi-stage image: `webapp` (Node.js, builds the web interface) and `base` (runtime deps) ->
-# `test` (pytest env) / `runtime` (headless app).
+# `test` (pytest env) / `runtime` (headless app). Beside them `docs-deck`: the documentation deck
+# with a small web server and nothing of the app.
 #
-# All dependencies are installed into a virtual environment at /opt/venv (put first on PATH).
+# The app's dependencies are installed into a virtual environment at /opt/venv (put first on PATH).
 
 ARG PYTHON_VERSION=3.12
 ARG NODE_VERSION=22
+ARG NGINX_VERSION=stable
 
 # ---------------------------------------------------------------------------
-# The web interface. Only its dist folder goes into the app image.
+# The npm packages of both pages.
 # ---------------------------------------------------------------------------
-FROM node:${NODE_VERSION}-slim AS webapp
+FROM node:${NODE_VERSION}-slim AS frontend-packages
 
 WORKDIR /build/frontend
 
@@ -23,8 +25,50 @@ RUN npm ci --include=dev --no-audit --no-fund
 
 COPY frontend/tsconfig.base.json ./
 COPY frontend/shared ./shared
+
+# ---------------------------------------------------------------------------
+# The web interface. Only its dist folder goes into the app image.
+# ---------------------------------------------------------------------------
+FROM frontend-packages AS webapp
+
 COPY frontend/webapp ./webapp
 RUN npm --workspace=webapp run build
+
+# ---------------------------------------------------------------------------
+# The documentation deck: its page, its data from the Python sources, and the web server.
+# ---------------------------------------------------------------------------
+FROM frontend-packages AS docs-deck-page
+
+COPY frontend/docs-deck ./docs-deck
+RUN npm --workspace=docs-deck run build -- --outDir /build/site --emptyOutDir
+
+FROM python:${PYTHON_VERSION}-slim AS docs-deck-data
+
+WORKDIR /build
+
+# The generator reads the sources without running them; of the packages it needs only NumPy.
+COPY requirements.txt ./
+RUN grep -iE '^numpy\b' requirements.txt > numpy.txt \
+    && pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore -r numpy.txt
+
+COPY main.py POC_DEVELOPMENT_PLAN.md ./
+COPY docs/deck_data ./docs/deck_data
+COPY tools ./tools
+COPY src ./src
+RUN python tools/docs_extractor/__init__.py --bundles
+
+FROM nginx:${NGINX_VERSION}-alpine-slim AS docs-deck
+
+COPY docker/docs-deck.conf /etc/nginx/nginx.conf
+COPY --from=docs-deck-page /build/site /srv/docs-deck
+COPY --from=docs-deck-data /build/docs/deck_data /srv/docs-deck/deck_data
+
+USER nginx
+EXPOSE 8080
+
+# docker-compose.yml passes the address on the host, which the container cannot know.
+ENTRYPOINT ["/bin/sh", "-c"]
+CMD ["echo \"Documentation deck: ${DECK_ADDRESS:-port 8080 of this container}\"; exec nginx -g 'daemon off;'"]
 
 FROM python:${PYTHON_VERSION}-slim AS base
 

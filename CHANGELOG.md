@@ -13,6 +13,7 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - Page 5 opens with the whole application as one graph: every module with its classes and all relations between them.
   Pan and zoom, close and open modules, point at a class to see what it uses and what uses it, click it for its
   flowcharts. "Whole application" leads back to the same place.
+- `docker compose up docs-deck` builds the deck and its data in Docker and shows it on http://127.0.0.1:8770/.
 
 ## Echo canceller, resampler and internal rate (2026-12-29)
 

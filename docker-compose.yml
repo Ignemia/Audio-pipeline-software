@@ -3,6 +3,7 @@
 #   docker compose run --rm tests           # run the full pytest suite
 #   docker compose run --rm sca             # run Ruff + Pyrefly SCA and write reports/ findings files
 #   docker compose run --rm tests pytest tests/test_dsp -k gate   # custom pytest invocation
+#   docker compose up docs-deck             # build and show the documentation deck (:8770)
 #   docker compose up --build app-test-env  # app in implemented-only test environment (:8766)
 #   docker compose -f docker-compose.yml -f docker-compose.wslg.yml up --build app-test-env
 #                                           # WSL2: route audio through the WSLg PulseAudio server
@@ -103,6 +104,35 @@ services:
     environment:
       SIMPLY_VOICE_CONTAINER_PORT: "8766"
     command: ["--test-env"]
+
+  # The documentation deck. Every "up" builds it again from the checkout; unchanged parts come from the
+  # cache. "docker compose watch docs-deck" also builds again after every saved change.
+  docs-deck:
+    profiles: ["docs"]
+    build:
+      context: .
+      target: docs-deck
+    image: simply-voice:docs-deck
+    pull_policy: build
+    # Only this computer reaches it.
+    ports:
+      - "127.0.0.1:${SIMPLY_VOICE_DECK_PORT:-8770}:8080"
+    environment:
+      DECK_ADDRESS: "http://127.0.0.1:${SIMPLY_VOICE_DECK_PORT:-8770}/"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    develop:
+      watch:
+        - { action: rebuild, path: ./frontend/docs-deck }
+        - { action: rebuild, path: ./frontend/shared }
+        - { action: rebuild, path: ./docs/deck_data }
+        - { action: rebuild, path: ./src }
+        - { action: rebuild, path: ./tools }
+        - { action: rebuild, path: ./main.py }
+        - { action: rebuild, path: ./POC_DEVELOPMENT_PLAN.md }
 
 # These names stay: a renamed volume would start empty, without the saved settings and recordings.
 volumes:

@@ -30,7 +30,7 @@ class TestDockerContext:
             assert {"frontend/webapp/dist", "docs/plans/deck_data", "**/node_modules"} <= ignored
             assert {"frontend/.build", "docker-compose.override.yml"} <= ignored
             image = (root / "Dockerfile").read_text(encoding="utf-8")
-            page_stage = image[image.index(" AS webapp") : image.index(" AS base")]
+            page_stage = image[image.index(" AS frontend-packages") : image.index(" AS base")]
             workspaces = re.findall(r"(?m)^COPY (frontend/\S+)/package\.json ", page_stage)
             assert sorted(workspaces) == [
                 "frontend/docs-deck",
@@ -38,6 +38,29 @@ class TestDockerContext:
                 "frontend/webapp",
             ], "npm ci needs the package file of every workspace"
             assert "COPY --from=webapp /build/frontend/webapp/dist ./frontend/webapp/dist" in image
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_docs_deck_is_built_in_the_image_and_stays_on_this_computer(self) -> None:
+        """One command shows it: rebuilt each time, no mounted sources, no port for the network."""
+        try:
+            root = Path(__file__).resolve().parents[2]
+            image = (root / "Dockerfile").read_text(encoding="utf-8")
+            assert "COPY --from=docs-deck-page /build/site /srv/docs-deck\n" in image
+            data = "/build/docs/deck_data /srv/docs-deck/deck_data"
+            assert f"COPY --from=docs-deck-data {data}\n" in image
+            assert image.index(" AS docs-deck\n") < image.index(" AS runtime\n"), "default target"
+            compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
+            service = compose[compose.index("\n  docs-deck:\n") : compose.index("\nvolumes:")]
+            assert "pull_policy: build\n" in service
+            assert "read_only: true\n" in service
+            assert "volumes:" not in service
+            ports = re.findall(r'- "(\S+):(\d+)"\n', service)
+            assert ports == [("127.0.0.1:${SIMPLY_VOICE_DECK_PORT:-8770}", "8080")]
+            settings = (root / "docker" / "docs-deck.conf").read_text(encoding="utf-8")
+            assert f"listen {ports[0][1]};" in settings
         except Exception:
             raise
         finally:
@@ -64,7 +87,7 @@ class TestDockerContext:
             assert "- *models-mount\n" in compose[compose.index("\n  app-test-env:") :]
             assert "\n  simply-voice-models:\n" in compose[compose.index("\nvolumes:") :]
             image = (root / "Dockerfile").read_text(encoding="utf-8")
-            assert folder in image[image.index("RUN useradd") : image.index("\nUSER ")]
+            assert folder in image[image.index("RUN useradd") : image.index("\nUSER simplyvoice")]
         except Exception:
             raise
         finally:

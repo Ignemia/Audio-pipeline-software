@@ -248,6 +248,13 @@ docker compose -f docker-compose.yml -f docker-compose.wslg.yml up --build app-t
 ```
 Settings, recordings and downloaded models stay in Docker volumes, so a new image keeps them. The image builds the web interface itself, so the host needs no Node.js. The error log goes to `./debug_probes`: on a Linux host without `./setup.sh --docker` run `mkdir -p debug_probes && sudo chown 1000 debug_probes` before the first start, or the app cannot write there.
 
+The documentation deck has an image of its own, which needs neither Python nor Node.js on your computer:
+
+```bash
+docker compose up docs-deck                         # builds the deck from this folder and shows it on http://127.0.0.1:8770/
+```
+The address is printed when it is ready, and only this computer can open it. For another port set `SIMPLY_VOICE_DECK_PORT`. The same command builds the deck again after a change (a few seconds); `docker compose watch docs-deck` does that by itself after every saved file, then reload the page. `Ctrl+C` stops it, `docker compose --profile docs down` removes the container.
+
 ---
 
 ## ✅ Quality Gates

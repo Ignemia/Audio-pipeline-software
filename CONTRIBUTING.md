@@ -50,6 +50,8 @@ python tools/frontend_builder/__init__.py          # both; "webapp" or "deck" bu
 
 It compares a fingerprint of the sources with the one in the last build (`build-stamp.json`, written by the tool) and does nothing when they agree. `npm --prefix frontend run build`, setup and every start call it. It builds beside the old build and swaps at the end, so a failed build changes nothing, and it runs `npm ci` only when `package-lock.json` changed. A `frontend/node_modules` that is a link to another folder is used as it is. While you work on a page, `npm --prefix frontend run dev` (or `dev:deck`) shows changes at once.
 
+Only the documentation deck, without Python and Node.js on the host: `docker compose up docs-deck` builds the page and its data from the checkout and serves them on http://127.0.0.1:8770/ (`SIMPLY_VOICE_DECK_PORT` changes the port). It mounts no sources, so a change shows after the same command again, or let `docker compose watch docs-deck` rebuild after every saved file and reload the page. The stages are `docs-deck-page`, `docs-deck-data` and `docs-deck` in the `Dockerfile`; the web server's settings are in `docker/docs-deck.conf`.
+
 Tracked beside them, and edited by hand or generated from the roadmap: `docs/plans/*.md`, `docs/plans/_legacy/`, `docs/deck_data/plans/`, `phases.json` and `milestones.json`.
 
 ---

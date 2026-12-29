@@ -486,12 +486,12 @@ simply-voice/
 ├── requirements_hash.ps1 / .sh # Shared by the setup and run scripts: did the installed requirements change?
 ├── stop.ps1 / stop.sh
 ├── pyproject.toml              # Ruff / Pyrefly / pytest config
-├── Dockerfile                  # webapp (Node.js) and base -> test / runtime stages
-├── docker-compose.yml          # app, app-test-env, tests, sca services
+├── Dockerfile                  # webapp (Node.js) and base -> test / runtime stages; docs-deck (page, data, nginx)
+├── docker-compose.yml          # app, app-test-env, tests, sca, docs-deck services
 ├── docker-compose.wslg.yml     # opt-in WSLg PulseAudio bridge (PULSE_SERVER + /mnt/wslg)
 ├── .github/workflows/tests.yml # CI: lint, Windows py3.12–3.14 required (3.15 + Ubuntu informational), docs drift, frontend
 ├── .githooks/                  # pre-commit gate, switched on by setup --dev
-├── docker/                     # entrypoint, health check, PulseAudio settings, saving the chosen devices
+├── docker/                     # entrypoint, health check, PulseAudio settings, saving the chosen devices, web server of the deck
 ├── main.py                     # Entry point (starts the audio engine and the HTTP server)
 ├── frontend/
 │   ├── shared/                 # @simply-voice/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs
