@@ -122,9 +122,9 @@ class TestTolerantImportMergeMatrix:
             assert document.m_get_nodes()[NodeIds.COMP].m_get_params()["thresh"] == (
                 ImportLoaderConstants.TUNED_COMP_THRESH
             )
-            assert result.m_report.m_is_empty()
-            assert result.m_report.m_get_total() == 0
-            assert SettingsImportConstants.MSG_VERSION_ABSENT in result.m_report.m_get_notes()
+            assert result.m_get_entries() == []
+            assert not any(result.m_report.m_get_summary().values())
+            assert SettingsImportConstants.MSG_VERSION_ABSENT in result.m_get_notes()
             assert result.m_get_paths(ImportAction.REJECTED) == []
         except Exception:
             raise

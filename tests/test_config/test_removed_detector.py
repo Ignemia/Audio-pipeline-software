@@ -79,7 +79,7 @@ class TestRemovedDetector:
             probe = LoaderProbe(document.m_with_updates(nodes=nodes), payload)
             params = probe.m_get_params(NodeIds.SPEECH_GATE)
             assert (params["backend"], params["hangoverMs"]) == ("silero_onnx", 420.0)
-            assert NOTICE in probe.m_report.m_get_notes()
+            assert NOTICE in probe.m_get_notes()
             assert json.dumps(payload) == before
         except Exception:
             raise
@@ -92,7 +92,7 @@ class TestRemovedDetector:
             payload = {"nodes": {NodeIds.SPEECH_GATE: {"params": {"backend": "heuristic"}}}}
             probe = LoaderProbe(DefaultSettingsFactory.s_CreateDefaultDocument(), payload)
             assert probe.m_get_params(NodeIds.SPEECH_GATE)["backend"] == "heuristic"
-            assert NOTICE not in probe.m_report.m_get_notes()
+            assert NOTICE not in probe.m_get_notes()
         except Exception:
             raise
         finally:

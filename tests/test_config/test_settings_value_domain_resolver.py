@@ -3,6 +3,7 @@
 from src.audio import BufferSizePreset
 from src.config import (
     DefaultSettingsFactory,
+    IImportFieldDomain,
     ImportFieldDomain,
     SettingsJsonKeys,
     SettingsSchemaConstants,
@@ -19,6 +20,16 @@ from tests.support.import_loader_constants import ImportLoaderConstants
 class TestSettingsValueDomainResolver:
     """Every DEFAULT_NODE_PARAMS key resolves, so no importable value is an unclamped hole."""
 
+    @staticmethod
+    def c_Limits(domain: IImportFieldDomain) -> tuple[object, object]:
+        """Return the limits of a number domain: where it clamps the far ends to."""
+        try:
+            return (domain.m_clamp(-1e12), domain.m_clamp(1e12))
+        except Exception:
+            raise
+        finally:
+            pass
+
     def setup_method(self) -> bool:
         """Instantiate shared SettingsValueDomainResolver under test."""
         try:
@@ -32,12 +43,6 @@ class TestSettingsValueDomainResolver:
     def test_every_default_node_param_resolves_to_a_domain(self) -> None:
         """Verify every parameter key in DEFAULT_NODE_PARAMS has an import domain."""
         try:
-            expected = frozenset(
-                f"{node_id}.{key}"
-                for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items()
-                for key in params
-            )
-            assert self.m_resolver.m_get_covered_node_keys() == expected
             uncovered = [
                 f"{node_id}.{key}"
                 for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items()
@@ -70,7 +75,7 @@ class TestSettingsValueDomainResolver:
     def test_implemented_nodes_publish_their_own_bounds(self) -> None:
         """Verify implemented DSP nodes expose exact numerical bounds via resolver."""
         try:
-            assert self.m_resolver.m_get_owned_node_ids() == frozenset(
+            assert frozenset(SettingsValueDomainConstants.OWNED_NODE_FIELDS) == frozenset(
                 {
                     NodeIds.INPUT,
                     NodeIds.DENOISE,
@@ -87,19 +92,19 @@ class TestSettingsValueDomainResolver:
             gate_thresh = self.m_resolver.m_resolve_node_field(NodeIds.GATE, "thresh")
             assert gate_thresh is not None
             assert gate_thresh.m_describe_expected_type() == ImportDomainMessages.NUMERIC_EXPECTED
-            assert gate_thresh.m_get_bounds() == (
+            assert self.c_Limits(gate_thresh) == (
                 GateConstants.MIN_THRESH_DB,
                 GateConstants.MAX_THRESH_DB,
             )
             comp_ratio = self.m_resolver.m_resolve_node_field(NodeIds.COMP, "ratio")
             assert comp_ratio is not None
-            assert comp_ratio.m_get_bounds() == (
+            assert self.c_Limits(comp_ratio) == (
                 CompressorConstants.MIN_RATIO,
                 CompressorConstants.MAX_RATIO,
             )
             limiter_ceiling = self.m_resolver.m_resolve_node_field(NodeIds.LIMITER, "ceiling")
             assert limiter_ceiling is not None
-            assert limiter_ceiling.m_get_bounds() == (-12.0, 0.0)
+            assert self.c_Limits(limiter_ceiling) == (-12.0, 0.0)
         except Exception:
             raise
         finally:
@@ -110,7 +115,7 @@ class TestSettingsValueDomainResolver:
         try:
             texts = ImportDomainMessages
             stubs = (NodeIds.ANC_INPUT, NodeIds.ANC_FILTER)
-            assert self.m_resolver.m_get_owned_node_ids().isdisjoint(stubs)
+            assert SettingsValueDomainConstants.OWNED_NODE_FIELDS.keys().isdisjoint(stubs)
             for node_id, key, value, wrong, expected in (
                 (NodeIds.ANC_INPUT, "trim", -500.0, "loud", texts.NUMERIC_EXPECTED),
                 (NodeIds.ANC_FILTER, "strength", 900.0, True, texts.NUMERIC_EXPECTED),
@@ -120,7 +125,6 @@ class TestSettingsValueDomainResolver:
                 domain = self.m_resolver.m_resolve_node_field(node_id, key)
                 assert domain is not None, f"{node_id}.{key}"
                 assert domain.m_describe_expected_type() == expected
-                assert domain.m_get_bounds() is None
                 assert domain.m_parse(value) == value and domain.m_clamp(value) == value
                 assert domain.m_parse(wrong) is None
         except Exception:
@@ -145,7 +149,7 @@ class TestSettingsValueDomainResolver:
         """The denoise keys publish exact ranges and choices for tolerant import."""
         try:
             limit = self.m_resolver.m_resolve_node_field(NodeIds.DENOISE, "limit")
-            assert limit is not None and limit.m_get_bounds() == (6.0, 60.0)
+            assert limit is not None and self.c_Limits(limit) == (6.0, 60.0)
             model = self.m_resolver.m_resolve_node_field(NodeIds.DENOISE, "model")
             assert model is not None
             assert model.m_parse("dpdfnet8") == "dpdfnet8"
@@ -169,7 +173,7 @@ class TestSettingsValueDomainResolver:
             assert buffer_size.m_parse(ImportLoaderConstants.OFF_DOMAIN_BUFFER_SIZE) is None
             sample_rate = self.m_resolver.m_resolve_global_field(SettingsJsonKeys.SAMPLE_RATE)
             assert sample_rate is not None
-            assert sample_rate.m_get_bounds() == (
+            assert self.c_Limits(sample_rate) == (
                 float(DspBaseConstants.DEFAULT_SAMPLE_RATE),
                 float(DspBaseConstants.DEFAULT_SAMPLE_RATE),
             )

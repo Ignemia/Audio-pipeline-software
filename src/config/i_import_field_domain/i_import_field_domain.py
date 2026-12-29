@@ -48,15 +48,6 @@ class IImportFieldDomain(ABC):
         finally:
             pass
 
-    def m_get_bounds(self) -> tuple[float, float] | None:
-        """Return the inclusive interval, or None when the domain publishes no bound."""
-        try:
-            return None
-        except Exception:
-            return None
-        finally:
-            pass
-
     def m_is_in_domain(self, value: object) -> bool:
         """Return True when an already-parsed value sits inside the domain."""
         try:

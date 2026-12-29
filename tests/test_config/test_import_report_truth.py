@@ -4,6 +4,7 @@ import pytest
 
 from src.config import (
     DefaultSettingsFactory,
+    ImportReportJsonKeys,
     NodeSettingsModel,
     SettingsImportReport,
     SettingsValueDomainResolver,
@@ -17,6 +18,18 @@ from src.dsp_core import NodeIds, ServiceResult
 class TestImportReportTruth:
     """One line per value, and it matches what happened to it."""
 
+    @staticmethod
+    def c_Actions(report: SettingsImportReport) -> list[str]:
+        """Return the action of each report line as the page gets it."""
+        try:
+            entries = report.m_to_dict()[ImportReportJsonKeys.ENTRIES]
+            assert isinstance(entries, list)
+            return [str(entry[ImportReportJsonKeys.ACTION]) for entry in entries]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_blank_host_api_is_skipped_and_the_present_one_stays(self) -> None:
         """A blank text changes nothing, so the report does not call it applied."""
         try:
@@ -27,9 +40,7 @@ class TestImportReportTruth:
             merged = merger.m_merge({"input_device_host_api": "  "}, base, report)
 
             assert merged.m_get_input_device_host_api() == base.m_get_input_device_host_api()
-            assert [entry.m_get_action() for entry in report.m_get_entries()] == [
-                ImportAction.SKIPPED
-            ]
+            assert self.c_Actions(report) == [ImportAction.SKIPPED.value]
         except Exception:
             raise
         finally:
@@ -51,9 +62,7 @@ class TestImportReportTruth:
             )
 
             assert merged == base
-            assert [entry.m_get_action() for entry in report.m_get_entries()] == [
-                ImportAction.REJECTED
-            ] * 2
+            assert self.c_Actions(report) == [ImportAction.REJECTED.value] * 2
         except Exception:
             raise
         finally:

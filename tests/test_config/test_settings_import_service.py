@@ -85,12 +85,14 @@ class TestSettingsImportService:
                 report,
             )
 
+            entries = report.m_to_dict()[ImportReportJsonKeys.ENTRIES]
+            assert isinstance(entries, list)
             refused = [
-                entry.m_to_dict()
-                for entry in report.m_get_entries()
-                if entry.m_get_action() == ImportAction.REJECTED
+                entry[ImportReportJsonKeys.PATH]
+                for entry in entries
+                if entry[ImportReportJsonKeys.ACTION] == ImportAction.REJECTED.value
             ]
-            assert [entry[ImportReportJsonKeys.PATH] for entry in refused] == ["nodes"]
+            assert refused == ["nodes"]
         except Exception:
             raise
         finally:

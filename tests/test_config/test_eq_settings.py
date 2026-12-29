@@ -119,7 +119,8 @@ class TestEqSettings:
         """EQ-R5: the settings loader knows the ranges."""
         try:
             domain = SettingsValueDomainResolver().m_resolve_node_field(NodeIds.EQ, key)
-            assert domain is not None and domain.m_get_bounds() == bounds
+            assert domain is not None
+            assert (domain.m_clamp(-1e12), domain.m_clamp(1e12)) == bounds
         except Exception:
             raise
         finally:

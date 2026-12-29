@@ -100,7 +100,7 @@ class TestTolerantImportEdgeAndReportMatrix:
                 }
             )
             assert missing.m_result.m_is_ok()
-            assert SettingsImportConstants.MSG_VERSION_ABSENT in missing.m_report.m_get_notes()
+            assert SettingsImportConstants.MSG_VERSION_ABSENT in missing.m_get_notes()
             assert missing.m_get_params(NodeIds.GATE)["thresh"] == -44.0
 
             for raw_version in (
@@ -116,9 +116,7 @@ class TestTolerantImportEdgeAndReportMatrix:
                     }
                 )
                 assert result.m_result.m_is_ok()
-                assert (
-                    SettingsImportConstants.MSG_VERSION_UNPARSABLE in result.m_report.m_get_notes()
-                )
+                assert SettingsImportConstants.MSG_VERSION_UNPARSABLE in result.m_get_notes()
                 assert result.m_get_params(NodeIds.GATE)["thresh"] == -44.0
         except Exception:
             raise
@@ -132,7 +130,7 @@ class TestTolerantImportEdgeAndReportMatrix:
                 {SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.MIN_SCHEMA_VERSION}
             )
             assert result.m_result.m_is_ok()
-            assert result.m_report.m_get_entries() == []
+            assert result.m_get_entries() == []
         except Exception:
             raise
         finally:
@@ -152,7 +150,7 @@ class TestTolerantImportEdgeAndReportMatrix:
             assert result.m_result.m_is_ok()
             assert any(
                 f"v{ImportLoaderConstants.LEGACY_SCHEMA_VERSION}" in note
-                for note in result.m_report.m_get_notes()
+                for note in result.m_get_notes()
             )
             assert result.m_get_params(NodeIds.GATE)["thresh"] == -33.0
             document = result.m_get_document()
@@ -331,7 +329,9 @@ class TestTolerantImportEdgeAndReportMatrix:
                     1,
                     SettingsImportConstants.MSG_APPLIED,
                 )
-            assert len(trunc.m_get_entries()) == ImportLoaderConstants.TRUNCATION_PROBE_LIMIT
+            entries = trunc.m_to_dict()[ImportReportJsonKeys.ENTRIES]
+            assert isinstance(entries, list)
+            assert len(entries) == ImportLoaderConstants.TRUNCATION_PROBE_LIMIT
             assert trunc.m_get_summary()[ImportAction.APPLIED.value] == (
                 ImportLoaderConstants.TRUNCATION_PROBE_RECORDS
             )

@@ -120,48 +120,12 @@ class SettingsImportReport:
         finally:
             pass
 
-    def m_get_entries(self) -> list[SettingsImportEntry]:
-        """Return the recorded entries in examination order."""
-        try:
-            return list(self.__m_entries)
-        except Exception:
-            return []
-        finally:
-            pass
-
-    def m_get_notes(self) -> list[str]:
-        """Return report-level notes."""
-        try:
-            return list(self.__m_notes)
-        except Exception:
-            return []
-        finally:
-            pass
-
     def m_get_count(self, action: ImportAction) -> int:
         """Return how many fields received one disposition."""
         try:
             return self.__m_counts.get(action, 0)
         except Exception:
             return 0
-        finally:
-            pass
-
-    def m_get_total(self) -> int:
-        """Return the number of examined fields across all dispositions."""
-        try:
-            return sum(self.__m_counts.values())
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_is_empty(self) -> bool:
-        """Return True when no field decision was recorded at all."""
-        try:
-            return self.m_get_total() == 0
-        except Exception:
-            return True
         finally:
             pass
 

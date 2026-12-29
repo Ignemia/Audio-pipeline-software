@@ -52,27 +52,3 @@ class SettingsValueDomainResolver:
             return None
         finally:
             pass
-
-    def m_get_covered_node_keys(self) -> frozenset[str]:
-        """Return every 'node_id.param' key the resolver can classify (drift-guard surface)."""
-        try:
-            covered: set[str] = set()
-            for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items():
-                for key in params:
-                    if self.m_resolve_node_field(node_id, key) is not None:
-                        covered.add(f"{node_id}.{key}")
-            return frozenset(covered)
-        except Exception:
-            return frozenset()
-        finally:
-            pass
-
-    def m_get_owned_node_ids(self) -> frozenset[str]:
-        """Return node ids whose bounds are published by their own constants package."""
-        try:
-            return frozenset(SettingsValueDomainConstants.OWNED_NODE_FIELDS.keys())
-        except Exception:
-            return frozenset()
-        finally:
-            pass
-
