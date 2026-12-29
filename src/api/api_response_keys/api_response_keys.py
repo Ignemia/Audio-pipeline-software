@@ -85,7 +85,7 @@ class ApiResponseKeys:
     SHA256_OK: str = "sha256_ok"
     SIZE_BYTES: str = "size_bytes"
     ERROR: str = "error"
-    WARNING: str = "warning"
+    WARNING: str = StateStoreJsonKeys.WARNING
     LOADED: str = "loaded"
     PATH: str = "path"
     INSTALLED: str = "installed"

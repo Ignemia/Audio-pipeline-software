@@ -85,16 +85,15 @@ class SettingsApplyService:
         finally:
             pass
 
-    def __m_follow_settings(self, message: str) -> str:
-        """Let the outputs follow new settings; return message, with a warning if they failed."""
+    def __m_follow_settings(self) -> str:
+        """Let the outputs follow new settings; return and log the problem, empty for none."""
         try:
             problem = self.__m_notify_hydrated()
-            if not problem:
-                return message
-            RuntimeLog.s_Warning(problem, RuntimeEventCategory.SETTINGS)
-            return f"{message}. {problem}"
+            if problem:
+                RuntimeLog.s_Warning(problem, RuntimeEventCategory.SETTINGS)
+            return problem
         except Exception:
-            return message
+            return ""
         finally:
             pass
 
@@ -122,11 +121,12 @@ class SettingsApplyService:
                 if replaced.m_is_err() or document is None:
                     return replaced.m_as_error()
                 hydration = self.__m_hydrator.m_hydrate_runtime(document, preserve_monitor=True)
-                message = self.__m_follow_settings(replaced.m_get_message())
+                warning = self.__m_follow_settings()
+                message = replaced.m_get_message()
                 if was_replaced:
                     message = f"{message}. {SettingsSchemaConstants.MSG_DETECTOR_REMOVED}"
                 return SettingsAnswerBuilder.s_AfterHydration(
-                    self.__m_state_store, document, hydration, message
+                    self.__m_state_store, document, hydration, message, warning
                 )
         except Exception as exc:
             return ServiceResult.s_Err(f"{StateStoreConstants.MSG_REPLACE_FAILED}: {exc}")
@@ -142,9 +142,9 @@ class SettingsApplyService:
                 if reset.m_is_err() or document is None:
                     return reset.m_as_error()
                 hydration = self.__m_hydrator.m_hydrate_runtime(document, preserve_monitor=False)
-                message = self.__m_follow_settings(reset.m_get_message())
+                warning = self.__m_follow_settings()
                 return SettingsAnswerBuilder.s_AfterHydration(
-                    self.__m_state_store, document, hydration, message
+                    self.__m_state_store, document, hydration, reset.m_get_message(), warning
                 )
         except Exception as exc:
             return ServiceResult.s_Err(f"{StateStoreConstants.MSG_RESET_FAILED}: {exc}")
@@ -295,7 +295,8 @@ class SettingsApplyService:
                 document, SettingsSaving.NOW_OR_NEXT
             )
             # The change is live, saved or not, so the outputs follow before the save is judged.
-            message = self.__m_follow_settings(replace_res.m_get_message())
+            warning = self.__m_follow_settings()
+            message = SettingsAnswerBuilder.s_JoinWarning(replace_res.m_get_message(), warning)
             stored = replace_res.m_get_data()
             if replace_res.m_is_err() or stored is None:
                 failed = ServiceResult.s_Err(message, code=replace_res.m_get_code())
@@ -311,6 +312,7 @@ class SettingsApplyService:
                 StateStoreJsonKeys.LIVE_APPLIED: True,
                 StateStoreJsonKeys.PERSISTED: True,
             }
+            applied = SettingsAnswerBuilder.s_WithWarning(applied, warning)
             return ServiceResult.s_Ok(
                 SettingsAnswerBuilder.s_WithStatus(self.__m_state_store, applied),
                 message,

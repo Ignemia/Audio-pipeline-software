@@ -5,7 +5,7 @@ import { answers, resetPage } from './appHarness.ts';
 
 const { connection } = await import('../src/workstation/connection.ts');
 const { syncGraphEdges } = await import('../src/workstation/graphSave.ts');
-const { saveGlobalSettingsAndSay } = await import('../src/workstation/settingsSave.ts');
+const { saveGlobalSettingsAndSay, sendFullSettings } = await import('../src/workstation/settingsSave.ts');
 const { syncAudition } = await import('../src/workstation/wsAudition.ts');
 const { graphEdges, ui } = await import('../src/workstation/wsState.ts');
 
@@ -34,5 +34,11 @@ test('a choice of what is heard that is not saved stays, with the reason', async
 test('a setting that is in use but not saved is not called saved', async () => {
   answers['PUT /api/global'] = { data: { engine_config: {}, warning: WARNING } };
   assert.equal(await saveGlobalSettingsAndSay({ app_mode: 'adv' }), true);
+  assert.equal(ui.toast.message, WARNING);
+});
+
+test('everything saved at once with an output that did not open is not called saved', async () => {
+  answers['PUT /api/settings'] = { data: { settings: {}, warning: WARNING } };
+  assert.ok(await sendFullSettings());
   assert.equal(ui.toast.message, WARNING);
 });

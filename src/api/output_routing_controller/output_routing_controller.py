@@ -109,12 +109,12 @@ class OutputRoutingController(BaseApiController):
                 updated = self.__m_routing.m_update(patch)
                 if updated.m_is_err():
                     return updated.m_as_error()
-                message = OutputRoutingConstants.MSG_UPDATED
+                opened = ServiceResult.s_Ok(True)
                 if not updated.m_get_data():
-                    message = self.m_add_warnings(
-                        message, ServiceResult.s_Err(ControllerConstants.WARN_OUTPUTS, data=False)
-                    )
-                return ServiceResult.s_Ok(self.__m_build_answer(), message)
+                    opened = ServiceResult.s_Err(ControllerConstants.WARN_OUTPUTS, data=False)
+                return self.m_answer_live(
+                    self.__m_build_answer(), OutputRoutingConstants.MSG_UPDATED, opened
+                )
         except Exception as exc:
             return ServiceResult.s_Err(f"Output routing update failed: {exc}")
         finally:

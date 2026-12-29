@@ -28,8 +28,12 @@ class SettingsAnswerBuilder:
         document: UserSettingsDocument,
         hydration: ServiceResult[dict[str, object]],
         message: str,
+        warning: str,
     ) -> ServiceResult[dict[str, object]]:
-        """Answer a saved document that was made live; an error when that failed."""
+        """Answer a saved document that was made live; an error when that failed.
+
+        warning says what failed beside it, empty for nothing.
+        """
         try:
             data = SettingsAnswerBuilder.s_WithStatus(
                 state_store,
@@ -38,9 +42,30 @@ class SettingsAnswerBuilder:
                     StateStoreJsonKeys.HYDRATION: hydration.m_get_data(),
                 },
             )
+            data = SettingsAnswerBuilder.s_WithWarning(data, warning)
             if hydration.m_is_err():
                 return hydration.m_as_error(data)
-            return ServiceResult.s_Ok(data, message)
+            return ServiceResult.s_Ok(data, SettingsAnswerBuilder.s_JoinWarning(message, warning))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_WithWarning(fields: dict[str, object], warning: str) -> dict[str, object]:
+        """Return the fields, and the warning where the page looks for one."""
+        try:
+            return {**fields, StateStoreJsonKeys.WARNING: warning} if warning else fields
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_JoinWarning(message: str, warning: str) -> str:
+        """Return the message of an answer, followed by the warning when there is one."""
+        try:
+            return f"{message}. {warning}" if warning else message
         except Exception:
             raise
         finally:

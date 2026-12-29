@@ -164,7 +164,7 @@ export async function sendFullSettings(confirm: () => void = sayPresetSaved): Pr
       showToast(notLive ?? `The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
       return notLive !== null && takenChanges();
     }
-    confirm();
+    if (!tellChangeWarning(res)) confirm();
     return takenChanges();
   } catch {
     return tellChangeLost();

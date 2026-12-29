@@ -60,7 +60,7 @@ class TestFailedSideResultsApi:
             h.m_shutdown()
 
     def test_outputs_that_are_not_set_up_again(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """After a settings reset, a new buffer size and a new destination."""
+        """After a settings reset, a full save, a new buffer size and a new destination."""
         try:
             rig = OutputRoutingRig()
             engine_api = rig.m_build_engine_ctrl()
@@ -70,6 +70,7 @@ class TestFailedSideResultsApi:
 
             answers = (
                 rig.m_settings.m_reset_settings({}, {}),
+                rig.m_apply.m_replace({"ui": {}}),
                 engine_api.m_update_global({}, {"buffer": 1024}),
                 rig.m_ctrl.m_put_routing({}, {"master_output_device": rig.CABLE}),
             )
@@ -77,6 +78,8 @@ class TestFailedSideResultsApi:
             for answer in answers:
                 assert answer.m_is_ok(), answer.m_get_message()
                 assert ControllerConstants.WARN_OUTPUTS in answer.m_get_message()
+                data = answer.m_get_data()  # the page shows only the warning in here
+                assert data is not None and data["warning"] == ControllerConstants.WARN_OUTPUTS
         except Exception:
             raise
         finally:

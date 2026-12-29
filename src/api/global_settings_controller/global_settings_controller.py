@@ -167,8 +167,10 @@ class GlobalSettingsController(BaseApiController):
         finally:
             pass
 
-    def __m_reconfigure_engine(self, config: AudioEngineConfig) -> ServiceResult[bool]:
-        """Reconfigure the engine and let the output sinks follow its buffer size.
+    def __m_reconfigure_engine(
+        self, config: AudioEngineConfig
+    ) -> ServiceResult[ServiceResult[bool]]:
+        """Reconfigure the engine; the data says how the output sinks followed its buffer size.
 
         A sink fills to a target made from the buffer size it was opened with: too low for a larger
         buffer it runs dry in every block, too high for a smaller one it only adds delay. A sink
@@ -177,11 +179,10 @@ class GlobalSettingsController(BaseApiController):
         try:
             result = self.__m_engine.m_reconfigure(config)
             if result.m_is_err():
-                return result.m_as_error(False)
-            message = self.m_add_warnings(result.m_get_message(), self.__m_notify_reconfigured())
-            return ServiceResult.s_Ok(True, message)
+                return result.m_as_error()
+            return ServiceResult.s_Ok(self.__m_notify_reconfigured(), result.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(f"Engine reconfigure failed: {exc}", data=False)
+            return ServiceResult.s_Err(f"Engine reconfigure failed: {exc}")
         finally:
             pass
 
@@ -189,8 +190,9 @@ class GlobalSettingsController(BaseApiController):
         """Compensate a reconfigure whose follow-up node apply failed."""
         try:
             reverted = self.__m_reconfigure_engine(prev_cfg)
-            if reverted.m_is_ok():
-                return reverted
+            outputs = reverted.m_get_data()
+            if outputs is not None:
+                return outputs
             return ServiceResult.s_Err(
                 ControllerConstants.WARN_NOT_REVERTED.format(reverted.m_get_message()), data=False
             )
@@ -231,23 +233,23 @@ class GlobalSettingsController(BaseApiController):
         new_cfg: AudioEngineConfig,
         dev_name: str | None,
         target_mode: NodeConfigMode | None,
-    ) -> ServiceResult[str]:
-        """Reconfigure the engine and set the nodes; the message is the one to answer with.
+    ) -> ServiceResult[ServiceResult[bool]]:
+        """Reconfigure the engine and set the nodes; the data says how the outputs followed.
 
         A node that refuses puts the engine back on its former settings.
         """
         try:
-            message = ControllerConstants.MSG_GLOBAL_UPDATED
-            reconfigured = False
-            if new_cfg != cur:
-                reconf_res = self.__m_reconfigure_engine(new_cfg)
-                if reconf_res.m_is_err():
-                    return reconf_res.m_as_error()
-                message = reconf_res.m_get_message()
-                reconfigured = True
+            applied = ServiceResult.s_Ok(
+                ServiceResult.s_Ok(True), ControllerConstants.MSG_GLOBAL_UPDATED
+            )
+            reconfigured = new_cfg != cur
+            if reconfigured:
+                applied = self.__m_reconfigure_engine(new_cfg)
+                if applied.m_is_err():
+                    return applied
 
             if dev_name is None and target_mode is None:
-                return ServiceResult.s_Ok(message)
+                return applied
             node_res = self.__m_executor.m_execute(
                 lambda: self.m_apply_global_node_settings(dev_name, target_mode)
             )
@@ -256,7 +258,7 @@ class GlobalSettingsController(BaseApiController):
                 if reconfigured:
                     message = self.m_add_warnings(message, self.__m_revert_engine_config(cur))
                 return ServiceResult.s_Err(message, code=node_res.m_get_code())
-            return ServiceResult.s_Ok(message)
+            return applied
         except Exception:
             raise
         finally:
@@ -345,7 +347,8 @@ class GlobalSettingsController(BaseApiController):
 
                 with self.m_hold_changes(self.__m_state_store):
                     applied = self.__m_apply_config(cur, new_cfg, device.m_name, target_mode)
-                    if applied.m_is_err():
+                    outputs = applied.m_get_data()
+                    if applied.m_is_err() or outputs is None:
                         return applied.m_as_error()
                     # the level decides whether the echo canceller works at a strength of 0 %
                     captured = ServiceResult.s_Ok(False)
@@ -361,7 +364,7 @@ class GlobalSettingsController(BaseApiController):
                         store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = device.m_host_api
                     saved = self.__m_save_global(store_patch)
                 return self.m_answer_live(
-                    self.__m_describe_global(), applied.m_get_data() or "", captured, saved
+                    self.__m_describe_global(), applied.m_get_message(), outputs, captured, saved
                 )
         except Exception as exc:
             return ServiceResult.s_Err(f"Global settings update failed: {exc}")

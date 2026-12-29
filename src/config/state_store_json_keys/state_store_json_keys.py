@@ -18,6 +18,7 @@ class StateStoreJsonKeys:
     REVISION: str = "revision"
     SAVE_COUNT: str = "save_count"
     WARNINGS: str = "warnings"
+    WARNING: str = "warning"  # what failed beside a change that is live; the page shows it
     NOTICE: str = "notice"
     RESOLVED_INPUT_INDEX: str = "resolved_input_device_index"
     INPUT_SAMPLE_RATE: str = "input_sample_rate"
