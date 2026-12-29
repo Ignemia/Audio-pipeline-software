@@ -1,0 +1,284 @@
+"""Real PortAudio classes on a fake sound library: opening, fallbacks, start, stop, close."""
+
+import sys
+import weakref
+
+import numpy as np
+import pytest
+
+from src.audio import (
+    AudioEngineConstants,
+    DeviceConstants,
+    HardwareOutputStreamService,
+    IManagedAudioStream,
+    MasterOutputConstants,
+    SoundDeviceBackendProvider,
+    SoundDeviceManagedStream,
+    SoundDeviceStreamFactory,
+)
+from src.dsp_core import ServiceResult
+from tests.support.fake_sound_device_module import FakeSoundDeviceModule as Library
+
+RATE = 48000
+BLOCK = 128
+AUTO = AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE
+
+
+class TestSoundDeviceStreamFactory:
+    """TESTS-AUDIO-05: what is asked of PortAudio, and what is tried when it refuses."""
+
+    @pytest.fixture(name="library")
+    def m_library(self, monkeypatch: pytest.MonkeyPatch) -> Library:
+        """Return the fake library, which also replaces the real one of this process."""
+        try:
+            library = Library()
+            monkeypatch.setitem(sys.modules, "sounddevice", library.m_package)
+            monkeypatch.setattr(SoundDeviceManagedStream, "OPEN_STREAMS", weakref.WeakSet())
+            return library
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Hear(
+        _samples: np.ndarray, _frames: int, _time_info: object, _status: object
+    ) -> bool:
+        """Stand in for the callback of the engine."""
+        try:
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @classmethod
+    def c_OpenInput(cls, device: int | None) -> ServiceResult[IManagedAudioStream]:
+        """Open a microphone the way the engine does."""
+        try:
+            return SoundDeviceStreamFactory().m_open_input_stream(device, RATE, BLOCK, cls.c_Hear)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @classmethod
+    def c_OpenOutput(
+        cls, device: int, channels: int = MasterOutputConstants.OUTPUT_CHANNELS
+    ) -> ServiceResult[IManagedAudioStream]:
+        """Open a speaker or cable the way the output does."""
+        try:
+            return SoundDeviceStreamFactory().m_open_output_stream(
+                device, RATE, BLOCK, channels, cls.c_Hear
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("refused_channels", "refused_blocks", "attempts"),
+        [
+            (set(), set(), [(1, BLOCK)]),
+            ({1}, set(), [(1, BLOCK), (2, BLOCK)]),
+            (set(), {BLOCK}, [(1, BLOCK), (2, BLOCK), (1, AUTO)]),
+            ({1}, {BLOCK}, [(1, BLOCK), (2, BLOCK), (1, AUTO), (2, AUTO)]),
+        ],
+        ids=["accepted", "no_mono", "own_block_size", "no_mono_and_own_block_size"],
+    )
+    def test_a_microphone_is_opened_with_the_first_settings_it_takes(
+        self,
+        library: Library,
+        refused_channels: set[int],
+        refused_blocks: set[int],
+        attempts: list[tuple[int, int]],
+    ) -> None:
+        """Mono at our block size first, then stereo, then the block size of the driver."""
+        try:
+            library.m_refused_channels = refused_channels
+            library.m_refused_block_sizes = refused_blocks
+            opened = self.c_OpenInput(Library.STEREO_MIC)
+            assert opened.m_is_ok()
+            assert library.m_attempts == attempts
+            [stream] = library.m_streams
+            channels, block_size = attempts[-1]
+            assert stream.m_handle.samplerate == RATE
+            assert stream.m_settings == {
+                "device": Library.STEREO_MIC,
+                "blocksize": block_size,
+                "channels": channels,
+                "dtype": "float32",
+                "callback": self.c_Hear,
+            }
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("default_mic", [Library.MONO_MIC, Library.STEREO_MIC])
+    def test_the_default_microphone_is_asked_for_its_channels(
+        self, library: Library, default_mic: int
+    ) -> None:
+        """A mono microphone is never opened in stereo; the last reason is reported."""
+        try:
+            library.m_package.default.device = [default_mic, None]
+            library.m_refused_channels = {1, 2}
+            opened = self.c_OpenInput(None)
+            assert opened.m_is_err() and opened.m_get_data() is None
+            is_stereo = default_mic == Library.STEREO_MIC
+            assert {channels for channels, _ in library.m_attempts} == (
+                {1, 2} if is_stereo else {1}
+            )
+            last_reason = f"Invalid number of channels: {2 if is_stereo else 1}"
+            assert last_reason in opened.m_get_message()
+            assert library.m_streams == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("device", "conversion"),
+        [(Library.WASAPI_SPEAKERS, {"auto_convert": True}), (Library.MME_SPEAKERS, None)],
+    )
+    def test_only_wasapi_is_asked_to_convert_the_rate(
+        self, library: Library, device: int, conversion: dict[str, bool] | None
+    ) -> None:
+        """Shared WASAPI refuses a foreign rate without it; other systems know no such setting."""
+        try:
+            assert self.c_OpenOutput(device).m_is_ok()
+            [stream] = library.m_streams
+            assert stream.m_handle.samplerate == RATE
+            assert stream.m_settings == {
+                "device": device,
+                "blocksize": BLOCK,
+                "channels": 2,
+                "dtype": "float32",
+                "latency": MasterOutputConstants.LATENCY_HINT,
+                "extra_settings": conversion,
+                "callback": self.c_Hear,
+            }
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("wanted", "refused", "tried", "is_open"),
+        [
+            (2, {2}, [2, 1], True),
+            (2, {1, 2}, [2, 1], False),
+            (1, {1}, [1], False),
+        ],
+    )
+    def test_a_speaker_falls_back_to_mono(
+        self, library: Library, wanted: int, refused: set[int], tried: list[int], is_open: bool
+    ) -> None:
+        """Mono is tried once, after the wanted channels."""
+        try:
+            library.m_refused_channels = refused
+            opened = self.c_OpenOutput(Library.WASAPI_SPEAKERS, wanted)
+            assert opened.m_is_ok() is is_open
+            assert [channels for channels, _ in library.m_attempts] == tried
+            assert is_open or "Invalid number of channels: 1" in opened.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_voice_reaches_a_mono_speaker(self, library: Library) -> None:
+        """The output on the real classes: opened, started, played in one channel, closed."""
+        library.m_refused_channels = {2}
+        sink = HardwareOutputStreamService(SoundDeviceStreamFactory())
+        try:
+            assert sink.m_open(Library.MME_SPEAKERS, "Old Speakers", RATE, BLOCK).m_is_ok()
+            [stream] = library.m_streams
+            assert stream.m_is_active()
+            for _ in range(16):
+                sink.m_push_block(np.full(BLOCK, 0.5, dtype=np.float32))
+            played = np.zeros((BLOCK, 1), dtype=np.float32)
+            assert stream.m_call_back(played)
+            np.testing.assert_allclose(played[BLOCK // 2 :], 0.5, atol=1e-3)
+            assert sink.m_close()
+            assert stream.m_closed and not SoundDeviceManagedStream.s_HasOpenStream()
+        except Exception:
+            raise
+        finally:
+            sink.m_close()
+
+    def test_start_stop_and_close_reach_the_device(self, library: Library) -> None:
+        """The wrapper passes each call on and reads the state of the device."""
+        try:
+            stream = self.c_OpenInput(Library.STEREO_MIC).m_get_data()
+            assert stream is not None
+            [device] = library.m_streams
+            assert not stream.m_is_active() and SoundDeviceManagedStream.s_HasOpenStream()
+            assert stream.m_start() and device.m_is_active() and stream.m_is_active()
+            assert stream.m_stop() and not device.m_is_active() and not stream.m_is_active()
+            assert stream.m_close() and device.m_closed
+            assert not SoundDeviceManagedStream.s_HasOpenStream()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("step", ["start", "stop", "close"])
+    def test_a_refused_step_is_false_and_raises_nothing(self, library: Library, step: str) -> None:
+        """An unplugged device fails every call; one that fails to close counts as gone."""
+        try:
+            stream = self.c_OpenInput(Library.STEREO_MIC).m_get_data()
+            assert stream is not None
+            library.m_streams[0].m_failing_steps.add(step)
+            steps = {"start": stream.m_start, "stop": stream.m_stop, "close": stream.m_close}
+            assert steps[step]() is False
+            assert SoundDeviceManagedStream.s_HasOpenStream() is (step != "close")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_backend_passes_on_what_the_library_lists(self, library: Library) -> None:
+        """Host APIs, devices and defaults; a direction without a default device is -1."""
+        try:
+            backend = SoundDeviceBackendProvider()
+            names = [api["name"] for api in backend.m_query_host_apis()]
+            assert names == ["MME", "Windows WASAPI"]
+            assert backend.m_query_devices() == library.m_query_devices()
+            missing = DeviceConstants.INVALID_DEVICE_INDEX
+            assert backend.m_get_default_indices() == (Library.MONO_MIC, missing)
+            library.m_package.default.device = [None, Library.WASAPI_SPEAKERS]
+            assert backend.m_get_default_indices() == (missing, Library.WASAPI_SPEAKERS)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("device", "channels", "rate", "is_input", "is_accepted"),
+        [
+            (Library.STEREO_MIC, 2, RATE, True, True),
+            (Library.MONO_MIC, 2, RATE, True, False),
+            (Library.STEREO_MIC, 1, 44100, True, False),
+            (Library.STEREO_MIC, 1, RATE, False, False),
+            (Library.WASAPI_SPEAKERS, 2, RATE, False, True),
+            (Library.WASAPI_SPEAKERS, 1, RATE, True, False),
+        ],
+    )
+    def test_settings_are_checked_in_the_right_direction(
+        self,
+        library: Library,
+        device: int,
+        channels: int,
+        rate: int,
+        is_input: bool,
+        is_accepted: bool,
+    ) -> None:
+        """A microphone is asked as input and a speaker as output, and nothing is opened."""
+        try:
+            backend = SoundDeviceBackendProvider()
+            assert backend.m_check_settings(device, channels, rate, is_input) is is_accepted
+            assert library.m_streams == []
+        except Exception:
+            raise
+        finally:
+            pass

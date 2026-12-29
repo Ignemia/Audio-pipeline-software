@@ -4,6 +4,7 @@ import sys
 import threading
 import weakref
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -13,43 +14,27 @@ from src.audio import (
     SoundDeviceManagedStream,
     SoundDeviceStreamFactory,
 )
-from tests.support.fake_input_stream import FakeInputStream
+from tests.support.fake_port_audio_stream import FakePortAudioStream
+from tests.support.fake_sound_device_module import FakeSoundDeviceModule
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
 
 class TestPortAudioRefresh:
     """PortAudio frees every stream and every device record while it is re-initialised."""
 
-    SAMPLE_RATE: int = 96000  # the only rate FakeInputStream reports
+    SAMPLE_RATE: int = 48000
     BLOCK_SIZE: int = 128
     REFRESH_HEAD_START_S: float = 0.2
 
     @staticmethod
-    def s_FakeLibrary(monkeypatch: pytest.MonkeyPatch, failing_starts: int = 0) -> SimpleNamespace:
+    def s_FakeLibrary(
+        monkeypatch: pytest.MonkeyPatch, failing_starts: int = 0
+    ) -> FakeSoundDeviceModule:
         """Install a sounddevice stand-in that is up and fails its next failing_starts starts."""
-        library = SimpleNamespace(m_is_up=True, m_failures=failing_starts, m_stops=0)
-
-        def Terminate() -> bool:
-            """Shut the library down; raises when it is already down, as PortAudio does."""
-            if not library.m_is_up:
-                raise RuntimeError("PortAudio not initialized")
-            library.m_is_up = False
-            library.m_stops += 1
-            return True
-
-        def Initialize() -> bool:
-            """Start the library unless a failure is due."""
-            if library.m_failures > 0:
-                library.m_failures -= 1
-                raise RuntimeError("Error initializing PortAudio")
-            library.m_is_up = True
-            return True
-
         try:
-            library._terminate = Terminate
-            library._initialize = Initialize
-            library.InputStream = FakeInputStream
-            monkeypatch.setitem(sys.modules, "sounddevice", library)
+            library = FakeSoundDeviceModule()
+            library.m_failing_starts = failing_starts
+            monkeypatch.setitem(sys.modules, "sounddevice", library.m_package)
             monkeypatch.setattr(SoundDeviceManagedStream, "OPEN_STREAMS", weakref.WeakSet())
             return library
         except Exception:
@@ -102,14 +87,14 @@ class TestPortAudioRefresh:
                 target=lambda: answers.append(provider.m_refresh_backend())
             )
 
-            def Open_While_Refreshing(**settings: object) -> FakeInputStream:
+            def Open_While_Refreshing(**settings: Any) -> SimpleNamespace:
                 """Give a refresh from another thread time to run while the stream is opened."""
                 refresher.start()
                 refresher.join(self.REFRESH_HEAD_START_S)
-                assert library.m_stops == 0
-                return FakeInputStream(**settings)
+                assert library.m_stop_count == 0
+                return FakePortAudioStream(**settings).m_handle
 
-            library.InputStream = Open_While_Refreshing
+            library.m_package.InputStream = Open_While_Refreshing
             stream = (
                 SoundDeviceStreamFactory()
                 .m_open_input_stream(0, self.SAMPLE_RATE, self.BLOCK_SIZE, lambda *_: True)
@@ -118,10 +103,10 @@ class TestPortAudioRefresh:
             assert stream is not None
             refresher.join()
             assert answers == [False]
-            assert library.m_stops == 0
+            assert library.m_stop_count == 0
             assert stream.m_close()
             assert provider.m_refresh_backend()
-            assert library.m_stops == 1
+            assert library.m_stop_count == 1
         except Exception:
             raise
         finally:

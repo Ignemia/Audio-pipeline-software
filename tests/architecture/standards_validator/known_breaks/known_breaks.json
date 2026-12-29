@@ -151,26 +151,11 @@
   "Attribute 'self._project_root' must use m_snake_case or __m_snake_case": {
     "tests/test_toolchain.py": 1
   },
-  "Attribute 'self.blocksize' must use m_snake_case or __m_snake_case": {
-    "tests/support/fake_input_stream/fake_input_stream.py": 1
-  },
-  "Attribute 'self.close' must use m_snake_case or __m_snake_case": {
-    "tests/support/fake_input_stream/fake_input_stream.py": 1
-  },
   "Attribute 'self.daemon' must use m_snake_case or __m_snake_case": {
     "tests/support/manual_timer/manual_timer.py": 1
   },
   "Attribute 'self.name' must use m_snake_case or __m_snake_case": {
     "tests/support/manual_timer/manual_timer.py": 1
-  },
-  "Attribute 'self.samplerate' must use m_snake_case or __m_snake_case": {
-    "tests/support/fake_input_stream/fake_input_stream.py": 1
-  },
-  "Attribute 'self.start' must use m_snake_case or __m_snake_case": {
-    "tests/support/fake_input_stream/fake_input_stream.py": 1
-  },
-  "Attribute 'self.stop' must use m_snake_case or __m_snake_case": {
-    "tests/support/fake_input_stream/fake_input_stream.py": 1
   },
   "Attribute 'self.telemetry' must use m_snake_case or __m_snake_case": {
     "tests/test_dsp_core/test_node_telemetry.py": 1

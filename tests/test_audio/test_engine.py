@@ -238,7 +238,8 @@ class TestAudioEngineService:
             browser_stream = BrowserAudioStreamService(chunk_frames=256)
             recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
 
-            factory = SoundDeviceStreamFactory(sounddevice_module=FakeSoundDeviceModule())
+            library = FakeSoundDeviceModule(negotiated_rate=96000)
+            factory = SoundDeviceStreamFactory(sounddevice_module=library.m_package)
             engine = AudioEngineService(
                 pipeline=pipeline,
                 telemetry=telemetry,
@@ -254,6 +255,7 @@ class TestAudioEngineService:
                 assert "requested 48000" in result.m_get_message()
                 assert "negotiated 96000" in result.m_get_message()
                 assert engine.m_get_status() == AudioEngineStatus.ERROR
+                assert [stream.m_closed for stream in library.m_streams] == [True]
             finally:
                 engine.m_stop()
         except Exception:
