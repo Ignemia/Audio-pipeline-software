@@ -15,10 +15,11 @@ from src.api.http_handler_dependencies import HttpHandlerDependencies
 from src.api.http_server_constants import HttpServerConstants
 from src.api.i_sse_stream_service import ISseStreamService
 from src.api.mime_type_catalog import MimeTypeCatalog
+from src.api.sse_client_channel import SsePopOutcome
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
 from src.diagnostics import ApiActionLogger, RuntimeEventCategory
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult
 
 
 class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
@@ -231,16 +232,12 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(SsePacketSerializer.s_RetryPreamble(stream.m_get_retry_ms()))
             self.wfile.flush()
             while not self.m_dependencies.m_shutdown_flag.is_set():
-                res = channel.m_pop(stream.m_get_keepalive_s())
-                frame = res.m_get_data()
-                if res.m_is_ok() and frame is not None:
-                    self.wfile.write(frame)
-                elif res.m_get_code() == StatusCode.WARNING:
-                    self.wfile.write(
-                        SsePacketSerializer.s_Comment(SseStreamConstants.KEEPALIVE_COMMENT)
-                    )
-                else:
+                outcome, frame = channel.m_pop(stream.m_get_keepalive_s())
+                if outcome == SsePopOutcome.CLOSED:
                     break
+                if outcome == SsePopOutcome.TIMEOUT:
+                    frame = SsePacketSerializer.s_Comment(SseStreamConstants.KEEPALIVE_COMMENT)
+                self.wfile.write(frame)
                 self.wfile.flush()
             return True
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):

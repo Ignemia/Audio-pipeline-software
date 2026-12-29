@@ -14,5 +14,3 @@ class SseStreamConstants:
     SLOW_CLIENT_TIMEOUT_S: float = 5.0
     KEEPALIVE_COMMENT: str = "ping"
     MSG_CAPACITY: str = "Stream client limit reached"
-    MSG_CLOSED: str = "Stream channel closed"
-    MSG_TIMEOUT: str = "No frame within the keep-alive window"

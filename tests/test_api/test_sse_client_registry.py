@@ -3,8 +3,12 @@
 import threading
 import time
 
-from src.api import SseClientChannel, SseClientRegistry, TelemetryStreamConstants
-from src.dsp_core import StatusCode
+from src.api import (
+    SseClientChannel,
+    SseClientRegistry,
+    SsePopOutcome,
+    TelemetryStreamConstants,
+)
 
 
 class TestSseClientRegistry:
@@ -20,34 +24,32 @@ class TestSseClientRegistry:
             assert ch.m_get_dropped_count() == 1
             first = ch.m_pop(0.05)
             second = ch.m_pop(0.05)
-            assert first.m_get_data() == b"b"
-            assert second.m_get_data() == b"c"
+            assert first == (SsePopOutcome.FRAME, b"b")
+            assert second == (SsePopOutcome.FRAME, b"c")
         except Exception:
             raise
         finally:
             pass
 
-    def test_channel_pop_times_out_with_warning(self) -> None:
-        """m_pop(0.05) on an empty open channel returns a WARNING result."""
+    def test_channel_pop_reports_a_timeout(self) -> None:
+        """m_pop(0.05) on an empty open channel reports a timeout."""
         try:
             ch = SseClientChannel(2)
             res = ch.m_pop(0.05)
-            assert res.m_is_err()
-            assert res.m_get_code() == StatusCode.WARNING
+            assert res == (SsePopOutcome.TIMEOUT, b"")
         except Exception:
             raise
         finally:
             pass
 
     def test_closed_channel_returns_error_and_refuses_pushes(self) -> None:
-        """After m_close the pop result is ERROR and pushes are rejected."""
+        """After m_close the pop reports the closed channel and pushes are rejected."""
         try:
             ch = SseClientChannel(2)
             assert ch.m_close()
             assert not ch.m_push(b"x")
             res = ch.m_pop(0.05)
-            assert res.m_is_err()
-            assert res.m_get_code() == StatusCode.ERROR
+            assert res == (SsePopOutcome.CLOSED, b"")
         except Exception:
             raise
         finally:

@@ -41,8 +41,8 @@ class TestSpectrumBootstrapper:
             while time.monotonic() < deadline:
                 for _ in range(8):
                     pipeline.m_process_block(tone)
-                frame = channel.m_pop(1.0).m_get_data()
-                if frame is None:
+                _outcome, frame = channel.m_pop(1.0)
+                if not frame:
                     continue
                 message = json.loads(frame.decode("utf-8").split("data: ", 1)[1])
                 if message["active"] and max(message["before_db"]) > -40.0:

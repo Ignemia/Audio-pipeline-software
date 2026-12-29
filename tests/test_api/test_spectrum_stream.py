@@ -14,6 +14,7 @@ from src.api import (
     SpectrumStreamService,
     SseClientChannel,
     SseClientRegistry,
+    SsePopOutcome,
 )
 from src.diagnostics import RuntimeLog
 from tests.support.fake_spectrum_source import FakeSpectrumSource
@@ -65,8 +66,8 @@ class TestSpectrumStream:
     def c_NextMessage(channel: SseClientChannel) -> dict:
         """Return the JSON body of the next frame on the channel."""
         try:
-            frame = channel.m_pop(3.0).m_get_data()
-            assert frame is not None
+            outcome, frame = channel.m_pop(3.0)
+            assert outcome == SsePopOutcome.FRAME
             assert b"event: spectrum\n" in frame
             return json.loads(frame.decode("utf-8").split("data: ", 1)[1])
         except Exception:

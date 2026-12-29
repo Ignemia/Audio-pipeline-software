@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from src.api import SseClientRegistry, VadHookBroadcasterService
+from src.api import SseClientRegistry, SsePopOutcome, VadHookBroadcasterService
 from src.api.vad_hook_constants import VadHookConstants as K
 from src.dsp_core import VoiceActivityEvent
 from tests.support.fake_voice_activity_source import FakeVoiceActivitySource
@@ -112,12 +112,11 @@ class TestVadHookBroadcasterService:
             def _reader() -> None:
                 """Consume frames like the HTTP handler thread does."""
                 while True:
-                    res = ch.m_pop(1.0)
-                    if res.m_is_err() and res.m_get_code().value == "ERROR":
+                    outcome, frame = ch.m_pop(1.0)
+                    if outcome == SsePopOutcome.CLOSED:
                         return
-                    data = res.m_get_data()
-                    if res.m_is_ok() and data is not None:
-                        frames.append(data)
+                    if outcome == SsePopOutcome.FRAME:
+                        frames.append(frame)
 
             t = threading.Thread(target=_reader, daemon=True)
             t.start()
@@ -226,7 +225,8 @@ class TestVadHookBroadcasterService:
                 for i in range(50):
                     start = time.perf_counter()
                     src.m_push_edge(i % 2 == 0)
-                    assert channel.m_pop(1.0).m_is_ok()
+                    outcome, _frame = channel.m_pop(1.0)
+                    assert outcome == SsePopOutcome.FRAME
                     delays.append(time.perf_counter() - start)
                 svc.m_stop()
                 assert sorted(delays)[len(delays) // 2] < 0.020

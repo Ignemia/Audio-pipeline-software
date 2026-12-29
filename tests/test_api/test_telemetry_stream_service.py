@@ -123,8 +123,8 @@ class TestTelemetryStreamService:
             svc = TelemetryStreamService(source, SseClientRegistry(1))
             ch = svc.m_open_client().m_get_data()
             assert ch is not None
-            first = ch.m_pop(0.05).m_get_data()
-            assert first is not None and b"event: telemetry" in first
+            _outcome, first = ch.m_pop(0.05)
+            assert b"event: telemetry" in first
             assert svc.m_open_client().m_is_err()
             assert svc.m_close_client(ch)
             assert svc.m_get_status_dict()["clients"] == 0

@@ -4,8 +4,7 @@ import threading
 import time
 from collections import deque
 
-from src.api.sse_stream_constants import SseStreamConstants
-from src.dsp_core import ServiceResult, StatusCode
+from src.api.sse_client_channel.enums import SsePopOutcome
 
 
 class SseClientChannel:
@@ -41,26 +40,22 @@ class SseClientChannel:
         finally:
             pass
 
-    def m_pop(self, timeout_s: float) -> ServiceResult[bytes]:
-        """Block up to timeout_s: OK frame, WARNING on timeout, ERROR when closed."""
+    def m_pop(self, timeout_s: float) -> tuple[SsePopOutcome, bytes]:
+        """Block up to timeout_s for a frame; the bytes are empty unless there is one."""
         try:
             deadline = time.monotonic() + max(0.0, timeout_s)
             with self.__m_cond:
                 while True:
                     if self.__m_closed:
-                        return ServiceResult.s_Err(
-                            SseStreamConstants.MSG_CLOSED, code=StatusCode.ERROR
-                        )
+                        return SsePopOutcome.CLOSED, b""
                     if self.__m_frames:
-                        return ServiceResult.s_Ok(self.__m_frames.popleft())
+                        return SsePopOutcome.FRAME, self.__m_frames.popleft()
                     remaining = deadline - time.monotonic()
                     if remaining <= 0.0:
-                        return ServiceResult.s_Err(
-                            SseStreamConstants.MSG_TIMEOUT, code=StatusCode.WARNING
-                        )
+                        return SsePopOutcome.TIMEOUT, b""
                     self.__m_cond.wait(remaining)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"SSE channel pop failed: {exc}", code=StatusCode.ERROR)
+        except Exception:
+            return SsePopOutcome.CLOSED, b""
         finally:
             pass
 

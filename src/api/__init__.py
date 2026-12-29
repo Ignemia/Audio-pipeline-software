@@ -40,7 +40,7 @@ from src.api.settings_controller import SettingsController
 from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHandler
 from src.api.spectrum_stream_constants import SpectrumStreamConstants
 from src.api.spectrum_stream_service import SpectrumStreamService
-from src.api.sse_client_channel import SseClientChannel
+from src.api.sse_client_channel import SseClientChannel, SsePopOutcome
 from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
@@ -101,6 +101,7 @@ __all__ = [
     "SpectrumStreamConstants",
     "SpectrumStreamService",
     "SseClientChannel",
+    "SsePopOutcome",
     "SseClientRegistry",
     "SsePacketSerializer",
     "StaticAssetService",
