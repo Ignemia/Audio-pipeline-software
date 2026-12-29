@@ -23,6 +23,7 @@ from tests.support.fake_sound_device_module import FakeSoundDeviceModule as Libr
 RATE = 48000
 BLOCK = 128
 AUTO = AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE
+OUTPUTS = MasterOutputConstants
 
 
 class TestSoundDeviceStreamFactory:
@@ -177,13 +178,20 @@ class TestSoundDeviceStreamFactory:
             pass
 
     @pytest.mark.parametrize(
-        ("device", "conversion"),
-        [(Library.WASAPI_SPEAKERS, {"auto_convert": True}), (Library.MME_SPEAKERS, None)],
+        ("device", "conversion", "latency"),
+        [
+            (Library.WASAPI_SPEAKERS, {"auto_convert": True}, OUTPUTS.WASAPI_LATENCY_S),
+            (Library.MME_SPEAKERS, None, OUTPUTS.LATENCY_HINT),
+        ],
     )
-    def test_only_wasapi_is_asked_to_convert_the_rate(
-        self, library: Library, device: int, conversion: dict[str, bool] | None
+    def test_only_wasapi_converts_the_rate_and_gets_the_longer_buffer(
+        self,
+        library: Library,
+        device: int,
+        conversion: dict[str, bool] | None,
+        latency: float | str,
     ) -> None:
-        """Shared WASAPI refuses a foreign rate without it; other systems know no such setting."""
+        """Shared WASAPI refuses a foreign rate without it; the others keep their own buffer."""
         try:
             assert self.c_OpenOutput(device).m_is_ok()
             [stream] = library.m_streams
@@ -193,7 +201,7 @@ class TestSoundDeviceStreamFactory:
                 "blocksize": BLOCK,
                 "channels": 2,
                 "dtype": "float32",
-                "latency": MasterOutputConstants.LATENCY_HINT,
+                "latency": latency,
                 "extra_settings": conversion,
                 "callback": self.c_Hear,
             }

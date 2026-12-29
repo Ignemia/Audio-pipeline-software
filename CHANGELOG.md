@@ -23,6 +23,9 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - The app keeps 40 ms of sound ready for the virtual input instead of 20 ms, so a block that is 30 ms late is no longer
   heard. Your voice arrives up to 20 ms later, less at buffer `1024` and not at all from `2048` on; **Total delay**
   shows it. The headphone monitor of the app has the same reserve (`KD-070`).
+- On Windows the buffer of the output device is 50 ms instead of 20 ms, so the app may hand over its sound up to 45 ms
+  late without a hole. Your voice and the headphone monitor arrive about 30 ms later; **Total delay** shows it for your
+  voice (`KD-071`).
 
 ## A lost microphone is never replaced by another one (2026-12-29)
 

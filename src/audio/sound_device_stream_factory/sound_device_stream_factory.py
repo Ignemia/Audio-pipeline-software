@@ -168,6 +168,11 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
             with PortAudioLibrary.LOCK, WindowsComApartmentScope():
                 sd = self.__m_library.m_load()
                 extra = SoundDeviceStreamFactory.c_BuildOutputExtraSettings(sd, device_index)
+                latency = (
+                    MasterOutputConstants.LATENCY_HINT
+                    if extra is None  # not WASAPI
+                    else MasterOutputConstants.WASAPI_LATENCY_S
+                )
                 candidates = [max(1, channels)]
                 if channels > MasterOutputConstants.MONO_CHANNELS:
                     candidates.append(MasterOutputConstants.MONO_CHANNELS)
@@ -180,7 +185,7 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                             blocksize=block_size,
                             channels=channel,
                             dtype=AudioEngineConstants.FLOAT32_DTYPE,
-                            latency=MasterOutputConstants.LATENCY_HINT,
+                            latency=latency,
                             extra_settings=extra,
                             callback=callback,
                         )

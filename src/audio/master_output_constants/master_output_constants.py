@@ -19,7 +19,8 @@ class MasterOutputConstants:
     CALLBACK_SCRATCH_FRAMES: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     OUT_SCRATCH_MARGIN: int = 64
     PUSH_CHUNK_FRAMES: int = 256
-    LATENCY_HINT: str = "low"
+    WASAPI_LATENCY_S: float = 0.05  # Windows device buffer; "low" gives 20 ms, all of it is delay
+    LATENCY_HINT: str = "low"  # every other sound system
     MSG_OPENED: str = "Hardware output stream opened"
     MSG_CLOSED: str = "Hardware output stream closed"
     MSG_OPEN_FAILED: str = "Failed to open hardware output stream: {error}"

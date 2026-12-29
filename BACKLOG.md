@@ -8,6 +8,14 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 ---
 
+## Listen to a call with the longer output buffers (KD-070, KD-071, KD-074)
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented; automated tests pass against a simulated device, never on a real one.
+- **Covers:** no clicks on a call while a game runs; **dropouts** counts what is still heard; the buffer Windows really gives (`device_latency_ms` of `GET /api/output-routing`, expected about 50 ms); **Total delay** about 50 ms longer than before
+- **Manual tests:** Test Case 20 steps 3 and 4, with a listener on a call and a game running
+- **Issues:** none
+
 ## Hear and see the review fixes in the running app
 
 - **Tag:** `Manual testing pending`
