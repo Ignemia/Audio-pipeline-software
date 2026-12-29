@@ -18,7 +18,7 @@ export class AecUiConstants {
   static readonly MANUAL_DELAY_SLIDER: SliderRange = { min: 0, max: 250, step: 1 };
   static readonly STEP_SIZE_SLIDER: SliderRange = { min: 0.2, max: 0.85, step: 0.01 };
   static readonly DTD_SLIDER: SliderRange = { min: 0.1, max: 0.9, step: 0.025 };
-  static readonly RES_DEPTH_SLIDER: SliderRange = { min: 0, max: 36, step: 1 };
+  static readonly RES_DEPTH_SLIDER: SliderRange = { min: 0, max: 36, step: 0.5 };
   static readonly GAIN_FLOOR_SLIDER: SliderRange = { min: -60, max: -6, step: 1 };
   static readonly STRENGTH_SLIDER: SliderRange = { min: 0, max: 100, step: 1 };
   static readonly ROOM_RT60_SLIDER: SliderRange = { min: 150, max: 1200, step: 25 };
