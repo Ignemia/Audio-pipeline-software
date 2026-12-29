@@ -242,7 +242,7 @@ class TestMainEntryPoint:
             monkeypatch.setattr(
                 main_entry_point,
                 "ModelChangeRestarter",
-                lambda _graph, _store, restart, _can_restart: services.append(restart),
+                lambda _graph, _store, restart, *_options: services.append(restart),
             )
             monkeypatch.setattr(AppRestartService, "s_Launch", lambda: False)
             BUILD_SUPERVISOR(rig.m_launcher, True)

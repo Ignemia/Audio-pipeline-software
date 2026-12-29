@@ -5,6 +5,7 @@ import time
 
 from src.api import HostOriginGuard, HttpControlServerService
 from src.app.app_launch_options import AppLaunchOptions
+from src.app.app_restart_constants import AppRestartConstants
 from src.app.application_launcher.utils import App_Freeze_Startup_Heap
 from src.app.console_notice import ConsoleNotice
 from src.app.core_api_wiring import CoreApiWiring
@@ -163,6 +164,19 @@ class ApplicationLauncher:
             return self.__m_signals.m_is_stop_requested()
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_get_busy_reason(self) -> str:
+        """Return what a restart has to wait for; empty when it would cut nothing off."""
+        try:
+            if self.m_recorder.m_is_recording():
+                return AppRestartConstants.MSG_WAITS_FOR_RECORDING
+            if self.__m_api.m_downloads.m_is_running():
+                return AppRestartConstants.MSG_WAITS_FOR_DOWNLOAD
+            return ""
+        except Exception:
+            return ""
         finally:
             pass
 

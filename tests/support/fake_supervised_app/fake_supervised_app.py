@@ -18,6 +18,7 @@ class FakeSupervisedApp:
             )
             self.m_store.m_initialize()
             self.m_stops: int = 0
+            self.m_busy_reason: str = ""
         except Exception:
             raise
         finally:
@@ -27,6 +28,15 @@ class FakeSupervisedApp:
         """The app is up until it is stopped."""
         try:
             return self.m_stops == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_get_busy_reason(self) -> str:
+        """What a restart would cut off, as the test sets it."""
+        try:
+            return self.m_busy_reason
         except Exception:
             raise
         finally:

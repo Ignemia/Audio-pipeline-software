@@ -1,6 +1,7 @@
 """Restarts the app when the saved denoise model or device needs it."""
 
 import time
+from collections.abc import Callable
 
 from src.app.app_restart_constants import AppRestartConstants
 from src.app.app_restart_service import AppRestartService
@@ -25,13 +26,18 @@ class ModelChangeRestarter:
         state_store: ISettingsReader,
         restart: AppRestartService,
         can_restart: bool = True,
+        get_busy_reason: Callable[[], str] = lambda: "",
     ) -> None:
-        """can_restart is False when settings are not saved: a restart would lose the choice."""
+        """can_restart is False when settings are not saved: a restart would lose the choice.
+
+        While get_busy_reason returns a text, the restart waits: it would cut something off.
+        """
         try:
             self.__m_nodes: DenoiseNodeLookup = DenoiseNodeLookup(graph)
             self.__m_store: ISettingsReader = state_store
             self.__m_restart: AppRestartService = restart
             self.__m_can_restart: bool = can_restart
+            self.__m_get_busy_reason: Callable[[], str] = get_busy_reason
             self.__m_errors: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.LIFECYCLE)
             self.__m_refused: tuple[object, ...] | None = None
             self.__m_refusal: str = ""  # why the refused choice could not restart
@@ -52,6 +58,10 @@ class ModelChangeRestarter:
                 return False
             if choice == self.__m_refused:
                 self.__m_report_problem(self.__m_refusal)
+                return False
+            busy_reason = self.__m_get_busy_reason()
+            if busy_reason:
+                self.__m_report_problem(busy_reason)
                 return False
             started = time.monotonic()
             result = self.__m_restart.m_request_restart(AppRestartConstants.REASON)

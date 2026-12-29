@@ -163,6 +163,24 @@ class TestDenoiseSupervisorWiring:
         finally:
             pass
 
+    def test_restart_waits_for_a_recording_or_a_download(self) -> None:
+        """Nothing is cut off, the panel says what it waits for, and then it restarts by itself."""
+        try:
+            supervisor = self.m_build()
+            self.m_save_choice(DenoiseEngineId.DPDFNET_2)
+            self.m_app.m_busy_reason = "The app restarts when the recording has ended"
+            assert not supervisor.m_tick() and not supervisor.m_tick()
+            assert self.m_steps == []
+            problem = self.m_node.m_publish_denoise_status().m_restart_problem
+            assert problem == self.m_app.m_busy_reason
+            self.m_app.m_busy_reason = ""
+            assert supervisor.m_tick()
+            assert self.m_steps == ["saved", "stopped", "launched"]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_app_that_cannot_start_itself_again_stays(self) -> None:
         """Nothing is stopped, and the panel says why the model did not change."""
         try:

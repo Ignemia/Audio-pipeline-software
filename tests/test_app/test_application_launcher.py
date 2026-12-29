@@ -226,6 +226,25 @@ class TestApplicationLauncher:
         finally:
             pass
 
+    def test_a_recording_and_a_download_keep_the_app_busy(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A restart for another model asks this before it cuts one of them off."""
+        try:
+            launcher = self.m_rig.m_launcher
+            assert launcher.m_start().m_is_ok()
+            assert launcher.m_get_busy_reason() == ""
+            self.m_rig.m_request("POST", "/api/recordings/start")
+            assert "recording" in launcher.m_get_busy_reason()
+            assert launcher.m_recorder.m_stop_recording().m_is_ok()
+            assert launcher.m_get_busy_reason() == ""
+            monkeypatch.setattr(ModelDownloadService, "m_is_running", lambda _downloads: True)
+            assert "download" in launcher.m_get_busy_reason()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_stop_names_what_did_not_end_and_still_stops_the_rest(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

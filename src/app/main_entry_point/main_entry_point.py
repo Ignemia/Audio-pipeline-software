@@ -85,7 +85,9 @@ class MainEntryPoint:
                 leave=leave,
                 is_closing=launcher.m_is_stop_requested,
             )
-            restarter = ModelChangeRestarter(graph, store, restart, can_restart)
+            restarter = ModelChangeRestarter(
+                graph, store, restart, can_restart, launcher.m_get_busy_reason
+            )
             supervisor = DenoiseSupervisor(
                 DenoiseNodeLookup(graph), restarter, warning, launcher.m_is_running
             )
