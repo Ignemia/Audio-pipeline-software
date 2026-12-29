@@ -1,1 +1,1 @@
-{"class_id":384,"class_name":"GpuSchedulingLevel","file":"src/dsp_inference/enums.py","methods":{}}
+{"class_id":384,"class_name":"InferenceDeviceKey","file":"src/dsp_inference/enums.py","methods":{}}

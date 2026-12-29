@@ -1,1 +1,1 @@
-{"class_id":612,"class_name":"GateOutputMode","file":"src/dsp_nodes/speech_gate/enums.py","methods":{}}
+{"class_id":612,"class_name":"LimiterTiming","file":"src/dsp_nodes/limiter/limiter_timing/limiter_timing.py","methods":{}}
