@@ -75,6 +75,11 @@ export class PageNode {
     return this.attr('disabled') !== null;
   }
 
+  /** The choices of a list; Vue asks for them when a v-model fills it. */
+  get options(): PageNode[] {
+    return this.findAll('option');
+  }
+
   focus(): void {
     (document as unknown as { activeElement: PageNode }).activeElement = this;
   }
