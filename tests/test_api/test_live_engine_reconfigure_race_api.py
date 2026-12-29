@@ -5,16 +5,15 @@ also drives ``LoopbackReferenceService.m_update_sample_rate``), loopback arming/
 the gate calibration hand-off, all driven over HTTP while the mock mic keeps feeding blocks.
 """
 
-import threading
 import time
 from http import HTTPStatus
 from pathlib import Path
 
-import numpy as np
-
 from src.api import ApiResponseKeys
 from src.config import SettingsJsonKeys
 from tests.support.api_harness import ApiHarness
+from tests.support.live_audio_feeder import LiveAudioFeeder
+from tests.support.live_update_test_constants import LiveUpdateTestConstants
 from tests.support.reconfigure_race_constants import ReconfigureRaceConstants as C
 
 
@@ -22,29 +21,10 @@ class TestLiveEngineReconfigureRaceApi:
     """Repeated engine reconfigure while audio flows raises no DSP error and keeps the worker."""
 
     @staticmethod
-    def c_FeedLoop(h: ApiHarness, stop: threading.Event) -> bool:
-        """Feed tone blocks into whichever mock input stream is current (it changes per restart)."""
-        try:
-            idx = 0
-            while not stop.is_set():
-                stream = h.m_stream_factory.m_last_stream
-                if stream is not None:
-                    t = (np.arange(C.BLOCK) + idx * C.BLOCK) / C.SAMPLE_RATE
-                    block = (C.AMP * np.sin(2 * np.pi * C.TONE_HZ * t)).astype(np.float32)
-                    stream.m_inject_samples(block.reshape(-1, 1))
-                    idx += 1
-                time.sleep(C.FEED_SLEEP_S)
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @staticmethod
     def c_WaitForBlocks(h: ApiHarness, after: int) -> bool:
         """Wait until the worker has processed blocks beyond ``after``."""
         try:
-            deadline = time.monotonic() + C.SETTLE_S
+            deadline = time.monotonic() + LiveUpdateTestConstants.BLOCK_WAIT_S
             while time.monotonic() < deadline:
                 if h.m_engine.m_get_blocks_processed() > after:
                     return True
@@ -60,12 +40,10 @@ class TestLiveEngineReconfigureRaceApi:
     ) -> None:
         """T-M12-003-03: reconfigure + loopback arming + calibration under audio: 0 DSP errors."""
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
-        stop = threading.Event()
-        feeder = threading.Thread(target=self.c_FeedLoop, args=(h, stop), daemon=True)
+        feeder = LiveAudioFeeder(h, C.FEED_SLEEP_S)
         try:
             assert h.m_engine.m_start().m_is_ok()
-            feeder.start()
-            time.sleep(C.WARMUP_S)
+            assert feeder.m_start()
             codes: set[int] = set()
             for cycle in range(C.RECONFIGURE_CYCLES):
                 buffer = C.BUFFERS[cycle % len(C.BUFFERS)]
@@ -98,9 +76,7 @@ class TestLiveEngineReconfigureRaceApi:
         except Exception:
             raise
         finally:
-            stop.set()
             try:
-                if feeder.ident is not None:
-                    feeder.join(timeout=C.JOIN_S)
+                feeder.m_stop()  # raises when the feeder thread failed
             finally:
                 h.m_shutdown()

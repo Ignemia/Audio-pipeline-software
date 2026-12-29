@@ -8,11 +8,8 @@ class ReconfigureRaceConstants:
 
     BLOCK: int = 128
     SAMPLE_RATE: int = 48000
-    TONE_HZ: float = 220.0
-    AMP: float = 0.3
     FEED_SLEEP_S: float = 0.001
     WARMUP_S: float = 0.3
-    SETTLE_S: float = 2.0
     POLL_S: float = 0.01
     JOIN_S: float = 3.0
     RECONFIGURE_CYCLES: int = 8
