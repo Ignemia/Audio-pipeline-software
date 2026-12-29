@@ -5,28 +5,28 @@ import { CompressorUiConstants } from '../../constants/dspUiConstants';
 import { bridge } from '../../workstation/wsState';
 import { compMetrics, dbText, lufsText } from '../../workstation/liveTelemetry';
 
-const m = computed(() => compMetrics(bridge.latestTelemetry));
+const metrics = computed(() => compMetrics(bridge.latestTelemetry));
 const led = computed(() => {
-  const x = m.value;
-  if (!x) return { text: 'STANDBY', active: false, warn: false };
-  if (x[CompressorUiConstants.TELEM_IS_COMPRESSING]) return { text: 'COMPRESSING', active: true, warn: false };
-  if (x[CompressorUiConstants.TELEM_IS_BOOSTING_WHISPERS]) return { text: 'WHISPER LIFT', active: false, warn: true };
+  const reading = metrics.value;
+  if (!reading) return { text: 'STANDBY', active: false, warn: false };
+  if (reading[CompressorUiConstants.TELEM_IS_COMPRESSING]) return { text: 'COMPRESSING', active: true, warn: false };
+  if (reading[CompressorUiConstants.TELEM_IS_BOOSTING_WHISPERS]) return { text: 'WHISPER LIFT', active: false, warn: true };
   return { text: 'TRACKING', active: true, warn: false };
 });
 const eff = computed(() => {
-  const x = m.value;
-  const t = x ? x[CompressorUiConstants.TELEM_EFFECTIVE_THRESH_DB] : null;
-  const r = x ? x[CompressorUiConstants.TELEM_EFFECTIVE_RATIO] : null;
-  return typeof t === 'number' && typeof r === 'number' ? `${t.toFixed(1)} dB · ${r.toFixed(2)}:1` : '--';
+  const reading = metrics.value;
+  const threshold = reading ? reading[CompressorUiConstants.TELEM_EFFECTIVE_THRESH_DB] : null;
+  const ratio = reading ? reading[CompressorUiConstants.TELEM_EFFECTIVE_RATIO] : null;
+  return typeof threshold === 'number' && typeof ratio === 'number' ? `${threshold.toFixed(1)} dB · ${ratio.toFixed(2)}:1` : '--';
 });
 const pills = computed(() => {
-  const x = m.value;
+  const reading = metrics.value;
   return [
-    { id: 'comp-live-lufs', label: 'Momentary Loudness (M)', text: x ? lufsText(x[CompressorUiConstants.TELEM_MOMENTARY_LUFS]) : CompressorUiConstants.LUFS_NO_READING_TEXT },
-    { id: 'comp-live-gr', label: 'Gain Reduction', text: x ? dbText(x[CompressorUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB') : '-- dB' },
-    { id: 'comp-live-in', label: 'Detector Input', text: x ? dbText(x[CompressorUiConstants.TELEM_INPUT_DBFS], 'dBFS') : '-- dBFS' },
-    { id: 'comp-live-out', label: 'Node Output', text: x ? dbText(x[CompressorUiConstants.TELEM_OUTPUT_DBFS], 'dBFS') : '-- dBFS' },
-    { id: 'comp-live-eff', label: 'Effective Curve', text: x ? eff.value : '--' },
+    { id: 'comp-live-lufs', label: 'Momentary Loudness (M)', text: reading ? lufsText(reading[CompressorUiConstants.TELEM_MOMENTARY_LUFS]) : CompressorUiConstants.LUFS_NO_READING_TEXT },
+    { id: 'comp-live-gr', label: 'Gain Reduction', text: reading ? dbText(reading[CompressorUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB') : '-- dB' },
+    { id: 'comp-live-in', label: 'Detector Input', text: reading ? dbText(reading[CompressorUiConstants.TELEM_INPUT_DBFS], 'dBFS') : '-- dBFS' },
+    { id: 'comp-live-out', label: 'Node Output', text: reading ? dbText(reading[CompressorUiConstants.TELEM_OUTPUT_DBFS], 'dBFS') : '-- dBFS' },
+    { id: 'comp-live-eff', label: 'Effective Curve', text: reading ? eff.value : '--' },
   ];
 });
 </script>

@@ -11,7 +11,7 @@ import ParamSlider from './ParamSlider.vue';
 import { nodeSlider } from './sliderSpec';
 import SubTabs from './SubTabs.vue';
 
-const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** A node value as a number; the fallback without one. */
 const n = (v: unknown, d = 0): number => (v === undefined || v === null ? d : Number(v));
 /** The value of the input or list an event came from. */
@@ -25,15 +25,15 @@ const lookaheadLabel = (ms: number): string => (ms <= 0 ? 'Off' : `${ms} ms`);
 const formatWholeHz = (value: number): string => `${Math.round(value)} Hz`;
 
 const sidechainSliders = computed(() => [
-  nodeSlider(props.s, { id: 'val-gate-rms-win', label: 'RMS Integration Window', key: 'rmsWindowMs', min: 2, max: 50, step: 0.5 }, 15, (value) => `${value.toFixed(1)} ms`),
-  nodeSlider(props.s, { id: 'val-gate-sc-hpf', label: 'Sidechain High-Pass', key: 'sidechainHpfHz', min: 20, max: 500, step: 10 }, 250, formatWholeHz),
-  nodeSlider(props.s, { id: 'val-gate-sc-lpf', label: 'Sidechain Low-Pass', key: 'sidechainLpfHz', min: 1500, max: 20000, step: 100 }, 4500, formatWholeHz),
+  nodeSlider(props.nodeState, { id: 'val-gate-rms-win', label: 'RMS Integration Window', key: 'rmsWindowMs', min: 2, max: 50, step: 0.5 }, 15, (value) => `${value.toFixed(1)} ms`),
+  nodeSlider(props.nodeState, { id: 'val-gate-sc-hpf', label: 'Sidechain High-Pass', key: 'sidechainHpfHz', min: 20, max: 500, step: 10 }, 250, formatWholeHz),
+  nodeSlider(props.nodeState, { id: 'val-gate-sc-lpf', label: 'Sidechain Low-Pass', key: 'sidechainLpfHz', min: 1500, max: 20000, step: 100 }, 4500, formatWholeHz),
 ]);
 
 /** In Basic the close level follows the open level. */
 function onBasicThresh(ev: Event): void {
-  props.s.thresh = parseFloat(val(ev));
-  props.s.closeThresh = Math.max(GateUiConstants.MIN_THRESH_DB, Number(props.s.thresh) - GateUiConstants.BASIC_HYSTERESIS_DB);
+  props.nodeState.thresh = parseFloat(val(ev));
+  props.nodeState.closeThresh = Math.max(GateUiConstants.MIN_THRESH_DB, Number(props.nodeState.thresh) - GateUiConstants.BASIC_HYSTERESIS_DB);
 }
 </script>
 
@@ -41,14 +41,14 @@ function onBasicThresh(ev: Event): void {
   <div class="ra-param-grid">
     <AecSoloGuardBanner />
     <SubTabs v-if="!adv" :type="type" :adv="adv">
-      <template #live><GateLiveCard :s="s" :adv="adv" /></template>
+      <template #live><GateLiveCard :node-state="nodeState" :adv="adv" /></template>
       <template #main>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Noise Sensitivity (Threshold)</span><HelpBtn k="gate_thresh" /></span>
-            <span id="val-thresh" class="ra-param-val">{{ n(s.thresh).toFixed(1) }} dB</span>
+            <span class="ra-param-name-wrap"><span>Noise Sensitivity (Threshold)</span><HelpBtn help-key="gate_thresh" /></span>
+            <span id="val-thresh" class="ra-param-val">{{ n(nodeState.thresh).toFixed(1) }} dB</span>
           </div>
-          <input id="slider-gate-thresh" type="range" class="ra-param-slider" min="-54" max="-30" step="1" :value="s.thresh" @input="onBasicThresh">
+          <input id="slider-gate-thresh" type="range" class="ra-param-slider" min="-54" max="-30" step="1" :value="nodeState.thresh" @input="onBasicThresh">
           <div class="ra-param-scale">
             <span>Quiet Room (-54 dB)</span>
             <span>Normal (-48 dB)</span>
@@ -57,113 +57,113 @@ function onBasicThresh(ev: Event): void {
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Muting Style</span><HelpBtn k="gate_floor" /></span>
+            <span class="ra-param-name-wrap"><span>Muting Style</span><HelpBtn help-key="gate_floor" /></span>
           </div>
           <div class="ra-seg-options ra-seg-options--roomy">
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.floor === -18 }" @click="applyPopupToggle('floor', -18)"><ChipLabel text="Natural Broadcast (-18 dB)" /></button>
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.floor === -40 }" @click="applyPopupToggle('floor', -40)"><ChipLabel text="Clean Room (-40 dB)" /></button>
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.floor === -80 }" @click="applyPopupToggle('floor', -80)"><ChipLabel text="Hard Mute (-80 dB)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': nodeState.floor === -18 }" @click="applyPopupToggle('floor', -18)"><ChipLabel text="Natural Broadcast (-18 dB)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': nodeState.floor === -40 }" @click="applyPopupToggle('floor', -40)"><ChipLabel text="Clean Room (-40 dB)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': nodeState.floor === -80 }" @click="applyPopupToggle('floor', -80)"><ChipLabel text="Hard Mute (-80 dB)" /></button>
           </div>
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Pre-Open (Lookahead)</span><HelpBtn k="gate_lookahead" /></span>
-            <span id="val-gate-lookahead" class="ra-param-val">{{ lookaheadLabel(n(s.lookaheadMs)) }}</span>
+            <span class="ra-param-name-wrap"><span>Pre-Open (Lookahead)</span><HelpBtn help-key="gate_lookahead" /></span>
+            <span id="val-gate-lookahead" class="ra-param-val">{{ lookaheadLabel(n(nodeState.lookaheadMs)) }}</span>
           </div>
           <div class="ra-seg-options ra-seg-options--roomy">
-            <button v-for="ms in LOOKAHEAD_BASIC_MS" :key="ms" class="ra-seg-opt-btn" :class="{ 'is-active': n(s.lookaheadMs) === ms }" @click="applyPopupToggle('lookaheadMs', ms)">{{ lookaheadLabel(ms) }}</button>
+            <button v-for="ms in LOOKAHEAD_BASIC_MS" :key="ms" class="ra-seg-opt-btn" :class="{ 'is-active': n(nodeState.lookaheadMs) === ms }" @click="applyPopupToggle('lookaheadMs', ms)">{{ lookaheadLabel(ms) }}</button>
           </div>
         </div>
       </template>
     </SubTabs>
     <SubTabs v-else :type="type" :adv="adv">
-      <template #live><GateLiveCard :s="s" :adv="adv" /></template>
+      <template #live><GateLiveCard :node-state="nodeState" :adv="adv" /></template>
       <template #levels>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Open Threshold</span><HelpBtn k="gate_thresh" /></span>
-            <span id="val-thresh" class="ra-param-val">{{ n(s.thresh).toFixed(1) }} dB</span>
+            <span class="ra-param-name-wrap"><span>Open Threshold</span><HelpBtn help-key="gate_thresh" /></span>
+            <span id="val-thresh" class="ra-param-val">{{ n(nodeState.thresh).toFixed(1) }} dB</span>
           </div>
-          <input id="slider-gate-thresh" type="range" class="ra-param-slider" min="-80" max="0" step="0.5" :value="s.thresh" @input="s.thresh = parseFloat(val($event))">
+          <input id="slider-gate-thresh" type="range" class="ra-param-slider" min="-80" max="0" step="0.5" :value="nodeState.thresh" @input="nodeState.thresh = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Close Hysteresis</span><HelpBtn k="gate_close_thresh" /></span>
-            <span id="val-close-thresh" class="ra-param-val">{{ n(s.closeThresh).toFixed(1) }} dB</span>
+            <span class="ra-param-name-wrap"><span>Close Hysteresis</span><HelpBtn help-key="gate_close_thresh" /></span>
+            <span id="val-close-thresh" class="ra-param-val">{{ n(nodeState.closeThresh).toFixed(1) }} dB</span>
           </div>
-          <input id="slider-gate-close-thresh" type="range" class="ra-param-slider" min="-80" max="0" step="0.5" :value="s.closeThresh" @input="s.closeThresh = parseFloat(val($event))">
+          <input id="slider-gate-close-thresh" type="range" class="ra-param-slider" min="-80" max="0" step="0.5" :value="nodeState.closeThresh" @input="nodeState.closeThresh = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Floor Attenuation</span><HelpBtn k="gate_floor" /></span>
-            <span id="val-floor" class="ra-param-val">{{ s.floor }} dB</span>
+            <span class="ra-param-name-wrap"><span>Floor Attenuation</span><HelpBtn help-key="gate_floor" /></span>
+            <span id="val-floor" class="ra-param-val">{{ nodeState.floor }} dB</span>
           </div>
-          <input type="range" class="ra-param-slider" min="-96" max="0" step="1" :value="s.floor" @input="s.floor = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" min="-96" max="0" step="1" :value="nodeState.floor" @input="nodeState.floor = parseInt(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Auto Floor Guard (Anti-Latch)</span><HelpBtn k="gate_auto_floor" /></span>
-            <span class="ra-param-val">{{ s.autoFloorMargin !== false ? 'On' : 'Off' }}</span>
+            <span class="ra-param-name-wrap"><span>Auto Floor Guard (Anti-Latch)</span><HelpBtn help-key="gate_auto_floor" /></span>
+            <span class="ra-param-val">{{ nodeState.autoFloorMargin !== false ? 'On' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoFloorMargin !== false }" @click="applyPopupToggle('autoFloorMargin', true)">On (Safe Guard)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoFloorMargin === false }" @click="applyPopupToggle('autoFloorMargin', false)">Off (Fixed)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.autoFloorMargin !== false }" @click="applyPopupToggle('autoFloorMargin', true)">On (Safe Guard)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.autoFloorMargin === false }" @click="applyPopupToggle('autoFloorMargin', false)">Off (Fixed)</button>
           </div>
         </div>
       </template>
       <template #timing>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Attack Time</span><HelpBtn k="gate_attack" /></span>
-            <span id="val-attack" class="ra-param-val">{{ n(s.attack).toFixed(1) }} ms</span>
+            <span class="ra-param-name-wrap"><span>Attack Time</span><HelpBtn help-key="gate_attack" /></span>
+            <span id="val-attack" class="ra-param-val">{{ n(nodeState.attack).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0.5" max="50" step="0.5" :value="s.attack" @input="s.attack = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" min="0.5" max="50" step="0.5" :value="nodeState.attack" @input="nodeState.attack = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Pre-Open (Lookahead)</span><HelpBtn k="gate_lookahead" /></span>
-            <span id="val-gate-lookahead-adv" class="ra-param-val">{{ n(s.lookaheadMs).toFixed(1) }} ms</span>
+            <span class="ra-param-name-wrap"><span>Pre-Open (Lookahead)</span><HelpBtn help-key="gate_lookahead" /></span>
+            <span id="val-gate-lookahead-adv" class="ra-param-val">{{ n(nodeState.lookaheadMs).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" max="50" step="0.5" :value="n(s.lookaheadMs)" @input="s.lookaheadMs = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" min="0" max="50" step="0.5" :value="n(nodeState.lookaheadMs)" @input="nodeState.lookaheadMs = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Hold Duration</span><HelpBtn k="gate_hold" /></span>
-            <span id="val-hold" class="ra-param-val">{{ s.hold }} ms</span>
+            <span class="ra-param-name-wrap"><span>Hold Duration</span><HelpBtn help-key="gate_hold" /></span>
+            <span id="val-hold" class="ra-param-val">{{ nodeState.hold }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" max="500" step="5" :value="s.hold" @input="s.hold = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" min="0" max="500" step="5" :value="nodeState.hold" @input="nodeState.hold = parseInt(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Release Time</span><HelpBtn k="gate_release" /></span>
-            <span id="val-release" class="ra-param-val">{{ s.release }} ms</span>
+            <span class="ra-param-name-wrap"><span>Release Time</span><HelpBtn help-key="gate_release" /></span>
+            <span id="val-release" class="ra-param-val">{{ nodeState.release }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="10" max="1000" step="5" :value="s.release" @input="s.release = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" min="10" max="1000" step="5" :value="nodeState.release" @input="nodeState.release = parseInt(val($event))">
         </div>
       </template>
       <template #detection>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Level Detector Mode</span></span>
-            <span class="ra-param-val">{{ s.detectMode || 'RMS' }}</span>
+            <span class="ra-param-val">{{ nodeState.detectMode || 'RMS' }}</span>
           </div>
           <div class="ra-seg-options ra-seg-options--detect">
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': (s.detectMode || 'RMS') === 'RMS' }" @click="applyPopupToggle('detectMode', 'RMS')"><ChipLabel text="RMS Envelope (Vocal Smooth)" /></button>
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': s.detectMode === 'Peak' }" @click="applyPopupToggle('detectMode', 'Peak')"><ChipLabel text="Peak Detector (Transient Fast)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': (nodeState.detectMode || 'RMS') === 'RMS' }" @click="applyPopupToggle('detectMode', 'RMS')"><ChipLabel text="RMS Envelope (Vocal Smooth)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': nodeState.detectMode === 'Peak' }" @click="applyPopupToggle('detectMode', 'Peak')"><ChipLabel text="Peak Detector (Transient Fast)" /></button>
           </div>
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Sidechain Voice Bandpass</span></span>
-            <span class="ra-param-val">{{ s.sidechainEnabled !== false ? 'On' : 'Off' }}</span>
+            <span class="ra-param-val">{{ nodeState.sidechainEnabled !== false ? 'On' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.sidechainEnabled !== false }" @click="applyPopupToggle('sidechainEnabled', true)">On (Bandpass)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.sidechainEnabled === false }" @click="applyPopupToggle('sidechainEnabled', false)">Off (Fullband)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.sidechainEnabled !== false }" @click="applyPopupToggle('sidechainEnabled', true)">On (Bandpass)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.sidechainEnabled === false }" @click="applyPopupToggle('sidechainEnabled', false)">Off (Fullband)</button>
           </div>
         </div>
         <div class="ra-gate-sidechain-row">
-          <ParamSlider v-for="slider in sidechainSliders" :key="slider.id" :slider="slider" @change="s[slider.key] = $event" />
+          <ParamSlider v-for="slider in sidechainSliders" :key="slider.id" :slider="slider" @change="nodeState[slider.key] = $event" />
         </div>
       </template>
     </SubTabs>

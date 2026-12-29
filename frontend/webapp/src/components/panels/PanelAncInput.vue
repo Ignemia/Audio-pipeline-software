@@ -5,14 +5,14 @@ import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
 
-const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** A node value as a number; 0 without one. */
 const toNumber = (value: unknown): number => Number(value ?? 0);
 /** The name of the saved reference microphone. */
-const deviceName = (): string => String(props.s.dev ?? '');
+const deviceName = (): string => String(props.nodeState.dev ?? '');
 /** Write a slider's number into the node. */
 function setNum(key: string, event: Event): void {
-  props.s[key] = parseFloat((event.target as HTMLInputElement).value);
+  props.nodeState[key] = parseFloat((event.target as HTMLInputElement).value);
 }
 </script>
 
@@ -22,9 +22,9 @@ function setNum(key: string, event: Event): void {
       <template #source>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ambient Noise Reference Microphone</span><HelpBtn k="anc_input_dev" /></span>
+            <span class="ra-param-name-wrap"><span>Ambient Noise Reference Microphone</span><HelpBtn help-key="anc_input_dev" /></span>
           </div>
-          <select v-select-face class="ra-form-select" @change="s.dev = ($event.target as HTMLSelectElement).value">
+          <select v-select-face class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
             <option value="Realtek Audio (Rear Ambient Mic)" :selected="deviceName().includes('Realtek')">Realtek Audio (Rear Desk Mic facing room)</option>
             <option value="HD Webcam Mic (Room Sensor)" :selected="deviceName().includes('Webcam')">HD Webcam Mic (Directed away from user)</option>
             <option value="Headset Ambient Capsule" :selected="deviceName().includes('Headset')">Headset Exterior Ambient Capsule (Ear-Cup)</option>
@@ -33,31 +33,31 @@ function setNum(key: string, event: Event): void {
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ambient Gain Trim</span><HelpBtn k="anc_input_trim" /></span>
-            <span id="val-ancin-trim" class="ra-param-val">{{ signedText(toNumber(s.trim)) }} dB</span>
+            <span class="ra-param-name-wrap"><span>Ambient Gain Trim</span><HelpBtn help-key="anc_input_trim" /></span>
+            <span id="val-ancin-trim" class="ra-param-val">{{ signedText(toNumber(nodeState.trim)) }} dB</span>
           </div>
-          <input type="range" class="ra-param-slider" min="-24" max="18" step="0.5" :value="s.trim" @input="setNum('trim', $event)">
+          <input type="range" class="ra-param-slider" min="-24" max="18" step="0.5" :value="nodeState.trim" @input="setNum('trim', $event)">
         </div>
       </template>
       <template #alignment>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Physical Delay Compensation</span><HelpBtn k="anc_input_delay" /></span>
-            <span id="val-ancin-delay" class="ra-param-val">{{ toNumber(s.delayComp).toFixed(1) }} ms</span>
+            <span class="ra-param-name-wrap"><span>Physical Delay Compensation</span><HelpBtn help-key="anc_input_delay" /></span>
+            <span id="val-ancin-delay" class="ra-param-val">{{ toNumber(nodeState.delayComp).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" max="15" step="0.1" :value="s.delayComp" @input="setNum('delayComp', $event)">
+          <input type="range" class="ra-param-slider" min="0" max="15" step="0.1" :value="nodeState.delayComp" @input="setNum('delayComp', $event)">
           <div class="ra-form-hint ra-param-note">
-            Est. Mic Spacing: <strong id="val-ancin-dist" class="ra-param-note__value">{{ (toNumber(s.delayComp) * 0.343).toFixed(2) }}m (~{{ Math.round(toNumber(s.delayComp) * 34.3) }}cm)</strong>
+            Est. Mic Spacing: <strong id="val-ancin-dist" class="ra-param-note__value">{{ (toNumber(nodeState.delayComp) * 0.343).toFixed(2) }}m (~{{ Math.round(toNumber(nodeState.delayComp) * 34.3) }}cm)</strong>
           </div>
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Polarity Inversion</span></span>
-            <span class="ra-param-val">{{ s.phaseInvert ? '180° Inverted' : '0° Normal' }}</span>
+            <span class="ra-param-val">{{ nodeState.phaseInvert ? '180° Inverted' : '0° Normal' }}</span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !s.phaseInvert }" @click="applyPopupToggle('phaseInvert', false)">0° In-Phase (Standard)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': s.phaseInvert }" @click="applyPopupToggle('phaseInvert', true)">180° Inverted (Hardware Reversal)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !nodeState.phaseInvert }" @click="applyPopupToggle('phaseInvert', false)">0° In-Phase (Standard)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.phaseInvert }" @click="applyPopupToggle('phaseInvert', true)">180° Inverted (Hardware Reversal)</button>
           </div>
         </div>
       </template>
@@ -70,7 +70,7 @@ function setNum(key: string, event: Event): void {
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Hardware Sensor Device</span></span>
           </div>
-          <select v-select-face class="ra-form-select" @change="s.dev = ($event.target as HTMLSelectElement).value">
+          <select v-select-face class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
             <option value="Realtek Audio (Rear Ambient Mic)" :selected="deviceName().includes('Realtek')">Realtek Audio (Rear Desk Mic)</option>
             <option value="HD Webcam Mic (Room Sensor)" :selected="deviceName().includes('Webcam')">HD Webcam Mic (Room Sensor)</option>
             <option value="Headset Ambient Capsule" :selected="deviceName().includes('Headset')">Headset Exterior Ambient Capsule</option>
@@ -80,7 +80,7 @@ function setNum(key: string, event: Event): void {
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Ring Buffer Length</span></span>
           </div>
-          <select v-select-face class="ra-form-select" @change="s.bufferLen = ($event.target as HTMLSelectElement).value">
+          <select v-select-face class="ra-form-select" @change="nodeState.bufferLen = ($event.target as HTMLSelectElement).value">
             <option value="128">128 Samples (2.67 ms) — Ultra-Low Jitter</option>
             <option value="256" selected>256 Samples (5.33 ms) — Balanced</option>
             <option value="512">512 Samples (10.67 ms) — Safe</option>
@@ -92,7 +92,7 @@ function setNum(key: string, event: Event): void {
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Ambient Pre-Filter Rumble Cut</span></span>
           </div>
-          <select v-select-face class="ra-form-select" @change="s.preFilter = ($event.target as HTMLSelectElement).value">
+          <select v-select-face class="ra-form-select" @change="nodeState.preFilter = ($event.target as HTMLSelectElement).value">
             <option value="none">Flat / No Cut</option>
             <option value="40hz" selected>40 Hz Low-Cut (Sub-sonic Rumble)</option>
             <option value="80hz">80 Hz Low-Cut (Eliminate Handling Thumps)</option>
@@ -101,10 +101,10 @@ function setNum(key: string, event: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Exact Fine Delay (Samples)</span></span>
-            <span id="val-ancin-spl" class="ra-param-val">{{ Math.round(toNumber(s.delayComp) * 48) }} spl</span>
+            <span id="val-ancin-spl" class="ra-param-val">{{ Math.round(toNumber(nodeState.delayComp) * 48) }} spl</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" max="720" step="1" :value="Math.round(toNumber(s.delayComp) * 48)"
-            @input="s.delayComp = parseInt(($event.target as HTMLInputElement).value) / 48">
+          <input type="range" class="ra-param-slider" min="0" max="720" step="1" :value="Math.round(toNumber(nodeState.delayComp) * 48)"
+            @input="nodeState.delayComp = parseInt(($event.target as HTMLInputElement).value) / 48">
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">

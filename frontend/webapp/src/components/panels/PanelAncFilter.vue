@@ -5,7 +5,7 @@ import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
 
-const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 const alpha = ref(1.4);
 /** A node value as a number; 0 without one. */
 const n = (v: unknown): number => Number(v ?? 0);
@@ -16,8 +16,8 @@ const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 
 /** The strength also sets how deep the filter cuts. */
 function onStrength(ev: Event): void {
-  props.s.strength = parseInt(val(ev));
-  props.s.depthDb = -(Number(val(ev)) * 0.25).toFixed(1);
+  props.nodeState.strength = parseInt(val(ev));
+  props.nodeState.depthDb = -(Number(val(ev)) * 0.25).toFixed(1);
 }
 </script>
 
@@ -49,10 +49,10 @@ function onStrength(ev: Event): void {
       <template #cancellation>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Active Cancellation Depth (Strength)</span><HelpBtn k="anc_filter_strength" /></span>
-            <span id="val-anc-depth" class="ra-param-val">{{ s.strength }}% ({{ n(s.depthDb).toFixed(1) }} dB)</span>
+            <span class="ra-param-name-wrap"><span>Active Cancellation Depth (Strength)</span><HelpBtn help-key="anc_filter_strength" /></span>
+            <span id="val-anc-depth" class="ra-param-val">{{ nodeState.strength }}% ({{ n(nodeState.depthDb).toFixed(1) }} dB)</span>
           </div>
-          <input type="range" class="ra-param-slider" min="20" max="100" step="1" :value="s.strength" @input="onStrength">
+          <input type="range" class="ra-param-slider" min="20" max="100" step="1" :value="nodeState.strength" @input="onStrength">
           <div class="ra-param-scale">
             <span>Subtle (-6 dB)</span>
             <span>Balanced (-18 dB)</span>
@@ -63,27 +63,27 @@ function onStrength(ev: Event): void {
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Cancellation Frequency Range</span></span>
           </div>
-          <select v-select-face class="ra-form-select" @change="s.filterBand = val($event)">
-            <option value="Full Band (40 Hz - 8 kHz)" :selected="str(s.filterBand).includes('Full')">Full Band (40 Hz – 8 kHz) — Complete Spectrum</option>
-            <option value="Low-Mid (Fans/AC: 40 Hz - 2 kHz)" :selected="str(s.filterBand).includes('Low-Mid')">Low-Mid (40 Hz – 2 kHz) — Continuous Fan &amp; AC Drones</option>
-            <option value="Mid-High (Keyboard/Clicks: 500 Hz - 6 kHz)" :selected="str(s.filterBand).includes('Mid-High')">Mid-High (500 Hz – 6 kHz) — Mechanical Keyboard Clatter</option>
+          <select v-select-face class="ra-form-select" @change="nodeState.filterBand = val($event)">
+            <option value="Full Band (40 Hz - 8 kHz)" :selected="str(nodeState.filterBand).includes('Full')">Full Band (40 Hz – 8 kHz) — Complete Spectrum</option>
+            <option value="Low-Mid (Fans/AC: 40 Hz - 2 kHz)" :selected="str(nodeState.filterBand).includes('Low-Mid')">Low-Mid (40 Hz – 2 kHz) — Continuous Fan &amp; AC Drones</option>
+            <option value="Mid-High (Keyboard/Clicks: 500 Hz - 6 kHz)" :selected="str(nodeState.filterBand).includes('Mid-High')">Mid-High (500 Hz – 6 kHz) — Mechanical Keyboard Clatter</option>
           </select>
         </div>
       </template>
       <template #alignment>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Fine Phase Alignment</span><HelpBtn k="anc_filter_phase" /></span>
-            <span id="val-anc-phase" class="ra-param-val">{{ signedText(n(s.phaseAlign)) }} ms</span>
+            <span class="ra-param-name-wrap"><span>Fine Phase Alignment</span><HelpBtn help-key="anc_filter_phase" /></span>
+            <span id="val-anc-phase" class="ra-param-val">{{ signedText(n(nodeState.phaseAlign)) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="-3" max="3" step="0.1" :value="s.phaseAlign" @input="s.phaseAlign = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" min="-3" max="3" step="0.1" :value="nodeState.phaseAlign" @input="nodeState.phaseAlign = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Voice Bleed Protection</span><HelpBtn k="anc_filter_leak" /></span>
-            <span id="val-anc-leak" class="ra-param-val">{{ s.leakProtect }}%</span>
+            <span class="ra-param-name-wrap"><span>Voice Bleed Protection</span><HelpBtn help-key="anc_filter_leak" /></span>
+            <span id="val-anc-leak" class="ra-param-val">{{ nodeState.leakProtect }}%</span>
           </div>
-          <input type="range" class="ra-param-slider" min="10" max="90" step="5" :value="s.leakProtect" @input="s.leakProtect = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" min="10" max="90" step="5" :value="nodeState.leakProtect" @input="nodeState.leakProtect = parseInt(val($event))">
         </div>
       </template>
     </SubTabs>
@@ -93,7 +93,7 @@ function onStrength(ev: Event): void {
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Adaptive Algorithm Architecture</span></span>
           </div>
-          <select v-select-face class="ra-form-select" @change="s.algorithm = val($event)">
+          <select v-select-face class="ra-form-select" @change="nodeState.algorithm = val($event)">
             <option value="NLMS" selected>Normalized LMS (NLMS) — Low CPU</option>
             <option value="APF">Affine Projection Filter (APF) — Faster Convergence</option>
             <option value="RLS">Recursive Least Squares (RLS) — Studio Precision</option>
@@ -103,9 +103,9 @@ function onStrength(ev: Event): void {
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Adaptive Filter Order / Taps</span></span>
           </div>
-          <select v-select-face class="ra-form-select" @change="s.filterOrder = val($event)">
+          <select v-select-face class="ra-form-select" @change="nodeState.filterOrder = val($event)">
             <option value="64 Taps">64 Taps (Low Latency / 1.3 ms)</option>
-            <option value="128 Taps (NLMS)" :selected="str(s.filterOrder).includes('128')">128 Taps (Standard Balance / 2.6 ms)</option>
+            <option value="128 Taps (NLMS)" :selected="str(nodeState.filterOrder).includes('128')">128 Taps (Standard Balance / 2.6 ms)</option>
             <option value="256 Taps">256 Taps (Deep Room Modeling / 5.3 ms)</option>
           </select>
         </div>
@@ -114,9 +114,9 @@ function onStrength(ev: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Learning Step Size (&mu;)</span></span>
-            <span id="val-anc-mu" class="ra-param-val">{{ n(s.muStep).toFixed(3) }}</span>
+            <span id="val-anc-mu" class="ra-param-val">{{ n(nodeState.muStep).toFixed(3) }}</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0.005" max="0.05" step="0.002" :value="s.muStep" @input="s.muStep = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" min="0.005" max="0.05" step="0.002" :value="nodeState.muStep" @input="nodeState.muStep = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">

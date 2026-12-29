@@ -15,18 +15,18 @@ import SubTabs from './SubTabs.vue';
 import IoLiveMeter from './IoLiveMeter.vue';
 import OutputDestinationPicker from './OutputDestinationPicker.vue';
 
-const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The value of the input or list an event came from. */
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 
 const isOut = computed(() => props.type === 'output');
-const ioVal = computed(() => (isOut.value ? num(props.s.gain, num(props.s.trim, 0.0)) : num(props.s.trim, 0.0)));
-const outCap = computed(() => num(props.s.outputCap, 0.0));
-const smoothMs = computed(() => num(props.s.gainSmoothMs, 5.0));
-const dcOn = computed(() => props.s.dcBlock !== false);
-const phaseInv = computed(() => Boolean(props.s.phaseInvert));
+const ioVal = computed(() => (isOut.value ? num(props.nodeState.gain, num(props.nodeState.trim, 0.0)) : num(props.nodeState.trim, 0.0)));
+const outCap = computed(() => num(props.nodeState.outputCap, 0.0));
+const smoothMs = computed(() => num(props.nodeState.gainSmoothMs, 5.0));
+const dcOn = computed(() => props.nodeState.dcBlock !== false);
+const phaseInv = computed(() => Boolean(props.nodeState.phaseInvert));
 const selectedMic = computed(() =>
-  typeof props.s.dev === 'string' && props.s.dev.trim() ? props.s.dev.trim() : globalState.mic || ''
+  typeof props.nodeState.dev === 'string' && props.nodeState.dev.trim() ? props.nodeState.dev.trim() : globalState.mic || ''
 );
 const micOptions = computed(() => {
   const opts = micOptionsFor(bridge.inputDevices);
@@ -43,8 +43,8 @@ const smoothing = computed<SliderSpec>(() => ({ id: 'val-io-smooth', label: 'Gai
 
 /** The output keeps its level as 'gain', the input as 'trim'. */
 function setGain(value: number): void {
-  if (isOut.value) props.s.gain = value;
-  else props.s.trim = value;
+  if (isOut.value) props.nodeState.gain = value;
+  else props.nodeState.trim = value;
 }
 </script>
 
@@ -65,7 +65,7 @@ function setGain(value: number): void {
           <div v-if="isLowQuality" id="input-mic-quality" class="ra-form-hint">{{ LOW_QUALITY_MIC_HINT }}</div>
         </div>
         <ParamSlider class="ra-param-card--wide" :slider="inputGain" @change="setGain" />
-        <ParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="s.gainSmoothMs = $event" />
+        <ParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
       </template>
       <template #signal>
         <div class="ra-param-card">
@@ -99,12 +99,12 @@ function setGain(value: number): void {
         <ParamSlider class="ra-param-card--wide" :slider="outputGain" @change="setGain" />
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Output Volume Cap (Ceiling)</span><HelpBtn k="lim_ceiling" /></span>
+            <span class="ra-param-name-wrap"><span>Output Volume Cap (Ceiling)</span><HelpBtn help-key="lim_ceiling" /></span>
             <span id="val-io-cap" class="ra-param-val">{{ outCap.toFixed(1) }} dBFS</span>
           </div>
-          <input type="range" class="ra-param-slider" min="-36" max="0" step="0.5" :value="outCap" @input="s.outputCap = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" min="-36" max="0" step="0.5" :value="outCap" @input="nodeState.outputCap = parseFloat(val($event))">
         </div>
-        <ParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="s.gainSmoothMs = $event" />
+        <ParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
       </template>
     </SubTabs>
   </div>

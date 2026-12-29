@@ -16,7 +16,7 @@ import type { SpectrumFrame } from '../../workstation/spectrumStream';
 import { bridge } from '../../workstation/wsState';
 import { eqResponse, eqResponseFailed, flushNodePreview, scheduleNodePreview } from '../../workstation/wsSync';
 
-const props = defineProps<{ s: NodeBaseState; adv: boolean }>();
+const props = defineProps<{ nodeState: NodeBaseState; adv: boolean }>();
 const canvas = ref<HTMLCanvasElement | null>(null);
 const dragged = ref(-1);
 const hovered = ref(-1);
@@ -36,11 +36,11 @@ function requestSpectrumDraw(): void {
   spectrumDraw = window.requestAnimationFrame(() => {
     spectrumDraw = null;
     const ratio = window.devicePixelRatio || 1;
-    paintSpectrumLayer(spectrumCanvas.value, spectrum, spectrumPrefs.viewAb, ratio, outputGainInSpectrum(props.s));
+    paintSpectrumLayer(spectrumCanvas.value, spectrum, spectrumPrefs.viewAb, ratio, outputGainInSpectrum(props.nodeState));
   });
 }
 
-watch([() => spectrumPrefs.viewAb, () => outputGainInSpectrum(props.s)], requestSpectrumDraw);
+watch([() => spectrumPrefs.viewAb, () => outputGainInSpectrum(props.nodeState)], requestSpectrumDraw);
 
 const notice = computed(() => plotNotice({
   online: bridge.online,
@@ -52,7 +52,7 @@ const notice = computed(() => plotNotice({
 }));
 
 /** One of the per-band lists of the settings, empty when missing. */
-const list = (key: string): number[] => (Array.isArray(props.s[key]) ? (props.s[key] as number[]) : []);
+const list = (key: string): number[] => (Array.isArray(props.nodeState[key]) ? (props.nodeState[key] as number[]) : []);
 
 watchEffect(() => {
   void resized.value;
@@ -62,7 +62,7 @@ watchEffect(() => {
     slopes: [...list('slopes')],
     slopeManual: [...list('slopeManual')],
     response: eqResponse.value,
-    showHandles: props.adv && props.s.curveType === EqCurveTypes.HANDLES,
+    showHandles: props.adv && props.nodeState.curveType === EqCurveTypes.HANDLES,
     hovered: hovered.value,
     dragged: dragged.value,
   });
@@ -88,7 +88,7 @@ function itemAt(x: number, y: number): EqPoint | EqHandle | null {
 
 /** What a drag of a point may change now; Shift keeps the frequency. */
 function freedom(e: PointerEvent): { gain: boolean; frequency: boolean } {
-  return { gain: !props.s.lockVertical, frequency: props.adv && props.s.lockHorizontal === false && !e.shiftKey };
+  return { gain: !props.nodeState.lockVertical, frequency: props.adv && props.nodeState.lockHorizontal === false && !e.shiftKey };
 }
 
 /** Mouse pointer for what lies under it. */
@@ -109,7 +109,7 @@ function moveHandle(at: NonNullable<ReturnType<typeof localXY>>, hz: number, gra
     : Math.max(hz, frequencies[i] * HANDLE_MIN_HZ_RATIO);
   const slope = slopeFromPointer(frequencies[i], gains[i], beside, yToDb(at.y, at.h));
   if (!Number.isFinite(slope)) return;
-  Object.assign(props.s, withSlope(frequencies.length, list('slopes'), list('slopeManual'), i, slope));
+  Object.assign(props.nodeState, withSlope(frequencies.length, list('slopes'), list('slopeManual'), i, slope));
 }
 
 /** Move the grabbed point or handle and let the change be heard. */
@@ -133,7 +133,7 @@ function drag(e: PointerEvent): void {
     }
   }
   setCursor(e, handle ?? points[dragged.value] ?? null, true);
-  scheduleNodePreview('eq', props.s);
+  scheduleNodePreview('eq', props.nodeState);
 }
 
 /** Grab the point or handle under the pointer. */

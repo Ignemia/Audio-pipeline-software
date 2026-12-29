@@ -8,24 +8,24 @@ import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry
 import { bridge } from '../../workstation/wsState';
 import { calibrateGateRoomFloor } from '../../workstation/wsSync';
 
-const props = defineProps<{ s: NodeBaseState; adv: boolean }>();
+const props = defineProps<{ nodeState: NodeBaseState; adv: boolean }>();
 
-const openDb = computed(() => Number(props.s.thresh ?? -48.0));
+const openDb = computed(() => Number(props.nodeState.thresh ?? -48.0));
 const closeEffDb = computed(() =>
-  props.adv ? Math.min(openDb.value, Number(props.s.closeThresh ?? -54.0)) : Math.max(GateUiConstants.MIN_THRESH_DB, openDb.value - GateUiConstants.BASIC_HYSTERESIS_DB)
+  props.adv ? Math.min(openDb.value, Number(props.nodeState.closeThresh ?? -54.0)) : Math.max(GateUiConstants.MIN_THRESH_DB, openDb.value - GateUiConstants.BASIC_HYSTERESIS_DB)
 );
 const threshPct = computed(() => levelPercent(openDb.value).toFixed(1));
 const closePct = computed(() => levelPercent(closeEffDb.value).toFixed(1));
 
 // Updates the gate readings from the telemetry poll.
 const live = computed(() => {
-  const t = bridge.latestTelemetry;
-  if (!t) return null;
-  const custom = nodeCustomMetrics(t, 'gate') ?? {};
-  const envDb = numOrNull(custom.input_env_dbfs) ?? numOrNull(t.input_rms_dbfs) ?? -80.0;
+  const telem = bridge.latestTelemetry;
+  if (!telem) return null;
+  const custom = nodeCustomMetrics(telem, 'gate') ?? {};
+  const envDb = numOrNull(custom.input_env_dbfs) ?? numOrNull(telem.input_rms_dbfs) ?? -80.0;
   const state = typeof custom.gate_state === 'string'
     ? custom.gate_state.toUpperCase()
-    : envDb >= Number(props.s.thresh || -48.0) ? 'OPEN' : 'CLOSED';
+    : envDb >= Number(props.nodeState.thresh || -48.0) ? 'OPEN' : 'CLOSED';
   return {
     envDb,
     grDb: numOrNull(custom.gain_reduction_db),
@@ -38,10 +38,10 @@ const live = computed(() => {
 });
 
 const stateClass = computed(() => {
-  const l = live.value;
-  if (!l) return '';
+  const reading = live.value;
+  if (!reading) return '';
   // Calibrating looks like holding.
-  return l.calibrating ? GATE_STATE_LOOKS.HOLD.liveClass : GATE_STATE_LOOKS[l.state as GateState]?.liveClass;
+  return reading.calibrating ? GATE_STATE_LOOKS.HOLD.liveClass : GATE_STATE_LOOKS[reading.state as GateState]?.liveClass;
 });
 </script>
 

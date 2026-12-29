@@ -92,7 +92,7 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
             :is="panel"
             :key="`${popup.nodeType}-${popup.configMode}-${popup.renderKey}`"
             :type="popup.nodeType"
-            :s="popup.tempState"
+            :node-state="popup.tempState"
             :adv="isAdv"
           />
         </template>

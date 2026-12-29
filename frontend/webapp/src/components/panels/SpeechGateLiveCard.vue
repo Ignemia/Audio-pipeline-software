@@ -9,55 +9,55 @@ import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry
 
 // Live readout of the SpeechGateNode telemetry (SpeechGateTelemetryKeys): probability meter with
 // open/close markers, FSM state pill, backend, decision latency and fault / model-missing banners.
-const props = defineProps<{ s: NodeBaseState }>();
+const props = defineProps<{ nodeState: NodeBaseState }>();
 /** A probability as a place on the bar. */
 const pct = (p: number): number => clampNumber(p * 100, 0, 100);
-const onPct = computed(() => pct(Number(props.s.onThresh ?? 0.5)).toFixed(1));
-const offPct = computed(() => pct(Number(props.s.offThresh ?? 0.35)).toFixed(1));
+const onPct = computed(() => pct(Number(props.nodeState.onThresh ?? 0.5)).toFixed(1));
+const offPct = computed(() => pct(Number(props.nodeState.offThresh ?? 0.35)).toFixed(1));
 // Input level meter spans -80 .. 0 dBFS (levelPercent); the hysteresis mirrors SpeechGateConstants.LEVEL_HYSTERESIS_DB.
 const LEVEL_HYSTERESIS_DB = 6;
-const minLevel = computed(() => Number(props.s.minLevelDb ?? -50));
+const minLevel = computed(() => Number(props.nodeState.minLevelDb ?? -50));
 const levelOn = computed(() => minLevel.value > -80);
 
 const live = computed(() => {
-  const m = nodeCustomMetrics(bridge.latestTelemetry, 'speech_gate');
-  if (!m) return null;
+  const metrics = nodeCustomMetrics(bridge.latestTelemetry, 'speech_gate');
+  if (!metrics) return null;
   return {
-    prob: numOrNull(m.speech_probability) ?? 0,
-    active: Boolean(m.speech_active),
-    state: (typeof m.vad_state === 'string' ? m.vad_state : 'SILENT') as VoiceActivityState,
-    backend: typeof m.vad_backend === 'string' ? m.vad_backend : '',
-    latencyMs: numOrNull(m.vad_decision_latency_ms),
-    inferUs: numOrNull(m.vad_inference_us),
-    fault: Boolean(m.vad_fault),
-    modelLoaded: m.model_loaded !== false,
-    warmup: numOrNull(m.warmup_remaining) ?? 0,
-    clipRisk: Boolean(m.onset_clip_risk),
-    levelDb: numOrNull(m.input_level_dbfs),
-    levelOpen: typeof m.level_gate_open === 'boolean' ? m.level_gate_open : null,
+    prob: numOrNull(metrics.speech_probability) ?? 0,
+    active: Boolean(metrics.speech_active),
+    state: (typeof metrics.vad_state === 'string' ? metrics.vad_state : 'SILENT') as VoiceActivityState,
+    backend: typeof metrics.vad_backend === 'string' ? metrics.vad_backend : '',
+    latencyMs: numOrNull(metrics.vad_decision_latency_ms),
+    inferUs: numOrNull(metrics.vad_inference_us),
+    fault: Boolean(metrics.vad_fault),
+    modelLoaded: metrics.model_loaded !== false,
+    warmup: numOrNull(metrics.warmup_remaining) ?? 0,
+    clipRisk: Boolean(metrics.onset_clip_risk),
+    levelDb: numOrNull(metrics.input_level_dbfs),
+    levelOpen: typeof metrics.level_gate_open === 'boolean' ? metrics.level_gate_open : null,
   };
 });
 
 const stateClasses = computed(() => {
-  const l = live.value;
-  if (!l) return {};
+  const reading = live.value;
+  if (!reading) return {};
   return {
-    'is-open': !l.fault && l.state === 'ACTIVE',
-    'is-hold': !l.fault && l.state === 'ONSET_DEBOUNCE',
-    'is-release': !l.fault && l.state === 'HANGOVER',
-    'is-closed': l.fault || l.state === 'SILENT',
+    'is-open': !reading.fault && reading.state === 'ACTIVE',
+    'is-hold': !reading.fault && reading.state === 'ONSET_DEBOUNCE',
+    'is-release': !reading.fault && reading.state === 'HANGOVER',
+    'is-closed': reading.fault || reading.state === 'SILENT',
   };
 });
 
 const pillText = computed(() => {
-  const l = live.value;
-  if (!l) return 'IDLE';
-  if (l.fault) return 'FAULT';
-  if (l.warmup > 0) return 'WARM-UP';
-  return l.state === 'ONSET_DEBOUNCE' ? 'ONSET' : l.state;
+  const reading = live.value;
+  if (!reading) return 'IDLE';
+  if (reading.fault) return 'FAULT';
+  if (reading.warmup > 0) return 'WARM-UP';
+  return reading.state === 'ONSET_DEBOUNCE' ? 'ONSET' : reading.state;
 });
 /** Another detector stands in for the chosen one. */
-const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded && props.s.backend !== 'heuristic'));
+const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded && props.nodeState.backend !== 'heuristic'));
 </script>
 
 <template>
@@ -94,7 +94,7 @@ const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded 
       <span>Inference: <strong id="sgate-live-infer">{{ live && live.inferUs !== null ? `${Math.round(live.inferUs)} µs` : '-- µs' }}</strong></span>
     </div>
     <div v-if="live && live.fault" class="ra-aec-loop-warning">
-      <span>Speech detector fault: the gate follows its fail policy ({{ s.failPolicy === 'fail_closed' ? 'muted' : 'passing audio' }}). Reset by toggling bypass or restarting audio.</span>
+      <span>Speech detector fault: the gate follows its fail policy ({{ nodeState.failPolicy === 'fail_closed' ? 'muted' : 'passing audio' }}). Reset by toggling bypass or restarting audio.</span>
     </div>
     <div v-else-if="live && isFallback && !isModelMissing" class="ra-aec-loop-warning">
       <span>The chosen detector’s model is not loaded, so “{{ live.backend }}” is in use.</span>

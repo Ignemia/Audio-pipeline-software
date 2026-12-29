@@ -5,20 +5,20 @@ import { LimiterUiConstants } from '../../constants/dspUiConstants';
 import { bridge } from '../../workstation/wsState';
 import { dbText, limiterMetrics } from '../../workstation/liveTelemetry';
 
-const m = computed(() => limiterMetrics(bridge.latestTelemetry));
+const metrics = computed(() => limiterMetrics(bridge.latestTelemetry));
 const led = computed(() => {
-  const x = m.value;
-  if (!x) return { text: 'STANDBY', active: false, warn: false };
-  if (x[LimiterUiConstants.TELEM_IS_LIMITING]) return { text: 'LIMITING', active: false, warn: true };
+  const reading = metrics.value;
+  if (!reading) return { text: 'STANDBY', active: false, warn: false };
+  if (reading[LimiterUiConstants.TELEM_IS_LIMITING]) return { text: 'LIMITING', active: false, warn: true };
   return { text: 'TRANSPARENT', active: true, warn: false };
 });
 const pills = computed(() => {
-  const x = m.value;
+  const reading = metrics.value;
   return [
-    { id: 'lim-live-in-tp', label: 'Input True Peak', text: x ? dbText(x[LimiterUiConstants.TELEM_INPUT_TRUE_PEAK_DBTP], 'dBTP') : LimiterUiConstants.NO_READING_DBTP_TEXT },
-    { id: 'lim-live-out-tp', label: 'Output True Peak', text: x ? dbText(x[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP], 'dBTP') : LimiterUiConstants.NO_READING_DBTP_TEXT },
-    { id: 'lim-live-headroom', label: 'Headroom to 0 dBFS', text: x ? dbText(x[LimiterUiConstants.TELEM_HEADROOM_DB], 'dB') : LimiterUiConstants.NO_READING_DB_TEXT },
-    { id: 'lim-live-gr', label: 'Gain Reduction', text: x ? dbText(x[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB') : LimiterUiConstants.NO_READING_DB_TEXT },
+    { id: 'lim-live-in-tp', label: 'Input True Peak', text: reading ? dbText(reading[LimiterUiConstants.TELEM_INPUT_TRUE_PEAK_DBTP], 'dBTP') : LimiterUiConstants.NO_READING_DBTP_TEXT },
+    { id: 'lim-live-out-tp', label: 'Output True Peak', text: reading ? dbText(reading[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP], 'dBTP') : LimiterUiConstants.NO_READING_DBTP_TEXT },
+    { id: 'lim-live-headroom', label: 'Headroom to 0 dBFS', text: reading ? dbText(reading[LimiterUiConstants.TELEM_HEADROOM_DB], 'dB') : LimiterUiConstants.NO_READING_DB_TEXT },
+    { id: 'lim-live-gr', label: 'Gain Reduction', text: reading ? dbText(reading[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB') : LimiterUiConstants.NO_READING_DB_TEXT },
   ];
 });
 </script>

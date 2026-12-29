@@ -9,24 +9,24 @@ import { bridge } from '../../workstation/wsState';
 
 
 const view = computed(() => {
-  const c = nodeCustomMetrics(bridge.latestTelemetry, 'aec') ?? {};
-  const idle = isEchoIdle(c);
-  const loopActive = Boolean(c[AecUiConstants.TELEM_LOOPBACK_ACTIVE]);
-  const dtdOn = Boolean(c.dtd_active);
-  const howlBins = num(c[AecUiConstants.TELEM_HOWL_BINS], 0);
+  const metrics = nodeCustomMetrics(bridge.latestTelemetry, 'aec') ?? {};
+  const idle = isEchoIdle(metrics);
+  const loopActive = Boolean(metrics[AecUiConstants.TELEM_LOOPBACK_ACTIVE]);
+  const dtdOn = Boolean(metrics.dtd_active);
+  const howlBins = num(metrics[AecUiConstants.TELEM_HOWL_BINS], 0);
   return {
-    loop: `${num(c[AecUiConstants.TELEM_LOOPBACK_DBFS], -120.0).toFixed(1)} dBFS`,
+    loop: `${num(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS], -120.0).toFixed(1)} dBFS`,
     loopLed: loopActive ? 'LOOP ACTIVE' : 'LOOP IDLE',
     loopActive,
-    delay: idle ? 'Idle (no speaker signal)' : `${num(c.estimated_delay_ms, 0).toFixed(1)} ms · ${c.delay_locked ? 'LOCKED' : 'SEARCHING'}`,
-    erle: idle ? '-- (Idle)' : `${num(c[AecUiConstants.TELEM_ERLE_DB], 0).toFixed(1)} dB`,
+    delay: idle ? 'Idle (no speaker signal)' : `${num(metrics.estimated_delay_ms, 0).toFixed(1)} ms · ${metrics.delay_locked ? 'LOCKED' : 'SEARCHING'}`,
+    erle: idle ? '-- (Idle)' : `${num(metrics[AecUiConstants.TELEM_ERLE_DB], 0).toFixed(1)} dB`,
     dtd: idle ? 'STANDBY (NO SPEAKER REF)' : dtdOn ? 'VOICE PROTECTED (DOUBLE-TALK)' : 'ADAPTING FILTER',
     dtdWarn: !idle && dtdOn,
     dtdActive: !idle && !dtdOn && loopActive,
     howl: howlBins > 0 ? `NOTCHING (${howlBins})` : 'CLEAR',
     howlWarn: howlBins > 0,
     howlActive: howlBins === 0,
-    derev: `-${num(c[AecUiConstants.TELEM_DEREVERB_DB], 0).toFixed(1)} dB`,
+    derev: `-${num(metrics[AecUiConstants.TELEM_DEREVERB_DB], 0).toFixed(1)} dB`,
   };
 });
 </script>

@@ -17,13 +17,13 @@ const options = computed(() => {
 });
 
 const status = computed(() => {
-  const m = outputRouting.master;
-  if (!outputRouting.masterDevice || !m || m.state === 'none') return { cls: '', text: 'Not streaming' };
-  if (m.state === 'streaming') {
-    return { cls: 'is-ok', text: `Streaming · buffer ${m.fill_ms.toFixed(1)} ms · drift ${m.drift_ppm.toFixed(0)} ppm · dropouts ${m.underruns + (m.hard_skips ?? 0)}` };
+  const master = outputRouting.master;
+  if (!outputRouting.masterDevice || !master || master.state === 'none') return { cls: '', text: 'Not streaming' };
+  if (master.state === 'streaming') {
+    return { cls: 'is-ok', text: `Streaming · buffer ${master.fill_ms.toFixed(1)} ms · drift ${master.drift_ppm.toFixed(0)} ppm · dropouts ${master.underruns + (master.hard_skips ?? 0)}` };
   }
-  if (m.state === 'missing') return { cls: 'is-warn', text: `Device not found: ${m.device}` };
-  return { cls: 'is-err', text: m.message || 'Could not open the device' };
+  if (master.state === 'missing') return { cls: 'is-warn', text: `Device not found: ${master.device}` };
+  return { cls: 'is-err', text: master.message || 'Could not open the device' };
 });
 
 const userFlags = computed(() => outputRouting.userFlags);

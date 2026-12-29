@@ -269,32 +269,32 @@ export class CompressorMacroUiMapper {
 
   /** Mirror of CompressorMacroMapper.resolve_basic() */
   static resolveBasic(whisperBoostDb: number, yellTamePct: number, targetVolDb: number, kneeDb: number, releaseMs: number): Record<string, number> {
-    const yt = CompressorMacroUiMapper.clamp(
+    const yellTame = CompressorMacroUiMapper.clamp(
       yellTamePct,
       CompressorUiConstants.MIN_YELL_TAME_PCT,
       CompressorUiConstants.MAX_YELL_TAME_PCT
     );
-    const ytNorm = yt / CompressorMacroUiMapper.BASIC_PCT_DIVISOR;
-    const wb = CompressorMacroUiMapper.clamp(
+    const yellTameNorm = yellTame / CompressorMacroUiMapper.BASIC_PCT_DIVISOR;
+    const whisperBoost = CompressorMacroUiMapper.clamp(
       whisperBoostDb,
       CompressorUiConstants.MIN_WHISPER_BOOST_DB,
       CompressorUiConstants.MAX_WHISPER_BOOST_DB
     );
-    const tv = CompressorMacroUiMapper.clamp(
+    const targetVolume = CompressorMacroUiMapper.clamp(
       targetVolDb,
       CompressorUiConstants.MIN_TARGET_VOL_DB,
       CompressorUiConstants.MAX_TARGET_VOL_DB
     );
     const threshDb = CompressorMacroUiMapper.BASIC_THRESH_BASE_DB
-      - (CompressorMacroUiMapper.BASIC_THRESH_SLOPE_DB * yt);
+      - (CompressorMacroUiMapper.BASIC_THRESH_SLOPE_DB * yellTame);
     const ratio = CompressorMacroUiMapper.BASIC_RATIO_BASE
-      + (CompressorMacroUiMapper.BASIC_RATIO_LIN * ytNorm)
-      + (CompressorMacroUiMapper.BASIC_RATIO_QUAD * ytNorm * ytNorm);
+      + (CompressorMacroUiMapper.BASIC_RATIO_LIN * yellTameNorm)
+      + (CompressorMacroUiMapper.BASIC_RATIO_QUAD * yellTameNorm * yellTameNorm);
     const attackMs = CompressorMacroUiMapper.BASIC_ATTACK_BASE_MS
-      - (CompressorMacroUiMapper.BASIC_ATTACK_SPAN_MS * ytNorm);
+      - (CompressorMacroUiMapper.BASIC_ATTACK_SPAN_MS * yellTameNorm);
     const grRef = CompressorMacroUiMapper.nominalGrDb(threshDb, ratio, kneeDb);
     const rawMakeup = (CompressorMacroUiMapper.BASIC_MAKEUP_GR_WEIGHT * grRef)
-      + CompressorMacroUiMapper.BASIC_MAKEUP_BIAS_DB + tv;
+      + CompressorMacroUiMapper.BASIC_MAKEUP_BIAS_DB + targetVolume;
     return {
       thresh: CompressorMacroUiMapper.round1(threshDb),
       ratio: CompressorMacroUiMapper.round1(ratio),
@@ -308,9 +308,9 @@ export class CompressorMacroUiMapper {
       ),
       knee: kneeDb,
       release: releaseMs,
-      whisperBoost: wb,
-      yellTame: yt,
-      targetVol: tv
+      whisperBoost,
+      yellTame,
+      targetVol: targetVolume
     };
   }
 
@@ -321,8 +321,8 @@ export class CompressorMacroUiMapper {
   static yellTameFromRatio(ratio: number): number {
     const discriminant = 1.0 + (4.0 * (ratio - CompressorMacroUiMapper.BASIC_RATIO_BASE));
     if (discriminant <= 0.0) return CompressorUiConstants.MIN_YELL_TAME_PCT;
-    const ytNorm = (-1.0 + Math.sqrt(discriminant)) / 4.0;
-    const raw = ytNorm * CompressorMacroUiMapper.BASIC_PCT_DIVISOR;
+    const yellTameNorm = (-1.0 + Math.sqrt(discriminant)) / 4.0;
+    const raw = yellTameNorm * CompressorMacroUiMapper.BASIC_PCT_DIVISOR;
     return CompressorMacroUiMapper.clamp(Math.round(raw / 5.0) * 5.0,
       CompressorUiConstants.MIN_YELL_TAME_PCT, CompressorUiConstants.MAX_YELL_TAME_PCT);
   }

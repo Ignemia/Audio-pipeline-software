@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { showHelp } from '../../workstation/wsPopup';
 
-defineProps<{ k: string }>();
+defineProps<{ helpKey: string }>();
 </script>
 
 <template>
-  <span class="ra-help-btn" title="Click for explanation & value suggestions" @click="showHelp($event, k)">?</span>
+  <span class="ra-help-btn" title="Click for explanation & value suggestions" @click="showHelp($event, helpKey)">?</span>
 </template>

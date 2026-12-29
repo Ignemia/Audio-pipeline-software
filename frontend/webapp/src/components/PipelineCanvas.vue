@@ -112,18 +112,18 @@ async function drawWires(): Promise<void> {
   if (!svg) return;
   const svgRect = svg.getBoundingClientRect();
   const out: WireDraw[] = [];
-  for (const e of graphEdges.value) {
-    const r1 = visibleRect(e.fromNode);
-    const r2 = visibleRect(e.toNode);
-    if (!r1 || !r2) continue;
-    const fp = normalizePin(nodePinMap.value[e.fromNode] || [], e.fromPin);
-    const tp = normalizePin(nodePinMap.value[e.toNode] || [], e.toPin);
-    if (!fp || !tp) continue;
-    const p1 = pinCenter(e.fromNode, fp, svgRect);
-    const p2 = pinCenter(e.toNode, tp, svgRect);
-    if (!p1 || !p2) continue;
-    const { fromSide, toSide } = resolveEdgeDockSides(r1, r2);
-    out.push({ id: e.id, d: computeAdaptiveWireBezier(p1.x, p1.y, fromSide, p2.x, p2.y, toSide), isAnc: isAncEdge(e) });
+  for (const wire of graphEdges.value) {
+    const sourceRect = visibleRect(wire.fromNode);
+    const targetRect = visibleRect(wire.toNode);
+    if (!sourceRect || !targetRect) continue;
+    const sourcePin = normalizePin(nodePinMap.value[wire.fromNode] || [], wire.fromPin);
+    const targetPin = normalizePin(nodePinMap.value[wire.toNode] || [], wire.toPin);
+    if (!sourcePin || !targetPin) continue;
+    const from = pinCenter(wire.fromNode, sourcePin, svgRect);
+    const to = pinCenter(wire.toNode, targetPin, svgRect);
+    if (!from || !to) continue;
+    const { fromSide, toSide } = resolveEdgeDockSides(sourceRect, targetRect);
+    out.push({ id: wire.id, d: computeAdaptiveWireBezier(from.x, from.y, fromSide, to.x, to.y, toSide), isAnc: isAncEdge(wire) });
   }
   wires.value = out;
 }
@@ -139,9 +139,9 @@ function scheduleDraw(): void {
 }
 
 const tempPath = computed(() => {
-  const t = tempWire.value;
-  if (!t) return '';
-  return computeAdaptiveWireBezier(t.x1, t.y1, t.fromSide, t.x2, t.y2, tempWireTargetSide(t.x2 - t.x1, t.y2 - t.y1));
+  const dashed = tempWire.value;
+  if (!dashed) return '';
+  return computeAdaptiveWireBezier(dashed.x1, dashed.y1, dashed.fromSide, dashed.x2, dashed.y2, tempWireTargetSide(dashed.x2 - dashed.x1, dashed.y2 - dashed.y1));
 });
 
 /** The input pin of another node under the pointer. */
@@ -232,7 +232,7 @@ function onPinDown(nodeId: NodeId, pin: PinId, ev: PointerEvent): void {
     cancelClickConnect();
     return;
   }
-  const existing = graphEdges.value.find((e) => e.toNode === nodeId && normalizePin(nodePinMap.value[nodeId] || [], e.toPin) === pin);
+  const existing = graphEdges.value.find((wire) => wire.toNode === nodeId && normalizePin(nodePinMap.value[nodeId] || [], wire.toPin) === pin);
   if (existing) removeEdge(existing.id);
 }
 
