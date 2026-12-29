@@ -38,6 +38,7 @@ class AuditionRenderer:
             self.__m_active_selection: AuditionSelection = AuditionSelection()
             self.__m_prev_selection: AuditionSelection = AuditionSelection()
             self.__m_heard_nodes: tuple[AudioNode, ...] = ()
+            self.__m_is_master_heard: bool = True
             self.__m_switch_lock: threading.Lock = threading.Lock()  # control threads only
             self.__m_scratch_monitor: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
         except Exception as exc:
@@ -69,6 +70,15 @@ class AuditionRenderer:
             return self.__m_heard_nodes
         except Exception:
             return ()
+        finally:
+            pass
+
+    def m_is_master_heard(self) -> bool:
+        """Return True when the last block was the master output, also as a stand-in."""
+        try:
+            return self.__m_is_master_heard
+        except Exception:
+            return True
         finally:
             pass
 
@@ -184,6 +194,8 @@ class AuditionRenderer:
                 ref_has_signal,
             )
             self.__m_heard_nodes = heard_clones or ()
+            is_master_wanted = selection.m_mode == AuditionMode.MASTER_OUTPUT
+            self.__m_is_master_heard = is_master_wanted or heard_clones is None
             heard = selection if heard_clones is not None else AuditionSelection()  # the master
             if self.__m_crossfader.m_is_active():
                 fading, _ = self.__m_render_selection(

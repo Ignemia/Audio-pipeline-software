@@ -20,11 +20,13 @@ class PipelineBlockOutput:
     m_audition_label: str
     m_executed_nodes: tuple[AudioNode, ...]
     m_audition_nodes: tuple[AudioNode, ...] = ()
+    m_is_master_heard: bool = True  # False without audition nodes: the untouched microphone
 
     def m_get_monitor_delay_samples(self) -> int:
         """Audio thread: return how far the monitor sound is behind the raw input."""
         try:
-            return ChainDelay.s_GetSamples(self.m_audition_nodes or self.m_executed_nodes)
+            heard = self.m_executed_nodes if self.m_is_master_heard else self.m_audition_nodes
+            return ChainDelay.s_GetSamples(heard)
         except Exception:
             return 0
         finally:

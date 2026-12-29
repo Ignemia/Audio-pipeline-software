@@ -254,6 +254,7 @@ class AudioPipelineService:
                 m_audition_label=label,
                 m_executed_nodes=ordered_nodes,
                 m_audition_nodes=self.__m_audition.m_get_heard_nodes(),
+                m_is_master_heard=self.__m_audition.m_is_master_heard(),
             )
         except Exception as exc:
             raise RuntimeError("AudioPipelineService.m_process_block failed") from exc

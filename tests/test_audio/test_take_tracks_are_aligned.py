@@ -9,7 +9,13 @@ import pytest
 
 from src.audio import DualTrackRecorderService, RecorderConstants, TrackKind
 from src.dsp_core import AudioNode
-from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
+from src.dsp_graph import (
+    AudioGraphService,
+    AudioPipelineService,
+    AuditionMode,
+    AuditionSelection,
+    GraphEdge,
+)
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -80,11 +86,19 @@ class TestTakeTracksAreAligned:
         finally:
             pass
 
-    @pytest.mark.parametrize("heard", [(), ("comp",)])
+    @pytest.mark.parametrize(
+        "selection",
+        [
+            AuditionSelection(),
+            AuditionSelection.s_FromNodeIds(["comp"]),
+            AuditionSelection.s_FromNodeIds([], AuditionMode.MULTI_SUBCHAIN),
+        ],
+        ids=["master", "one node", "raw bypass"],
+    )
     def test_an_impulse_stands_at_the_same_sample(
-        self, tmp_path: Path, heard: tuple[str, ...]
+        self, tmp_path: Path, selection: AuditionSelection
     ) -> None:
-        """Through real look-ahead nodes and a long delay, for the master and for one node."""
+        """Through real look-ahead nodes and a long delay, for the master, one node and none."""
         try:
             compressor = CompressorNode()
             assert compressor.m_set_parameter(CompressorParamKeys.LOOKAHEAD, 5.0).m_is_ok()
@@ -92,7 +106,6 @@ class TestTakeTracksAreAligned:
             limiter = PeakLimiterNode()
             assert limiter.m_get_latency_samples() > 0
             pipeline = self.c_Pipeline(StubDelayNode(STUB_DELAY), compressor, limiter)
-            selection = AuditionSelection.s_FromNodeIds(list(heard))
             switched = pipeline.m_switch_audition(selection, lambda switch: switch())
             assert switched.m_is_ok()
             silence = np.zeros(20 * BLOCK, dtype=np.float32)
