@@ -2,12 +2,13 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
+from contextlib import AbstractContextManager, nullcontext
 
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
 from src.api.api_router import ApiRouter
 from src.api.controller_constants import ControllerConstants
-from src.config import UserSettingsDocument
+from src.config import ISettingsDocumentStore, UserSettingsDocument
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult
 
@@ -27,6 +28,17 @@ class BaseApiController(ABC):
             return all(accepted)
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_hold_changes(
+        self, store: ISettingsDocumentStore | None
+    ) -> AbstractContextManager[object]:
+        """Keep other changes out from making a change live until it is saved."""
+        try:
+            return nullcontext() if store is None else store.m_hold_changes()
+        except Exception:
+            raise
         finally:
             pass
 

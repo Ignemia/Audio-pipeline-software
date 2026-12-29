@@ -54,7 +54,8 @@ class SettingsApplyService:
         on_hydrated runs after a replace, reset or import has been hydrated and persisted, so
         services holding their own runtime copy (server-side output routing) re-sync to it.
         write_lock (shared with OutputRoutingService) serialises replace, reset and import
-        against routing writes, so a replace cannot write back a stale routing snapshot.
+        against routing writes, so a replace cannot write back a stale routing snapshot. The
+        changes of nodes, wires and layout, which do not take it, wait at m_hold_changes.
         """
         try:
             policy = env_policy if env_policy is not None else RuntimeEnvironmentPolicy()
@@ -98,7 +99,7 @@ class SettingsApplyService:
     def m_replace(self, raw_doc: dict[str, object]) -> ServiceResult[dict[str, object]]:
         """Check a whole document, replace the settings with it, make them live and save them."""
         try:
-            with self.__m_lock:
+            with self.__m_lock, self.__m_state_store.m_hold_changes():
                 if not any(section in raw_doc for section in SettingsJsonKeys.SECTIONS):
                     return ServiceResult.s_Err(  # the defaults would replace everything
                         SettingsSchemaConstants.MSG_NO_SECTION,
@@ -133,7 +134,7 @@ class SettingsApplyService:
     def m_reset(self) -> ServiceResult[dict[str, object]]:
         """Restore the defaults, make them live and save them."""
         try:
-            with self.__m_lock:
+            with self.__m_lock, self.__m_state_store.m_hold_changes():
                 reset = self.__m_state_store.m_reset_to_defaults()
                 document = reset.m_get_data()
                 if reset.m_is_err() or document is None:
@@ -151,7 +152,7 @@ class SettingsApplyService:
     def m_import(self, payload: dict[str, object]) -> ServiceResult[dict[str, object]]:
         """Merge a settings file onto the settings, make the result live and save it."""
         try:
-            with self.__m_lock:
+            with self.__m_lock, self.__m_state_store.m_hold_changes():
                 return self.__m_importer.m_import_payload(
                     payload,
                     self.__m_state_store.m_get_document_snapshot(),
@@ -163,11 +164,15 @@ class SettingsApplyService:
             pass
 
     def m_apply_built_document(
-        self, document: UserSettingsDocument
+        self, build: Callable[[], ServiceResult[UserSettingsDocument]]
     ) -> ServiceResult[dict[str, object]]:
-        """Check a document made by the app against the graph, then make it live and save it."""
+        """Build a document from the current one, check it, make it live and save it."""
         try:
-            with self.__m_lock:
+            with self.__m_lock, self.__m_state_store.m_hold_changes():
+                built = build()
+                document = built.m_get_data()
+                if built.m_is_err() or document is None:
+                    return built.m_as_error()
                 checked = self.__m_checker.m_check(document)
                 if checked.m_is_err():
                     return checked.m_as_error()

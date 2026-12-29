@@ -1,5 +1,7 @@
 """First-start profiles: valid chains, one change, the user's own choices kept (T-16006-01)."""
 
+from collections.abc import Callable
+
 import pytest
 
 from src.config import (
@@ -35,9 +37,15 @@ class TestUsageProfiles:
         finally:
             pass
 
-    def m_record(self, document: UserSettingsDocument) -> ServiceResult[dict[str, object]]:
-        """Remember the document."""
+    def m_record(
+        self, build: Callable[[], ServiceResult[UserSettingsDocument]]
+    ) -> ServiceResult[dict[str, object]]:
+        """Build the document and remember it."""
         try:
+            built = build()
+            document = built.m_get_data()
+            if document is None:
+                return built.m_as_error()
             self.m_applied.append(document)
             return ServiceResult.s_Ok({}, "")
         except Exception:

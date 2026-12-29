@@ -38,17 +38,18 @@ class UsageProfileService:
     def __init__(
         self,
         state_store: ISettingsDocumentStore,
-        apply: Callable[[UserSettingsDocument], ServiceResult[dict[str, object]]],
+        apply: Callable[
+            [Callable[[], ServiceResult[UserSettingsDocument]]], ServiceResult[dict[str, object]]
+        ],
     ) -> None:
         """Keep the settings store and the step that applies a changed document.
 
-        apply validates a whole document, makes it live and saves it; or changes nothing.
+        apply runs the step that builds the document while no other change can come in, checks
+        it, makes it live and saves it; or changes nothing.
         """
         try:
             self.__m_store: ISettingsDocumentStore = state_store
-            self.__m_apply: Callable[
-                [UserSettingsDocument], ServiceResult[dict[str, object]]
-            ] = apply
+            self.__m_apply = apply
         except Exception as exc:
             raise RuntimeError("Failed to initialize UsageProfileService") from exc
         finally:
@@ -130,11 +131,7 @@ class UsageProfileService:
         try:
             if profile == UsageProfile.SKIPPED:
                 return self.m_skip()
-            built = self.m_build(profile, has_earbuds)
-            document = built.m_get_data()
-            if built.m_is_err() or document is None:
-                return built.m_as_error()
-            return self.__m_apply(document)
+            return self.__m_apply(lambda: self.m_build(profile, has_earbuds))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:

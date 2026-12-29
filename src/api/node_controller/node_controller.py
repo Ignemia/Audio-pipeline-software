@@ -125,33 +125,34 @@ class NodeController(BaseApiController):
             if request_res.m_is_err() or request is None:
                 return request_res.m_as_error()
 
-            apply_res = self.__m_executor.m_execute(
-                lambda: self.m_apply_node_update(node, request)
-            )
-            param_updates = apply_res.m_get_data()
-            if apply_res.m_is_err() or param_updates is None:
-                return apply_res.m_as_error()
-
-            captured: ServiceResult[bool] = ServiceResult.s_Ok(False)
-            if node_id == NodeIds.AEC:  # before saving: a change that is not saved stays live
-                captured = self.__m_speaker_capture.m_sync()
-
-            saved: ServiceResult[bool] = ServiceResult.s_Ok(False)
-            is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
-            if self.__m_state_store is not None and not is_preview:
-                changed = self.__m_state_store.m_update_document(
-                    lambda document: SettingsDocumentEditor.s_ChangeNode(
-                        document,
-                        node_id=node_id,
-                        enabled=node.m_is_enabled(),
-                        mode=request.m_mode,
-                        params=param_updates,
-                        active_preset=request.m_active_preset,
-                        clear_active_preset=request.m_clear_active_preset,
-                    ),
-                    SettingsSaving.NOW_OR_NEXT,
+            with self.m_hold_changes(self.__m_state_store):
+                apply_res = self.__m_executor.m_execute(
+                    lambda: self.m_apply_node_update(node, request)
                 )
-                saved = self.m_check_saved(changed)
+                param_updates = apply_res.m_get_data()
+                if apply_res.m_is_err() or param_updates is None:
+                    return apply_res.m_as_error()
+
+                captured: ServiceResult[bool] = ServiceResult.s_Ok(False)
+                if node_id == NodeIds.AEC:  # before saving: a change that is not saved stays live
+                    captured = self.__m_speaker_capture.m_sync()
+
+                saved: ServiceResult[bool] = ServiceResult.s_Ok(False)
+                is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
+                if self.__m_state_store is not None and not is_preview:
+                    changed = self.__m_state_store.m_update_document(
+                        lambda document: SettingsDocumentEditor.s_ChangeNode(
+                            document,
+                            node_id=node_id,
+                            enabled=node.m_is_enabled(),
+                            mode=request.m_mode,
+                            params=param_updates,
+                            active_preset=request.m_active_preset,
+                            clear_active_preset=request.m_clear_active_preset,
+                        ),
+                        SettingsSaving.NOW_OR_NEXT,
+                    )
+                    saved = self.m_check_saved(changed)
 
             answer = self.m_get_node(params, {})
             data = answer.m_get_data()

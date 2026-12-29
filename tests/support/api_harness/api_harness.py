@@ -147,6 +147,7 @@ class ApiHarness:
             self.m_vad_hook: VadHookBroadcasterService = SpeechGateApiWiring.s_BuildHook(
                 self.m_pipeline, self.m_engine
             )
+            self.m_write_lock: threading.RLock = threading.RLock()
             self.m_output_routing: OutputRoutingService
             self.m_router: ApiRouter = ApiRouter()
             self.m_server: HttpControlServerService = self.__m_wire_server()
@@ -161,13 +162,12 @@ class ApiHarness:
         """Register the controllers on the router and return the server over it."""
         try:
             guard = HostOriginGuard.s_Build(self.HOST)
-            write_lock = threading.RLock()
             telemetry_stream = TelemetryStreamService(source=self.m_telemetry)
             self.m_output_routing = OutputRoutingService(
                 engine=self.m_engine,
                 discovery=self.m_discovery,
                 state_store=self.m_state_store,
-                write_lock=write_lock,
+                write_lock=self.m_write_lock,
             )
             recordings = RecordingController(
                 recorder=self.m_recorder,
@@ -188,7 +188,7 @@ class ApiHarness:
                     virtual_classifier=self.m_output_routing.m_classify,
                     refresh_guard=self.m_output_routing.m_run_refresh,
                 ),
-                OutputRoutingController(self.m_output_routing, write_lock=write_lock),
+                OutputRoutingController(self.m_output_routing, write_lock=self.m_write_lock),
                 EngineControlController(
                     self.m_engine,
                     self.m_discovery,
@@ -228,7 +228,7 @@ class ApiHarness:
                 self.m_graph,
                 self.m_env_policy,
                 self.m_output_routing.m_apply_saved,
-                write_lock,
+                self.m_write_lock,
             )
             return HttpControlServerService(
                 host=self.HOST,

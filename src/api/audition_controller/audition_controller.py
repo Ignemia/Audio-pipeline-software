@@ -129,26 +129,29 @@ class AuditionController(BaseApiController):
                         code=StatusCode.INVALID_PARAMETER,
                     )
 
-            canonical_ids = Api_Order_Audition_Ids(self.__m_graph, normalized)
-            selection = AuditionSelection.s_FromNodeIds(canonical_ids, explicit_mode=parsed_mode)
-            if parsed_mode is not None and selection.m_mode != parsed_mode:
-                return ServiceResult.s_Err(  # never play something else than was asked for
-                    AuditionConstants.MSG_AUDITION_MODE_MISMATCH,
-                    code=StatusCode.INVALID_PARAMETER,
+            with self.m_hold_changes(self.__m_state_store):
+                canonical_ids = Api_Order_Audition_Ids(self.__m_graph, normalized)
+                selection = AuditionSelection.s_FromNodeIds(
+                    canonical_ids, explicit_mode=parsed_mode
                 )
-            select_res = self.__m_pipeline.m_switch_audition(
-                selection, self.__m_executor.m_execute
-            )
-            if select_res.m_is_err():
-                return select_res.m_as_error()
-            captured = self.__m_speaker_capture.m_sync()
-            saved: ServiceResult[bool] = ServiceResult.s_Ok(False)
-            if self.__m_state_store is not None:
-                changed = self.__m_state_store.m_update_document(
-                    lambda document: SettingsDocumentEditor.s_SetAudition(document, selection),
-                    SettingsSaving.NOW_OR_NEXT,
+                if parsed_mode is not None and selection.m_mode != parsed_mode:
+                    return ServiceResult.s_Err(  # never play something else than was asked for
+                        AuditionConstants.MSG_AUDITION_MODE_MISMATCH,
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
+                select_res = self.__m_pipeline.m_switch_audition(
+                    selection, self.__m_executor.m_execute
                 )
-                saved = self.m_check_saved(changed)
+                if select_res.m_is_err():
+                    return select_res.m_as_error()
+                captured = self.__m_speaker_capture.m_sync()
+                saved: ServiceResult[bool] = ServiceResult.s_Ok(False)
+                if self.__m_state_store is not None:
+                    changed = self.__m_state_store.m_update_document(
+                        lambda document: SettingsDocumentEditor.s_SetAudition(document, selection),
+                        SettingsSaving.NOW_OR_NEXT,
+                    )
+                    saved = self.m_check_saved(changed)
             return self.m_answer_live(
                 selection.m_to_dict(), ControllerConstants.MSG_AUDITION_UPDATED, captured, saved
             )

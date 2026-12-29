@@ -105,28 +105,29 @@ class GraphController(BaseApiController):
             if env_res.m_is_err():
                 return env_res.m_as_error()
 
-            replace_res = self.__m_executor.m_execute(
-                lambda: self.__m_graph.m_replace_edges(parsed)
-            )
-            plan = replace_res.m_get_data()
-            if replace_res.m_is_err() or plan is None:
-                return replace_res.m_as_error()
+            with self.m_hold_changes(self.__m_state_store):
+                replace_res = self.__m_executor.m_execute(
+                    lambda: self.__m_graph.m_replace_edges(parsed)
+                )
+                plan = replace_res.m_get_data()
+                if replace_res.m_is_err() or plan is None:
+                    return replace_res.m_as_error()
 
-            # Before saving: a change that is not saved stays live.
-            captured = self.__m_speaker_capture.m_sync()
-            saved: ServiceResult[bool] = ServiceResult.s_Ok(False)
-            if self.__m_state_store is not None:
-                raw_active = payload.get(SettingsJsonKeys.ACTIVE_NODES)
-                active_list: list[str] | None = (
-                    [str(nid) for nid in raw_active] if isinstance(raw_active, list) else None
-                )
-                changed = self.__m_state_store.m_update_document(
-                    lambda document: SettingsDocumentEditor.s_SetWiring(
-                        document, parsed, active_nodes=active_list
-                    ),
-                    SettingsSaving.NOW_OR_NEXT,
-                )
-                saved = self.m_check_saved(changed)
+                # Before saving: a change that is not saved stays live.
+                captured = self.__m_speaker_capture.m_sync()
+                saved: ServiceResult[bool] = ServiceResult.s_Ok(False)
+                if self.__m_state_store is not None:
+                    raw_active = payload.get(SettingsJsonKeys.ACTIVE_NODES)
+                    active_list: list[str] | None = (
+                        [str(nid) for nid in raw_active] if isinstance(raw_active, list) else None
+                    )
+                    changed = self.__m_state_store.m_update_document(
+                        lambda document: SettingsDocumentEditor.s_SetWiring(
+                            document, parsed, active_nodes=active_list
+                        ),
+                        SettingsSaving.NOW_OR_NEXT,
+                    )
+                    saved = self.m_check_saved(changed)
             return self.m_answer_live(
                 plan.m_to_dict(), replace_res.m_get_message(), captured, saved
             )

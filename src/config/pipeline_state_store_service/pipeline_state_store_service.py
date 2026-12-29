@@ -2,6 +2,7 @@
 
 import threading
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 
 from src.common import UtcClock
 from src.config.debounced_flush_timer import DebouncedFlushTimer
@@ -32,6 +33,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
         try:
             self.__m_repository: ISettingsRepository = repository
             self.__m_defaults: DefaultDocumentSource = defaults or DefaultDocumentSource()
+            self.__m_changes: threading.RLock = threading.RLock()  # always before __m_lock
             self.__m_lock: threading.RLock = threading.RLock()
             self.__m_document: UserSettingsDocument = self.__m_defaults.m_create()
             self.__m_origin: StorageOrigin = StorageOrigin.FACTORY_DEFAULTS
@@ -107,6 +109,15 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_hold_changes(self) -> AbstractContextManager[object]:
+        """Return the lock that m_update_document takes too; reading goes on meanwhile."""
+        try:
+            return self.__m_changes
+        except Exception as exc:
+            raise RuntimeError("Failed to hold the settings changes") from exc
         finally:
             pass
 
@@ -222,7 +233,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
     ) -> ServiceResult[UserSettingsDocument]:
         """Change the document in one step and save it; a refused change changes nothing."""
         try:
-            with self.__m_lock:
+            with self.__m_changes, self.__m_lock:
                 previous = self.__m_document
                 prev_dirty, prev_revision = self.__m_dirty, self.__m_revision
                 changed = change(previous)
@@ -264,7 +275,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
     def m_reset_to_defaults(self) -> ServiceResult[UserSettingsDocument]:
         """Restore factory defaults; the user's own and hidden equalizer presets stay."""
         try:
-            with self.__m_lock:
+            with self.__m_changes, self.__m_lock:
                 fresh = self.__m_defaults.m_create().m_with_updates(
                     eq_presets=self.__m_document.m_get_eq_presets()
                 )
