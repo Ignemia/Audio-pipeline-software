@@ -1,14 +1,12 @@
+# Lower limits: the oldest versions that install on Python 3.12.
 # Core Audio & DSP
 sounddevice>=0.4.6
-numpy>=1.24.0
-scipy>=1.10.0
+numpy>=1.26.0
+scipy>=1.11.2
 
 # Neural speech detection (Silero VAD) and AI denoise (DPDFNet) run on ONNX Runtime. Windows uses the DirectML
 # build (GPU on AMD and NVIDIA, CPU provider included); it shares its module name with "onnxruntime", so only
 # one of the two may be installed. No cp315 wheels yet: see KD-012, KD-016.
 onnxruntime-directml>=1.24.0; sys_platform == "win32" and python_version < "3.15"
-onnxruntime>=1.15.0; sys_platform != "win32" and python_version < "3.15"
-
-# Utilities
-psutil>=5.9.0
+onnxruntime>=1.17.0; sys_platform != "win32" and python_version < "3.15"
 

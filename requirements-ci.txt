@@ -1,8 +1,4 @@
 # CI dependency set: the runtime packages (their markers leave onnxruntime out on Python 3.15,
 # which has no wheels yet: see KD-012) plus the test and lint tools.
 -r requirements.txt
-pytest>=7.4.0
-pytest-cov>=4.1.0
-ruff>=0.3.0
-pyrefly>=1.5.2
-scipy-stubs>=1.14.0
+-r requirements-dev.txt

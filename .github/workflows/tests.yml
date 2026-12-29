@@ -34,7 +34,7 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: |
-            requirements-ci.txt
+            requirements-dev.txt
             requirements.txt
       # The architecture tests import the app, which needs PortAudio.
       - name: Install PortAudio
@@ -106,7 +106,7 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: |
-            requirements-ci.txt
+            requirements-dev.txt
             requirements.txt
 
       - name: Install PortAudio (Linux)

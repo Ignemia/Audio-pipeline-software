@@ -77,6 +77,20 @@ class TestToolchainConfiguration:
         finally:
             pass
 
+    def test_gate_tools_have_exact_versions(self) -> None:
+        """A new release must not change the "0 errors" gate without a commit."""
+        try:
+            tools = (self._project_root / "requirements-dev.txt").read_text("utf-8")
+            for name in ("ruff", "pyrefly", "scipy-stubs"):
+                assert re.search(rf"(?m)^{name}==[\d.]+$", tools), name
+            shared = (self._project_root / "requirements-ci.txt").read_text("utf-8").split("\n")
+            packages = [line for line in shared if line and not line.startswith("#")]
+            assert packages == ["-r requirements.txt", "-r requirements-dev.txt"]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_setup_scripts_support_the_required_ci_versions(self) -> None:
         """Both setup scripts accept exactly the Python versions that CI requires."""
         try:

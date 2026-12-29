@@ -29,7 +29,6 @@ Their licence files are part of each installed package.
 | Library | Licence |
 |---|---|
 | NumPy, SciPy | BSD-3-Clause |
-| psutil | BSD-3-Clause |
 | sounddevice (and the PortAudio library it loads) | MIT |
 | ONNX Runtime | MIT |
 | DirectML, shipped inside `onnxruntime-directml` | Microsoft software licence terms (not open source) |
