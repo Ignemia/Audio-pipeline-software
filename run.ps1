@@ -144,7 +144,9 @@ function Get-HandStartedServer {
 function Test-SetupNeeded {
     if ($ForceSetup -or -not (Test-Path $VenvPython) -or -not (Test-Path $SetupHashFile)) { return $true }
     $current = Get-SetupRecord (Test-DevRecorded $SetupHashFile)
-    if ((Get-Content $SetupHashFile -Raw).Trim() -ne $current) { return $true }
+    # An empty or unreadable file counts as changed. The quotes make a text of its $null; [string] does not.
+    $recorded = "$(Get-Content $SetupHashFile -Raw -ErrorAction SilentlyContinue)"
+    if ($recorded.Trim() -ne $current) { return $true }
     & $VenvPython (Join-Path $Root 'tools\model_fetcher\__init__.py') --check | Out-Null
     return $LASTEXITCODE -ne 0
 }

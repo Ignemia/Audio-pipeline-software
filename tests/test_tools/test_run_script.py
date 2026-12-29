@@ -380,6 +380,8 @@ class TestRunScript:
             kept = record.read_bytes()
             record.unlink()
             assert self.c_Call(m_checkout, "restart").returncode == 1, "setup fails here"
+            record.write_bytes(b"")  # a crash cut the writing off
+            assert "Running setup" in self.c_Call(m_checkout, "restart").stdout
             record.write_bytes(kept)
             (m_checkout / "arguments.json").unlink()
             done = self.c_Call(m_checkout, "restart")

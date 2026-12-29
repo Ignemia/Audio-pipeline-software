@@ -319,7 +319,9 @@ try {
     & $VenvPython $builder deck
     if ($LASTEXITCODE -ne 0) { Write-Notice 'The app works without the new documentation deck.' }
 
-    Set-Content $SetupHashFile (Get-SetupRecord $withDev)
+    # Written beside it first, so a crash leaves no half-written record.
+    Set-Content "$SetupHashFile.new" (Get-SetupRecord $withDev)
+    Move-Item "$SetupHashFile.new" $SetupHashFile -Force
     Write-Host ''
     Write-Host 'Setup complete. Start the server with:  .\run.ps1 --test-env' -ForegroundColor Green
     Write-Host 'Optional extras that setup does not install:'

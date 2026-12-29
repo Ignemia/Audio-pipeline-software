@@ -245,7 +245,8 @@ case $? in
 esac
 "$VPY" "$ROOT/tools/frontend_builder/__init__.py" deck || warn "The app works without the new documentation deck."
 
-setup_record "$VPY" "$WITH_DEV" > "$SETUP_HASH_FILE"
+# Written beside it first, so a crash leaves no half-written record.
+setup_record "$VPY" "$WITH_DEV" > "$SETUP_HASH_FILE.new" && mv -f "$SETUP_HASH_FILE.new" "$SETUP_HASH_FILE"
 printf '\n\033[32mSetup complete. Start the server with:  ./run.sh --test-env\033[0m\n'
 echo "Optional extra that setup does not install (NVIDIA or Apple chips only, several GB, its own licence):"
 echo "  $VPY tools/inworld_runtime/__init__.py install   Inworld noise remover"
