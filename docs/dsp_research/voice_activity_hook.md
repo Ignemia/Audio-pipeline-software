@@ -1,9 +1,9 @@
 # DSP Research Dossier: Real-Time Voice Activity Detection (VAD) & Low-Latency Event Hook Broadcasting
 
-> **SUPERSEDED (2026-12-09)**: the standalone `vad_hook` node described below was never built. Voice-activity detection shipped as the `speech_gate` node (`src/dsp_nodes/speech_gate/`, research: [`neural_vad_gate.md`](./neural_vad_gate.md)). This file stays as the heuristic-runner / FSM / hangover bibliography (VAD-1..7); code paths below predate the one-class-per-directory refactor and are historical. The multi-client hook is planned as Task 13-003 (SSE layer shared with M04, see [`telemetry_streaming_and_metering.md`](./telemetry_streaming_and_metering.md)).
+> **SUPERSEDED (2026-12-09)**: the standalone `vad_hook` node described below was never built. Voice-activity detection shipped as the `speech_gate` node (`src/dsp_nodes/speech_gate/`, research: [`neural_vad_gate.md`](./neural_vad_gate.md)). This file stays as the heuristic-runner / FSM / hangover bibliography (VAD-1..7); code paths below predate the one-class-per-directory refactor and are historical. The multi-client hook was built as Task 13-003 on 2026-12-17: `VadHookBroadcasterService` (`src/api/vad_hook_broadcaster_service/`) serves `/api/hooks/vad/stream`, and `VadHookController` serves `/api/hooks/vad/status` and `/api/hooks/vad/test`; its SSE layer is shared with M04 (see [`telemetry_streaming_and_metering.md`](./telemetry_streaming_and_metering.md)). The detector formula of the shipped heuristic backend is in section 2.4; sections 2.1-2.3 and 3-5 are the original proposal.
 
 > **Target Simply Voice Node**: `VoiceActivityHookNode` (`vad_hook`, `src/dsp_nodes/vad_hook/node.py`) + `IVoiceActivitySource` (`src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`) + `VadHookBroadcasterService` (`src/api/vad_hook_stream.py`) — Milestone 13 (`Task 13-001`)  
-> **Status**: Complete · Imperative Reference for Implementation, Presets & Fail-Safe Broadcast Semantics
+> **Status**: Proposal; the `vad_hook` node was not built (see the note above and section 2.4)
 
 ---
 
@@ -50,7 +50,7 @@ A pure amplitude threshold (like a basic noise gate) fails for **Push-to-Talk (P
    - **Zero-Crossing Rate ($\text{ZCR}$)** over the speech-band signal provides a fast secondary check: speech lies in $\text{ZCR} \in [0.01, 0.35]$ crossings/sample at `48 kHz` (`480–16,800` crossings/s), rejecting DC thumps and ultrasonic whine.
 
 4. **Composite Speech Confidence ($C_{\text{vad}} \in [0, 1]$)**:
-   - Smoothly combines normalized SNR margin, SBR score, and harmonic tonality ($1 - \text{SFM}$), exposed in telemetry and hook events so external clients can also inspect speech confidence:
+   - Proposed, not built (see section 2.4). Smoothly combines normalized SNR margin, SBR score, and harmonic tonality ($1 - \text{SFM}$), exposed in telemetry and hook events so external clients can also inspect speech confidence:
      $$C_{\text{vad}} = \operatorname{clamp}\!\left(0.50 \cdot \sigma_{\text{snr}} + 0.25 \cdot \sigma_{\text{sbr}} + 0.25 \cdot \sigma_{\text{sfm}}, \; 0.0, \; 1.0\right)$$
    - A frame is classified as **frame-speech** when $L_{\text{sb}} \ge T_{\text{abs}}$, $\text{SNR}_{\text{sb}} \ge T_{\text{snr}}$, $\text{SBR} \ge T_{\text{sbr}}$, and $\text{SFM} \le T_{\text{sfm}}$.
 
@@ -65,6 +65,15 @@ For triggering external button presses (e.g., holding a Push-to-Talk key in game
 - **`HANGOVER`** (`active = True`): Holds `active = True` for `max(hangoverMs, remaining_min_hold)` (default **`350 ms`**, ITU-T P.56 minimum `200 ms` **[VAD-6]**; Ramírez et al. **[VAD-5]**).
   - If speech resumes before hangover expires, returns immediately to `ACTIVE` without releasing the PTT button.
   - When hangover expires, transitions to `SILENT` and immediately emits an edge event (`active = False`, `reason = "speech_end"`).
+
+### 2.4 As built: `HeuristicVadRunner` (`src/dsp_nodes/speech_gate/heuristic_vad_runner/`)
+The model-free backend of the `speech_gate` node scores one `320`-sample hop (`20 ms @ 16 kHz`) with a periodic Hann window, zero-padded to a `512`-point `rfft`. With the bins of `300-3400 Hz` and $\varepsilon = 10^{-20}$:
+- $P = \operatorname{mean}_k |X[k]|^2$. If $P \le 10^{-12}$, then $p = 0$ and the noise floor is not updated.
+- $\text{SFM} = \exp\!\left(\operatorname{mean}_k \ln(|X[k]|^2 + \varepsilon)\right) / (P + \varepsilon)$, $\quad \text{tonality} = \operatorname{clamp}\!\left((0.45 - \text{SFM}) / (0.45 - 0.10), 0, 1\right)$.
+- $F$ is the minimum of $P$ over sub-windows of `25` hops (`0.5 s`, current and previous), $\text{SNR} = 10\log_{10}\!\left((P + \varepsilon)/(F + \varepsilon)\right)$, $\quad s = \operatorname{clamp}\!\left((\text{SNR} - 3) / (12 - 3), 0, 1\right)$.
+- $p = \text{tonality} \cdot s$.
+
+There is no band-energy ratio and no weighted sum. No literature source is recorded for the constants (`SpeechGateConstants`). Whispers are unvoiced and are under-detected.
 
 ---
 
