@@ -73,7 +73,7 @@
       "stereotype": "enum",
       "change": "new",
       "layer": "dsp_math",
-      "module": "src/dsp_math/enums.py",
+      "module": "src/dsp_math/silence_sleep_controller/enums.py",
       "doc": "ACTIVE, DRAINING, ASLEEP.",
       "attributes": [],
       "methods": []
@@ -114,7 +114,7 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/denoise_rest_controller/denoise_rest_controller.py",
-      "doc": "Keeps what the gate last said and advances the sleep state block by block.",
+      "doc": "Keeps what the gate last said and advances the sleep state block by block. m_is_gate_first was removed later.",
       "attributes": [],
       "methods": [
         {
@@ -136,11 +136,6 @@
           "name": "m_get_state",
           "signature": "() -> SleepState",
           "doc": "Return the state after the last block."
-        },
-        {
-          "name": "m_is_gate_first",
-          "signature": "() -> bool",
-          "doc": "Return True while a speech gate stands before this node."
         },
         {
           "name": "m_reset",

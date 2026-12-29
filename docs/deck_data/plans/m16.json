@@ -51,7 +51,7 @@
       "methods": [
         {
           "name": "m_load",
-          "signature": "(model_path: str, device: InferenceDeviceInfo | None) -> ServiceResult[bool]",
+          "signature": "(model_path: str, device: InferenceDeviceInfo | None=None) -> ServiceResult[bool]",
           "doc": "Create a sequential session; DirectML disables memory patterns."
         },
         {
@@ -97,7 +97,7 @@
       "methods": [
         {
           "name": "m_resolve",
-          "signature": "(spec: ModelAssetSpec, override: str) -> ServiceResult[str]",
+          "signature": "(spec: ModelAssetSpec, override: str='') -> ServiceResult[str]",
           "doc": "Verified absolute path, or missing / hash mismatch."
         }
       ]
@@ -245,9 +245,9 @@
       "attributes": [],
       "methods": [
         {
-          "name": "s_Get",
-          "signature": "(preset_id: str) -> ServiceResult[dict[str, object]]",
-          "doc": "Preset values."
+          "name": "s_GetPreset",
+          "signature": "(preset_id: object) -> dict[str, object] | None",
+          "doc": "Return a copy of a preset's values, or None; case and outer spaces do not matter."
         }
       ]
     },
@@ -257,23 +257,18 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/denoise_parameter_config/denoise_parameter_config.py",
-      "doc": "Validate then commit, like SpeechGateParameterConfig.",
+      "doc": "Validate then commit, like SpeechGateParameterConfig. s_IsPriorityOn moved later to DenoisePriorityController.",
       "attributes": [],
       "methods": [
         {
           "name": "m_validate",
-          "signature": "(name: str, value: object) -> ServiceResult[object]",
+          "signature": "(name: str, value: object) -> ServiceResult[Any]",
           "doc": "No side effects."
         },
         {
           "name": "m_commit",
           "signature": "(name: str, value: object, parameters: dict[str, object]) -> bool",
           "doc": "Store the normalized value."
-        },
-        {
-          "name": "s_IsPriorityOn",
-          "signature": "(setting: str, engine_id: str) -> bool",
-          "doc": "auto = on for the demanding models, Inworld and FastEnhancer-M."
         }
       ]
     },
@@ -298,12 +293,12 @@
       "methods": [
         {
           "name": "m_start",
-          "signature": "(model_id: str) -> ServiceResult[bool]",
+          "signature": "(model_id: str=ModelAssetId.SILERO.value) -> ServiceResult[bool]",
           "doc": "409 while one runs."
         },
         {
           "name": "m_get_status_dict",
-          "signature": "(model_id: str) -> dict[str, object]",
+          "signature": "(model_id: str=ModelAssetId.SILERO.value) -> dict[str, object]",
           "doc": ""
         }
       ]
@@ -319,7 +314,7 @@
       "methods": [
         {
           "name": "m_get_all",
-          "signature": "(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": ""
         }
       ]
@@ -328,9 +323,9 @@
       "name": "PinnedModelFetcher",
       "stereotype": "class",
       "change": "new",
-      "layer": "tools",
-      "module": "tools/model_fetcher/pinned_model_fetcher/pinned_model_fetcher.py",
-      "doc": "SileroModelFetcher generalised to any ModelAssetSpec; atomic write, hash check, licence file.",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/pinned_model_fetcher/pinned_model_fetcher.py",
+      "doc": "Saves the licence of one ModelAssetSpec, then downloads the model beside it and checks its hash. It replaced SileroModelFetcher.",
       "attributes": [],
       "methods": [
         {
@@ -351,7 +346,7 @@
       "methods": [
         {
           "name": "m_get_status",
-          "signature": "(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": ""
         }
       ]
@@ -372,15 +367,9 @@
       "change": "edit",
       "layer": "config",
       "module": "src/config/settings_schema_migrator/settings_schema_migrator.py",
-      "doc": "V4 to V5.",
+      "doc": "V4 to V5. The step from version 4 to 5 is SettingsUpgradeV4.s_Upgrade now.",
       "attributes": [],
-      "methods": [
-        {
-          "name": "c_UpgradeV4ToV5",
-          "signature": "(upgraded: dict[str, object]) -> bool",
-          "doc": "RNNoise, DeepFilterNet -> auto; Off -> bypassed; limit kept and clamped; four dead keys removed."
-        }
-      ]
+      "methods": []
     },
     {
       "name": "SettingsValueDomainConstants",
@@ -524,6 +513,38 @@
         "CUSTOM = 'custom'"
       ],
       "methods": []
+    },
+    {
+      "name": "DenoisePriorityController",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_priority_controller/denoise_priority_controller.py",
+      "doc": "Remembers the setting, so that a restarted engine gets its priority back.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_IsPriorityOn",
+          "signature": "(setting: str, engine_id: str) -> bool",
+          "doc": "Resolve \"auto\": demanding models go first on the graphics card, small ones do not."
+        }
+      ]
+    },
+    {
+      "name": "SettingsUpgradeV4",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_upgrade_v4/settings_upgrade_v4.py",
+      "doc": "The parameters of the former denoise engines are replaced.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Upgrade",
+          "signature": "(document: dict[str, object]) -> bool",
+          "doc": "Replace the RNNoise / DeepFilterNet denoise parameters with the M16 set."
+        }
+      ]
     }
   ],
   "relations": [
@@ -628,6 +649,18 @@
       "dst": "DenoiseParamKeys",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "DenoisePriorityController",
+      "dst": "DenoiseParameterConfig",
+      "kind": "uses",
+      "label": "the priority setting"
+    },
+    {
+      "src": "SettingsSchemaMigrator",
+      "dst": "SettingsUpgradeV4",
+      "kind": "uses",
+      "label": "version 4 to 5"
     }
   ],
   "sequences": [

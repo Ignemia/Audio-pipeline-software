@@ -31,12 +31,12 @@
       "methods": [
         {
           "name": "m_measure",
-          "signature": "(engine: DenoiseEngine) -> float",
+          "signature": "(engine: DenoiseEngine, budget: DenoiseSpeedBudget) -> float",
           "doc": "95th percentile in ms over 100 blocks."
         },
         {
           "name": "s_IsFastEnough",
-          "signature": "(p95_ms: float) -> bool",
+          "signature": "(p95_ms: float, budget: DenoiseSpeedBudget) -> bool",
           "doc": "95% of the blocks within 10 ms, for every model and device."
         }
       ]
@@ -197,7 +197,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(devices: InferenceDeviceCatalog | None = None, locator: ModelAssetLocator | None = None, inworld_state: Callable[[], InworldRuntimeState] | None = None) -> None",
+          "signature": "(devices: InferenceDeviceCatalog | None=None, locator: ModelAssetLocator | None=None, inworld_state: Callable[[], InworldRuntimeState] | None=None) -> None",
           "doc": "Tests pass scripted parts; None uses the real PC."
         },
         {
@@ -223,12 +223,12 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(factory: IDenoiseEngineFactory) -> None",
+          "signature": "(factory: IDenoiseEngineFactory, speed_check: DenoiseSpeedCheck | None=None) -> None",
           "doc": "factory builds the engine under test and the reference on the processor."
         },
         {
           "name": "m_start",
-          "signature": "(choice: DenoiseEngineChoice, is_preview: bool) -> ServiceResult[DenoiseEngine]",
+          "signature": "(choice: DenoiseEngineChoice, budget: DenoiseSpeedBudget | None) -> ServiceResult[DenoiseEngine]",
           "doc": "Start one choice, time it, and compare its sound on kinds of chips that are new."
         }
       ]
@@ -267,6 +267,22 @@
           "name": "s_Locate",
           "signature": "(luid_low: int, luid_high: int) -> tuple[int, int, int] | None",
           "doc": "Return bus, device and function of an adapter, or None when Windows does not say."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseSpeedBudget",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_speed_budget/denoise_speed_budget.py",
+      "doc": "The hops that one block brings at once, and the time that each of them may take.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ForBlock",
+          "signature": "(block: int, sample_rate: int, stability_ms: float) -> 'DenoiseSpeedBudget'",
+          "doc": "Return the budget of one block of the device; block 0 (not known yet): of one hop."
         }
       ]
     }
@@ -313,6 +329,12 @@
       "dst": "DenoiseModelMatrix",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "DenoiseSpeedCheck",
+      "dst": "DenoiseSpeedBudget",
+      "kind": "uses",
+      "label": "the time one block may take"
     }
   ],
   "sequences": [
@@ -348,7 +370,7 @@
         {
           "from": "DenoiseEngineLoader",
           "to": "DenoiseSpeedCheck",
-          "text": "m_measure(engine)",
+          "text": "m_measure(engine, budget)",
           "note": "one second, before audio"
         },
         {

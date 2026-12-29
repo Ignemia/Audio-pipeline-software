@@ -18,10 +18,6 @@ class ExtractorConstants:
     # (docs_extractor --verify), correct it, and leave it out; no plan is added.
     PLANS_WITH_OLD_NAMES: frozenset[str] = frozenset(
         {
-            "plans/m16.json",
-            "plans/m16_t16002.json",
-            "plans/m16_t16003.json",
-            "plans/m16_t16005.json",
             "plans/m21.json",
             "plans/m21_t21001a.json",
         }

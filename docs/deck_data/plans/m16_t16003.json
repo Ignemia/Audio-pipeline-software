@@ -51,7 +51,7 @@
       "methods": [
         {
           "name": "m_configure",
-          "signature": "(fft_size: int, hop_size: int, window: np.ndarray | None, is_exact: bool) -> bool",
+          "signature": "(fft_size: int=DspPrimitiveConstants.DEFAULT_STFT_SIZE, hop_size: int=DspPrimitiveConstants.DEFAULT_STFT_HOP, window: np.ndarray | None=None, is_exact: bool=False) -> bool",
           "doc": "None keeps today's square-root Hann window."
         }
       ]
@@ -83,7 +83,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(model_path: str, session_host: OnnxSessionHost | None) -> None",
+          "signature": "(model_path: str, session_host: OnnxSessionHost | None=None) -> None",
           "doc": ""
         },
         {
@@ -99,18 +99,13 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/denoise_engine_factory/denoise_engine_factory.py",
-      "doc": "Builds the chosen engine; tests inject fakes here.",
+      "doc": "Builds the chosen engine; tests inject fakes here. Planning the device and the fallback order moved later to DenoiseEnginePlanner.",
       "attributes": [],
       "methods": [
         {
           "name": "__init__",
-          "signature": "(devices: InferenceDeviceCatalog | None, locator: ModelAssetLocator | None, inworld_state: Callable[[], InworldRuntimeState] | None) -> None",
+          "signature": "(planner: DenoiseEnginePlanner | None=None) -> None",
           "doc": "Tests pass scripted parts."
-        },
-        {
-          "name": "m_plan",
-          "signature": "(model: str, device: str) -> ServiceResult[tuple[DenoiseEngineChoice, ...]]",
-          "doc": "What to try at startup, best first."
         },
         {
           "name": "m_create",
@@ -156,7 +151,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(clock: Callable[[], float]) -> None",
+          "signature": "(clock: Callable[[], float]=time.monotonic) -> None",
           "doc": ""
         },
         {
@@ -212,7 +207,7 @@
         },
         {
           "name": "m_set_dry_gain",
-          "signature": "(gain: float, immediate: bool) -> bool",
+          "signature": "(gain: float) -> bool",
           "doc": "How much input stays in the mix, 0 to 1; ramped over 20 ms unless immediate."
         }
       ]
@@ -228,7 +223,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(node_id: str, name: str, sample_rate: int, implementation_status: NodeImplementationStatus, engine_factory: IDenoiseEngineFactory | None, gpu_priority: GpuSchedulingPriority | None) -> None",
+          "signature": "(node_id: str=NodeIds.DENOISE, name: str=DenoiseConstants.DEFAULT_NAME, sample_rate: int=DspBaseConstants.DEFAULT_SAMPLE_RATE, implementation_status: NodeImplementationStatus=NodeImplementationStatus.IMPLEMENTED, engine_factory: IDenoiseEngineFactory | None=None, gpu_priority: GpuSchedulingPriority | None=None, engine_planner: IDenoiseEnginePlanner | None=None, speed_check: DenoiseSpeedCheck | None=None) -> None",
           "doc": ""
         },
         {
@@ -257,13 +252,13 @@
           "doc": ""
         },
         {
-          "name": "m_publish_denoise_status",
-          "signature": "() -> dict[str, object]",
-          "doc": "engine, health, message, infer_ms, infer_p99_ms, late_percent, latency_ms, reduction_db, gpu_priority, restart_required."
+          "name": "m_get_denoise_status",
+          "signature": "() -> DenoiseStatus",
+          "doc": "Return what runs, how hard it works and whether a restart is needed."
         },
         {
           "name": "m_is_restart_required",
-          "signature": "(model: str, device: str) -> bool",
+          "signature": "(model: str='', device: str='') -> bool",
           "doc": "True when the saved model or card differs from what runs."
         }
       ]
@@ -349,12 +344,12 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(setter: Callable[[int, int], int] | None, getter: Callable[[int], int] | None) -> None",
+          "signature": "(setter: Callable[[int, int], int] | None=None, getter: Callable[[int], int] | None=None) -> None",
           "doc": "None = the Windows calls."
         },
         {
           "name": "m_apply",
-          "signature": "(enabled: bool, process_handle: int | None) -> ServiceResult[bool]",
+          "signature": "(enabled: bool, process_handle: int=THIS_PROCESS) -> ServiceResult[bool]",
           "doc": "None = this process; a child's handle for Inworld. Read back to confirm."
         }
       ]
@@ -370,7 +365,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(probe: Callable[[], bool] | None) -> None",
+          "signature": "(probe: Callable[[], int] | None=None) -> None",
           "doc": "None = the Windows checks. A failing probe means no game."
         },
         {
@@ -401,7 +396,7 @@
       "methods": [
         {
           "name": "m_should_warn",
-          "signature": "(state: GameSessionState, engine: DenoiseEngineId | None, enabled: bool) -> bool",
+          "signature": "(state: GameSessionState, demanding: bool, enabled: bool) -> bool",
           "doc": ""
         }
       ]
@@ -417,7 +412,7 @@
       "methods": [
         {
           "name": "m_show",
-          "signature": "(on_action: Callable[[GameWarningAction], bool]) -> ServiceResult[bool]",
+          "signature": "(on_action: Callable[[GameWarningAction], bool], offered: frozenset[GameWarningAction]=frozenset(GameWarningAction)) -> ServiceResult[bool]",
           "doc": ""
         },
         {
@@ -438,12 +433,12 @@
       "methods": [
         {
           "name": "m_paint",
-          "signature": "(target: int, seconds_left: int, hovered: int | None) -> bool",
+          "signature": "(target: int, seconds_left: int, hovered: GameWarningAction | None) -> bool",
           "doc": ""
         },
         {
           "name": "m_find_button",
-          "signature": "(x: int, y: int) -> int | None",
+          "signature": "(x: int, y: int) -> GameWarningAction | None",
           "doc": ""
         }
       ]
@@ -469,7 +464,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(detector: RunningGameDetector, policy: GameWarningPolicy, window: IGameWarningWindow, get_engine: Callable[[], DenoiseEngineId | None], is_warning_enabled: Callable[[], bool], disable_warning: Callable[[], bool], use_smaller_model: Callable[[], bool]) -> None",
+          "signature": "(detector: RunningGameDetector, policy: GameWarningPolicy, window: IGameWarningWindow, is_demanding: Callable[[], bool], is_warning_enabled: Callable[[], bool], disable_warning: Callable[[], bool], use_smaller_model: Callable[[], bool], can_restart: bool=True) -> None",
           "doc": ""
         },
         {
@@ -495,7 +490,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(save: Callable[[], bool], stop: Callable[[], bool], launch: Callable[[], bool], leave: Callable[[], bool]) -> None",
+          "signature": "(save: Callable[[], bool], stop: Callable[[], bool], launch: Callable[[], bool], leave: Callable[[], bool], can_launch: Callable[[], bool] | None=None, is_closing: Callable[[], bool]=lambda: False) -> None",
           "doc": ""
         },
         {
@@ -516,7 +511,7 @@
       "methods": [
         {
           "name": "m_request",
-          "signature": "(model: str, device: str, host_rate: int, on_loaded: Callable[[], bool]) -> bool",
+          "signature": "(model: str, device: str, host_rate: int, on_loaded: Callable[[], bool], block: int, stability_ms: float) -> bool",
           "doc": "Loads once, in the background."
         },
         {
@@ -542,7 +537,7 @@
         },
         {
           "name": "m_is_restart_required",
-          "signature": "(model: str, device: str) -> bool",
+          "signature": "(model: str='', device: str='') -> bool",
           "doc": "True when this choice is not what runs."
         }
       ]
@@ -593,8 +588,8 @@
       "name": "GlobalHotkeyListener",
       "stereotype": "class",
       "change": "new",
-      "layer": "app",
-      "module": "src/app/global_hotkey_listener/global_hotkey_listener.py",
+      "layer": "win32",
+      "module": "src/win32/global_hotkey_listener/global_hotkey_listener.py",
       "doc": "System-wide hotkeys while the warning is open.",
       "attributes": [],
       "methods": [
@@ -626,12 +621,12 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/denoise_stream_aligner/denoise_stream_aligner.py",
-      "doc": "Owns the block buffers. Every array is sized before audio starts.",
+      "doc": "Owns the block buffers. Every array is sized before audio starts. m_get_spare was removed later.",
       "attributes": [],
       "methods": [
         {
           "name": "__init__",
-          "signature": "(worker: DenoiseInferenceWorker, mixer: DryWetMixer) -> None",
+          "signature": "(worker: DenoiseInferenceWorker, sample_rate: int) -> None",
           "doc": "Nothing is sized for an engine until m_size."
         },
         {
@@ -680,18 +675,13 @@
           "doc": "Return how much quieter the output is than the microphone."
         },
         {
-          "name": "m_get_spare",
-          "signature": "(sample_count: int) -> np.ndarray",
-          "doc": "Return a buffer for a block that is not processed."
-        },
-        {
           "name": "m_get_silence",
           "signature": "(sample_count: int) -> np.ndarray",
           "doc": "Return a block of silence."
         },
         {
           "name": "m_restart_stream",
-          "signature": "(clear_model: bool = True) -> bool",
+          "signature": "(clear_model: bool=True) -> bool",
           "doc": "Forget all queued and delayed audio."
         },
         {
@@ -769,7 +759,7 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/denoise_status_reporter/denoise_status_reporter.py",
-      "doc": "Never changes what runs.",
+      "doc": "Never changes what runs. m_publish was replaced by m_publish_block and m_build.",
       "attributes": [],
       "methods": [
         {
@@ -794,13 +784,8 @@
         },
         {
           "name": "m_build",
-          "signature": "(health: DenoiseHealth, latency_ms: float, reduction_db: float) -> dict[str, object]",
+          "signature": "(health: DenoiseHealth, latency_ms: float, reduction_db: float) -> DenoiseStatus",
           "doc": "Return the panel's view: the telemetry names without their prefix, plus the reasons."
-        },
-        {
-          "name": "m_publish",
-          "signature": "(telemetry: NodeTelemetry, status: dict[str, object]) -> dict[str, object]",
-          "doc": "Copy the simple values into the telemetry and return the status unchanged."
         }
       ]
     },
@@ -810,23 +795,13 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/denoise/i_denoise_engine_factory/i_denoise_engine_factory.py",
-      "doc": "What the node and its loader need; tests script it.",
+      "doc": "What the node and its loader need; tests script it. m_plan moved later to IDenoiseEnginePlanner; m_create_speed_check was removed.",
       "attributes": [],
       "methods": [
-        {
-          "name": "m_plan",
-          "signature": "(model: str, device: str) -> ServiceResult[tuple[DenoiseEngineChoice, ...]]",
-          "doc": "Return what to try at startup, best first."
-        },
         {
           "name": "m_create",
           "signature": "(choice: DenoiseEngineChoice) -> ServiceResult[DenoiseEngine]",
           "doc": "Build (not start) the engine of a choice."
-        },
-        {
-          "name": "m_create_speed_check",
-          "signature": "() -> DenoiseSpeedCheck",
-          "doc": "Return the startup timer."
         }
       ]
     },
@@ -845,9 +820,9 @@
           "doc": "Allow another load when the missing model has been downloaded meanwhile."
         },
         {
-          "name": "m_publish_denoise_status",
-          "signature": "() -> dict[str, object]",
-          "doc": "Return what runs and whether a restart is needed; copy it into the telemetry."
+          "name": "m_get_denoise_status",
+          "signature": "() -> DenoiseStatus",
+          "doc": "Return what runs and whether a restart is needed; asking changes nothing."
         },
         {
           "name": "m_set_restart_problem",
@@ -881,13 +856,13 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(launcher: ApplicationLauncher, models: ModelAssetLocator | None = None) -> None",
+          "signature": "(graph: INodeGraphView, state_store: ISettingsDocumentStore, models: ModelAssetLocator | None=None) -> None",
           "doc": "models says whether the smaller model is installed (tests pass a stub)."
         },
         {
-          "name": "m_get_engine_beside_games",
-          "signature": "() -> DenoiseEngineId | None",
-          "doc": "Return the model only while it shares the graphics card with games."
+          "name": "m_is_demanding_beside_games",
+          "signature": "() -> bool",
+          "doc": "Return True while a demanding model shares the graphics card with games."
         },
         {
           "name": "m_is_warning_enabled",
@@ -942,7 +917,7 @@
         },
         {
           "name": "m_choose",
-          "signature": "(index: int | None) -> int",
+          "signature": "(action: GameWarningAction | None) -> int",
           "doc": "Remember the first choice and close; a place beside the buttons does nothing."
         },
         {
@@ -954,6 +929,138 @@
           "name": "m_handle",
           "signature": "(target: int, message: int, value: int, extra: int) -> int",
           "doc": "Drawing, mouse, countdown and closing; the rest is standard behaviour."
+        }
+      ]
+    },
+    {
+      "name": "IDenoiseEnginePlanner",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/i_denoise_engine_planner/i_denoise_engine_planner.py",
+      "doc": "What the loader asks before anything is built; tests script it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_plan",
+          "signature": "(model: str, device: str) -> ServiceResult[tuple[DenoiseEngineChoice, ...]]",
+          "doc": "Return what to try at startup, best first."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseEnginePlanner",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine_planner/denoise_engine_planner.py",
+      "doc": "Device placement, fallback order and the words that explain a substitution.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_plan",
+          "signature": "(model: str, device: str) -> ServiceResult[tuple[DenoiseEngineChoice, ...]]",
+          "doc": "Return what to try at startup, best first; the processor always comes last."
+        }
+      ]
+    },
+    {
+      "name": "AlignedOutputRing",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/aligned_output_ring/aligned_output_ring.py",
+      "doc": "Sample n of the output always belongs to sample n of the input since the stream started.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_write",
+          "signature": "(samples: np.ndarray, good: bool) -> bool",
+          "doc": "Worker thread: queue a cleaned hop with its good or bad marks."
+        },
+        {
+          "name": "m_pull",
+          "signature": "(out: np.ndarray, sample_count: int, lag: int) -> int",
+          "doc": "Audio thread: write the block that is lag samples old; returns its usable length."
+        },
+        {
+          "name": "m_restart",
+          "signature": "(first_voice: int) -> bool",
+          "doc": "Audio thread: count the input from zero; m_pull skips all before first_voice."
+        }
+      ]
+    },
+    {
+      "name": "EngineRestartLimiter",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/engine_restart_limiter/engine_restart_limiter.py",
+      "doc": "A limited number of restarts per minute; one more is a fault, which a good hop clears.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_begin_restart",
+          "signature": "() -> bool",
+          "doc": "Count one restart; False, and a fault, when there were too many."
+        },
+        {
+          "name": "m_is_fault",
+          "signature": "() -> bool",
+          "doc": "Return True while the engine is given up or the worker fails."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseRateChange",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_rate_change/denoise_rate_change.py",
+      "doc": "A refused rate is remembered: the model never goes on with the rate of the old device.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_change",
+          "signature": "(sample_rate: int) -> ServiceResult[bool]",
+          "doc": "Change the rate now; an error with nothing changed when the worker is too busy."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseSpeedBudget",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_speed_budget/denoise_speed_budget.py",
+      "doc": "The hops that one block brings at once, and the time that each of them may take.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ForBlock",
+          "signature": "(block: int, sample_rate: int, stability_ms: float) -> 'DenoiseSpeedBudget'",
+          "doc": "Return the budget of one block of the device; block 0 (not known yet): of one hop."
+        }
+      ]
+    },
+    {
+      "name": "OnnxHopEngine",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/onnx_hop_engine/onnx_hop_engine.py",
+      "doc": "Start, stop and what happens to a bad hop.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Load the model and run it on silence until its speed has settled."
+        },
+        {
+          "name": "m_process_hop",
+          "signature": "(hop_in: np.ndarray, hop_out: np.ndarray) -> bool",
+          "doc": "Clean one hop; silence and False when it cannot be used."
         }
       ]
     }
@@ -1143,6 +1250,48 @@
       "src": "GameWarningWindow",
       "dst": "GlobalHotkeyListener",
       "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEnginePlanner",
+      "dst": "IDenoiseEnginePlanner",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "IDenoiseEnginePlanner",
+      "kind": "uses",
+      "label": "plan"
+    },
+    {
+      "src": "DenoiseStreamAligner",
+      "dst": "AlignedOutputRing",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseSupervisor",
+      "dst": "EngineRestartLimiter",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseNode",
+      "dst": "DenoiseRateChange",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "DenoiseSpeedBudget",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DpdfNetEngine",
+      "dst": "OnnxHopEngine",
+      "kind": "inherits",
       "label": ""
     }
   ],
