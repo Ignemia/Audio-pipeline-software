@@ -16,11 +16,11 @@ from src.dsp_inference import (
     InferenceDeviceInfo,
     InworldRuntimeState,
     ModelAssetCatalog,
-    ModelAssetId,
     ModelAssetLocator,
     WindowsMlCatalog,
 )
 from src.dsp_nodes.denoise import (
+    DenoiseEngineId,
     DenoiseHardwareAdvisor,
     DenoiseHealth,
     DenoiseModelMatrix,
@@ -104,8 +104,9 @@ class DenoiseController(BaseApiController):
         """Return each denoise model with whether a verified copy is installed."""
         try:
             models: list[dict[str, object]] = []
+            denoise_ids = {engine.value for engine in DenoiseEngineId}
             for spec in ModelAssetCatalog.s_All():
-                if spec.m_model_id == ModelAssetId.SILERO.value:  # the speech gate's model
+                if spec.m_model_id not in denoise_ids:  # for example the speech gate's model
                     continue
                 installed = self.__m_locator.m_resolve(spec).m_is_ok()
                 models.append({**spec.m_to_dict(), "installed": installed})

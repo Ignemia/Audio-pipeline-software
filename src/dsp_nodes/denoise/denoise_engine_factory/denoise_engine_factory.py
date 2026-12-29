@@ -7,7 +7,6 @@ from src.dsp_inference import (
     InferenceDevice,
     InferenceDeviceCatalog,
     InworldRuntimeState,
-    ModelAssetId,
     ModelAssetLocator,
 )
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
@@ -25,10 +24,6 @@ from src.dsp_nodes.denoise.mlx_inworld_engine import MlxInworldEngine
 
 class DenoiseEngineFactory(IDenoiseEngineFactory):
     """Never downloads anything: a missing model is an error with a reason."""
-
-    MODEL_IDS: tuple[str, ...] = tuple(
-        item.value for item in ModelAssetId if item != ModelAssetId.SILERO
-    )
 
     def __init__(
         self,
