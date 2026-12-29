@@ -135,6 +135,15 @@ class DenoiseStreamAligner:
         finally:
             pass
 
+    def m_get_waiting_samples(self) -> int:
+        """Return the hop and the block that are waited for, without the stability buffer."""
+        try:
+            return self.__m_worker.m_get_lag(self.__m_block, 0.0)
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_get_delay_samples(self) -> int:
         """Return the delay of the blocks that are playing now."""
         try:

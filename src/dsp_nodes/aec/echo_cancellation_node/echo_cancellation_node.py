@@ -189,6 +189,15 @@ class EchoCancellationNode(
         finally:
             pass
 
+    def m_get_waiting_samples(self) -> int:
+        """Return the part of the delay that collects whole hops."""
+        try:
+            return self.__m_hops.m_get_waiting_samples() if self.m_get_latency_samples() else 0
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def __m_apply_settings(self) -> bool:
         """Hand the stored values to the engines; False if one of them refused."""
         try:

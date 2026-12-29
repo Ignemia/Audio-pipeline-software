@@ -5,7 +5,6 @@ from src.app.app_package_info import AppPackageInfo
 from src.app.app_restart_constants import AppRestartConstants
 from src.app.app_restart_service import AppRestartService
 from src.app.application_launcher import ApplicationLauncher
-from src.app.chain_delay_reporter import ChainDelayReporter
 from src.app.cli_argument_parser_service import CliArgumentParserService
 from src.app.console_notice import ConsoleNotice
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
@@ -29,6 +28,8 @@ from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
 from src.app.main_entry_point import MainEntryPoint
 from src.app.model_change_restarter import ModelChangeRestarter
+from src.app.node_delay_estimate import NodeDelayEstimate
+from src.app.node_delay_estimator import NodeDelayEstimator
 from src.app.part_stopper import PartStopper
 from src.app.process_priority import ProcessPriority
 from src.app.real_time_preparer import RealTimePreparer
@@ -66,7 +67,8 @@ __all__ = [
     "SpectrumBootstrapper",
     "SpeechGateApiWiring",
     "AppRestartService",
-    "ChainDelayReporter",
+    "NodeDelayEstimate",
+    "NodeDelayEstimator",
     "VoiceDelayReporter",
     "DenoiseSupervisor",
     "GameActivityProbe",

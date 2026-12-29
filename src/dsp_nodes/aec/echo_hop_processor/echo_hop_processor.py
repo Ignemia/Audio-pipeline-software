@@ -140,11 +140,19 @@ class EchoHopProcessor:
         finally:
             pass
 
+    def m_get_waiting_samples(self) -> int:
+        """Return the delay of the queues that collect whole hops; 0 when blocks fit them."""
+        try:
+            return AecConstants.PBFDAF_BLOCK_SIZE if self.__m_is_framed else 0
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_get_latency_samples(self, aec_on: bool) -> int:
         """Return how far the output of m_process is behind its input."""
         try:
-            queued = AecConstants.PBFDAF_BLOCK_SIZE if self.__m_is_framed else 0
-            return queued + self.__m_post.m_get_latency_samples(aec_on)
+            return self.m_get_waiting_samples() + self.__m_post.m_get_latency_samples(aec_on)
         except Exception as exc:
             raise RuntimeError(f"Echo canceller latency is unknown: {exc}") from exc
         finally:

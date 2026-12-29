@@ -132,7 +132,7 @@ class DenoiseNode(
             if changed and param_name == DenoiseParamKeys.STABILITY_MS:
                 self.__m_stream.m_request_geometry()
             elif changed and param_name == DenoiseParamKeys.GPU_PRIORITY:
-                self.__m_apply_priority()
+                self.__m_boost.m_apply_parameters(self.m_parameters, bool(self.__m_preview_model))
             elif changed and param_name in (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE):
                 self.__m_loader.m_forget_failure()
             self.m_bump_param_version()
@@ -148,7 +148,7 @@ class DenoiseNode(
             super().m_clear_parameters()
             self.m_parameters.update(self.__m_config.m_get_defaults())
             self.__m_stream.m_request_geometry()
-            self.__m_apply_priority()
+            self.__m_boost.m_apply_parameters(self.m_parameters, bool(self.__m_preview_model))
             return self.__m_stream.m_apply_mix(self.m_parameters)
         except Exception:
             return False
@@ -198,7 +198,7 @@ class DenoiseNode(
             if not self.__m_stream.m_size(self.m_sample_rate):
                 return False
             self.__m_rest.m_reset()
-            self.__m_apply_priority()
+            self.__m_boost.m_apply_parameters(self.m_parameters, bool(self.__m_preview_model))
             with self.__m_switch:
                 if self.__m_async:
                     started = self.__m_worker.m_start()
@@ -207,17 +207,6 @@ class DenoiseNode(
                         return False
                 self.__m_ready = True
             return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_apply_priority(self) -> bool:
-        """Set the GPU priority; previews leave it alone."""
-        try:
-            return not self.__m_preview_model and self.__m_boost.m_apply(
-                DenoiseParameterConfig.s_Text(self.m_parameters, DenoiseParamKeys.GPU_PRIORITY)
-            )
         except Exception:
             return False
         finally:
@@ -393,6 +382,15 @@ class DenoiseNode(
                 return 0
             stability_ms = DenoiseParameterConfig.s_StabilityMs(self.m_parameters)
             return self.__m_stream.m_get_latency_samples(stability_ms)
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_waiting_samples(self) -> int:
+        """Return the hop and the block of that delay; 0 while nothing is loaded."""
+        try:
+            return self.__m_stream.m_get_waiting_samples() if self.__m_ready else 0
         except Exception:
             return 0
         finally:

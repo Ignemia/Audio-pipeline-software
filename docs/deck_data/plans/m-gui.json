@@ -1077,7 +1077,7 @@
     },
     {
       "id": "T-GUI-15",
-      "file": "tests/test_app/test_chain_delay_reporter.py",
+      "file": "tests/test_app/test_node_delay_estimator.py",
       "name": "test_a_tripped_speech_gate_still_counts",
       "verifies": "A tripped node that keeps its delay is counted.",
       "threshold": "exact",

@@ -3,20 +3,26 @@
 from itertools import pairwise
 from unittest.mock import create_autospec
 
+import numpy as np
 import pytest
 
-from src.app import ChainDelayReporter, VoiceDelayReporter
+from src.app import NodeDelayEstimator, VoiceDelayReporter
 from src.audio import AudioEngineService
-from src.dsp_core import AudioNode, ServiceResult
+from src.dsp_core import AudioNode, ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_nodes.aec import EchoCancellationNode
+from src.dsp_nodes.denoise import DenoiseParamKeys
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.dsp_nodes.speech_gate import SpeechGateNode
 from src.visualizer import TelemetryCollectorService
+from tests.support.denoise_harness import DenoiseHarness
+from tests.support.fake_denoise_engine import FakeDenoiseEngine
+from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 from tests.support.stub_delay_node import StubDelayNode
 
 
-class TestChainDelayReporter:
+class TestNodeDelayEstimator:
     """A node counts only while the sound really is held back by it."""
 
     RATE: int = 48000
@@ -50,9 +56,9 @@ class TestChainDelayReporter:
     def c_Delay(graph: AudioGraphService) -> float:
         """Return the reported delay."""
         try:
-            delay_ms = ChainDelayReporter(graph).m_get_delay_ms().m_get_data()
-            assert delay_ms is not None
-            return delay_ms
+            rows = NodeDelayEstimator(graph).m_estimate(None).m_get_data()
+            assert rows
+            return sum(row.m_get_total_ms() for row in rows)
         except Exception:
             raise
         finally:
@@ -104,12 +110,12 @@ class TestChainDelayReporter:
             pass
 
     def test_nothing_counts_without_a_complete_path(self) -> None:
-        """A broken wire means no voice arrives, so m_get_delay_ms returns OK with None."""
+        """A broken wire means no voice arrives, so there are no rows."""
         try:
             graph = self.c_Graph(StubDelayNode(self.FIRST_SAMPLES, "first"))
             assert graph.m_replace_edges([GraphEdge("input", "first")]).m_is_ok()
-            result = ChainDelayReporter(graph).m_get_delay_ms()
-            assert result.m_is_ok() and result.m_get_data() is None
+            result = NodeDelayEstimator(graph).m_estimate(1.0)
+            assert result.m_is_ok() and result.m_get_data() == ()
         except Exception:
             raise
         finally:
@@ -120,15 +126,16 @@ class TestChainDelayReporter:
         try:
             graph = create_autospec(AudioGraphService, instance=True)
             graph.m_get_active_plan.side_effect = RuntimeError("plan lock failed")
-            chain_reporter = ChainDelayReporter(graph)
-            chain_result = chain_reporter.m_get_delay_ms()
+            estimator = NodeDelayEstimator(graph)
+            chain_result = estimator.m_estimate(1.0)
             assert chain_result.m_is_err()
             assert "plan lock failed" in chain_result.m_get_message()
 
             engine = create_autospec(AudioEngineService, instance=True)
             engine.m_is_running.return_value = True
             telemetry = create_autospec(TelemetryCollectorService, instance=True)
-            total_result = VoiceDelayReporter(chain_reporter, engine, telemetry).m_get_total_ms()
+            telemetry.m_get_latest.return_value = ServiceResult.s_Err("", StatusCode.NO_DATA)
+            total_result = VoiceDelayReporter(estimator, engine, telemetry).m_get_total_ms()
             assert total_result.m_is_err()
             assert "plan lock failed" in total_result.m_get_message()
         except Exception:
@@ -139,12 +146,13 @@ class TestChainDelayReporter:
     def test_the_total_is_empty_without_a_complete_path(self) -> None:
         """Buffers and devices do not add up to a delay while the output is silent."""
         try:
-            chain = create_autospec(ChainDelayReporter, instance=True)
-            chain.m_get_delay_ms.return_value = ServiceResult.s_Ok(None)
+            estimator = create_autospec(NodeDelayEstimator, instance=True)
+            estimator.m_estimate.return_value = ServiceResult.s_Ok(())
             engine = create_autospec(AudioEngineService, instance=True)
             engine.m_is_running.return_value = True
             telemetry = create_autospec(TelemetryCollectorService, instance=True)
-            total = VoiceDelayReporter(chain, engine, telemetry).m_get_total_ms()
+            telemetry.m_get_latest.return_value = ServiceResult.s_Err("", StatusCode.NO_DATA)
+            total = VoiceDelayReporter(estimator, engine, telemetry).m_get_total_ms()
             assert total.m_is_ok() and total.m_get_data() == 0.0
             engine.m_get_config.assert_not_called()
         except Exception:
@@ -172,6 +180,51 @@ class TestChainDelayReporter:
             first = StubDelayNode(self.FIRST_SAMPLES, "first")
             first.m_sample_rate = 96000  # 480 samples at 96 kHz = 5.0 ms
             assert self.c_Delay(self.c_Graph(first)) == 5.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_nodes_share_the_computing_time(self) -> None:
+        """By their own times, so the rows add up to the time of the block."""
+        try:
+            slow, fast = StubDelayNode(0, "slow"), StubDelayNode(0, "fast")
+            graph = self.c_Graph(slow, fast)
+            assert slow.m_get_telemetry().m_update_timing(3_000_000)
+            assert fast.m_get_telemetry().m_update_timing(1_000_000)
+            rows = NodeDelayEstimator(graph).m_estimate(8.0).m_get_data()
+            assert rows is not None and all(row.m_is_measured for row in rows)
+            assert [(row.m_node_id, row.m_computing_ms) for row in rows] == [
+                ("input", 0.0),
+                ("slow", 6.0),
+                ("fast", 2.0),
+                ("output", 0.0),
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_waiting_is_a_part_of_the_reported_delay(self) -> None:
+        """AI Denoise waits for a hop and a block, the echo canceller for its queue."""
+        try:
+            denoise = DenoiseHarness.s_Make(
+                FakeDenoiseEngineFactory(FakeDenoiseEngine(core_latency=2400)),
+                {DenoiseParamKeys.STABILITY_MS: 20.0},
+            )
+            DenoiseHarness.s_Run(denoise, np.zeros(1024, np.float32), 512)
+            echo = EchoCancellationNode()
+            echo.m_process(np.zeros(100, np.float32))
+            rows = NodeDelayEstimator(self.c_Graph(denoise, echo)).m_estimate(None).m_get_data()
+            assert rows is not None
+            _, model, canceller, _ = rows
+            assert model.m_own_ms == 70.0
+            assert model.m_waiting_ms == pytest.approx((480 + 512) / 48.0)
+            assert canceller.m_own_ms == 8.0
+            assert canceller.m_waiting_ms == pytest.approx(128 / 48.0)
+            for node, row in ((denoise, model), (echo, canceller)):
+                delay_ms = node.m_get_latency_samples() / 48.0
+                assert row.m_get_total_ms() == pytest.approx(delay_ms)
         except Exception:
             raise
         finally:

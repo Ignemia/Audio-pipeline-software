@@ -15,11 +15,11 @@ from src.api import (
     VadHealthReporter,
     VadHookBroadcasterService,
 )
-from src.app.chain_delay_reporter import ChainDelayReporter
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.device_routing_parts import DeviceRoutingParts
 from src.app.graph_api_wiring import GraphApiWiring
 from src.app.launcher_constants import LauncherConstants
+from src.app.node_delay_estimator import NodeDelayEstimator
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.settings_parts import SettingsParts
 from src.app.sound_parts import SoundParts
@@ -93,7 +93,7 @@ class CoreApiWiring:
         try:
             router, sound = self.m_router, self.__m_sound
             voice_delay = VoiceDelayReporter(
-                ChainDelayReporter(sound.m_graph), sound.m_engine, sound.m_telemetry
+                NodeDelayEstimator(sound.m_graph), sound.m_engine, sound.m_telemetry
             )
             registered = [
                 HealthController(

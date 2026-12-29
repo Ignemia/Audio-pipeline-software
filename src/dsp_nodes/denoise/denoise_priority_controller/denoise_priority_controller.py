@@ -8,6 +8,8 @@ from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
+from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
+from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.enums import DenoiseGpuPriority
 
 
@@ -41,6 +43,17 @@ class DenoisePriorityController:
             if setting == DenoiseGpuPriority.AUTO.value:
                 return engine_id in DenoiseConstants.DEMANDING_ENGINES
             return setting == DenoiseGpuPriority.ON.value
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_apply_parameters(self, parameters: dict[str, object], is_preview: bool) -> bool:
+        """Apply the setting among the node's parameters; previews leave the priority alone."""
+        try:
+            return not is_preview and self.m_apply(
+                DenoiseParameterConfig.s_Text(parameters, DenoiseParamKeys.GPU_PRIORITY)
+            )
         except Exception:
             return False
         finally:
