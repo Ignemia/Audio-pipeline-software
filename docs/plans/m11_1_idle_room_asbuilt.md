@@ -27,7 +27,6 @@ classDiagram
   NoiseGateNode *-- AmbientNoiseFloorTracker
   NoiseGateNode *-- NoiseGateStateMachine
   NoiseGateNode ..> GateParameterConfig
-  GatePresetCatalog ..> GateParameterConfig
 ```
 
 ## 3. Public Surface (first methods per class)

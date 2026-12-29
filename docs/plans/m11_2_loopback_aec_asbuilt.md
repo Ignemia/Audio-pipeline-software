@@ -30,10 +30,11 @@ classDiagram
   class SpectralPostFilterService
   class LoopbackReferenceService
   class AuditionShadowPool
-  LoopbackReferenceService ..> ClockDriftController
-  ClockDriftController *-- PacketTimingDll
-  ClockDriftController ..> VariableRateResampler
-  DelayLockSupervisor ..> ClosedLoopHowlSuppressor
+  class BulkDelayEstimator
+  LoopbackReferenceService *-- ClockDriftController
+  LoopbackReferenceService *-- PacketTimingDll
+  LoopbackReferenceService *-- VariableRateResampler
+  BulkDelayEstimator *-- DelayLockSupervisor
   SpectralPostFilterService ..> ClosedLoopHowlSuppressor
 ```
 
@@ -133,8 +134,9 @@ sequenceDiagram
   participant ClockDriftController
   participant VariableRateResampler
   LoopbackReferenceService->>PacketTimingDll: packet timestamps
-  PacketTimingDll->>ClockDriftController: period estimate
-  ClockDriftController->>VariableRateResampler: ratio
+  LoopbackReferenceService->>ClockDriftController: m_update(fill, packet progress from the DLL)
+  ClockDriftController->>LoopbackReferenceService: ratio correction
+  LoopbackReferenceService->>VariableRateResampler: render at the corrected ratio
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)

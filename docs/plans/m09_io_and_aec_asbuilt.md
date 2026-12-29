@@ -38,6 +38,10 @@ classDiagram
   class ClosedLoopHowlSuppressor
   class DcBlockerFilter
   class ParameterSmoother
+  class GainStage
+  class CeilingCap
+  class SmoothedLevelTarget
+  class WasapiLoopbackStreamFactory
   class LoopbackReferenceService
   class WasapiLoopbackStream
   class DefaultPipelineCatalog
@@ -49,11 +53,16 @@ classDiagram
   EchoCancellationNode *-- DoubleTalkDetector
   EchoCancellationNode *-- BulkDelayEstimator
   EchoCancellationNode *-- SpectralPostFilterService
-  EchoCancellationNode *-- ClosedLoopHowlSuppressor
+  SpectralPostFilterService *-- ClosedLoopHowlSuppressor
   MicInputNode *-- DcBlockerFilter
-  MicInputNode *-- ParameterSmoother
-  VirtualOutputNode *-- ParameterSmoother
-  LoopbackReferenceService ..> WasapiLoopbackStream
+  MicInputNode *-- GainStage
+  VirtualOutputNode *-- GainStage
+  VirtualOutputNode *-- CeilingCap
+  GainStage *-- SmoothedLevelTarget
+  CeilingCap *-- SmoothedLevelTarget
+  SmoothedLevelTarget *-- ParameterSmoother
+  LoopbackReferenceService ..> WasapiLoopbackStreamFactory
+  WasapiLoopbackStreamFactory ..> WasapiLoopbackStream
   AudioEngineService ..> LoopbackReferenceService
   AudioEngineService ..> AudioPipelineService
   AudioPipelineService ..> IReferenceAwareNode

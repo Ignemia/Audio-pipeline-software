@@ -40,7 +40,7 @@ classDiagram
   AudioGraphService ..> GraphEdge
   AudioPipelineService ..> AudioGraphService
   AudioPipelineService ..> AuditionShadowPool
-  AuditionShadowPool ..> ParametricCrossfader
+  AudioPipelineService *-- ParametricCrossfader
   AudioPipelineService ..> AuditionSelection
   DualTrackRecorderService ..> WavTrackWriter
   RecordingController ..> DualTrackRecorderService
@@ -172,7 +172,7 @@ sequenceDiagram
   participant ParametricCrossfader
   GraphController->>AudioPipelineService: set audition selection
   AudioPipelineService->>AuditionShadowPool: select slot
-  AuditionShadowPool->>ParametricCrossfader: mix(old, new, 5 ms)
+  AudioPipelineService->>ParametricCrossfader: m_blend_into(old, new), 5 ms
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)

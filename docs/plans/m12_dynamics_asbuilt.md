@@ -32,6 +32,8 @@ classDiagram
   class CompressorLevelDetector
   class CompressorBallisticsSmoother
   class CompressorMacroMapper
+  class CompressorParameterConfig
+  class VirtualOutputNode
   class PeakLimiterNode
   class SafetyLimiter
   class GeometryFadeSequencer
@@ -43,14 +45,15 @@ classDiagram
   CompressorNode *-- SoftKneeGainComputer
   CompressorNode *-- CompressorLevelDetector
   CompressorNode *-- CompressorBallisticsSmoother
-  CompressorNode ..> CompressorMacroMapper
+  CompressorNode *-- CompressorParameterConfig
+  CompressorParameterConfig ..> CompressorMacroMapper
   PeakLimiterNode *-- SafetyLimiter
   SafetyLimiter *-- TruePeakOversampler
-  SafetyLimiter *-- SlidingWindowMin
-  SafetyLimiter *-- CascadedBoxSmoother
-  SafetyLimiter *-- GeometryFadeSequencer
-  PeakLimiterNode ..> LimiterGeometryCoordinator
-  SafetyLimiter ..> CeilingCap
+  SafetyLimiter *-- LimiterGeometryCoordinator
+  LimiterGeometryCoordinator *-- SlidingWindowMin
+  LimiterGeometryCoordinator *-- CascadedBoxSmoother
+  LimiterGeometryCoordinator *-- GeometryFadeSequencer
+  VirtualOutputNode *-- CeilingCap
 ```
 
 ## 3. Public Surface (first methods per class)
@@ -191,8 +194,8 @@ sequenceDiagram
   participant CascadedBoxSmoother
   PeakLimiterNode->>SafetyLimiter: process(block)
   SafetyLimiter->>TruePeakOversampler: true peak
-  SafetyLimiter->>SlidingWindowMin: min gain over lookahead
-  SafetyLimiter->>CascadedBoxSmoother: smooth gain
+  SafetyLimiter->>SlidingWindowMin: min gain over lookahead (window held by LimiterGeometryCoordinator)
+  SafetyLimiter->>CascadedBoxSmoother: smooth gain (smoother held by LimiterGeometryCoordinator)
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)
