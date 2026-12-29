@@ -56,8 +56,8 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
         this.fracPhase = 0.0;
         return;
       }
-      const chunk = msg instanceof Float32Array ? msg : (msg.samples instanceof Float32Array ? msg.samples : null);
-      if (!chunk || chunk.length === 0) return;
+      const chunk = msg instanceof Float32Array ? msg : msg.samples;
+      if (!(chunk instanceof Float32Array) || chunk.length === 0) return;
       const queued = this.writePos - this.readPos;
       if (queued + chunk.length >= this.cap) {
         this.readPos = this.writePos - Math.min(this.targetQueued, queued);

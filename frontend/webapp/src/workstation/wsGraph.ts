@@ -92,10 +92,16 @@ export function resetDefaultWiring(): void {
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
+/** Where the voice goes after the noise cancelling: the gate, else the echo canceller, else the output. */
+function nodeAfterAnc(): NodeId {
+  if (isNodeActive('gate')) return 'gate';
+  return isNodeActive('aec') ? 'aec' : 'output';
+}
+
 /** Wires of a newly added ANC filter. */
 function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
   let next = edges;
-  const firstDownstream: NodeId = isNodeActive('gate') ? 'gate' : isNodeActive('aec') ? 'aec' : 'output';
+  const firstDownstream = nodeAfterAnc();
   if (!next.some((graphEdge) => graphEdge.toNode === 'anc_filter' && graphEdge.toPin === 'pin-in-main')) {
     next = next.filter((graphEdge) => !(graphEdge.fromNode === 'input' && graphEdge.toNode === firstDownstream));
     next.push(edge(`e_${Date.now()}_1`, 'input', 'anc_filter', 'pin-in-main'));
@@ -182,7 +188,7 @@ export function removeNode(type: NodeId): void {
   if (type === 'anc_input' && isNodeActive('anc_filter')) {
     activeNodes.delete('anc_filter');
     next = next.filter((graphEdge) => graphEdge.fromNode !== 'anc_filter' && graphEdge.toNode !== 'anc_filter');
-    const target: NodeId = isNodeActive('gate') ? 'gate' : isNodeActive('aec') ? 'aec' : 'output';
+    const target = nodeAfterAnc();
     if (isNodeActive('input') && !next.some((graphEdge) => graphEdge.fromNode === 'input')) next.push(edge(`e_${Date.now()}_br`, 'input', target, 'pin-in'));
   }
   graphEdges.value = next;

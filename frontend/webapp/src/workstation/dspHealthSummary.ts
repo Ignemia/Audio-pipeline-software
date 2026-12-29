@@ -76,13 +76,18 @@ export function nodeFaultState(summary: DspHealthSummary | null, nodeId: string)
   return 'ok';
 }
 
+/** The last error of this node, else the newest one of the engine. */
+function lastErrorOf(summary: DspHealthSummary | null, entry: Record<string, unknown> | undefined): string {
+  const own = entry?.[DspHealthUiConstants.KEY_LAST_ERROR];
+  if (typeof own === 'string') return own;
+  return summary ? summary.lastError : '';
+}
+
 /** The explanation shown on a faulted card. */
 export function nodeFaultTooltip(summary: DspHealthSummary | null, nodeId: string): string {
   const entry = faultMap(summary).get(nodeId);
   const total = Number(entry ? entry[DspHealthUiConstants.KEY_TOTAL_FAILURES] : 0) || 0;
-  const lastError = entry && typeof entry[DspHealthUiConstants.KEY_LAST_ERROR] === 'string'
-    ? (entry[DspHealthUiConstants.KEY_LAST_ERROR] as string)
-    : summary ? summary.lastError : '';
+  const lastError = lastErrorOf(summary, entry);
   const state = nodeFaultState(summary, nodeId);
   const headline = {
     ok: 'No contained DSP failures reported for this node.',

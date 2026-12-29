@@ -42,12 +42,19 @@ function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): 
   return clampNumber(((peakDb - floorDb) / -floorDb) * 100, 0, 100);
 }
 
+/** Badge and mode words of the echo canceller: what it cancels. */
+function aecWords(loopOn: boolean, revOn: boolean): { badge: string; mode: string } {
+  if (loopOn && revOn) return { badge: 'AEC+REV', mode: 'Loop + Room' };
+  if (loopOn) return { badge: 'AEC', mode: 'Speaker Loop' };
+  if (revOn) return { badge: 'DEREV', mode: 'Dereverb Only' };
+  return { badge: 'IDLE', mode: 'Standby' };
+}
+
 /** The card of the echo canceller. */
 function aecView(nodeState: NodeBaseState): CardView {
   const loopOn = nodeState.cancelSpeakerLoop !== false;
   const revOn = Boolean(nodeState.dereverbEnabled);
-  const badge = loopOn && revOn ? 'AEC+REV' : loopOn ? 'AEC' : revOn ? 'DEREV' : 'IDLE';
-  const mode = loopOn && revOn ? 'Loop + Room' : loopOn ? 'Speaker Loop' : revOn ? 'Dereverb Only' : 'Standby';
+  const { badge, mode } = aecWords(loopOn, revOn);
   return {
     badge,
     badgeClass: 'ra-badge-active',
@@ -95,6 +102,33 @@ function denoiseView(nodeState: NodeBaseState): CardView {
       { label: 'Strength:', value: denoiseStrengthText(nodeState.limit), id: 'stat-denoise-limit' },
     ],
   };
+}
+
+// Short names of the speech detectors other than Silero, which has several ids.
+const DETECTOR_NAMES: Record<string, string> = { heuristic: 'Heuristic', resonant_cnn: 'ResonantVAD' };
+
+/** The name of a detector on the card, or `other` for an id without one. */
+function detectorName(id: string, other: string): string {
+  if (id.startsWith('silero')) return 'Silero';
+  return DETECTOR_NAMES[id] ?? other;
+}
+
+/** The badge of the speech gate as it is set. */
+function speechGateBadge(nodeState: NodeBaseState): string {
+  if (nodeState.bypassed) return 'BYPASS';
+  return nodeState.gateMode === 'observe' ? 'OBSERVE' : 'VAD';
+}
+
+/** The gain of the output node; older settings call it trim. */
+function outputGainDb(nodeState: NodeBaseState): number {
+  if (typeof nodeState.gain === 'number') return nodeState.gain;
+  return typeof nodeState.trim === 'number' ? nodeState.trim : 0.0;
+}
+
+/** Badge and colour of the output: whether the voice reaches a virtual input. */
+function outputBadge(destination: string | undefined | null): { badge: string; badgeClass: string } {
+  if (destination && outputRouting.master?.state === 'streaming') return { badge: 'VIRTUAL IN', badgeClass: 'ra-badge-active' };
+  return { badge: destination ? 'NOT CONNECTED' : 'NO STREAM', badgeClass: '' };
 }
 
 /** What the graph card of a node shows. */
@@ -152,11 +186,11 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
       };
     case 'speech_gate':
       return {
-        badge: nodeState.bypassed ? 'BYPASS' : nodeState.gateMode === 'observe' ? 'OBSERVE' : 'VAD',
+        badge: speechGateBadge(nodeState),
         badgeClass: nodeState.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
         badgeId: 'stat-sgate-badge',
         rows: [
-          { label: 'Detector:', value: nodeState.backend === 'heuristic' ? 'Heuristic' : nodeState.backend === 'resonant_cnn' ? 'ResonantVAD' : 'Silero', id: 'stat-sgate-backend' },
+          { label: 'Detector:', value: detectorName(String(nodeState.backend), 'Silero'), id: 'stat-sgate-backend' },
           { label: 'Lookahead:', value: `${num(nodeState.lookaheadMs, 120)} ms`, id: 'stat-sgate-lookahead' },
         ],
         meter: { kind: 'gate', open: nodeState.bypassed ? true : null },
@@ -207,13 +241,11 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         ],
       };
     case 'output': {
-      const outGain = typeof nodeState.gain === 'number' ? nodeState.gain : typeof nodeState.trim === 'number' ? nodeState.trim : 0.0;
+      const outGain = outputGainDb(nodeState);
       const cap = typeof nodeState.outputCap === 'number' && nodeState.outputCap < 0 ? ` · Cap ${numberText(nodeState.outputCap)}` : '';
       const dest = outputRouting.masterDevice;
-      const live = Boolean(dest) && outputRouting.master?.state === 'streaming';
       return {
-        badge: live ? 'VIRTUAL IN' : dest ? 'NOT CONNECTED' : 'NO STREAM',
-        badgeClass: live ? 'ra-badge-active' : '',
+        ...outputBadge(dest),
         rows: [
           { label: 'Destination:', value: dest ? dest.split(' (')[0] : 'None' },
           { label: 'Master Out:', value: `${numberText(outGain, { unit: 'dB', signed: true })}${cap}`, id: 'stat-out-gain' },
@@ -256,7 +288,7 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, nodeState: No
     const custom = record(record(metrics.speech_gate).custom_metrics);
     const active = text(custom.vad_backend);
     const detRow = view.rows.find((r) => r.id === 'stat-sgate-backend');
-    if (detRow && active) detRow.value = active === 'heuristic' ? 'Heuristic' : active.startsWith('silero') ? 'Silero' : active === 'resonant_cnn' ? 'ResonantVAD' : active;
+    if (detRow && active) detRow.value = detectorName(active, active);
     // The chosen detector's model is missing and another one runs instead: say so (KD-016).
     if (detRow && active && nodeState.backend !== 'heuristic' && custom.model_loaded === false) {
       detRow.value = `${detRow.value} (fallback)`;
