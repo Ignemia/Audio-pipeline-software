@@ -62,20 +62,20 @@ class SettingsFolderMigrator:
                 return SettingsFolderMigrator.c_Failed(
                     FolderMoveOutcome.OLD_FOLDER_STAYS,
                     StorageConstants.MSG_FOLDER_COPY_FAILED.format(old=old_dir),
-                    planned.m_get_message(),
+                    RuntimeError(planned.m_get_message()),
                 )
             if plan is FolderMovePlan.NEW_UNREADABLE:
                 return SettingsFolderMigrator.c_Failed(
                     FolderMoveOutcome.NEW_FOLDER_UNREADABLE,
                     StorageConstants.MSG_FOLDER_CHECK_FAILED.format(new=new_dir),
-                    planned.m_get_message(),
+                    RuntimeError(planned.m_get_message()),
                 )
             return ServiceResult.s_Ok(FolderMoveOutcome.NOTHING_TO_DO)
         except Exception as exc:
             return SettingsFolderMigrator.c_Failed(
                 FolderMoveOutcome.NEW_FOLDER_UNREADABLE,
                 StorageConstants.MSG_FOLDER_CHECK_FAILED.format(new=new_dir),
-                str(exc),
+                exc,
             )
         finally:
             pass
@@ -183,12 +183,12 @@ class SettingsFolderMigrator:
 
     @staticmethod
     def c_Failed(
-        outcome: FolderMoveOutcome, what: str, cause: str
+        outcome: FolderMoveOutcome, what: str, cause: Exception
     ) -> ServiceResult[FolderMoveOutcome]:
         """Return the error result of a move that did not work; the cause goes to the log."""
         try:
             return LoggedFailure.s_Answer(
-                what, RuntimeError(cause), RuntimeEventCategory.SETTINGS, data=outcome
+                what, cause, RuntimeEventCategory.SETTINGS, data=outcome
             )
         except Exception as exc:
             raise RuntimeError("Failed to build the error result") from exc

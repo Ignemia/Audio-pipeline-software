@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from src.config import FolderMoveOutcome, SettingsFolderMigrator
+from src.diagnostics import RuntimeLog
 from tests.support.folder_migration_constants import FolderMigrationConstants
 from tests.support.folder_migration_harness import FolderMigrationHarness
 
@@ -120,6 +121,45 @@ class TestSettingsFolderMigratorUnreadable:
             assert result.m_is_err()
             assert result.m_get_data() is FolderMoveOutcome.OLD_FOLDER_STAYS
             assert not new.exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_unexpected_failure_is_logged_with_its_type_and_place(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The log gets the exception itself; the user reads only which folder was not checked."""
+        logged: list[object] = []
+
+        def note(*entry: object) -> bool:
+            """Keep the exception of the log entry."""
+            try:
+                logged.append(entry[4])
+                return True
+            except Exception:
+                raise
+            finally:
+                pass
+
+        def fail(_old: Path, _new: Path) -> bool:
+            """Stand in for a bug in the check of the folders."""
+            try:
+                raise KeyError("boom")
+            except Exception:
+                raise
+            finally:
+                pass
+
+        try:
+            monkeypatch.setattr(RuntimeLog, "s_Write", note)
+            monkeypatch.setattr(SettingsFolderMigrator, "c_Plan", fail)
+            result = SettingsFolderMigrator.s_Migrate(tmp_path / "old", tmp_path / "new")
+            assert result.m_get_data() is FolderMoveOutcome.NEW_FOLDER_UNREADABLE
+            assert "could not be checked" in result.m_get_message()
+            assert "boom" not in result.m_get_message()
+            [failure] = logged
+            assert isinstance(failure, KeyError) and failure.__traceback__ is not None
         except Exception:
             raise
         finally:
