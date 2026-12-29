@@ -41,7 +41,8 @@ class DummyGainNode(AudioNode):
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Scale audio_buffer by configured gain parameter."""
         try:
-            gain_val = float(str(self.m_parameters.get(self.PARAM_GAIN) or 1.0))
+            gain = self.m_parameters.get(self.PARAM_GAIN)
+            gain_val = 1.0 if gain is None else float(str(gain))  # 0.0 mutes
             return audio_buffer * gain_val
         except Exception:
             raise
