@@ -38,6 +38,7 @@ from src.api.profile_controller import ProfileController
 from src.api.recording_controller import RecordingController
 from src.api.settings_controller import SettingsController
 from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHandler
+from src.api.socket_peer_probe import SocketPeerProbe
 from src.api.spectrum_stream_constants import SpectrumStreamConstants
 from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.sse_client_channel import SseClientChannel, SsePopOutcome
@@ -100,6 +101,7 @@ __all__ = [
     "ProfileController",
     "SettingsController",
     "SpectrumStreamConstants",
+    "SocketPeerProbe",
     "SpectrumStreamService",
     "SseClientChannel",
     "SsePopOutcome",

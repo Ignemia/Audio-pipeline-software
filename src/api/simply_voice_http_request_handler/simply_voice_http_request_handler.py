@@ -14,6 +14,7 @@ from src.api.http_handler_dependencies import HttpHandlerDependencies
 from src.api.http_server_constants import HttpServerConstants
 from src.api.i_sse_stream_service import ISseStreamService
 from src.api.mime_type_catalog import MimeTypeCatalog
+from src.api.socket_peer_probe import SocketPeerProbe
 from src.api.sse_client_channel import SsePopOutcome
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
@@ -163,10 +164,15 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.close_connection = True
 
+            next_check = time.monotonic() + AudioStreamConstants.CLIENT_CHECK_SECONDS
             while not self.m_dependencies.m_shutdown_flag.is_set() and (
                 stream_svc.m_is_session_current(session_id)
             ):
                 if not stream_svc.m_drop_stale_and_check_chunk():
+                    if time.monotonic() >= next_check:
+                        if SocketPeerProbe.s_HasLeft(self.connection):
+                            break
+                        next_check += AudioStreamConstants.CLIENT_CHECK_SECONDS
                     time.sleep(AudioStreamConstants.IDLE_POLL_SECONDS)
                     continue
                 pcm_bytes = stream_svc.m_read_pcm_chunk(session_id=session_id)

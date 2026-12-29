@@ -200,6 +200,43 @@ class TestHttpControlServerLifecycle:
         finally:
             server.m_stop()
 
+    def test_silent_monitor_stream_ends_when_its_client_leaves(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """With no audio nothing is written, so the gone client must be looked for."""
+        try:
+            finished = threading.Event()
+            finish = SimplyVoiceHttpRequestHandler.finish
+
+            def _finish(handler: SimplyVoiceHttpRequestHandler) -> None:
+                """Note that the handler is done with its connection."""
+                finish(handler)
+                finished.set()
+
+            monkeypatch.setattr(SimplyVoiceHttpRequestHandler, "finish", _finish)
+            silent = MagicMock()
+            silent.m_begin_session.return_value = 1
+            silent.m_is_session_current.return_value = True
+            silent.m_drop_stale_and_check_chunk.return_value = False
+            silent.m_get_stream_headers.return_value = {}
+            server = HttpControlServerService(port=0, browser_audio_stream=silent)
+            assert server.m_start().m_is_ok()
+            try:
+                address = ("127.0.0.1", server.m_get_port())
+                with socket.create_connection(address, timeout=3.0) as client:
+                    client.sendall(
+                        b"GET /api/audio/monitor/stream HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
+                    )
+                    assert b"200 OK" in client.recv(1024)
+                    assert not finished.is_set()
+                assert finished.wait(15.0)
+            finally:
+                server.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_answers_send_non_finite_numbers_as_null(self) -> None:
         """A browser cannot parse Infinity or NaN, so no REST answer may carry them."""
         try:
