@@ -227,7 +227,7 @@ The sources define an attenuation limit (DeepFilterNet `--atten-lim-db`, DPDFNet
 
 ## 8. Mapping to Simply Voice
 
-- Node `denoise` (a passthrough stub at the time of writing) under `src/dsp_nodes/`, registered through `NodeRegistry`, default position after `aec`.
+- Node `denoise` (a passthrough stub at the time of writing) under `src/dsp_nodes/`, registered through `NodeRegistry`; the research position is after `aec`. **As built:** the maintainer's default chain places it directly after `speech_gate` (`... aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp ...`, 2026-12-22).
 - Fixed hop framing: `MonoHopFramer`. STFT: `StftFrameProcessor` and `WindowFactory` in `src/dsp_math` (DPDFNet needs the Vorbis window; FastEnhancer a Hann window with overlap normalisation at a 320-sample hop).
 - Threading: `IAsyncWorkerNode` and `LatestValueSlot`, as used by `speech_gate`.
 - Runtime: `onnxruntime` is already a dependency, but GPU use needs the `onnxruntime-directml` build instead (both install the same module, so Silero must be retested on it). DirectML is in maintenance mode; Windows ML is Microsoft's successor. Pick the adapter explicitly: device 0 is not always the strong GPU.

@@ -256,6 +256,8 @@ Discrete sample-peak checking ($|x[n]| \le C_{\text{lin}}$) **cannot prevent DAC
    - **Why Noise Gate & AI Denoise Precede Compressor**: Upward whisper boost (`+6 to +12 dB`) and makeup gain amplify everything below threshold; removing room hum and steady fan noise *before* compression ensures the compressor levels pure speech rather than pumping background noise.
    - **Why Graphic EQ Sits Between Compressor & Limiter**: Positive EQ vocal-presence boosts (`+4 to +6 dB` at `2–6 kHz`) alter peak amplitudes; keeping the Lookahead True-Peak Limiter strictly last guarantees nothing downstream can ever breach the `-1.0 dBTP` virtual-output ceiling.
 
+> **Shipped order (maintainer's decision, 2026-12-08):** the topology above is the research result, not the default. The default chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output` (`DefaultSettingsFactory`), so the compressor follows the limiter and its makeup can exceed the limiter ceiling; the output cap still applies.
+
 ---
 
 ## 6. Critical Audit of Pre-Research Draft Flaws, Failure Modes & Stability Guards

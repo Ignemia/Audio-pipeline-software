@@ -109,6 +109,7 @@
 | **4. Real Vocal Speech (No Speakers)** | `corr = 0.999` (tail `-47.3 dBFS`) | N/A | **`corr = 0.99996 · tail -101.9 dBFS`** |
 
 - Note: `PbfdafEchoCanceller` retains its upstream-gated silence weight-freeze guard (`e_mic <= ENERGY_ACTIVE_FLOOR`) so users who manually wire `gate -> aec` on the graph canvas remain fully supported.
+- **Shipped order (maintainer's decision, 2026-12-08):** the research result above stands (`aec` before `gate`), but the maintainer chose another default chain: `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output` (`DefaultSettingsFactory`). The graph is open, so `aec -> gate` can be wired for heavy speaker echo.
 
 ---
 
@@ -134,4 +135,4 @@ No preset sets `gainFloorDb` or `earlyReflectMs`, and in Advanced mode no preset
 - `PbfdafEchoCanceller`: Implements **[AEC-1, AEC-2, AEC-3, AEC-10]** dual-filter shadow/foreground MDF with **Valin (2007) continuous per-bin error-normalized learning rate** on `_w_shadow`, upstream-gated silence freeze, and non-amplifying orthogonal projection guard.
 - `StationaryPsdTracker` & `SpectralPostFilterService`: Implement **[AEC-6, AEC-7, AEC-10, NG-5]** Cohen & Berdugo (2002) MCRA stationary floor subtraction (`delta=5.0, gamma=3.0`) + Polack/Habets RT60 late-reverb suppression + **WebRTC AEC3 subband-ERLE subtractive Wiener RES**.
 - `ClosedLoopHowlSuppressor` & `AecOperatingState`: Implement **[AEC-9]** DTD-gated `PNPR + PAPR + IPMP` narrowband feedback suppressor (`> 12 dB`, `>= 6` hops) and 4-state telemetry enum (`IDLE_NO_REF`, `CONVERGING`, `LOCKED`, `DOUBLE_TALK`).
-- Canonical Pipeline Order (`schema.py`, `main.py`, `mockup.js`): Aligns default topology to `input -> aec -> gate -> ... -> output` per **[AEC-15]** alongside `BrowserAudioStreamService` / `MonitorRingProcessor` latency tightening and AEC-preserving Solo Audition Guard (`keepAecOnMonitor`).
+- Canonical Pipeline Order (`schema.py`, `main.py`, `mockup.js`): The research recommends `input -> aec -> gate` per **[AEC-15]**; the shipped default is `gate -> aec` (Section 2.7). Planned alongside `BrowserAudioStreamService` / `MonitorRingProcessor` latency tightening and AEC-preserving Solo Audition Guard (`keepAecOnMonitor`).
