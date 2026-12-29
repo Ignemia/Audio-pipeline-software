@@ -232,7 +232,7 @@ Run the DSP contract test suite:
    - Click anywhere on either waveform to seek both playheads in lockstep.
    - Verify the Loudest Moment and Average Loudness differences, the Sample Rate and the "Settings Used for This Recording" panel.
    - Optionally click `×` on a take card in the left list to test clean deletion.
-   - In a window smaller than 960 x 580 the right side has the tabs **Sound** and **Details**.
+   - In a window smaller than 960 x 580, or lower than 790 px (for example 1280 x 720), the right side has the tabs **Sound** and **Details**.
 
 ### Expected Results:
 - Both waveforms align identically sample-for-sample with zero playhead drift: a clap stands at the same place in both, and switching A/B while it plays does not jump back or ahead. Takes recorded before 2026-12-29 keep their offset (the delay of the filters).
@@ -720,7 +720,7 @@ Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plan
 3. Drag the first point to the bottom (tag **HP**), the last (**LP**) and a middle one (**CUT**). Those bands
    become inaudible and are shaded.
 4. Switch **Bands** between 7, 10, 15 and a typed number from 3 to 32. The curve shape stays.
-5. In Advanced mode try all six curve types; with tangent handles, drag a handle. Unlock **Freq** and move a
+5. In Advanced mode try all six curve types; with tangent handles, drag a handle. Unlock **Lock frequency** and move a
    point sideways. Focus and leave a frequency box: its value does not change.
 6. Move **Output gain**, pick each preset, then Cancel: the earlier sound returns. Press **OK**, restart, reopen: the
    settings are kept.
