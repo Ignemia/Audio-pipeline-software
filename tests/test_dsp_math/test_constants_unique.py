@@ -8,7 +8,7 @@ from tests.support.constants_guard_config import ConstantsGuardConfig
 
 
 class TestDspConstantsUnique:
-    """No module in src/dsp other than constants.py may define a reserved scalar constant."""
+    """In the src/dsp_* libraries only its owner class may define a reserved scalar constant."""
 
     @classmethod
     def c_DefinedNames(cls, path: Path) -> list[str]:
@@ -43,21 +43,23 @@ class TestDspConstantsUnique:
     def test_no_redefinition_outside_owner(self) -> None:
         """Ensure reserved scalar constants are only defined in their canonical owner file."""
         try:
-            repo = Path(__file__).resolve().parents[2]
-            reserved = (
-                set(ConstantsGuardConfig.RESERVED)
-                | set(ConstantsGuardConfig.ZERO_ALIASES)
-                | {"ZERO_FLOAT"}
-            )
-            owner = repo / "src" / "dsp_math" / ConstantsGuardConfig.OWNER_FILE
+            source = Path(__file__).resolve().parents[2] / "src"
+            owners = ConstantsGuardConfig.RESERVED_OWNERS
+            for name, owner in owners.items():
+                if name != "ZERO_FLOAT":  # a forbidden second spelling of ZERO
+                    assert name in self.c_DefinedNames(source / owner), name
+            scan_dirs = sorted(source.glob(ConstantsGuardConfig.SCAN_PATTERN))
+            assert source / "dsp_core" in scan_dirs and source / "dsp_nodes" in scan_dirs
             offenders: list[str] = []
-            for scan_dir in ConstantsGuardConfig.SCAN_DIRS:
-                for path in sorted((repo / scan_dir).rglob("*.py")):
-                    if path == owner:
-                        continue
-                    for name in self.c_DefinedNames(path):
-                        if name in reserved:
-                            offenders.append(f"{path.name}:{name}")
+            for scan_dir in scan_dirs:
+                paths = sorted(scan_dir.rglob("*.py"))
+                assert paths, scan_dir.name
+                for path in paths:
+                    offenders += [
+                        f"{path.relative_to(source).as_posix()}:{name}"
+                        for name in self.c_DefinedNames(path)
+                        if name in owners and path != source / owners[name]
+                    ]
             assert offenders == []
         except Exception:
             raise
