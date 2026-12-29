@@ -122,20 +122,12 @@ class AudioFormatAdapter:
             pass
 
     @staticmethod
-    def s_ToFloat32Mono(
-        raw_samples: np.ndarray,
-        sample_type: InputSampleType = InputSampleType.FLOAT32,
-    ) -> np.ndarray:
-        """Convert integer or float multi-channel buffer into sanitized mono float32."""
+    def s_ToFloat32Mono(raw_samples: np.ndarray) -> np.ndarray:
+        """Convert a float multi-channel buffer into sanitized mono float32."""
         try:
             if raw_samples is None or raw_samples.size == 0:
                 return np.zeros(0, dtype=np.float32)
-            if sample_type == InputSampleType.INT16:
-                converted = raw_samples.astype(np.float32) / ResamplerConstants.INT16_SCALE
-            elif sample_type == InputSampleType.INT24:
-                converted = raw_samples.astype(np.float32) / ResamplerConstants.INT24_SCALE
-            else:
-                converted = raw_samples.astype(np.float32, copy=False)
+            converted = raw_samples.astype(np.float32, copy=False)
             mono = AudioFormatAdapter.c_DownmixToMono(converted)
             return SampleSanitizer.s_SanitizeNonFinite(mono)
         except Exception as exc:

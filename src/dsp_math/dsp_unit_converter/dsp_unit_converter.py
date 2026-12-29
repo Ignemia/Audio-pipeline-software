@@ -136,32 +136,6 @@ class DspUnitConverter:
             pass
 
     @staticmethod
-    def s_PowerToDbArray(source: np.ndarray) -> np.ndarray:
-        """Return 10*log10(source) as a new array, without floor or ceiling.
-
-        source must be above zero. For offline tools and configuration, not the audio thread.
-        """
-        try:
-            return DspConstants.DB_POWER_FACTOR * np.log10(source)
-        except Exception as exc:
-            raise RuntimeError("DspUnitConverter.s_PowerToDbArray failed") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_ExponentialDecay(positions: np.ndarray, time_constant: float) -> np.ndarray:
-        """Return exp(-positions / time_constant), both in the same unit, as a new array.
-
-        For impulse responses and envelopes built offline, not the audio thread.
-        """
-        try:
-            return np.exp(-positions / time_constant)
-        except Exception as exc:
-            raise RuntimeError("DspUnitConverter.s_ExponentialDecay failed") from exc
-        finally:
-            pass
-
-    @staticmethod
     def s_DbToLinearInto(source: np.ndarray, out: np.ndarray) -> bool:
         """out = 10**(source / 20.0), without allocating.
 

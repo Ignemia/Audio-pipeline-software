@@ -9,21 +9,6 @@ from src.dsp_math import AudioFormatAdapter, InputSampleType, SampleSanitizer
 class TestAudioFormatAdapter:
     """Verifies int16, int24, stereo downmix, and NaN/Inf sanitization."""
 
-    def test_int16_and_stereo_downmix(self) -> None:
-        """Verify int16 stereo arrays convert to normalized float32 mono."""
-        try:
-            stereo_i16 = np.array([[16384, 0], [-32768, -32768]], dtype=np.int16)
-            mono = AudioFormatAdapter.s_ToFloat32Mono(stereo_i16, InputSampleType.INT16)
-            assert mono.dtype == np.float32
-            assert mono.shape == (2,)
-            np.testing.assert_allclose(
-                mono, np.array([0.25, -1.0], dtype=np.float32), atol=1e-4
-            )
-        except Exception:
-            raise
-        finally:
-            pass
-
     @pytest.mark.parametrize("channels", [1, 2, 4])
     def test_float32_driver_blocks_downmix_to_the_channel_mean(self, channels: int) -> None:
         """What the engine passes in: (frames, channels) float32 that it does not own."""

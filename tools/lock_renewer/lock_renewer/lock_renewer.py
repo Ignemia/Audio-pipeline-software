@@ -19,11 +19,19 @@ class LockRenewer:
     USAGE: str = "Usage: python tools/lock_renewer/__init__.py [--upgrade]"
     # (lock file, its requirements file, the lock whose versions it must share); in this order.
     LOCKS: tuple[tuple[str, str, str], ...] = (
-        ("requirements-pip.lock", "requirements-pip.txt", ""),
-        ("requirements.lock", "requirements.txt", ""),
-        ("requirements-dev.lock", "requirements-dev.txt", "requirements.lock"),
-        ("requirements-npu.lock", "requirements-npu.txt", "requirements.lock"),
-        ("requirements-mlx.lock", "requirements-mlx.txt", "requirements.lock"),
+        (InferenceConstants.PIP_LOCK_FILE, "requirements-pip.txt", ""),
+        (InferenceConstants.APP_LOCK_FILE, "requirements.txt", ""),
+        ("requirements-dev.lock", "requirements-dev.txt", InferenceConstants.APP_LOCK_FILE),
+        (
+            InferenceConstants.NPU_LOCK_FILE,
+            "requirements-npu.txt",
+            InferenceConstants.APP_LOCK_FILE,
+        ),
+        (
+            InferenceConstants.MLX_LOCK_FILE,
+            "requirements-mlx.txt",
+            InferenceConstants.APP_LOCK_FILE,
+        ),
         (InferenceConstants.INWORLD_LOCK_FILE, "requirements-inworld.txt", ""),
     )
     # torch with CUDA exists only in PyTorch's own index; the other packages come from PyPI.

@@ -79,7 +79,7 @@ class NpuRuntimeInstaller:
                     "--accept-source-agreements",
                 ],
                 self.__m_pip("uninstall", "-y", *InferenceConstants.NPU_REPLACED_PACKAGES),
-                self.__m_install_step("requirements-npu.lock"),
+                self.__m_install_step(InferenceConstants.NPU_LOCK_FILE),
                 [
                     sys.executable,
                     str(self.__m_root / self.PART_SCRIPT),
@@ -120,7 +120,7 @@ class NpuRuntimeInstaller:
         try:
             outcome = self.MSG_RESTORED
             if self.m_remove().m_is_err():
-                normal = self.__m_install_step("requirements.lock")
+                normal = self.__m_install_step(InferenceConstants.APP_LOCK_FILE)
                 command = subprocess.list2cmdline(normal)  # quotes its paths
                 outcome = self.MSG_NOT_RESTORED.format(command=command)
             message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {reason}; {outcome}"
@@ -134,7 +134,7 @@ class NpuRuntimeInstaller:
         """Return to the packages of requirements.lock."""
         try:
             self.__m_run(self.__m_pip("uninstall", "-y", InferenceConstants.NPU_PACKAGE))
-            if self.__m_run(self.__m_install_step("requirements.lock")) != 0:
+            if self.__m_run(self.__m_install_step(InferenceConstants.APP_LOCK_FILE)) != 0:
                 message = RuntimeInstallSteps.MSG_STEP_FAILED
                 return ServiceResult.s_Err(message, StatusCode.ERROR, False)
             return ServiceResult.s_Ok(True, self.MSG_REMOVED)

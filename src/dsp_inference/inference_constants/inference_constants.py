@@ -170,6 +170,8 @@ class InferenceConstants:
     # The whole environment with versions and checksums, written from requirements-inworld.txt.
     INWORLD_LOCK_FILE: str = "requirements-inworld.lock"
     PIP_LOCK_FILE: str = "requirements-pip.lock"
+    APP_LOCK_FILE: str = "requirements.lock"
+    NPU_LOCK_FILE: str = "requirements-npu.lock"
     MLX_LOCK_FILE: str = "requirements-mlx.lock"
     # The pins of the first lock file, for installs whose stamp does not name theirs yet: they stay
     # valid until a pin changes. Never update it.
