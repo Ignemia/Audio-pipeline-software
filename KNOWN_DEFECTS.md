@@ -412,6 +412,9 @@ Found on 2026-12-29. The check itself is right: the learning (shadow) filter rea
 - **A headset with the own voice on the monitor is hit harder**, also without any echo, because the speaker signal is the user's own voice there too. Measured on the filter alone, monitor 95 ms late, three speakers, 20 s each: `19` to `35` resets; the voice loses 0.2 to 0.6 dB on average and 1.0 to 4.5 dB in the worst second. Without the reset check the loss is the same within 0.2 dB, so the learning costs the voice, not the reset.
 - **What a reset does**: it copies the filter in use into the learning one. It is not heard directly. The other guard (`FG_DIV_DECAY`) has often just shrunk the filter in use at these moments, so part of what was learned is lost. In the second after a reset the echo left over is about the same as without the reset in seven of nine windows, and 6 and 8 dB louder in the other two. Two resets while the echo reduction is below 5 dB make `DelayLockSupervisor` look for the delay again.
 
+#### Workaround
+- With a headset, set the echo canceller to "OFF — Headphones Only" (as in `KD-069`), or keep your own voice off the monitor.
+
 #### Resolution
 - Open, no code changed: no other value is clearly better. Tried on 30 windows of 7 s (three speakers, both trims) and on forced changes of the echo path:
 
