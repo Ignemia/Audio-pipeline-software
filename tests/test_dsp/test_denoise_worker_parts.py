@@ -1,9 +1,12 @@
-"""The restart limit and the aligned output of the denoise worker, without a thread."""
+"""The restart limit and the aligned output of the denoise worker, and a thread that fails."""
+
+import threading
 
 import numpy as np
 import pytest
 
 from src.dsp_core import DspEventCode, DspLog, ServiceResult, StatusCode
+from src.dsp_math import MonoHopFramer
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
     DenoiseHealth,
@@ -105,6 +108,44 @@ class TestDenoiseWorkerParts:
             raise
         finally:
             worker.m_close_engine()
+
+    def test_the_thread_survives_its_own_errors(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """TESTS-R4-03: two blocks fail, one log line; the next good hop clears the fault."""
+        sink = RecordingDspLogSink()
+        node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+        push = MonoHopFramer.m_push
+        health: list[str] = []  # what the node says when a block reaches the framer
+        arrived = threading.Semaphore(0)
+
+        def fail_twice(framer: MonoHopFramer, block: np.ndarray, count: int) -> int:
+            """Raise for the first two blocks."""
+            try:
+                health.append(node.m_get_denoise_status().m_health)
+                if len(health) <= 2:
+                    raise RuntimeError("scripted framer fault")
+                return push(framer, block, count)
+            except Exception:
+                raise
+            finally:
+                arrived.release()
+
+        try:
+            monkeypatch.setattr(MonoHopFramer, "m_push", fail_twice)
+            DspLog.s_InstallSink(sink)
+            assert node.m_start_async_worker().m_is_ok()
+            for _ in range(4):
+                node.m_process(DenoiseHarness.s_Tone(0.01))
+                assert arrived.acquire(timeout=30.0), "the thread is gone"
+            fault = DenoiseHealth.FAULT.value
+            assert [state == fault for state in health] == [False, True, True, False]
+            assert node.m_is_async_worker_running()
+            messages = [entry[2] for entry in sink.m_entries]
+            assert messages.count(DenoiseConstants.MSG_WORKER_FAILED) == 1
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()
+            DspLog.s_InstallSink(None)
 
     def test_a_restarted_engine_never_plays_its_start_up(self) -> None:
         """The voice goes on: silence of the fresh model is not usable, its first voice is."""
