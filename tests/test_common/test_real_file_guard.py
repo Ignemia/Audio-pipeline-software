@@ -12,7 +12,7 @@ class TestRealFileGuard:
     """Works on temporary files; the real ones are watched by tests/conftest.py."""
 
     def test_changed_models_come_back_and_recordings_are_named(self, tmp_path: Path) -> None:
-        """Overwritten, removed and new models are as before; recordings are left alone."""
+        """Overwritten and removed models come back; new ones and recordings are left alone."""
         try:
             models = [tmp_path / "models" / f"{name}.onnx" for name in ("a", "b", "c", "d")]
             takes = tmp_path / "recordings"
@@ -36,7 +36,8 @@ class TestRealFileGuard:
             assert changed == sorted(expected)
             assert [path.read_bytes() for path in models[:3]] == [b"a.onnx", b"b.onnx", b"c.onnx"]
             assert models[0].stat().st_mtime_ns == times
-            assert not models[3].exists() and (takes / "new.wav").exists()
+            assert models[3].read_bytes() == b"new" and (takes / "new.wav").exists()
+            models[3].unlink()  # as if it had never been there
             os.remove(takes / "new.wav")
             (takes / "gone.wav").write_bytes(b"take")
             assert guard.m_restore() == [takes / "gone.wav"], "a new time is a change too"

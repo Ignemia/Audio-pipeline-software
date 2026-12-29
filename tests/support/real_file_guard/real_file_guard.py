@@ -34,7 +34,9 @@ class RealFileGuard:
     def m_restore(self) -> list[Path]:
         """Return the files that changed; those with a kept content are as before again.
 
-        A file in the watched folder is only named: it is the user's own and too large to keep.
+        A new file is only named: the guard cannot tell who made it, and it may be a model that
+        the user's own app has just downloaded. A file in the watched folder is only named too:
+        it is the user's own and too large to keep.
         """
         changed: list[Path] = []
         try:
@@ -45,11 +47,8 @@ class RealFileGuard:
                 if now.get(path) != self.__m_states.get(path)
             )
             for path in changed:
-                if path not in self.__m_contents:
-                    continue
-                content = self.__m_contents[path]
+                content = self.__m_contents.get(path)
                 if content is None:
-                    path.unlink(missing_ok=True)
                     continue
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)

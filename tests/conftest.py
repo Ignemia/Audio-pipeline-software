@@ -126,7 +126,7 @@ def Refuse_Real_Sound_Devices() -> Iterator[None]:
 
 @pytest.fixture(scope="session", autouse=True)
 def Guard_Real_Model_Assets() -> Iterator[None]:
-    """Fail the session when a test changed a real model or recording; put the models back."""
+    """Fail the session when a test changed a real model or recording; put old models back."""
     models = [Path(ModelAssetLocator.s_PathFor(spec)) for spec in ModelAssetCatalog.s_All()]
     recordings = RepositoryRoot.s_Find() / RecorderConstants.RECORDINGS_REL_DIR
     guard = RealFileGuard(models, recordings)
@@ -138,7 +138,7 @@ def Guard_Real_Model_Assets() -> Iterator[None]:
         changed = guard.m_restore()
         if changed:
             names = ", ".join(str(path) for path in changed)
-            pytest.fail(f"A test changed real files: {names}; use tmp_path (models are restored)")
+            pytest.fail(f"A test changed real files: {names}; use tmp_path (old ones are restored)")
 
 
 @pytest.fixture(scope="session", autouse=True)
