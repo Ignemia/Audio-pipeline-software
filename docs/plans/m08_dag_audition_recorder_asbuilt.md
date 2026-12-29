@@ -142,11 +142,11 @@ Streams synchronized mono 16-bit PCM WAV pairs strictly on background writer thr
 - `m_close_pair() -> ServiceResult[int]` — Finalize WAV headers and close both file handles.
 
 ### `RecordingController` (api)
-Exposes dual-track A/B recording controls with automatic live-monitor mute interlock.
+Exposes dual-track A/B recording controls; the live monitor is not muted.
 
 - `m_register_routes(router: ApiRouter) -> bool` — Register recording lifecycle and catalog endpoints.
-- `m_start_recording(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Suppress live page monitoring, ensure mic engine runs, and capture Raw+Selected.
-- `m_stop_recording(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Stop dual-track capture, finalize WAV files, and release recording mute.
+- `m_start_recording(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Ensure the mic engine runs and capture Raw+Selected; the live monitor keeps playing.
+- `m_stop_recording(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Stop dual-track capture and finalize the WAV files.
 - `m_list_recordings(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Return newest-first list of saved dual-track recording manifests.
 - `m_delete_recording(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Delete WAV files and manifest for rec_id.
 - `m_resolve_audio_file(rec_id: str, track_name: str) -> ServiceResult[Path]` — Resolve validated WAV file path for GET /api/recordings/<rec_id>/audio/<track>.
