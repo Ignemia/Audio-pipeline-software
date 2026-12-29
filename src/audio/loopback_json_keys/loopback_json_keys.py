@@ -11,6 +11,7 @@ class LoopbackJsonKeys:
     IS_DEFAULT: str = "is_default"
     ENABLED: str = "enabled"
     STATE: str = "state"
+    REFERENCE: str = "reference"
     HAS_SIGNAL: str = "has_signal"
     LEVEL_DBFS: str = "level_dbfs"
     DRIFT_PPM: str = "drift_ppm"
@@ -22,3 +23,4 @@ class LoopbackJsonKeys:
     EVENT_DRIVEN: str = "event_driven"
     SILENT_KEEPER_ACTIVE: str = "silent_keeper_active"
     PRIMED: str = "primed"
+    READ_ERROR_COUNT: str = "read_error_count"

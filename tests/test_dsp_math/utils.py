@@ -52,7 +52,7 @@ def Clock_Run_Drift_Soak(
 
             out_cnt = -(-(step + 1) * 256 * dst_sr // 44100) + (-step * 256 * dst_sr // 44100)
 
-            is_filled = clock.m_read_block(out_dst, out_cnt, t_cons)
+            is_filled = clock.m_read_block(out_dst, out_cnt, t_cons).m_has_signal()
             state = clock.m_get_diagnostics()
             if state.m_underrun_count > underruns:
                 underruns = state.m_underrun_count

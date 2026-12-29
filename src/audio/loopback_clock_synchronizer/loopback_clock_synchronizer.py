@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.audio.enums import LoopbackReadState
 from src.audio.loopback_diagnostics import LoopbackDiagnostics
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.loopback_sync_constants import LoopbackSyncConstants
@@ -184,17 +185,19 @@ class LoopbackClockSynchronizer:
         finally:
             pass
 
-    def m_read_block(self, destination: np.ndarray, count: int, now_s: float) -> bool:
-        """DSP worker: fill count samples in engine time; False gives silence."""
+    def m_read_block(
+        self, destination: np.ndarray, count: int, now_s: float
+    ) -> LoopbackReadState:
+        """DSP worker: fill count samples in engine time, or say why destination stays as it is."""
         try:
             self.__m_take_timing()
             if not self.__m_drift_ctrl.m_is_primed() and not self.__m_prime(count, now_s):
-                destination[:count] = DspConstants.ZERO
-                return False
-            return self.__m_convert_block(destination, count, now_s)
+                return LoopbackReadState.PRIMING
+            if not self.__m_convert_block(destination, count, now_s):
+                return LoopbackReadState.UNDERRUN
+            return LoopbackReadState.ACTIVE
         except Exception:
-            destination[:count] = DspConstants.ZERO
-            return False
+            raise
         finally:
             pass
 
@@ -248,7 +251,6 @@ class LoopbackClockSynchronizer:
                 self.__m_drift_ctrl.m_clear_primed()
                 self.__m_resampler.m_reset()
                 self.__m_underruns += 1
-                destination[:count] = DspConstants.ZERO
                 return False
             self.__m_scratch = ScratchBuffer.s_Ensure(self.__m_scratch, needed)
             source = self.__m_scratch[:needed]
@@ -284,7 +286,10 @@ class LoopbackClockSynchronizer:
             pass
 
     def m_get_diagnostics(
-        self, event_driven: bool = False, silent_keeper_active: bool = False
+        self,
+        event_driven: bool = False,
+        silent_keeper_active: bool = False,
+        read_error_count: int = 0,
     ) -> LoopbackDiagnostics:
         """Return clocks, fill and counters, together with what the owner knows of the device."""
         try:
@@ -298,6 +303,7 @@ class LoopbackClockSynchronizer:
                 event_driven=event_driven,
                 silent_keeper_active=silent_keeper_active,
                 primed=self.__m_drift_ctrl.m_is_primed(),
+                read_error_count=read_error_count,
             )
         except Exception:
             return LoopbackDiagnostics()

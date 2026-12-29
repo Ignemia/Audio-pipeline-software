@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from src.audio.enums import LoopbackCaptureState
+from src.audio.enums import LoopbackCaptureState, LoopbackReadState
 from src.audio.i_loopback_stream import ILoopbackStream
 from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
 from src.audio.loopback_capture_link import LoopbackCaptureLink
@@ -50,7 +50,8 @@ class LoopbackReferenceService:
             self.__m_enabled: bool = False
             self.__m_active_endpoint: str = WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
             self.__m_active_device_name: str = WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
-            self.__m_has_signal: bool = False
+            self.__m_read_state: LoopbackReadState = LoopbackReadState.OFF
+            self.__m_read_error_count: int = 0
             self.__m_last_level_dbfs: float = DspBaseConstants.SILENCE_DBFS
         except Exception as exc:
             raise RuntimeError(f"Failed initializing LoopbackReferenceService: {exc}") from exc
@@ -183,7 +184,7 @@ class LoopbackReferenceService:
             )
             if matched.m_is_err():
                 return matched
-            self.__m_publish_level(None)
+            self.__m_publish_silence(LoopbackReadState.OFF)
             if not stream.m_start():
                 return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_START_FAIL, data=False)
             self.__m_capture_state = LoopbackCaptureState.RUNNING
@@ -205,7 +206,7 @@ class LoopbackReferenceService:
         """Give the DSP worker silence from now on and report the lost speaker once."""
         try:
             self.__m_enabled = False
-            self.__m_publish_level(None)
+            self.__m_publish_silence(LoopbackReadState.OFF)
             self.__m_capture_state = LoopbackCaptureState.LOST
             return RuntimeLog.s_Warning(
                 WasapiLoopbackConstants.MSG_CAPTURE_LOST,
@@ -218,38 +219,51 @@ class LoopbackReferenceService:
         finally:
             pass
 
-    def __m_publish_level(self, block: np.ndarray | None) -> bool:
-        """Show level and signal of a delivered block (None: silence); True with a signal."""
+    def __m_publish_silence(self, reason: LoopbackReadState) -> LoopbackReadState:
+        """Show why the DSP worker gets silence, and return it."""
         try:
-            if block is None:
-                self.__m_last_level_dbfs = DspBaseConstants.SILENCE_DBFS
-                self.__m_has_signal = False
-            else:
-                self.__m_last_level_dbfs = LevelMeter.s_BlockRmsDbfs(block)
-                peak = LevelMeter.s_Peak(block)
-                self.__m_has_signal = peak > DspBaseConstants.REFERENCE_SIGNAL_PEAK
-            return self.__m_has_signal
+            self.__m_last_level_dbfs = DspBaseConstants.SILENCE_DBFS
+            self.__m_read_state = reason
+            return reason
         except Exception:
-            return False
+            return reason
+        finally:
+            pass
+
+    def __m_publish_sound(self, block: np.ndarray) -> LoopbackReadState:
+        """Show the level of a delivered block; ACTIVE when it holds a signal."""
+        try:
+            self.__m_last_level_dbfs = LevelMeter.s_BlockRmsDbfs(block)
+            is_active = LevelMeter.s_Peak(block) > DspBaseConstants.REFERENCE_SIGNAL_PEAK
+            self.__m_read_state = (
+                LoopbackReadState.ACTIVE if is_active else LoopbackReadState.SILENT
+            )
+            return self.__m_read_state
+        except Exception:
+            raise
         finally:
             pass
 
     def m_read_aligned_block(
         self, dst: np.ndarray, count: int, now_s: float | None = None
-    ) -> bool:
-        """Strictly non-blocking lock-free pull of drift-corrected loopback samples."""
+    ) -> LoopbackReadState:
+        """DSP worker: fill count samples without waiting; without speaker sound they are zero."""
         try:
             if count <= 0:
-                return False
+                return LoopbackReadState.OFF
+            block = dst[:count]
+            block.fill(DspConstants.ZERO)
             if not self.__m_enabled:
-                dst[:count] = DspConstants.ZERO
-                return self.__m_publish_level(None)
-
+                return self.__m_publish_silence(LoopbackReadState.OFF)
             t_now = time.perf_counter() if now_s is None else float(now_s)
-            is_filled = self.__m_clock.m_read_block(dst, count, t_now)
-            return self.__m_publish_level(dst[:count] if is_filled else None)
+            state = self.__m_clock.m_read_block(block, count, t_now)
+            if not state.m_has_signal():
+                return self.__m_publish_silence(state)
+            return self.__m_publish_sound(block)
         except Exception:
-            return False
+            self.__m_read_error_count += 1  # shown in the status: this thread writes no log
+            dst[:count] = DspConstants.ZERO
+            return self.__m_publish_silence(LoopbackReadState.FAILED)
         finally:
             pass
 
@@ -267,7 +281,7 @@ class LoopbackReferenceService:
                 self.m_thread = None
                 self.__m_link = None
                 self.__m_enabled = False  # again: a reopen may have finished during the join
-                self.__m_publish_level(None)
+                self.__m_publish_silence(LoopbackReadState.OFF)
                 self.__m_capture_state = LoopbackCaptureState.OFF
                 return self.__m_clock.m_reset()
         except Exception:
@@ -283,6 +297,7 @@ class LoopbackReferenceService:
             return self.__m_clock.m_get_diagnostics(
                 event_driven=stream is not None and stream.m_is_event_driven(),
                 silent_keeper_active=stream is not None and stream.m_is_silent_keeper_active(),
+                read_error_count=self.__m_read_error_count,
             )
         except Exception:
             return LoopbackDiagnostics()
@@ -297,7 +312,8 @@ class LoopbackReferenceService:
                 LoopbackJsonKeys.STATE: self.__m_capture_state.value,
                 LoopbackJsonKeys.ID: self.__m_active_endpoint,
                 LoopbackJsonKeys.NAME: self.__m_active_device_name,
-                LoopbackJsonKeys.HAS_SIGNAL: self.__m_has_signal,
+                LoopbackJsonKeys.REFERENCE: self.__m_read_state.value,
+                LoopbackJsonKeys.HAS_SIGNAL: self.__m_read_state.m_has_signal(),
                 LoopbackJsonKeys.LEVEL_DBFS: round(self.__m_last_level_dbfs, 2),
             }
             status.update(self.m_get_diagnostics().m_to_dict())

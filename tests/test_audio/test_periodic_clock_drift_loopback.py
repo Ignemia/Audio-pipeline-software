@@ -6,6 +6,7 @@ import numpy as np
 
 from src.audio import (
     LoopbackJsonKeys,
+    LoopbackReadState,
     LoopbackReferenceService,
 )
 from src.dsp_core import NodeConfigMode
@@ -103,7 +104,7 @@ class TestPeriodicClockDriftLoopbackAndAec:
 
                 ref_view = ref_buf[:blk_len]
                 has_ref = svc.m_read_aligned_block(ref_view, blk_len, now_s=t_cons)
-                aec.m_set_reference_buffer(ref_view, has_ref)
+                aec.m_set_reference_buffer(ref_view, has_ref.m_has_signal())
                 y = aec.m_process(m_blk)
 
                 if t_cons >= 7.0:
@@ -128,17 +129,15 @@ class TestPeriodicClockDriftLoopbackAndAec:
             playing = True
             for _ in range(16):
                 t_cons += cons_period_s
-                playing = playing and svc.m_read_aligned_block(
-                    ref_buf[:blk_len], blk_len, now_s=t_cons
-                )
+                state = svc.m_read_aligned_block(ref_buf[:blk_len], blk_len, now_s=t_cons)
+                playing = playing and state.m_has_signal()
             assert playing is False
             factory.m_stream.m_push_packet(
                 x_spk[:pkt_frames], t_cons + 0.01, is_discontinuity=True
             )
             assert factory.m_stream.m_wait_consumed()
-            assert (
-                svc.m_read_aligned_block(ref_buf[:blk_len], blk_len, now_s=t_cons + 0.02) is False
-            )
+            state = svc.m_read_aligned_block(ref_buf[:blk_len], blk_len, now_s=t_cons + 0.02)
+            assert state is LoopbackReadState.PRIMING
             diag_after = svc.m_get_diagnostics()
             assert diag_after.m_discontinuity_count == 1
             assert diag_after.m_underrun_count == 1

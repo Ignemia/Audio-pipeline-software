@@ -122,6 +122,26 @@ class LoopbackCaptureState(Enum):
     LOST = "lost"  # speaker gone or not startable; the capture thread keeps trying
 
 
+class LoopbackReadState(Enum):
+    """What the DSP worker got for one block of the speaker reference."""
+
+    OFF = "off"  # no running capture
+    PRIMING = "priming"  # too little sound queued to start
+    UNDERRUN = "underrun"  # the queue ran empty; it fills again first
+    SILENT = "silent"  # delivered, but the speakers are quiet
+    ACTIVE = "active"  # delivered with a signal
+    FAILED = "failed"  # an exception; counted in the status
+
+    def m_has_signal(self) -> bool:
+        """Return True when the block holds speaker sound the echo canceller can use."""
+        try:
+            return self == LoopbackReadState.ACTIVE
+        except Exception:
+            return False
+        finally:
+            pass
+
+
 class BufferSizePreset(Enum):
     """Supported block sizes matching the browser workstation Settings buffer slider."""
 
@@ -190,6 +210,7 @@ __all__ = [
     "AudioEngineStatus",
     "OutputSinkState",
     "LoopbackCaptureState",
+    "LoopbackReadState",
     "BufferSizePreset",
     "MonitorOutputTarget",
     "VirtualOutputSource",

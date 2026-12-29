@@ -8,6 +8,7 @@ import pytest
 from src.audio import (
     LoopbackJsonKeys,
     LoopbackPacket,
+    LoopbackReadState,
     LoopbackReferenceService,
     WasapiMixFormat,
 )
@@ -64,7 +65,7 @@ class TestLoopbackReferenceService:
             try:
                 dst = np.ones(128, dtype=np.float32)
 
-                assert svc.m_read_aligned_block(dst, 128) is False
+                assert svc.m_read_aligned_block(dst, 128) is LoopbackReadState.OFF
                 np.testing.assert_allclose(dst, 0.0)
 
                 assert svc.m_set_target_device("default", enabled=True).m_is_ok()
@@ -79,7 +80,7 @@ class TestLoopbackReferenceService:
                 assert svc.m_ring.m_available_read() == 8 * 480
 
                 # First read: the backlog is cut to the start fill (at most 848) before playing.
-                assert svc.m_read_aligned_block(dst, 128) is True
+                assert svc.m_read_aligned_block(dst, 128) is LoopbackReadState.ACTIVE
                 assert svc.m_ring.m_available_read() <= 848
                 assert float(np.mean(dst)) > 0.5
                 assert svc.m_get_diagnostics().m_primed is True
@@ -97,7 +98,7 @@ class TestLoopbackReferenceService:
                     time.sleep(0.01)
                 assert svc.m_ring.m_available_read() == filled
 
-                assert svc.m_read_aligned_block(dst, 128) is True
+                assert svc.m_read_aligned_block(dst, 128) is LoopbackReadState.ACTIVE
                 assert svc.m_get_diagnostics().m_hard_skip_count == 1
                 assert svc.m_ring.m_available_read() == 608
             finally:
@@ -186,8 +187,9 @@ class TestLoopbackReferenceService:
                     time.sleep(0.01)
 
                 dst = np.zeros(256, dtype=np.float32)
-                assert svc.m_read_aligned_block(dst, 256) is True  # the converter starts up
-                assert svc.m_read_aligned_block(dst, 256) is True
+                # The converter starts up in the first block.
+                assert svc.m_read_aligned_block(dst, 256) is LoopbackReadState.ACTIVE
+                assert svc.m_read_aligned_block(dst, 256) is LoopbackReadState.ACTIVE
                 np.testing.assert_allclose(dst, 0.3, atol=1e-5)
             finally:
                 svc.m_stop()

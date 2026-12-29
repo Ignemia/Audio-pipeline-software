@@ -53,11 +53,11 @@ def Audio_Process_Engine_Block(
             else np.zeros(ref_len, dtype=np.float32)
         )
         ref_view = next_ref[:ref_len]
-        ref_has_signal = loopback.m_read_aligned_block(ref_view, ref_len)
+        ref_state = loopback.m_read_aligned_block(ref_view, ref_len)
 
         t_start = time.perf_counter_ns()
         block_out = pipeline.m_process_block(
-            raw_norm, far_end_reference=ref_view, ref_has_signal=ref_has_signal
+            raw_norm, far_end_reference=ref_view, ref_has_signal=ref_state.m_has_signal()
         )
         total_ns = time.perf_counter_ns() - t_start
         monitor_buf = block_out.m_get_monitor_buffer()

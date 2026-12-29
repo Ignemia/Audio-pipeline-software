@@ -59,7 +59,9 @@ class TestLoopbackRearmRace:
             dst = np.zeros(C.READ_CAPACITY, dtype=np.float32)
             while not stop.is_set():
                 try:
-                    stats["active"] += float(svc.m_read_aligned_block(dst, C.READ_COUNT))
+                    stats["active"] += float(
+                        svc.m_read_aligned_block(dst, C.READ_COUNT).m_has_signal()
+                    )
                     stats["reads"] += 1.0
                     block = dst[: C.READ_COUNT]
                     if not np.all(np.isfinite(block)):

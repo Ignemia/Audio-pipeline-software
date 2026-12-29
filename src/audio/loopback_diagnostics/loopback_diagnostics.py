@@ -18,6 +18,7 @@ class LoopbackDiagnostics:
         event_driven: bool = False,
         silent_keeper_active: bool = False,
         primed: bool = False,
+        read_error_count: int = 0,
     ) -> None:
         """Initialize diagnostic metrics snapshot."""
         try:
@@ -30,6 +31,7 @@ class LoopbackDiagnostics:
             self.m_event_driven: bool = event_driven
             self.m_silent_keeper_active: bool = silent_keeper_active
             self.m_primed: bool = primed
+            self.m_read_error_count: int = read_error_count
         except Exception as exc:
             raise RuntimeError(f"Failed initializing LoopbackDiagnostics: {exc}") from exc
         finally:
@@ -48,6 +50,7 @@ class LoopbackDiagnostics:
                 LoopbackJsonKeys.EVENT_DRIVEN: self.m_event_driven,
                 LoopbackJsonKeys.SILENT_KEEPER_ACTIVE: self.m_silent_keeper_active,
                 LoopbackJsonKeys.PRIMED: self.m_primed,
+                LoopbackJsonKeys.READ_ERROR_COUNT: self.m_read_error_count,
             }
         except Exception:
             return {}

@@ -12,6 +12,7 @@ from src.audio import (
     LoopbackCaptureState,
     LoopbackJsonKeys,
     LoopbackPacket,
+    LoopbackReadState,
     LoopbackReferenceService,
     WasapiComVtableCaller,
     WasapiLoopbackConstants,
@@ -111,7 +112,8 @@ class TestLoopbackReopen:
             queued = cls.PERIODS * cls.PERIOD
             assert cls.c_WaitFor(lambda: service.m_ring.m_available_read() >= queued)
             heard = np.zeros(cls.BLOCK, dtype=np.float32)
-            return service.m_read_aligned_block(heard, cls.BLOCK) and bool(heard[-1] > 0.2)
+            state = service.m_read_aligned_block(heard, cls.BLOCK)
+            return state.m_has_signal() and bool(heard[-1] > 0.2)
         except Exception:
             raise
         finally:
@@ -132,7 +134,7 @@ class TestLoopbackReopen:
             assert self.c_WaitFor(lambda: self.c_State(m_service) == lost)
             assert m_service.m_is_enabled() is False
             block = np.ones(self.BLOCK, dtype=np.float32)
-            assert m_service.m_read_aligned_block(block, self.BLOCK) is False
+            assert m_service.m_read_aligned_block(block, self.BLOCK) is LoopbackReadState.OFF
             np.testing.assert_array_equal(block, 0.0)
             assert self.c_WaitFor(lambda: m_speakers.m_streams[0].m_is_closed)
 
