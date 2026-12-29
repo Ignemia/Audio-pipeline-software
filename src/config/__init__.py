@@ -1,5 +1,6 @@
 """Local user configuration schema, atomic persistence, and runtime environment policies."""
 
+from src.common import RuntimeEnvironmentMode
 from src.config.config_package_info import ConfigPackageInfo
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import (
@@ -7,7 +8,6 @@ from src.config.enums import (
     ImportAction,
     ImportFieldKind,
     OverarchingPresetId,
-    RuntimeEnvironmentMode,
     SettingsExportSections,
     StorageOrigin,
     UsageProfile,

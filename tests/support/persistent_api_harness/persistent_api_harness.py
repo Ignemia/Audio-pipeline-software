@@ -66,7 +66,7 @@ class PersistentApiHarness:
                 chunk_frames=256
             )
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
-                storage_dir=rec_dir, environment_mode=""
+                storage_dir=rec_dir, environment_mode=None
             )
             self.m_loopback_service: LoopbackReferenceService = LoopbackReferenceService(
                 factory=ApiMockLoopbackFactory()

@@ -1,6 +1,6 @@
 """CLI flags, config/recording isolation paths, labels, and validation messages."""
 
-from src.config.enums import RuntimeEnvironmentMode
+from src.common import RuntimeEnvironmentMode
 from src.dsp_core import NodeIds
 
 

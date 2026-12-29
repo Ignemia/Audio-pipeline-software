@@ -1,7 +1,7 @@
 """General helpers without any audio in them: threads, files, downloads, commands, values."""
 
 from src.common.atomic_file_writer import AtomicFileWriter
-from src.common.enums import TextEnum
+from src.common.enums import RuntimeEnvironmentMode, TextEnum
 from src.common.file_digest import FileDigest
 from src.common.file_digest_cache import FileDigestCache
 from src.common.json_number import JsonNumber
@@ -23,6 +23,7 @@ __all__ = [
     "PeriodicWorker",
     "PresetCatalog",
     "RepositoryRoot",
+    "RuntimeEnvironmentMode",
     "ServiceActionCli",
     "TextEnum",
     "VerifiedFileFetcher",

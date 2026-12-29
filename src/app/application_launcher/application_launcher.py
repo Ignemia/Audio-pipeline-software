@@ -112,7 +112,7 @@ class ApplicationLauncher:
             storage = LaunchStorageFactory(options, repo_root)
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
                 storage_dir=storage.m_get_recordings_dir(),
-                environment_mode=options.m_get_environment_mode().value,
+                environment_mode=options.m_get_environment_mode(),
             )
             self.__m_engine: AudioEngineService = AudioEngineService(
                 pipeline=self.__m_pipeline,

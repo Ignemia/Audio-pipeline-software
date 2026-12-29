@@ -75,7 +75,7 @@ class M11GateApiHarness:
             )
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
                 storage_dir=rec_dir,
-                environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY.value,
+                environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
             )
             self.m_loopback_factory: ApiMockLoopbackFactory = ApiMockLoopbackFactory()
             self.m_loopback_service: LoopbackReferenceService = LoopbackReferenceService(

@@ -66,7 +66,7 @@ class ImplementedEnvApiHarness:
             )
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
                 storage_dir=rec_dir,
-                environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY.value,
+                environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
             )
             self.m_stream_factory: MockAudioStreamFactory = MockAudioStreamFactory()
             self.m_loopback_service: LoopbackReferenceService = LoopbackReferenceService(

@@ -1,6 +1,6 @@
 """Locks filters that are not implemented yet and holds the --test-env rules."""
 
-from src.config.enums import RuntimeEnvironmentMode
+from src.common import RuntimeEnvironmentMode
 from src.config.environment_constants import EnvironmentConstants
 from src.config.environment_json_keys import EnvironmentJsonKeys
 from src.dsp_core import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode

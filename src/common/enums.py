@@ -1,4 +1,4 @@
-"""Base of enumerations whose members come from settings files and requests."""
+"""TextEnum, and the enumerations that host packages below each other share."""
 
 from enum import Enum
 from typing import Self
@@ -22,3 +22,10 @@ class TextEnum(Enum):
             return None
         finally:
             pass
+
+
+class RuntimeEnvironmentMode(TextEnum):
+    """Execution environment mode controlling full workstation vs implemented-only nodes."""
+
+    FULL_WORKSTATION = "full_workstation"
+    IMPLEMENTED_ONLY = "implemented_only"

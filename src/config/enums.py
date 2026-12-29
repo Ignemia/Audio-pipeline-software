@@ -6,13 +6,6 @@ from src.common import TextEnum
 from src.config.settings_json_keys import SettingsJsonKeys
 
 
-class RuntimeEnvironmentMode(Enum):
-    """Execution environment mode controlling full workstation vs implemented-only nodes."""
-
-    FULL_WORKSTATION = "full_workstation"
-    IMPLEMENTED_ONLY = "implemented_only"
-
-
 class HardwareTier(TextEnum):
     """Hardware tier of the machine; it is saved with the settings and controls nothing."""
 

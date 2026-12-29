@@ -18,6 +18,7 @@ from src.audio.enums import RecorderStatus, TrackKind
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
 from src.audio.wav_track_writer import WavTrackWriter
+from src.common import RuntimeEnvironmentMode
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
 from src.dsp_math import LevelMeter, SpscRingBuffer
@@ -31,7 +32,7 @@ class DualTrackRecorderService:
         storage_dir: Path | None = None,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         *,
-        environment_mode: str,
+        environment_mode: RuntimeEnvironmentMode | None,
     ) -> None:
         """Initialize dual SPSC ring buffers, writer thread primitives, and accumulators."""
         try:
@@ -44,7 +45,7 @@ class DualTrackRecorderService:
                 self.__m_storage_dir = storage_dir.resolve()
 
             self.m_sample_rate: int = sample_rate
-            self.__m_environment_mode: str = environment_mode
+            self.__m_environment_mode: RuntimeEnvironmentMode | None = environment_mode
             self.__m_status: RecorderStatus = RecorderStatus.IDLE
             self.__m_raw_ring: SpscRingBuffer = SpscRingBuffer(RecorderConstants.REC_RING_CAPACITY)
             self.__m_proc_ring: SpscRingBuffer = SpscRingBuffer(RecorderConstants.REC_RING_CAPACITY)

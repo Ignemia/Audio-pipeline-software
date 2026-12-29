@@ -2,7 +2,7 @@
 
 from src.audio.recording_manifest_keys import RecordingManifestKeys
 from src.audio.track_levels import TrackLevels
-from src.common import JsonNumber
+from src.common import JsonNumber, RuntimeEnvironmentMode
 from src.dsp_core import DspBaseConstants
 from src.dsp_graph import AuditionConstants, AuditionMode
 
@@ -22,7 +22,7 @@ class RecordingManifest:
         node_params_snapshot: dict[str, object],
         raw_levels: TrackLevels,
         processed_levels: TrackLevels,
-        environment_mode: str,
+        environment_mode: RuntimeEnvironmentMode | None,
         aec_avg_erle_db: float | None = None,
         loopback_device_name: str = "",
         input_device_name: str = "",
@@ -43,7 +43,7 @@ class RecordingManifest:
             self.__m_node_params_snapshot: dict[str, object] = node_params_snapshot
             self.__m_raw_levels: TrackLevels = raw_levels
             self.__m_processed_levels: TrackLevels = processed_levels
-            self.__m_environment_mode: str = environment_mode
+            self.__m_environment_mode: RuntimeEnvironmentMode | None = environment_mode
             self.__m_aec_avg_erle_db: float | None = aec_avg_erle_db
             self.__m_loopback_device_name: str = loopback_device_name
             self.__m_input_device_name: str = input_device_name
@@ -87,7 +87,9 @@ class RecordingManifest:
                 RecordingManifestKeys.RMS_DELTA_DB: round(
                     self.__m_processed_levels.m_rms_dbfs - self.__m_raw_levels.m_rms_dbfs, 2
                 ),
-                RecordingManifestKeys.ENVIRONMENT_MODE: self.__m_environment_mode,
+                RecordingManifestKeys.ENVIRONMENT_MODE: (
+                    self.__m_environment_mode.value if self.__m_environment_mode else ""
+                ),
             }
             if self.__m_aec_avg_erle_db is not None:
                 payload[RecordingManifestKeys.AEC_AVG_ERLE_DB] = round(self.__m_aec_avg_erle_db, 2)
@@ -141,7 +143,9 @@ class RecordingManifest:
                     RecordingManifestKeys.PROC_PEAK_DBFS,
                     RecordingManifestKeys.PROC_RMS_DBFS,
                 ),
-                environment_mode=str(data.get(RecordingManifestKeys.ENVIRONMENT_MODE, "")),
+                environment_mode=RuntimeEnvironmentMode.s_TryFromStr(
+                    data.get(RecordingManifestKeys.ENVIRONMENT_MODE)
+                ),
                 aec_avg_erle_db=parsed_erle,
                 loopback_device_name=str(data.get(RecordingManifestKeys.LOOPBACK_DEVICE_NAME, "")),
                 input_device_name=str(data.get(RecordingManifestKeys.INPUT_DEVICE_NAME, "")),

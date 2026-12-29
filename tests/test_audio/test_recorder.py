@@ -25,7 +25,7 @@ class TestDualTrackRecorderService:
         """Verify synchronized dual WAV capture, frame parity, RMS delta, and delete."""
         try:
             recorder = DualTrackRecorderService(
-                storage_dir=tmp_path, sample_rate=48000, environment_mode=""
+                storage_dir=tmp_path, sample_rate=48000, environment_mode=None
             )
             assert recorder.m_get_status() == RecorderStatus.IDLE
 
@@ -97,7 +97,7 @@ class TestDualTrackRecorderService:
     def test_path_traversal_recording_id_rejected(self, tmp_path: Path) -> None:
         """Verify unsafe path traversal recording IDs are rejected on read and delete."""
         try:
-            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode="")
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
             for bad_id in ("../etc/passwd", "..\\..\\secret", "a/b", "x"):
                 assert recorder.m_get_audio_file_path(bad_id, TrackKind.RAW_INPUT).m_is_err()
                 assert recorder.m_delete_recording(bad_id).m_is_err()
@@ -115,7 +115,7 @@ class TestDualTrackRecorderService:
                 '"raw_peak_dbfs": "loud", "raw_rms_dbfs": -20.0}',
                 encoding="utf-8",
             )
-            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode="")
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
             takes = recorder.m_list_recordings()
             assert [take.m_get_recording_id() for take in takes] == ["rec_damaged"]
             payload = takes[0].m_to_dict()
