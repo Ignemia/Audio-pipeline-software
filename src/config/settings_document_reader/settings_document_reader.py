@@ -55,7 +55,7 @@ class SettingsDocumentReader:
                 return reading.m_as_error()
             return parsed.m_as_complete()
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:
             pass
 
@@ -104,11 +104,10 @@ class SettingsDocumentReader:
 
     @staticmethod
     def c_Failed(exc: Exception) -> ServiceResult[ParsedSettings]:
-        """Return the error of an unexpected failure."""
+        """Return the error of an unexpected failure, which says nothing about the content."""
         try:
             return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_ROOT}: {exc}",
-                code=StatusCode.INVALID_PARAMETER,
+                f"{SettingsSchemaConstants.MSG_DOCUMENT_NOT_READ}: {exc}", code=StatusCode.ERROR
             )
         except Exception:
             raise

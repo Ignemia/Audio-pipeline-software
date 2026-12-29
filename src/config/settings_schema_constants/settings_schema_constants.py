@@ -74,6 +74,7 @@ class SettingsSchemaConstants:
         "The speech detector ResonantVAD is no longer part of the app. The speech gate uses Silero."
     )
     MSG_INVALID_ROOT: str = "Settings payload root must be a JSON object"
+    MSG_DOCUMENT_NOT_READ: str = "The settings could not be read"
     MSG_NO_SECTION: str = "The settings hold no section, so nothing was changed"
     MSG_INVALID_BUFFER: str = "Unsupported buffer size; expected {}, or {}".format(
         ", ".join(str(preset.value) for preset in list(BufferSizePreset)[:-1]),

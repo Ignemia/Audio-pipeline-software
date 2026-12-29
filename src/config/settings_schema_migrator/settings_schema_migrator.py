@@ -118,10 +118,14 @@ class SettingsSchemaMigrator:
             )
 
             return ServiceResult.s_Ok(upgraded, SettingsSchemaConstants.MSG_MIGRATED_OK)
+        except RecursionError as exc:
+            return ServiceResult.s_Err(
+                f"{SettingsSchemaConstants.MSG_INVALID_ROOT}: {exc}",
+                code=StatusCode.INVALID_PARAMETER,
+            )
         except Exception as exc:
             return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_SCHEMA_VERSION}: {exc}",
-                code=StatusCode.INVALID_PARAMETER,
+                f"{SettingsSchemaConstants.MSG_MIGRATION_FAILED}: {exc}", code=StatusCode.ERROR
             )
         finally:
             pass

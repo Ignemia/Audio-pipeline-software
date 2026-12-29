@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -15,6 +16,8 @@ from src.config import (
     SettingsSchemaConstants,
     StorageOrigin,
 )
+from src.config.global_settings_model import GlobalSettingsModel
+from src.config.settings_upgrade_v4 import SettingsUpgradeV4
 from src.config.state_store_constants import StateStoreConstants
 from src.dsp_core import NodeIds
 
@@ -126,6 +129,46 @@ class TestSettingsFileHeld:
             loaded = repo.m_load().m_get_data()
             assert loaded is not None
             assert loaded.m_get_origin() == StorageOrigin.DISK_BACKUP
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("version", [CURRENT, 4])
+    @pytest.mark.parametrize("failure", [MemoryError("no room"), KeyError("own mistake")])
+    def test_a_failure_of_the_app_does_not_damage_the_file(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: int, failure: Exception
+    ) -> None:
+        """Too little memory while the content is upgraded or parsed says nothing about it."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            self.c_Write(repo.m_get_settings_path(), 256, version)
+            self.c_Write(repo.m_get_backup_path(), 512, version)
+            before = self.c_Files(tmp_path)
+            owner, name = (GlobalSettingsModel, "s_FromDictLenient")
+            if version != CURRENT:
+                owner, name = (SettingsUpgradeV4, "s_Upgrade")
+            with monkeypatch.context() as short:
+                short.setattr(owner, name, Mock(side_effect=failure))
+                assert repo.m_load().m_is_err()
+                assert repo.m_save(DefaultSettingsFactory.s_CreateDefaultDocument()).m_is_err()
+            assert self.c_Files(tmp_path) == before
+            assert repo.m_load().m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("text", ["[" * 200_000, '{"global": ' + "[" * 200_000])
+    def test_a_file_nested_too_deeply_is_damaged(self, tmp_path: Path, text: str) -> None:
+        """No later start could read it either, so it is set aside and the app can save."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            repo.m_get_settings_path().write_text(text, encoding="utf-8")
+            loaded = repo.m_load().m_get_data()
+            assert loaded is not None
+            assert loaded.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
+            assert list(tmp_path.glob("*.corrupt*"))
         except Exception:
             raise
         finally:

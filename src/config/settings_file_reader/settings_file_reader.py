@@ -45,7 +45,7 @@ class SettingsFileReader:
                     parse_constant=SettingsFileReader.s_RejectNonFinite,
                     parse_float=SettingsFileReader.s_ReadFloat,
                 )
-            except (json.JSONDecodeError, ValueError, OverflowError) as exc:
+            except (json.JSONDecodeError, ValueError, OverflowError, RecursionError) as exc:
                 return ServiceResult.s_Err(
                     f"{StorageConstants.MSG_INVALID_JSON}: {exc}",
                     code=StatusCode.INVALID_PARAMETER,
@@ -55,14 +55,17 @@ class SettingsFileReader:
             parsed = reading.m_get_data()
             if reading.m_is_err() or parsed is None:
                 return ServiceResult.s_Err(
-                    reading.m_get_message(), code=StatusCode.INVALID_PARAMETER
+                    reading.m_get_message(), code=reading.m_get_code()
                 )
             return ServiceResult.s_Ok(SettingsFileContent(parsed, raw_text))
-        except Exception as exc:
-            is_unread = isinstance(exc, MemoryError)
+        except UnicodeDecodeError as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}",
-                code=StatusCode.ERROR if is_unread else StatusCode.INVALID_PARAMETER,
+                code=StatusCode.INVALID_PARAMETER,
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}", code=StatusCode.ERROR
             )
         finally:
             pass
