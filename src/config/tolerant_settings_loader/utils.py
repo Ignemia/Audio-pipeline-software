@@ -1,7 +1,6 @@
 """Stateless helpers for TolerantSettingsLoader version and skipped content handling."""
 
 from src.common import NodeIdNormalizer
-from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.eq_preset_library_model import EqPresetLibraryModel
 from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.import_report_constants.enums import ImportAction
@@ -199,11 +198,7 @@ def Config_Drop_Missing_Own_Preset(
     """
     try:
         equalizer = nodes.get(NodeIds.EQ)
-        prefix = EqPresetLibraryConstants.ACTIVE_OWN_PREFIX
-        name = "" if equalizer is None else equalizer.m_get_active_preset() or ""
-        if equalizer is None or not name.startswith(prefix):
-            return nodes
-        if presets.m_find_own(name.removeprefix(prefix)) is not None:
+        if equalizer is None or not presets.m_is_missing(equalizer.m_get_active_preset()):
             return nodes
         report.m_add_note(SettingsImportConstants.MSG_EQ_OWN_PRESET_MISSING)
         return {**nodes, NodeIds.EQ: equalizer.m_with_updates(active_preset=None)}

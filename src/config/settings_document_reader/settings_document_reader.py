@@ -3,6 +3,7 @@
 from src import AppMetadata
 from src.common import NodeIdNormalizer
 from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.eq_preset_library_model import EqPresetLibraryModel
 from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.graph_edge_parser import GraphEdgeParser
@@ -15,7 +16,7 @@ from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.ui_window_settings import UiWindowSettings
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import AuditionMode, AuditionSelection, GraphEdge
 
 
@@ -87,10 +88,14 @@ class SettingsDocumentReader:
             )
             document = SettingsDocumentReader.c_ReadGraph(raw, document, refused)
             section = raw.get(keys.EQ_PRESETS)
+            eq_presets = EqPresetSectionReader.s_ReadSaved(section, can_rename=True)
             document = document.m_with_updates(
+                nodes=SettingsDocumentReader.c_DropMissingPreset(
+                    document.m_get_nodes(), eq_presets
+                ),
                 node_positions=SettingsDocumentReader.c_ReadPositions(raw, defaults, refused),
                 ui=SettingsDocumentReader.c_ReadUi(raw, defaults, refused),
-                eq_presets=EqPresetSectionReader.s_ReadSaved(section, can_rename=True),
+                eq_presets=eq_presets,
             )
             refused_presets = EqPresetSectionReader.s_ReadSaved(section).m_get_problems()
             return ServiceResult.s_Ok(
@@ -174,6 +179,21 @@ class SettingsDocumentReader:
             return nodes
         except Exception as exc:
             raise RuntimeError("Failed to read the node settings") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_DropMissingPreset(
+        nodes: dict[str, NodeSettingsModel], presets: EqPresetLibraryModel
+    ) -> dict[str, NodeSettingsModel]:
+        """Put the equalizer on Custom when the own preset it names was dropped; its curve stays."""
+        try:
+            equalizer = nodes.get(NodeIds.EQ)
+            if equalizer is None or not presets.m_is_missing(equalizer.m_get_active_preset()):
+                return nodes
+            return {**nodes, NodeIds.EQ: equalizer.m_with_updates(active_preset=None)}
+        except Exception as exc:
+            raise RuntimeError("Failed to check the preset of the equalizer") from exc
         finally:
             pass
 

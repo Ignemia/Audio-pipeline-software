@@ -128,6 +128,29 @@ class TestEqPresetTransfer:
         finally:
             pass
 
+    def test_a_dropped_own_preset_leaves_the_equalizer_on_custom_at_the_start(
+        self, tmp_path: Path
+    ) -> None:
+        """The preset cannot be read, so only the curve stays; a readable one keeps its name."""
+        try:
+            rig = Rig(tmp_path)
+            name = f"own:{rig.m_save('Mine')}"
+            rig.m_set_equalizer(name)
+            again = Rig(tmp_path)
+            assert again.m_equalizer().m_get_active_preset() == name
+
+            raw = again.m_file()
+            raw[SECTION]["own"][0]["hidden"] = "no"
+            again.m_repo.m_get_settings_path().write_text(json.dumps(raw), encoding="utf-8")
+            damaged = Rig(tmp_path)
+
+            assert damaged.m_equalizer().m_get_active_preset() is None
+            assert damaged.m_equalizer().m_get_params() == again.m_equalizer().m_get_params()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_import_stops_at_fifty(self) -> None:
         """A file cannot push the list past the limit."""
         try:

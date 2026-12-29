@@ -48,6 +48,18 @@ class EqPresetLibraryModel:
         finally:
             pass
 
+    def m_is_missing(self, active_preset: str | None) -> bool:
+        """Return True when an equalizer's preset name means an own preset that is not here."""
+        try:
+            prefix = EqPresetLibraryConstants.ACTIVE_OWN_PREFIX
+            if active_preset is None or not active_preset.startswith(prefix):
+                return False
+            return self.m_find_own(active_preset.removeprefix(prefix)) is None
+        except Exception as exc:
+            raise ValueError("Failed to look for the preset of the equalizer") from exc
+        finally:
+            pass
+
     def m_get_hidden_builtins(self) -> tuple[str, ...]:
         """Return the ids of the hidden built-in presets."""
         try:
