@@ -20,7 +20,7 @@ Hierarchy:
 - **Active Phase**: `Phase 4 (Graphic EQ + Live RTA & AI / Acoustic Noise Reduction)` — M14 (visual equalizer and voice presets), M15 (live spectrum) and M16 (AI Denoise) are implemented, with their manual tests in [`BACKLOG.md`](./BACKLOG.md); M17 is pending.
 - **M-GUI** (new GUI and the name Simply Voice): implemented, code reviewed and merged (PR #7); manual test TC32 is in the backlog, the final right-click menu (Task GUI-005) is open. Last review: [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md).
 - **Phases 1–3**: implemented (M01–M13); their open hardware checks are in [`BACKLOG.md`](./BACKLOG.md) and in the **Phase 1–3 Hardware Verification Checklist** below. Deferred to the late prototype stage: speaker recognition (13-004) and the push-to-talk scanner (13-005). `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**.
-- **Phase 5**: M21 Tasks 21-001A (settings export/import), 21-002A (virtual-input output) and 21-006 (setup paths, built pages out of git) are implemented, 21-006 without its code review; 21-007 (hardware tier, warnings, node delay) is approved and being built; 21-001, 21-002B, 21-003, 21-005 and M18–M20 are open.
+- **Phase 5**: M21 Tasks 21-001A (settings export/import), 21-002A (virtual-input output) and 21-006 (setup paths, built pages out of git) are implemented, 21-006 without its code review; 21-007 (hardware tier, warnings, node delay) has a prototype; 21-001, 21-002B, 21-003, 21-005 and M18–M20 are open.
 - **Parallel Refactor Track (DSP Library Set)**: complete (S0–S4). Legacy plan: [`docs/plans/_legacy/dsp_library_set_plan.html`](./docs/plans/_legacy/dsp_library_set_plan.html).
 - **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13, 16, 17 and 19 verified, TC17 without its restart leg; all others in [`BACKLOG.md`](./BACKLOG.md)).
 - **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md). Clicking bursts heard on calls, first priority: `KD-076`, `KD-078` open; `KD-069`, `KD-073`, `KD-074` in progress (main fix in, a rest left); `KD-068`, `KD-072` mitigated; `KD-070`, `KD-071`, `KD-075`, `KD-077` resolved on 2026-12-29 (none of it listened to on a call yet). Also open: `KD-067` (total delay too long), `KD-061` (echo canceller resets itself in the closed-loop test), `KD-079` (audio, API and web page are not independent), `KD-080` (start and setup scripts written twice). Deferred: `KD-008`, `KD-009` (output sink, until Phase 5 is complete), `KD-063`, `KD-064` (Inworld, the separate Rust version). All other entries are resolved; the hardware checks still due are in [`BACKLOG.md`](./BACKLOG.md).
@@ -1043,9 +1043,9 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
 - [ ] Read processor, memory and graphics card, give the PC a tier, warn about models that are too heavy for the part they run on, and show the estimated delay of every filter; the saved `hardware_tier` goes
   - [x] Plan ([`docs/plans/m21_hardware_tier_plan.md`](./docs/plans/m21_hardware_tier_plan.md))
   - [x] Plan review (approved by the user 2026-12-29)
-  - [ ] Implement
+  - [ ] Implement (prototype 2026-12-29; what is still open stands in section 17 of the plan)
   - [ ] Implementation code review
-  - [ ] Write unit tests
+  - [ ] Write unit tests (prototype: `tests/test_hardware/`, `tests/test_app/test_node_delay_estimator.py`)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Manual testing (a laptop with fast and slow cores, a Linux PC, a Mac, a PC without a separate card; delay through real devices against the estimate)

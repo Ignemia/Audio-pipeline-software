@@ -442,3 +442,20 @@ One commit each, each with its tests; all gates green before the next.
 ## 16. Answers of the maintainer (2026-12-29)
 
 1. Tiers: as in section 5.4. 2. Short processor test: yes, once per PC, never during a game or a recording. 3. Node delay in each filter's dialog and in the list behind "Total delay", not on the cards. 4. The saved `hardware_tier` goes; the test bar only simulates. 5. "Close to the limit" from 7 of 10 ms.
+
+## 17. Prototype of 2026-12-29 and what waits
+
+The maintainer cut the work to a prototype; the review loop comes first. Later: processor test, saved profile, speed history, `FilterCostTable`, Linux and Mac readers, simulated tiers, the other warnings, a delay formula per node in `DSP_SPECIFICATION.md`.
+
+Step 0 was measured before the cut (whole chain at real pace with speech, speaker sound and an EQ curve; median / p95 in ms; one run at lowest priority with a processor cap on a PC about 25 % busy, so on the slow side):
+
+| Filter | 256 samples | 512 | 1024 |
+|---|---:|---:|---:|
+| Echo cancelling | 0.77 / 1.16 | 1.45 / 1.95 | 3.28 / 4.22 |
+| Limiter | 0.29 / 0.46 | 0.40 / 0.72 | 0.80 / 1.35 |
+| Compressor | 0.23 / 0.36 | 0.34 / 0.64 | 0.78 / 1.19 |
+| Noise gate | 0.15 / 0.25 | 0.20 / 0.36 | 0.33 / 0.55 |
+| Every other node, at most | | | 0.10 / 0.26 |
+| **All together** | **1.80 / 2.39** | **2.90 / 3.64** | **5.81 / 7.15** |
+
+Echo cancelling needs nearly twice the time of table 3.1, the whole chain about 1.7 times.
