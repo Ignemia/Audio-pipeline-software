@@ -40,7 +40,7 @@ class TestWavAndRenderer:
             pass
 
     def test_length_preserved_and_stereo_independent(self, tmp_path: Path) -> None:
-        """Verify stereo WAV preserves frame count and renders 2 independent channels."""
+        """A silent right channel stays silent and the left one renders as a mono file does."""
         try:
             left = GoldenSignalFactory.s_VocalLike(5000)
             right = np.zeros(5000, dtype=np.float32)
@@ -57,7 +57,18 @@ class TestWavAndRenderer:
             )
             _, data = wavfile.read(str(out_wav))
             assert data.shape == (5000, 2)
-            assert np.isfinite(data).all()
+            assert not data[:, 1].any()
+            mono_in = CliTestHelper.s_WriteWav(tmp_path / "mono.wav", left)
+            mono_out = tmp_path / "mono_out.wav"
+            assert (
+                NodeCliRunner.s_Run(
+                    NoiseGateNode, ["-i", str(mono_in), "-o", str(mono_out)], GateParamKeys
+                )
+                == 0
+            )
+            _, mono = wavfile.read(str(mono_out))
+            assert np.abs(mono).max() > 0.0
+            np.testing.assert_array_equal(data[:, 0], mono)
             report = json.loads((tmp_path / "r.json").read_text())
             assert report["channels"] == 2 and len(report["telemetry"]) == 2
         except Exception:
