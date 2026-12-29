@@ -40,9 +40,10 @@ class TestFailedSideResultsApi:
         """The echo canceller has no reference signal; the change is live all the same."""
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
+            assert h.m_engine.m_start().m_is_ok()
             monkeypatch.setattr(
                 h.m_loopback_service,
-                "m_set_target_device",
+                "m_start_capture",
                 lambda *_args, **_kwargs: ServiceResult.s_Err("no speakers", data=False),
             )
 

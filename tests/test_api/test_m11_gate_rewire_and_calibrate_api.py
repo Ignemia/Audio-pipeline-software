@@ -20,6 +20,7 @@ class TestM11GateRewireAndCalibrateApi:
         rec_dir = tmp_path / "rec"
         h1 = ApiHarness(cfg_dir, rec_dir)
         try:
+            assert h1.m_engine.m_start().m_is_ok()
             code, resp = h1.m_request_json(
                 "POST",
                 "/api/graph/edges",

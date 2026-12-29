@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from src.app import SpeechGateApiWiring
-from src.audio import AudioEngineStatus
+from src.audio import AudioEngineStatus, LoopbackTarget
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from tests.support.engine_stack import EngineStack
@@ -56,16 +56,16 @@ class TestSpeechHookEngineState:
             monkeypatch.setattr(pipeline, "m_get_voice_activity_sources", lambda: [source])
             seen: list[tuple[AudioEngineStatus, int]] = []
 
-            def open_loopback(**_kwargs: object) -> ServiceResult[bool]:
+            def open_loopback(*_args: object) -> ServiceResult[bool]:
                 """Note what the hook sees while the engine waits for the device."""
                 live = SpeechGateApiWiring.s_GetLiveSources(pipeline, engine)
                 seen.append((engine.m_get_status(), len(live)))
                 return ServiceResult.s_Ok(True)
 
             monkeypatch.setattr(
-                engine.m_get_loopback_service(), "m_set_target_device", open_loopback
+                engine.m_get_loopback_service(), "m_start_capture", open_loopback
             )
-            assert engine.m_arm_loopback_target("", True).m_is_ok()
+            assert engine.m_set_loopback_target(LoopbackTarget("", True)).m_is_ok()
             try:
                 assert engine.m_start().m_is_ok()
                 assert seen == [(AudioEngineStatus.STARTING, 1)]

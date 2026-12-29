@@ -68,7 +68,7 @@ class TestLoopbackReferenceService:
                 assert svc.m_read_aligned_block(dst, 128) is LoopbackReadState.OFF
                 np.testing.assert_allclose(dst, 0.0)
 
-                assert svc.m_set_target_device("default", enabled=True).m_is_ok()
+                assert svc.m_start_capture("default").m_is_ok()
                 for idx in range(8):
                     factory.m_stream.m_push_packet(
                         np.full(480, 0.1 * (idx + 1), dtype=np.float32), is_silent=False
@@ -173,7 +173,7 @@ class TestLoopbackReferenceService:
             factory = MockLoopbackFactory(sample_rate=48000)
             svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
             try:
-                assert svc.m_set_target_device(MockLoopbackFactory.SPEAKERS, enabled=True).m_is_ok()
+                assert svc.m_start_capture(MockLoopbackFactory.SPEAKERS).m_is_ok()
                 assert svc.m_is_enabled() is True
 
                 assert svc.m_update_sample_rate(sample_rate=48000, block_size=256) is True
@@ -212,7 +212,7 @@ class TestLoopbackReferenceService:
                 setattr(factory, refusal, False)
             svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
             try:
-                assert svc.m_set_target_device(endpoint_id, enabled=True).m_is_err()
+                assert svc.m_start_capture(endpoint_id).m_is_err()
                 assert svc.m_is_enabled() is False
             finally:
                 svc.m_stop()

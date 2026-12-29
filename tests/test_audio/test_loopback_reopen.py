@@ -14,6 +14,7 @@ from src.audio import (
     LoopbackPacket,
     LoopbackReadState,
     LoopbackReferenceService,
+    LoopbackTarget,
     WasapiComVtableCaller,
     WasapiLoopbackConstants,
     WasapiMixFormat,
@@ -124,7 +125,7 @@ class TestLoopbackReopen:
     ) -> None:
         """An unplugged headset shows as lost, gives silence, and is heard again when it is back."""
         try:
-            assert m_service.m_set_target_device(Speakers.HEADSET).m_is_ok()
+            assert m_service.m_start_capture(Speakers.HEADSET).m_is_ok()
             assert self.c_CanHear(m_service, m_speakers)
             assert self.c_WaitFor(lambda: m_speakers.m_streams[0].m_awake_calls > 0)
 
@@ -154,7 +155,7 @@ class TestLoopbackReopen:
         """A speaker that does not open or start is reported as an error and tried again."""
         try:
             setattr(m_speakers, flaw, False)
-            result = m_service.m_set_target_device(Speakers.HEADSET)
+            result = m_service.m_start_capture(Speakers.HEADSET)
             assert result.m_is_err()
             assert m_service.m_is_enabled() is False
             assert self.c_State(m_service) == LoopbackCaptureState.LOST.value
@@ -174,7 +175,7 @@ class TestLoopbackReopen:
         """384 kHz gives an error with the rate, not an echo reference at the wrong speed."""
         try:
             m_speakers.m_sample_rate = 384000
-            result = m_service.m_set_target_device(Speakers.HEADSET)
+            result = m_service.m_start_capture(Speakers.HEADSET)
             assert result.m_is_err() and "384000" in result.m_get_message()
             assert m_service.m_is_enabled() is False
             assert self.c_State(m_service) == LoopbackCaptureState.LOST.value
@@ -192,7 +193,7 @@ class TestLoopbackReopen:
         """After a stop a lost speaker stays closed, also when it comes back."""
         try:
             m_speakers.m_is_plugged_in = False
-            assert m_service.m_set_target_device(Speakers.HEADSET).m_is_err()
+            assert m_service.m_start_capture(Speakers.HEADSET).m_is_err()
             thread = m_service.m_thread
             assert thread is not None and thread.is_alive()
             assert m_service.m_stop()
@@ -209,7 +210,7 @@ class TestLoopbackReopen:
     ) -> None:
         """'default' moves with the Windows default speaker while the old one still plays."""
         try:
-            assert m_service.m_set_target_device("default").m_is_ok()
+            assert m_service.m_start_capture("default").m_is_ok()
             assert m_service.m_get_active_device_name() == "Headset"
             m_speakers.m_default_id = Speakers.SPEAKERS
             assert self.c_WaitFor(lambda: len(m_speakers.m_streams) == 2)
@@ -226,7 +227,7 @@ class TestLoopbackReopen:
     ) -> None:
         """The cable carries the user's own voice: following it would cancel that voice."""
         try:
-            assert m_service.m_set_target_device("default").m_is_ok()
+            assert m_service.m_start_capture("default").m_is_ok()
             m_speakers.m_default_id = Speakers.CABLE
             time.sleep(self.SHORT_S * 20)
             assert self.c_IsRunning(m_service)
@@ -257,14 +258,65 @@ class TestLoopbackReopen:
                 service, "_LoopbackReferenceService__m_factory", speakers
             )
             try:
-                assert engine.m_set_loopback_target(Speakers.HEADSET, True).m_is_err()
+                assert engine.m_start().m_is_ok()
+                wish = LoopbackTarget(Speakers.HEADSET, True)
+                assert engine.m_set_loopback_target(wish).m_is_err()
                 assert engine.m_is_loopback_wanted() is True
-                service.m_stop()
+                assert engine.m_stop().m_is_ok()
                 speakers.m_is_plugged_in = True
                 assert engine.m_start().m_is_ok()
                 assert self.c_IsRunning(service)
             finally:
                 engine.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_speaker_is_captured_only_while_the_engine_runs(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """QUALITY-AUDIO-14: a wish made while the engine is off opens nothing until it starts."""
+        try:
+            engine = EngineStack(tmp_path).m_engine
+            service = engine.m_get_loopback_service()
+            speakers = Speakers()
+            monkeypatch.setattr(service, "_LoopbackReferenceService__m_factory", speakers)
+            try:
+                wish = LoopbackTarget(Speakers.HEADSET, True)
+                assert engine.m_set_loopback_target(wish).m_is_ok()
+                assert service.m_thread is None and speakers.m_streams == []
+                assert engine.m_start().m_is_ok()
+                assert self.c_IsRunning(service)
+                assert engine.m_stop().m_is_ok()
+                assert service.m_start_capture(Speakers.HEADSET).m_is_ok()
+                assert engine.m_stop().m_is_ok()
+                assert service.m_thread is None
+            finally:
+                service.m_stop()
+                engine.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_switching_off_does_not_look_for_speakers(
+        self,
+        m_service: LoopbackReferenceService,
+        m_speakers: Speakers,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """QUALITY-AUDIO-24: a scan activates every speaker, under the lock of the engine."""
+        try:
+            scans: list[int] = []
+            find = m_speakers.m_list_render_devices
+            assert m_service.m_start_capture(Speakers.HEADSET).m_is_ok()
+            monkeypatch.setattr(
+                m_speakers, "m_list_render_devices", lambda: scans.append(1) or find()
+            )
+            assert m_service.m_stop()
+            assert m_service.m_stop()
+            assert scans == []
         except Exception:
             raise
         finally:

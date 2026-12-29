@@ -21,7 +21,7 @@ class TestLoopbackSkippedPackets:
         try:
             factory = PeriodicDriftMockFactory(sample_rate=RATE, period_frames=PERIOD)
             svc = LoopbackReferenceService(factory=factory, sample_rate=RATE, block_size=BLOCK)
-            assert svc.m_set_target_device("{mock-periodic}", enabled=True).m_is_ok()
+            assert svc.m_start_capture("{mock-periodic}").m_is_ok()
             return svc
         except Exception:
             raise

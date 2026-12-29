@@ -92,7 +92,7 @@ class TestWorkerThreadPriority:
         calls = self.c_RecordCalls(monkeypatch)
         loopback = LoopbackReferenceService(factory=MockLoopbackFactory())
         try:
-            assert loopback.m_set_target_device("default", True).m_is_ok()
+            assert loopback.m_start_capture("default").m_is_ok()
         except Exception:
             raise
         finally:

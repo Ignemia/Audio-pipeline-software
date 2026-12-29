@@ -55,7 +55,7 @@ class TestLoopbackReadState:
         svc = LoopbackReferenceService(factory=factory, sample_rate=RATE, block_size=BLOCK)
         try:
             assert self.s_Read(svc, 1.0) is LoopbackReadState.OFF
-            assert svc.m_set_target_device("{mock-periodic}", enabled=True).m_is_ok()
+            assert svc.m_start_capture("{mock-periodic}").m_is_ok()
             assert self.s_Read(svc, 1.0) is LoopbackReadState.PRIMING
 
             now_s = self.s_Deliver(svc, 0, 8, 0.5)

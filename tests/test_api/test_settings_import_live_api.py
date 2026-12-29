@@ -179,7 +179,7 @@ class TestSettingsImportLiveApi:
                     StateStoreConstants.MSG_SOLO_NOT_RESET,
                 ),
                 "speakers": (
-                    h.m_engine, "m_arm_loopback_target", refusal,
+                    h.m_engine, "m_set_loopback_target", refusal,
                     StateStoreConstants.MSG_SPEAKER_CAPTURE,
                 ),
             }[part]  # fmt: skip

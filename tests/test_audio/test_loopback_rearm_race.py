@@ -88,16 +88,16 @@ class TestLoopbackRearmRace:
         stats = {"reads": 0.0, "active": 0.0, "nonfinite": 0.0, "max_abs": 0.0, "escaped": 0.0}
         reader = threading.Thread(target=self.c_ReadLoop, args=(svc, stop, stats), daemon=True)
         try:
-            assert svc.m_set_target_device(ToneLoopbackFactory.ENDPOINT_A, True).m_is_ok()
+            assert svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_A).m_is_ok()
             reader.start()
             time.sleep(C.WARMUP_S)
             cycles = 0
             deadline = time.monotonic() + C.PROBE_S
             while time.monotonic() < deadline:
-                assert svc.m_set_target_device(ToneLoopbackFactory.ENDPOINT_B, True).m_is_ok()
+                assert svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_B).m_is_ok()
                 assert svc.m_update_sample_rate(*C.RATES[0])
-                assert svc.m_set_target_device(ToneLoopbackFactory.ENDPOINT_B, False).m_is_ok()
-                assert svc.m_set_target_device(ToneLoopbackFactory.ENDPOINT_A, True).m_is_ok()
+                assert svc.m_stop()
+                assert svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_A).m_is_ok()
                 assert svc.m_update_sample_rate(*C.RATES[1])
                 cycles += 1
             stop.set()

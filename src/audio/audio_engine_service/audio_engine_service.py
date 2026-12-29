@@ -27,6 +27,7 @@ from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.i_node_command_executor import INodeCommandExecutor
 from src.audio.loopback_reference_service import LoopbackReferenceService
+from src.audio.loopback_target import LoopbackTarget
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
 from src.audio.worker_command_executor import WorkerCommandExecutor
 from src.dsp_core import DspErrorText, DspLog, NodeFaultConstants, ServiceResult
@@ -75,8 +76,9 @@ class AudioEngineService:
                     block_size=self.__m_config.m_get_buffer_size_samples(),
                 )
             )
-            self.__m_loopback_desired: bool = self.__m_loopback.m_is_enabled()
-            self.__m_loopback_endpoint: str = self.__m_loopback.m_get_active_endpoint_id()
+            self.__m_loopback_target: LoopbackTarget = LoopbackTarget(
+                self.__m_loopback.m_get_active_endpoint_id(), self.__m_loopback.m_is_enabled()
+            )
             self.__m_status: AudioEngineStatus = AudioEngineStatus.NOT_INITIATED
             self.__m_lifecycle_lock: threading.RLock = threading.RLock()
             self.__m_in_ring: SpscRingBuffer = Audio_Ensure_Input_Ring(
@@ -210,36 +212,29 @@ class AudioEngineService:
     def m_is_loopback_wanted(self) -> bool:
         """Return True when speaker loopback capture is wanted, running or not."""
         try:
-            return self.__m_loopback_desired
+            return self.__m_loopback_target.m_should_run
         except Exception:
             return False
         finally:
             pass
 
-    def m_arm_loopback_target(self, endpoint_id: str, enabled: bool) -> ServiceResult[bool]:
-        """Arm loopback endpoint without starting COM capture until engine is running."""
-        try:
-            with self.__m_lifecycle_lock:
-                if self.m_is_running():
-                    return self.m_set_loopback_target(endpoint_id=endpoint_id, enabled=enabled)
-                self.__m_loopback_endpoint = endpoint_id  # the loopback service cleans it
-                self.__m_loopback_desired = enabled
-                if not enabled:
-                    self.__m_loopback.m_stop()
-                return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_LOOPBACK_ARMED)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Arm loopback failed: {exc}", data=False)
-        finally:
-            pass
+    def m_set_loopback_target(self, target: LoopbackTarget) -> ServiceResult[bool]:
+        """Remember which speaker to capture; it is captured only while the engine runs.
 
-    def m_set_loopback_target(self, endpoint_id: str, enabled: bool) -> ServiceResult[bool]:
-        """Switch or toggle speaker loopback capture target cleanly."""
+        The wish stays also when the speaker cannot be opened: it is retried.
+        """
         try:
             with self.__m_lifecycle_lock:
-                self.__m_loopback_endpoint = endpoint_id
-                res = self.__m_loopback.m_set_target_device(endpoint_id, enabled=enabled)
-                self.__m_loopback_desired = enabled  # kept on failure: it is retried
-                return res
+                self.__m_loopback_target = target
+                if self.m_is_running() and target.m_should_run:
+                    return self.__m_loopback.m_start_capture(target.m_device)
+                self.__m_loopback.m_stop()
+                return ServiceResult.s_Ok(
+                    True,
+                    AudioEngineConstants.MSG_LOOPBACK_ARMED
+                    if target.m_should_run
+                    else AudioEngineConstants.MSG_LOOPBACK_OFF,
+                )
         except Exception as exc:
             return ServiceResult.s_Err(f"Set loopback target failed: {exc}", data=False)
         finally:
@@ -346,10 +341,8 @@ class AudioEngineService:
                     new_worker.start()
                     if not self.__m_input_stream.m_start():
                         raise RuntimeError(AudioEngineConstants.MSG_INPUT_NOT_STARTED)
-                    if self.__m_loopback_desired and not self.__m_loopback.m_is_enabled():
-                        self.__m_loopback.m_set_target_device(
-                            endpoint_id=self.__m_loopback_endpoint, enabled=True
-                        )
+                    if self.__m_loopback_target.m_should_run:
+                        self.__m_loopback.m_start_capture(self.__m_loopback_target.m_device)
                     self.__m_status = AudioEngineStatus.RUNNING
                     return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STARTED)
                 except Exception as exc:
@@ -374,6 +367,7 @@ class AudioEngineService:
         try:
             with self.__m_lifecycle_lock:
                 if self.__m_status in (AudioEngineStatus.NOT_INITIATED, AudioEngineStatus.STOPPED):
+                    self.__m_loopback.m_stop()
                     self.__m_status = AudioEngineStatus.STOPPED
                     return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STOPPED)
 

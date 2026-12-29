@@ -24,6 +24,7 @@ from src.audio import (
     DeviceDiscoveryService,
     DualTrackRecorderService,
     INodeCommandExecutor,
+    LoopbackTarget,
     WasapiLoopbackConstants,
 )
 from src.config import (
@@ -477,7 +478,9 @@ class EngineControlController(BaseApiController):
                     ControllerConstants.MSG_MONITOR_FLAG_REQ,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            res = self.__m_engine.m_set_loopback_target(raw_dev, raw_enabled)
+            res = self.__m_engine.m_set_loopback_target(
+                LoopbackTarget(m_device=raw_dev, m_should_run=raw_enabled)
+            )
             if res.m_is_err():
                 return res.m_as_error()
             return ServiceResult.s_Ok(

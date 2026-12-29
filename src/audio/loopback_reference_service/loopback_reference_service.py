@@ -108,32 +108,26 @@ class LoopbackReferenceService:
                         packet_frames=0,
                     ).m_is_ok()
                 self.m_stop()
-                self.m_set_target_device(endpoint_id=self.__m_active_endpoint, enabled=True)
+                self.m_start_capture(self.__m_active_endpoint)
                 return True
         except Exception:
             return False
         finally:
             pass
 
-    def m_set_target_device(
-        self,
-        endpoint_id: str = WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID,
-        enabled: bool = True,
+    def m_start_capture(
+        self, endpoint_id: str = WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
     ) -> ServiceResult[bool]:
-        """Start, retarget or stop the capture; one that fails is retried until it is stopped."""
+        """Capture this speaker; one that cannot be opened is retried until m_stop."""
         try:
             clean_id = (endpoint_id or "").strip() or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
             result = ServiceResult.s_Ok(True, WasapiLoopbackConstants.MSG_LOOPBACK_UPDATED)
             with self.__m_lock:
-                if enabled and self.__m_enabled and self.__m_active_endpoint == clean_id:
+                if self.__m_enabled and self.__m_active_endpoint == clean_id:
                     return result
 
                 self.m_stop()
                 self.__m_active_endpoint = clean_id
-                if not enabled:
-                    self.__m_refresh_device_name()
-                    return result
-
                 self.m_stop_event = threading.Event()  # a stuck old thread keeps its own, set one
                 self.__m_link = LoopbackCaptureLink(
                     self.__m_factory,
@@ -156,7 +150,7 @@ class LoopbackReferenceService:
                 self.m_thread.start()
                 return result
         except Exception as exc:
-            return ServiceResult.s_Err(f"Loopback retarget failed: {exc}", data=False)
+            return ServiceResult.s_Err(f"Speaker capture could not be started: {exc}", data=False)
         finally:
             pass
 
@@ -271,6 +265,8 @@ class LoopbackReferenceService:
         """Stop background loopback capture thread and release stream handles."""
         try:
             with self.__m_lock:
+                if self.__m_capture_state == LoopbackCaptureState.OFF and self.m_thread is None:
+                    return True
                 self.__m_enabled = False
                 self.m_stop_event.set()
                 thread = self.m_thread

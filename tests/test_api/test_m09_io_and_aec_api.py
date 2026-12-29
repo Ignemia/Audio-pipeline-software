@@ -34,6 +34,7 @@ class TestM09IoAndAecApi:
             assert code_st == 200
             lb0 = st0["data"][ApiResponseKeys.LOOPBACK]
             assert lb0[LoopbackJsonKeys.ENABLED] is False
+            assert h.m_engine.m_start().m_is_ok()
 
             code_lb, lb_resp = h.m_request_json(
                 "POST",
@@ -78,6 +79,7 @@ class TestM09IoAndAecApi:
                 CompLimiterApiConstants.IMPLEMENTED_NODES
             )
             assert h.m_engine.m_is_loopback_wanted() is True
+            assert h.m_engine.m_start().m_is_ok()
 
             code_rem, rem_resp = h.m_request_json(
                 "POST",

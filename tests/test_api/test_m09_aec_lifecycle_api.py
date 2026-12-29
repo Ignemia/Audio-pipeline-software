@@ -42,6 +42,7 @@ class TestM09AecLifecycleApi:
         monkeypatch.setattr(MicInputNode, "m_process_core", record_core)
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
+            assert h.m_engine.m_start().m_is_ok()
             assert (
                 h.m_request_json(
                     "POST",
@@ -111,7 +112,8 @@ class TestM09AecLifecycleApi:
                 )[0]
                 == 200
             )
-            assert h.m_loopback_service.m_is_enabled() is True
+            assert h.m_engine.m_is_loopback_wanted() is True
+            assert h.m_loopback_service.m_is_enabled() is False  # not before the engine runs
 
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.m_engine.m_is_running() is True

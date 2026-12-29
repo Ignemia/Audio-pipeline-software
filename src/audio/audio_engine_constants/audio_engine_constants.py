@@ -33,6 +33,7 @@ class AudioEngineConstants:
         "the app keeps trying to reopen it"
     )
     MSG_LOOPBACK_ARMED: str = "Speaker loopback target armed for next engine start"
+    MSG_LOOPBACK_OFF: str = "Speaker loopback is off"
     MSG_MONITORING_UPDATED: str = "Browser monitoring state updated"
     MSG_CONFIG_VALID: str = "AudioEngineConfig valid"
     MSG_SAMPLE_RATE_BOUNDS: str = "Internal sample rate {sample_rate} Hz out of bounds"

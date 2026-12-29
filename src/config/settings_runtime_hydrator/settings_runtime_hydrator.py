@@ -355,7 +355,7 @@ class SettingsRuntimeHydrator:
                     )
 
             target = LoopbackTargetResolver.s_ResolveForEcho(self.__m_pipeline)
-            armed = self.__m_engine.m_arm_loopback_target(target.m_device, target.m_should_run)
+            armed = self.__m_engine.m_set_loopback_target(target)
             if target.m_should_run and armed.m_is_err():
                 warnings.append(
                     f"{StateStoreConstants.MSG_SPEAKER_CAPTURE}: {armed.m_get_message()}"

@@ -54,7 +54,7 @@ class TestPeriodicClockDriftLoopbackAndAec:
 
             factory = PeriodicDriftMockFactory(sample_rate=sr, period_frames=480)
             svc = LoopbackReferenceService(factory=factory, sample_rate=sr, block_size=256)
-            assert svc.m_set_target_device("{mock-periodic}", enabled=True).m_is_ok()
+            assert svc.m_start_capture("{mock-periodic}").m_is_ok()
 
             aec = EchoCancellationNode()
             aec.m_apply_parameter_batch(

@@ -25,7 +25,7 @@ class SpeakerCaptureSwitch:
             if self.__m_engine is None:
                 return ServiceResult.s_Ok(False)
             target = LoopbackTargetResolver.s_ResolveForEcho(self.__m_pipeline)
-            switched = self.__m_engine.m_set_loopback_target(target.m_device, target.m_should_run)
+            switched = self.__m_engine.m_set_loopback_target(target)
             if switched.m_is_ok():
                 return switched
             return ServiceResult.s_Err(

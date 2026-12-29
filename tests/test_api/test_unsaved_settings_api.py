@@ -70,6 +70,7 @@ class TestUnsavedSettingsApi:
             h = self.m_harness
             h.m_repo.m_is_full = False
             assert h.m_request_json("POST", "/api/graph/edges", GATE_CHAIN)[0] == 200
+            assert h.m_engine.m_start().m_is_ok()
             assert h.m_loopback_service.m_is_enabled() is False
             h.m_repo.m_is_full = True
 
