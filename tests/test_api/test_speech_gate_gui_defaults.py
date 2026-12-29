@@ -77,7 +77,7 @@ class TestSpeechGateGuiDefaults:
         try:
             defaults = (SOURCE / "constants" / "pipelineDefaults.ts").read_text(encoding="utf-8")
             block = defaults[defaults.index("    speech_gate: {\n") :]
-            block = block[: block.index("\n    },")]
+            block = block[: block.index("\n    }")]
             shown = self.c_Values(block)
             for key, value in SpeechGateParameterConfig.s_Defaults().items():
                 assert shown.get(key) == value, key
