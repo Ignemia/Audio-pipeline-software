@@ -73,7 +73,7 @@ class SettingsRuntimeHydrator:
     def m_apply_node_settings(
         self, doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode
     ) -> ServiceResult[list[str]]:
-        """Reset and re-apply every live node from the document (runs on the DSP worker)."""
+        """Give every live node the settings of the document (runs on the DSP worker)."""
         try:
             return self.__m_nodes.m_apply(doc_nodes, app_mode)
         except Exception as exc:

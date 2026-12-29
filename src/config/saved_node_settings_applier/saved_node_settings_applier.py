@@ -15,7 +15,11 @@ from src.dsp_graph import INodeGraphView
 
 
 class SavedNodeSettingsApplier:
-    """One bad value or node never costs the saved values of the others."""
+    """One bad value or node never costs the saved values of the others.
+
+    A node that already has its saved settings runs on, and one with other settings takes them as
+    a change of the user: gates, delay lines and what was learned stay as they are.
+    """
 
     def __init__(self, graph: INodeGraphView) -> None:
         """Bind the graph whose nodes take the values."""
@@ -37,7 +41,9 @@ class SavedNodeSettingsApplier:
                 if isinstance(live_node, IVoiceModelHost):
                     node_cfg = doc_nodes.get(live_node.m_get_node_id())
                     params = {} if node_cfg is None else dict(node_cfg.m_get_params())
-                    loaded = live_node.m_prepare_vad_change(params, from_defaults=True)
+                    loaded = live_node.m_prepare_vad_change(
+                        params, from_defaults=self.c_NeedsReset(live_node, node_cfg)
+                    )
                     is_prepared = loaded and is_prepared
             return is_prepared
         except Exception:
@@ -50,7 +56,7 @@ class SavedNodeSettingsApplier:
         doc_nodes: dict[str, NodeSettingsModel],
         app_mode: NodeConfigMode,
     ) -> ServiceResult[list[str]]:
-        """Reset and re-apply every live node from the document (runs on the DSP worker).
+        """Give every live node the settings of the document (runs on the DSP worker).
 
         Returns the rejected "<node>.<key>: <reason>" entries. A bad value or a failing
         node never discards the rest of that node's, or any other node's, saved config.
@@ -60,10 +66,12 @@ class SavedNodeSettingsApplier:
             failed = False
             for live_node in self.__m_graph.m_get_all_nodes():
                 nid = live_node.m_get_node_id()
+                node_cfg = doc_nodes.get(nid)
                 try:
                     if isinstance(live_node, IDeferrableDesignNode):
                         live_node.m_defer_design()  # not of the defaults that are cleared to
-                    node_cfg = doc_nodes.get(nid)
+                    if self.c_ChangeRunning(live_node, node_cfg):
+                        continue
                     cleared = live_node.m_clear_parameters()
                     was_reset = live_node.m_reset()
                     if not cleared or not was_reset:
@@ -90,6 +98,49 @@ class SavedNodeSettingsApplier:
             return ServiceResult.s_Ok(rejected)
         except Exception as exc:
             return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=[])
+        finally:
+            pass
+
+    @staticmethod
+    def c_NeedsReset(live_node: AudioNode, node_cfg: NodeSettingsModel | None) -> bool:
+        """Return True when a node has to start from its defaults to become as the document says.
+
+        That is one without saved settings, with a value the document lacks or the node refuses,
+        or one that failed too often and is left out until a reset.
+        """
+        try:
+            if node_cfg is None or live_node.m_get_fault_state().m_is_tripped():
+                return True
+            saved = dict(node_cfg.m_get_params())
+            if any(key not in saved for key in live_node.m_get_all_parameters()):
+                return True
+            return live_node.m_validate_parameter_batch(saved).m_is_err()
+        except Exception:
+            return True
+        finally:
+            pass
+
+    @staticmethod
+    def c_ChangeRunning(live_node: AudioNode, node_cfg: NodeSettingsModel | None) -> bool:
+        """Give a node its saved settings without a reset; False when it needs one.
+
+        A node that has them already is left alone, except for a detector that may be a stand-in.
+        """
+        try:
+            if node_cfg is None or SavedNodeSettingsApplier.c_NeedsReset(live_node, node_cfg):
+                return False
+            params = dict(node_cfg.m_get_params())
+            enabled, mode = node_cfg.m_is_enabled(), node_cfg.m_get_mode()
+            is_same = (
+                live_node.m_get_all_parameters() == params
+                and live_node.m_is_enabled() == enabled
+                and live_node.m_get_config_mode() == mode
+            )
+            if is_same and not isinstance(live_node, IVoiceModelHost):
+                return True
+            return live_node.m_apply_saved_batch(params, enabled=enabled, mode=mode).m_is_ok()
+        except Exception as exc:
+            raise RuntimeError(f"Failed changing a running node: {exc}") from exc
         finally:
             pass
 
