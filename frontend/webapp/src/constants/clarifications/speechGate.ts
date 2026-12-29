@@ -39,9 +39,9 @@ export const SPEECH_GATE_CLARIFICATIONS = {
   },
   sgate_thresholds: {
     title: 'Open / Close Probability',
-    desc: 'Hysteresis on the smoothed speech probability: the gate opens above the open threshold and closes below the close threshold. Close is always kept at least 0.05 below open.',
-    higher: 'Higher thresholds reject more non-speech but can miss soft speech.',
-    lower: 'Lower thresholds catch soft speech but admit more false triggers.',
+    desc: 'How sure the detector must be that you speak before others hear you, and how unsure before the sound is muted again. 0 is surely no speech, 1 is surely speech. Close always stays at least 0.05 below open, so the sound does not flutter.',
+    higher: 'Fewer noises get through, but soft words can be missed.',
+    lower: 'Soft words get through, but so do more noises.',
     suggestions: 'Open 0.50 / Close 0.35 (Default)'
   },
   sgate_fail_policy: {
@@ -55,11 +55,11 @@ export const SPEECH_GATE_CLARIFICATIONS = {
   },
   sgate_backend: {
     title: 'Detector Backend',
-    desc: 'Silero VAD (ONNX neural network) or the built-in spectral heuristic. When the Silero model is not installed, the heuristic takes over.',
+    desc: 'Decides how well the gate tells your voice from noise. Without the downloaded Silero model, the built-in Heuristic does the work.',
     higherTag: 'Silero',
-    higher: 'Far better speech vs. noise separation; needs onnxruntime and the downloaded model.',
+    higher: 'Tells speech from noise far better. It is a neural network and needs its model downloaded once.',
     lowerTag: 'Heuristic',
-    lower: 'No dependencies, but keyboard clicks and tonal noise can trigger it.',
+    lower: 'Always works without a download, but key clicks and humming can open the gate.',
     suggestions: 'Silero (Default) | get its model with the “Download Silero Model” button'
   },
   sgate_output: {
@@ -73,9 +73,9 @@ export const SPEECH_GATE_CLARIFICATIONS = {
   },
   sgate_smoothing: {
     title: 'Probability Smoothing',
-    desc: 'Averages the speech probability over a short time before the gate decides.',
-    higher: 'Fewer flickers on noise, but the gate reacts later.',
-    lower: 'Reacts at once, but may chatter.',
+    desc: 'Keeps the sound from flickering on and off when the detector is unsure for a moment.',
+    higher: 'Calmer on noise, but the gate reacts later to your voice.',
+    lower: 'Reacts at once, but the sound may flicker.',
     suggestions: '20 ms (Default)'
   },
   sgate_min_hold: {

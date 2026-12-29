@@ -18,9 +18,9 @@ export const COMPRESSOR_CLARIFICATIONS = {
   },
   comp_knee: {
     title: 'Soft Knee Width',
-    desc: 'Curves the transition into compression around the threshold, making onset smoother and less noticeable.',
-    higher: 'Gradual, silky transition; virtually inaudible compression even at higher ratios.',
-    lower: 'Hard knee (0 dB); sudden abrupt clamp at exact threshold, punchy but more noticeable.',
+    desc: 'How gently your voice starts to be turned down as it gets louder.',
+    higher: 'It begins softly, a little before the threshold, so you hardly hear it working.',
+    lower: 'It begins suddenly at the threshold, which is easier to hear. 0 dB: no soft start.',
     suggestions: 'Smooth vocals: 4 – 8 dB (Default: 6 dB)'
   },
   comp_attack: {
@@ -76,19 +76,19 @@ export const COMPRESSOR_CLARIFICATIONS = {
   },
   comp_detect_mode: {
     title: 'Sidechain Level Detector Mode',
-    desc: 'Chooses how the compressor measures incoming loudness before deciding how much to turn down.',
+    desc: 'Decides whether every short, sharp sound turns your voice down, or only sound that stays loud.',
     higherTag: 'Peak',
-    higher: 'Reacts to the single loudest sample; clamps fast peaks and plosives hard.',
+    higher: 'Goes by the loudest instant, so “P” pops and sudden shouts are turned down hard.',
     lowerTag: 'RMS',
-    lower: 'Follows how loud a whole syllable sounds; smoother, more natural leveling.',
-    suggestions: 'Vocal streaming / podcasting: RMS (Default) | Percussive or plosive-heavy sources: Peak'
+    lower: 'Goes by the average loudness of a short moment. Sounds smoother and more natural.',
+    suggestions: 'Speech: RMS (Default) | Many sudden loud sounds: Peak'
   },
   comp_rms_window: {
     title: 'RMS Integration Window',
-    desc: 'Length of the averaging window the RMS detector integrates over (2 – 30 ms).',
-    higher: 'Longer windows ignore short peaks; slower, calmer gain movement on sustained speech.',
-    lower: 'Shorter windows track syllable onsets closely; faster response but more audible gain riding.',
-    suggestions: 'Balanced speech: 10 ms (Default) | Fast scream capture: 5 ms | Very smooth: 12 – 15 ms'
+    desc: 'How calmly the volume follows your voice: the loudness is averaged over this time (2 – 30 ms). It counts with the RMS detector.',
+    higher: 'Calmer. Short loud sounds hardly turn your voice down.',
+    lower: 'Catches sudden loud sounds sooner, but you may hear the volume move.',
+    suggestions: 'Speech: 10 ms (Default) | Sudden shouts: 5 ms | Very smooth: 12 – 15 ms'
   },
   comp_sc_hpf: {
     title: 'Sidechain High-Pass Filter',

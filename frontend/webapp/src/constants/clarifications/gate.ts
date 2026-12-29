@@ -81,9 +81,9 @@ export const GATE_CLARIFICATIONS = {
   },
   gate_rms_window: {
     title: 'RMS Integration Window',
-    desc: 'Length of the averaging window the RMS level detector measures over.',
-    higher: 'Longer windows ignore short peaks and react more calmly.',
-    lower: 'Shorter windows follow the start of a syllable more closely.',
+    desc: 'How long a sound must last to open the gate: the loudness is averaged over this time. It counts with the RMS detector.',
+    higher: 'Short clicks open the gate less often, but it reacts a little later to your voice.',
+    lower: 'The gate follows the start of a word more closely, but also short clicks.',
     suggestions: '15 ms (Default)'
   },
   gate_sidechain: {
