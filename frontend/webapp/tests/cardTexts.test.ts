@@ -78,6 +78,9 @@ test('the echo card shows the cancelled echo only while the speaker signal arriv
   const erle = (custom: Record<string, unknown>) => card('aec', settings, metrics('aec', custom)).rows[1];
   assert.equal(erle({ loopback_active: true, aec_state: 'ADAPTING', erle_db: 12.34 }), '12.3 dB');
   assert.equal(erle({ loopback_active: true, aec_state: 'IDLE_NO_REF', erle_db: 12 }), 'Idle');
+  // Switched off, the node still reports the numbers of its last block; they are not of now.
+  const off = { node_metrics: { aec: { is_bypassed: true, custom_metrics: { loopback_active: true, erle_db: 12.34 } } } };
+  assert.equal(card('aec', settings, off).rows[1], 'Idle');
   assert.equal(erle({ loopback_active: false, erle_db: 12 }), 'Idle');
   assert.equal(erle({ loopback_active: true, erle_db: 'broken' }), 'Idle');
 });

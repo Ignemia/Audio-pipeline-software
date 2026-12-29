@@ -13,7 +13,7 @@ import { denoiseStore } from './denoiseStore';
 import { eqPresetName } from './eqPresets';
 import { levelPercent, nodeCustomMetrics, peakDbfs, type LevelSide } from './liveTelemetry';
 import { numberText } from './minusSign';
-import { readAec, readGate, readSpeechGate } from './nodeReadings';
+import { aecReading, readGate, readSpeechGate } from './nodeReadings';
 import { settingsOf } from './nodeSettings';
 import type { TelemetryPacket } from './telemetryPacket';
 import { outputRouting } from './wsOutputRouting';
@@ -291,10 +291,10 @@ function withRow(view: CardView, id: string, change: Partial<CardRow>): CardView
 
 /** The echo card shows how much echo is cancelled now. */
 function aecLive(view: CardView, _nodeState: NodeBaseState, telem: TelemetryPacket): CardView {
-  const { isIdle, erleDb } = readAec(nodeCustomMetrics(telem, 'aec') ?? {});
-  if (isIdle) return withRow(view, 'ra-stat-aec-erle', { value: 'Idle' });
-  if (erleDb === null) return view;
-  return withRow(view, 'ra-stat-aec-erle', { value: numberText(erleDb, { unit: 'dB' }) });
+  const reading = aecReading(telem);
+  if (!reading || reading.isIdle) return withRow(view, 'ra-stat-aec-erle', { value: 'Idle' });
+  if (reading.erleDb === null) return view;
+  return withRow(view, 'ra-stat-aec-erle', { value: numberText(reading.erleDb, { unit: 'dB' }) });
 }
 
 /** The badge of the noise gate follows the gate. */
