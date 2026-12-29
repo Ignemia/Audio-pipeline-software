@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from src.app import AppRestartService
+from src.app import AppRestartConstants, AppRestartService
 
 
 class TestAppRestartService:
@@ -67,6 +67,24 @@ class TestAppRestartService:
             self.m_failing = "save"
             assert self.m_make_service().m_request_restart("model changed").m_is_err()
             assert self.m_calls == ["save"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_process_that_cannot_start_itself_says_so_and_saves_nothing(self) -> None:
+        """Blaming the settings would send the user looking in the wrong place."""
+        try:
+            service = AppRestartService(
+                save=lambda: self.m_step("save"),
+                stop=lambda: self.m_step("stop"),
+                launch=lambda: self.m_step("launch"),
+                leave=lambda: self.m_step("leave"),
+                can_launch=lambda: False,
+            )
+            result = service.m_request_restart("model changed")
+            assert result.m_get_message() == AppRestartConstants.MSG_CANNOT_LAUNCH
+            assert self.m_calls == []
         except Exception:
             raise
         finally:

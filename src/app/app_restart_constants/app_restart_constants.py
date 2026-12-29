@@ -6,6 +6,9 @@ class AppRestartConstants:
 
     LAUNCH_ATTEMPTS: int = 3
     MSG_BUSY: str = "The app is already restarting"
+    MSG_CANNOT_LAUNCH: str = (
+        "The app did not restart because it cannot start itself again. Please restart it yourself"
+    )
     MSG_NOT_SAVED: str = "The app did not restart because the settings could not be saved"
     MSG_NOT_LAUNCHED: str = "The app closed but could not start again. Please start it yourself"
     MSG_NOT_STOPPED: str = "The app did not stop cleanly before the restart"

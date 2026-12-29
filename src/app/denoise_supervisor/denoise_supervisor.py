@@ -204,8 +204,7 @@ class DenoiseSupervisor:
     def __m_save(self) -> bool:
         """Write the settings; without them the new process would load the old model."""
         try:
-            saved = self.__m_launcher.m_get_state_store().m_flush_now().m_is_ok()
-            return saved and AppRestartService.s_CanLaunch()
+            return self.__m_launcher.m_get_state_store().m_flush_now().m_is_ok()
         except Exception:
             return False
         finally:
