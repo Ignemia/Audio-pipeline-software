@@ -5,7 +5,7 @@ from typing import ClassVar
 from src import AppMetadata
 from src.audio import BufferSizePreset
 from src.config.enums import HardwareTier
-from src.dsp_core import NodeConfigMode, NodeIds
+from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_nodes.eq import EqConstants
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
@@ -51,6 +51,9 @@ class SettingsSchemaConstants:
     COORD_ROUND_DIGITS: int = 2
     JSON_INDENT: int = 2
 
+    # The filters are built for this rate; every device keeps its own, and is resampled.
+    INTERNAL_SAMPLE_RATE: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
+
     MIN_WINDOW_WIDTH: int = 720
     MAX_WINDOW_WIDTH: int = 1600
     DEFAULT_WINDOW_WIDTH: int = 1200
@@ -80,7 +83,7 @@ class SettingsSchemaConstants:
         ", ".join(str(preset.value) for preset in list(BufferSizePreset)[:-1]),
         list(BufferSizePreset)[-1].value,
     )
-    MSG_INVALID_SAMPLE_RATE: str = "Sample rate outside supported DSP bounds"
+    MSG_INVALID_SAMPLE_RATE: str = f"The internal sample rate is always {INTERNAL_SAMPLE_RATE} Hz"
     MSG_INVALID_APP_MODE: str = "Unsupported app_mode; expected {}".format(
         " or ".join(f"'{mode.value}'" for mode in NodeConfigMode)
     )

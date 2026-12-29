@@ -147,8 +147,8 @@ class TestSettingsValueDomainResolver:
             sample_rate = self.m_resolver.m_resolve_global_field(SettingsJsonKeys.SAMPLE_RATE)
             assert sample_rate is not None
             assert sample_rate.m_get_bounds() == (
-                float(DspBaseConstants.MIN_SAMPLE_RATE),
-                float(DspBaseConstants.MAX_SAMPLE_RATE),
+                float(DspBaseConstants.DEFAULT_SAMPLE_RATE),
+                float(DspBaseConstants.DEFAULT_SAMPLE_RATE),
             )
             preset = self.m_resolver.m_resolve_node_control(SettingsJsonKeys.ACTIVE_PRESET)
             assert preset is not None and preset.m_allows_null()

@@ -1,4 +1,4 @@
-"""Settings schema 10: the step size of the echo canceller is the learning rate limit itself."""
+"""Settings schema 10: the step size is the learning rate limit itself, the rate 48 kHz."""
 
 import json
 from pathlib import Path
@@ -21,7 +21,7 @@ from src.dsp_nodes.aec.shadow_weight_adapter import ShadowWeightAdapter
 STEP = AecParamKeys.STEP_SIZE
 
 
-class TestEchoStepUpgrade:
+class TestSchemaV10Migration:
     """Saved setups learn exactly as fast as before, and the whole slider does something."""
 
     @staticmethod
@@ -124,6 +124,23 @@ class TestEchoStepUpgrade:
                 nodes = store.m_get_document_snapshot().m_get_nodes()
                 assert nodes["aec"].m_get_params()[STEP] == pytest.approx(0.495, abs=1e-9)
                 assert store.m_flush_now().m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("rate", [8000, 44100, 48000, 96000, 192000, "fast"])
+    def test_another_internal_rate_becomes_48_khz(self, tmp_path: Path, rate: object) -> None:
+        """The echo canceller is built for 48 kHz; nothing else of the file is lost."""
+        try:
+            repository = LocalJsonSettingsRepository(config_dir=tmp_path)
+            old = {"schema_version": 9, "global": {"sample_rate": rate, "buffer_size": 256}}
+            repository.m_get_settings_path().write_text(json.dumps(old), encoding="utf-8")
+            store = PipelineStateStoreService(repository=repository)
+            assert store.m_initialize().m_is_ok()
+            settings = store.m_get_document_snapshot().m_get_global_settings()
+            assert settings.m_get_sample_rate() == 48000
+            assert settings.m_get_buffer_size().value == 256
         except Exception:
             raise
         finally:

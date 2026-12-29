@@ -14,7 +14,7 @@ from src.config import (
 )
 from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.import_report_paths import ImportReportPaths
-from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
+from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.compressor import CompressorConstants
 from src.dsp_nodes.gate import GateConstants
@@ -238,7 +238,7 @@ class TestTolerantImportMergeMatrix:
             assert result.m_get_params(NodeIds.GATE)["thresh"] == GateConstants.MIN_THRESH_DB
             assert result.m_get_params(NodeIds.COMP)["ratio"] == CompressorConstants.MAX_RATIO
             assert document.m_get_global_settings().m_get_sample_rate() == (
-                DspBaseConstants.MAX_SAMPLE_RATE
+                SettingsSchemaConstants.INTERNAL_SAMPLE_RATE
             )
             assert document.m_get_node_positions()[gate_dom].m_get_x() == (
                 SettingsSchemaConstants.MAX_NODE_POS_COORD

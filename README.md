@@ -66,7 +66,7 @@ They are examples, not a limit. Their full stories, and what is still missing fo
 Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 
 ### Audio engine
-- ✅ Mono float32 path at the device rate (48 kHz default), lock-free SPSC ring buffers, streaming resampler, buffer sizes 64–8192 samples with per-node latency telemetry.
+- ✅ Mono float32 path at 48 kHz (devices at other rates are converted), lock-free SPSC ring buffers, streaming resampler, buffer sizes 64–8192 samples with per-node latency telemetry.
 - ✅ Device discovery (`GET /api/devices`) that prefers a real, non-virtual microphone on a fresh install.
 - ✅ The engine starts with the server, so outputs get audio immediately; a microphone that opens but does not start is reported as a failed start.
 - ✅ Server-side output routing: the master output streams into an existing virtual input (VB-Audio CABLE, VoiceMeeter, Sonar Microphone, Steam Streaming Microphone, …) with drift-corrected resampling, plus an optional server-side monitor on a hardware device (Task 21-002A).

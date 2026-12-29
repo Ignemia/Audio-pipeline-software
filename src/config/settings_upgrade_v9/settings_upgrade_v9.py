@@ -3,6 +3,7 @@
 from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
+from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_upgrade_helper import SettingsUpgradeHelper
 from src.dsp_core import NodeIds
 from src.dsp_math import DspUnitConverter
@@ -10,7 +11,7 @@ from src.dsp_nodes.aec import AecParamKeys
 
 
 class SettingsUpgradeV9(ISettingsUpgradeStep):
-    """The step size of the echo canceller becomes the learning rate limit it stood for."""
+    """The step size becomes the learning rate limit it stood for; the internal rate 48 kHz."""
 
     # Until schema 9 the canceller multiplied the setting and then limited the product.
     OLD_STEP_FACTOR: float = 1.65
@@ -20,8 +21,13 @@ class SettingsUpgradeV9(ISettingsUpgradeStep):
 
     @staticmethod
     def s_Upgrade(document: dict[str, object]) -> bool:
-        """Convert the saved step size; the canceller learns as fast as before."""
+        """Convert the saved step size, so the canceller learns as before, and the rate."""
         try:
+            raw_global = document.get(SettingsJsonKeys.GLOBAL)
+            if isinstance(raw_global, dict) and SettingsJsonKeys.SAMPLE_RATE in raw_global:
+                raw_global[SettingsJsonKeys.SAMPLE_RATE] = (
+                    SettingsSchemaConstants.INTERNAL_SAMPLE_RATE
+                )
             raw_nodes = document.get(SettingsJsonKeys.NODES)
             if not isinstance(raw_nodes, dict):
                 return True

@@ -11,7 +11,6 @@ from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import (
     NodeConfigMode,
-    SampleRateRange,
     ServiceResult,
     StatusCode,
 )
@@ -195,11 +194,11 @@ class GlobalSettingsPatch:
 
     @staticmethod
     def s_ReadRate(raw: object) -> object:
-        """Read a sample rate in the supported range."""
+        """Read the internal sample rate, which has only one value."""
         try:
             rate = NumericClampHelper.s_ParseInt(raw)
-            usable = rate is not None and SampleRateRange.s_Contains(rate)
-            return rate if usable else PatchValue.REFUSED
+            is_internal = rate == SettingsSchemaConstants.INTERNAL_SAMPLE_RATE
+            return rate if is_internal else PatchValue.REFUSED
         except Exception:
             return PatchValue.REFUSED
         finally:

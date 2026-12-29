@@ -333,13 +333,12 @@ class TestSettingsPersistenceApi:
             harness.m_shutdown()
 
     def test_a_full_save_keeps_what_it_leaves_out(self, tmp_path: Path) -> None:
-        """The page sends neither the rate nor the host of the microphone, nor new fields."""
+        """The page sends neither the host of the microphone, nor new fields."""
         harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             heard = {"selected_node_ids": ["aec"], "mode": "solo"}
             assert harness.m_request_json("POST", "/api/audition", heard)[0] == 200
             patch: dict[str, object] = {
-                SettingsJsonKeys.SAMPLE_RATE: 44100,
                 SettingsJsonKeys.INPUT_DEVICE_HOST_API: "MME",
                 SettingsJsonKeys.MONITOR_DEVICE_NAME: "Phones",
                 SettingsJsonKeys.INPUT_DEVICE_NAME: "Old mic",

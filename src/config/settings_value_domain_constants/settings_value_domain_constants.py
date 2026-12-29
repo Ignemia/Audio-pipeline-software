@@ -9,7 +9,7 @@ from src.config.import_field_domain import ImportFieldDomain
 from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
+from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_math import CurveType, LevelDetectMode
 from src.dsp_nodes.aec import AecConstants, AecDelayMode, AecParamKeys
 from src.dsp_nodes.compressor import CompressorConstants, CompressorParamKeys
@@ -65,8 +65,8 @@ class SettingsValueDomainConstants:
         SettingsJsonKeys.MONITOR_DEVICE_NAME: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.BUFFER_SIZE: ImportFieldDomain.s_OfEnum(BufferSizePreset),
         SettingsJsonKeys.SAMPLE_RATE: ImportFieldDomain.s_IntRange(
-            minimum=DspBaseConstants.MIN_SAMPLE_RATE,
-            maximum=DspBaseConstants.MAX_SAMPLE_RATE,
+            minimum=SettingsSchemaConstants.INTERNAL_SAMPLE_RATE,
+            maximum=SettingsSchemaConstants.INTERNAL_SAMPLE_RATE,
         ),
         SettingsJsonKeys.MASTER_OUTPUT_DEVICE: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.MONITOR_OUTPUT_TARGET: ImportFieldDomain.s_Enumerated(

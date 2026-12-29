@@ -30,6 +30,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - Settings schema 10: saved step sizes are converted once, the sound stays the same (the default `0.45` is now `0.7425`).
 - Sound above full scale is no longer clipped when the sample rate is converted, so AI Denoise sounds the same at every
   rate. The output still limits it.
+- The app always calculates at 48 kHz. Another saved internal rate becomes 48 kHz; microphones and speakers keep their
+  own rate and are converted.
 
 ## Setup paths and built pages (2026-12-29)
 

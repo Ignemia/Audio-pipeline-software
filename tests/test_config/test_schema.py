@@ -168,8 +168,9 @@ class TestSettingsSchema:
             assert bad_global.m_is_err()
             assert bad_global.m_get_code() == StatusCode.INVALID_PARAMETER
 
-            bad_rate = GlobalSettingsModel().m_with_updates({SettingsJsonKeys.SAMPLE_RATE: 1000})
-            assert bad_rate.m_is_err()
+            for rate in (1000, 44100, 96000):
+                changed = GlobalSettingsModel().m_with_updates({SettingsJsonKeys.SAMPLE_RATE: rate})
+                assert changed.m_is_err(), rate
         except Exception:
             raise
         finally:
