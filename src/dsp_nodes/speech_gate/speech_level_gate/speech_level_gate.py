@@ -1,5 +1,7 @@
 """Minimum-input-level condition for the speech gate."""
 
+import math
+
 import numpy as np
 
 from src.dsp_math import DspUnitConverter, LevelMeter, OnePoleSmoother
@@ -61,11 +63,13 @@ class SpeechLevelGate:
             pass
 
     def m_update(self, audio_buffer: np.ndarray, sample_count: int) -> float:
-        """DSP thread: fold one block into the power envelope; returns the level in dBFS."""
+        """DSP thread: fold one finite block into the power envelope; returns the level."""
         try:
             if sample_count <= 0:
                 return self.__m_level_db
             power = LevelMeter.s_MeanSquare(audio_buffer, sample_count)
+            if not math.isfinite(power):  # it would stay in the envelope for good
+                return self.__m_level_db
             per_sample = (
                 self.__m_attack_coeff if power > self.__m_env_power else self.__m_release_coeff
             )
