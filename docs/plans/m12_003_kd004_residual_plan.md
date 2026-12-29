@@ -68,12 +68,12 @@ Same for AEC (tailMs, stepSize, DTD sensitivity, RES depth, strengths, reference
 ### `AudioEngineService` (edit, audio)
 Audit targets: `m_reconfigure`, loopback arming (`m_arm_loopback_target`, `m_set_loopback_target`); fixes only if the stress probe proves a race.
 
-- `m_reconfigure(new_config: AudioEngineConfig) -> ServiceResult[bool]`: Audited for races against the DSP worker; routed through the command executor if needed.
+- `m_reconfigure(new_config: AudioEngineConfig, is_saved: bool = False) -> ServiceResult[bool]`: Audited for races against the DSP worker; routed through the command executor if needed.
 
 ### `LoopbackReferenceService` (edit, audio)
 Audit target `m_update_sample_rate` and arming state transitions.
 
-- `m_update_sample_rate(sample_rate: int) -> bool`: Audited; thread-safety documented or fixed.
+- `m_update_sample_rate(sample_rate: int, block_size: int) -> bool`: Audited; thread-safety documented or fixed.
 
 ## 5. Constants & Parameters
 No new constants: ranges come from `GateParameterConfig` / `AecParameterConfig`.

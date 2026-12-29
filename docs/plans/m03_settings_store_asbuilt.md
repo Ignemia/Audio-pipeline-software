@@ -146,7 +146,7 @@ Ephemeral thread-safe in-memory repository for unit tests and --no-persist runs.
 ### `SettingsPathResolver` (config)
 Resolves OS-appropriate local user configuration paths with CLI & env overrides.
 
-- `s_ResolveConfigDir(override_dir: Path | None=None) -> Path` — Resolve config directory: override_dir > SIMPLY_VOICE_CONFIG_DIR > OS AppData.
+- `s_ResolveConfigDir(override_dir: Path | None=None) -> Path` — Resolve config directory: override_dir > SIMPLY_VOICE_CONFIG_DIR > RESONANT_AUDIO_CONFIG_DIR (the former name) > OS AppData.
 - `s_ResolveSettingsFile(override_dir: Path | None=None) -> Path` — Resolve full path to settings.json.
 - `s_EnsureDirectoryExists(config_dir: Path) -> ServiceResult[Path]` — Create configuration directory tree if missing.
 
@@ -165,7 +165,7 @@ Thread-safe workstation state store with debounced layout persistence (zero RT l
 ### `SettingsRuntimeHydrator` (config)
 Applies a UserSettingsDocument onto live discovery, graph, pipeline, and engine.
 
-- `m_apply_node_settings(doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode) -> ServiceResult[bool]` — Reset and re-apply every live node from the document (runs on the DSP worker).
+- `m_apply_node_settings(doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode) -> ServiceResult[list[str]]` — Reset and re-apply every live node from the document (runs on the DSP worker).
 - `m_hydrate_runtime(document: UserSettingsDocument, preserve_monitor: bool=False) -> ServiceResult[dict[str, object]]` — Apply graph edges, node params/modes/bypass, audition, and engine config safely.
 
 ### `SettingsController` (api)
@@ -173,11 +173,11 @@ Exposes /api/settings* and /api/layout for full local settings persistence and r
 
 - `m_register_routes(router: ApiRouter) -> bool` — Register settings and layout endpoints onto ApiRouter.
 - `m_get_settings(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Return full serialized UserSettingsDocument and persistence status.
-- `m_replace_settings(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Validate strictly, replace document, re-hydrate runtime, and persist immediately.
+- `m_replace_settings(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Validate strictly, replace document, re-hydrate runtime, and persist immediately.
 - `m_save_settings(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Force immediate flush of any pending debounced writes to disk.
-- `m_reset_settings(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Restore factory default settings, re-hydrate runtime, and persist immediately.
+- `m_reset_settings(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Restore factory default settings, re-hydrate runtime, and persist immediately.
 - `m_export_settings(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Return the audio-only export document plus server-built download metadata.
-- `m_import_settings(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Tolerantly merge an exported or hand-edited file onto current settings.
+- `m_import_settings(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Tolerantly merge an exported or hand-edited file onto current settings.
 - `m_apply_imported_document(document: UserSettingsDocument) -> ServiceResult[dict[str, object]]` — Apply a merged document to the live runtime first, persist to disk second (KD-004-6).
 
 ## 4. Sequence

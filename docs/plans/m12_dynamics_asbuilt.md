@@ -65,18 +65,16 @@ Log-domain feed-forward vocal compressor with SC-HPF, charge-form PDR, and upwar
 - `m_get_detector() -> CompressorLevelDetector` — Return backing CompressorLevelDetector instance.
 - `m_get_delay() -> CircularDelayLine` — Return backing CircularDelayLine instance.
 - `m_get_latency_samples() -> int` — Return integer lookahead delay latency in samples (0 at default 0.0 ms).
-- `m_get_transfer_curve() -> list[list[float]]` — Return static [input_dbfs, output_dbfs] transfer curve for active mode.
 - `m_set_config_mode(mode: NodeConfigMode) -> bool` — Switch between BASIC (decoupled macros + upward lift) and ADVANCED (pure downward).
 - `m_set_sample_rate(sample_rate: int) -> ServiceResult[bool]` — Update sample rate across sidechain, detector, ballistics, makeup smoother, and LUFS.
 - `m_validate_parameter(param_name: str, value: object) -> ServiceResult[bool]` — Side-effect-free validation mirroring m_set_parameter.
 
 ### `SoftKneeGainComputer` (dsp_nodes)
-Stateless vectorized C1 soft-knee downward gain computer & 3-zone upward booster.
+Stateless vectorized 3-zone upward booster. The downward knee is `SoftKneeCurve` in `src/dsp_math`.
 
-- `s_ComputeDownwardGrInto(x_db: np.ndarray, out_gr: np.ndarray, n: int, thresh_db: float, ratio: float, knee_db: float) -> int` — Compute non-negative downward gain reduction demand x_L[n] >= 0 into out_gr[:n].
-- `s_ComputeUpwardBoostInto(rms_db: np.ndarray, out_up: np.ndarray, n: int, max_boost_db: float, ratio_up: float, thresh_up_db: float, floor_db: float=CompressorConstants.UPWARD_FLOOR_DB, cutoff_db: float=CompressorConstants.UPWARD_CUTOFF_DB) -> int` — Compute 3-zone noise-safe raised-cosine upward boost (>= 0 dB) into out_up[:n].
-- `s_ComputeNominalGrDb(thresh_db: float, ratio: float, knee_db: float, ref_db: float=CompressorConstants.NOMINAL_SPEECH_REF_DBFS) -> float` — Compute exact scalar downward gain reduction (dB >= 0) at reference level.
-- `s_SampleTransferCurve(profile: EffectiveCompressorProfile, num_points: int=CompressorConstants.CURVE_POINTS) -> list[list[float]]` — Sample static input->output transfer curve in dBFS for UI visualization.
+- `SoftKneeCurve.s_ReductionInto(x_db: np.ndarray, out_gr: np.ndarray, block_length: int, thresh_db: float, ratio: float, knee_db: float, scratch: np.ndarray, mask: np.ndarray) -> int` — Compute non-negative downward gain reduction demand into out_gr[:block_length].
+- `s_ComputeUpwardBoostInto(rms_db: np.ndarray, out_up: np.ndarray, block_length: int, max_boost_db: float, ratio_up: float, thresh_up_db: float, floor_db: float=CompressorConstants.UPWARD_FLOOR_DB, cutoff_db: float=CompressorConstants.UPWARD_CUTOFF_DB, *, scratch: np.ndarray, mask: np.ndarray) -> int` — Compute 3-zone noise-safe raised-cosine upward boost (>= 0 dB) into out_up[:block_length].
+- `SoftKneeCurve.s_ReductionDb(thresh_db: float, ratio: float, knee_db: float, level_db: float) -> float` — Compute exact scalar downward gain reduction (dB >= 0) at one level.
 
 ### `CompressorLevelDetector` (dsp_nodes)
 C-speed lfilter RMS/Peak downward detector paired with 28 ms slow-RMS upward detector.
@@ -90,7 +88,7 @@ C-speed lfilter RMS/Peak downward detector paired with 28 ms slow-RMS upward det
 Dual-stage charge-form PDR downward smoother paired with 80/10 ms upward safety smoother.
 
 - `m_configure(sample_rate: int, attack_ms: float, release_ms: float, auto_release: bool) -> bool` — Compute one-pole attack, fast/slow PDR, charge, and upward safety coefficients.
-- `m_smooth_into(gr_target: np.ndarray, up_target: np.ndarray, out_gr: np.ndarray, out_up: np.ndarray, n: int) -> bool` — Smooth downward GR (>= 0) and upward boost (>= 0) into out_gr[:n] and out_up[:n].
+- `m_smooth_into(gr_target: np.ndarray, up_target: np.ndarray, out_gr: np.ndarray, out_up: np.ndarray, num_samples: int) -> bool` — Smooth downward GR (>= 0) and upward boost (>= 0) into out_gr[:n] and out_up[:n].
 - `m_reset() -> bool` — Zero out fast/slow release, attack, and upward boost envelope states.
 
 ### `CompressorMacroMapper` (dsp_nodes)
@@ -142,7 +140,8 @@ Owns window sizing, delay alignment, and fade-out/refill/fade-in transitions.
 - `m_compute_min_len() -> int` — Return sliding-minimum length for staged lookahead, hold, and truePeak.
 - `m_reconfigure_windows() -> bool` — Rebuild sliding-minimum and box-smoother windows for staged geometry.
 - `m_configure(sample_rate: int) -> bool` — Reconfigure rate-dependent fade, windows, and delay line.
-- `m_request_change(has_processed: bool, in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool` — Rebuild immediately when cold; live, arm fade-out transition.
+- `m_rebuild_now(in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool` — Rebuild immediately, before any audio has run.
+- `m_arm_change() -> bool` — While audio runs, arm the fade-out transition.
 - `m_advance_phase(in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool` — Advance fade-out -> refill -> fade-in -> idle phase machine.
 - `m_get_latency_samples() -> int` — Return exact integer audio delay alignment in samples.
 - `m_reset() -> bool` — Reset fade, windows, and delay line.
