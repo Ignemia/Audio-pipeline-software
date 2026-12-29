@@ -57,6 +57,7 @@ Setup or the app downloads them, with their licence texts. None of them is part 
 | Inworld MLX port by Moonbox (Apple chips) | `python tools/inworld_runtime/__init__.py install` | Apache-2.0; `LICENSE` and `NOTICE` are saved beside the download |
 | PyTorch, torchaudio | part of the Inworld install | BSD-style |
 | NVIDIA CUDA and cuDNN libraries, shipped inside the CUDA build of PyTorch | part of the Inworld install | NVIDIA's licence terms (not open source) |
-| triton-windows, safetensors, huggingface_hub, setuptools, soundfile, hatchling, hatch-fancy-pypi-readme | part of the Inworld install | MIT, Apache-2.0 or BSD |
+| triton-windows, safetensors, huggingface_hub, setuptools, soundfile | part of the Inworld install | MIT, Apache-2.0 or BSD |
+| hatchling, hatch-fancy-pypi-readme (build Inworld's package) | part of the Inworld install | not verified yet |
 | MLX (Apple chips) | `python tools/inworld_runtime/__init__.py install` | not verified yet |
 | `onnxruntime-windowsml`, the Windows ML packages (`wasdk-*`), the Windows App Runtime and Intel's NPU provider | `run.ps1 install-npu` | not verified yet; published by Microsoft and Intel |
