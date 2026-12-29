@@ -57,7 +57,7 @@ function valueClasses(row: CardRow): Record<string, boolean> {
   const shown = row.label.length + row.value.length;
   const isLong = shown + (row.extra?.length ?? 0) > LONG_ROW;
   const hasFreeRow = props.view.rows.length < CARD_ROWS;
-  return { 'is-long': isLong && !hasFreeRow, 'is-long-by-extra': shown <= LONG_ROW, 'is-wrapped': isLong && hasFreeRow };
+  return { 'is-long': isLong && !hasFreeRow, 'is-long-by-extra': isLong && shown <= LONG_ROW, 'is-wrapped': isLong && hasFreeRow };
 }
 
 function pinClasses(pin: PinId): Record<string, boolean> {
