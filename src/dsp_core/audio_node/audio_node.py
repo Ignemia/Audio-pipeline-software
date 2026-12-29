@@ -5,7 +5,11 @@ from abc import ABC, abstractmethod
 
 import numpy as np
 
-from src.dsp_core.audio_node.utils import Params_Copy_From, Params_Restore_Snapshot
+from src.dsp_core.audio_node.utils import (
+    Params_Apply_Exact,
+    Params_Copy_From,
+    Params_Restore_Snapshot,
+)
 from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.dsp_log import DspLog
@@ -152,6 +156,17 @@ class AudioNode(ABC):
                 self.__m_batch_depth = max(0, self.__m_batch_depth - 1)
                 if self.__m_batch_depth == 0:
                     self.m_bump_param_version()
+
+    def m_apply_saved_batch(
+        self, params: dict[str, object], enabled: bool, mode: NodeConfigMode
+    ) -> ServiceResult[bool]:
+        """Apply saved values as they are; a preset choice among them replaces none."""
+        try:
+            return Params_Apply_Exact(self, params, enabled, mode)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
 
     def m_restore_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Apply a saved value; a node may keep a choice that is unavailable on this machine."""

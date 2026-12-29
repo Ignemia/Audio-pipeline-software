@@ -45,6 +45,22 @@ def Params_Diff_Changed(
         pass
 
 
+def Params_Apply_Exact(
+    node: Any, params: dict[str, object], enabled: bool, mode: Any
+) -> ServiceResult[bool]:
+    """Apply stored values as they are, also those that a preset key among them would replace."""
+    try:
+        res = node.m_apply_parameter_batch(params, enabled=enabled, mode=mode)
+        is_replaced = any(node.m_parameters.get(key) != value for key, value in params.items())
+        if res.m_is_ok() and is_replaced:
+            res = node.m_apply_parameter_batch(params)
+        return res
+    except Exception as exc:
+        raise RuntimeError(f"Applying stored settings failed: {exc}") from exc
+    finally:
+        pass
+
+
 def Params_Copy_From(node: Any, source: Any) -> bool:
     """Give node the settings of source without clearing DSP state.
 
@@ -58,10 +74,8 @@ def Params_Copy_From(node: Any, source: Any) -> bool:
         if result is None or result.m_is_ok():
             source_params = source.m_get_all_parameters()
             Params_Prune_Obsolete(node.m_parameters, source_params)
-            result = node.m_apply_parameter_batch(
-                source_params,
-                enabled=source.m_is_enabled(),
-                mode=source.m_get_config_mode(),
+            result = Params_Apply_Exact(
+                node, source_params, source.m_is_enabled(), source.m_get_config_mode()
             )
         if result.m_is_err():
             node.m_param_version = kept_version

@@ -111,12 +111,12 @@ class SettingsRuntimeHydrator:
             params = dict(node_cfg.m_get_params())
             enabled = node_cfg.m_is_enabled()
             mode = node_cfg.m_get_mode()
-            if live_node.m_apply_parameter_batch(params, enabled=enabled, mode=mode).m_is_ok():
+            if live_node.m_apply_saved_batch(params, enabled=enabled, mode=mode).m_is_ok():
                 return []
             nid = live_node.m_get_node_id()
             valid, rejected = Config_Split_Saved_Params(live_node, params)
             if rejected and (
-                live_node.m_apply_parameter_batch(valid, enabled=enabled, mode=mode).m_is_ok()
+                live_node.m_apply_saved_batch(valid, enabled=enabled, mode=mode).m_is_ok()
             ):
                 return rejected
             switched = live_node.m_set_enabled(enabled)

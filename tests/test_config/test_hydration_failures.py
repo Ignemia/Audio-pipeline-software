@@ -9,6 +9,7 @@ from src.audio import DeviceDiscoveryService
 from src.config import (
     DefaultSettingsFactory,
     GlobalSettingsModel,
+    NodeSettingsModel,
     SettingsRuntimeHydrator,
     StateStoreConstants,
     UsageProfile,
@@ -16,6 +17,7 @@ from src.config import (
 )
 from src.config.settings_runtime_hydrator.utils import Config_Resolve_Saved_Input_Device
 from src.dsp_core import NodeIds, StatusCode
+from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys
 from src.dsp_nodes.speech_gate import SpeechGatePresetCatalog
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
@@ -53,6 +55,37 @@ class TestHydrationFailures:
             )
 
             assert result.m_get_data() == [f"{NodeIds.HPF}: {reason}"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_saved_limiter_times_survive_the_reaction_mode(self) -> None:
+        """Hand-set times that equal those of "fast" are not taken for an echo in "smooth"."""
+        try:
+            graph = DefaultPipelineCatalog.s_BuildGraph()
+            hydrator = SettingsRuntimeHydrator(
+                MagicMock(), graph, MagicMock(), MagicMock(), command_executor=MagicMock()
+            )
+            node = graph.m_get_node(NodeIds.LIMITER).m_get_data()
+            assert node is not None
+            assert node.m_set_parameter(LimiterParamKeys.REACTION_MODE, "smooth").m_is_ok()
+            times: dict[str, object] = {
+                LimiterParamKeys.RELEASE: LimiterConstants.FAST_RELEASE_MS,
+                LimiterParamKeys.LOOKAHEAD: LimiterConstants.FAST_LOOKAHEAD_MS,
+                LimiterParamKeys.HOLD_MS: LimiterConstants.FAST_HOLD_MS,
+            }
+            assert node.m_apply_parameter_batch(times).m_is_ok()
+            saved = node.m_get_all_parameters()
+            mode = node.m_get_config_mode()
+
+            result = hydrator.m_apply_node_settings(
+                {NodeIds.LIMITER: NodeSettingsModel(NodeIds.LIMITER, mode=mode, params=saved)}, mode
+            )
+
+            assert result.m_is_ok()
+            assert node.m_get_all_parameters() == saved
+            assert node.m_create_audition_clone().m_get_all_parameters() == saved
         except Exception:
             raise
         finally:
