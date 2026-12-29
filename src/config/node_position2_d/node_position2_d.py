@@ -56,8 +56,8 @@ class NodePosition2D:
                     self.__m_y, SettingsSchemaConstants.COORD_ROUND_DIGITS
                 ),
             }
-        except Exception:
-            return {SettingsJsonKeys.X: 0.0, SettingsJsonKeys.Y: 0.0}
+        except Exception as exc:
+            raise RuntimeError("Failed to serialize a card place") from exc
         finally:
             pass
 

@@ -1,13 +1,13 @@
 """Which equalizer curve and preset name a settings import may take over."""
 
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
+from src.config.import_value_classifier import ImportValueClassifier
 from src.config.node_settings_model import NodeSettingsModel
-from src.config.settings_graph_merger.utils import Config_Preview_Classification
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_json_keys import SettingsJsonKeys
+from src.config.settings_node_rules import SettingsNodeRules
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.dsp_core import NodeIds
-from src.dsp_nodes.eq import EqParameterConfig
 
 
 class EqCurveImportRules:
@@ -22,6 +22,19 @@ class EqCurveImportRules:
         finally:
             pass
 
+    @staticmethod
+    def c_RefuseCurve() -> dict[str, str]:
+        """Return the refusal of every part of an equalizer curve."""
+        try:
+            return dict.fromkeys(
+                SettingsImportConstants.EQ_CURVE_FIELDS,
+                SettingsImportConstants.MSG_EQ_CURVE_REFUSED,
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_find_refusals(
         self, node_id: str, entry: dict[str, object], current: NodeSettingsModel
     ) -> dict[str, str]:
@@ -31,9 +44,6 @@ class EqCurveImportRules:
         fit together (counting the current values the file leaves out), all of it is refused.
         The name of another preset is refused when the file brings no curve for it.
         """
-        refused = dict.fromkeys(
-            SettingsImportConstants.EQ_CURVE_FIELDS, SettingsImportConstants.MSG_EQ_CURVE_REFUSED
-        )
         try:
             raw_params = entry.get(SettingsJsonKeys.PARAMS)
             if node_id != NodeIds.EQ:
@@ -41,17 +51,17 @@ class EqCurveImportRules:
             if raw_params is None:
                 raw_params = {}
             if not isinstance(raw_params, dict):
-                return refused
+                return self.c_RefuseCurve()
             curve: dict[str, object] = {}
             for key in EqPresetLibraryConstants.CURVE_KEYS:
                 if key not in raw_params:
                     continue
                 domain = self.__m_domains.m_resolve_node_field(node_id, key)
                 if domain is None:
-                    return refused
-                outcome = Config_Preview_Classification(domain, raw_params[key])
+                    return self.c_RefuseCurve()
+                outcome = ImportValueClassifier.s_Preview(domain, raw_params[key])
                 if not outcome.m_is_accepted():
-                    return refused
+                    return self.c_RefuseCurve()
                 curve[key] = outcome.m_get_value()
             if not curve:
                 name = entry.get(SettingsJsonKeys.ACTIVE_PRESET)
@@ -63,9 +73,10 @@ class EqCurveImportRules:
                     )
                 }
             together = {**current.m_get_params(), **curve}
-            return {} if EqParameterConfig().m_check_consistency(together).m_is_ok() else refused
+            fits = SettingsNodeRules.s_CheckTogether(node_id, together).m_is_ok()
+            return {} if fits else self.c_RefuseCurve()
         except Exception:
-            return refused
+            return self.c_RefuseCurve()
         finally:
             pass
 

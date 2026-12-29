@@ -11,18 +11,13 @@ class EqPresetLibraryConstants:
     MAX_TITLE_CHARS: int = 40
     MAX_ID_CHARS: int = 40
     RESERVED_TITLES: tuple[str, ...] = ("Custom",)  # besides the built-in titles
+    SECOND_TITLE_SUFFIX: str = " ({})"  # filled with 2, 3 and so on
     REFUSED_TITLE_CATEGORIES: tuple[str, ...] = ("Cc", "Cs")  # control and lone surrogate
     OWN_ID_PREFIX: str = "p-"
     OWN_ID_PATTERN: str = rf"[a-z0-9-]{{1,{MAX_ID_CHARS}}}"
     ACTIVE_OWN_PREFIX: str = "own:"
     # These describe one curve together: all of them fit, or none can be used.
-    BAND_KEYS: tuple[str, ...] = (
-        EqParamKeys.BAND_COUNT,
-        EqParamKeys.FREQUENCIES,
-        EqParamKeys.GAINS,
-        EqParamKeys.SLOPES,
-        EqParamKeys.SLOPE_MANUAL,
-    )
+    BAND_KEYS: tuple[str, ...] = EqParamKeys.BAND_KEYS
     CURVE_KEYS: tuple[str, ...] = (*BAND_KEYS, EqParamKeys.CURVE_TYPE)
 
     KEY_FREQUENCIES: str = "frequencies"
@@ -41,6 +36,10 @@ class EqPresetLibraryConstants:
     MSG_CHANGED: str = "Preset changed"
     MSG_DELETED: str = "Preset deleted"
     MSG_UNKNOWN_ID: str = "Equalizer preset not found"
+    MSG_LIST_FAILED: str = "Preset list failed"
+    MSG_SAVE_FAILED: str = "Preset save failed"
+    MSG_CHANGE_FAILED: str = "Preset change failed"
+    MSG_DELETE_FAILED: str = "Preset delete failed"
     MSG_TITLE_TEXT: str = "The preset name must be text"
     MSG_TITLE_LENGTH: str = (
         f"The preset name must have {MIN_TITLE_CHARS} to {MAX_TITLE_CHARS} characters"
@@ -49,8 +48,7 @@ class EqPresetLibraryConstants:
     MSG_TITLE_TAKEN: str = "Another preset already has this name"
     MSG_LIMIT: str = f"You can keep at most {MAX_OWN} own presets; delete one first"
     MSG_CURVE_KEYS: str = (
-        "A preset curve needs exactly bandCount, frequencies, gains, slopes, slopeManual "
-        "and curveType"
+        f"A preset curve needs exactly {', '.join(CURVE_KEYS[:-1])} and {CURVE_KEYS[-1]}"
     )
     MSG_ENTRY: str = "An own preset must be an object with id, title and curve"
     MSG_ID: str = (

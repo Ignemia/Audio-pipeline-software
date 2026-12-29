@@ -3,15 +3,16 @@
 from typing import ClassVar
 
 from src.audio import BufferSizePreset
-from src.config.enums import HardwareTier, OverarchingPresetId, UsageProfile
+from src.config.enums import OverarchingPresetId, UsageProfile
+from src.config.i_import_field_domain import IImportFieldDomain
 from src.config.import_field_domain import ImportFieldDomain
 from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
-from src.dsp_math import CurveType
+from src.dsp_core import NodeConfigMode, NodeIds
+from src.dsp_math import CurveType, LevelDetectMode
 from src.dsp_nodes.aec import AecConstants, AecDelayMode, AecParamKeys
-from src.dsp_nodes.compressor import CompressorConstants, CompressorDetectMode, CompressorParamKeys
+from src.dsp_nodes.compressor import CompressorConstants, CompressorParamKeys
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
     DenoiseFailPolicy,
@@ -21,7 +22,7 @@ from src.dsp_nodes.denoise import (
     DenoisePresetId,
 )
 from src.dsp_nodes.eq import EqConstants, EqParamKeys
-from src.dsp_nodes.gate import GateConstants, GateDetectMode, GateParamKeys
+from src.dsp_nodes.gate import GateConstants, GateParamKeys
 from src.dsp_nodes.highpass import HpfConstants, HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
@@ -39,30 +40,22 @@ from src.dsp_output_controls import LevelStageConstants
 class SettingsValueDomainConstants:
     """Domain tables for global fields, node control keys, and every node parameter."""
 
-    NODE_POSITION_DOMAIN: ClassVar[ImportFieldDomain] = ImportFieldDomain.s_FloatRange(
+    NODE_POSITION_DOMAIN: ClassVar[IImportFieldDomain] = ImportFieldDomain.s_FloatRange(
         minimum=SettingsSchemaConstants.MIN_NODE_POS_COORD,
         maximum=SettingsSchemaConstants.MAX_NODE_POS_COORD,
     )
-    CONFIG_MODE_MEMBERS: ClassVar[tuple[object, ...]] = (
-        NodeConfigMode.BASIC.value,
-        NodeConfigMode.ADVANCED.value,
-    )
-    GATE_DB_DOMAIN: ClassVar[ImportFieldDomain] = ImportFieldDomain.s_FloatRange(
+    GATE_THRESH_DOMAIN: ClassVar[IImportFieldDomain] = ImportFieldDomain.s_FloatRange(
         GateConstants.MIN_THRESH_DB, GateConstants.MAX_THRESH_DB
     )
-    PERCENT_DOMAIN: ClassVar[ImportFieldDomain] = ImportFieldDomain.s_FloatRange(
-        AecConstants.MIN_AEC_STRENGTH, AecConstants.MAX_AEC_STRENGTH
-    )
-    IO_GAIN_DOMAIN: ClassVar[ImportFieldDomain] = ImportFieldDomain.s_FloatRange(
+    IO_GAIN_DOMAIN: ClassVar[IImportFieldDomain] = ImportFieldDomain.s_FloatRange(
         IoNodeConstants.MIN_GAIN_DB, IoNodeConstants.MAX_GAIN_DB
     )
-    IO_SMOOTH_DOMAIN: ClassVar[ImportFieldDomain] = ImportFieldDomain.s_FloatRange(
+    IO_SMOOTH_DOMAIN: ClassVar[IImportFieldDomain] = ImportFieldDomain.s_FloatRange(
         IoNodeConstants.MIN_SMOOTH_MS, IoNodeConstants.MAX_SMOOTH_MS
     )
-    GLOBAL_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
-        SettingsJsonKeys.APP_MODE: ImportFieldDomain.s_Enumerated(CONFIG_MODE_MEMBERS),
+    GLOBAL_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
+        SettingsJsonKeys.APP_MODE: ImportFieldDomain.s_OfEnum(NodeConfigMode),
         SettingsJsonKeys.ACTIVE_OVERARCHING: ImportFieldDomain.s_OfEnum(OverarchingPresetId),
-        SettingsJsonKeys.HARDWARE_TIER: ImportFieldDomain.s_OfEnum(HardwareTier),
         SettingsJsonKeys.GAME_WARNING: ImportFieldDomain.s_Boolean(),
         SettingsJsonKeys.USAGE_PROFILE: ImportFieldDomain.s_OfEnum(UsageProfile),
         SettingsJsonKeys.INPUT_DEVICE_NAME: ImportFieldDomain.s_Text(),
@@ -71,27 +64,27 @@ class SettingsValueDomainConstants:
         SettingsJsonKeys.MONITOR_DEVICE_NAME: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.BUFFER_SIZE: ImportFieldDomain.s_OfEnum(BufferSizePreset),
         SettingsJsonKeys.SAMPLE_RATE: ImportFieldDomain.s_IntRange(
-            minimum=DspBaseConstants.MIN_SAMPLE_RATE,
-            maximum=DspBaseConstants.MAX_SAMPLE_RATE,
+            minimum=SettingsSchemaConstants.INTERNAL_SAMPLE_RATE,
+            maximum=SettingsSchemaConstants.INTERNAL_SAMPLE_RATE,
         ),
         SettingsJsonKeys.MASTER_OUTPUT_DEVICE: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.MONITOR_OUTPUT_TARGET: ImportFieldDomain.s_Enumerated(
-            OutputRoutingSettings.MONITOR_TARGETS
+            OutputRoutingSettings.SAVABLE_MONITOR_TARGETS
         ),
         SettingsJsonKeys.USER_VIRTUAL_OUTPUTS: ImportFieldDomain.s_TextList(),
         SettingsJsonKeys.MIC_ALIAS: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.PHONES_ALIAS: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.BUFFER_ALIAS: ImportFieldDomain.s_OfEnum(BufferSizePreset),
     }
-    NODE_CONTROL_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+    NODE_CONTROL_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
         SettingsJsonKeys.ENABLED: ImportFieldDomain.s_Boolean(),
         SettingsJsonKeys.BYPASSED: ImportFieldDomain.s_Boolean(),
-        SettingsJsonKeys.MODE: ImportFieldDomain.s_Enumerated(CONFIG_MODE_MEMBERS),
+        SettingsJsonKeys.MODE: ImportFieldDomain.s_OfEnum(NodeConfigMode),
         SettingsJsonKeys.ACTIVE_PRESET: ImportFieldDomain.s_Text(allows_none=True),
     }
-    GATE_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
-        GateParamKeys.THRESH: GATE_DB_DOMAIN,
-        GateParamKeys.CLOSE_THRESH: GATE_DB_DOMAIN,
+    GATE_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
+        GateParamKeys.THRESH: GATE_THRESH_DOMAIN,
+        GateParamKeys.CLOSE_THRESH: GATE_THRESH_DOMAIN,
         GateParamKeys.ATTACK: ImportFieldDomain.s_FloatRange(
             GateConstants.MIN_ATTACK_MS, GateConstants.MAX_ATTACK_MS
         ),
@@ -104,7 +97,7 @@ class SettingsValueDomainConstants:
         GateParamKeys.FLOOR: ImportFieldDomain.s_FloatRange(
             GateConstants.MIN_FLOOR_DB, GateConstants.MAX_FLOOR_DB
         ),
-        GateParamKeys.DETECT_MODE: ImportFieldDomain.s_OfEnum(GateDetectMode),
+        GateParamKeys.DETECT_MODE: ImportFieldDomain.s_OfEnum(LevelDetectMode),
         GateParamKeys.RMS_WINDOW_MS: ImportFieldDomain.s_FloatRange(
             GateConstants.MIN_RMS_WINDOW_MS, GateConstants.MAX_RMS_WINDOW_MS
         ),
@@ -120,7 +113,7 @@ class SettingsValueDomainConstants:
             GateConstants.MIN_LOOKAHEAD_MS, GateConstants.MAX_LOOKAHEAD_MS
         ),
     }
-    SPEECH_GATE_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+    SPEECH_GATE_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
         SpeechGateParamKeys.PRESET: ImportFieldDomain.s_OfEnum(SpeechGatePresetId),
         SpeechGateParamKeys.SENSITIVITY: ImportFieldDomain.s_FloatRange(
             SpeechGateConstants.MIN_SENSITIVITY, SpeechGateConstants.MAX_SENSITIVITY
@@ -146,7 +139,6 @@ class SettingsValueDomainConstants:
         SpeechGateParamKeys.MIN_LEVEL_DB: ImportFieldDomain.s_FloatRange(
             SpeechGateConstants.MIN_LEVEL_OFF_DB, SpeechGateConstants.MAX_LEVEL_DB
         ),
-        SpeechGateParamKeys.SINGING_OPENS_GATE: ImportFieldDomain.s_Boolean(),
         SpeechGateParamKeys.PTT_RELEASE_ALIGN: ImportFieldDomain.s_Boolean(),
         SpeechGateParamKeys.LOOKAHEAD_MS: ImportFieldDomain.s_IntRange(
             SpeechGateConstants.MIN_LOOKAHEAD_MS, SpeechGateConstants.MAX_LOOKAHEAD_MS
@@ -163,12 +155,13 @@ class SettingsValueDomainConstants:
         SpeechGateParamKeys.FLOOR_DB: ImportFieldDomain.s_FloatRange(
             SpeechGateConstants.MIN_FLOOR_DB, SpeechGateConstants.MAX_FLOOR_DB
         ),
-        SpeechGateParamKeys.MODEL_PATH: ImportFieldDomain.s_Text(),
     }
-    AEC_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+    AEC_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
         AecParamKeys.CANCEL_SPEAKER_LOOP: ImportFieldDomain.s_Boolean(),
         AecParamKeys.REF_DEVICE: ImportFieldDomain.s_Text(),
-        AecParamKeys.AEC_STRENGTH: PERCENT_DOMAIN,
+        AecParamKeys.AEC_STRENGTH: ImportFieldDomain.s_FloatRange(
+            AecConstants.MIN_AEC_STRENGTH, AecConstants.MAX_AEC_STRENGTH
+        ),
         AecParamKeys.TAIL_MS: ImportFieldDomain.s_FloatRange(
             AecConstants.MIN_TAIL_MS, AecConstants.MAX_TAIL_MS
         ),
@@ -200,7 +193,7 @@ class SettingsValueDomainConstants:
         ),
         AecParamKeys.DIVERGENCE_GUARD: ImportFieldDomain.s_Boolean(),
     }
-    COMPRESSOR_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+    COMPRESSOR_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
         CompressorParamKeys.THRESH: ImportFieldDomain.s_FloatRange(
             CompressorConstants.MIN_THRESH_DB, CompressorConstants.MAX_THRESH_DB
         ),
@@ -231,7 +224,7 @@ class SettingsValueDomainConstants:
         CompressorParamKeys.TARGET_VOL: ImportFieldDomain.s_FloatRange(
             CompressorConstants.MIN_TARGET_VOL_DB, CompressorConstants.MAX_TARGET_VOL_DB
         ),
-        CompressorParamKeys.DETECT_MODE: ImportFieldDomain.s_OfEnum(CompressorDetectMode),
+        CompressorParamKeys.DETECT_MODE: ImportFieldDomain.s_OfEnum(LevelDetectMode),
         CompressorParamKeys.RMS_WINDOW_MS: ImportFieldDomain.s_FloatRange(
             CompressorConstants.MIN_RMS_WINDOW_MS, CompressorConstants.MAX_RMS_WINDOW_MS
         ),
@@ -240,7 +233,7 @@ class SettingsValueDomainConstants:
         ),
         CompressorParamKeys.AUTO_RELEASE: ImportFieldDomain.s_Boolean(),
     }
-    HPF_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+    HPF_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
         HpfParamKeys.CUTOFF: ImportFieldDomain.s_FloatRange(
             HpfConstants.MIN_CUTOFF_HZ, HpfConstants.MAX_CUTOFF_HZ
         ),
@@ -249,7 +242,7 @@ class SettingsValueDomainConstants:
             HpfConstants.MIN_Q_FACTOR, HpfConstants.MAX_Q_FACTOR
         ),
     }
-    LIMITER_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+    LIMITER_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
         LimiterParamKeys.CEILING: ImportFieldDomain.s_FloatRange(
             LimiterConstants.MIN_CEILING_DB, LimiterConstants.MAX_CEILING_DB
         ),
@@ -266,14 +259,14 @@ class SettingsValueDomainConstants:
         LimiterParamKeys.TRUE_PEAK: ImportFieldDomain.s_Boolean(),
         LimiterParamKeys.AUTO_RELEASE: ImportFieldDomain.s_Boolean(),
     }
-    INPUT_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+    INPUT_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
         IoNodeParamKeys.DEV: ImportFieldDomain.s_Text(),
         IoNodeParamKeys.TRIM: IO_GAIN_DOMAIN,
         IoNodeParamKeys.DC_BLOCK: ImportFieldDomain.s_Boolean(),
         IoNodeParamKeys.PHASE_INVERT: ImportFieldDomain.s_Boolean(),
         IoNodeParamKeys.GAIN_SMOOTH_MS: IO_SMOOTH_DOMAIN,
     }
-    OUTPUT_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+    OUTPUT_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
         IoNodeParamKeys.DEV: ImportFieldDomain.s_Text(),
         IoNodeParamKeys.DEST: ImportFieldDomain.s_Text(),
         IoNodeParamKeys.GAIN: IO_GAIN_DOMAIN,
@@ -282,7 +275,7 @@ class SettingsValueDomainConstants:
         ),
         IoNodeParamKeys.GAIN_SMOOTH_MS: IO_SMOOTH_DOMAIN,
     }
-    DENOISE_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+    DENOISE_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
         DenoiseParamKeys.MODEL: ImportFieldDomain.s_Enumerated(DenoiseParameterConfig.USER_ENGINES),
         DenoiseParamKeys.LIMIT: ImportFieldDomain.s_FloatRange(
             DenoiseConstants.MIN_LIMIT_DB, DenoiseConstants.MAX_LIMIT_DB
@@ -292,10 +285,10 @@ class SettingsValueDomainConstants:
         DenoiseParamKeys.STABILITY_MS: ImportFieldDomain.s_FloatRange(
             DenoiseConstants.MIN_STABILITY_MS, DenoiseConstants.MAX_STABILITY_MS
         ),
-        DenoiseParamKeys.DEVICE: ImportFieldDomain.s_Text(),
+        DenoiseParamKeys.DEVICE: ImportFieldDomain.s_Text(pattern=DenoiseConstants.DEVICE_PATTERN),
         DenoiseParamKeys.GPU_PRIORITY: ImportFieldDomain.s_OfEnum(DenoiseGpuPriority),
     }
-    EQ_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+    EQ_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
         EqParamKeys.BAND_COUNT: ImportFieldDomain.s_IntRange(
             EqConstants.MIN_BANDS, EqConstants.MAX_BANDS
         ),
@@ -310,7 +303,7 @@ class SettingsValueDomainConstants:
             EqConstants.MIN_GAIN_DB, EqConstants.MAX_GAIN_DB
         ),
     }
-    OWNED_NODE_FIELDS: ClassVar[dict[str, dict[str, ImportFieldDomain]]] = {
+    OWNED_NODE_FIELDS: ClassVar[dict[str, dict[str, IImportFieldDomain]]] = {
         NodeIds.INPUT: INPUT_FIELDS,
         NodeIds.DENOISE: DENOISE_FIELDS,
         NodeIds.AEC: AEC_FIELDS,

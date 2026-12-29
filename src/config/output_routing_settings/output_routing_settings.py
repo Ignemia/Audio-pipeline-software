@@ -1,6 +1,6 @@
 """Persisted server-side output routing: master destination, monitor target, flagged inputs."""
 
-from src.audio import MonitorOutputTarget, VirtualCableConstants, VirtualCableDetector
+from src.audio import MonitorOutputTarget, VirtualCableDetector
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import ServiceResult, StatusCode
@@ -9,33 +9,24 @@ from src.dsp_core import ServiceResult, StatusCode
 class OutputRoutingSettings:
     """Master-output destination (D5 default None = ''), monitor target and user virtual inputs."""
 
-    MONITOR_TARGETS: tuple[str, ...] = (
-        MonitorOutputTarget.BROWSER_PAGE.value,
-        MonitorOutputTarget.HARDWARE_DEVICE.value,
-    )
-    KEYS: tuple[str, ...] = (
-        SettingsJsonKeys.MASTER_OUTPUT_DEVICE,
-        SettingsJsonKeys.MONITOR_OUTPUT_TARGET,
-        SettingsJsonKeys.USER_VIRTUAL_OUTPUTS,
+    # The texts a settings file or a request may name as monitor target.
+    SAVABLE_MONITOR_TARGETS: tuple[str, ...] = tuple(
+        target.value for target in MonitorOutputTarget
     )
 
     def __init__(
         self,
         master_output_device: str = "",
-        monitor_output_target: str = MonitorOutputTarget.BROWSER_PAGE.value,
+        monitor_output_target: MonitorOutputTarget = MonitorOutputTarget.BROWSER_PAGE,
         user_virtual_outputs: tuple[str, ...] = (),
     ) -> None:
         """Initialize routing values; the legacy 'VB-Cable In' destination reads as None."""
         try:
             dest = master_output_device.strip()
-            if dest == VirtualCableConstants.LEGACY_DEFAULT_DEST:
+            if dest == SettingsSchemaConstants.LEGACY_DEFAULT_DEST:
                 dest = ""
             self.__m_master_output_device: str = dest
-            self.__m_monitor_output_target: str = (
-                monitor_output_target
-                if monitor_output_target in self.MONITOR_TARGETS
-                else MonitorOutputTarget.BROWSER_PAGE.value
-            )
+            self.__m_monitor_output_target: MonitorOutputTarget = monitor_output_target
             self.__m_user_virtual_outputs: tuple[str, ...] = VirtualCableDetector.s_NormalizeFlags(
                 user_virtual_outputs
             )
@@ -56,7 +47,7 @@ class OutputRoutingSettings:
     def m_get_monitor_output_target(self) -> MonitorOutputTarget:
         """Return where the live monitor plays: the browser page or a server-opened device."""
         try:
-            return MonitorOutputTarget(self.__m_monitor_output_target)
+            return self.__m_monitor_output_target
         except Exception:
             return MonitorOutputTarget.BROWSER_PAGE
         finally:
@@ -85,11 +76,11 @@ class OutputRoutingSettings:
             target = self.__m_monitor_output_target
             if SettingsJsonKeys.MONITOR_OUTPUT_TARGET in patch:
                 raw_target = patch[SettingsJsonKeys.MONITOR_OUTPUT_TARGET]
-                if not isinstance(raw_target, str) or raw_target not in self.MONITOR_TARGETS:
+                if raw_target not in self.SAVABLE_MONITOR_TARGETS:
                     return OutputRoutingSettings.c_RejectField(
                         SettingsJsonKeys.MONITOR_OUTPUT_TARGET
                     )
-                target = raw_target
+                target = MonitorOutputTarget(raw_target)
             flags = self.__m_user_virtual_outputs
             if SettingsJsonKeys.USER_VIRTUAL_OUTPUTS in patch:
                 raw_flags = patch[SettingsJsonKeys.USER_VIRTUAL_OUTPUTS]
@@ -114,11 +105,14 @@ class OutputRoutingSettings:
         """Return the invalid-field error for key."""
         try:
             return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION}: invalid '{key}'",
+                SettingsSchemaConstants.MSG_INVALID_KEY.format(key=key),
                 code=StatusCode.INVALID_PARAMETER,
             )
         except Exception:
-            return ServiceResult.s_Err("Invalid routing field", code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.s_Err(
+                SettingsSchemaConstants.MSG_INVALID_ROUTING_FIELD,
+                code=StatusCode.INVALID_PARAMETER,
+            )
         finally:
             pass
 
@@ -127,10 +121,10 @@ class OutputRoutingSettings:
         try:
             return {
                 SettingsJsonKeys.MASTER_OUTPUT_DEVICE: self.__m_master_output_device,
-                SettingsJsonKeys.MONITOR_OUTPUT_TARGET: self.__m_monitor_output_target,
+                SettingsJsonKeys.MONITOR_OUTPUT_TARGET: self.__m_monitor_output_target.value,
                 SettingsJsonKeys.USER_VIRTUAL_OUTPUTS: list(self.__m_user_virtual_outputs),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to serialize the output routing") from exc
         finally:
             pass

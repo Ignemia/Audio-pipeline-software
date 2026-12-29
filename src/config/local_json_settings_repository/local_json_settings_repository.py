@@ -1,22 +1,24 @@
-"""Crash-safe local JSON repository using atomic .tmp + fsync + .bak rotation."""
+"""Crash-safe local JSON repository with atomic writes, fsync and .bak rotation."""
 
-import json
 import threading
 from pathlib import Path
 
-from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.default_document_source import DefaultDocumentSource
 from src.config.enums import StorageOrigin
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.local_json_settings_repository.utils import (
-    Config_Is_Eq_Usable,
-    Config_Quarantine_Corrupt_Primary,
-    Config_Try_Parse_Settings_File,
+    Config_Describe_Copy,
+    Config_Encode_Document,
+    Config_Join_Notes,
     Config_Write_Atomic_Text,
 )
+from src.config.settings_file_content import SettingsFileContent
+from src.config.settings_file_probe import SettingsFileProbe
+from src.config.settings_file_reader import SettingsFileReader
+from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_path_resolver import SettingsPathResolver
-from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.config.settings_schema_migrator import SettingsSchemaMigrator
+from src.config.settings_save_outcome import SettingsSaveOutcome
 from src.config.settings_version_archive import SettingsVersionArchive
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
@@ -24,38 +26,26 @@ from src.dsp_core import ServiceResult, StatusCode
 
 
 class LocalJsonSettingsRepository(ISettingsRepository):
-    """Crash-safe local JSON repository using atomic .tmp + fsync + .bak rotation."""
+    """Crash-safe local JSON repository with atomic writes, fsync and .bak rotation."""
 
     def __init__(
-        self,
-        settings_path: Path | None = None,
-        config_dir: Path | None = None,
-        migrator: SettingsSchemaMigrator | None = None,
-        defaults: DefaultSettingsFactory | None = None,
-        archive: SettingsVersionArchive | None = None,
+        self, config_dir: Path | None = None, defaults: DefaultDocumentSource | None = None
     ) -> None:
-        """Initialize atomic local JSON settings repository."""
+        """defaults makes the document of a start without a usable file."""
         try:
-            if settings_path is not None:
-                resolved = settings_path.expanduser().resolve()
-            else:
-                resolved = SettingsPathResolver.s_ResolveSettingsFile(override_dir=config_dir)
+            self.__m_defaults: DefaultDocumentSource = defaults or DefaultDocumentSource()
+            resolved = SettingsPathResolver.s_ResolveSettingsFile(override_dir=config_dir)
 
             self.__m_settings_path: Path = resolved
             self.__m_backup_path: Path = Path(
-                f"{resolved}{SettingsSchemaConstants.BACKUP_SUFFIX}"
+                f"{resolved}{StorageConstants.BACKUP_SUFFIX}"
             )
-            self.__m_temp_path: Path = Path(f"{resolved}{SettingsSchemaConstants.TEMP_SUFFIX}")
-            self.__m_backup_temp_path: Path = Path(
-                f"{self.__m_backup_path}{SettingsSchemaConstants.TEMP_SUFFIX}"
+            self.__m_known_text: str | None = None  # what this app last read or wrote
+            self.__m_is_outside_kept: bool = False
+            self.__m_archive: SettingsVersionArchive = SettingsVersionArchive(resolved)
+            self.__m_backup_archive: SettingsVersionArchive = SettingsVersionArchive(
+                self.__m_backup_path
             )
-            self.__m_migrator: SettingsSchemaMigrator = (
-                migrator if migrator is not None else SettingsSchemaMigrator()
-            )
-            self.__m_defaults: DefaultSettingsFactory = (
-                defaults if defaults is not None else DefaultSettingsFactory()
-            )
-            self.__m_archive: SettingsVersionArchive = archive or SettingsVersionArchive(resolved)
             self.__m_io_lock: threading.RLock = threading.RLock()
         except Exception as exc:
             raise ValueError("Failed to initialize LocalJsonSettingsRepository") from exc
@@ -89,29 +79,25 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def m_exists(self) -> bool:
-        """Return True if primary settings.json exists on disk."""
-        try:
-            with self.__m_io_lock:
-                return self.__m_settings_path.is_file()
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_load(self) -> ServiceResult[SettingsLoadOutcome]:
-        """Load primary settings.json, quarantining corruption and recovering from .bak."""
+        """Load primary settings.json, quarantining corruption and recovering from .bak.
+
+        A file that cannot be read may be good: it stays as it is, and the load is an error.
+        """
         try:
             with self.__m_io_lock:
                 warnings: list[str] = []
-                had_primary = self.__m_settings_path.is_file()
-                if had_primary:
-                    found = self.__m_load_primary(warnings)
-                    if found is not None:
-                        return found
-                # A primary that was there and gave no result was corrupt.
-                found = self.__m_load_backup(warnings, had_primary)
-                return found if found is not None else self.__m_load_defaults(warnings)
+                damaged = ""
+                if SettingsFileProbe.s_IsFile(self.__m_settings_path):
+                    primary = self.__m_load_primary(warnings)
+                    if not isinstance(primary, str):
+                        return primary
+                    damaged = primary
+                found = self.__m_load_backup(warnings, damaged)
+                if found is not None:
+                    return found
+                notice = StorageConstants.MSG_DAMAGED_DEFAULTS_USED.format(name=damaged)
+                return self.__m_load_defaults(warnings, notice if damaged else "")
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
@@ -121,22 +107,22 @@ class LocalJsonSettingsRepository(ISettingsRepository):
 
     def __m_load_primary(
         self, warnings: list[str]
-    ) -> ServiceResult[SettingsLoadOutcome] | None:
-        """Load settings.json; None when it was corrupt and is quarantined now."""
+    ) -> ServiceResult[SettingsLoadOutcome] | str:
+        """Load settings.json, or return the name under which the corrupt file is kept."""
         try:
-            parsed = Config_Try_Parse_Settings_File(self.__m_settings_path, self.__m_migrator)
-            data = parsed.m_get_data()
-            if parsed.m_is_ok() and data is not None:
-                doc, migrated, raw = data
-                self.__m_keep_refused_content(doc, raw, warnings)
+            parsed = SettingsFileReader.s_Read(self.__m_settings_path)
+            content = parsed.m_get_data()
+            if parsed.m_is_ok() and content is not None:
+                migrated, raw = content.m_was_migrated(), content.m_get_raw_text()
+                self.__m_known_text = raw
                 return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
-                        document=doc,
+                        document=content.m_get_document(),
                         origin=StorageOrigin.DISK_PRIMARY,
-                        source_path=self.__m_settings_path,
                         migrated=migrated,
+                        notice=self.__m_keep_refused_content(content, warnings),
                         warnings=tuple(warnings),
-                        notice=self.__m_upgrade_notice(raw, migrated),
+                        notice_after_save=self.__m_keep_before_upgrade(raw, migrated),
                     ),
                     StorageConstants.MSG_LOADED_PRIMARY,
                 )
@@ -144,6 +130,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             warnings.append(
                 f"{StorageConstants.PREFIX_PRIMARY_REJECTED}: {parsed.m_get_message()}"
             )
+            if parsed.m_get_code() == StatusCode.ERROR or self.__m_is_backup_held(warnings):
+                return self.c_RefuseLoad(warnings)  # nothing is renamed: the next start repeats it
             version = self.__m_archive.m_read_newer_version()
             if version:
                 # A file that cannot be renamed stays; it is not corrupt and m_save refuses.
@@ -152,10 +140,12 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     warnings.append(aside.m_get_message())
                 kept_as = aside.m_get_data() or self.__m_settings_path.name
                 return self.__m_load_from_before(kept_as, warnings)
-            quarantined = Config_Quarantine_Corrupt_Primary(self.__m_settings_path)
-            if quarantined is not None:
-                warnings.append(f"{StorageConstants.PREFIX_QUARANTINED} '{quarantined}'")
-            return None
+            quarantined = self.__m_archive.m_quarantine_corrupt()
+            warnings.append(
+                quarantined.m_get_message()  # it stays, and m_save refuses to replace it
+                or f"{StorageConstants.PREFIX_QUARANTINED} '{quarantined.m_get_data()}'"
+            )
+            return quarantined.m_get_data() or self.__m_settings_path.name
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
@@ -163,36 +153,62 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def __m_load_backup(
-        self, warnings: list[str], primary_was_corrupt: bool
-    ) -> ServiceResult[SettingsLoadOutcome] | None:
-        """Load the .bak file; None when there is no usable one."""
+    def __m_is_backup_held(self, warnings: list[str]) -> bool:
+        """Return True, and add the reason, when there is a .bak file that cannot be read."""
         try:
-            if not self.__m_backup_path.is_file():
-                return None
-            parsed = Config_Try_Parse_Settings_File(self.__m_backup_path, self.__m_migrator)
-            data = parsed.m_get_data()
-            if not parsed.m_is_ok() or data is None:
+            if not SettingsFileProbe.s_IsFile(self.__m_backup_path):
+                return False
+            parsed = SettingsFileReader.s_Read(self.__m_backup_path)
+            is_held = parsed.m_get_code() == StatusCode.ERROR
+            if is_held:
                 warnings.append(
                     f"{StorageConstants.PREFIX_BACKUP_REJECTED}: {parsed.m_get_message()}"
                 )
+            return is_held
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_load_backup(
+        self, warnings: list[str], damaged: str
+    ) -> ServiceResult[SettingsLoadOutcome] | None:
+        """Load the .bak file; None when there is no usable one.
+
+        damaged names the corrupt settings.json, empty when there was none.
+        """
+        try:
+            if not SettingsFileProbe.s_IsFile(self.__m_backup_path):
                 return None
-            doc, migrated, raw = data
+            parsed = SettingsFileReader.s_Read(self.__m_backup_path)
+            content = parsed.m_get_data()
+            if not parsed.m_is_ok() or content is None:
+                warnings.append(
+                    f"{StorageConstants.PREFIX_BACKUP_REJECTED}: {parsed.m_get_message()}"
+                )
+                is_held = parsed.m_get_code() == StatusCode.ERROR
+                if is_held or not self.__m_keep_unusable_backup(warnings):
+                    return self.c_RefuseLoad(warnings)
+                return None
+            migrated, raw = content.m_was_migrated(), content.m_get_raw_text()
             recovery_msg = (
                 StorageConstants.MSG_LOADED_BACKUP_AFTER_CORRUPT
-                if primary_was_corrupt
+                if damaged
                 else StorageConstants.MSG_LOADED_BACKUP_PRIMARY_MISSING
             )
             warnings.append(recovery_msg)
-            self.__m_keep_refused_content(doc, raw, warnings)
+            notice = StorageConstants.MSG_DAMAGED_BACKUP_USED.format(name=damaged)
             return ServiceResult.s_Ok(
                 SettingsLoadOutcome(
-                    document=doc,
+                    document=content.m_get_document(),
                     origin=StorageOrigin.DISK_BACKUP,
-                    source_path=self.__m_backup_path,
                     migrated=migrated,
+                    notice=Config_Join_Notes(
+                        notice if damaged else "",
+                        self.__m_keep_refused_content(content, warnings),
+                    ),
                     warnings=tuple(warnings),
-                    notice=self.__m_upgrade_notice(raw, migrated),
+                    notice_after_save=self.__m_keep_before_upgrade(raw, migrated),
                 ),
                 recovery_msg,
             )
@@ -203,6 +219,34 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
+    def __m_keep_unusable_backup(self, warnings: list[str]) -> bool:
+        """Rename a .bak file with unusable content, which the second save would replace.
+
+        False: it could not be renamed, so nothing may be saved.
+        """
+        try:
+            archive = self.__m_backup_archive
+            kept = archive.m_move_unusable(archive.m_read_newer_version())
+            warnings.append(
+                kept.m_get_message()
+                or StorageConstants.MSG_BACKUP_KEPT.format(name=kept.m_get_data())
+            )
+            return kept.m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_RefuseLoad(warnings: list[str]) -> ServiceResult[SettingsLoadOutcome]:
+        """Return the error of a load that met a file it could not read."""
+        try:
+            return ServiceResult.s_Err("; ".join(warnings), code=StatusCode.ERROR)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def __m_load_defaults(
         self, warnings: list[str], notice: str = ""
     ) -> ServiceResult[SettingsLoadOutcome]:
@@ -210,9 +254,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         try:
             return ServiceResult.s_Ok(
                 SettingsLoadOutcome(
-                    document=self.__m_defaults.s_CreateDefaultDocument(),
+                    document=self.__m_defaults.m_create(),
                     origin=StorageOrigin.FACTORY_DEFAULTS,
-                    source_path=None,
                     migrated=False,
                     warnings=tuple(warnings),
                     notice=notice,
@@ -226,34 +269,74 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def __m_upgrade_notice(self, raw_text: str, migrated: bool) -> str:
+    def __m_keep_before_upgrade(self, raw_text: str, migrated: bool) -> str:
         """Keep a copy of a file that was upgraded; return the note for the user."""
         try:
-            return self.__m_archive.m_keep_before_upgrade(raw_text) if migrated else ""
+            if not migrated:
+                return ""
+            return Config_Describe_Copy(
+                self.__m_archive.m_keep_before_upgrade(raw_text),
+                StorageConstants.MSG_UPGRADED,
+                StorageConstants.MSG_UPGRADED_NO_COPY,
+            )
         except Exception:
             return StorageConstants.MSG_UPGRADED_NO_COPY
         finally:
             pass
 
-    def __m_keep_refused_content(
-        self, document: UserSettingsDocument, raw_text: str, warnings: list[str]
-    ) -> bool:
-        """Copy the file when presets or the equalizer in it cannot be used, before a save.
+    def m_keep_before_repair(self) -> str:
+        """Copy the file as last read or written, before refused values are removed from it."""
+        try:
+            with self.__m_io_lock:
+                if self.__m_known_text is None:
+                    return ""
+                return Config_Describe_Copy(
+                    self.__m_archive.m_keep_refused_values(self.__m_known_text),
+                    StorageConstants.MSG_REFUSED_KEPT,
+                    StorageConstants.MSG_REFUSED_NOT_KEPT,
+                )
+        except Exception:
+            return StorageConstants.MSG_REFUSED_NOT_KEPT
+        finally:
+            pass
 
-        Returns True when something was refused.
+    def __m_keep_refused_content(self, content: SettingsFileContent, warnings: list[str]) -> str:
+        """Copy the file before a save when a part of it cannot be used; add the warnings.
+
+        Returns the note for the user, also about a replaced value; empty when only the equalizer
+        or its presets are damaged.
         """
         try:
-            refused = False
+            document, raw_text = content.m_get_document(), content.m_get_raw_text()
+            note = ""
+            if content.m_get_refused():
+                note = Config_Describe_Copy(
+                    self.__m_archive.m_keep_damaged_settings(raw_text),
+                    StorageConstants.MSG_SETTINGS_KEPT,
+                    StorageConstants.MSG_SETTINGS_NOT_KEPT,
+                )
+                warnings.extend((note, *content.m_get_refused()))
             if document.m_get_eq_presets().m_get_problems():
-                warnings.append(self.__m_archive.m_keep_damaged_presets(raw_text))
-                refused = True
-            if not Config_Is_Eq_Usable(document):
-                warnings.append(self.__m_archive.m_keep_damaged_curve(raw_text))
-                refused = True
-            return refused
+                warnings.append(
+                    Config_Describe_Copy(
+                        self.__m_archive.m_keep_damaged_presets(raw_text),
+                        StorageConstants.MSG_PRESETS_KEPT,
+                        StorageConstants.MSG_PRESETS_NOT_KEPT,
+                    )
+                )
+            if not SettingsFileReader.s_IsEqUsable(document):
+                warnings.append(
+                    Config_Describe_Copy(
+                        self.__m_archive.m_keep_damaged_curve(raw_text),
+                        StorageConstants.MSG_CURVE_KEPT,
+                        StorageConstants.MSG_CURVE_NOT_KEPT,
+                    )
+                )
+            warnings.extend(content.m_get_notes())
+            return Config_Join_Notes(note, *content.m_get_notes())
         except Exception:
-            warnings.append(StorageConstants.MSG_PRESETS_NOT_KEPT)
-            return True
+            warnings.append(StorageConstants.MSG_SETTINGS_NOT_KEPT)
+            return StorageConstants.MSG_SETTINGS_NOT_KEPT
         finally:
             pass
 
@@ -263,20 +346,26 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         """After going back to this version: use its own last file, else the defaults."""
         try:
             for path in (self.__m_backup_path, *self.__m_archive.m_list_copies()):
-                parsed = Config_Try_Parse_Settings_File(path, self.__m_migrator).m_get_data()
-                if parsed is None:
+                if not SettingsFileProbe.s_IsFile(path):
                     continue
-                self.__m_keep_refused_content(parsed[0], parsed[2], warnings)
+                content = SettingsFileReader.s_Read(path).m_get_data()
+                if content is None:
+                    is_backup = path == self.__m_backup_path
+                    if is_backup and not self.__m_keep_unusable_backup(warnings):
+                        return self.c_RefuseLoad(warnings)
+                    continue
+                refused = self.__m_keep_refused_content(content, warnings)
                 return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
-                        document=parsed[0],
+                        document=content.m_get_document(),
                         origin=StorageOrigin.DISK_BACKUP,
-                        source_path=path,
-                        migrated=parsed[1],
+                        migrated=content.m_was_migrated(),
                         warnings=tuple(warnings),
-                        notice=StorageConstants.MSG_NEWER_OLD_USED.format(name=newer),
+                        notice=Config_Join_Notes(
+                            StorageConstants.MSG_NEWER_OLD_USED.format(name=newer), refused
+                        ),
                     ),
-                    StorageConstants.MSG_LOADED_BACKUP_PRIMARY_MISSING,
+                    StorageConstants.MSG_NEWER_SET_ASIDE,
                 )
             notice = StorageConstants.MSG_NEWER_DEFAULTS_USED.format(name=newer)
             return self.__m_load_defaults(warnings, notice)
@@ -287,51 +376,35 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def m_save(self, document: UserSettingsDocument) -> ServiceResult[Path | None]:
-        """Atomically persist document to settings.json while rotating valid prior to .bak."""
+    def m_save(self, document: UserSettingsDocument) -> ServiceResult[SettingsSaveOutcome]:
+        """Atomically persist document to settings.json while rotating valid prior to .bak.
+
+        A file that this app cannot use is renamed first. The notice says so. One that cannot
+        be read stays, and the save is an error.
+        """
         try:
             with self.__m_io_lock:
-                dir_res = SettingsPathResolver.s_EnsureDirectoryExists(
-                    self.__m_settings_path.parent
-                )
-                if dir_res.m_is_err():
-                    return ServiceResult.s_Err(dir_res.m_get_message(), code=dir_res.m_get_code())
-
-                serialized = (
-                    json.dumps(document.m_to_dict(), indent=SettingsSchemaConstants.JSON_INDENT)
-                    + StorageConstants.LINE_NEWLINE
-                )
-
-                try:
-                    if self.__m_settings_path.is_file():
-                        existing_res = Config_Try_Parse_Settings_File(
-                            self.__m_settings_path, self.__m_migrator
-                        )
-                        existing_data = existing_res.m_get_data()
-                        if existing_res.m_is_ok() and existing_data is not None:
-                            _doc, _migrated, existing_text = existing_data
-                            Config_Write_Atomic_Text(
-                                self.__m_backup_temp_path,
-                                self.__m_backup_path,
-                                existing_text,
-                            )
-                        elif version := self.__m_archive.m_read_newer_version():
-                            aside = self.__m_archive.m_set_aside(version)
-                            if aside.m_is_err():
-                                return ServiceResult.s_Err(
-                                    f"{StorageConstants.MSG_SAVE_FAILED}: {aside.m_get_message()}",
-                                    code=StatusCode.ERROR,
-                                )
-
-                    Config_Write_Atomic_Text(
-                        self.__m_temp_path, self.__m_settings_path, serialized
-                    )
-                    return ServiceResult.s_Ok(self.__m_settings_path, StorageConstants.MSG_SAVED_OK)
-                except OSError as exc:
+                saved = document.m_to_dict()
+                if SettingsJsonKeys.SCHEMA_VERSION not in saved:
                     return ServiceResult.s_Err(
-                        f"{StorageConstants.MSG_SAVE_FAILED}: {exc}",
-                        code=StatusCode.ERROR,
+                        f"{StorageConstants.MSG_SAVE_FAILED}: {StorageConstants.MSG_INCOMPLETE}",
+                        code=StatusCode.INVALID_PARAMETER,
                     )
+                encoding = Config_Encode_Document(saved)
+                serialized = encoding.m_get_data()
+                if encoding.m_is_err() or serialized is None:
+                    return encoding.m_as_error()
+
+                notice = ""
+                if SettingsFileProbe.s_IsFile(self.__m_settings_path):
+                    kept = self.__m_keep_existing()
+                    if kept.m_is_err():
+                        return kept.m_as_error()
+                    notice = kept.m_get_message()
+                Config_Write_Atomic_Text(self.__m_settings_path, serialized)
+                self.__m_known_text = serialized
+                outcome = SettingsSaveOutcome(notice)
+                return ServiceResult.s_Ok(outcome, StorageConstants.MSG_SAVED_OK)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_SAVE_FAILED}: {exc}",
@@ -340,32 +413,54 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def m_delete(self) -> ServiceResult[bool]:
-        """Remove primary, backup, and temporary settings files from disk."""
+    def __m_keep_existing(self) -> ServiceResult[bool]:
+        """Keep the settings file before it is replaced; the message is the notice of the save."""
         try:
-            with self.__m_io_lock:
-                try:
-                    for target in (
-                        self.__m_settings_path,
-                        self.__m_backup_path,
-                        self.__m_temp_path,
-                        self.__m_backup_temp_path,
-                    ):
-                        if target.exists():
-                            target.unlink()
-                    return ServiceResult.s_Ok(True, StorageConstants.MSG_DELETED_OK)
-                except OSError as exc:
-                    return ServiceResult.s_Err(
-                        f"{StorageConstants.MSG_DELETE_ERR}: {exc}",
-                        code=StatusCode.ERROR,
-                        data=False,
-                    )
+            parsed = SettingsFileReader.s_Read(self.__m_settings_path)
+            content = parsed.m_get_data()
+            if content is None and parsed.m_get_code() == StatusCode.ERROR:
+                return ServiceResult.s_Err(
+                    f"{StorageConstants.MSG_SAVE_FAILED}: {parsed.m_get_message()}",
+                    code=StatusCode.ERROR,
+                )
+            if content is None:
+                return self.__m_move_unusable()
+            raw = content.m_get_raw_text()
+            message = ""
+            # Once per run: two running copies would else leave a file at every save.
+            if raw != self.__m_known_text and not self.__m_is_outside_kept:
+                copy = self.__m_archive.m_keep_changed_outside(raw)
+                self.__m_is_outside_kept = copy.m_is_ok()
+                message = Config_Describe_Copy(
+                    copy, StorageConstants.MSG_OUTSIDE_KEPT, StorageConstants.MSG_OUTSIDE_NOT_KEPT
+                )
+            Config_Write_Atomic_Text(self.__m_backup_path, raw)
+            return ServiceResult.s_Ok(True, message)
         except Exception as exc:
             return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_DELETE_ERR}: {exc}",
-                code=StatusCode.ERROR,
-                data=False,
+                f"{StorageConstants.MSG_SAVE_FAILED}: {exc}", code=StatusCode.ERROR
             )
         finally:
             pass
 
+    def __m_move_unusable(self) -> ServiceResult[bool]:
+        """Rename a settings file of a newer app or a corrupt one, so that it is not replaced."""
+        try:
+            version = self.__m_archive.m_read_newer_version()
+            aside = self.__m_archive.m_move_unusable(version)
+            if aside.m_is_err():
+                return ServiceResult.s_Err(
+                    f"{StorageConstants.MSG_SAVE_FAILED}: {aside.m_get_message()}",
+                    code=StatusCode.ERROR,
+                )
+            if version:
+                return ServiceResult.s_Ok(True, "")
+            return ServiceResult.s_Ok(
+                True, StorageConstants.MSG_REPLACED_UNREADABLE.format(name=aside.m_get_data())
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{StorageConstants.MSG_SAVE_FAILED}: {exc}", code=StatusCode.ERROR
+            )
+        finally:
+            pass

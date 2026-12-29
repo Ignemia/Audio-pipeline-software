@@ -5,6 +5,7 @@ from collections.abc import Callable
 from src.config.eq_own_preset import EqOwnPreset
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.eq_preset_library_model import EqPresetLibraryModel
+from src.config.import_report_paths import ImportReportPaths
 from src.config.settings_json_keys import SettingsJsonKeys
 
 
@@ -17,26 +18,30 @@ class EqPresetSectionReader:
         self,
         report_refused: Callable[[str, object, str], bool],
         report_applied: Callable[[str, object, object], bool] | None = None,
-        can_replace: bool = False,
+        can_rename: bool = False,
     ) -> None:
         """Keep where to report to.
 
         report_refused gets the path, the value and the reason; report_applied gets the path,
-        the old and the new value. With can_replace an entry takes the place of the preset that
-        has its id, otherwise a second preset with the same id is refused.
+        the old and the new value. An entry takes the place of the preset that has its id; a
+        second entry of the list with the same id is refused. can_rename gives a preset with
+        the name of a built-in one another name instead of refusing it.
         """
         try:
             self.__m_report_refused: Callable[[str, object, str], bool] = report_refused
             self.__m_report_applied: Callable[[str, object, object], bool] | None = report_applied
-            self.__m_can_replace: bool = can_replace
+            self.__m_can_rename: bool = can_rename
         except Exception as exc:
             raise ValueError("Failed to initialize EqPresetSectionReader") from exc
         finally:
             pass
 
     @staticmethod
-    def s_ReadSaved(section: object) -> EqPresetLibraryModel:
-        """Read the section of the settings file; the library names what was dropped."""
+    def s_ReadSaved(section: object, can_rename: bool = False) -> EqPresetLibraryModel:
+        """Read the section of the settings file; the library names what was dropped.
+
+        can_rename keeps the presets of the user when a new version of the app takes their name.
+        """
         try:
             problems: list[str] = []
 
@@ -50,7 +55,8 @@ class EqPresetSectionReader:
                 finally:
                     pass
 
-            library = EqPresetSectionReader(note_problem).m_read(section, EqPresetLibraryModel())
+            reader = EqPresetSectionReader(note_problem, can_rename=can_rename)
+            library = reader.m_read(section, EqPresetLibraryModel())
             return EqPresetLibraryModel(
                 library.m_get_own(), library.m_get_hidden_builtins(), problems
             )
@@ -62,20 +68,28 @@ class EqPresetSectionReader:
     def m_read(self, section: object, base: EqPresetLibraryModel) -> EqPresetLibraryModel:
         """Return base with the own presets and the hidden list of the section."""
         try:
-            keys = EqPresetLibraryConstants
             if section is None:
                 return base
             if not isinstance(section, dict):
-                self.__m_report_refused(self.SECTION, section, keys.MSG_SECTION)
+                self.__m_report_refused(self.SECTION, section, EqPresetLibraryConstants.MSG_SECTION)
                 return base
             for key, value in section.items():
-                if key not in (keys.KEY_OWN, keys.KEY_HIDDEN):
-                    self.__m_report_refused(f"{self.SECTION}.{key}", value, keys.MSG_UNKNOWN_KEY)
+                if key not in (
+                    EqPresetLibraryConstants.KEY_OWN,
+                    EqPresetLibraryConstants.KEY_HIDDEN,
+                ):
+                    self.__m_report_refused(
+                        ImportReportPaths.s_Join(self.SECTION, str(key)),
+                        value,
+                        EqPresetLibraryConstants.MSG_UNKNOWN_KEY,
+                    )
             library = base
-            if keys.KEY_OWN in section:
-                library = self.__m_add_own(section[keys.KEY_OWN], library)
-            if keys.KEY_HIDDEN in section:
-                library = self.__m_take_hidden(section[keys.KEY_HIDDEN], library)
+            if EqPresetLibraryConstants.KEY_OWN in section:
+                library = self.__m_add_own(section[EqPresetLibraryConstants.KEY_OWN], library)
+            if EqPresetLibraryConstants.KEY_HIDDEN in section:
+                library = self.__m_take_hidden(
+                    section[EqPresetLibraryConstants.KEY_HIDDEN], library
+                )
             return library
         except Exception as exc:
             self.__m_report_refused(self.SECTION, None, str(exc))
@@ -83,17 +97,31 @@ class EqPresetSectionReader:
         finally:
             pass
 
+    @staticmethod
+    def c_ListTitles(entries: list[object]) -> list[str]:
+        """Return the names in a list of saved presets, also of those that cannot be used."""
+        try:
+            titles = (
+                entry.get(EqPresetLibraryConstants.KEY_TITLE)
+                for entry in entries
+                if isinstance(entry, dict)
+            )
+            return [title.strip() for title in titles if isinstance(title, str)]
+        except Exception as exc:
+            raise ValueError("Failed to list the preset names") from exc
+        finally:
+            pass
+
     def __m_add_own(self, entries: object, library: EqPresetLibraryModel) -> EqPresetLibraryModel:
         """Return library with every usable own preset of the list."""
         try:
-            keys = EqPresetLibraryConstants
-            path = f"{self.SECTION}.{keys.KEY_OWN}"
+            path = ImportReportPaths.s_Join(self.SECTION, EqPresetLibraryConstants.KEY_OWN)
             if not isinstance(entries, list):
-                self.__m_report_refused(path, entries, keys.MSG_LIST)
+                self.__m_report_refused(path, entries, EqPresetLibraryConstants.MSG_LIST)
                 return library
             seen_ids: set[str] = set()
             for index, entry in enumerate(entries):
-                entry_path = f"{path}[{index}]"
+                entry_path = ImportReportPaths.s_Index(path, index)
                 parsed = EqOwnPreset.s_FromDict(entry)
                 preset = parsed.m_get_data()
                 if parsed.m_is_err() or preset is None:
@@ -101,9 +129,13 @@ class EqPresetSectionReader:
                     continue
                 preset_id = preset.m_get_id()
                 existing = library.m_find_own(preset_id)
-                if preset_id in seen_ids or (existing is not None and not self.__m_can_replace):
-                    self.__m_report_refused(entry_path, entry, keys.MSG_DUPLICATE_ID)
+                if preset_id in seen_ids:
+                    self.__m_report_refused(
+                        entry_path, entry, EqPresetLibraryConstants.MSG_DUPLICATE_ID
+                    )
                     continue
+                if self.__m_can_rename and library.s_IsBuiltinTitle(preset.m_get_title()):
+                    preset = library.m_with_free_title(preset, self.c_ListTitles(entries))
                 added = library.m_with_own(preset)
                 grown = added.m_get_data()
                 if added.m_is_err() or grown is None:
@@ -125,10 +157,9 @@ class EqPresetSectionReader:
     ) -> EqPresetLibraryModel:
         """Return library with this list of hidden built-in presets instead of its own."""
         try:
-            keys = EqPresetLibraryConstants
-            path = f"{self.SECTION}.{keys.KEY_HIDDEN}"
+            path = ImportReportPaths.s_Join(self.SECTION, EqPresetLibraryConstants.KEY_HIDDEN)
             if not isinstance(preset_ids, list):
-                self.__m_report_refused(path, preset_ids, keys.MSG_LIST)
+                self.__m_report_refused(path, preset_ids, EqPresetLibraryConstants.MSG_LIST)
                 return library
             chosen = EqPresetLibraryModel(library.m_get_own())
             for index, preset_id in enumerate(preset_ids):
@@ -136,7 +167,9 @@ class EqPresetSectionReader:
                 grown = changed.m_get_data()
                 if changed.m_is_err() or grown is None:
                     self.__m_report_refused(
-                        f"{path}[{index}]", preset_id, keys.MSG_UNKNOWN_HIDDEN
+                        ImportReportPaths.s_Index(path, index),
+                        preset_id,
+                        EqPresetLibraryConstants.MSG_UNKNOWN_HIDDEN,
                     )
                     continue
                 chosen = grown

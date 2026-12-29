@@ -6,12 +6,16 @@ from pathlib import Path
 
 import pytest
 
+from src import AppMetadata
 from src.config import (
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
     SettingsSchemaConstants,
+    StateStoreConstants,
+    StorageConstants,
     StorageOrigin,
 )
+from tests.support.refusing_settings_repository import RefusingSettingsRepository
 
 CURRENT = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
 
@@ -61,6 +65,45 @@ class TestSettingsUpgradeFiles:
         finally:
             pass
 
+    def test_upgrade_that_cannot_be_saved_keeps_one_copy_and_says_nothing(
+        self, tmp_path: Path
+    ) -> None:
+        """Every start upgrades again; it must not pile up copies or repeat the notice."""
+        try:
+            repo = RefusingSettingsRepository(tmp_path)
+            old = self.c_Write(repo.m_get_settings_path(), 4, 256)
+            repo.m_is_full = True
+            for _ in range(3):
+                store = PipelineStateStoreService(repository=repo)
+                assert store.m_initialize().m_is_ok()
+                assert store.m_get_sync_status().m_to_dict()["notice"] == ""
+            assert repo.m_get_settings_path().read_text(encoding="utf-8") == old
+            assert [item.name for item in tmp_path.glob("settings.v4*.json")] == [
+                "settings.v4.json"
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_save_names_the_app_version_that_wrote_the_file(self, tmp_path: Path) -> None:
+        """After an app update the file must not keep the version that created it."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            path = repo.m_get_settings_path()
+            path.write_text(
+                json.dumps({"schema_version": CURRENT, "app_version": "0.0.1"}), encoding="utf-8"
+            )
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            assert store.m_flush_now().m_is_ok()
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            assert saved["app_version"] == AppMetadata.VERSION
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_second_upgrade_keeps_both_copies(self, tmp_path: Path) -> None:
         """An older app may have written defaults in between; the first copy is not replaced."""
         try:
@@ -83,7 +126,9 @@ class TestSettingsUpgradeFiles:
             newer = self.c_Write(repo.m_get_settings_path(), CURRENT + 1, 64)
             self.c_Write(repo.m_get_backup_path(), CURRENT + 1, 64)
             self.c_Write(tmp_path / f"settings.v{CURRENT}.json", CURRENT, 512)
-            outcome = repo.m_load().m_get_data()
+            loaded = repo.m_load()
+            assert loaded.m_get_message() == StorageConstants.MSG_NEWER_SET_ASIDE
+            outcome = loaded.m_get_data()
             assert outcome is not None
             assert outcome.m_get_origin() == StorageOrigin.DISK_BACKUP
             size = outcome.m_get_document().m_get_global_settings().m_get_buffer_size()
@@ -92,6 +137,26 @@ class TestSettingsUpgradeFiles:
             assert aside.read_text(encoding="utf-8") == newer
             assert aside.name in outcome.m_get_notice()
             assert not list(tmp_path.glob("*.corrupt.*"))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_going_back_takes_the_copy_written_last(self, tmp_path: Path) -> None:
+        """Not the one with the highest version: that one may hold settings of months ago."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            self.c_Write(repo.m_get_settings_path(), CURRENT + 1, 64)
+            older, newer = tmp_path / f"settings.v{CURRENT}.json", tmp_path / "settings.v4.json"
+            self.c_Write(older, CURRENT, 512)
+            self.c_Write(newer, 4, 1024)
+            os.utime(older, (1_700_000_000, 1_700_000_000))
+            os.utime(newer, (1_710_000_000, 1_710_000_000))
+            outcome = repo.m_load().m_get_data()
+            assert outcome is not None
+            assert outcome.m_get_origin() == StorageOrigin.DISK_BACKUP
+            size = outcome.m_get_document().m_get_global_settings().m_get_buffer_size()
+            assert size.value == 1024
         except Exception:
             raise
         finally:
@@ -140,6 +205,73 @@ class TestSettingsUpgradeFiles:
             assert repo.m_save(outcome.m_get_document()).m_is_err()
             assert path.read_text(encoding="utf-8") == newer
             assert not list(tmp_path.glob("*.corrupt.*"))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("version", [CURRENT + 1, "broken"])
+    def test_a_file_held_for_a_moment_is_still_set_aside(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: object
+    ) -> None:
+        """A virus scanner holds the file once: the newer or corrupt file is renamed anyway."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            path = repo.m_get_settings_path()
+            path.write_text(json.dumps({"schema_version": version}), encoding="utf-8")
+            real_replace = os.replace
+            held: list[Path] = []
+
+            def Hold_Once(source: str | Path, target: str | Path) -> None:
+                """Refuse the first rename of the live file only."""
+                if Path(source) == path and not held:
+                    held.append(path)
+                    raise PermissionError("held by a scanner")
+                real_replace(source, target)
+
+            monkeypatch.setattr(os, "replace", Hold_Once)
+            assert repo.m_load().m_is_ok()
+            assert held == [path]
+            assert not path.exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_load_that_fails_says_so(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The error names what went wrong, not that the store was initialized."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+
+            def Broken_Load() -> None:
+                """Fail as an unexpected error inside loading would."""
+                raise OSError("disk gone")
+
+            monkeypatch.setattr(repo, "m_load", Broken_Load)
+            result = PipelineStateStoreService(repository=repo).m_initialize()
+            assert result.m_get_message() == f"{StateStoreConstants.MSG_LOAD_FAILED}: disk gone"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_save_that_fails_unexpectedly_names_the_action(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A bare "disk gone" would not say what was being tried."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+
+            def Broken_Save(_document: object) -> None:
+                """Fail as an unexpected error inside saving would."""
+                raise OSError("disk gone")
+
+            monkeypatch.setattr(repo, "m_save", Broken_Save)
+            result = store.m_flush_now()
+            assert result.m_get_message() == f"{StateStoreConstants.MSG_FLUSH_FAILED}: disk gone"
         except Exception:
             raise
         finally:

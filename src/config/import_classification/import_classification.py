@@ -1,6 +1,6 @@
 """Outcome of classifying one raw value against its domain, with its report wording."""
 
-from src.config.enums import ImportAction
+from src.config.import_report_constants.enums import ImportAction
 
 
 class ImportClassification:

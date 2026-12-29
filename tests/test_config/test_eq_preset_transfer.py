@@ -9,6 +9,7 @@ import pytest
 from src.config import (
     DefaultSettingsFactory,
     ImportAction,
+    SettingsDocumentReader,
     SettingsExportService,
     SettingsJsonKeys,
     StorageConstants,
@@ -113,6 +114,20 @@ class TestEqPresetTransfer:
         finally:
             pass
 
+    def test_a_missing_own_preset_leaves_the_equalizer_on_custom(self) -> None:
+        """The graph card would name an own preset that the dialog does not have."""
+        try:
+            current = DefaultSettingsFactory.s_CreateDefaultDocument()
+            entry = {"active_preset": "own:p-gone", "params": Rig.s_Curve()}
+            probe = LoaderProbe(current, {"nodes": {"eq": entry}})
+            merged = probe.m_get_document()
+            assert merged is not None
+            assert merged.m_get_nodes()["eq"].m_get_active_preset() != "own:p-gone"
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_import_stops_at_fifty(self) -> None:
         """A file cannot push the list past the limit."""
         try:
@@ -184,6 +199,34 @@ class TestEqPresetTransfer:
         finally:
             pass
 
+    def test_a_new_builtin_preset_never_costs_an_own_one(self, tmp_path: Path) -> None:
+        """A preset saved before the app used its name stays, under a free name."""
+        try:
+            rig = Rig(tmp_path)
+            rig.m_save("Good")
+            raw = rig.m_file()
+            raw[SECTION]["own"] += [
+                self.c_Entry("p-radio", "Radio Host"),
+                self.c_Entry("p-second", "Radio Host (2)"),
+                self.c_Entry("p-custom", "custom"),
+            ]
+            rig.m_repo.m_get_settings_path().write_text(json.dumps(raw), encoding="utf-8")
+
+            again = Rig(tmp_path)
+
+            titles = ["Good", "Radio Host (3)", "Radio Host (2)", "custom (2)"]
+            assert again.m_titles() == titles
+            status: Any = again.m_store.m_get_sync_status().m_to_dict()
+            assert status["warnings"] == []
+            again.m_save("Next")
+            assert [own["title"] for own in again.m_file()[SECTION]["own"]] == [*titles, "Next"]
+            strict = SettingsDocumentReader.s_ReadComplete(raw)
+            assert strict.m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_every_damaged_file_is_copied_once(self, tmp_path: Path) -> None:
         """Starting again adds no copy; other damage gets a file of its own."""
         try:
@@ -216,7 +259,7 @@ class TestEqPresetTransfer:
             assert again.m_equalizer().m_get_active_preset() == "boost"
             assert again.m_titles() == []
             assert again.m_store.m_get_sync_status().m_to_dict()["warnings"]
-            assert UserSettingsDocument.s_FromDict(raw, strict=True).m_is_err()
+            assert SettingsDocumentReader.s_ReadComplete(raw).m_is_err()
         except Exception:
             raise
         finally:

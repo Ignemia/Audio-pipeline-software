@@ -3,6 +3,7 @@
 from itertools import combinations
 from typing import Any
 
+from src.common import NodeIdNormalizer
 from src.config import (
     DefaultSettingsFactory,
     SettingsJsonKeys,
@@ -24,7 +25,7 @@ class TestCanvasLayoutUpgrade:
         """The node places of a schema 8 document after the upgrade."""
         try:
             document: Any = DefaultSettingsFactory.s_CreateDefaultDocument().m_to_dict()
-            document[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V8
+            document[SettingsJsonKeys.SCHEMA_VERSION] = 8
             graph = document[SettingsJsonKeys.GRAPH]
             graph[SettingsJsonKeys.ACTIVE_NODES] = sorted(chain)
             graph[SettingsJsonKeys.EDGES] = [
@@ -35,7 +36,8 @@ class TestCanvasLayoutUpgrade:
             result = SettingsSchemaMigrator.s_Migrate(document)
             assert result.m_is_ok()
             data: Any = result.m_get_data()
-            assert data[SettingsJsonKeys.SCHEMA_VERSION] == SettingsSchemaConstants.SCHEMA_V9
+            version = data[SettingsJsonKeys.SCHEMA_VERSION]
+            assert version == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             return data[SettingsJsonKeys.LAYOUT][SettingsJsonKeys.NODE_POSITIONS]
         except Exception:
             raise
@@ -173,7 +175,10 @@ class TestCanvasLayoutUpgrade:
             places = CanvasLayoutArranger.s_Arrange(chain)
             assert {
                 dom: (place["x"], place["y"]) for dom, place in places.items()
-            } == CanvasLayoutConstants.DEFAULT_NODE_POSITIONS
+            } == {
+                NodeIdNormalizer.s_ToDomNodeId(node_id): place
+                for node_id, place in CanvasLayoutConstants.DEFAULT_NODE_POSITIONS.items()
+            }
             assert not self.c_HasOverlap(places)
             for place in places.values():
                 right_edge = place["x"] + CanvasLayoutConstants.CARD_WIDTH
@@ -188,7 +193,7 @@ class TestCanvasLayoutUpgrade:
         """Without a graph section, c_Fits checks every saved card instead of passing vacuously."""
         try:
             document: dict[str, Any] = {
-                SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.SCHEMA_V8,
+                SettingsJsonKeys.SCHEMA_VERSION: 8,
                 SettingsJsonKeys.LAYOUT: {
                     SettingsJsonKeys.NODE_POSITIONS: {
                         "node-input": {"x": 50, "y": 80},

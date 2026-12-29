@@ -1,20 +1,24 @@
 """Unit tests for the tolerant settings import loader merge, clamping, and type matrix."""
 
 from src.audio import BufferSizePreset
+from src.common import NodeIdNormalizer
 from src.config import (
     DefaultSettingsFactory,
     ImportAction,
-    ImportReportConstants,
     ImportReportJsonKeys,
+    ReportValueFormatter,
     SettingsImportConstants,
     SettingsImportReport,
     SettingsJsonKeys,
     SettingsSchemaConstants,
     UserSettingsDocument,
 )
-from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
+from src.config.canvas_layout_constants import CanvasLayoutConstants
+from src.config.import_report_paths import ImportReportPaths
+from src.dsp_core import NodeConfigMode, NodeIds
+from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.compressor import CompressorConstants
-from src.dsp_nodes.gate import GateConstants, GateDetectMode
+from src.dsp_nodes.gate import GateConstants
 from tests.support.import_loader_constants import ImportLoaderConstants
 from tests.support.loader_probe import LoaderProbe
 
@@ -51,7 +55,7 @@ class TestTolerantImportMergeMatrix:
     def m_path_of(self, *segments: str) -> str:
         """Join report path segments with the catalog separator."""
         try:
-            return SettingsImportConstants.PATH_SEPARATOR.join(segments)
+            return ImportReportPaths.SEPARATOR.join(segments)
         except Exception:
             raise
         finally:
@@ -61,7 +65,7 @@ class TestTolerantImportMergeMatrix:
         """Build dotted report path for a NoiseGate parameter key."""
         try:
             return self.m_path_of(
-                SettingsImportConstants.PATH_NODES,
+                ImportReportPaths.NODES,
                 NodeIds.GATE,
                 SettingsJsonKeys.PARAMS,
                 key,
@@ -118,17 +122,17 @@ class TestTolerantImportMergeMatrix:
             assert document.m_get_nodes()[NodeIds.COMP].m_get_params()["thresh"] == (
                 ImportLoaderConstants.TUNED_COMP_THRESH
             )
-            assert result.m_report.m_is_empty()
-            assert result.m_report.m_get_total() == 0
-            assert SettingsImportConstants.MSG_VERSION_ABSENT in result.m_report.m_get_notes()
+            assert result.m_get_entries() == []
+            assert not any(result.m_report.m_get_summary().values())
+            assert SettingsImportConstants.MSG_VERSION_ABSENT in result.m_get_notes()
             assert result.m_get_paths(ImportAction.REJECTED) == []
         except Exception:
             raise
         finally:
             pass
 
-    def test_empty_report_serializes_with_a_fallback_note(self) -> None:
-        """Verify empty SettingsImportReport emits zero summary counts and fallback note."""
+    def test_empty_report_serializes_without_a_note_of_its_own(self) -> None:
+        """An empty report has zero counts; only the import service says nothing was imported."""
         try:
             report = SettingsImportReport()
             payload = report.m_to_dict()
@@ -137,7 +141,7 @@ class TestTolerantImportMergeMatrix:
             assert isinstance(summary, dict)
             assert isinstance(notes, list)
             assert summary == {action.value: 0 for action in ImportAction}
-            assert ImportReportConstants.EMPTY_SUMMARY_NOTE in notes
+            assert notes == []
         except Exception:
             raise
         finally:
@@ -159,7 +163,7 @@ class TestTolerantImportMergeMatrix:
             assert document is not None
             assert ImportLoaderConstants.UNKNOWN_NODE_ID not in document.m_get_nodes()
             rejected_path = result.m_path(
-                SettingsImportConstants.PATH_NODES, ImportLoaderConstants.UNKNOWN_NODE_ID
+                ImportReportPaths.NODES, ImportLoaderConstants.UNKNOWN_NODE_ID
             )
             assert result.m_get_paths(ImportAction.REJECTED) == [rejected_path]
             reason = result.m_get_actions(ImportAction.REJECTED)[0][ImportReportJsonKeys.REASON]
@@ -201,7 +205,8 @@ class TestTolerantImportMergeMatrix:
     def test_out_of_range_numerics_are_clamped_to_the_owning_bound(self) -> None:
         """Verify out-of-range numeric fields clamp to owning bounds and log CLAMPED actions."""
         try:
-            gate_dom = DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE)
+            gate_dom = NodeIdNormalizer.s_ToDomNodeId(NodeIds.GATE)
+            _, gate_y = CanvasLayoutConstants.LEGACY_GATE_PLACE
             result = self.__m_merge(
                 {
                     SettingsJsonKeys.NODES: {
@@ -223,7 +228,7 @@ class TestTolerantImportMergeMatrix:
                         SettingsJsonKeys.NODE_POSITIONS: {
                             gate_dom: {
                                 SettingsJsonKeys.X: ImportLoaderConstants.OUT_OF_RANGE_COORD_X,
-                                SettingsJsonKeys.Y: SettingsSchemaConstants.V2_GATE_DEFAULT_Y,
+                                SettingsJsonKeys.Y: gate_y,
                             }
                         }
                     },
@@ -234,7 +239,7 @@ class TestTolerantImportMergeMatrix:
             assert result.m_get_params(NodeIds.GATE)["thresh"] == GateConstants.MIN_THRESH_DB
             assert result.m_get_params(NodeIds.COMP)["ratio"] == CompressorConstants.MAX_RATIO
             assert document.m_get_global_settings().m_get_sample_rate() == (
-                DspBaseConstants.MAX_SAMPLE_RATE
+                SettingsSchemaConstants.INTERNAL_SAMPLE_RATE
             )
             assert document.m_get_node_positions()[gate_dom].m_get_x() == (
                 SettingsSchemaConstants.MAX_NODE_POS_COORD
@@ -256,7 +261,6 @@ class TestTolerantImportMergeMatrix:
                     SettingsJsonKeys.GLOBAL: {
                         SettingsJsonKeys.BUFFER_SIZE: ImportLoaderConstants.OFF_DOMAIN_BUFFER_SIZE,
                         SettingsJsonKeys.APP_MODE: ImportLoaderConstants.OFF_DOMAIN_MODE,
-                        SettingsJsonKeys.HARDWARE_TIER: ImportLoaderConstants.OFF_DOMAIN_TIER,
                     },
                     SettingsJsonKeys.NODES: {
                         NodeIds.GATE: {
@@ -275,8 +279,8 @@ class TestTolerantImportMergeMatrix:
             assert document.m_get_global_settings().m_get_app_mode() == (
                 result.m_current.m_get_global_settings().m_get_app_mode()
             )
-            assert result.m_get_params(NodeIds.GATE)["detectMode"] == GateDetectMode.RMS.value
-            assert result.m_get_count(ImportAction.REJECTED) == 4
+            assert result.m_get_params(NodeIds.GATE)["detectMode"] == LevelDetectMode.RMS.value
+            assert result.m_get_count(ImportAction.REJECTED) == 3
             assert result.m_get_count(ImportAction.CLAMPED) == 0
         except Exception:
             raise
@@ -308,7 +312,7 @@ class TestTolerantImportMergeMatrix:
                 == BufferSizePreset.ULTRA_LOW
             )
             assert document.m_get_global_settings().m_get_app_mode() == NodeConfigMode.ADVANCED
-            assert result.m_get_params(NodeIds.GATE)["detectMode"] == GateDetectMode.PEAK.value
+            assert result.m_get_params(NodeIds.GATE)["detectMode"] == LevelDetectMode.PEAK.value
             assert result.m_get_count(ImportAction.REJECTED) == 0
         except Exception:
             raise
@@ -336,7 +340,7 @@ class TestTolerantImportMergeMatrix:
                     },
                     SettingsJsonKeys.LAYOUT: {
                         SettingsJsonKeys.NODE_POSITIONS: [
-                            DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE)
+                            NodeIdNormalizer.s_ToDomNodeId(NodeIds.GATE)
                         ]
                     },
                 }
@@ -375,6 +379,16 @@ class TestTolerantImportMergeMatrix:
                 self.__m_gate_params_path("thresh"),
                 self.__m_gate_params_path("hold"),
             ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_report_names_a_list_or_a_group_in_words(self) -> None:
+        """The from and to columns of the report show these words."""
+        try:
+            assert ReportValueFormatter.s_DescribeValue([1, 2]) == "a list of values"
+            assert ReportValueFormatter.s_DescribeValue({"a": 1}) == "a group of settings"
         except Exception:
             raise
         finally:

@@ -33,15 +33,6 @@ class SettingsSyncStatus:
         finally:
             pass
 
-    def m_get_storage_location(self) -> str:
-        """Return storage path or URI."""
-        try:
-            return self.__m_storage_location
-        except Exception:
-            return ""
-        finally:
-            pass
-
     def m_get_origin(self) -> StorageOrigin:
         """Return load origin enum."""
         try:
@@ -57,33 +48,6 @@ class SettingsSyncStatus:
             return self.__m_dirty
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_get_last_saved_iso(self) -> str:
-        """Return ISO-8601 timestamp of last save."""
-        try:
-            return self.__m_last_saved_iso
-        except Exception:
-            return ""
-        finally:
-            pass
-
-    def m_get_revision(self) -> int:
-        """Return monotonic in-memory mutation counter."""
-        try:
-            return self.__m_revision
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_get_save_count(self) -> int:
-        """Return number of completed repository saves."""
-        try:
-            return self.__m_save_count
-        except Exception:
-            return 0
         finally:
             pass
 

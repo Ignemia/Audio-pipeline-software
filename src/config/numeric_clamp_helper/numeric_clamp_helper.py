@@ -10,7 +10,10 @@ class NumericClampHelper:
 
     @staticmethod
     def s_ParseInt(value: object) -> int | None:
-        """Parse finite integer or numeric string cleanly, rejecting bool/NaN/Inf."""
+        """Parse a finite number or numeric string; a fraction is rounded to the nearest integer.
+
+        bool, NaN and Inf give None.
+        """
         try:
             whole = JsonNumber.s_Int(value)
             if whole is not None:
