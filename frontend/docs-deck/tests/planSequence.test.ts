@@ -17,3 +17,21 @@ test('the drawing is a named group of texts, not one picture', () => {
   assert.equal(drawing.textContent, 'App Engine 1. m_start() 2. true');
   unmount();
 });
+
+test('each message is named with its number, sender, receiver, text and note', () => {
+  const sequence = {
+    id: 's1', title: 'Start', participants: ['App', 'Engine'],
+    messages: [
+      { from: 'App', to: 'Engine', text: 'm_start()' },
+      { from: 'Engine', to: 'Engine', text: 'm_open()', note: 'once' },
+    ],
+  };
+  const { page, unmount } = mountComponent(RaPlanSequenceSvg, { sequence });
+  const messages = page.findAll('.ra-plan-msg');
+  assert.deepEqual(messages.map((message) => message.attr('aria-label')), [
+    '1: App to Engine: m_start()',
+    '2: Engine to itself: m_open() (once)',
+  ]);
+  assert.deepEqual(messages.map((message) => message.attr('role')), ['img', 'img']);
+  unmount();
+});

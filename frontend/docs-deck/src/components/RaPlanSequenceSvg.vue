@@ -21,6 +21,13 @@ const laneX = computed(() => {
 const width = computed(() => 60 + props.sequence.participants.length * LANE_W);
 const height = computed(() => TOP + (props.sequence.messages.length + 1) * STEP);
 
+/** What a screen reader says for a message: its number, who sends it to whom, the text and the note. */
+function spokenMessage(msg: PlanSequence['messages'][number], index: number): string {
+  const receiver = msg.from === msg.to ? 'itself' : msg.to;
+  const note = msg.note ? ` (${msg.note})` : '';
+  return `${index + 1}: ${msg.from} to ${receiver}: ${msg.text}${note}`;
+}
+
 const rows = computed(() =>
   props.sequence.messages.map((msg, i) => {
     const x1 = laneX.value.get(msg.from) ?? 0;
@@ -32,7 +39,7 @@ const rows = computed(() =>
     // a message to oneself is a loop: 40 px out, 14 px down and back to 2 px before the line
     const d = self ? `M${x1},${y} h40 v14 h-38` : `M${x1},${y} H${arrowEndX}`;
     const textX = self ? x1 + 46 : Math.min(x1, x2) + 8;
-    return { msg, d, textX, y, self };
+    return { msg, d, textX, y, self, spoken: spokenMessage(msg, i) };
   })
 );
 </script>
@@ -50,7 +57,8 @@ const rows = computed(() =>
         <text :x="laneX.get(participant) ?? 0" y="24" text-anchor="middle" class="ra-plan-box__meta">{{ participant }}</text>
         <line :x1="laneX.get(participant) ?? 0" y1="34" :x2="laneX.get(participant) ?? 0" :y2="height - 6" class="ra-plan-lifeline" />
       </g>
-      <g v-for="(row, i) in rows" :key="i" class="ra-plan-msg">
+      <!-- each message is one picture with a name, so that its text is not read a second time -->
+      <g v-for="(row, i) in rows" :key="i" class="ra-plan-msg" role="img" :aria-label="row.spoken">
         <path :d="row.d" marker-end="url(#ra-plan-seq-arrow)" />
         <text :x="row.textX" :y="row.y - 6" class="ra-plan-msg__text">{{ i + 1 }}. {{ row.msg.text }}</text>
         <text v-if="row.msg.note" :x="row.textX" :y="row.y + (row.self ? 28 : 14)" class="ra-plan-edge__label">{{ row.msg.note }}</text>
