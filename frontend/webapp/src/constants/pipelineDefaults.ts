@@ -144,6 +144,7 @@ export function createDefaultGlobalState(): GlobalState {
     activeOverarching: 'close_balanced',
     gameWarning: true,
     mic: '',
+    micSystem: '',
     phones: '',
     buffer: '128',
   };

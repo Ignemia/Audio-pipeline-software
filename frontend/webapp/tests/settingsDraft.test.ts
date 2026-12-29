@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { gameWarningEdit, keepEdits, shownGameWarning, type SettingsDraft } from '../src/workstation/settingsDraft.ts';
 
 const FIRST: SettingsDraft = {
-  mode: 'basic', overarching: 'close_balanced', presetChanged: false, mic: 'Old mic',
+  mode: 'basic', overarching: 'close_balanced', presetChanged: false, mic: 'Old mic', micSystem: '',
   monitorChoice: { target: 'browser', device: 'Speakers' }, buffer: '128', bufferAutoMatched: false, bufferAutoNote: '', gameWarning: null,
 };
 const LATER: SettingsDraft = { ...FIRST, overarching: 'custom', mic: 'New mic', monitorChoice: { target: 'browser', device: 'Headset' }, buffer: '256' };

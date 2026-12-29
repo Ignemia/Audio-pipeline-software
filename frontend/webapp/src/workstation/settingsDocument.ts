@@ -11,6 +11,7 @@ export interface SavedGlobals {
   gameWarning: boolean | null;
   bufferSize: number | null;
   micName: string;
+  micSystem: string;
   micIndex: number | null;
   monitorName: string | null;
 }
@@ -51,6 +52,7 @@ function readGlobals(raw: Record<string, unknown>): SavedGlobals {
     gameWarning: typeof raw.game_warning === 'boolean' ? raw.game_warning : null,
     bufferSize: numOrNull(raw.buffer_size) || null,
     micName: text(raw.input_device_name).trim(),
+    micSystem: text(raw.input_device_host_api),
     micIndex: numOrNull(raw.input_device_index),
     monitorName: typeof raw.monitor_device_name === 'string' ? raw.monitor_device_name : null,
   };

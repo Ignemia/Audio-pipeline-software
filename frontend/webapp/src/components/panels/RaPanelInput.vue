@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import { LOW_QUALITY_MIC_HINT } from '../../constants/micConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { audioDevices } from '../../workstation/audioDevices';
-import { isLowQualityMic, micOptionsFor } from '../../workstation/micOptions';
+import { isLowQualityMic, micListValue, micOptionsFor } from '../../workstation/micOptions';
 import { handleInputMicChange } from '../../workstation/micInputDialog';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle } from '../../workstation/wsPopup';
@@ -26,7 +26,8 @@ const settings = computed(() => settingsOf('input', props.nodeState));
 const dcOn = computed(() => settings.value.dcBlock);
 const phaseInv = computed(() => settings.value.phaseInvert);
 const selectedMic = computed(() => settings.value.dev.trim() || globalState.mic);
-const micOptions = computed(() => micOptionsFor(audioDevices.inputDevices, selectedMic.value, outputRouting.devicesRead));
+const micOptions = computed(() => micOptionsFor(audioDevices.inputDevices, selectedMic.value, outputRouting.devicesRead, globalState.micSystem));
+const selectedValue = computed(() => micListValue(audioDevices.inputDevices, selectedMic.value, globalState.micSystem));
 const isLowQuality = computed(() => isLowQualityMic(audioDevices.inputDevices.find((dev) => dev.name === selectedMic.value)));
 const micBadge = computed(() => (selectedMic.value ? selectedMic.value.split(' ').slice(0, 3).join(' ') : 'No Device'));
 const gain = computed(() => gainSlider('Microphone gain', settings.value.trim));
@@ -45,7 +46,7 @@ const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
             <span id="ra-val-input-mic-badge" class="ra-param-card__value">{{ micBadge }}</span>
           </div>
           <select v-select-face aria-label="Recording Input Microphone" id="ra-input-mic-select" class="ra-param-card__select" @change="handleInputMicChange(inputValue($event))">
-            <option v-for="o in micOptions" :key="o.value" :value="o.value" :selected="o.value === selectedMic">{{ o.label }}</option>
+            <option v-for="o in micOptions" :key="o.value" :value="o.value" :selected="o.value === selectedValue">{{ o.label }}</option>
           </select>
           <div v-if="isLowQuality" id="ra-input-mic-quality" class="ra-hint">{{ LOW_QUALITY_MIC_HINT }}</div>
         </div>

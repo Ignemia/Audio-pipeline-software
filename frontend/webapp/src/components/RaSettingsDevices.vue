@@ -3,12 +3,13 @@ import { computed } from 'vue';
 import { audioDevices } from '../workstation/audioDevices';
 import { connection } from '../workstation/connection';
 import { unlistedReason, withSavedDevice } from '../workstation/deviceOptions';
-import { micOptionsFor } from '../workstation/micOptions';
+import { micListValue, micOptionsFor } from '../workstation/micOptions';
 import { settingsDraft, monitorChoiceOf, onSelectGlobalMic } from '../workstation/settingsEdit';
 import { grantMonitorOutputLabels, monitorOutput } from '../workstation/wsMonitorOutput';
 import { outputRouting } from '../workstation/wsOutputRouting';
 
-const micOptions = computed(() => micOptionsFor(audioDevices.inputDevices, settingsDraft.mic, outputRouting.devicesRead));
+const micOptions = computed(() => micOptionsFor(audioDevices.inputDevices, settingsDraft.mic, outputRouting.devicesRead, settingsDraft.micSystem));
+const selectedMic = computed(() => micListValue(audioDevices.inputDevices, settingsDraft.mic, settingsDraft.micSystem));
 const browserMonitorOptions = computed(() => {
   const opts = [{ value: monitorChoiceOf(false, ''), label: 'This page (the speakers Windows is using)' }];
   if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: monitorChoiceOf(false, d.label), label: d.label });
@@ -33,7 +34,7 @@ function onMicChange(ev: Event): void {
 <template>
   <div class="ra-field">
     <label class="ra-field__label" for="ra-cfg-mic">Microphone</label>
-    <select v-select-face id="ra-cfg-mic" class="ra-select" :value="settingsDraft.mic" @change="onMicChange">
+    <select v-select-face id="ra-cfg-mic" class="ra-select" :value="selectedMic" @change="onMicChange">
       <option v-for="o in micOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
   </div>

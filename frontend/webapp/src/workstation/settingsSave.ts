@@ -7,7 +7,7 @@ import { numOrNull, record } from './apiValues';
 import { appFacts, isNodeLocked } from './appFacts';
 import { tellChangeWarning } from './changeWarning';
 import { connection } from './connection';
-import { micDeviceIndex } from './micDevices';
+import { micDeviceIndex, micSystemOf } from './micDevices';
 import type { PageValues } from './pageValues';
 import { settingsLine } from './requestLine';
 import { noteWholePage, type SaveAnswer, saveChange } from './savedChange';
@@ -34,6 +34,7 @@ export function pageValuesOf(payload: GlobalSyncPayload): Partial<PageValues> {
   const values = {
     buffer: payload.buffer === undefined ? undefined : String(payload.buffer),
     mic: payload.mic,
+    micSystem: typeof payload.input_device_index === 'number' ? micSystemOf(payload.input_device_index) : undefined,
     phones: payload.phones,
     appMode: payload.app_mode,
     activeOverarching: payload.active_overarching,
@@ -146,7 +147,7 @@ export async function sendFullSettings(confirm: () => void = sayPresetSaved): Pr
         active_overarching: globalState.activeOverarching,
         game_warning: globalState.gameWarning,
         input_device_name: globalState.mic,
-        input_device_index: micDeviceIndex(globalState.mic),
+        input_device_index: micDeviceIndex(globalState.mic, globalState.micSystem),
         monitor_device_name: globalState.phones,
         buffer_size: parseInt(globalState.buffer, 10),
       },

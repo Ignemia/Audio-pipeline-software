@@ -37,12 +37,15 @@ function resolveHydratedMic(saved: SavedGlobals, engineMicIndex: number | null):
   if (saved.micName) {
     const listed = devices.find((device) => device.name.toLowerCase() === saved.micName.toLowerCase());
     adoptMicrophone(listed?.name ?? saved.micName);
+    globalState.micSystem = saved.micSystem;
     return;
   }
   /** The microphone with this number; undefined when it is not listed. */
   const byIndex = (index: number | null): AudioDeviceItem | undefined => devices.find((device) => device.index === index);
   const used = byIndex(saved.micIndex) ?? byIndex(engineMicIndex) ?? pickDefaultInputDevice(devices);
-  if (used) adoptMicrophone(used.name);
+  if (!used) return;
+  adoptMicrophone(used.name);
+  globalState.micSystem = used.host_api ?? '';
 }
 
 /** Take the values that belong to no node. */

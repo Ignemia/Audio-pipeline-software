@@ -50,7 +50,7 @@ test('a complete document fills every part of the page, and nothing is sent back
   assert.equal(await loadInitialState(), true);
   assert.deepEqual(plain(globalState), {
     appMode: 'adv', activeOverarching: 'far_quiet', gameWarning: false,
-    mic: 'Legacy Headset Mic', phones: 'Desk speakers', buffer: '256',
+    mic: 'Legacy Headset Mic', micSystem: 'Windows WASAPI', phones: 'Desk speakers', buffer: '256',
   });
   assert.equal(nodeStates.input.dev, 'Legacy Headset Mic');
   assert.ok(playerCalls.includes('buffer 256'), 'the monitor player knows the block size');

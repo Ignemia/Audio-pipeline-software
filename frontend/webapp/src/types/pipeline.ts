@@ -42,6 +42,8 @@ export interface GlobalState {
   activeOverarching: OverarchingPresetId;
   gameWarning: boolean;
   mic: string;
+  /** The sound system of the microphone; empty while it is not known. */
+  micSystem: string;
   phones: string;
   buffer: string;
 }

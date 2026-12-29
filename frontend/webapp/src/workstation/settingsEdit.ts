@@ -9,6 +9,7 @@ import { connection } from './connection';
 import { loadVoicePreset } from './eqPresetStore';
 import { gameWarningEdit, keepEdits, type SettingsDraft } from './settingsDraft';
 import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize } from './micDevices';
+import { micOfListValue } from './micOptions';
 import { showToast } from './toast';
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
 import { adoptInputDevice } from './micInputDialog';
@@ -24,6 +25,7 @@ export const settingsDraft = reactive<SettingsDraft>({
   overarching: 'close_balanced',
   presetChanged: false,
   mic: '',
+  micSystem: '',
   monitorChoice: { target: 'browser', device: '' },
   buffer: '128',
   bufferAutoMatched: false,
@@ -41,6 +43,7 @@ function currentSettings(): SettingsDraft {
     overarching: globalState.activeOverarching,
     presetChanged: false,
     mic: globalState.mic,
+    micSystem: globalState.micSystem,
     monitorChoice: monitorChoiceOf(isServerMonitor(), globalState.phones),
     buffer: globalState.buffer,
     bufferAutoMatched: false,
@@ -100,12 +103,14 @@ export function onSelectGlobalOverarching(presetKey: string): void {
 }
 
 /** Choose a microphone, with the block size that suits it. */
-export function onSelectGlobalMic(micName: string): void {
-  settingsDraft.mic = micName;
-  const rec = micRecommendedBufferSize(micName);
+export function onSelectGlobalMic(value: string): void {
+  const { name, system } = micOfListValue(value);
+  settingsDraft.mic = name;
+  settingsDraft.micSystem = system;
+  const rec = micRecommendedBufferSize(name, system);
   if (rec !== null) {
     settingsDraft.buffer = String(rec);
-    const latMs = micDefaultLatencyMs(micName);
+    const latMs = micDefaultLatencyMs(name, system);
     settingsDraft.bufferAutoMatched = true;
     settingsDraft.bufferAutoNote =
       latMs !== null
@@ -130,10 +135,10 @@ export function applyOverarchingValues(states: NodeStateMap, values: Overarching
 }
 
 /** Let an open node dialog take the values of the page; the result undoes that when the app refuses them. */
-function adoptIntoDialog({ mode, mic, buffer }: SettingsDraft): () => void {
-  const isNewMic = mic !== globalState.mic;
+function adoptIntoDialog({ mode, mic, micSystem, buffer }: SettingsDraft): () => void {
+  const isNewMic = mic !== globalState.mic || micSystem !== globalState.micSystem;
   const undoLevel = mode === globalState.appMode ? () => {} : adoptDetailLevel(mode);
-  const undoMic = isNewMic || buffer !== globalState.buffer ? adoptInputDevice(isNewMic ? mic : null) : () => {};
+  const undoMic = isNewMic || buffer !== globalState.buffer ? adoptInputDevice(isNewMic ? mic : null, micSystem) : () => {};
   return () => {
     undoLevel();
     undoMic();
@@ -167,7 +172,7 @@ export function applySettingsDraft(): void {
     ...(newMode ? { app_mode: newMode } : {}),
     active_overarching: preset ? draft.overarching : globalState.activeOverarching,
     mic: draft.mic,
-    input_device_index: micDeviceIndex(draft.mic),
+    input_device_index: micDeviceIndex(draft.mic, draft.micSystem),
     buffer: parseInt(draft.buffer, 10),
   };
   const values = { ...pageValuesOf(globals), ...chosenNodes(newMode, preset) };
