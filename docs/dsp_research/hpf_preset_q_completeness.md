@@ -56,7 +56,9 @@ Gain at the cutoff after applying a preset in Advanced mode [M]. All three prese
 
 ## 5. Mapping and acceptance
 
-- **Webapp**: `nodePresets.ts` (3 `hpf` entries) and `overarchingPresets.ts` (6 `apply` functions), then rebuild and restart the server.
-- **Tests**: T-REV-06 (the three webapp presets), T-REV-10 (whole-pipeline presets).
+As fixed on 2026-12-19. The six whole-pipeline presets of the webapp, their file `overarchingPresets.ts` and their test T-REV-10 were removed with settings schema 12. Of the six only `far_quiet` and `far_noisy` remain, in `UsageProfileCatalog`; they get the neutral Q from the default settings of the filter.
+
+- **Webapp**: `nodePresets.ts` (3 `hpf` entries) and `overarchingPresets.ts` (6 `apply` functions, since removed), then rebuild and restart the server.
+- **Tests**: T-REV-06 (the three webapp presets), T-REV-10 (whole-pipeline presets, since removed).
 - **Golden vectors**: the preset cases run in Basic mode, where the stored Q has no effect, so they should stay identical. Do not re-record them.
 - **Manual**: Test Case 18 step 11.
