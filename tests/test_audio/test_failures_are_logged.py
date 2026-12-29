@@ -117,6 +117,10 @@ class TestFailuresAreLogged:
             monkeypatch.setattr(AtomicFileWriter, "s_Write", self.c_Raise)
             monkeypatch.setattr(RecorderConstants, "WRITER_POLL_SEC", "no number")
             assert recorder.m_start_recording(AuditionSelection()).m_is_ok()
+            for thread in threading.enumerate():  # a stop before its first pause would end it well
+                if thread.name == RecorderConstants.WRITER_THREAD_NAME:
+                    thread.join(timeout=30.0)
+                    assert not thread.is_alive()
             assert recorder.m_stop_recording().m_is_err()
             assert self.c_Has(m_lines, RecorderConstants.MSG_WRITER_ENDED, "str")
             assert self.c_Has(m_lines, RecorderConstants.MSG_MANIFEST_NOT_SAVED, "broken part")
