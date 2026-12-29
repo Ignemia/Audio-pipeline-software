@@ -23,6 +23,16 @@ class TestGameWarningTheme:
                 ("--bg-chip", theme.BUTTON_COLORS[0][1]),
                 ("--bg-surface-header", theme.HEADER_COLOR),
                 ("--status-warning", theme.WARNING),
+                ("--border-default", theme.BORDER),
+                ("--text-primary", theme.TEXT),
+                ("--text-secondary", theme.TEXT_MUTED),
+                ("--text-on-tile", theme.TEXT_ON_COLOR),
+                ("--accent", theme.BUTTON_COLORS[1][0]),
+                ("--accent-light", theme.BUTTON_COLORS[1][1]),
+                ("--bg-chip", theme.BUTTON_COLORS[1][3]),
+                ("--status-danger", theme.BUTTON_COLORS[2][0]),
+                ("--tile-pink", theme.BUTTON_COLORS[2][1]),
+                ("--bg-chip", theme.BUTTON_COLORS[2][3]),
             ):
                 assert colour & 0xFFFFFF == int(tokens[name], 16), name
             red, green, blue = bytes.fromhex(tokens["--border-strong"])
