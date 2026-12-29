@@ -1,6 +1,7 @@
 """ApplicationLauncher: starts that go wrong in part, and a stop in the middle of a take."""
 
 import socket
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -12,7 +13,7 @@ from src.api import HealthController, HostOriginGuard, ModelDownloadService
 from src.app import DiagnosticsBootstrapper
 from src.app.console_notice import ConsoleNotice
 from src.app.launcher_constants import LauncherConstants
-from src.audio import DualTrackRecorderService
+from src.audio import DualTrackRecorderService, ReconnectSupervisor
 from src.config import (
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
@@ -83,6 +84,54 @@ class TestApplicationLauncher:
                 assert reader.m_read.call_count == 1
             finally:
                 rig.m_launcher.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_device_refresh_opens_the_running_microphone_again(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """PortAudio frees every open stream when it restarts, and the numbers may change."""
+        try:
+            # only the request may open the microphone again, not the watchdog
+            monkeypatch.setattr(ReconnectSupervisor, "m_start", lambda _supervisor: True)
+            rig, engine = self.m_rig, self.m_rig.m_launcher.m_get_audio_engine()
+            assert rig.m_launcher.m_start().m_is_ok()
+            old_stream, old_index = (
+                rig.m_streams.m_last_stream,
+                engine.m_get_config().m_input_device_index,
+            )
+            assert old_stream is not None and old_stream.m_is_active() and old_index is not None
+            was_closed: list[bool] = []
+
+            def restart_backend() -> bool:
+                """PortAudio restarts and finds another device in front."""
+                try:
+                    was_closed.append(old_stream.m_closed)
+                    rig.m_backend.m_devices.insert(
+                        0, dict(rig.m_backend.m_devices[2], name="Newly Plugged Mic")
+                    )
+                    rig.m_backend.m_default_indices = (0, 4)
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(rig.m_backend, "m_refresh_backend", restart_backend)
+            rig.m_request("POST", "/api/devices/refresh")
+            assert was_closed == [True]
+            stream = rig.m_streams.m_last_stream
+            assert stream is not None and stream is not old_stream and stream.m_is_active()
+            assert engine.m_get_config().m_input_device_index == old_index + 1
+            before = engine.m_get_blocks_processed()
+            block_size = engine.m_get_config().m_get_buffer_size_samples()
+            assert stream.m_inject_samples(np.zeros((block_size, 1), dtype=np.float32))
+            deadline = time.monotonic() + LauncherRig.WAIT_S
+            while engine.m_get_blocks_processed() == before:
+                assert time.monotonic() < deadline, "the new stream reaches no engine"
+                time.sleep(0.002)
         except Exception:
             raise
         finally:

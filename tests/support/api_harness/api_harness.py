@@ -33,6 +33,7 @@ from src.api import (
     VadHookController,
 )
 from src.app import DefaultPipelineCatalog
+from src.app.device_routing_parts import DeviceRoutingParts
 from src.app.graph_api_wiring import GraphApiWiring
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
@@ -42,6 +43,7 @@ from src.audio import (
     BrowserAudioStreamService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
+    InputReconnectPass,
     LoopbackReferenceService,
 )
 from src.config import (
@@ -156,8 +158,12 @@ class ApiHarness:
             self.m_vad_hook: VadHookBroadcasterService = SpeechGateApiWiring.s_BuildHook(
                 self.m_pipeline, self.m_engine
             )
-            self.m_write_lock: threading.RLock = write_lock or threading.RLock()
-            self.m_output_routing: OutputRoutingService
+            routing = DeviceRoutingParts(
+                self.m_engine, self.m_discovery, self.m_state_store, write_lock
+            )
+            self.m_write_lock: threading.RLock = routing.m_write_lock
+            self.m_output_routing: OutputRoutingService = routing.m_output_routing
+            self.m_input_pass: InputReconnectPass = routing.m_input_pass
             self.m_router: ApiRouter = ApiRouter()
             self.m_server: HttpControlServerService = self.__m_wire_server()
             assert self.m_server.m_start().m_is_ok()
@@ -172,12 +178,6 @@ class ApiHarness:
         try:
             guard = HostOriginGuard.s_Build(self.HOST)
             telemetry_stream = TelemetryStreamService(source=self.m_telemetry)
-            self.m_output_routing = OutputRoutingService(
-                engine=self.m_engine,
-                discovery=self.m_discovery,
-                state_store=self.m_state_store,
-                write_lock=self.m_write_lock,
-            )
             recordings = RecordingController(
                 recorder=self.m_recorder,
                 engine=self.m_engine,
@@ -196,7 +196,7 @@ class ApiHarness:
                     self.m_discovery,
                     loopback_service=self.m_loopback_service,
                     virtual_classifier=self.m_output_routing.m_classify,
-                    refresh_guard=self.m_output_routing.m_run_refresh,
+                    refresh_guard=self.m_input_pass.m_run_refresh,
                 ),
                 OutputRoutingController(self.m_output_routing, write_lock=self.m_write_lock),
                 EngineControlController(

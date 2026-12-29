@@ -2,8 +2,13 @@
 
 import threading
 
-from src.app.sound_parts import SoundParts
-from src.audio import InputReconnectConstants, InputReconnectPass, ReconnectSupervisor
+from src.audio import (
+    AudioEngineService,
+    DeviceDiscoveryService,
+    InputReconnectConstants,
+    InputReconnectPass,
+    ReconnectSupervisor,
+)
 from src.config import OutputRoutingService, PipelineStateStoreService
 
 
@@ -15,13 +20,19 @@ class DeviceRoutingParts:
     "Who changes what", lists every writer and the order of the locks.
     """
 
-    def __init__(self, sound: SoundParts, state_store: PipelineStateStoreService) -> None:
-        """Nothing is opened and no thread runs yet."""
+    def __init__(
+        self,
+        engine: AudioEngineService,
+        discovery: DeviceDiscoveryService,
+        state_store: PipelineStateStoreService,
+        write_lock: "threading.RLock | None" = None,
+    ) -> None:
+        """Nothing is opened and no thread runs yet; a test may bring its own write gate."""
         try:
-            self.m_write_lock: threading.RLock = threading.RLock()
+            self.m_write_lock: threading.RLock = write_lock or threading.RLock()
             self.m_output_routing: OutputRoutingService = OutputRoutingService(
-                engine=sound.m_engine,
-                discovery=sound.m_discovery,
+                engine=engine,
+                discovery=discovery,
                 state_store=state_store,
                 write_lock=self.m_write_lock,
             )
@@ -29,8 +40,8 @@ class DeviceRoutingParts:
                 self.m_output_routing.m_retry_failed
             )
             self.m_input_pass: InputReconnectPass = InputReconnectPass(
-                engine=sound.m_engine,
-                discovery=sound.m_discovery,
+                engine=engine,
+                discovery=discovery,
                 get_saved_mic_name=lambda: state_store.m_get_document_snapshot()
                 .m_get_global_settings()
                 .m_get_input_device_name(),

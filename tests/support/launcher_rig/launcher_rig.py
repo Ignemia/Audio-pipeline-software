@@ -21,6 +21,7 @@ class LauncherRig:
     """Keeps recordings out of the repository and the garbage collector of the tests working."""
 
     HOST: str = "127.0.0.1"
+    WAIT_S: float = 20.0  # how long a test waits at most for a thread of the app
 
     def __init__(
         self,
@@ -35,6 +36,7 @@ class LauncherRig:
             self.m_config_dir: Path = folder / "cfg"
             self.m_recordings_dir: Path = folder / "rec"
             self.m_streams: MockAudioStreamFactory = MockAudioStreamFactory()
+            self.m_backend: MockAudioBackendProvider = MockAudioBackendProvider()
             self.m_server: HttpControlServerService | None = None
             monkeypatch.setattr(
                 LaunchStorageFactory, "m_get_recordings_dir", lambda _storage: self.m_recordings_dir
@@ -51,7 +53,7 @@ class LauncherRig:
                     m_config_dir=self.m_config_dir,
                     m_is_no_persist=is_no_persist,
                 ),
-                discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
+                discovery=DeviceDiscoveryService(backend=self.m_backend),
                 stream_factory=self.m_streams,
                 loopback_service=self.m_loopback,
                 # the graphics cards and the registry of this computer are not asked

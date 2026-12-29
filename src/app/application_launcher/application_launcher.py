@@ -81,7 +81,7 @@ class ApplicationLauncher:
             )
             self.__m_state_store: PipelineStateStoreService = self.__m_settings.m_state_store
             self.__m_routing: DeviceRoutingParts = DeviceRoutingParts(
-                self.__m_sound, self.__m_state_store
+                self.__m_engine, self.__m_sound.m_discovery, self.__m_state_store
             )
             self.__m_api: CoreApiWiring = CoreApiWiring(
                 options.m_http_host,
