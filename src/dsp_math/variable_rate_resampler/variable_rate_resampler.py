@@ -7,7 +7,7 @@ import numpy as np
 from src.dsp_core import DspBaseConstants, SampleRateRange, ServiceResult, StatusCode
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
 from src.dsp_math.dsp_constants import DspConstants
-from src.dsp_math.polyphase_kernel_designer import PolyphaseKernelDesigner
+from src.dsp_math.polyphase_interpolator import PolyphaseInterpolator
 from src.dsp_math.sample_sanitizer import SampleSanitizer
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
@@ -24,16 +24,10 @@ class VariableRateResampler:
         try:
             self.__m_src_rate: int = src_rate
             self.__m_dst_rate: int = dst_rate
-            self.__m_phases: int = ClockDriftConstants.PHASES
             self.__m_taps: int = ClockDriftConstants.TAPS
             self.__m_half: int = ClockDriftConstants.TAPS // 2
             self.__m_nominal_step: float = DspConstants.UNITY
-            self.__m_poly_table: np.ndarray = np.ones(
-                (self.__m_phases + 1, self.__m_taps), dtype=np.float32
-            )
-            self.__m_offsets: np.ndarray = np.arange(
-                -(self.__m_half - 1), self.__m_half + 1, dtype=np.int32
-            )
+            self.__m_interpolator: PolyphaseInterpolator = PolyphaseInterpolator()
             self.__m_work_buf: np.ndarray = np.zeros(self.__m_taps, dtype=np.float32)
             self.__m_work_len: int = self.__m_taps
             self.__m_phase: float = float(self.__m_half - 1)
@@ -58,7 +52,7 @@ class VariableRateResampler:
             self.__m_src_rate = src_rate
             self.__m_dst_rate = dst_rate
             self.__m_nominal_step = float(self.__m_src_rate) / float(self.__m_dst_rate)
-            self.__m_poly_table = PolyphaseKernelDesigner.s_FractionalPhases(src_rate, dst_rate)
+            self.__m_interpolator.m_configure(src_rate, dst_rate)
             self.__m_reserve_history()
             self.m_reset()
             return ServiceResult.s_Ok(True, ClockDriftConstants.MSG_CONFIGURED)
@@ -170,39 +164,6 @@ class VariableRateResampler:
         finally:
             pass
 
-    def __m_positions(
-        self, count: int, step: float, total_len: int
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Return input index, filter phase and blend weight of every output sample."""
-        try:
-            pos = self.__m_phase + np.arange(count, dtype=np.float64) * step
-            idx = np.floor(pos).astype(np.int32)
-            frac = np.clip(pos - idx, DspConstants.ZERO, DspConstants.UNITY)
-            phase_pos = frac * float(self.__m_phases)
-            phase_index = np.clip(np.floor(phase_pos).astype(np.int32), 0, self.__m_phases - 1)
-            alpha = (phase_pos - phase_index).astype(np.float32)
-            max_safe_idx = max(self.__m_half - 1, total_len - self.__m_half - 1)
-            np.clip(idx, self.__m_half - 1, max_safe_idx, out=idx)
-            return idx, phase_index, alpha
-        except Exception as exc:
-            raise RuntimeError("VariableRateResampler.__m_positions failed") from exc
-        finally:
-            pass
-
-    def __m_interpolate(
-        self, idx: np.ndarray, phase_index: np.ndarray, alpha: np.ndarray
-    ) -> np.ndarray:
-        """Filter the work buffer at idx, blending the two neighbouring phases."""
-        try:
-            win_x = self.__m_work_buf[idx[:, None] + self.__m_offsets[None, :]]
-            lower_out = np.einsum("ij,ij->i", win_x, self.__m_poly_table[phase_index])
-            upper_out = np.einsum("ij,ij->i", win_x, self.__m_poly_table[phase_index + 1])
-            return lower_out + alpha * (upper_out - lower_out)
-        except Exception as exc:
-            raise RuntimeError("VariableRateResampler.__m_interpolate failed") from exc
-        finally:
-            pass
-
     def m_passthrough_into(
         self, new_src: np.ndarray, out_dst: np.ndarray, out_count: int
     ) -> int:
@@ -240,9 +201,11 @@ class VariableRateResampler:
                 return 0
             total_len = self.__m_append_sanitized_history(new_src)
             step = self.__m_nominal_step * float(ratio_corr)
-            idx, phase_index, alpha = self.__m_positions(req, step, total_len)
-            rendered = self.__m_interpolate(idx, phase_index, alpha)
-            SampleSanitizer.s_SanitizeInto(rendered, out_dst[:req])
+            rendered = out_dst[:req]
+            self.__m_interpolator.m_render_into(
+                self.__m_work_buf[:total_len], self.__m_phase, step, rendered
+            )
+            SampleSanitizer.s_SanitizeInto(rendered, rendered)
             next_phase = self.__m_phase + float(req) * step
             max_drop = max(0, total_len - self.__m_taps)
             drop = max(0, min(max_drop, math.floor(next_phase) - (self.__m_half - 1)))

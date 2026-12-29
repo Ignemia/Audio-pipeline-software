@@ -8,6 +8,7 @@ class ClockDriftConstants:
     TAPS: int = 16
     # The work buffer of the resampler holds the largest block and this many filter lengths.
     WORK_MIN_TAP_SPANS: int = 4
+    RENDER_CHUNK: int = 256  # output samples per pass; sizes the interpolator's work arrays
     KAISER_BETA: float = 8.5
     CUTOFF_RATIO: float = 0.90
 

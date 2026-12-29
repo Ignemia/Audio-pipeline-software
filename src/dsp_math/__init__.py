@@ -50,6 +50,7 @@ from src.dsp_math.parameter_smoother import ParameterSmoother
 from src.dsp_math.parametric_crossfader import ParametricCrossfader
 from src.dsp_math.parametric_crossfader.enums import FadeCurve
 from src.dsp_math.polyline_interpolator import PolylineInterpolator
+from src.dsp_math.polyphase_interpolator import PolyphaseInterpolator
 from src.dsp_math.polyphase_kernel_designer import PolyphaseKernelDesigner
 from src.dsp_math.resampled_hop_source import ResampledHopSource
 from src.dsp_math.resampler_constants import ResamplerConstants
@@ -127,6 +128,7 @@ __all__ = [
     "ConsumerPhaseFillEstimator",
     "FillLevelDriftController",
     "VariableRateResampler",
+    "PolyphaseInterpolator",
     "PolyphaseKernelDesigner",
     "KWeightingSosDesigner",
     "HighPassSosDesigner",

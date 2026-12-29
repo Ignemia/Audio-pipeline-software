@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from src.dsp_math import VariableRateResampler
+from tests.support.allocation_meter import AllocationMeter
 
 
 class TestVariableRateResampler:
@@ -105,6 +106,25 @@ class TestVariableRateResampler:
                     position += need
                 rendered.append(out)
             np.testing.assert_allclose(rendered[0], rendered[1], atol=1e-5)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_block_makes_no_new_arrays(self) -> None:
+        """The output callback and the echo reference run this on the audio thread."""
+        try:
+            block = 8192
+            resampler = VariableRateResampler(src_rate=48000, dst_rate=48000)
+            source = np.full(2 * block, 0.25, dtype=np.float32)
+            out = np.zeros(block, dtype=np.float32)
+
+            def render() -> int:
+                """Render one block of a drifting clock."""
+                need = resampler.m_needed_source_samples(block, 1.001)
+                return resampler.m_synthesize_into(source[:need], out, block, 1.001)
+
+            assert AllocationMeter.s_PeakBytes(render, repeats=3) < out.nbytes // 2
         except Exception:
             raise
         finally:
