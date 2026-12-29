@@ -55,7 +55,7 @@ function openClass(classId: string): void {
 <template>
   <section class="ra-modcanvas ra-appgraph">
     <div class="ra-modcanvas__toolbar">
-      <strong>Whole application</strong>
+      <h3 class="ra-heading">Whole application</h3>
       <span class="ra-text-dim">
         {{ classCount }} classes in {{ moduleNames.length }} modules · drag to pan · scroll to zoom · click a class to see its flowcharts, a module name to close or open it
       </span>

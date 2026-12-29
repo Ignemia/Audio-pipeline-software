@@ -137,7 +137,7 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
     </section>
 
     <section class="ra-deck-card">
-      <strong>Class diagram</strong>
+      <h3 class="ra-heading">Class diagram</h3>
       <span class="ra-text-dim">◇ composes · △ inherits/implements · ⇢ uses · click a box for its interface</span>
       <RaPlanClassDiagram :classes="doc.classes" :relations="doc.relations" :layer-order="layerOrder" :selected="selected" :in-code="inCode" @select="selected = $event" />
     </section>
@@ -145,22 +145,22 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
     <RaPlanClassCard v-if="selectedClass" :cls="selectedClass" :code-class-id="codeIdByName.get(selectedClass.name)" @open-uml="emit('open-uml', $event)" />
 
     <section v-for="seq in doc.sequences" :key="seq.id" class="ra-deck-card">
-      <strong>Sequence · {{ seq.title }}</strong>
+      <h3 class="ra-heading">Sequence · {{ seq.title }}</h3>
       <RaPlanSequenceSvg :sequence="seq" />
     </section>
 
     <section class="ra-deck-card">
-      <strong>Implementation steps</strong>
+      <h3 class="ra-heading">Implementation steps</h3>
       <RaPlanStepList :steps="doc.steps" :active-step="activeStep" :done="doc.status === 'done'" @select-step="activeStep = $event" />
     </section>
 
     <section class="ra-deck-card">
-      <strong>Tests</strong>
+      <h3 class="ra-heading">Tests</h3>
       <RaPlanTestMatrix :tests="doc.tests" :steps="doc.steps" :active-step="activeStep" @select-step="activeStep = $event" />
     </section>
 
     <section class="ra-deck-card">
-      <strong>Decisions</strong>
+      <h3 class="ra-heading">Decisions</h3>
       <ul class="ra-plan-attr-list">
         <li v-for="decision in doc.decisions" :key="decision.id"><strong>{{ decision.id }}</strong> — {{ decision.text }}</li>
       </ul>

@@ -75,7 +75,7 @@ function showApplication(): void {
 <template>
   <div class="ra-uml-split">
     <aside class="ra-uml-sidebar">
-      <strong>Classes and functions ({{ filteredClasses.length }} / {{ classes.length }})</strong>
+      <h2 class="ra-heading">Classes and functions ({{ filteredClasses.length }} / {{ classes.length }})</h2>
       <input v-model="search" class="ra-field-input" placeholder="Filter name, task or function..." aria-label="Filter by name, description or function" />
       <select v-model="moduleFilter" class="ra-field-input" aria-label="Module">
         <option value="all">All Modules ({{ allModules.length }})</option>
@@ -84,7 +84,7 @@ function showApplication(): void {
 
       <p v-if="filteredClasses.length === 0">No class found for {{ filterText }}.</p>
       <template v-for="group in classGroups" :key="group.layer">
-        <strong class="ra-uml-list__group">{{ group.layer }}</strong>
+        <h3 class="ra-uml-list__group">{{ group.layer }}</h3>
         <a
           v-for="cls in group.classes"
           :key="cls.id"
@@ -137,7 +137,7 @@ function showApplication(): void {
       />
 
       <div>
-        <strong v-if="activeClass.methods.length > 0">Functions — click one to see its flowchart</strong>
+        <h4 v-if="activeClass.methods.length > 0" class="ra-heading">Functions — click one to see its flowchart</h4>
         <p v-else class="ra-text-dim">This class has no functions.</p>
         <div class="ra-flex-row ra-flex-row--wrap ra-flex-row--below">
           <button

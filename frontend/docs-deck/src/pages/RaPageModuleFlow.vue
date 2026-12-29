@@ -150,7 +150,7 @@ onMounted(async () => {
 <template>
   <section class="ra-modcanvas">
     <div class="ra-modcanvas__toolbar">
-      <strong>Module Flow</strong>
+      <h2 class="ra-heading">Module Flow</h2>
       <span class="ra-text-dim">{{ visibleModules.length }} modules · drag to pan · scroll to zoom · Fit shows all · click a module to see its classes</span>
       <span class="ra-modcanvas__spacer" />
       <input
