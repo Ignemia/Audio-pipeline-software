@@ -54,7 +54,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   late without a hole. Your voice and the headphone monitor arrive about 30 ms later; **Total delay** shows it for your
   voice (`KD-071`).
 - While your headset plays sound, the echo canceller no longer puts fine clicks and crackle on your voice: it blends
-  each change of its echo estimate. Measured on sample recordings; listening on a call is still open (`KD-069`).
+  each change of its echo estimate. Measured on sample recordings; listening on a call is still open (`KD-069`). The
+  echo canceller's reference audio of the golden tests was recorded anew for this.
 - A late AI Denoise block plays your microphone as quiet as the sound before it instead of at full level, so no puff of
   room noise comes between words. A word that starts in such a block can begin up to 21 ms later (`KD-073`).
 - **Extra stability buffer** of AI Denoise is 20 ms by default instead of 0, so your voice arrives 20 ms later. New
@@ -124,7 +125,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - Settings schema 10: saved step sizes are converted once, the sound stays the same (the default `0.45` is now `0.7425`).
 - A new echo canceller starts at exactly the values its strength of 75 % stands for: step size `0.721875`, depth
   `16.5 dB`, double-talk sensitivity `0.675`. Switching a new one to Advanced shows these instead of `0.7425`, `18 dB` and
-  `0.55`. Saved setups keep their sound.
+  `0.55`. Saved setups keep their sound. The echo canceller's reference audio of the golden tests was recorded anew for
+  this.
 - Sound above full scale is no longer clipped when the sample rate is converted, so AI Denoise sounds the same at every
   rate. The output still limits it.
 - The app always calculates at 48 kHz. Another saved internal rate becomes 48 kHz; microphones and speakers keep their
@@ -148,7 +150,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 ## Full code review fixes (2026-12-28)
 
-A review of the whole code base and the fixes it led to. The reference audio of the golden tests is unchanged.
+A review of the whole code base and the fixes it led to. These fixes left the reference audio of the golden tests
+unchanged; later work above recorded the echo canceller's anew.
 
 ### Sound and devices
 
