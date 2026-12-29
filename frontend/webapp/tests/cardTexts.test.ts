@@ -26,7 +26,7 @@ const SETTINGS: [NodeId, Record<string, unknown>, string, string[]][] = [
   ['input', { dev: '  ', trim: -2.5 }, 'SOURCE', ['No Device', '−2.5 dB']],
   ['gate', { thresh: -48, release: 200, lookaheadMs: 20 }, 'ACTIVE', ['−48.0 dB', '200 ms', '20 ms']],
   ['gate', { thresh: -36, release: 110, lookaheadMs: 0, bypassed: true }, 'BYPASS', ['−36.0 dB', '110 ms', 'Off']],
-  ['aec', { cancelSpeakerLoop: true, dereverbEnabled: true }, 'AEC+REV', ['Loop + Room', 'Idle']],
+  ['aec', { cancelSpeakerLoop: true, dereverbEnabled: true }, 'ECHO+REV', ['Echo + Room', 'Idle']],
   ['aec', { cancelSpeakerLoop: false, dereverbEnabled: true }, 'DEREV', ['Dereverb Only', 'Idle']],
   ['aec', { cancelSpeakerLoop: false }, 'IDLE', ['Standby', 'Idle']],
   ['hpf', { cutoff: 85, slope: '18 dB/oct' }, '85 Hz', ['85 Hz', '18 dB/oct']],

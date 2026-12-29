@@ -52,7 +52,7 @@ const closeDelaySlider = computed((): SliderSpec => ({
   value: settings.value.hangoverMs, ...SpeechGateUiConstants.BASIC_CLOSE_DELAY_SLIDER, text: `${Math.round(settings.value.hangoverMs)} ms`,
 }));
 const lookaheadSlider = computed((): SliderSpec => ({
-  id: 'val-sgate-lookahead', inputId: 'slider-sgate-lookahead', label: 'Lookahead (Pre-Roll)', help: 'sgate_lookahead',
+  id: 'val-sgate-lookahead', inputId: 'slider-sgate-lookahead', label: 'Look-ahead', help: 'sgate_lookahead',
   value: lookahead.place, min: 0, max: LOG_SLIDER_STEPS, step: 1, text: durationText(lookahead.value),
 }));
 
@@ -177,11 +177,11 @@ function setOpenThreshold(value: number): void {
       </template>
       <template #output>
         <ParamSlider :slider="{
-          label: 'Closed Floor', help: 'sgate_floor', value: settings.floorDb, ...SpeechGateUiConstants.FLOOR_SLIDER,
+          label: 'Level when closed', help: 'sgate_floor', value: settings.floorDb, ...SpeechGateUiConstants.FLOOR_SLIDER,
           text: settings.floorDb <= -120 ? 'Full Mute' : `${Math.round(settings.floorDb)} dB`
         }" @change="nodeState.floorDb = $event" />
-        <ParamChoice label="Fail Policy" help="sgate_fail_policy"
-          :options="[{ value: 'fail_open', label: 'Fail Open (Pass Audio)' }, { value: 'fail_closed', label: 'Fail Closed (Mute)' }]"
+        <ParamChoice label="If detection fails" help="sgate_fail_policy"
+          :options="[{ value: 'fail_open', label: 'Let my mic through' }, { value: 'fail_closed', label: 'Mute' }]"
           :value="settings.failPolicy === 'fail_closed' ? 'fail_closed' : 'fail_open'"
           @change="applyPopupToggle('failPolicy', $event)" />
         <ParamChoice class="ra-param-card--wide" label="Push-to-Talk Release Alignment" help="sgate_ptt_align"

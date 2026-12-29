@@ -34,7 +34,7 @@ const strengthSlider = computed(() => nodeSlider(
   settings.value,
   {
     id: 'val-aec-strength',
-    label: 'AEC Cancellation Strength',
+    label: 'Echo Cancelling Strength',
     help: 'aec_strength',
     key: 'aecStrength',
     ...AecUiConstants.STRENGTH_SLIDER,
@@ -130,8 +130,8 @@ const suppressionSliders = computed(() => [
     <SubTabs v-if="!adv" :type="type" :adv="adv">
       <template #live><AecDiagCard :adv="adv" /></template>
       <template #echo>
-        <ParamChoice class="ra-param-card--wide" label="Cancel Speakers Feedback Loop" help="aec_loop"
-          :text="cancelLoop ? 'Loopback AEC Active' : 'Speaker Loop Off'"
+        <ParamChoice class="ra-param-card--wide" label="Echo Cancelling" help="aec_loop"
+          :text="cancelLoop ? 'On' : 'Off'"
           :options="[{ value: true, label: 'ON — Cancel Speaker Echo' }, { value: false, label: 'OFF — Headphones Only' }]"
           :value="cancelLoop" @change="applyPopupToggle('cancelSpeakerLoop', $event)" />
         <AecReferenceCard class="ra-param-card--wide" label="Speaker Loopback Reference Device" :device="refDev" @change="nodeState.refDevice = $event" />
@@ -147,7 +147,7 @@ const suppressionSliders = computed(() => [
     <SubTabs v-else :type="type" :adv="adv">
       <template #live><AecDiagCard :adv="adv" /></template>
       <template #echo>
-        <ParamChoice label="Cancel Speakers Feedback Loop" help="aec_loop" :text="cancelLoop ? 'On' : 'Off'"
+        <ParamChoice label="Echo Cancelling" help="aec_loop" :text="cancelLoop ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On' }, { value: false, label: 'Off' }]" :value="cancelLoop"
           @change="applyPopupToggle('cancelSpeakerLoop', $event)" />
         <AecReferenceCard label="Speaker Loopback Endpoint" :device="refDev" @change="nodeState.refDevice = $event" />

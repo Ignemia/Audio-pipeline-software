@@ -18,7 +18,7 @@ const visible = computed(
     <label for="chk-keep-aec-monitor">
       <input id="chk-keep-aec-monitor" type="checkbox" :checked="listening.keepAecOnMonitor !== false"
         @change="toggleKeepAecOnMonitor(($event.target as HTMLInputElement).checked)">
-      <span>Keep AEC active while previewing on speakers</span>
+      <span>Keep echo cancelling on while previewing on speakers</span>
     </label>
     <span class="ra-aec-solo-guard-bar__note">Prevents speaker loopback howl</span>
   </div>

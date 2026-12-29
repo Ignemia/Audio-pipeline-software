@@ -26,7 +26,7 @@ export const LIMITER_CLARIFICATIONS = {
     suggestions: 'Gaming / Screaming: Fast | Podcast / Dialogue: Smooth'
   },
   lim_lookahead: {
-    title: 'Lookahead Buffer',
+    title: 'Look-ahead',
     desc: 'Pre-analyzes audio a few milliseconds ahead so the limiter can start clamping before a sharp peak strikes.',
     higher: 'Guarantees zero transient clip distortion, but introduces an extra 2–3 ms of headphone monitoring latency.',
     lower: 'Minimum possible latency (0.5 ms), but ultra-fast transients might graze the ceiling.',

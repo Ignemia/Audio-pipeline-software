@@ -56,9 +56,9 @@ function onBasicThresh(thresh: number): void {
         }" @change="onBasicThresh($event)">
           <SliderScale :marks="GATE_THRESH_MARKS" />
         </ParamSlider>
-        <ParamChoice class="ra-param-card--wide" label="Muting Style" help="gate_floor" layout="roomy" is-two-line
+        <ParamChoice class="ra-param-card--wide" label="Level when closed" help="gate_floor" layout="roomy" is-two-line
           :options="GATE_FLOOR_CHOICES" :value="settings.floor" @change="applyPopupToggle('floor', $event)" />
-        <ParamChoice class="ra-param-card--wide" label="Pre-Open (Lookahead)" help="gate_lookahead" text-id="val-gate-lookahead"
+        <ParamChoice class="ra-param-card--wide" label="Look-ahead" help="gate_lookahead" text-id="val-gate-lookahead"
           :text="lookaheadLabel(settings.lookaheadMs)" layout="roomy" :options="lookaheadChoices" :value="settings.lookaheadMs"
           @change="applyPopupToggle('lookaheadMs', $event)" />
       </template>
@@ -76,7 +76,7 @@ function onBasicThresh(thresh: number): void {
           text: `${settings.closeThresh.toFixed(1)} dB`
         }" @change="nodeState.closeThresh = $event" />
         <ParamSlider :slider="{
-          id: 'val-floor', label: 'Floor Attenuation', help: 'gate_floor', value: settings.floor,
+          id: 'val-floor', label: 'Level when closed', help: 'gate_floor', value: settings.floor,
           ...GateUiConstants.FLOOR_SLIDER, text: `${settings.floor} dB`
         }" @change="nodeState.floor = $event" />
         <ParamChoice label="Auto Floor Guard (Anti-Latch)" help="gate_auto_floor"
@@ -90,7 +90,7 @@ function onBasicThresh(thresh: number): void {
           ...GateUiConstants.ATTACK_SLIDER, text: `${settings.attack.toFixed(1)} ms`
         }" @change="nodeState.attack = $event" />
         <ParamSlider :slider="{
-          id: 'val-gate-lookahead-adv', label: 'Pre-Open (Lookahead)', help: 'gate_lookahead',
+          id: 'val-gate-lookahead-adv', label: 'Look-ahead', help: 'gate_lookahead',
           value: settings.lookaheadMs, ...GateUiConstants.LOOKAHEAD_SLIDER,
           text: `${settings.lookaheadMs.toFixed(1)} ms`
         }" @change="nodeState.lookaheadMs = $event" />

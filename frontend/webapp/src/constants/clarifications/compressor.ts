@@ -98,7 +98,7 @@ export const COMPRESSOR_CLARIFICATIONS = {
     suggestions: 'Leave On for live vocals (Default); turn Off only when replicating a fixed hardware behaviour'
   },
   comp_lookahead: {
-    title: 'Lookahead Buffer',
+    title: 'Look-ahead',
     desc: 'Delays the sound a little so the compressor turns down before a loud peak arrives.',
     higher: 'Catches sudden shouts better, with more delay.',
     lower: '0 ms adds no delay.',

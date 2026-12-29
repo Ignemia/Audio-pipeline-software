@@ -22,7 +22,7 @@ function cardTexts(nodeId: NodeId, params: Params): string[] {
   return wanted.map((one) => `${one.prefix ?? ''}${SAVED_ROW_TEXTS[one.rowId](params)}`);
 }
 
-/** Echo cancellation: what it removed, in the words of its graph card. */
+/** Echo cancelling: what it removed, in the words of its graph card. */
 function echoTexts(params: Params): string[] {
   if (!has(params, 'cancelSpeakerLoop') && !has(params, 'dereverbEnabled')) return [];
   const words = aecWords(params).mode;

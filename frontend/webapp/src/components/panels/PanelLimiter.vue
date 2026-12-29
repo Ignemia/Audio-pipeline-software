@@ -85,7 +85,7 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
           text: `${release.toFixed(0)} ms`
         }" @change="nodeState.release = $event" />
         <ParamSlider :slider="{
-          id: 'val-lim-la', label: 'Lookahead Buffer', help: 'lim_lookahead', value: lookahead,
+          id: 'val-lim-la', label: 'Look-ahead', help: 'lim_lookahead', value: lookahead,
           min: LimiterUiConstants.MIN_LOOKAHEAD_MS, max: LimiterUiConstants.MAX_LOOKAHEAD_MS, step: 0.1,
           text: `${lookahead.toFixed(1)} ms`
         }" @change="nodeState.lookahead = $event" />

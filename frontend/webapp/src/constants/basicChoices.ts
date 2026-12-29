@@ -5,7 +5,7 @@ export interface BasicChoice {
   label: string;
 }
 
-/** Noise gate, "Muting Style": the floor in dB. */
+/** Noise gate, "Level when closed": the floor in dB. */
 export const GATE_FLOOR_CHOICES: readonly BasicChoice[] = [
   { value: -18, label: 'Natural Broadcast (-18 dB)' },
   { value: -40, label: 'Clean Room (-40 dB)' },

@@ -62,7 +62,7 @@ const view = computed(() => {
     </div>
     <div class="ra-normalizer-telemetry-row">
       <div class="ra-telem-pill ra-pill-target"><span>Scream Ceiling:</span><strong id="telem-lim-ceil">{{ ceiling.toFixed(1) }} dBFS</strong></div>
-      <div class="ra-telem-pill ra-pill-whisper"><span>Lookahead:</span><strong id="telem-lim-la">{{ lookahead.toFixed(1) }} ms</strong></div>
+      <div class="ra-telem-pill ra-pill-whisper"><span>Look-ahead:</span><strong id="telem-lim-la">{{ lookahead.toFixed(1) }} ms</strong></div>
     </div>
   </div>
 </template>

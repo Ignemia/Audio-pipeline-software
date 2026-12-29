@@ -19,7 +19,7 @@ export const GATE_CLARIFICATIONS = {
     suggestions: 'Default: -48 dB | Quiet room: -54 dB | Loud keyboard: -36 dB'
   },
   gate_close_thresh: {
-    title: 'Close Threshold (Hysteresis)',
+    title: 'Close Threshold',
     desc: 'The level below which the gate closes. Setting this lower than the Open Threshold prevents rapid stuttering on trailing words.',
     higher: 'Closes earlier, closer to opening level. Can cause chatter or fluttering on trailing syllables.',
     lower: 'Allows natural speech decay before shutting, ensuring smooth sentences.',
@@ -40,7 +40,7 @@ export const GATE_CLARIFICATIONS = {
     suggestions: 'Conversational speech: 100 – 200 ms (Default: 150 ms)'
   },
   gate_lookahead: {
-    title: 'Pre-Open (Lookahead)',
+    title: 'Look-ahead',
     desc: 'Delays the audio by this much so the gate is already open when your voice crosses the threshold. Keeps the quiet build-up of the first syllable instead of jumping straight to full loudness. The gate also stays open this much longer at the end of a word.',
     higher: 'Longer soft word starts survive, at the cost of that much extra delay.',
     lower: 'Less delay; quiet starts of words below the threshold are muted. Off = no delay.',
@@ -63,7 +63,7 @@ export const GATE_CLARIFICATIONS = {
     lowerTag: 'Off'
   },
   gate_floor: {
-    title: 'Floor Attenuation',
+    title: 'Level when closed',
     desc: 'How much the audio is muted when the gate is closed.',
     higher: 'Leaves subtle natural room tone (e.g. -40 dB) instead of total dead air.',
     lower: 'Total silence (-80 dB to -96 dB); completely silences room hum between words.',

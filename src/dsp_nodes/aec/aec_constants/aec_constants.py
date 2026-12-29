@@ -9,7 +9,7 @@ class AecConstants:
     """Bounds, filter geometry, thresholds, and messages for EchoCancellationNode."""
 
     # Node title, decimals of published values and factory switch positions.
-    DEFAULT_NAME: str = "Echo Cancellation"
+    DEFAULT_NAME: str = "Echo Cancelling"
     METRIC_DECIMALS: int = 1
     GAIN_DECIMALS: int = 2
     MACRO_DECIMALS: int = 4
@@ -239,8 +239,8 @@ class AecConstants:
 
     # Error texts.
     MSG_HOP_QUEUE_LOSS: str = "Hop queue could not take or deliver every sample of the block"
-    MSG_SETUP_FAILED: str = "Echo Cancellation could not set up its filters"
-    MSG_INVALID_BOOL: str = "Boolean flag expected for Echo Cancellation parameter"
+    MSG_SETUP_FAILED: str = "Echo Cancelling could not set up its filters"
+    MSG_INVALID_BOOL: str = "Boolean flag expected for Echo Cancelling parameter"
     MSG_INVALID_REF_DEVICE: str = "Loopback device identifier must be a string"
     MSG_INVALID_TAIL: str = f"AEC tail length must be in [{MIN_TAIL_MS}, {MAX_TAIL_MS}] ms"
     MSG_INVALID_DELAY_MODE: str = "delayMode must be " + " or ".join(

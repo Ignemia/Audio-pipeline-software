@@ -57,7 +57,7 @@ export const NODE_CATALOG_META: Record<NodeId, NodeMeta> = {
   input: { id: 'input', title: 'Mic Input', category: 'io', pins: 'out', removable: false },
   anc_input: { id: 'anc_input', title: 'ANC Mic Input', category: 'io', pins: 'out', removable: true },
   anc_filter: { id: 'anc_filter', title: 'ANC Filter', category: 'filter', pins: 'two-in', removable: true },
-  aec: { id: 'aec', title: 'Echo Cancellation', category: 'echo', pins: 'in-out', removable: true },
+  aec: { id: 'aec', title: 'Echo Cancelling', category: 'echo', pins: 'in-out', removable: true },
   gate: { id: 'gate', title: 'Noise Gate', category: 'dynamics', pins: 'in-out', removable: true },
   speech_gate: { id: 'speech_gate', title: 'Speech Gate (VAD)', category: 'ai', pins: 'in-out', removable: true },
   denoise: { id: 'denoise', title: 'AI Denoise', category: 'ai', pins: 'in-out', removable: true },

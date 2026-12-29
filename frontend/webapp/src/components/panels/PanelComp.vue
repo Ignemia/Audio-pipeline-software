@@ -104,7 +104,7 @@ const detMode = computed(() => (settings.value.detectMode === CompressorUiConsta
           text: `${settings.release} ms`
         }" @change="nodeState.release = $event" />
         <ParamSlider :slider="{
-          id: 'val-comp-la', label: 'Lookahead Buffer', help: 'comp_lookahead',
+          id: 'val-comp-la', label: 'Look-ahead', help: 'comp_lookahead',
           value: settings.lookahead,
           min: CompressorUiConstants.MIN_LOOKAHEAD_MS, max: CompressorUiConstants.MAX_LOOKAHEAD_MS, step: 0.5,
           text: `${settings.lookahead.toFixed(1)} ms`

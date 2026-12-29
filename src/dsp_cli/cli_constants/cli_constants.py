@@ -22,7 +22,9 @@ class CliConstants:
     HELP_PARAMS: str = (
         "Settings JSON: flat parameter object, per-node object, or full app settings.json"
     )
-    HELP_REFERENCE: str = "Reference WAV for reference-aware nodes (e.g. AEC speaker loopback)"
+    HELP_REFERENCE: str = (
+        "Reference WAV for reference-aware nodes (e.g. speaker loopback for echo cancelling)"
+    )
     HELP_BLOCK: str = "Block size in samples (default matches live pipeline)"
     BIT_DEPTH_CHOICES: str = ", ".join(depth.value for depth in BitDepth)
     HELP_BIT_DEPTH: str = f"Output encoding, one of: {BIT_DEPTH_CHOICES}"

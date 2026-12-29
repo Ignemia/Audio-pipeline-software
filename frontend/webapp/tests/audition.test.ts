@@ -122,7 +122,7 @@ test('while the monitor plays, the echo canceller stays in front of a single nod
   wire('input', 'aec', 'gate', 'output');
   audition.enterPopupAudition('gate');
   assert.deepEqual(heard(), { mode: 'multi', selected_node_ids: ['input', 'aec', 'gate'] });
-  assert.match(audition.auditionPillText.value, /\(AEC Guard\)$/);
+  assert.match(audition.auditionPillText.value, /\(Echo Guard\)$/);
   await settle();
   assert.deepEqual(sentTo(AUDITION), [{ selected_node_ids: ['input', 'aec', 'gate'], mode: 'multi' }]);
   audition.enterPopupAudition('input');

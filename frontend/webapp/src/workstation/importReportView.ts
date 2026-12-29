@@ -61,6 +61,8 @@ function formatValue(value: unknown): string {
 
 /** A setting key as words: `closeThresh` reads "Close threshold". */
 function settingName(key: string): string {
+  const named = SettingsTransferConstants.KEY_NAMES[key];
+  if (named) return named;
   const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[_\s]+/);
   const text = words.map((word) => SettingsTransferConstants.KEY_WORDS[word.toLowerCase()] ?? word.toLowerCase()).join(' ');
   return text.charAt(0).toUpperCase() + text.slice(1);

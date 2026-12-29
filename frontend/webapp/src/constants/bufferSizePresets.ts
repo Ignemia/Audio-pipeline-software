@@ -35,7 +35,7 @@ const BUFFER_SIZES: readonly Omit<BufferSizeOption, 'latencyMs'>[] = [
     chooseWhen:
       'The default crackles. The delay is still too short for most people to notice.',
     avoidWhen:
-      'It still crackles, for example with echo removal while other programs are busy.',
+      'It still crackles, for example with echo cancelling while other programs are busy.',
   },
   {
     samples: 512,

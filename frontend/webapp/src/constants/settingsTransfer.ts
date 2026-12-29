@@ -31,6 +31,13 @@ export class SettingsTransferConstants {
     db: 'dB', hz: 'Hz', ms: 'ms', pct: '%', rms: 'RMS', thresh: 'threshold', hpf: 'high-pass', lpf: 'low-pass',
     res: 'residual', dtd: 'double-talk',
   };
+  /** Setting keys whose name on the page is not made of the words of the key. */
+  static KEY_NAMES: Record<string, string> = {
+    lookahead: 'Look-ahead', lookaheadMs: 'Look-ahead',
+    floor: 'Level when closed', floorDb: 'Level when closed',
+    failPolicy: 'If detection fails', cancelSpeakerLoop: 'Echo cancelling',
+    aecStrength: 'Echo cancelling strength',
+  };
   static TOASTS = {
     fileTooLarge: 'Import refused: the file is larger than 1 MiB.',
     fileNotJson: 'Import refused: the file is not valid JSON.',

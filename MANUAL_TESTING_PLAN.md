@@ -90,7 +90,7 @@ This document provides step-by-step manual testing verification procedures cover
 - The full Simply Voice dark DAW workbench renders smoothly:
   - The tabs **Graph view**, **Stats**, **Settings** and **Compare**, with a status bar at the bottom.
   - Only with `--test-env`: a bar above the window with window sizes (`720 × 480`, `1200 × 800`, `1600 × 900`) and simulated PC buttons (`Budget PC`, `Mid-Tier PC`, `High-Tier Rig`). This start command shows no such bar.
-  - Interactive connected audio nodes (`Mic Input` $\rightarrow$ `Noise Gate` $\rightarrow$ `Echo Cancellation` $\rightarrow$ `High-Pass Filter` $\rightarrow$ `Speech Gate (VAD)` $\rightarrow$ `AI Denoise` $\rightarrow$ `Graphic EQ` $\rightarrow$ `Peak Limiter` $\rightarrow$ `Compressor` $\rightarrow$ `Virtual Output`).
+  - Interactive connected audio nodes (`Mic Input` $\rightarrow$ `Noise Gate` $\rightarrow$ `Echo Cancelling` $\rightarrow$ `High-Pass Filter` $\rightarrow$ `Speech Gate (VAD)` $\rightarrow$ `AI Denoise` $\rightarrow$ `Graphic EQ` $\rightarrow$ `Peak Limiter` $\rightarrow$ `Compressor` $\rightarrow$ `Virtual Output`).
   - Smooth Bezier cables connecting the geometric sockets ($\square$ Square Inputs, $\bigcirc$ Circle Outputs).
 4. Click on any node (e.g. `Graphic EQ` or `Compressor`):
    - The centered settings dialog opens over the blurred graph, with **Basic** / **Advanced** tabs, parameter sliders and presets.
@@ -279,17 +279,17 @@ Run the DSP contract test suite:
 
 ---
 
-## 🧪 Test Case 13: Optional Echo Cancellation (`+ Add Filter`), Speaker Loopback Test Burst & Room Dereverb (M09)
+## 🧪 Test Case 13: Optional Echo Cancelling (`+ Add Filter`), Speaker Loopback Test Burst & Room Dereverb (M09)
 
-**Objective**: Verify the optional **`Echo Cancellation`** node (`aec`) is in the default chain, can be removed and added again, is unlocked in `--test-env`, captures real Windows speaker playback via pure-`ctypes` WASAPI loopback, displays live ERLE/Delay/DTD telemetry, suppresses speaker acoustic feedback & room echo, and supports A/B comparison in the **Compare** tab.
+**Objective**: Verify the optional **`Echo Cancelling`** node (`aec`) is in the default chain, can be removed and added again, is unlocked in `--test-env`, captures real Windows speaker playback via pure-`ctypes` WASAPI loopback, displays live ERLE/Delay/DTD telemetry, suppresses speaker acoustic feedback & room echo, and supports A/B comparison in the **Compare** tab.
 
 ### Steps:
-1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`. The default chain already contains **Echo Cancellation**: right-click its card and choose **Remove**, so that the next two steps add it again.
-2. Click the round **+** button (bottom left) and confirm **`Echo Cancellation`** is unlocked (`+ Add`), while unimplemented nodes (e.g. `ANC Filter`) are listed under **Not available** as `Locked`.
-3. Click **`+ Add`** on **Echo Cancellation**: confirm the `#node-aec` card appears and auto-splices back between the Noise Gate and the High-Pass Filter (`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → …`), and notice its top-left **Headphones** toggle button (`#mon-btn-aec`).
-4. Open **`Echo Cancellation`** (auto-soloing the chain up to `aec`). The live card is above the tabs, or on the **Live** tab.
+1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`. The default chain already contains **Echo Cancelling**: right-click its card and choose **Remove**, so that the next two steps add it again.
+2. Click the round **+** button (bottom left) and confirm **`Echo Cancelling`** is unlocked (`+ Add`), while unimplemented nodes (e.g. `ANC Filter`) are listed under **Not available** as `Locked`.
+3. Click **`+ Add`** on **Echo Cancelling**: confirm the `#node-aec` card appears and auto-splices back between the Noise Gate and the High-Pass Filter (`Mic Input → Noise Gate → Echo Cancelling → High-Pass Filter → …`), and notice its top-left **Headphones** toggle button (`#mon-btn-aec`).
+4. Open **`Echo Cancelling`** (auto-soloing the chain up to `aec`). The live card is above the tabs, or on the **Live** tab.
 5. In **Basic** mode (tabs **Echo** and **Reverb**):
-   - Confirm **Cancel Speakers Feedback Loop** is **ON** and select your active Windows speakers in **Speaker Loopback Reference Device** (or leave on `Windows Default Playback Speakers (Auto)`).
+   - Confirm **Echo Cancelling** is **ON** and select your active Windows speakers in **Speaker Loopback Reference Device** (or leave on `Windows Default Playback Speakers (Auto)`).
    - Turn on your desktop speakers (not headphones) or click **Play Speaker Echo Test Burst** inside the **Live Speaker Loopback & Echo Telemetry** card (or play music/speech out of speakers while recording).
    - Observe **Loopback Level (dBFS)**, **LOOP ACTIVE** LED, **Auto Delay (`xx.x ms · LOCKED`)**, **ERLE (`dB`)**, and **Double-Talk Detector** (`VOICE PROTECTED (DOUBLE-TALK)` while speaking over the speaker burst).
    - Toggle **Room Echo / Dereverb** **ON** and sweep **Dereverb Strength** while speaking farther from the mic in an untreated room.
@@ -299,10 +299,10 @@ Run the DSP contract test suite:
 ### Expected Results:
 - WASAPI loopback starts automatically without crashing or blocking the mic stream even when speakers are completely silent.
 - Playing the built-in **Speaker Echo Test Burst** or external speaker audio light ups **`LOOP ACTIVE`**, locks **Auto Delay (ms)**, and raises **ERLE (dB)** while suppressing speaker bleed in Track B (processed) vs. Track A (`Raw Microphone Input`) in the **Compare** tab.
-- Removing `Echo Cancellation` (right-click → **Remove**) cleanly bridges `Noise Gate → High-Pass Filter` again.
+- Removing `Echo Cancelling` (right-click → **Remove**) cleanly bridges `Noise Gate → High-Pass Filter` again.
 
 ### Observed Hardware Verification Notes (`2026-11-29`) & Known Defect (`KD-001`)
-- **Live Result**: `Mic Input → Echo Cancellation` was verified on real Windows hardware and works decently across normal operating trim (`<= -8 dB`), continuous `AudioWorklet` monitoring (`MonitorRingProcessor`), and `44.1 kHz` / `96 kHz` audio endpoints.
+- **Live Result**: `Mic Input → Echo Cancelling` was verified on real Windows hardware and works decently across normal operating trim (`<= -8 dB`), continuous `AudioWorklet` monitoring (`MonitorRingProcessor`), and `44.1 kHz` / `96 kHz` audio endpoints.
 - **Known Defect (`KD-001` — Deferred Room for Improvement)**: When **`Mic Input` gain (`trim`) is raised above `-8.0 dB`** during live `input → aec` monitoring over open speakers, ambient room noise triggers an audible acoustic feedback tail even without external audio playback. See [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) for workaround and planned follow-up alongside **Milestone 11 (`Noise Gate`)**.
 - **Browser Cache Tip**: After pulling frontend updates (the next start builds the web interface again), perform a hard refresh (`Ctrl+Shift+R`) so the latest inline `MonitorRingProcessor` `AudioWorklet` loads cleanly.
 
@@ -314,20 +314,20 @@ Run the DSP contract test suite:
 
 ### Steps:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` (hard-refresh browser with `Ctrl+Shift+R` if already open).
-2. Confirm the canvas boots with the **10 nodes** of the default chain ([`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3), starting **`Mic Input → Noise Gate → Echo Cancellation`** and ending **`Virtual Output`**.
+2. Confirm the canvas boots with the **10 nodes** of the default chain ([`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3), starting **`Mic Input → Noise Gate → Echo Cancelling`** and ending **`Virtual Output`**.
 3. Turn on **Monitor** (round headphones button) and click **`Noise Gate`** (`#node-gate`) to open its modal (auto-soloing `input → gate`).
 4. **Basic Mode & Dual-Threshold Live Meter**:
    - In **Advanced**, stay silent and verify `#gate-live-state-badge` reads **`CLOSED`**, `#stat-gate-badge` on the canvas card reads **`GATED`**, and `#gate-live-gr` reads **`GR: 40.0 dB`** (the default floor of `-40 dB`).
    - Drag **Noise Sensitivity (`thresh`)** in Basic mode and confirm both the solid **Open Threshold** marker (`#gate-live-thresh-marker`) and dashed **Close Threshold** marker (`#gate-live-close-marker`) move together with a `6.0 dB` gap.
    - In **Advanced**, speak normally and pause: observe `#gate-live-bar` cross the Open marker (`OPEN`, `0.0 dB` GR), hold briefly after speech ends (`HOLD`), and fade smoothly back to `CLOSED` without chattering.
-   - Switch **Muting Style** (`Natural Broadcast -18 dB`, `Clean Room -40 dB`, `Hard Mute -80 dB`) and verify immediate live preview; click **Cancel** to verify rollback or **OK** to persist.
+   - Switch **Level when closed** (`Natural Broadcast -18 dB`, `Clean Room -40 dB`, `Hard Mute -80 dB`) and verify immediate live preview; click **Cancel** to verify rollback or **OK** to persist.
 5. **Advanced Mode Hysteresis, Ballistics & Detect Mode**:
-   - Switch to **Advanced** mode inside the modal and independently adjust **Close Threshold (`closeThresh`)** and **Floor Attenuation (`-96..0 dB`)** on the **Levels** tab, **Attack (`0.5–50 ms`)**, **Hold (`0–500 ms`)** and **Release (`10–1000 ms`)** on the **Timing** tab, and **Level Detector Mode (`RMS` ↔ `Peak`)** on the **Detection** tab.
+   - Switch to **Advanced** mode inside the modal and independently adjust **Close Threshold (`closeThresh`)** and **Level when closed (`-96..0 dB`)** on the **Levels** tab, **Attack (`0.5–50 ms`)**, **Hold (`0–500 ms`)** and **Release (`10–1000 ms`)** on the **Timing** tab, and **Level Detector Mode (`RMS` ↔ `Peak`)** on the **Detection** tab.
    - Set **Floor** to `-96 dB` and verify bit-exact digital silence when closed.
 6. **Optional Remove & Rank-Ordered Re-Add**:
-   - Right-click **`Noise Gate`** → **Remove**: confirm the chain auto-bridges to `Mic Input → Echo Cancellation → High-Pass Filter → …`.
-   - Click the round **+** button → **`+ Add`** on **Noise Gate**: confirm it re-splices cleanly back to `Mic Input → Noise Gate → Echo Cancellation → …`.
-   - Repeat **Remove** and `+ Add` on **`Echo Cancellation`** to confirm `Mic Input → Noise Gate → High-Pass Filter` bridging and restoration.
+   - Right-click **`Noise Gate`** → **Remove**: confirm the chain auto-bridges to `Mic Input → Echo Cancelling → High-Pass Filter → …`.
+   - Click the round **+** button → **`+ Add`** on **Noise Gate**: confirm it re-splices cleanly back to `Mic Input → Noise Gate → Echo Cancelling → …`.
+   - Repeat **Remove** and `+ Add` on **`Echo Cancelling`** to confirm `Mic Input → Noise Gate → High-Pass Filter` bridging and restoration.
 7. **`KD-001` Idle Ambient Feedback Check**:
    - Click **`Virtual Output`** (`output`) to monitor the full default chain (`input → gate → aec → …`) over open speakers and gradually raise `Mic Input` trim above `-8.0 dB` while silent.
    - Verify idle room noise stays `40 dB` down (`GR: 40.0 dB`; `80 dB` with **Hard Mute**) when `Noise Gate` is `CLOSED` without self-oscillating, and that speaking + speaker echo playback still cancels cleanly without AEC weight washout.
@@ -342,10 +342,10 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 15: Offline Node Runner on a Recording (no audio device)
 
-**Objective**: Verify every node runs directly from its package `__init__.py` on a WAV file and that echo cancellation uses a reference recording.
+**Objective**: Verify every node runs directly from its package `__init__.py` on a WAV file and that echo cancelling uses a reference recording.
 
 ### Steps:
-1. Use any mono or stereo WAV (for example `tests\samples\speaker_1_clean_48k.wav`) and, for echo cancellation, a second WAV containing the speaker loopback.
+1. Use any mono or stereo WAV (for example `tests\samples\speaker_1_clean_48k.wav`) and, for echo cancelling, a second WAV containing the speaker loopback.
 2. Run each node from an unrelated working directory (proves the path bootstrap):
 ```powershell
 .\.venv\Scripts\python.exe X:\Audio-pipeline-software\src\dsp_nodes\gate\__init__.py -i in.wav -o out_gate.wav --report gate.json
@@ -371,11 +371,11 @@ Run the DSP contract test suite:
 
 ### Steps:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser with `Ctrl+Shift+R` so the rebuilt webapp (`frontend/webapp/dist`) loads.
-2. Confirm the canvas boots with **10 active nodes / 9 edges** in exact order: **`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → Speech Gate (VAD) → AI Denoise → Graphic EQ → Peak Limiter → Compressor → Virtual Output`** (the limiter comes before the compressor).
+2. Confirm the canvas boots with **10 active nodes / 9 edges** in exact order: **`Mic Input → Noise Gate → Echo Cancelling → High-Pass Filter → Speech Gate (VAD) → AI Denoise → Graphic EQ → Peak Limiter → Compressor → Virtual Output`** (the limiter comes before the compressor).
 3. **Compressor Basic popup parity**: click **`Compressor`** (`#node-comp`) and verify the **Preset** list offers all **`6`** presets (`Balanced Streamer`, `Uniform Vocal`, `Boost Whispers`, `Limit Yells`, `Pro Broadcast Radio`, `Gentle Natural Voice`; the values of `balanced` are the default), then sweep **Boost Whispers (Quiet Speech)** and **Limit Yells (Ear Saver)**, and click the **Target Output Volume** buttons (`Soft (-6 dB)` / `Discord / Stream (0 dB)` / `YouTube Loud (+3 dB)` / `Max Broadcast (+6 dB)`) while speaking. Basic mode uses the ported quadratic `CompressorMacroUiMapper.resolveBasic()`, so the audible change must stay smooth and monotonic, the **Target Vocal Level** pill must track its slider, and **Whisper Lift** / **Scream Tamed** must follow your voice (`-- dB` while nothing is measured).
 4. **Compressor Advanced controls**: switch to **Advanced** and, on the **Detection** tab, toggle **Level Detector Mode** (`RMS Envelope (Vocal Smooth)` ↔ `Peak Detector (Transient Fast)`), drag **RMS Integration Window (`rmsWindowMs`)** and **Sidechain High-Pass (`sidechainHpfHz`)**, and on the **Timing** tab flip **Adaptive Release (PDR)** (`On (Adaptive)` ↔ `Off (Fixed)`). Click **Cancel** on the last change to confirm the rollback.
 5. **Limiter popup parity**: click the **`Peak Limiter`** card (`#node-limiter`) and verify all **`5`** presets including **`Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)`**, that the ceiling chips under **Maximum Scream Ceiling** read **`Headphones (-3.0 dBFS)` / `Opus / Discord (-1.5 dBFS)` / `Gamer / Broadcast (-1.0 dBFS)` / `Loud Max (-0.3 dBFS)`**, and that both ceiling sliders (Basic, and **Levels** tab in Advanced) span **`-12..0 dBFS`**.
-6. **Limiter timing controls**: switch **Yell Clamp Reaction & Recovery** (`Fast (Gaming / Screams)` ↔ `Smooth (Radio / Podcast)`), then in **Advanced**, on the **Timing** tab, drag **Release Time**, **Lookahead Buffer** and the newly surfaced **Peak Hold Time (`holdMs`)**, and flip **Adaptive Release (PDR)**. Changing `lookahead` / `holdMs` / reaction mode while audio flows is safe since `KD-005` was fixed (Part 3b, `6b12047`); its live re-test is Test Case 26 part D.
+6. **Limiter timing controls**: switch **Yell Clamp Reaction & Recovery** (`Fast (Gaming / Screams)` ↔ `Smooth (Radio / Podcast)`), then in **Advanced**, on the **Timing** tab, drag **Release Time**, **Look-ahead** and the newly surfaced **Peak Hold Time (`holdMs`)**, and flip **Adaptive Release (PDR)**. Changing `lookahead` / `holdMs` / reaction mode while audio flows is safe since `KD-005` was fixed (Part 3b, `6b12047`); its live re-test is Test Case 26 part D.
 7. **Live telemetry readouts**: with monitoring on, speak normally and then go silent, watching in **Advanced** mode **Live Compressor Telemetry** (**Momentary Loudness (M)** in LUFS, **Gain Reduction**, **Detector Input**, **Node Output**, **Effective Curve**) and **Live Limiter Telemetry** (**Input True Peak** / **Output True Peak** in dBTP, **Headroom to 0 dBFS**, **Gain Reduction**); push the input gain up and confirm output true-peak stays at the ceiling while headroom shrinks.
 8. **`dsp_health` UI**: confirm `#dsp-health-pill` in the status bar renders (green **`DSP Healthy`** state) while the engine runs, and that the `AUTO-BYPASS` / `FAULT` / `RECOVERED` badge markup on the node cards stays hidden while no node is degraded. There is **no** live fault-injection endpoint, so the degraded transitions themselves are verified only automatically (`tests/test_api/test_dsp_health_api.py` faulting `comp` and recovering it on the next parameter update, plus `tests/test_dsp_core/test_node_fault_containment.py` and `tests/test_audio/test_engine_fault_containment.py`).
 
@@ -434,12 +434,12 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 18: Milestone 10 — High-Pass Filter (`hpf`) Sweep, Slope & Q on Live Hardware
 
-**Objective**: Verify that `HighPassFilterNode` (`hpf`) is unlocked in `--test-env`, sits between `Echo Cancellation` and `Speech Gate`, removes low rumble without thinning the voice, and that cutoff sweeps, Q changes and slope changes stay click-free while solo-auditioning.
+**Objective**: Verify that `HighPassFilterNode` (`hpf`) is unlocked in `--test-env`, sits between `Echo Cancelling` and `Speech Gate`, removes low rumble without thinning the voice, and that cutoff sweeps, Q changes and slope changes stay click-free while solo-auditioning.
 
 ### Steps:
 **A. Controls and sound**
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser (`Ctrl+Shift+R`). Use headphones.
-2. Confirm the canvas boots with **10 active nodes** in this order: **`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → Speech Gate (VAD) → AI Denoise → Graphic EQ → Peak Limiter → Compressor → Virtual Output`**, and that `High-Pass Filter` shows no lock badge. A chain saved earlier in `settings.json` is kept as it was; if `hpf` is missing from it: add the node with the round **+** button → **High-Pass Filter**, or start from a fresh config, and continue.
+2. Confirm the canvas boots with **10 active nodes** in this order: **`Mic Input → Noise Gate → Echo Cancelling → High-Pass Filter → Speech Gate (VAD) → AI Denoise → Graphic EQ → Peak Limiter → Compressor → Virtual Output`**, and that `High-Pass Filter` shows no lock badge. A chain saved earlier in `settings.json` is kept as it was; if `hpf` is missing from it: add the node with the round **+** button → **High-Pass Filter**, or start from a fresh config, and continue.
 3. **Presets**: open the `High-Pass Filter` popup. The preset bar lists **`Mic Closer to Face · Rumble & Pop Cleanup (85 Hz, 18 dB/oct)`**, **`Mic Further from Face · Natural Body, Singing-Safe (65 Hz, 12 dB/oct)`** and **`Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)`**. Apply each one and confirm Cutoff and Slope update to the listed values.
 4. **Rumble test**: with monitoring on (headphones button) and the node solo-auditioned, knock lightly on the desk or play a low hum (a phone tone generator at 40 Hz works). Toggle the node's bypass: the thump/hum must drop clearly when the filter is active, and normal speech must sound the same apart from slightly less boom.
 5. **Cutoff sweep** (**Advanced** mode): while speaking continuously, drag **Cutoff** slowly from 20 Hz to 300 Hz and back, then flick it fast end to end. Listen for clicks, zipper noise or pops. A gradual thinning of the voice above roughly 150 Hz is expected; clicks are not.
@@ -448,7 +448,7 @@ Run the DSP contract test suite:
 8. **Telemetry**: check that the node card / telemetry shows cutoff, slope and effective Q and that `is_slope_transitioning` only flashes during a slope change.
 
 **B. Code review re-checks (2026-12-19). `KD-020`, `KD-021` and `KD-022` are fixed**
-9. **Bypass (`KD-021`, `KD-023`)**: for each of `High-Pass Filter`, `Noise Gate`, `Compressor`, `Peak Limiter`, `Echo Cancellation`, `Speech Gate`, `Mic Input` and `Output` (with a gain other than 0 dB), with headphones and monitoring on. Also unwire one of them from the chain and wire it back in while the tone plays, and solo it off and on: no old sound may come back (`KD-024`):
+9. **Bypass (`KD-021`, `KD-023`)**: for each of `High-Pass Filter`, `Noise Gate`, `Compressor`, `Peak Limiter`, `Echo Cancelling`, `Speech Gate`, `Mic Input` and `Output` (with a gain other than 0 dB), with headphones and monitoring on. Also unwire one of them from the chain and wire it back in while the tone plays, and solo it off and on: no old sound may come back (`KD-024`):
    - **Thump**: play a steady 40 Hz tone near the mic (or hum low), switch the node off, stop the sound, wait 2 seconds, switch it on. Repeat 5 times.
    - **Click**: keep the tone playing and switch the node off and on 5 times, then click quickly several times.
    - **Speech**: keep talking and switch the node off and on 5 times.
@@ -465,7 +465,7 @@ Run the DSP contract test suite:
 - Rumble below the cutoff is audibly reduced; speech above ~150 Hz is unchanged at the 65 / 85 Hz presets.
 - No audible clicks during cutoff sweeps, Q drags or slope changes (automated bounds: ≤ −45 dBFS HF click energy for sweeps, ≤ −50 dBFS for slope changes).
 - Advanced Q never makes the filter unstable; Basic Mode always sounds like the Q = 0.707 response.
-- **Step 9**: no thump, pop or click for any of the eight nodes. The sound changes smoothly, and the card shows the new state at once. Words are not cut; a very short dip in level (a few milliseconds) is possible with the Noise Gate, Compressor or Limiter because of their lookahead.
+- **Step 9**: no thump, pop or click for any of the eight nodes. The sound changes smoothly, and the card shows the new state at once. Words are not cut; a very short dip in level (a few milliseconds) is possible with the Noise Gate, Compressor or Limiter because of their look-ahead.
 - **Step 10**: the tone is equally loud before and after the slope is re-selected.
 - **Step 11**: the Q readout returns to `0.707` and the voice has no bass bump near 85 Hz.
 - **Step 12**: cutoff, slope, Q and Advanced mode are restored.
@@ -533,18 +533,18 @@ Run the DSP contract test suite:
 
 ### Steps
 1. Start `python main.py -w 8765 -hl --test-env`; confirm `Speech Gate` is on the canvas after the `High-Pass Filter`. Open its popup (Basic mode; tabs **Detection** and **Timing**).
-2. With the Silero model present (`assets/models/silero_vad.onnx`), speak a sentence: the card strip turns green and the first syllable is audible (lookahead default 120 ms, slider on the **Timing** tab; check 60, 120 and 200 ms).
+2. With the Silero model present (`assets/models/silero_vad.onnx`), speak a sentence: the card strip turns green and the first syllable is audible (look-ahead default 120 ms, slider on the **Timing** tab; check 60, 120 and 200 ms).
 3. Type loudly, snap fingers, click a mouse: the gate stays closed (Minimum Speech Time `onsetMs` default 40 ms; raise it if a transient opens the gate).
 4. Speak from far away or quietly: with **Minimum Voice Level** (**Detection** tab) at −50 dBFS the gate stays closed; lower the value and confirm it then opens (Live Input Level meter).
-5. **T-LAT-1**: record a take with **Rec Solo A/B** in the popup and open it with **Compare ↗** (**Compare** tab); confirm the first onset is not cut (target: 0-5 ms cut) at lookahead 120 ms.
+5. **T-LAT-1**: record a take with **Rec Solo A/B** in the popup and open it with **Compare ↗** (**Compare** tab); confirm the first onset is not cut (target: 0-5 ms cut) at look-ahead 120 ms.
 6. Toggle **Singing opens gate**: the UI states that no detector of the app tells singing from speech.
-7. Rename `assets/models/silero_vad.onnx` and restart: the panel shows the heuristic runner / fault banner and audio keeps flowing (fail-open); `GET /api/health` shows `vad.model_present: false` and `vad.nodes[].model_loaded: false`.
+7. Rename `assets/models/silero_vad.onnx` and restart: the panel shows the heuristic runner / fault banner and audio keeps flowing ("Let my mic through"); `GET /api/health` shows `vad.model_present: false` and `vad.nodes[].model_loaded: false`.
 8. Press **Download Silero Model** in the panel (on the **Model** tab while the model is missing; Task 13-001d): the row shows `Downloading…`, then `Installed (2.1 MB)`; the card backend switches from `heuristic` to `silero_onnx` **without restarting** audio; `assets/models/LICENSE-silero-vad` exists. Press it again while a download runs (e.g. a second tab): HTTP 409, no second download.
 9. `curl -sS http://127.0.0.1:8765/api/health` contains the additive `vad` block (`nodes`, `any_fault`, `model_present`); existing keys are unchanged.
 
 ### Expected Results
 - No audible clipping of speech onsets, no clicks at gate edges, downstream nodes see silence when closed (GATE mode).
-- End-to-end delay stays within the 80–160 ms budget with the fastest lookahead options (sum of lookaheads ≤ 80 ms).
+- End-to-end delay stays within the 80–160 ms budget with the fastest look-ahead options (sum of look-aheads ≤ 80 ms).
 
 ### Observed Verification Notes
 - **Automated Companion (2026-12-09)**: speech-gate unit, integration and API tests pass (698 passed / 11 skipped suite).
@@ -571,7 +571,7 @@ Run the DSP contract test suite:
 **Objective**: Verify multi-client SSE edges, release alignment and fail-safe release. *Implemented 2026-12-17 (`docs/plans/m13_003_vad_hook_plan.md` v2.0 as-built, automated tests green incl. fan-out latency < 100 ms, slow-client isolation, forced release on shutdown); the live behaviour with your speech and a real push-to-talk client is not yet verified.*
 
 ### Steps
-1. `curl -N http://127.0.0.1:8765/api/hooks/vad/stream` in two terminals: each prints `event: snapshot` first, then (a `: ping` comment every second when idle). Speak: both receive identical `event: vad` frames (same `id`/`seq`), `active:true` at decision time (free pre-roll) and `active:false` after lookahead + release.
+1. `curl -N http://127.0.0.1:8765/api/hooks/vad/stream` in two terminals: each prints `event: snapshot` first, then (a `: ping` comment every second when idle). Speak: both receive identical `event: vad` frames (same `id`/`seq`), `active:true` at decision time (free look-ahead) and `active:false` after look-ahead + release.
 2. `curl -X POST -H "Content-Type: application/json" -d "{\"active\":true,\"hold_ms\":500}" http://127.0.0.1:8765/api/hooks/vad/test`: both clients receive `active:true` (reason `test`) and 500 ms later `active:false`. `hold_ms` outside 0-5000 or a non-boolean `active` returns HTTP 400.
 3. Bypass the speech gate while speaking, and in a second run remove it from the chain while speaking, and a client is connected: an `active:false` frame arrives (reason `bypass`); a push-to-talk key never sticks. Stop `main.py` while `active:true` was last: the client still receives `active:false` before the stream closes.
 4. `GET /api/hooks/vad/status` lists the node with `active, probability, state, backend, model_loaded, vad_fault, clients`; the speech gate panel shows the same client count.
@@ -636,7 +636,7 @@ Run the DSP contract test suite:
 9. Click the **Headphones (-3.0 dBFS)** ceiling chip and shout again.
 
 **D. `KD-005` live re-test** (keep Microphone Input Gain at +12 dB, keep making loud sound: talk loudly, clap, or play loud music near the mic)
-10. Switch the Limiter popup to **Advanced**. While the sound keeps going, open the **Timing** tab, drag **Lookahead Buffer** from 0.5 to 5.0 ms and back several times, drag **Peak Hold Time** from 0 to 5 ms and back, then switch to Basic and click **Fast** / **Smooth** back and forth about 10 times.
+10. Switch the Limiter popup to **Advanced**. While the sound keeps going, open the **Timing** tab, drag **Look-ahead** from 0.5 to 5.0 ms and back several times, drag **Peak Hold Time** from 0 to 5 ms and back, then switch to Basic and click **Fast** / **Smooth** back and forth about 10 times.
 11. Watch the **Output True Peak** pill in **Live Limiter Telemetry** and **DSP Healthy** in the status bar the whole time.
 12. Optional: repeat step 10 while a **Rec Solo A/B** take of the limiter is recording, then check Track B in the **Compare** tab.
 13. Set **Mic Input → Microphone Input Gain** back to your normal value and click **OK**.
@@ -775,7 +775,7 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 4. On **Stats**, speak: the numbers move. Switch a node off: its numbers become a dash.
 5. On **Settings**, change a value, look at another tab and come back: the change waits. **Cancel** discards it, **OK** keeps it.
 
-6. With a microphone and a virtual cable running, **Total delay** in the status bar shows a number. A longer **Lookahead** in the Speech Gate raises it by the same amount within 5 seconds. In **Settings**, **Set up for what I do…**, once a usage profile is selected/applied, `#profile-delay` shows the same number. Resting the mouse on a name in **Stats** explains it.
+6. With a microphone and a virtual cable running, **Total delay** in the status bar shows a number. A longer **Look-ahead** in the Speech Gate raises it by the same amount within 5 seconds. In **Settings**, **Set up for what I do…**, once a usage profile is selected/applied, `#profile-delay` shows the same number. Resting the mouse on a name in **Stats** explains it.
 
 **Part C, nodes and the right-click menu** (Task GUI-003)
 

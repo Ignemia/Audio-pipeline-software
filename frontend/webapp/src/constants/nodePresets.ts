@@ -58,7 +58,7 @@ export const NODE_PRESETS: Partial<Record<NodeId, Record<string, PresetOption>>>
   },
   aec: {
     desk_speakers: {
-      label: 'Desk Speakers (Balanced 128 ms AEC)',
+      label: 'Desk Speakers (Balanced 128 ms)',
       values: {
         cancelSpeakerLoop: true,
         aecStrength: 75,

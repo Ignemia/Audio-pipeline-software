@@ -172,7 +172,7 @@ function gateView(nodeState: NodeBaseState): CardView {
       savedRow('Threshold:', 'stat-gate-thresh', nodeState),
       savedRow('Release:', 'stat-gate-rel', nodeState),
       {
-        label: 'Pre-Open:',
+        label: 'Look-ahead:',
         value: lookahead > 0 ? `${lookahead} ms` : 'Off',
         id: 'stat-gate-lookahead',
       },
@@ -188,7 +188,7 @@ function speechGateView(nodeState: NodeBaseState): CardView {
     badgeId: 'stat-sgate-badge',
     rows: [
       savedRow('Detector:', 'stat-sgate-backend', nodeState),
-      savedRow('Lookahead:', 'stat-sgate-lookahead', nodeState),
+      savedRow('Look-ahead:', 'stat-sgate-lookahead', nodeState),
     ],
     meter: { kind: 'gate', open: nodeState.bypassed ? true : null },
   };

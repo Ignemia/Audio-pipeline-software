@@ -3,7 +3,7 @@ import type { ParamClarification } from '../clarifications.ts';
 
 export const AEC_CLARIFICATIONS = {
   aec_loop: {
-    title: 'Cancel Speakers Feedback Loop',
+    title: 'Echo Cancelling',
     desc: 'Listens to what your speakers play and takes it out of your microphone, so others do not hear it a second time.',
     higherTag: 'On',
     higher: 'The sound of your speakers is removed from your microphone.',
@@ -21,7 +21,7 @@ export const AEC_CLARIFICATIONS = {
     suggestions: 'Recommended: Windows Default Playback Speakers (Auto)'
   },
   aec_strength: {
-    title: 'AEC Cancellation Strength',
+    title: 'Echo Cancelling Strength',
     desc: 'How hard the sound of your speakers is removed from your microphone.',
     higher: 'Removes the most (80–100%), but your own voice may be cut a little more.',
     lower: 'Gentler (30–60%): your voice stays fuller while the speakers play.',
@@ -96,7 +96,7 @@ export const AEC_CLARIFICATIONS = {
     title: 'Divergence Guard',
     desc: 'Watches the echo canceller and resets it when its estimate of the echo goes wrong.',
     higherTag: 'On',
-    higher: 'On: a wrong estimate is dropped at once, so echo removal does not add noise.',
+    higher: 'On: a wrong estimate is dropped at once, so echo cancelling does not add noise.',
     lowerTag: 'Off',
     lower: 'Off: it is left to recover on its own.',
     suggestions: 'On (Default)'

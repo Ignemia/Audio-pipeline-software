@@ -19,7 +19,7 @@ export const SPEECH_GATE_CLARIFICATIONS = {
     suggestions: 'Speech Only for gaming / calls (Default) | Speech + Singing for karaoke or music streams'
   },
   sgate_lookahead: {
-    title: 'Lookahead (Pre-Roll)',
+    title: 'Look-ahead',
     desc: 'How far the audio is delayed so the detector can decide before the first syllable reaches the output. Prevents clipped word onsets.',
     higher: 'Safer onsets (no clipped first consonant) at the cost of more latency.',
     lower: 'Less latency, but the first few milliseconds of a word may be faded in.',
@@ -35,9 +35,9 @@ export const SPEECH_GATE_CLARIFICATIONS = {
   sgate_min_speech: {
     title: 'Minimum Speech Time',
     desc: 'Speech must be detected continuously for at least this long before the gate opens. Finger snaps, key clicks and door knocks are shorter than a syllable, so they are ignored even when they are loud.',
-    higher: 'Ignores longer noises too, but the gate opens later: anything above the Lookahead (pre-roll) cuts the start of your first word.',
+    higher: 'Ignores longer noises too, but the gate opens later: anything above the Look-ahead cuts the start of your first word.',
     lower: 'Opens almost instantly on the first syllable, but short loud clicks can slip through.',
-    suggestions: '40 – 80 ms against clicks and typing (Default 40 ms) | Keep it below the Lookahead to avoid clipped word starts'
+    suggestions: '40 – 80 ms against clicks and typing (Default 40 ms) | Keep it below the Look-ahead to avoid clipped word starts'
   },
   sgate_hangover: {
     title: 'Close Delay (Hangover)',
@@ -54,13 +54,13 @@ export const SPEECH_GATE_CLARIFICATIONS = {
     suggestions: 'Open 0.50 / Close 0.35 (Default)'
   },
   sgate_fail_policy: {
-    title: 'Fail Policy',
+    title: 'If detection fails',
     desc: 'What the gate does while the detector is warming up, missing its model, stalled or faulted.',
-    higherTag: 'Fail Open',
+    higherTag: 'Let my mic through',
     higher: 'Your voice always passes (the gate acts as if off) — safest for calls.',
-    lowerTag: 'Fail Closed',
+    lowerTag: 'Mute',
     lower: 'Audio stays muted until the detector works — safest for privacy.',
-    suggestions: 'Fail Open (Default)'
+    suggestions: 'Let my mic through (Default)'
   },
   sgate_backend: {
     title: 'Detector Backend',
@@ -109,7 +109,7 @@ export const SPEECH_GATE_CLARIFICATIONS = {
     suggestions: '40 ms (Default)'
   },
   sgate_floor: {
-    title: 'Closed Floor',
+    title: 'Level when closed',
     desc: 'How much of the sound is left while the gate is closed.',
     higher: 'Towards 0 dB some room sound stays, so the silence sounds natural.',
     lower: 'Full Mute: nothing is heard between sentences.',

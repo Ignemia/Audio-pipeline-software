@@ -63,7 +63,7 @@ export function getAppliedMonitorNodeIds(): Set<string> {
 /** What the status bar says is heard. */
 export const auditionPillText = computed((): string => {
   const label = formatAuditionSelectionLabel(listening.activeAudition);
-  return listening.auditionGuarded ? `${label} (AEC Guard)` : label;
+  return listening.auditionGuarded ? `${label} (Echo Guard)` : label;
 });
 
 /** Note what is heard from now on, and whether the echo canceller guards it. */
