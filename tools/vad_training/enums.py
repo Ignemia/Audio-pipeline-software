@@ -35,3 +35,13 @@ class DatasetSplit(Enum):
     TRAIN = "train"
     VALIDATION = "val"
     TEST = "test"
+
+
+class TrainingCommand(Enum):
+    """Command of the vad_training command line."""
+
+    ATTRIBUTION = "attribution"
+    TRAIN = "train"
+    SMOKE = "smoke"
+    EXPORT = "export"
+    BENCHMARK = "benchmark"
