@@ -6,6 +6,7 @@ from src.dsp_core import PowerOfTwo
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.ring_buffer_constants import RingBufferConstants
 from src.dsp_math.ring_buffer_metrics import RingBufferMetrics
+from src.dsp_math.ring_copy import RingCopy
 
 
 class SpscRingBuffer:
@@ -95,14 +96,7 @@ class SpscRingBuffer:
                 self.__m_overrun_count += 1
 
             w_idx = self.__m_write_pos & self.__m_mask
-            first_chunk = self.__m_capacity - w_idx
-            if to_write < first_chunk:
-                first_chunk = to_write
-            second_chunk = to_write - first_chunk
-
-            self.__m_buffer[w_idx : w_idx + first_chunk] = samples[:first_chunk]
-            if second_chunk > 0:
-                self.__m_buffer[:second_chunk] = samples[first_chunk:to_write]
+            RingCopy.s_CopyIn(self.__m_buffer, w_idx, samples, to_write)
             self.__m_write_pos += to_write
             return to_write
         except Exception:
@@ -121,14 +115,7 @@ class SpscRingBuffer:
 
             if to_read > 0:
                 r_idx = self.__m_read_pos & self.__m_mask
-                first_chunk = self.__m_capacity - r_idx
-                if to_read < first_chunk:
-                    first_chunk = to_read
-                second_chunk = to_read - first_chunk
-
-                out_buffer[:first_chunk] = self.__m_buffer[r_idx : r_idx + first_chunk]
-                if second_chunk > 0:
-                    out_buffer[first_chunk:to_read] = self.__m_buffer[:second_chunk]
+                RingCopy.s_CopyOut(self.__m_buffer, r_idx, out_buffer, to_read)
                 self.__m_read_pos += to_read
 
             if to_read < requested:

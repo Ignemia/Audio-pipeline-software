@@ -5,6 +5,7 @@ import numpy as np
 from src.dsp_core import PowerOfTwo
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
+from src.dsp_math.ring_copy import RingCopy
 
 
 class MonoHopFramer:
@@ -54,10 +55,7 @@ class MonoHopFramer:
             if n <= 0:
                 return 0
             idx = self.__m_write_pos & self.__m_mask
-            first = min(n, self.__m_capacity - idx)
-            np.copyto(self.__m_buf[idx : idx + first], samples[:first], casting="unsafe")
-            if n > first:
-                np.copyto(self.__m_buf[: n - first], samples[first:n], casting="unsafe")
+            RingCopy.s_CopyIn(self.__m_buf, idx, samples, n)
             self.__m_write_pos += n
             return n
         except Exception:
@@ -81,10 +79,7 @@ class MonoHopFramer:
             if self.__m_write_pos - self.__m_read_pos < hop or out.shape[0] < hop:
                 return False
             idx = self.__m_read_pos & self.__m_mask
-            first = min(hop, self.__m_capacity - idx)
-            np.copyto(out[:first], self.__m_buf[idx : idx + first], casting="unsafe")
-            if hop > first:
-                np.copyto(out[first:hop], self.__m_buf[: hop - first], casting="unsafe")
+            RingCopy.s_CopyOut(self.__m_buf, idx, out, hop)
             self.__m_read_pos += hop
             return True
         except Exception:

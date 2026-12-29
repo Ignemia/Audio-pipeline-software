@@ -9,6 +9,7 @@ from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
+from src.dsp_math.ring_copy import RingCopy
 from src.dsp_math.sample_sanitizer import SampleSanitizer
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
@@ -162,9 +163,7 @@ class KWeightingLoudnessMeter:
             old_sum = int(np.sum(self.__m_ring_sq_i64[pos : pos + first], dtype=np.int64))
             if second > 0:
                 old_sum += int(np.sum(self.__m_ring_sq_i64[:second], dtype=np.int64))
-            np.copyto(self.__m_ring_sq_i64[pos : pos + first], blk_i64[:first])
-            if second > 0:
-                np.copyto(self.__m_ring_sq_i64[:second], blk_i64[first:count])
+            RingCopy.s_CopyIn(self.__m_ring_sq_i64, pos, blk_i64, count)
             new_sum = int(np.sum(blk_i64, dtype=np.int64))
             self.__m_running_sum_i64 = max(0, self.__m_running_sum_i64 - old_sum + new_sum)
             self.__m_ring_pos = (pos + count) % win

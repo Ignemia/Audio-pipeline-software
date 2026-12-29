@@ -571,7 +571,7 @@ simply-voice/
     │   node_fault_constants, node_fault_state, node_ids, node_meta, node_registry, node_registry_constants,
     │   node_telemetry, power_of_two, service_result, service_result_keys, telemetry_keys, vad_status, vad_status_keys,
     │   voice_activity_event
-    ├── dsp_math/               # one class per directory (65): the single source of DSP math: constants and conversions, level meter and
+    ├── dsp_math/               # one class per directory (66): the single source of DSP math: constants and conversions, level meter and
     │                           #   smoothing, filters, FFT/STFT, resampling and drift control, ring buffer, dynamics, bypass fade,
     │                           #   equalizer and spectrum maths (depends on dsp_core)
     │   audio_format_adapter, audio_hop_framer, b_spline_interpolator, band_power_analyzer, biquad_designer,
@@ -583,7 +583,7 @@ simply-voice/
     │   high_pass_slope_crossfader, high_pass_sos_designer, i_curve_interpolator, k_weighting_loudness_meter,
     │   late_hop_monitor, latest_value_slot, level_meter, mel_filterbank, mono_hop_framer,
     │   monotone_spline_interpolator, one_pole_smoother, packet_timing_dll, parameter_smoother, parametric_crossfader,
-    │   polyline_interpolator, resampler_constants, ring_buffer_constants, ring_buffer_keys, ring_buffer_metrics,
+    │   polyline_interpolator, resampler_constants, ring_buffer_constants, ring_buffer_keys, ring_buffer_metrics, ring_copy,
     │   sample_sanitizer, scratch_buffer, scratch_buffer_set, silence_sleep_controller, sliding_window_min, smoothed_high_pass_cascade, soft_knee_curve,
     │   sos_response_evaluator, spsc_ring_buffer, step_declicker, stft_frame_processor, streaming_resampler, sub_window_minimum,
     │   switchable_sos_filter, true_peak_oversampler, variable_rate_resampler, window_factory

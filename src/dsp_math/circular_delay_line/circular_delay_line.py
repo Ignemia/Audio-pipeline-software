@@ -4,6 +4,7 @@ import numpy as np
 
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
+from src.dsp_math.ring_copy import RingCopy
 
 
 class CircularDelayLine:
@@ -86,12 +87,7 @@ class CircularDelayLine:
         """Append the block at the write cursor, around the end of the ring."""
         try:
             w_start = self.__m_write_pos
-            first = self.__m_capacity - w_start
-            if block_len <= first:
-                self.__m_buf[w_start : w_start + block_len] = src[:block_len]
-            else:
-                self.__m_buf[w_start:] = src[:first]
-                self.__m_buf[: block_len - first] = src[first:block_len]
+            RingCopy.s_CopyIn(self.__m_buf, w_start, src, block_len)
             self.__m_write_pos = (w_start + block_len) % self.__m_capacity
             return True
         except Exception as exc:
@@ -124,12 +120,7 @@ class CircularDelayLine:
             block_len = int(dst.shape[0])
             delay = max(0, min(self.__m_max_delay, delay_samples))
             r_start = (self.__m_write_pos - block_len - delay) % self.__m_capacity
-            r_first = self.__m_capacity - r_start
-            if block_len <= r_first:
-                np.copyto(dst, self.__m_buf[r_start : r_start + block_len], casting="unsafe")
-            else:
-                dst[:r_first] = self.__m_buf[r_start:]
-                dst[r_first:] = self.__m_buf[: block_len - r_first]
+            RingCopy.s_CopyOut(self.__m_buf, r_start, dst, block_len)
             return block_len
         except Exception as exc:
             raise RuntimeError("CircularDelayLine.m_read_latest failed") from exc

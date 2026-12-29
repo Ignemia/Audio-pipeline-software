@@ -5,6 +5,7 @@ import numpy as np
 from src.dsp_core import PowerOfTwo
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
+from src.dsp_math.ring_copy import RingCopy
 
 
 class AudioHopFramer:
@@ -47,15 +48,7 @@ class AudioHopFramer:
     ) -> int:
         """Write count samples into power-of-two ring buffer and return new cursor."""
         try:
-            cap = buf.shape[0]
-            idx = write_pos & (cap - 1)
-            first = cap - idx
-            if count < first:
-                first = count
-            second = count - first
-            np.copyto(buf[idx : idx + first], src[:first], casting="unsafe")
-            if second > 0:
-                np.copyto(buf[:second], src[first:count], casting="unsafe")
+            RingCopy.s_CopyIn(buf, write_pos & (buf.shape[0] - 1), src, count)
             return write_pos + count
         except Exception as exc:
             raise RuntimeError("AudioHopFramer.c_RingWrite failed") from exc
@@ -71,15 +64,7 @@ class AudioHopFramer:
     ) -> int:
         """Read count samples from power-of-two ring buffer and return new cursor."""
         try:
-            cap = buf.shape[0]
-            idx = read_pos & (cap - 1)
-            first = cap - idx
-            if count < first:
-                first = count
-            second = count - first
-            np.copyto(dst[:first], buf[idx : idx + first], casting="unsafe")
-            if second > 0:
-                np.copyto(dst[first:count], buf[:second], casting="unsafe")
+            RingCopy.s_CopyOut(buf, read_pos & (buf.shape[0] - 1), dst, count)
             return read_pos + count
         except Exception as exc:
             raise RuntimeError("AudioHopFramer.c_RingRead failed") from exc
