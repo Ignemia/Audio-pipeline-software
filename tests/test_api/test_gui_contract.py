@@ -14,6 +14,7 @@ from src.config import (
     SettingsExportConstants,
     SettingsSchemaConstants,
 )
+from src.dsp_nodes.eq import EqPresetCatalog
 from tests.support.gui_contract_constants import GuiContractConstants
 from tests.support.http_server_capture import HttpServerCapture
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
@@ -145,6 +146,27 @@ class TestGuiBackendContract:
             limit = re.search(GuiContractConstants.PRESET_NAME_MAX_PATTERN, source)
             assert limit is not None
             assert int(limit.group(1)) == EqPresetLibraryConstants.MAX_TITLE_CHARS
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_gui_saved_preset_names_match_the_server(self) -> None:
+        """The page and the server write and reserve the same preset names."""
+        try:
+            source = (
+                GuiContractConstants.WEBAPP_SRC_DIR / GuiContractConstants.EQ_PRESETS_TS_REL
+            ).read_text(encoding="utf-8")
+            flat = re.search(GuiContractConstants.FLAT_PRESET_PATTERN, source)
+            prefix = re.search(GuiContractConstants.OWN_PREFIX_PATTERN, source)
+            separator = re.search(GuiContractConstants.KEY_SEPARATOR_PATTERN, source)
+            custom = re.search(GuiContractConstants.CUSTOM_NAME_PATTERN, source)
+            assert flat is not None and prefix is not None
+            assert separator is not None and custom is not None
+            assert flat.group(1) == EqPresetCatalog.FLAT_ID
+            own_reference = prefix.group(1) + separator.group(1)
+            assert own_reference == EqPresetLibraryConstants.ACTIVE_OWN_PREFIX
+            assert (custom.group(1),) == EqPresetLibraryConstants.RESERVED_TITLES
         except Exception:
             raise
         finally:

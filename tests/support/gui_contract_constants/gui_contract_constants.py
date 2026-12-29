@@ -14,4 +14,8 @@ class GuiContractConstants:
     PRESET_NAME_MAX_PATTERN: str = r"PRESET_NAME_MAX\s*=\s*(\d+);"
     SETTINGS_TRANSFER_TS_REL: str = "constants/settingsTransfer.ts"
     EXPORT_FALLBACK_PATTERN: str = r"FALLBACK_FILENAME\s*=\s*'([^']+)';"
+    FLAT_PRESET_PATTERN: str = r"FLAT_PRESET_ID\s*=\s*'([^']*)';"
+    OWN_PREFIX_PATTERN: str = r"OWN_PRESET_PREFIX\s*=\s*'([^']*)';"
+    KEY_SEPARATOR_PATTERN: str = r"PRESET_KEY_SEPARATOR\s*=\s*'([^']*)';"
+    CUSTOM_NAME_PATTERN: str = r"custom:\s*'([^']*)',"
     PATH_PATTERN: str = r"""['"`](/api/[A-Za-z0-9_/\-]*)"""
