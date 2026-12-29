@@ -170,7 +170,7 @@ class TestAuditionShadowPoolAndValidation:
             assert in_node.m_set_parameter("phaseInvert", False).m_is_ok()
 
             assert in_node.m_set_parameter("trim", 6.0206).m_is_ok()
-            assert out_node.m_set_parameter("gain", -6.0206).m_is_ok()
+            assert out_node.m_set_parameter("trim", -6.0206).m_is_ok()
             pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["anc_filter"]))
             out_solo_echo = pipe.m_process_block(raw)
             for _ in range(4):
@@ -182,19 +182,19 @@ class TestAuditionShadowPoolAndValidation:
             ]
 
             assert in_node.m_set_parameter("trim", 12.0412).m_is_ok()
-            assert out_node.m_set_parameter("gain", 6.0206).m_is_ok()
+            assert out_node.m_set_parameter("trim", 6.0206).m_is_ok()
             assert out_node.m_set_parameter("outputCap", -12.0412).m_is_ok()
             pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["output"]))
             out_master = pipe.m_process_block(raw)
             for _ in range(4):
                 out_master = pipe.m_process_block(raw)
             assert out_master.m_master_buffer.shape == (64,)
-            assert out_node.m_set_parameter("gain", 12.0412).m_is_ok()
+            assert out_node.m_set_parameter("trim", 12.0412).m_is_ok()
             out_capped = pipe.m_process_block(raw)
             np.testing.assert_allclose(out_capped.m_master_buffer, 0.25, atol=1e-4)
 
             assert in_node.m_set_parameter("trim", 0.0).m_is_ok()
-            assert out_node.m_set_parameter("gain", -6.0206).m_is_ok()
+            assert out_node.m_set_parameter("trim", -6.0206).m_is_ok()
             assert out_node.m_set_parameter("outputCap", 0.0).m_is_ok()
             sel_io = AuditionSelection.s_FromNodeIds(["input", "output"])
             assert sel_io.m_mode == AuditionMode.MULTI_SUBCHAIN
@@ -224,7 +224,7 @@ class TestAuditionShadowPoolAndValidation:
         finally:
             pass
 
-    def test_passthrough_output_cap_validation_and_alias_cleanup(self) -> None:
+    def test_passthrough_trim_and_output_cap_validation_and_clear(self) -> None:
         """Verify outputCap parameter bounds and parameter clear behavior."""
         try:
             out_node = PassthroughAudioNode(
@@ -233,10 +233,9 @@ class TestAuditionShadowPoolAndValidation:
                 implementation_status=NodeImplementationStatus.IMPLEMENTED,
             )
             assert out_node.m_get_all_parameters()["trim"] == 0.0
-            for alias, other, value in (("gain", "trim", -6.0), ("trim", "gain", 3.0)):
-                assert out_node.m_set_parameter(alias, value).m_is_ok()
-                assert out_node.m_get_all_parameters()[alias] == value
-                assert other not in out_node.m_get_all_parameters()
+            for value in (-6.0, 3.0):
+                assert out_node.m_set_parameter("trim", value).m_is_ok()
+                assert out_node.m_get_all_parameters()["trim"] == value
             assert out_node.m_set_parameter("outputCap", -6.0).m_is_ok()
             assert out_node.m_set_parameter("outputCap", 1.0).m_is_err()
             assert out_node.m_set_parameter("outputCap", -40.0).m_is_err()
@@ -273,7 +272,7 @@ class TestAuditionShadowPoolAndValidation:
                 ]
             )
             assert in_node.m_set_parameter("trim", 12.0412).m_is_ok()
-            assert out_node.m_set_parameter("gain", -6.0206).m_is_ok()
+            assert out_node.m_set_parameter("trim", -6.0206).m_is_ok()
             assert out_node.m_set_parameter("outputCap", -6.0206).m_is_ok()
 
             pipe = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=64)
