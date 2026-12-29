@@ -1,14 +1,15 @@
 """Data-driven catalog of every node kind available to the workstation."""
 
 from src.dsp_core import NodeIds, NodeImplementationStatus, NodeMeta, NodeRegistry, ServiceResult
-from src.dsp_nodes.aec import EchoCancellationNode
+from src.dsp_nodes.aec import AecConstants, EchoCancellationNode
 from src.dsp_nodes.catalog_entry import CatalogEntry
 from src.dsp_nodes.class_node_factory import ClassNodeFactory
 from src.dsp_nodes.compressor import CompressorConstants, CompressorNode
 from src.dsp_nodes.denoise import DenoiseConstants, DenoiseNode
 from src.dsp_nodes.eq import EqConstants, EqNode
-from src.dsp_nodes.gate import NoiseGateNode
+from src.dsp_nodes.gate import GateConstants, NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode, HpfConstants
+from src.dsp_nodes.io_common import IoNodeConstants
 from src.dsp_nodes.limiter import LimiterConstants, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -27,16 +28,16 @@ class DefaultNodeCatalog:
         entries: tuple[CatalogEntry, ...] = ()
         try:
             chain = (  # this order is the order of the default chain
-                (NodeIds.INPUT, "Mic Input", MicInputNode),
-                (NodeIds.GATE, "Noise Gate", NoiseGateNode),
-                (NodeIds.AEC, "Echo Cancellation", EchoCancellationNode),
+                (NodeIds.INPUT, IoNodeConstants.DEFAULT_INPUT_NAME, MicInputNode),
+                (NodeIds.GATE, GateConstants.DEFAULT_NAME, NoiseGateNode),
+                (NodeIds.AEC, AecConstants.DEFAULT_NAME, EchoCancellationNode),
                 (NodeIds.HPF, HpfConstants.DEFAULT_NAME, HighPassFilterNode),
                 (NodeIds.SPEECH_GATE, SpeechGateConstants.DEFAULT_NAME, SpeechGateNode),
                 (NodeIds.DENOISE, DenoiseConstants.DEFAULT_NAME, DenoiseNode),
                 (NodeIds.EQ, EqConstants.DEFAULT_NAME, EqNode),
                 (NodeIds.LIMITER, LimiterConstants.DEFAULT_NAME, PeakLimiterNode),
                 (NodeIds.COMP, CompressorConstants.DEFAULT_NAME, CompressorNode),
-                (NodeIds.OUTPUT, "Virtual Output", VirtualOutputNode),
+                (NodeIds.OUTPUT, IoNodeConstants.DEFAULT_OUTPUT_NAME, VirtualOutputNode),
             )
             stub = NodeImplementationStatus.PASSTHROUGH_STUB
             entries = (

@@ -1,5 +1,6 @@
 """Crossfade time, labels and JSON keys of click-to-audition."""
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_graph.enums import AuditionMode
 
 
@@ -8,7 +9,7 @@ class AuditionConstants:
 
     CROSSFADE_MS: float = 5.0
     LABEL_MASTER: str = "Master Output"
-    LABEL_INPUT_NODE: str = "Mic Input"
+    LABEL_INPUT_NODE: str = DspBaseConstants.INPUT_NODE_NAME
     LABEL_RAW_BYPASS: str = "Raw Bypass (No Nodes)"
     KEY_MODE: str = "mode"
     KEY_SELECTED_IDS: str = "selected_node_ids"

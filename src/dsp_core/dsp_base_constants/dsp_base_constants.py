@@ -10,6 +10,7 @@ class DspBaseConstants:
     DEFAULT_BUFFER_SIZE: int = 128
     MAX_BLOCK_SAMPLES: int = 8192  # largest block Settings offers; work buffers start here
     TAP_RAW_ID: str = "raw"
+    INPUT_NODE_NAME: str = "Mic Input"  # title of the input node and of its preview
     DEFAULT_SPEAKER_ID: str = "default"  # loopback id: follow the Windows default speaker
     LATE_PERCENTILE: float = 99.0  # "p99": the slowest one percent of compute times
     NS_PER_US: int = 1_000  # time units: int, so integer division of clock readings stays exact
