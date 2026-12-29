@@ -6,7 +6,13 @@ from typing import Any
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.dsp_nodes.compressor import CompressorConstants as Comp
 from src.dsp_nodes.gate import GateConstants as Gate
+from src.dsp_nodes.limiter import LimiterConstants as Lim
 from src.dsp_nodes.speech_gate import SpeechGateConstants as Speech
+from src.dsp_nodes.speech_gate import (
+    SpeechGateParamKeys,
+    SpeechGatePresetCatalog,
+    SpeechGatePresetId,
+)
 from tests.support.webapp_module_runner import WebappModuleRunner
 
 # Help text key, node, and the words that name its factory default.
@@ -57,7 +63,10 @@ NAMED_DEFAULTS = (
     ("aec_rt60", "aec", "{roomRt60Ms:g} ms (Default)"),
     ("aec_early", "aec", "Default: {earlyReflectMs:g} ms"),
 )
-# Help text key, its field, and the words that name a limit of the backend.
+FAST_PTT = SpeechGatePresetCatalog.PRESETS[SpeechGatePresetId.FAST_PTT.value]
+WHISPER = SpeechGatePresetCatalog.PRESETS[SpeechGatePresetId.WHISPER_SENSITIVE.value]
+# Help text key, its field, and the words that name a limit, a reaction mode's value or a
+# preset's value of the backend.
 NAMED_LIMITS = (
     ("gate_room", "desc", f"for {Gate.CAL_DEFAULT_MS / 1000:g} seconds"),
     ("comp_rms_window", "desc", f"({Comp.MIN_RMS_WINDOW_MS:g} – {Comp.MAX_RMS_WINDOW_MS:g} ms)"),
@@ -68,6 +77,27 @@ NAMED_LIMITS = (
     ),
     ("sgate_thresholds", "desc", f"at least {Speech.THRESH_GAP_MIN:g} below open"),
     ("sgate_min_level", "desc", f"dips {Speech.LEVEL_HYSTERESIS_DB:g} dB below"),
+    ("lim_reaction", "higher", f"({Lim.SMOOTH_RELEASE_MS:g} ms)"),
+    ("lim_reaction", "lower", f"({Lim.FAST_RELEASE_MS:g} ms)"),
+    ("lim_hold", "higher", f"{Lim.SMOOTH_HOLD_MS:.1f} ms keeps"),
+    ("lim_hold", "lower", f"{Lim.FAST_HOLD_MS:.1f} ms lets"),
+    ("lim_hold", "suggestions", f"Games / screams: {Lim.FAST_HOLD_MS:.1f} ms"),
+    ("lim_hold", "suggestions", f"Broadcast: {Lim.SMOOTH_HOLD_MS:.1f} ms"),
+    (
+        "sgate_lookahead",
+        "suggestions",
+        f"| {FAST_PTT[SpeechGateParamKeys.LOOKAHEAD_MS]:g} ms for fast push-to-talk",
+    ),
+    (
+        "sgate_hangover",
+        "suggestions",
+        f"Fast PTT: {FAST_PTT[SpeechGateParamKeys.HANGOVER_MS]:g} ms",
+    ),
+    (
+        "sgate_hangover",
+        "suggestions",
+        f"Whispering: {WHISPER[SpeechGateParamKeys.HANGOVER_MS]:g} ms",
+    ),
 )
 NOT_INSIDE_A_NUMBER = r"(?<![\d.\-])"  # so that "0 ms" is not found in "20 ms"
 
@@ -110,11 +140,11 @@ class TestWebappHelpTextDefaults:
             pass
 
     def test_named_limits_are_those_of_the_backend(self) -> None:
-        """A changed range or margin has to reach the help text that names it."""
+        """A changed range, margin or preset has to reach the help text that names it."""
         try:
             texts = TestWebappHelpTextDefaults.c_HelpTexts()
             wrong = {
-                key: (words, texts[key][field])
+                (key, words): texts[key][field]
                 for key, field, words in NAMED_LIMITS
                 if words not in texts[key][field]
             }
