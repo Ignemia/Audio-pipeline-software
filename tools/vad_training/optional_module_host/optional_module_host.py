@@ -1,4 +1,4 @@
-"""Single lazy-import facade for torch: CI type-checks the tools without torch."""
+"""Lazy import of the optional packages (torch, soundfile, webrtcvad), which CI lacks."""
 
 import importlib
 import importlib.util
@@ -7,7 +7,7 @@ from typing import Any
 from src.dsp_core import ServiceResult, StatusCode
 
 
-class TorchModuleHost:
+class OptionalModuleHost:
     """Imports a module by name on first use and caches it; missing modules are ERROR results."""
 
     def __init__(self) -> None:
@@ -15,7 +15,7 @@ class TorchModuleHost:
         try:
             self.__m_modules: dict[str, Any] = {}
         except Exception as exc:
-            raise RuntimeError("Failed to initialize TorchModuleHost") from exc
+            raise RuntimeError("Failed to initialize OptionalModuleHost") from exc
         finally:
             pass
 

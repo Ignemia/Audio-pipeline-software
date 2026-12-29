@@ -231,11 +231,11 @@
       "methods": []
     },
     {
-      "name": "TorchModuleHost",
+      "name": "OptionalModuleHost",
       "stereotype": "class",
       "change": "new",
       "layer": "vad_training",
-      "module": "tools/vad_training/torch_module_host/torch_module_host.py",
+      "module": "tools/vad_training/optional_module_host/optional_module_host.py",
       "doc": "Imports a module by name on first use and caches it; missing modules are ERROR results.",
       "attributes": [],
       "methods": [
@@ -757,7 +757,7 @@
     },
     {
       "src": "ResonantVadCnn",
-      "dst": "TorchModuleHost",
+      "dst": "OptionalModuleHost",
       "kind": "uses",
       "label": ""
     },
@@ -951,10 +951,10 @@
     },
     {
       "id": "S3",
-      "title": "Training tooling behind TorchModuleHost (type-checked, torch lazy)",
+      "title": "Training tooling behind OptionalModuleHost (type-checked, torch lazy)",
       "layer": "tools",
       "files": [
-        "tools/vad_training/torch_module_host/torch_module_host.py",
+        "tools/vad_training/optional_module_host/optional_module_host.py",
         "tools/vad_training/vad_augmenter/vad_augmenter.py",
         "tools/vad_training/teacher_labeler/teacher_labeler.py",
         "tools/vad_training/vad_dataset/vad_dataset.py"
@@ -1047,7 +1047,7 @@
     },
     {
       "id": "T-13002-04",
-      "file": "tests/test_tools/test_torch_module_host.py",
+      "file": "tests/test_tools/test_optional_module_host.py",
       "name": "test_missing_torch_returns_error_result",
       "verifies": "Without the module the facade returns an ERROR result (CI has no torch).",
       "threshold": "",

@@ -8,8 +8,8 @@ import pytest
 
 from src.dsp_nodes.speech_gate import ResonantCnnRunner
 from tools.vad_training.onnx_exporter import OnnxExporter
+from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
-from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 torch = pytest.importorskip("torch")
@@ -23,7 +23,7 @@ class TestOnnxExporterParity:
     def test_onnx_matches_torch_and_loads_in_the_runtime_runner(self, tmp_path: Path) -> None:
         """Exporter parity gate passes and the production runner can stream the file."""
         try:
-            host = TorchModuleHost()
+            host = OptionalModuleHost()
             model = ResonantVadCnn(host, channels=16, dilations=(1, 2))
             assert model.m_build().m_is_ok()
             ckpt = tmp_path / "ckpt.pt"
@@ -56,7 +56,7 @@ class TestOnnxExporterParity:
     ) -> None:
         """A bad export neither replaces the working file nor leaves a temporary one."""
         try:
-            host = TorchModuleHost()
+            host = OptionalModuleHost()
             model = ResonantVadCnn(host, channels=8, dilations=(1,))
             assert model.m_build().m_is_ok()
             ckpt = tmp_path / "ckpt.pt"
@@ -92,7 +92,7 @@ class TestOnnxExporterParity:
             payload = type("Payload", (), {"__reduce__": reduce})()
             ckpt = tmp_path / "ckpt.pt"
             torch.save({"state_dict": {}, "config": payload}, ckpt)
-            assert OnnxExporter(TorchModuleHost()).m_load_model(ckpt).m_is_err()
+            assert OnnxExporter(OptionalModuleHost()).m_load_model(ckpt).m_is_err()
             assert not marker.exists()
         except Exception:
             raise
@@ -102,7 +102,7 @@ class TestOnnxExporterParity:
     def test_model_with_nan_weights_is_not_exported(self, tmp_path: Path) -> None:
         """KD-032: NaN outputs fail the parity check and keep the installed model."""
         try:
-            host = TorchModuleHost()
+            host = OptionalModuleHost()
             model = ResonantVadCnn(host, channels=8, dilations=(1,))
             assert model.m_build().m_is_ok()
             weights = {

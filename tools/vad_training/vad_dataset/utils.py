@@ -1,12 +1,11 @@
 """Audio loading of VadDataset."""
 
-import importlib
-import importlib.util
 from math import gcd
 from pathlib import Path
 
 import numpy as np
 
+from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
@@ -16,8 +15,9 @@ def Vad_Load_Audio16k(path: str) -> np.ndarray:
         from scipy.io import wavfile
         from scipy.signal import resample_poly
 
-        if importlib.util.find_spec("soundfile") is not None:
-            x, rate = importlib.import_module("soundfile").read(path, dtype="float32")
+        soundfile = OptionalModuleHost().m_get_module("soundfile").m_get_data()
+        if soundfile is not None:
+            x, rate = soundfile.read(path, dtype="float32")
         else:
             rate, data = wavfile.read(Path(path))
             x = data.astype(np.float32)

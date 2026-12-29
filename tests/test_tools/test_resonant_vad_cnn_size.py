@@ -2,8 +2,8 @@
 
 import pytest
 
+from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
-from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 torch = pytest.importorskip("torch")
@@ -15,7 +15,7 @@ class TestResonantVadCnnSize:
     def test_parameter_budget(self) -> None:
         """The default architecture stays within 100 K parameters with a 61-frame field."""
         try:
-            model = ResonantVadCnn(TorchModuleHost())
+            model = ResonantVadCnn(OptionalModuleHost())
             assert model.m_build().m_is_ok()
             assert 0 < model.m_count_parameters() <= K.PARAMETER_BUDGET
             assert model.m_get_receptive_field() == 61
@@ -28,7 +28,7 @@ class TestResonantVadCnnSize:
     def test_streaming_step_equals_sequence_forward(self) -> None:
         """Frame-by-frame inference with carried caches reproduces the full-sequence output."""
         try:
-            model = ResonantVadCnn(TorchModuleHost())
+            model = ResonantVadCnn(OptionalModuleHost())
             assert model.m_build().m_is_ok()
             model.m_get_container().eval()
             x = torch.randn(1, K.N_MELS, 40)

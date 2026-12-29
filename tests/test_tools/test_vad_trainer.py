@@ -7,11 +7,11 @@ import pytest
 from src.dsp_core import ServiceResult, StatusCode
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
+from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
 from tools.vad_training.teacher_labeler import TeacherLabeler
-from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_dataset import VadDataset
 from tools.vad_training.vad_trainer import VadTrainer
 
@@ -25,7 +25,7 @@ class TestVadTrainer:
     def c_Trainer(train: VadDataset, val: VadDataset, out: Path) -> VadTrainer:
         """Small model on the CPU."""
         try:
-            host = TorchModuleHost()
+            host = OptionalModuleHost()
             model = ResonantVadCnn(host, channels=8, dilations=(1,))
             assert model.m_build().m_is_ok()
             return VadTrainer(host, model, train, val, out, batch_size=4)

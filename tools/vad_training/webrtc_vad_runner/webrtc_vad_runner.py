@@ -1,12 +1,12 @@
 """WebRTC VAD (GMM) as a benchmark baseline; the package lives only in the training venv."""
 
-import importlib
 from typing import Any
 
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate import VadOutputColumn
+from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
@@ -20,6 +20,7 @@ class WebrtcVadRunner:
     def __init__(self) -> None:
         """Start unloaded."""
         try:
+            self.__m_host: OptionalModuleHost = OptionalModuleHost()
             self.__m_vad: Any = None
         except Exception as exc:
             raise RuntimeError("Failed to initialize WebrtcVadRunner") from exc
@@ -29,7 +30,10 @@ class WebrtcVadRunner:
     def m_load(self) -> ServiceResult[bool]:
         """Create the detector, or an ERROR result when webrtcvad is not installed."""
         try:
-            module = importlib.import_module(self.MODULE)
+            found = self.__m_host.m_get_module(self.MODULE)
+            module = found.m_get_data()
+            if found.m_is_err() or module is None:
+                return ServiceResult.s_Err(found.m_get_message(), StatusCode.ERROR, False)
             self.__m_vad = module.Vad(self.AGGRESSIVENESS)
             return ServiceResult.s_Ok(True, "webrtcvad loaded")
         except Exception as exc:

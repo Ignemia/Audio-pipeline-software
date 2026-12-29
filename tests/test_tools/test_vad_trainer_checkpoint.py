@@ -5,10 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.teacher_labeler import TeacherLabeler
-from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_dataset import VadDataset
 from tools.vad_training.vad_trainer import VadTrainer
 
@@ -29,7 +29,7 @@ class TestVadTrainerCheckpoint:
                     raise OSError("disk full")
                 return True
 
-            host = TorchModuleHost()
+            host = OptionalModuleHost()
             model = ResonantVadCnn(host)
             monkeypatch.setattr(host, "m_require", lambda _name: SimpleNamespace(save=save))
             container = SimpleNamespace(state_dict=dict)

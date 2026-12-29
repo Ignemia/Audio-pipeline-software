@@ -3,7 +3,7 @@
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
-from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.optional_module_host import OptionalModuleHost
 
 
 class SeparableConvBlock:
@@ -13,10 +13,10 @@ class SeparableConvBlock:
     cache. Both give identical outputs in eval mode, which the ONNX parity gate relies on.
     """
 
-    def __init__(self, host: TorchModuleHost, channels: int, kernel: int, dilation: int) -> None:
+    def __init__(self, host: OptionalModuleHost, channels: int, kernel: int, dilation: int) -> None:
         """Store the geometry; the torch layers are created by m_build."""
         try:
-            self.__m_host: TorchModuleHost = host
+            self.__m_host: OptionalModuleHost = host
             self.m_channels: int = channels
             self.m_kernel: int = kernel
             self.m_dilation: int = dilation

@@ -11,8 +11,8 @@ from src.dsp_nodes.speech_gate import VadOutputColumn
 from tools.vad_training.checkpoint_score import CheckpointScore
 from tools.vad_training.enums import CheckpointBasis
 from tools.vad_training.labelled_features import LabelledFeatures
+from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
-from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_dataset import VadDataset
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
@@ -22,7 +22,7 @@ class VadTrainer:
 
     def __init__(
         self,
-        host: TorchModuleHost,
+        host: OptionalModuleHost,
         model: ResonantVadCnn,
         train_set: VadDataset,
         val_set: VadDataset,
@@ -35,7 +35,7 @@ class VadTrainer:
     ) -> None:
         """Bind the model, the datasets and the hyper-parameters."""
         try:
-            self.__m_host: TorchModuleHost = host
+            self.__m_host: OptionalModuleHost = host
             self.__m_model: ResonantVadCnn = model
             self.__m_train: VadDataset = train_set
             self.__m_val: VadDataset = val_set

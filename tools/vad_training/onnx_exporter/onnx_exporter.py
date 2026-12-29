@@ -9,8 +9,8 @@ from src.common import AtomicFileWriter
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import OnnxSessionHost
 from src.dsp_nodes.speech_gate import ResonantCnnConstants
+from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
-from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
@@ -20,10 +20,10 @@ class OnnxExporter:
     OPSET: int = 17
     PARITY_FRAMES: int = 120
 
-    def __init__(self, host: TorchModuleHost) -> None:
+    def __init__(self, host: OptionalModuleHost) -> None:
         """Bind the torch host."""
         try:
-            self.__m_host: TorchModuleHost = host
+            self.__m_host: OptionalModuleHost = host
         except Exception as exc:
             raise RuntimeError("Failed to initialize OnnxExporter") from exc
         finally:

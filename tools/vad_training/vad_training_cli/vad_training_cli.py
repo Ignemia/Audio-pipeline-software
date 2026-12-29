@@ -8,11 +8,11 @@ from pathlib import Path
 from src.dsp_nodes.speech_gate import ResonantCnnConstants, ResonantCnnRunner
 from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.onnx_exporter import OnnxExporter
+from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
 from tools.vad_training.teacher_labeler import TeacherLabeler
-from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_benchmark import VadBenchmark
 from tools.vad_training.vad_dataset import VadDataset
 from tools.vad_training.vad_trainer import VadTrainer
@@ -72,7 +72,7 @@ class VadTrainingCli:
                 written = manifest.m_write_attribution(Path(args.out))
                 return settings.EXIT_OK if written else settings.EXIT_FAILED
             if args.command == "export":
-                res = OnnxExporter(TorchModuleHost()).m_export(Path(args.ckpt), Path(args.out))
+                res = OnnxExporter(OptionalModuleHost()).m_export(Path(args.ckpt), Path(args.out))
                 print(res.m_get_message())
                 return settings.EXIT_OK if res.m_is_ok() else settings.EXIT_FAILED
             if args.command == "benchmark":
@@ -133,7 +133,7 @@ class VadTrainingCli:
                     return settings.EXIT_FAILED
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner() if smoke else None)
-            host = TorchModuleHost()
+            host = OptionalModuleHost()
             model = ResonantVadCnn(host)
             if model.m_build().m_is_err():
                 print("torch is not installed: use the training venv (requirements-training.txt)")

@@ -4,8 +4,8 @@ from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate import VadOutputColumn
+from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.separable_conv_block import SeparableConvBlock
-from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
@@ -19,7 +19,7 @@ class ResonantVadCnn:
 
     def __init__(
         self,
-        host: TorchModuleHost,
+        host: OptionalModuleHost,
         channels: int = VadTrainingConstants.DEFAULT_CHANNELS,
         kernel: int = VadTrainingConstants.DEFAULT_KERNEL,
         dilations: tuple[int, ...] = VadTrainingConstants.DEFAULT_DILATIONS,
@@ -27,7 +27,7 @@ class ResonantVadCnn:
     ) -> None:
         """Store the architecture; m_build creates the torch layers."""
         try:
-            self.__m_host: TorchModuleHost = host
+            self.__m_host: OptionalModuleHost = host
             self.__m_channels: int = channels
             self.__m_kernel: int = kernel
             self.__m_dilations: tuple[int, ...] = dilations

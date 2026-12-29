@@ -36,10 +36,10 @@ py -m venv .venv-train
 `train` and `benchmark` use Silero as the teacher (needs `onnxruntime` and the downloaded model). The manifest JSON lists clips with `path, source, licence, role, speaker_id, attribution`; only CC0 / CC-BY clips are used for release weights (`DatasetManifest`). `attribution` is the author credit of a CC-BY clip: the `attribution` command writes every one of them into the credits. `train` writes the best epoch to `ckpt_best.pt`; the file of an earlier run in the same folder is kept as `ckpt_best_1.pt`, `ckpt_best_2.pt` and so on. The exported ONNX is picked up by backend `resonant_cnn` (Advanced mode of the speech gate) and cannot be selected while the file is missing. `benchmark` exits 0 when the acceptance gate is met, 3 when it is not, 1 on errors. Optional manifest field `style` (`normal`, `whisper`, `yell`) groups the scores; the gate needs whisper and yell clips.
 
 ## Layout (as built)
-One directory per class (`tools/` is a STRICT root): `torch_module_host/`, `manifest_entry/`, `dataset_manifest/`, `speaker_splitter/`, `singing_labeler/`, `checkpoint_score/`, `labelled_clip/`, `labelled_features/`, `clip_scorer/`, `vad_dataset/`, `vad_augmenter/`, `teacher_labeler/`,
+One directory per class (`tools/` is a STRICT root): `optional_module_host/`, `manifest_entry/`, `dataset_manifest/`, `speaker_splitter/`, `singing_labeler/`, `checkpoint_score/`, `labelled_clip/`, `labelled_features/`, `clip_scorer/`, `vad_dataset/`, `vad_augmenter/`, `teacher_labeler/`,
 `separable_conv_block/`, `resonant_vad_cnn/`, `vad_trainer/`, `onnx_exporter/`, `vad_benchmark/`, `synthetic_vad_corpus/`, `synthetic_energy_runner/`, `webrtc_vad_runner/`, `vad_training_cli/`, `vad_training_constants/`; enums in `enums.py`.
 Explicit return types, Hungarian notation, try/except/finally - same rules as `src/`. The code stays type-checked in CI;
-`torch` is reached only through a lazy-import `torch_module_host/` facade (Q3). Sample data (`data/vad/`) is excluded from scans
+`torch` is reached only through a lazy-import `optional_module_host/` facade (Q3). Sample data (`data/vad/`) is excluded from scans
 and will move to Git LFS (CC0/CC-BY clips with attribution only; never NC/NC-SA sources).
 
 Licence/label rules (plan v2.0): FSD50K clips CC0 + CC-BY only; voice classes never used as negatives; MUSAN vocal music and FSD50K Singing
