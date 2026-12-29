@@ -12,6 +12,7 @@ class ExtractorConstants:
     CFG_SUBDIR: str = "cfg"
     PLANS_SUBDIR: str = "plans"
     PLANS_INDEX_FILE: str = "index.json"
+    PLAN_SCHEMA_VERSION: int = 1
     UML_BUNDLE_FILE: str = "uml.bundle.json"
     MODULES_BUNDLE_FILE: str = "modules.bundle.json"
     PHASES_FILE: str = "phases.json"

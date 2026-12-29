@@ -4,11 +4,11 @@ import copy
 import json
 from pathlib import Path
 
-from tools.docs_extractor import PlanDataValidator
+from tools.docs_extractor import PlanDataValidator, PlanDocumentValidator
 
 
 class TestPlanData:
-    """PlanDataValidator passes on the repository and rejects broken references."""
+    """The plan validators pass on the repository and rejects broken references."""
 
     REPO_ROOT: Path = Path(__file__).resolve().parents[2]
     M10_PLAN: str = "docs/deck_data/plans/m10.json"
@@ -80,13 +80,13 @@ class TestPlanData:
         try:
             doc = copy.deepcopy(self.m_load_m10())
             doc["version"] = 2
-            errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
+            errors = PlanDocumentValidator(self.REPO_ROOT).m_validate_doc(doc)
             assert errors == ["version must be a text"]
             doc = copy.deepcopy(self.m_load_m10())
             step = doc["steps"][0]
             step["files"] = ["src/a.py", "src/a.py"]
             step["tests"] = [doc["tests"][0]["id"]] * 2
-            errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
+            errors = PlanDocumentValidator(self.REPO_ROOT).m_validate_doc(doc)
             assert f"step '{step['id']}': 'src/a.py' is named twice" in errors
             assert f"step '{step['id']}': '{doc['tests'][0]['id']}' is named twice" in errors
         except Exception:
@@ -138,7 +138,7 @@ class TestPlanData:
         try:
             doc = copy.deepcopy(self.m_load_m10())
             doc["relations"].append({"src": "Nope", "dst": "AlsoNope", "kind": "uses", "label": ""})
-            errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
+            errors = PlanDocumentValidator(self.REPO_ROOT).m_validate_doc(doc)
             assert any("undeclared class" in err for err in errors)
         except Exception:
             raise
@@ -150,7 +150,7 @@ class TestPlanData:
         try:
             doc = copy.deepcopy(self.m_load_m10())
             doc["tests"][0]["file"] = "tests/does_not_exist.py"
-            errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
+            errors = PlanDocumentValidator(self.REPO_ROOT).m_validate_doc(doc)
             assert any("does not exist" in err for err in errors)
         except Exception:
             raise
@@ -162,7 +162,7 @@ class TestPlanData:
         try:
             doc = copy.deepcopy(self.m_load_m10())
             doc["steps"][0]["tests"].append("T-NOPE-99")
-            errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
+            errors = PlanDocumentValidator(self.REPO_ROOT).m_validate_doc(doc)
             assert any("unknown test" in err for err in errors)
         except Exception:
             raise
@@ -174,7 +174,7 @@ class TestPlanData:
         try:
             doc = copy.deepcopy(self.m_load_m10())
             doc["source_md"] = "docs/plans/does_not_exist.md"
-            errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
+            errors = PlanDocumentValidator(self.REPO_ROOT).m_validate_doc(doc)
             assert any("source_md" in err for err in errors)
         except Exception:
             raise
@@ -188,7 +188,7 @@ class TestPlanData:
             doc["steps"].append(copy.deepcopy(doc["tests"][0]))
             doc["classes"][0]["methods"] = ["m_run"]
             doc["classes"][1]["attributes"] = [{"name": "m_index", "type": "int", "doc": ""}]
-            errors = "\n".join(PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc))
+            errors = "\n".join(PlanDocumentValidator(self.REPO_ROOT).m_validate_doc(doc))
             assert "files must be a list of texts" in errors
             assert "methods[0] must be an object, not 'm_run'" in errors
             assert "attributes must be a list of texts" in errors
@@ -202,7 +202,7 @@ class TestPlanData:
         try:
             doc = copy.deepcopy(self.m_load_m10())
             doc["research"].append({"id": "X-1", "label": "No url"})
-            errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
+            errors = PlanDocumentValidator(self.REPO_ROOT).m_validate_doc(doc)
             assert any("missing url" in err for err in errors)
         except Exception:
             raise
