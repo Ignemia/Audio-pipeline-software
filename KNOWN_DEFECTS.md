@@ -584,6 +584,7 @@ A potential defect (PD) is behaviour that is decided for now and is looked at ag
 | Potential Defect | Severity | Status | Problem |
 | :--- | :--- | :--- | :--- |
 | `PD-001` | Low | Decided | The Application Presets Use the Researched Ceiling and Whisper Boost |
+| `PD-002` | Low | Decided | Debug Files Are Kept: 20 Runs, 500 MB of Captures |
 
 ### `PD-001` — The Application Presets Use the Researched Ceiling and Whisper Boost
 
@@ -618,6 +619,54 @@ The maintainer chose the researched values over marking the table as not used: t
 #### What to Check After Round 7
 - Speak softly and loudly with every preset, in a quiet and in a noisy room.
 - Whether the other compressor values of the table are adopted too, and the outcome of `KD-076`.
+
+---
+
+### `PD-002` — Debug Files Are Kept: 20 Runs, 500 MB of Captures
+
+- **Status**: `Decided` (2026-12-29), look again after review round 7
+- **Severity**: `Low`
+- **Component**: `src/diagnostics/debug_retention_policy/`, `src/diagnostics/diagnostics_constants/`, `src/app/diagnostics_bootstrapper/`
+- **Reported During**: maintainer's decision, 2026-12-29
+
+#### What Is So Today
+The folder is `debug_probes/` in the checkout; `--debug-dir` or `SIMPLY_VOICE_DEBUG_DIR` moves it, and only the folder in use is cleaned. MB means 1,048,576 bytes.
+
+| Folder | Holds | Written | Size limit |
+| :--- | :--- | :--- | :--- |
+| `logs/` | `run-<utc>.log`, older parts `.1` to `.4` | every run that logs something | 10 MB x 5 per run |
+| `telemetry/` | `run-<utc>.jsonl` | `--telemetry` | 50 MB per run, then nothing more is written |
+| `samples/` | one folder `<utc>-<label>` per capture: WAV files of your voice and room, `manifest.json` | `--telemetry`, on request | 500 MB in total |
+
+What is deleted when:
+- **Inside a run**: a full log drops its oldest 10 MB part.
+- **At every start**, with or without flags: in `logs/` and in `telemetry/`, each on its own, the files of all runs but the 20 newest (by the time stamp in the name). Files not named `run-<stamp>.*` stay.
+- **After every capture**, also a failed one: whole capture folders, the oldest name first, until `samples/` holds 500 MB or less. Nothing checks this at the start.
+
+Is a capture that is in use or named by the user ever deleted?
+- The capture just written is never deleted, also when it alone is larger than 500 MB. Only one capture runs at a time, so none is being written while old ones are deleted.
+- A label does not protect a capture: it is only the end of the folder name. Every folder in `samples/` counts, also one made or renamed by hand. To keep a capture, move it out of `samples/`.
+- The log and trace of the running app carry the newest stamp and stay.
+- A file that another program holds open cannot be deleted on Windows. A run file then stays until a later start; of a capture folder the other files go, so half a capture can remain.
+
+Never deleted by the app: `crash_dumps/` (no code writes, reads or counts it) and every file it did not name as above.
+
+Largest total: 500 MB of captures plus 20 runs x (50 MB of logs + 50 MB of traces) = **2,500 MB**, the number the `--telemetry` banner shows. It can be passed: the run being written is a 21st until the next start (up to 100 MB), a new capture lies on top until it is finished (8 taps x 300 s at 48 kHz = 439 MB), and `crash_dumps/` is not counted.
+
+Where the numbers stand: `DiagnosticsConstants` (`RUNS_KEPT`, `SAMPLES_MAX_TOTAL_BYTES`, `DEBUG_MAX_TOTAL_BYTES`, `LOG_MAX_BYTES`, `LOG_BACKUP_COUNT`, `TRACE_MAX_BYTES`, `CAPTURE_MAX_SECONDS`, `CAPTURE_MAX_TAPS`); in words in [`CONTRIBUTING.md`](./CONTRIBUTING.md).
+
+#### Why It Was Decided So
+The maintainer keeps the files and these limits: a rare fault can still be looked up some restarts later (captures of 5 minutes, `KD-018`), and the disk use stays bounded.
+
+#### What Could Turn Out Wrong
+- Recordings of voice and room stay unencrypted for any length of time: there is no age limit, only the size limit.
+- 2.5 GB is much for a user's computer; the app's own start does not tell what the folder holds now.
+- A capture that was meant to be kept goes when newer ones fill the 500 MB.
+- A second app that runs for a long time on the same folder can lose its log files after 20 newer starts.
+
+#### What to Check After Round 7
+- How large `debug_probes/` really is, and whether 20 runs and 500 MB were enough or too much to find faults.
+- Whether captures need an age limit or a way to mark one as kept.
 
 ---
 
