@@ -3,7 +3,7 @@ import { computed, nextTick, ref, shallowRef } from 'vue';
 import type { DecodedClass, DecodedEdge, ModuleEntry } from '../types/deck';
 import RaAppGraphDrawing from './RaAppGraphDrawing.vue';
 import { buildAppGraph } from './appGraphLayout';
-import { isHiddenModule } from './moduleCanvasLayout';
+import { isHiddenModule, MAP_COLOUR_LEGEND } from './moduleCanvasLayout';
 import RaPanZoomCanvas from './RaPanZoomCanvas.vue';
 
 const props = defineProps<{
@@ -74,7 +74,7 @@ function openClass(classId: string): void {
       <RaAppGraphDrawing :graph="graph" @toggle="toggle" @open-class="openClass" />
     </RaPanZoomCanvas>
     <div class="ra-modcanvas__legend ra-text-dim">
-      Grey line = uses, blue line = builds on (inherits) · point at a class or module: orange = what it uses, blue = what uses it
+      {{ MAP_COLOUR_LEGEND }} · point at a class or module
     </div>
   </section>
 </template>

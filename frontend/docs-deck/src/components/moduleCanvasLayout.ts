@@ -18,6 +18,10 @@ const EXP_HEAD = 46;
 const MAX_GRID_COLS = 5;
 const GROUP_PAD = 16;
 
+/** What the two maps say about their colours, in the same words. */
+export const MAP_COLOUR_LEGEND =
+  'Grey line = uses, blue line = builds on (inherits) · orange = what it uses, blue = what uses it';
+
 /** Room around a module that the view is moved to, and the largest zoom there. */
 export const FOCUS_MARGIN_X = 160;
 export const FOCUS_MARGIN_Y = 60;
@@ -45,6 +49,7 @@ export interface ModuleBox extends Rect {
   innerLinks: InnerLink[];
 }
 
+/** An import: `from` uses `to`, and the arrow points at `to`. */
 export interface ModuleLink {
   key: string;
   from: string;
@@ -277,17 +282,17 @@ function placeColumns(
   return { boxes, labels };
 }
 
-/** One path for every import between two placed modules. */
+/** One path for every import between two placed modules, from the module that imports to the one it uses. */
 function routeLinks(boxes: ModuleBox[], modules: ModuleEntry[]): ModuleLink[] {
   const byName = new Map(modules.map((mod) => [mod.module, mod]));
   const boxMap = new Map(boxes.map((box) => [box.mod.module, box]));
   const links: ModuleLink[] = [];
   for (const box of boxes) {
     for (const dep of resolveDeps(box.mod.module, byName)) {
-      const source = boxMap.get(dep);
-      if (!source) continue;
-      const key = `${dep}->${box.mod.module}`;
-      links.push({ key, from: dep, to: box.mod.module, d: moduleLinkPath(source, box) });
+      const used = boxMap.get(dep);
+      if (!used) continue;
+      const key = `${box.mod.module}->${dep}`;
+      links.push({ key, from: box.mod.module, to: dep, d: moduleLinkPath(box, used) });
     }
   }
   return links;

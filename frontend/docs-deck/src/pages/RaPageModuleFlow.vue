@@ -10,6 +10,7 @@ import {
   FOCUS_PAD,
   isHiddenModule,
   isModuleName,
+  MAP_COLOUR_LEGEND,
   type ModuleBox,
 } from '../components/moduleCanvasLayout';
 import type { DecodedClass, DecodedEdge, DeckPageId, ModuleEntry } from '../types/deck';
@@ -217,7 +218,7 @@ onMounted(async () => {
       />
     </RaPanZoomCanvas>
     <div class="ra-modcanvas__legend ra-text-dim">
-      Arrow A → B: B imports A · inside a module: grey = uses, blue = builds on (inherits) · click a class to see its flowcharts
+      Arrows point to what is used · {{ MAP_COLOUR_LEGEND }} · point at a module · click a class to see its flowcharts
     </div>
   </section>
 </template>
