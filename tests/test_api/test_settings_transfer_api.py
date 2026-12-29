@@ -1,5 +1,6 @@
 """API integration for Task 21-001A: GET /api/settings/export and POST /api/settings/import."""
 
+import copy
 from http import HTTPStatus
 from pathlib import Path
 
@@ -72,10 +73,13 @@ class TestSettingsTransferApi:
             assert SettingsJsonKeys.SAVED_AT_ISO not in document
             assert SettingsExportConstants.EXPORTED_AT_ISO in document
             assert SettingsJsonKeys.AUDITION not in document[SettingsJsonKeys.GRAPH]
-            assert (
-                document[SettingsJsonKeys.NODES]
-                == settings_before["data"][ApiResponseKeys.SETTINGS][SettingsJsonKeys.NODES]
+            expected_nodes = copy.deepcopy(
+                settings_before["data"][ApiResponseKeys.SETTINGS][SettingsJsonKeys.NODES]
             )
+            for node_id, local_keys in SettingsExportConstants.LOCAL_PARAMS.items():
+                for key in local_keys:
+                    del expected_nodes[node_id][SettingsJsonKeys.PARAMS][key]
+            assert document[SettingsJsonKeys.NODES] == expected_nodes
             _, settings_after = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)
             assert settings_after == settings_before
             status_after = harness.m_state_store.m_get_sync_status()
