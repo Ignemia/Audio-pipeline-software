@@ -1,5 +1,7 @@
 """Encapsulated controller error messages and status labels."""
 
+from src.config import SettingsSchemaConstants
+
 
 class ControllerConstants:
     """Encapsulated controller error messages and status labels."""
@@ -25,7 +27,7 @@ class ControllerConstants:
     MSG_SETTINGS_RETRIEVED: str = "Settings retrieved"
     MSG_LAYOUT_UPDATED: str = "Layout updated"
     MSG_LAYOUT_EMPTY: str = "Provide at least one of 'node_positions', 'active_nodes', or 'ui'"
-    MSG_INVALID_POSITIONS: str = "Field 'node_positions' must be an object"
+    MSG_INVALID_POSITIONS: str = SettingsSchemaConstants.MSG_INVALID_POSITION_MAP
     MSG_INVALID_ACTIVE_NODES: str = "Field 'active_nodes' must be a list of node IDs"
     MSG_INVALID_UI_OBJ: str = "Field 'ui' must be an object"
     MSG_GRAPH_CYCLE_IN_SETTINGS: str = "Settings graph contains a feedback cycle"

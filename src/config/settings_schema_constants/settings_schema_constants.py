@@ -72,6 +72,7 @@ class SettingsSchemaConstants:
     )
     MSG_INVALID_OVERARCHING: str = "Unsupported active_overarching preset identifier"
     MSG_INVALID_DEVICE_INDEX: str = "Invalid 'input_device_index'"
+    MSG_INVALID_POSITION_MAP: str = "Field 'node_positions' must be an object of node coordinates"
     MSG_INVALID_POSITION_ENTRY: str = "Node position entry must be an object"
     MSG_INVALID_POSITION_COORDS: str = "Node position requires finite numeric 'x' and 'y' values"
     MSG_INVALID_UI_PAYLOAD: str = "UI window payload must be an object"

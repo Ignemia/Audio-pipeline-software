@@ -1,5 +1,7 @@
 """Thread timer naming, debounce bounds, and state store diagnostic messages."""
 
+from src.config.settings_schema_constants import SettingsSchemaConstants
+
 
 class StateStoreConstants:
     """Thread timer naming, debounce bounds, and state store diagnostic messages."""
@@ -45,7 +47,7 @@ class StateStoreConstants:
     MSG_FLUSHED: str = "Settings flushed to storage"
     MSG_SHUTDOWN_OK: str = "Pipeline state store shut down cleanly"
     MSG_RUNTIME_HYDRATED: str = "Audio runtime hydrated from saved settings"
-    MSG_INVALID_POSITIONS: str = "Field 'node_positions' must be an object mapping node IDs"
+    MSG_INVALID_POSITIONS: str = SettingsSchemaConstants.MSG_INVALID_POSITION_MAP
     MSG_SAVED_MIC_MISSING_PREFIX: str = "Saved microphone was not found"
     MSG_SAVED_MIC_FALLBACK_SUFFIX: str = "falling back to default input"
     MSG_SAVED_GRAPH_REJECTED_PREFIX: str = "Saved graph rejected"

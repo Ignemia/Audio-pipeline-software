@@ -2,7 +2,6 @@
 
 from typing import ClassVar
 
-from src import AppMetadata
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
@@ -64,9 +63,7 @@ class SettingsImportConstants:
     MSG_VERSION_UNPARSABLE: str = (
         "File schema_version is not a whole number: parsed at the current version"
     )
-    MSG_VERSION_FUTURE: str = (
-        f"Settings file was created by a newer {AppMetadata.NAME} schema version and was refused"
-    )
+    MSG_VERSION_FUTURE: str = f"{SettingsSchemaConstants.MSG_FUTURE_SCHEMA_VERSION} and was refused"
     MSG_MIGRATED: str = "File schema v{version} was upgraded to v{current} before merging"
     MSG_APPLIED: str = "Applied over the current value"
     MSG_CLAMPED: str = "Value {direction} {bounds}; snapped to the nearest legal value"
@@ -91,7 +88,7 @@ class SettingsImportConstants:
     MSG_INVALID_ACTIVE_NODES: str = SettingsSchemaConstants.MSG_INVALID_ACTIVE_NODES
     MSG_INVALID_EDGES_LIST: str = SettingsSchemaConstants.MSG_INVALID_EDGES_LIST
     MSG_INVALID_EDGE_ENTRY: str = "Each edge entry must be an object"
-    MSG_INVALID_POSITION_MAP: str = "Field 'node_positions' must be an object of node coordinates"
+    MSG_INVALID_POSITION_MAP: str = SettingsSchemaConstants.MSG_INVALID_POSITION_MAP
     MSG_INVALID_POSITION_ENTRY: str = SettingsSchemaConstants.MSG_INVALID_POSITION_ENTRY
     MSG_INVALID_POSITION_COORDS: str = SettingsSchemaConstants.MSG_INVALID_POSITION_COORDS
     MSG_EDGE_NODE_UNKNOWN: str = "Edge references an unrecognised node; the edge was dropped"
