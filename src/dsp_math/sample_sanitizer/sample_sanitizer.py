@@ -18,8 +18,8 @@ class SampleSanitizer:
             cleaned = np.nan_to_num(
                 samples.astype(np.float32, copy=False),
                 nan=DspConstants.ZERO,
-                posinf=ResamplerConstants.MAX_CLIP,
-                neginf=ResamplerConstants.MIN_CLIP,
+                posinf=DspConstants.ZERO,
+                neginf=DspConstants.ZERO,
             )
             return np.clip(
                 cleaned,

@@ -45,7 +45,7 @@ class TestAudioFormatAdapter:
             assert np.all(np.isfinite(clean))
             np.testing.assert_array_equal(
                 clean,
-                np.array([0.0, 1.0, -1.0, 1.0, -1.0, 0.25], dtype=np.float32),
+                np.array([0.0, 0.0, 0.0, 1.0, -1.0, 0.25], dtype=np.float32),
             )
         except Exception:
             raise
