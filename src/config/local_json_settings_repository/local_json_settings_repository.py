@@ -284,6 +284,22 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
+    def m_keep_before_repair(self) -> str:
+        """Copy the file as last read or written, before refused values are removed from it."""
+        try:
+            with self.__m_io_lock:
+                if self.__m_known_text is None:
+                    return ""
+                return Config_Describe_Copy(
+                    self.__m_archive.m_keep_refused_values(self.__m_known_text),
+                    StorageConstants.MSG_REFUSED_KEPT,
+                    StorageConstants.MSG_REFUSED_NOT_KEPT,
+                )
+        except Exception:
+            return StorageConstants.MSG_REFUSED_NOT_KEPT
+        finally:
+            pass
+
     def __m_keep_refused_content(self, content: SettingsFileContent, warnings: list[str]) -> str:
         """Copy the file before a save when a part of it cannot be used; add the warnings.
 

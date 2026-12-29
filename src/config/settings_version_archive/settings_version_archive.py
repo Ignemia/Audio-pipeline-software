@@ -102,6 +102,21 @@ class SettingsVersionArchive:
         finally:
             pass
 
+    def m_keep_refused_values(self, raw_text: str) -> ServiceResult[str]:
+        """Copy a file with values or wires that the running app refused; data is the copy's name.
+
+        A copy that was made for another damage of the same file is enough.
+        """
+        try:
+            name = self.__m_find_copy(raw_text, StorageConstants.ANY_DAMAGED_MARK)
+            if not name:
+                name = self.__m_copy_once(raw_text, StorageConstants.DAMAGED_SETTINGS_MARK)
+            return ServiceResult.s_Ok(name, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+        finally:
+            pass
+
     def m_keep_damaged_presets(self, raw_text: str) -> ServiceResult[str]:
         """Copy a file whose presets were refused; data is the name of the copy."""
         try:
@@ -122,19 +137,31 @@ class SettingsVersionArchive:
         finally:
             pass
 
+    def __m_find_copy(self, raw_text: str, marks: str) -> str:
+        """Return the name of a copy with this content; marks is a file name pattern."""
+        try:
+            stem, suffix = self.__m_path.stem, self.__m_path.suffix
+            payload = raw_text.encode(StorageConstants.UTF8_ENCODING)
+            for copy in self.__m_path.parent.glob(f"{stem}.{marks}{suffix}"):
+                if copy.is_file() and copy.read_bytes() == payload:
+                    return copy.name
+            return ""
+        except Exception as exc:
+            raise RuntimeError("Failed to look for a copy of the settings file") from exc
+        finally:
+            pass
+
     def __m_copy_once(self, raw_text: str, mark: str) -> str:
         """Copy the file before a save changes it; return the name of the copy.
 
         The same content is copied only once per mark.
         """
         try:
-            stem, suffix = self.__m_path.stem, self.__m_path.suffix
-            payload = raw_text.encode(StorageConstants.UTF8_ENCODING)
-            for copy in self.__m_path.parent.glob(f"{stem}.{mark}*{suffix}"):
-                if copy.is_file() and copy.read_bytes() == payload:
-                    return copy.name
+            existing = self.__m_find_copy(raw_text, f"{mark}*")
+            if existing:
+                return existing
             target = self.__m_marked_path(mark)
-            AtomicFileWriter.s_Write(target, payload)
+            AtomicFileWriter.s_Write(target, raw_text.encode(StorageConstants.UTF8_ENCODING))
             return target.name
         except Exception as exc:
             raise RuntimeError("Failed to copy the settings file") from exc

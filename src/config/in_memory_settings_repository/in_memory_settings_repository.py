@@ -69,6 +69,15 @@ class InMemorySettingsRepository(ISettingsRepository):
         finally:
             pass
 
+    def m_keep_before_repair(self) -> str:
+        """Return no note: there is no file to keep."""
+        try:
+            return ""
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_get_location_descriptor(self) -> str:
         """Return memory URI descriptor."""
         try:

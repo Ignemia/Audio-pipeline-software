@@ -395,7 +395,7 @@ Two logging lanes, one log. Nothing in `src/` used `logging` before this task.
 | `PUT /api/eq/presets/<id>` | Rename an own preset, hide or show any preset except Flat |
 | `DELETE /api/eq/presets/<id>` | Delete an own preset |
 
-**Damaged settings.** Presets that cannot be read are left out, and the file is copied to `settings.damaged-presets.json`. A saved curve whose lists do not fit together starts flat with a warning, and the file is copied to `settings.damaged-equalizer.json`.
+**Damaged settings.** Presets that cannot be read are left out, and the file is copied to `settings.damaged-presets.json`. A saved curve whose lists do not fit together starts flat with a warning, and the file is copied to `settings.damaged-equalizer.json`. Before a start removes a value that its node refuses, or replaces a wiring that the graph refuses, the file is copied to `settings.damaged-settings.json`, unless such a copy of it exists; a warning names the copy.
 
 ---
 

@@ -22,6 +22,14 @@ class ISettingsRepository(ABC):
         ...
 
     @abstractmethod
+    def m_keep_before_repair(self) -> str:
+        """Keep a copy of what is stored, before values the app refused are removed from it.
+
+        Returns the note for the user; empty when nothing is stored.
+        """
+        ...
+
+    @abstractmethod
     def m_get_location_descriptor(self) -> str:
         """Return human-readable storage path or URI."""
         ...

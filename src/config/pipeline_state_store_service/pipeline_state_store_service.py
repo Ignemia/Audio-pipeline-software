@@ -14,6 +14,7 @@ from src.config.pipeline_state_store_service.utils import Config_Failed
 from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_sync_status import SettingsSyncStatus
 from src.config.state_store_constants import StateStoreConstants
+from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
@@ -104,6 +105,16 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_keep_before_repair(self) -> str:
+        """Keep a copy of the saved settings before a repair; return the note for the user."""
+        try:
+            with self.__m_lock:
+                return self.__m_repository.m_keep_before_repair()
+        except Exception:
+            return StorageConstants.MSG_REFUSED_NOT_KEPT
         finally:
             pass
 

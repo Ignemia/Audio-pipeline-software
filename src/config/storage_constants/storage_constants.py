@@ -88,6 +88,15 @@ class StorageConstants:
         "Some settings could not be read and have their default values now, and the file with "
         "them could not be copied."
     )
+    ANY_DAMAGED_MARK: str = "damaged-*"
+    MSG_REFUSED_KEPT: str = (
+        "Some settings could not be used and were removed or replaced. "
+        "The file with them is kept as {name}."
+    )
+    MSG_REFUSED_NOT_KEPT: str = (
+        "Some settings could not be used and were removed or replaced, and the file with them "
+        "could not be copied."
+    )
     DAMAGED_PRESETS_MARK: str = "damaged-presets"
     MSG_PRESETS_KEPT: str = (
         "Some equalizer presets could not be read. The file with them is kept as {name}."

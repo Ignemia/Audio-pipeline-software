@@ -46,11 +46,16 @@ class SavedSettingsApplier:
             if hyd_res.m_is_err():
                 self.__m_report(hyd_res.m_get_message())
             cleaned_doc, removed = self.__m_hydrator.m_strip_invalid_params(saved_doc)
-            is_rewired = False
+            is_rewired = is_wiring_lost = False
             if hyd_res.m_is_ok():
                 live_doc = self.__m_hydrator.m_take_live_wiring(cleaned_doc)
                 is_rewired = live_doc is not cleaned_doc  # the page must show what runs
+                is_wiring_lost = live_doc.m_get_edges() != cleaned_doc.m_get_edges()
                 cleaned_doc = live_doc
+            if removed or is_wiring_lost:
+                kept = self.__m_state_store.m_keep_before_repair()
+                if kept:
+                    self.__m_report(kept)
             if removed or is_rewired:  # a bad value left in would make every later full save fail
                 stored = self.__m_state_store.m_store_document(
                     cleaned_doc, SettingsSaving.NOW_OR_NEXT
