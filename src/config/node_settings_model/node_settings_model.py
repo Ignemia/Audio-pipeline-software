@@ -22,8 +22,8 @@ class NodeSettingsModel:
     ) -> None:
         """Initialize per-node configuration snapshot."""
         try:
-            self.m_node_id: str = node_id
-            self.m_enabled: bool = enabled
+            self.__m_node_id: str = node_id
+            self.__m_enabled: bool = enabled
             self.__m_mode: NodeConfigMode = mode
             self.__m_active_preset: str | None = active_preset
             self.__m_params: dict[str, object] = deepcopy(params) if params is not None else {}
@@ -35,7 +35,7 @@ class NodeSettingsModel:
     def m_get_node_id(self) -> str:
         """Return canonical node identifier."""
         try:
-            return self.m_node_id
+            return self.__m_node_id
         except Exception:
             return ""
         finally:
@@ -44,7 +44,7 @@ class NodeSettingsModel:
     def m_is_enabled(self) -> bool:
         """Return True if node is active (not bypassed)."""
         try:
-            return self.m_enabled
+            return self.__m_enabled
         except Exception:
             return False
         finally:
@@ -81,14 +81,14 @@ class NodeSettingsModel:
         """Return an independent copy of this NodeSettingsModel."""
         try:
             return NodeSettingsModel(
-                node_id=self.m_node_id,
-                enabled=self.m_enabled,
+                node_id=self.__m_node_id,
+                enabled=self.__m_enabled,
                 mode=self.__m_mode,
                 active_preset=self.__m_active_preset,
                 params=self.__m_params,
             )
         except Exception:
-            return NodeSettingsModel(node_id=self.m_node_id)
+            return NodeSettingsModel(node_id=self.__m_node_id)
         finally:
             pass
 
@@ -101,7 +101,7 @@ class NodeSettingsModel:
     ) -> "NodeSettingsModel":
         """Return updated NodeSettingsModel merging supplied fields; a preset of None clears."""
         try:
-            next_enabled = self.m_enabled if enabled is None else enabled
+            next_enabled = self.__m_enabled if enabled is None else enabled
             next_mode = self.__m_mode if mode is None else mode
             next_preset: str | None = (
                 self.__m_active_preset if active_preset is PresetChange.KEEP else active_preset
@@ -119,7 +119,7 @@ class NodeSettingsModel:
                         continue
                     next_params[key_str] = deepcopy(param_value)
             return NodeSettingsModel(
-                node_id=self.m_node_id,
+                node_id=self.__m_node_id,
                 enabled=next_enabled,
                 mode=next_mode,
                 active_preset=next_preset,
@@ -134,8 +134,8 @@ class NodeSettingsModel:
         """Serialize node settings to canonical JSON dictionary."""
         try:
             return {
-                SettingsJsonKeys.ENABLED: self.m_enabled,
-                SettingsJsonKeys.BYPASSED: not self.m_enabled,
+                SettingsJsonKeys.ENABLED: self.__m_enabled,
+                SettingsJsonKeys.BYPASSED: not self.__m_enabled,
                 SettingsJsonKeys.MODE: self.__m_mode.value,
                 SettingsJsonKeys.ACTIVE_PRESET: self.__m_active_preset,
                 SettingsJsonKeys.PARAMS: deepcopy(self.__m_params),

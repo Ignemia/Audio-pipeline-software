@@ -53,7 +53,8 @@ class TestChainDelayReporter:
             document.m_get_active_nodes.return_value = [
                 node.m_get_node_id() for node in graph.m_get_all_nodes()
             ]
-            document.m_get_global_settings.return_value.m_sample_rate = cls.RATE
+            settings = document.m_get_global_settings.return_value
+            settings.m_get_sample_rate.return_value = cls.RATE
             delay_ms = ChainDelayReporter(graph, store).m_get_delay_ms().m_get_data()
             assert delay_ms is not None
             return delay_ms
@@ -194,7 +195,8 @@ class TestChainDelayReporter:
             first.m_sample_rate = 0
             store = create_autospec(PipelineStateStoreService, instance=True)
             document = store.m_get_document_snapshot.return_value
-            document.m_get_global_settings.return_value.m_sample_rate = -48000
+            settings = document.m_get_global_settings.return_value
+            settings.m_get_sample_rate.return_value = -48000
             result = ChainDelayReporter(graph, store).m_get_delay_ms()
             assert result.m_is_ok()
             assert result.m_get_data() == 10.0  # 480 samples at 48 kHz fallback

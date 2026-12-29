@@ -26,7 +26,7 @@ class ChainDelayReporter:
             if not plan.m_has_complete_path():
                 return ServiceResult.s_Ok(None)
             document = self.__m_store.m_get_document_snapshot()
-            store_rate = document.m_get_global_settings().m_sample_rate
+            store_rate = document.m_get_global_settings().m_get_sample_rate()
             fallback_rate = (
                 store_rate if store_rate > 0 else DspBaseConstants.DEFAULT_SAMPLE_RATE
             )
