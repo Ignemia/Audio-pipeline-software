@@ -31,9 +31,6 @@ const toast = (): [string, string] => [ui.toast.message, ui.toast.variant];
 beforeEach(() => {
   resetPage();
   connection.online = true;
-  ui.importReport = null;
-  ui.importReportOpen = false;
-  Object.assign(ui.toast, { visible: false, message: '', variant: '' });
 });
 
 afterEach(() => {

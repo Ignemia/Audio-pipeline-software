@@ -21,9 +21,7 @@ const FAILURES = [
 beforeEach(() => {
   resetPage();
   connection.online = true;
-  connection.isHydrating = false;
   Object.assign(profileStore, { open: true, busy: false, current: '' });
-  Object.assign(ui.toast, { visible: false, message: '', variant: 'plain' });
 });
 
 for (const [name, answer, reason] of FAILURES) {

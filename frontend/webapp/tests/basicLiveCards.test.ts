@@ -1,6 +1,6 @@
 // In Basic a live card says in one sentence what happens; the measurements are for Advanced.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 import './appHarness.ts';
 import { mountComponent, type PageNode } from './mountComponent.ts';
 
@@ -16,7 +16,7 @@ const PANELS = {
 };
 type Id = keyof typeof PANELS;
 
-Object.assign(connection, { online: true, isOffline: false });
+beforeEach(() => Object.assign(connection, { online: true, isOffline: false }));
 
 /** The panel of a node while it measures these values. */
 function shown(id: Id, adv: boolean, metrics: Record<string, unknown>): PageNode {

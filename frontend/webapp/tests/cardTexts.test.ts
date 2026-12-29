@@ -1,6 +1,6 @@
 // The texts of the graph cards and of the health pill in the title bar: a value goes in, a text comes out.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 import './appHarness.ts';
 import type { NodeBaseState, NodeId } from '../src/types/pipeline';
 
@@ -9,7 +9,7 @@ const { healthPillView, nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip, su
 const { denoiseStore } = await import('../src/workstation/denoiseStore.ts');
 const { outputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 const { connection } = await import('../src/workstation/connection.ts');
-connection.isOffline = false;
+beforeEach(() => { connection.isOffline = false; });
 
 const state = (values: Record<string, unknown>): NodeBaseState => values as unknown as NodeBaseState;
 

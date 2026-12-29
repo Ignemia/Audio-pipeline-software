@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { afterEach } from 'node:test';
+import { afterEach, beforeEach } from 'node:test';
 import 'vue'; // loaded before the fake window and document, so Vue does not take them for a browser
 import { resetPlayers } from './fakePlayers.ts';
 
@@ -187,4 +187,28 @@ Object.assign(globalThis, {
   window: { location: { hash: '' }, setTimeout: later, clearTimeout, setInterval: () => 0, clearInterval: () => {} },
   document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] },
   fetch: fakeServer,
+});
+
+// The state of the page, loaded now that there is a window, so that every test can start from the same one.
+const { connection } = await import('../src/workstation/connection.ts');
+const { activeNodes, globalState, graphEdges, nodePositions, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
+const defaults = await import('../src/constants/pipelineDefaults.ts');
+const AT_LOAD = JSON.stringify({ connection, popup, ui });
+
+/**
+ * Every test starts from the page as it was loaded, whatever ran before it: no connection, no toast, no
+ * dialog, and the built-in settings, cards and wires. A file's own beforeEach runs after this one.
+ */
+beforeEach(() => {
+  const start = JSON.parse(AT_LOAD);
+  Object.assign(connection, start.connection);
+  Object.assign(popup, start.popup);
+  Object.assign(ui.toast, start.ui.toast);
+  Object.assign(ui, { ...start.ui, toast: ui.toast });
+  Object.assign(nodeStates, defaults.createDefaultNodeStates());
+  Object.assign(globalState, defaults.createDefaultGlobalState());
+  Object.assign(nodePositions, defaults.createDefaultNodePositions());
+  graphEdges.value = defaults.createDefaultGraphEdges();
+  activeNodes.clear();
+  for (const id of defaults.DEFAULT_CHAIN) activeNodes.add(id);
 });

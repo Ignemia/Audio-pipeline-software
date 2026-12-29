@@ -9,6 +9,15 @@ const { AecEchoTestBurstPlayer } = await import('../src/audio/AecEchoTestBurstPl
 const { BrowserAudioMonitorPlayer } = await import('../src/audio/BrowserAudioMonitorPlayer.ts');
 const { apiCall, dataOf, messageOf } = await import('../src/workstation/wsHttp.ts');
 const { player } = await import('../src/workstation/wsTransport.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const state = await import('../src/workstation/wsState.ts');
+
+/** Everything of the page state that a test can change, as plain values. */
+const pageNow = (): unknown => JSON.parse(JSON.stringify({
+  connection, ui: state.ui, popup: state.popup, nodes: state.nodeStates, global: state.globalState,
+  places: state.nodePositions, wires: state.graphEdges.value, cards: [...state.activeNodes],
+}));
+const loaded = pageNow();
 
 const ONLY_IN_TESTS = ['constructor', 'endStream'];
 const methodsOf = (type: { prototype: object }): string[] => Object.getOwnPropertyNames(type.prototype);
@@ -75,4 +84,21 @@ test('a wrong address, an unknown field and a missing field are mistakes', async
     'PUT /api/global with unknown microphone',
     'POST /api/monitor without enabled',
   ]);
+});
+
+// These two run in this order: the first leaves everything changed, the second must not see any of it.
+test('a test changes the page', () => {
+  Object.assign(connection, { online: true, isOffline: false, isHydrating: true });
+  Object.assign(state.ui.toast, { visible: true, message: 'left behind', variant: 'error' });
+  Object.assign(state.ui, { help: { key: 'gate' }, importReportOpen: true, selectedNodeId: 'gate' });
+  Object.assign(state.popup, { nodeType: 'gate', tempState: { bypassed: true }, snapshot: { bypassed: false } });
+  state.nodeStates.gate.thresh = -3;
+  state.globalState.mic = 'Left behind';
+  state.nodePositions.gate = { x: 1, y: 2 };
+  state.graphEdges.value = [];
+  state.activeNodes.clear();
+});
+
+test('every test starts from the page as it was loaded', () => {
+  assert.deepEqual(pageNow(), loaded);
 });

@@ -1,6 +1,6 @@
 // M14 task 14-002: the preset store, with replies that come late or changes that are not sent.
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 import { requests, settle, writes } from './appHarness.ts';
 
 const { connection } = await import('../src/workstation/connection.ts');
@@ -38,13 +38,14 @@ const previews = (): unknown[] => writes()
   .filter((request) => request.method === 'PUT' && request.path === '/api/nodes/eq')
   .map(({ body }) => [body?.preview, body?.active_preset, (body?.params as { gains: number[] }).gains]);
 
+beforeEach(() => { connection.online = true; });
+
 afterEach(async () => {
   cancelNodePreview();
   await settle();
   requests.length = 0;
   globalThis.fetch = harnessFetch;
   eqPresetState.chosenPitch = null;
-  connection.online = true;
   popup.nodeType = null;
   popup.tempState = null;
   popup.snapshot = null;

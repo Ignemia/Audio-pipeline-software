@@ -14,7 +14,6 @@ const WARNING = 'The change is in use, but it could not be saved: The disk is fu
 beforeEach(() => {
   resetPage();
   connection.online = true;
-  Object.assign(ui.toast, { visible: false, message: '', variant: 'plain' });
 });
 
 test('wires that are in use but not saved stay as they are', async () => {

@@ -22,7 +22,6 @@ beforeEach(() => {
   connection.online = true;
   profileStore.open = false;
   profileStore.current = '';
-  Object.assign(ui.toast, { visible: false, message: '', variant: '' });
 });
 
 afterEach(() => {
@@ -132,12 +131,13 @@ test('a room calibration takes the measured thresholds to the gate and to its op
 
 test('a room calibration without a result says so and keeps the old levels', async () => {
   window.setTimeout = ((run: () => void) => setImmediate(run)) as unknown as typeof window.setTimeout; // no real wait
+  const kept = nodeStates.gate.thresh;
   const wayOut: Array<[string, RegExp]> = [['CANCELLED', /switched off or set up anew/], ['SILENT', /not muted/], ['UNSTEADY', /Stay quiet/], ['RUNNING', /did not finish/]];
   for (const [result, reason] of wayOut) {
     answers['GET /api/nodes/gate'] = { data: { params: { thresh: -30 }, telemetry: { custom_metrics: { calibration_result: result } } } };
     assert.equal(await calibrateGateRoomFloor(), false);
     assert.match(ui.toast.message, reason);
-    assert.equal(nodeStates.gate.thresh, -52);
+    assert.equal(nodeStates.gate.thresh, kept);
     assert.equal(calibration.calibrating, false);
   }
 });

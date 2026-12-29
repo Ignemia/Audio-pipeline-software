@@ -1,6 +1,6 @@
 // "Your level" in the Basic views of the compressor and the limiter shows a measured level or none.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 import './appHarness.ts';
 import { mountComponent, type PageNode } from './mountComponent.ts';
 
@@ -11,7 +11,7 @@ const { liveValues } = await import('../src/workstation/telemetryFeed.ts');
 
 const frames: (() => void)[] = [];
 Object.assign(globalThis, { requestAnimationFrame: (run: () => void) => frames.push(run), cancelAnimationFrame: () => {} });
-Object.assign(connection, { online: true, isOffline: false });
+beforeEach(() => Object.assign(connection, { online: true, isOffline: false }));
 
 /** The card with this packet, some frames later. */
 function shown(card: object, props: Record<string, unknown>, packet: Record<string, unknown> | null): PageNode {

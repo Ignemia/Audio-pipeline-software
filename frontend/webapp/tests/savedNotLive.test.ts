@@ -18,7 +18,6 @@ beforeEach(() => {
   resetPage();
   connection.online = true;
   nodeStates.gate.thresh = -20;
-  Object.assign(ui.toast, { visible: false, message: '', variant: 'plain' });
 });
 
 test('a reset that is saved but not heard shows the factory values and says why', async () => {

@@ -14,7 +14,6 @@ const realFetch = globalThis.fetch;
 
 afterEach(() => {
   globalThis.fetch = realFetch;
-  Object.assign(ui.toast, { visible: false, message: '', variant: '' });
 });
 
 const changes: Array<[string, () => Promise<boolean>]> = [
