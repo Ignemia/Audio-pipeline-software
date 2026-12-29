@@ -6,7 +6,7 @@ import { GateUiConstants } from '../constants/dspUiConstants';
 import { CUSTOM_PRESET_ID } from '../constants/overarchingPresets';
 import { DEFAULT_SPEAKER_ID } from '../constants/pipelineDefaults';
 import { APP_NOT_RUNNING_TOAST, NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
-import type { GraphEdge, NodeBaseState, NodeId } from '../types/pipeline';
+import type { GraphEdge, InputPortRole, NodeBaseState, NodeId } from '../types/pipeline';
 import { num, numOrNull, record, recordOrNull } from './apiValues';
 import { createThrottle } from './eqThrottle';
 import { parseResponse, type EqResponse } from './eqView';
@@ -183,7 +183,7 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
     const unlockedNodes = Array.from(activeNodes).filter((nid) => !isNodeLocked(nid));
     const edges = graphEdges.value
       .filter((e) => !isNodeLocked(e.fromNode) && !isNodeLocked(e.toNode))
-      .map((e) => ({ source_id: e.fromNode, target_id: e.toNode, target_port: e.toPin === 'pin-in-anc' ? 'anc' : 'main' }));
+      .map((e) => ({ source_id: e.fromNode, target_id: e.toNode, target_port: (e.toPin === 'pin-in-anc' ? 'anc' : 'main') satisfies InputPortRole }));
     const docPayload = {
       schema_version: bridge.settingsSchemaVersion,
       global: {

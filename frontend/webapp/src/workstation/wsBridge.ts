@@ -6,7 +6,7 @@ import { isOverarchingPresetId } from '../constants/overarchingPresets';
 import { TOAST_DEFAULT_MS, TOAST_MIC_LOST_MS } from '../constants/toastConstants';
 import type { EngineStatus } from '../types/engineStatus';
 import { HARDWARE_TIERS } from '../types/pipeline';
-import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
+import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, InputPortRole, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
 import { list, num, numOrNull, record, recordOrNull, text } from './apiValues';
 import { refreshDenoiseStatus } from './denoiseStore';
@@ -163,7 +163,7 @@ export function applyHydratedSettings(
       graphEdges.value = list(graphSec.edges).map((edge, idx): GraphEdge => {
         const toNode = fromDomNodeId(text(edge.target_id));
         let toPin: GraphEdge['toPin'] = 'pin-in';
-        if (toNode === 'anc_filter') toPin = edge.target_port === 'anc' ? 'pin-in-anc' : 'pin-in-main';
+        if (toNode === 'anc_filter') toPin = edge.target_port === ('anc' satisfies InputPortRole) ? 'pin-in-anc' : 'pin-in-main';
         return { id: `hydrated_e_${idx + 1}`, fromNode: fromDomNodeId(text(edge.source_id)), fromPin: 'pin-out', toNode, toPin };
       });
     }
