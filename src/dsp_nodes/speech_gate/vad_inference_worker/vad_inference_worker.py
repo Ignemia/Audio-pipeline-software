@@ -94,23 +94,23 @@ class VadInferenceWorker:
         finally:
             pass
 
-    def m_push(self, buf: np.ndarray, n: int) -> int:
-        """DSP thread: copy buf[:n] into the ring; overflow drops newest and is counted."""
+    def m_push(self, audio_buffer: np.ndarray, sample_count: int) -> int:
+        """DSP thread: copy sample_count samples into the ring; a full ring drops and counts."""
         try:
-            written = self.__m_ring.m_write(buf[:n])
-            if written < n:
-                self.__m_dropped += n - written
+            written = self.__m_ring.m_write(audio_buffer[:sample_count])
+            if written < sample_count:
+                self.__m_dropped += sample_count - written
             return written
         except Exception:
             return 0
         finally:
             pass
 
-    def m_step_sync(self, buf: np.ndarray, n: int) -> int:
+    def m_step_sync(self, audio_buffer: np.ndarray, sample_count: int) -> int:
         """SYNCHRONOUS mode: run every completed hop inline; returns hops run this call."""
         try:
             self.__m_result_count = 0
-            return self.__m_consume(buf[:n], False)
+            return self.__m_consume(audio_buffer[:sample_count], False)
         except Exception:
             return 0
         finally:
@@ -162,20 +162,21 @@ class VadInferenceWorker:
             runner = self.__m_runner
             if runner is None or self.__m_fault or not runner.m_is_ready():
                 return False
-            t0 = time.perf_counter_ns()
+            started_ns = time.perf_counter_ns()
             try:
                 runner.m_infer_into(self.__m_hop, self.__m_out)
             except Exception as exc:
                 self.__m_fault = True
                 self.__m_fault_message = str(exc)
                 return False
-            self.__m_last_inference_us = (time.perf_counter_ns() - t0) / DspBaseConstants.NS_PER_US
-            p = self.__m_effective_probability(runner)
+            spent_ns = time.perf_counter_ns() - started_ns
+            self.__m_last_inference_us = spent_ns / DspBaseConstants.NS_PER_US
+            probability = self.__m_effective_probability(runner)
             if queue_hops:
-                return self.__m_queue_hop(p)
+                return self.__m_queue_hop(probability)
             if self.__m_result_count >= self.__m_results.shape[0]:
                 self.__m_results = np.resize(self.__m_results, self.__m_results.shape[0] * 2)
-            self.__m_results[self.__m_result_count] = p
+            self.__m_results[self.__m_result_count] = probability
             self.__m_result_count += 1
             return True
         except Exception:
@@ -183,10 +184,10 @@ class VadInferenceWorker:
         finally:
             pass
 
-    def __m_queue_hop(self, p: float) -> bool:
+    def __m_queue_hop(self, probability: float) -> bool:
         """Worker thread: append one decision; a full queue drops it and counts the drop."""
         try:
-            self.__m_hop_one[0] = p
+            self.__m_hop_one[0] = probability
             if self.__m_hop_queue.m_write(self.__m_hop_one) < 1:
                 self.__m_dropped_hops += 1
                 return False

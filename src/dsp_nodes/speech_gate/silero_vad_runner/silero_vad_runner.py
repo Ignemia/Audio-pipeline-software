@@ -29,13 +29,15 @@ class SileroVadRunner(VadModelRunner):
         """Pre-allocate input, state and context buffers; the model loads in m_load."""
         try:
             hop = SpeechGateConstants.SILERO_HOP_SAMPLES
-            ctx = SpeechGateConstants.SILERO_CONTEXT_SAMPLES
+            context_samples = SpeechGateConstants.SILERO_CONTEXT_SAMPLES
             self.__m_host: OnnxSessionHost = OnnxSessionHost()
-            self.__m_x: np.ndarray = np.zeros((1, ctx + hop), dtype=np.float32)
+            self.__m_model_input: np.ndarray = np.zeros(
+                (1, context_samples + hop), dtype=np.float32
+            )
             self.__m_state: np.ndarray = np.zeros(
                 SpeechGateConstants.SILERO_STATE_SHAPE, dtype=np.float32
             )
-            self.__m_sr: np.ndarray = np.array(
+            self.__m_sample_rate: np.ndarray = np.array(
                 SpeechGateConstants.MODEL_SAMPLE_RATE, dtype=np.int64
             )
             self.__m_feeds: dict[str, np.ndarray] = {}
@@ -65,7 +67,11 @@ class SileroVadRunner(VadModelRunner):
             if loaded.m_is_err():
                 return loaded
             name_in, name_state, name_sr = SpeechGateConstants.SILERO_INPUT_NAMES
-            self.__m_feeds = {name_in: self.__m_x, name_state: self.__m_state, name_sr: self.__m_sr}
+            self.__m_feeds = {
+                name_in: self.__m_model_input,
+                name_state: self.__m_state,
+                name_sr: self.__m_sample_rate,
+            }
             self.m_reset()
             return ServiceResult.s_Ok(True, InferenceConstants.MSG_MODEL_OK)
         except Exception as exc:
@@ -86,14 +92,15 @@ class SileroVadRunner(VadModelRunner):
     def m_infer_into(self, hop: np.ndarray, out: np.ndarray) -> bool:
         """Run one 512-sample hop; raises on session failure (the worker records a fault)."""
         try:
-            ctx = SpeechGateConstants.SILERO_CONTEXT_SAMPLES
-            x = self.__m_x
-            np.copyto(x[0, ctx:], hop[: SpeechGateConstants.SILERO_HOP_SAMPLES], casting="unsafe")
+            context_samples = SpeechGateConstants.SILERO_CONTEXT_SAMPLES
+            model_input = self.__m_model_input
+            new_samples = hop[: SpeechGateConstants.SILERO_HOP_SAMPLES]
+            np.copyto(model_input[0, context_samples:], new_samples, casting="unsafe")
             result = self.__m_host.m_run(self.__m_feeds)
-            p = float(np.asarray(result[0]).reshape(-1)[0])
+            probability = float(np.asarray(result[0]).reshape(-1)[0])
             np.copyto(self.__m_state, np.asarray(result[1]), casting="unsafe")
-            x[0, :ctx] = x[0, -ctx:]
-            out[0] = self.s_LimitProbability(p)
+            model_input[0, :context_samples] = model_input[0, -context_samples:]
+            out[0] = self.s_LimitProbability(probability)
             out[1] = math.nan
             return True
         except Exception as exc:
@@ -104,7 +111,7 @@ class SileroVadRunner(VadModelRunner):
     def m_reset(self) -> bool:
         """Zero the recurrent state and the 64-sample context."""
         try:
-            self.__m_x.fill(0.0)
+            self.__m_model_input.fill(0.0)
             self.__m_state.fill(0.0)
             return True
         except Exception:

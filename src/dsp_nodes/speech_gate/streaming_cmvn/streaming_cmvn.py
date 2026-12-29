@@ -34,14 +34,14 @@ class StreamingCmvn:
             bands = self.__m_mean.shape[0]
             if features.shape[0] < bands or out.shape[0] < bands:
                 return False
-            x = features[:bands]
+            frame_features = features[:bands]
             alpha = max(1.0 / (self.__m_frames + 1.0), 1.0 - self.__m_decay)
-            np.subtract(x, self.__m_mean, out=self.__m_delta)
+            np.subtract(frame_features, self.__m_mean, out=self.__m_delta)
             self.__m_mean += alpha * self.__m_delta
             self.__m_var *= 1.0 - alpha
             self.__m_var += (1.0 - alpha) * alpha * self.__m_delta * self.__m_delta
             self.__m_frames += 1
-            np.subtract(x, self.__m_mean, out=out[:bands])
+            np.subtract(frame_features, self.__m_mean, out=out[:bands])
             out[:bands] /= np.sqrt(self.__m_var + StreamingCmvn.VARIANCE_FLOOR)
             return True
         except Exception:

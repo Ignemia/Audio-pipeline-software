@@ -47,10 +47,11 @@ class SpeechProbabilitySmoother:
         finally:
             pass
 
-    def m_reset(self, p0: float) -> bool:
-        """Restart from p0 (clamped to [0, 1])."""
+    def m_reset(self, start_probability: float) -> bool:
+        """Restart from start_probability (clamped to [0, 1])."""
         try:
-            self.__m_value = min(1.0, max(0.0, p0)) if math.isfinite(p0) else 0.0
+            usable = math.isfinite(start_probability)
+            self.__m_value = min(1.0, max(0.0, start_probability)) if usable else 0.0
             return True
         except Exception:
             return False

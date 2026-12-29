@@ -42,11 +42,11 @@ class GateFadeEnvelope:
         finally:
             pass
 
-    def m_ensure_capacity(self, n: int) -> bool:
+    def m_ensure_capacity(self, sample_count: int) -> bool:
         """Grow the ramp index; runs every block and allocates only for a larger block."""
         try:
-            if self.__m_ramp.shape[0] < n:
-                grown = ScratchBuffer.s_Ensure(self.__m_ramp, n)
+            if self.__m_ramp.shape[0] < sample_count:
+                grown = ScratchBuffer.s_Ensure(self.__m_ramp, sample_count)
                 grown[:] = np.arange(1, grown.shape[0] + 1, dtype=np.float32)
                 self.__m_ramp = grown
             return True
@@ -55,33 +55,33 @@ class GateFadeEnvelope:
         finally:
             pass
 
-    def m_fill_gain(self, gain: np.ndarray, n: int, target_open: bool) -> int:
-        """Write n gains into gain[:n] moving toward target_open (or a forced target)."""
+    def m_fill_gain(self, gain: np.ndarray, sample_count: int, target_open: bool) -> int:
+        """Write sample_count gains moving toward target_open (or toward a forced target)."""
         try:
             if self.__m_forced is not GateFadeForce.NONE:
                 target_open = self.__m_forced is GateFadeForce.OPEN
-            phi0 = self.__m_phase
-            if target_open and phi0 >= 1.0 or not target_open and phi0 <= 0.0:
-                gain[:n] = self.m_get_gain()
+            start_phase = self.__m_phase
+            if target_open and start_phase >= 1.0 or not target_open and start_phase <= 0.0:
+                gain[:sample_count] = self.m_get_gain()
                 self.__m_clear_force_if_reached()
-                return n
-            self.m_ensure_capacity(n)
-            out = gain[:n]
+                return sample_count
+            self.m_ensure_capacity(sample_count)
+            out = gain[:sample_count]
             step = self.__m_attack_step if target_open else -self.__m_release_step
-            np.multiply(self.__m_ramp[:n], step, out=out)
-            out += phi0
+            np.multiply(self.__m_ramp[:sample_count], step, out=out)
+            out += start_phase
             np.clip(out, 0.0, 1.0, out=out)
-            self.__m_phase = min(1.0, max(0.0, phi0 + step * n))
+            self.__m_phase = min(1.0, max(0.0, start_phase + step * sample_count))
             out *= math.pi
             np.cos(out, out=out)
             np.subtract(1.0, out, out=out)
             out *= 0.5 * (1.0 - self.__m_floor)
             out += self.__m_floor
             self.__m_clear_force_if_reached()
-            return n
+            return sample_count
         except Exception:
-            gain[:n] = self.m_get_gain()
-            return n
+            gain[:sample_count] = self.m_get_gain()
+            return sample_count
         finally:
             pass
 

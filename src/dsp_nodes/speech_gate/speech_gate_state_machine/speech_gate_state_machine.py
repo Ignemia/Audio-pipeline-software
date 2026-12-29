@@ -45,25 +45,26 @@ class SpeechGateStateMachine:
     def m_step(self, p_hat: float, hop_ms: float) -> VoiceActivityState:
         """Advance one hop of hop_ms with smoothed probability p_hat (NaN/inf -> 0)."""
         try:
-            p = p_hat if math.isfinite(p_hat) and p_hat > 0.0 else 0.0
+            probability = p_hat if math.isfinite(p_hat) and p_hat > 0.0 else 0.0
             state = self.__m_state
             if state == VoiceActivityState.SILENT:
-                if p >= self.__m_on:
+                if probability >= self.__m_on:
                     self.__m_onset_elapsed_ms = hop_ms
                     self.__m_enter_onset_or_active()
             elif state == VoiceActivityState.ONSET_DEBOUNCE:
-                if p < self.__m_on:
+                if probability < self.__m_on:
                     self.__m_state = VoiceActivityState.SILENT
                 else:
                     self.__m_onset_elapsed_ms += hop_ms
                     self.__m_enter_onset_or_active()
             elif state == VoiceActivityState.ACTIVE:
                 self.__m_active_elapsed_ms += hop_ms
-                if p < self.__m_off and self.__m_active_elapsed_ms >= self.__m_min_hold_ms:
+                held = self.__m_active_elapsed_ms >= self.__m_min_hold_ms
+                if probability < self.__m_off and held:
                     self.__m_hang_elapsed_ms = 0.0
                     self.__m_state = VoiceActivityState.HANGOVER
                     self.__m_expire_hangover()
-            elif p >= self.__m_on:
+            elif probability >= self.__m_on:
                 self.__m_active_elapsed_ms = 0.0
                 self.__m_state = VoiceActivityState.ACTIVE
             else:

@@ -34,11 +34,13 @@ class HeuristicVadRunner(VadModelRunner):
             n_fft = SpeechGateConstants.HEURISTIC_FFT_SIZE
             hop = SpeechGateConstants.HEURISTIC_HOP_SAMPLES
             bin_hz = SpeechGateConstants.MODEL_SAMPLE_RATE / n_fft
-            self.__m_lo: int = math.ceil(SpeechGateConstants.HEURISTIC_BAND_LO_HZ / bin_hz)
-            self.__m_hi: int = math.floor(SpeechGateConstants.HEURISTIC_BAND_HI_HZ / bin_hz) + 1
+            self.__m_first_bin: int = math.ceil(SpeechGateConstants.HEURISTIC_BAND_LO_HZ / bin_hz)
+            top_hz = SpeechGateConstants.HEURISTIC_BAND_HI_HZ
+            self.__m_end_bin: int = math.floor(top_hz / bin_hz) + 1
             self.__m_window: np.ndarray = WindowFactory.s_HannPeriodic(hop).astype(np.float32)
             self.__m_frame: np.ndarray = np.zeros(n_fft, dtype=np.float32)
-            self.__m_band: np.ndarray = np.zeros(self.__m_hi - self.__m_lo, dtype=np.float64)
+            band_bins = self.__m_end_bin - self.__m_first_bin
+            self.__m_band: np.ndarray = np.zeros(band_bins, dtype=np.float64)
             self.__m_floor: SubWindowMinimum = SubWindowMinimum(1)
             self.__m_power: np.ndarray = np.zeros(1, dtype=np.float32)
             self.__m_primed: bool = False
@@ -59,14 +61,14 @@ class HeuristicVadRunner(VadModelRunner):
     def m_infer_into(self, hop: np.ndarray, out: np.ndarray) -> bool:
         """Score one 320-sample hop into out[0]; out[1] = NaN."""
         try:
-            n = SpeechGateConstants.HEURISTIC_HOP_SAMPLES
+            hop_samples = SpeechGateConstants.HEURISTIC_HOP_SAMPLES
             frame = self.__m_frame
-            np.multiply(hop[:n], self.__m_window, out=frame[:n])
-            frame[n:] = 0.0
+            np.multiply(hop[:hop_samples], self.__m_window, out=frame[:hop_samples])
+            frame[hop_samples:] = 0.0
             SampleSanitizer.s_SanitizeInto(frame, frame)
-            spec = FftEngine.s_Rfft(frame)
+            spectrum = FftEngine.s_Rfft(frame)
             band = self.__m_band
-            np.abs(spec[self.__m_lo : self.__m_hi], out=band)
+            np.abs(spectrum[self.__m_first_bin : self.__m_end_bin], out=band)
             np.square(band, out=band)
             power = float(np.mean(band))
             out[1] = math.nan

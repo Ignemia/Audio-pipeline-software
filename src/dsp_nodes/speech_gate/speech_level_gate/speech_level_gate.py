@@ -60,16 +60,16 @@ class SpeechLevelGate:
         finally:
             pass
 
-    def m_update(self, buf: np.ndarray, n: int) -> float:
+    def m_update(self, audio_buffer: np.ndarray, sample_count: int) -> float:
         """DSP thread: fold one block into the power envelope; returns the level in dBFS."""
         try:
-            if n <= 0:
+            if sample_count <= 0:
                 return self.__m_level_db
-            power = LevelMeter.s_MeanSquare(buf, n)
+            power = LevelMeter.s_MeanSquare(audio_buffer, sample_count)
             per_sample = (
                 self.__m_attack_coeff if power > self.__m_env_power else self.__m_release_coeff
             )
-            coeff = per_sample**n
+            coeff = per_sample**sample_count
             self.__m_env_power = OnePoleSmoother.s_Blend(self.__m_env_power, power, coeff)
             self.__m_level_db = DspUnitConverter.s_PowerRatioToDb(
                 self.__m_env_power, C.LEVEL_FLOOR_POWER
