@@ -89,11 +89,14 @@ class TestWebappSamples:
                 chain = LiveTopologyPayloads.c_GateChain()
                 assert server.m_request_json("POST", "/api/graph/edges", chain)[0] == 200
                 assert server.m_engine.m_start().m_is_ok()
+            if key == "POST /api/models/{silero}/cancel":  # one has to run
+                server.m_model_gate.clear()
+                server.m_request_json("POST", "/api/models/silero/download", {})
             return server.m_request_json(method, re.sub(r"[{}]", "", path), body)
         except Exception:
             raise
         finally:
-            pass
+            server.m_model_gate.set()
 
     @pytest.mark.parametrize("key", [key for key in SAMPLES if key != DENOISE_STATUS])
     def test_the_server_takes_the_request_and_answers_like_the_sample(

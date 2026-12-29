@@ -37,6 +37,7 @@ class ModelDownloadService:
             self.__m_locator: ModelAssetLocator = ModelAssetLocator()
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_stop_flag: threading.Event = stop_flag or threading.Event()
+            self.__m_is_closing: bool = False
             self.__m_thread: WorkerThread | None = None
             self.__m_records: dict[str, ModelDownloadRecord] = {}
         except Exception:
@@ -68,17 +69,15 @@ class ModelDownloadService:
                     ModelDownloadConstants.MSG_NO_FETCHER, StatusCode.ERROR, False
                 )
             with self.__m_lock:
-                if self.__m_stop_flag.is_set():
+                if self.__m_is_closing:
                     return ServiceResult.s_Err(
                         HttpServerConstants.MSG_STOPPING, StatusCode.CONFLICT, False
                     )
-                if any(
-                    record.m_state == ModelDownloadState.RUNNING
-                    for record in self.__m_records.values()
-                ):
+                if any(record.m_state.m_is_active() for record in self.__m_records.values()):
                     return ServiceResult.s_Err(
                         ModelDownloadConstants.MSG_RUNNING, StatusCode.CONFLICT, False
                     )
+                self.__m_stop_flag.clear()  # a cancelled download has ended by now
                 self.__m_records[model_id] = ModelDownloadRecord(ModelDownloadState.RUNNING)
                 self.__m_thread = WorkerThread(
                     ModelDownloadConstants.THREAD_NAME, partial(self.__m_run, spec)
@@ -110,7 +109,7 @@ class ModelDownloadService:
             if res.m_is_ok() and source.m_on_complete is not None:
                 reload_res = self.__m_reload(source.m_on_complete)
             if res.m_is_err():
-                record = ModelDownloadRecord(ModelDownloadState.FAILED, res.m_get_message())
+                record = self.__m_describe_end(res.m_get_message())
             elif reload_res is None:
                 record = ModelDownloadRecord(ModelDownloadState.DONE)
             else:
@@ -123,11 +122,21 @@ class ModelDownloadService:
                 self.__m_records[model_id] = record
             return res.m_is_ok()
         except Exception as exc:
+            record = self.__m_describe_end(str(exc))
             with self.__m_lock:
-                self.__m_records[model_id] = ModelDownloadRecord(
-                    ModelDownloadState.FAILED, str(exc)
-                )
+                self.__m_records[model_id] = record
             return False
+        finally:
+            pass
+
+    def __m_describe_end(self, error: str) -> ModelDownloadRecord:
+        """Return the record of a download without a file: cancelled as asked, or failed."""
+        try:
+            if self.__m_stop_flag.is_set() and not self.__m_is_closing:
+                return ModelDownloadRecord()
+            return ModelDownloadRecord(ModelDownloadState.FAILED, error)
+        except Exception:
+            return ModelDownloadRecord(ModelDownloadState.FAILED, error)
         finally:
             pass
 
@@ -164,6 +173,28 @@ class ModelDownloadService:
         finally:
             pass
 
+    def m_cancel(self, model_id: str) -> ServiceResult[bool]:
+        """Ask a running download to end; the model is idle again as soon as its thread did.
+
+        A file that is complete already is still saved and used.
+        """
+        try:
+            with self.__m_lock:
+                record = self.__m_records.get(model_id, ModelDownloadRecord())
+                if not record.m_state.m_is_active():
+                    return ServiceResult.s_Err(
+                        ModelDownloadConstants.MSG_NOT_RUNNING, StatusCode.CONFLICT, False
+                    )
+                self.__m_records[model_id] = ModelDownloadRecord(ModelDownloadState.CANCELLING)
+                self.__m_stop_flag.set()
+            return ServiceResult.s_Ok(True, ModelDownloadConstants.MSG_CANCELLING)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"Model download cancel failed: {exc}", StatusCode.ERROR, False
+            )
+        finally:
+            pass
+
     def m_stop(self) -> bool:
         """Give up a running download for good (the app closes); True when it has ended.
 
@@ -171,6 +202,7 @@ class ModelDownloadService:
         """
         try:
             with self.__m_lock:  # a start either sees the flag or its thread is known here
+                self.__m_is_closing = True
                 self.__m_stop_flag.set()
             return self.m_join(ModelDownloadConstants.STOP_TIMEOUT_S)
         except Exception:

@@ -70,7 +70,12 @@ class TestModelApi:
             assert router.m_dispatch(HttpMethod.POST, "/api/models/nope/download")[0] == 404
             assert router.m_dispatch(HttpMethod.POST, "/api/models/dpdfnet8/download")[0] == 200
             assert router.m_dispatch(HttpMethod.POST, "/api/models/dpdfnet2/download")[0] == 409
-            release.set()
+            assert router.m_dispatch(HttpMethod.POST, "/api/models/nope/cancel")[0] == 404
+            assert router.m_dispatch(HttpMethod.POST, "/api/models/dpdfnet2/cancel")[0] == 409
+            status, body = router.m_dispatch(HttpMethod.POST, "/api/models/dpdfnet8/cancel")
+            assert status == 200
+            assert cast(dict[str, Any], body["data"])["state"] == "cancelling"
+            release.set()  # this fetch does not look at the flag: a complete file is kept
             assert service.m_join(30.0) and fetched == ["dpdfnet8"]
             assert service.m_get_status_dict("dpdfnet8")["state"] == "done"
         except Exception:

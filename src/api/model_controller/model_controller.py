@@ -14,7 +14,7 @@ from src.dsp_inference import ModelAssetCatalog
 
 
 class ModelController(BaseApiController):
-    """Exposes GET /api/models, GET /api/models/<id> and POST /api/models/<id>/download."""
+    """Exposes the models under GET /api/models, and starts or cancels a download of one."""
 
     def __init__(self, downloads: ModelDownloadService) -> None:
         """Bind the download service."""
@@ -26,7 +26,7 @@ class ModelController(BaseApiController):
             pass
 
     def m_register_routes(self, router: ApiRouter) -> bool:
-        """Register the list, status and download routes."""
+        """Register the list, status, download and cancel routes."""
         try:
             routes = (
                 (HttpMethod.GET, ApiRouteConstants.ROUTE_MODELS, self.m_get_all, False),
@@ -35,6 +35,12 @@ class ModelController(BaseApiController):
                     HttpMethod.POST,
                     ApiRouteConstants.ROUTE_MODEL_DOWNLOAD_BY_ID,
                     self.m_post_download,
+                    False,
+                ),
+                (
+                    HttpMethod.POST,
+                    ApiRouteConstants.ROUTE_MODEL_CANCEL_BY_ID,
+                    self.m_post_cancel,
                     False,
                 ),
             )
@@ -98,5 +104,25 @@ class ModelController(BaseApiController):
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Model download failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_post_cancel(
+        self, params: dict[str, str], _payload: dict[str, object]
+    ) -> ServiceResult[dict[str, object]]:
+        """Give up a running download (HTTP 404 for an unknown id, 409 when none runs)."""
+        try:
+            model_id = params.get(ApiRouteConstants.PARAM_MODEL_ID, "")
+            found = ModelAssetCatalog.s_Get(model_id)
+            if found.m_is_err():
+                return found.m_as_error()
+            res = self.__m_downloads.m_cancel(model_id)
+            if res.m_is_err():
+                return res.m_as_error()
+            return ServiceResult.s_Ok(
+                self.__m_downloads.m_get_status_dict(model_id), res.m_get_message()
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Model download cancel failed: {exc}", StatusCode.ERROR)
         finally:
             pass

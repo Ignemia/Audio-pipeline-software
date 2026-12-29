@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { denoiseStore, startDenoiseDownload } from '../../workstation/denoiseStore';
-import { modelSize } from '../../workstation/modelsApi';
+import { cancelDenoiseDownload, denoiseStore, startDenoiseDownload } from '../../workstation/denoiseStore';
+import { modelSize, type DownloadState } from '../../workstation/modelsApi';
 import { isTightDialog } from '../../workstation/windowLayout';
 import { failedDownloads, inworldLine, NPU_HINT_RUN_COMMAND } from './denoiseCopy';
 import { modelsFor, needsNpuInstall } from './denoiseDevices';
@@ -15,8 +15,11 @@ const models = computed(() => (status.value?.models ?? []).filter((item) => prop
 const failed = computed(() => failedDownloads(models.value));
 // A small or low window has no room for the command beside the device, so it stands here.
 const showsNpuCommand = computed(() => isTightDialog.value && needsNpuInstall(status.value, props.device));
-/** The buttons all read "Download", so screen readers need the model name. */
-const buttonLabel = (title: string, state: string): string => `${state === 'running' ? 'Downloading' : 'Download'} ${title}`;
+/** The buttons all read the same, so screen readers need the model name. */
+function buttonLabel(title: string, state: DownloadState): string {
+  if (state === 'running') return `Cancel Download of ${title}`;
+  return `${state === 'cancelling' ? 'Cancelling' : 'Download'} ${title}`;
+}
 </script>
 
 <template>
@@ -25,7 +28,7 @@ const buttonLabel = (title: string, state: string): string => `${state === 'runn
     <div v-for="model in models" :key="model.id" class="ra-denoise-model-row" :class="{ 'has-download': !model.installed }">
       <span class="ra-param-name-wrap"><span>{{ model.title }} · {{ modelSize(model.download_bytes) }} · {{ model.license }}</span></span>
       <span v-if="model.installed" :id="`denoise-model-${model.id}`" class="ra-param-val">Installed</span>
-      <ModelDownloadButton v-else :id="`btn-denoise-download-${model.id}`" class="ra-denoise-download-btn" :aria-label="buttonLabel(model.title, model.state)" :state="model.state" @start="startDenoiseDownload(model.id)" />
+      <ModelDownloadButton v-else :id="`btn-denoise-download-${model.id}`" class="ra-denoise-download-btn" :aria-label="buttonLabel(model.title, model.state)" :state="model.state" @start="startDenoiseDownload(model.id)" @cancel="cancelDenoiseDownload(model.id)" />
     </div>
     <div v-if="failed.length" class="ra-aec-loop-warning">
       <span><span v-for="line in failed" :key="line" class="ra-denoise-failed-line">{{ line }}</span></span>

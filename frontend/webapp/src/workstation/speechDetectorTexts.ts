@@ -15,6 +15,7 @@ export function runningDetectorName(telem: TelemetryPacket | null): string {
 export function modelStateText(status: ModelFileStatus | null, isAppSilent: boolean): string {
   if (!status) return isAppSilent ? APP_SILENT_TEXT : 'Checking…';
   if (status.state === 'running') return 'Downloading…';
+  if (status.state === 'cancelling') return 'Cancelling…';
   if (status.present) return status.sha256Ok ? `Installed (${modelSize(status.sizeBytes)})` : 'Damaged';
   return 'Not installed';
 }

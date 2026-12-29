@@ -2,7 +2,9 @@
 import { MODEL_POLL_MS } from '../../constants/pollingConstants';
 import { computed } from 'vue';
 import { usePolling } from '../../workstation/polling';
+import { isDownloadActive } from '../../workstation/modelsApi';
 import {
+  cancelModelDownload,
   refreshModelStatus,
   speechGateModel,
   startModelDownload,
@@ -16,7 +18,7 @@ import SpeechGateHookCard from './SpeechGateHookCard.vue';
 // (never automatic, plan 13-001d D1).
 defineProps<{ adv: boolean }>();
 const status = computed(() => speechGateModel.status);
-const running = computed(() => status.value.state === 'running');
+const running = computed(() => isDownloadActive(status.value.state));
 const ready = computed(() => status.value.present && status.value.sha256Ok);
 
 const stateText = computed(() => modelStateText(speechGateModel.known ? status.value : null, speechGateModel.offline));
@@ -45,7 +47,7 @@ usePolling(refreshModel, MODEL_POLL_MS);
       <span>{{ missingText }}</span>
     </div>
     <div v-if="speechGateModel.known && (!ready || status.state === 'failed')" class="ra-seg-options ra-sgate-model__block">
-      <ModelDownloadButton id="btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" />
+      <ModelDownloadButton id="btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" @cancel="cancelModelDownload" />
     </div>
     <div v-if="status.state === 'failed' && status.error" id="sgate-model-error" class="ra-aec-loop-warning ra-sgate-model__block">
       <span>Download failed: {{ status.error }}</span>

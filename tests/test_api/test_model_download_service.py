@@ -140,6 +140,40 @@ class TestModelDownloadService:
         finally:
             pass
 
+    def test_a_cancelled_download_leaves_room_for_the_next(self, tmp_path: Path) -> None:
+        """The model is idle again without an error, and the next download is not cancelled."""
+        try:
+            stop_flag, begun, may_end = threading.Event(), threading.Event(), threading.Event()
+            seen: list[bool] = []
+
+            def fetch(_dest: Path) -> ServiceResult[str]:
+                """Load until the user cancels; the second time without a wait."""
+                seen.append(stop_flag.is_set())
+                if len(seen) > 1:
+                    return ServiceResult.s_Ok("x")
+                begun.set()
+                cancelled = stop_flag.wait(30.0) and may_end.wait(30.0)
+                return ServiceResult.s_Err("cancelled" if cancelled else "never cancelled")
+
+            source = ModelDownloadSource(fetch, str(tmp_path / "silero_vad.onnx"))
+            svc = ModelDownloadService({ModelAssetId.SILERO.value: source}, stop_flag)
+            assert svc.m_cancel(ModelAssetId.SILERO.value).m_is_err()
+            assert svc.m_start().m_is_ok() and begun.wait(10.0)
+            assert svc.m_cancel(ModelAssetId.SILERO.value).m_is_ok()
+            assert svc.m_get_status_dict()["state"] == ModelDownloadState.CANCELLING.value
+            assert ModelDownloadConstants.MSG_RUNNING in svc.m_start().m_get_message()
+            may_end.set()
+            assert svc.m_join(10.0)
+            status = svc.m_get_status_dict()
+            assert (status["state"], status["error"]) == (ModelDownloadState.IDLE.value, "")
+            assert svc.m_start().m_is_ok() and svc.m_join(10.0)
+            assert svc.m_get_status_dict()["state"] == ModelDownloadState.DONE.value
+            assert seen == [False, False]
+        except Exception:
+            raise
+        finally:
+            may_end.set()
+
     def test_nothing_is_started_implicitly(self, tmp_path: Path) -> None:
         """Constructing the service and reading status never runs the fetcher."""
         try:

@@ -1,7 +1,7 @@
 // What the noise removal panel and card show, and the download the panel starts.
 import { reactive } from 'vue';
 import { requestDenoiseStatus, type DenoiseStatus } from './denoiseApi';
-import { requestModelDownload } from './modelsApi';
+import { requestModelCancel, requestModelDownload, type DownloadReply } from './modelsApi';
 
 export const denoiseStore = reactive({
   status: null as DenoiseStatus | null,
@@ -26,12 +26,22 @@ export async function refreshDenoiseStatus(): Promise<boolean> {
   }
 }
 
-/** Start a model download and keep what went wrong in the store. */
-export async function startDenoiseDownload(modelId: string): Promise<boolean> {
+/** Send a wish about a model download, keep what went wrong in the store and read the new state. */
+async function changeDownload(send: () => Promise<DownloadReply>): Promise<boolean> {
   downloadChanges += 1;
-  const reply = await requestModelDownload(modelId);
+  const reply = await send();
   denoiseStore.message = reply.ok ? '' : reply.error;
   downloadChanges += 1;
   await refreshDenoiseStatus();
   return reply.ok;
+}
+
+/** Start the download of a model. */
+export function startDenoiseDownload(modelId: string): Promise<boolean> {
+  return changeDownload(() => requestModelDownload(modelId));
+}
+
+/** Give up the download of a model. */
+export function cancelDenoiseDownload(modelId: string): Promise<boolean> {
+  return changeDownload(() => requestModelCancel(modelId));
 }

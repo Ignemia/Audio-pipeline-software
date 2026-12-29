@@ -463,5 +463,6 @@
   },
   "POST /api/profiles/apply": {"needs": ["profile"], "body": {"profile": "meetings", "earbuds": false}, "data": {"settings": {}}},
   "POST /api/settings/import": {"needs": [], "body": null, "data": {"settings": {}, "report": {}}},
-  "POST /api/models/{silero}/download": {"needs": [], "body": null, "data": {"id": "silero", "state": "running"}}
+  "POST /api/models/{silero}/download": {"needs": [], "body": null, "data": {"id": "silero", "state": "running"}},
+  "POST /api/models/{silero}/cancel": {"needs": [], "body": null, "data": {"id": "silero", "state": "cancelling"}}
 }

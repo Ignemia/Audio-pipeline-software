@@ -4,7 +4,7 @@ import { list, num, text } from './apiValues';
 import { apiCall, fetchData, isSuccess, messageOf } from './wsHttp';
 
 
-const DOWNLOAD_STATES = ['idle', 'running', 'done', 'failed'] as const;
+const DOWNLOAD_STATES = ['idle', 'running', 'cancelling', 'done', 'failed'] as const;
 /** How far the download of a model file is. */
 export type DownloadState = (typeof DOWNLOAD_STATES)[number];
 
@@ -23,6 +23,11 @@ export interface ModelFileStatus {
 /** The download state in a server value; unknown values count as idle. */
 export function downloadStateOf(value: unknown): DownloadState {
   return (DOWNLOAD_STATES as readonly string[]).includes(text(value)) ? (value as DownloadState) : 'idle';
+}
+
+/** True while the app works on a download: it goes on, or it was cancelled and ends just now. */
+export function isDownloadActive(state: DownloadState): boolean {
+  return state === 'running' || state === 'cancelling';
 }
 
 /** Size of a model file as the panels show it. */
@@ -55,16 +60,26 @@ export async function fetchModelFiles(): Promise<Map<string, ModelFileStatus>> {
   return new Map(list(data?.models).map((item) => [text(item.id), parseModelFile(item)]));
 }
 
-/** Whether a download started, or why not. */
+/** Whether a download was started or cancelled, or why not. */
 export type DownloadReply = { ok: true } | { ok: false; error: string };
 
-/** Ask the server to start the download of one model file. */
-export async function requestModelDownload(modelId: string): Promise<DownloadReply> {
+/** Send one action for a model file; `failure` says what did not happen. */
+async function askForModel(modelId: string, action: 'download' | 'cancel', failure: string): Promise<DownloadReply> {
   try {
-    const res = await apiCall('POST', `${API_PATHS.models}/${modelId}/download`);
+    const res = await apiCall('POST', `${API_PATHS.models}/${modelId}/${action}`);
     if (isSuccess(res)) return { ok: true };
-    return { ok: false, error: messageOf(res, 'The download could not start') };
+    return { ok: false, error: messageOf(res, failure) };
   } catch {
-    return { ok: false, error: 'The download could not start. The app does not answer.' };
+    return { ok: false, error: `${failure}. The app does not answer.` };
   }
+}
+
+/** Ask the server to start the download of one model file. */
+export function requestModelDownload(modelId: string): Promise<DownloadReply> {
+  return askForModel(modelId, 'download', 'The download could not start');
+}
+
+/** Ask the server to give up the download of one model file. */
+export function requestModelCancel(modelId: string): Promise<DownloadReply> {
+  return askForModel(modelId, 'cancel', 'The download could not be cancelled');
 }

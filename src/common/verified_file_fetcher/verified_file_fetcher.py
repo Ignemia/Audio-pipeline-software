@@ -2,8 +2,8 @@
 
 import time
 from collections.abc import Callable
+from io import BufferedIOBase
 from pathlib import Path
-from typing import BinaryIO
 
 from src.common.atomic_file_writer import AtomicFileWriter
 from src.common.file_digest import FileDigest
@@ -81,7 +81,7 @@ class VerifiedFileFetcher:
 
     @staticmethod
     def s_ReadLimited(
-        source: BinaryIO,
+        source: BufferedIOBase,
         limit: int,
         clock: Callable[[], float] = time.monotonic,
         is_cancelled: Callable[[], bool] = lambda: False,
@@ -91,7 +91,8 @@ class VerifiedFileFetcher:
             allowed_s = VerifiedFileFetcher.TIMEOUT_S + limit / VerifiedFileFetcher.MIN_BYTES_PER_S
             deadline = clock() + allowed_s
             content = bytearray()
-            while chunk := source.read(VerifiedFileFetcher.CHUNK_BYTES):
+            # read1 takes what is there; read would wait for a full piece and hear no cancel.
+            while chunk := source.read1(VerifiedFileFetcher.CHUNK_BYTES):
                 if is_cancelled():
                     raise OSError(VerifiedFileFetcher.MSG_CANCELLED)
                 content += chunk

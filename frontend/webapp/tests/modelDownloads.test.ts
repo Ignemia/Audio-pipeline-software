@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, REFUSAL, requests, resetPage } from './appHarness.ts';
+import { mountComponent } from './mountComponent.ts';
 
 const { downloadStateOf, fetchModelFile, fetchModelFiles, modelSize, requestModelDownload } = await import('../src/workstation/modelsApi.ts');
 const { denoiseStore, refreshDenoiseStatus, startDenoiseDownload } = await import('../src/workstation/denoiseStore.ts');
-const { refreshModelStatus, isModelMissing, speechGateModel, startModelDownload } = await import('../src/workstation/speechGateModelStore.ts');
+const { cancelModelDownload, refreshModelStatus, isModelMissing, speechGateModel, startModelDownload } = await import('../src/workstation/speechGateModelStore.ts');
 
 function serverIsGone(): void {
   globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
@@ -48,6 +49,30 @@ test('the Silero model counts as missing only after the server has said so', asy
   answers['GET /api/models/silero'] = { data: { present: true, sha256_ok: true } };
   assert.equal(await startModelDownload(), true);
   assert.deepEqual([speechGateModel.message, isModelMissing.value], ['', false]);
+});
+
+test('while a download runs its button cancels it', async () => {
+  const { default: ModelDownloadButton } = await import('../src/components/panels/ModelDownloadButton.vue');
+  const pressed: string[] = [];
+  const captions = (['idle', 'running', 'cancelling'] as const).map((state) => {
+    const { page, unmount } = mountComponent(ModelDownloadButton, { state, onStart: () => pressed.push('start'), onCancel: () => pressed.push('cancel') });
+    const button = page.find('.ra-seg-opt-btn');
+    const caption = button.textContent.trim();
+    if (state !== 'cancelling') button.fire('click');
+    else assert.equal(Boolean(button.attrs.disabled), true);
+    unmount();
+    return caption;
+  });
+  assert.deepEqual(captions, ['Download', 'Cancel Download', 'Cancelling…']);
+  assert.deepEqual(pressed, ['start', 'cancel']);
+
+  answers['GET /api/models/silero'] = { data: { state: 'cancelling' } };
+  assert.equal(await cancelModelDownload(), true);
+  assert.equal(requests[0].path, '/api/models/silero/cancel');
+  assert.deepEqual([speechGateModel.message, speechGateModel.status.state], ['', 'cancelling']);
+  answers['POST /api/models/silero/cancel'] = { isRefused: true, message: '' };
+  assert.equal(await cancelModelDownload(), false);
+  assert.equal(speechGateModel.message, 'The download could not be cancelled');
 });
 
 test('the denoise models carry the state of their files, and a lost server is marked', async () => {

@@ -1,6 +1,6 @@
 // Silero model status + explicit download (plan 13-001d) and the VAD hook client count (13-003 O3).
 import { computed, reactive } from 'vue';
-import { fetchModelFile, requestModelDownload, type ModelFileStatus } from './modelsApi';
+import { fetchModelFile, requestModelCancel, requestModelDownload, type DownloadReply, type ModelFileStatus } from './modelsApi';
 import { requestHookClientCount } from './speechGateModelApi';
 
 const SILERO_MODEL_ID = 'silero';
@@ -27,12 +27,21 @@ export async function refreshModelStatus(): Promise<boolean> {
   return true;
 }
 
-/** Ask the app to fetch the speech model; false when it cannot start. */
-export async function startModelDownload(): Promise<boolean> {
-  const reply = await requestModelDownload(SILERO_MODEL_ID);
+/** Keep why a wish about the download was refused, and read the new state. */
+async function takeReply(reply: DownloadReply): Promise<boolean> {
   speechGateModel.message = reply.ok ? '' : reply.error;
   await refreshModelStatus();
   return reply.ok;
+}
+
+/** Ask the app to fetch the speech model; false when it cannot start. */
+export async function startModelDownload(): Promise<boolean> {
+  return takeReply(await requestModelDownload(SILERO_MODEL_ID));
+}
+
+/** Give up the download of the speech model; false when none runs. */
+export async function cancelModelDownload(): Promise<boolean> {
+  return takeReply(await requestModelCancel(SILERO_MODEL_ID));
 }
 
 /** Read the programs that follow the push-to-talk signal. */

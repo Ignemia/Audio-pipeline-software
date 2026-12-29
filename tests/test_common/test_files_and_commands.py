@@ -192,6 +192,27 @@ class TestFilesAndCommands:
         finally:
             pass
 
+    def test_a_dripping_download_hears_the_cancel(self) -> None:
+        """A server that sends byte after byte never fills a whole piece."""
+        try:
+            asked: list[bool] = []
+            reply = Mock()
+            reply.read1.return_value = b"x"  # what is there now
+            reply.read.side_effect = AssertionError("waits for a full piece")
+
+            def is_cancelled() -> bool:
+                """The user presses Cancel after the third byte."""
+                asked.append(True)
+                return len(asked) > 3
+
+            with pytest.raises(OSError, match=VerifiedFileFetcher.MSG_CANCELLED):
+                VerifiedFileFetcher.s_ReadLimited(reply, 1000, is_cancelled=is_cancelled)
+            assert len(asked) == 4
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_cancelled_download_is_not_saved(self, tmp_path: Path) -> None:
         """Between two pieces and after the last one, but before anything is written."""
         try:

@@ -2,19 +2,20 @@
 import { computed } from 'vue';
 import type { DownloadState } from '../../workstation/modelsApi';
 
-// Starts a model download; the panel around it asks for the progress.
+// Starts a model download and cancels it while it runs; the panel around it asks for the progress.
 const props = defineProps<{ state: DownloadState; label?: string; retryLabel?: string }>();
-defineEmits<{ start: [] }>();
+defineEmits<{ start: []; cancel: [] }>();
 
 const caption = computed(() => {
-  if (props.state === 'running') return 'Downloading…';
+  if (props.state === 'running') return 'Cancel Download';
+  if (props.state === 'cancelling') return 'Cancelling…';
   if (props.state === 'failed') return props.retryLabel ?? 'Retry';
   return props.label ?? 'Download';
 });
 </script>
 
 <template>
-  <button class="ra-seg-opt-btn" :disabled="state === 'running'" @click="$emit('start')">
+  <button class="ra-seg-opt-btn" :disabled="state === 'cancelling'" @click="state === 'running' ? $emit('cancel') : $emit('start')">
     {{ caption }}
   </button>
 </template>
