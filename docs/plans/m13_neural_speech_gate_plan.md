@@ -1,10 +1,10 @@
 # M13 Plan v3.0: Neural Speech Gate (`speech_gate`): Refactored-Codebase Edition (13-001/13-001b/13-001c As-Built)
 
-> **Status (v3.0, 2026-12-09): Tasks 13-001 core, 13-001b (level gate) and 13-001c (onset protection) are IMPLEMENTED and approved** (commits 17d8359, 6a858fb, 585e8b3; user approvals 2026-12-06 entry 025, 2026-12-08 entries 006 and 015). O1 is resolved: `speech_gate` is in the default chain after `hpf` (entry 20261208-002). Deck data (as-built): `docs/deck_data/plans/m13.json` (Plan tab `#/milestone?m=m13&tab=plan`). **Later tasks:** 13-001d (health/model API) and 13-003 (multi-client hook) are done (as-built v2.0), and O2 is decided: no `PttKeySender` is built. 13-002 (causal CNN) is done as infrastructure; its training run is deferred. 13-004 (speaker recognition) and 13-005 (push-to-talk scanner) are deferred. The v2.1 text below is kept as written for history; where it says "plan review" it predates implementation.
+> **Status (v3.0, 2026-12-09): Tasks 13-001 core, 13-001b (level gate) and 13-001c (onset protection) are IMPLEMENTED and approved** (commits 17d8359, 6a858fb, 585e8b3; user approvals 2026-12-06 entry 025, 2026-12-08 entries 006 and 015). O1 is resolved: `speech_gate` is in the default chain after `hpf` (entry 20261208-002). Deck data (as-built): `docs/deck_data/plans/m13.json` (Plan tab `#/milestone?m=m13&tab=plan`). **Later tasks:** 13-001d (health/model API) and 13-003 (multi-client hook) are done (as-built v2.0), and O2 is decided: no `PttKeySender` is built. 13-002 (own detector) was removed on 2026-12-29. 13-004 (speaker recognition) and 13-005 (push-to-talk scanner) are deferred. The v2.1 text below is kept as written for history; where it says "plan review" it predates implementation.
 >
 > **Original v2.1 status: Plan review (not approved for implementation).** This plan supersedes [`_legacy/m13_neural_speech_gate_plan.html`](./_legacy/m13_neural_speech_gate_plan.html) (v1, 2026-12-06). It keeps the v1 design and decisions, rewrites every path and signature for the refactored repo, and applies the gaps G1–G11 found in [`../reviews/m13_plan_validation_review.md`](../reviews/m13_plan_validation_review.md).
 > Research: [`../dsp_research/neural_vad_gate.md`](../dsp_research/neural_vad_gate.md) (dossier) · [`../dsp_research/voice_activity_hook.md`](../dsp_research/voice_activity_hook.md) (FSM/hangover/heuristic heritage).
-> **v2.1 (2026-12-06): user answers applied** (review §7): Q1 relocate `SpscRingBuffer` ✅ · Q2 **do not redistribute Silero weights** (pinned fetch, git-ignored) · Q3 keep `tools/vad_training` type-checked, exclude sample data (Git LFS later) · Q4 **latency ≤ 250 ms acceptable, "just make it work"** → default lookahead 150 ms · Q5 singing is **not** speaking by default, but it is **not excluded** from data and is a **very obvious UI toggle** · D8 only if needed · D9 ❌ → manually placeable, default location **after `aec` and `gate`** · D10 ✅ · D11 ❌ → **push broadcast hook** for virtual PTT / Discord / games.
+> **v2.1 (2026-12-06): user answers applied** (review §7): Q1 relocate `SpscRingBuffer` ✅ · Q2 **do not redistribute Silero weights** (pinned fetch, git-ignored) · Q3 (training tools) no longer applies · Q4 **latency ≤ 250 ms acceptable, "just make it work"** → default lookahead 150 ms · Q5 singing is **not** speaking by default, but it is **not excluded** from data and is a **very obvious UI toggle** · D8 only if needed · D9 ❌ → manually placeable, default location **after `aec` and `gate`** · D10 ✅ · D11 ❌ → **push broadcast hook** for virtual PTT / Discord / games.
 > D1–D4, D6, D7 stand; D5 relaxed by Q4.
 
 ## 0. Requirement recap
@@ -75,9 +75,8 @@ PortAudio callback ──SpscRingBuffer──▶ AudioEngineService DSP worker t
 | `frontend/webapp/src/components/panels/PanelSpeechGate.vue`, `SpeechGateLiveCard.vue` | popup (Basic/Advanced), **prominent "Singing opens gate" toggle at the top of Basic mode** (Q5), probability meter, state chip, hook-client count, fault banner, **"Download Silero model" action when the model is missing** (Q2); no placement warnings (D9 ❌); reuse the existing panel visual language (no new graphics; memory 005) | ui | new |
 | `tests/support/scripted_vad_runner/` | `ScriptedVadRunner` (test double) | tests | new |
 
-### 2.2 Task 13-002: ResonantVAD-CNN (training; never imported by `src/`, D7)
-`src/dsp_math/mel_filterbank/` `MelFilterbank`; `src/dsp_nodes/speech_gate/streaming_cmvn/` `StreamingCmvn`; `…/resonant_cnn_runner/` `ResonantCnnRunner` (moved here from 13-001, G10). **Two-head output** P(speech), P(singing) so the Q5 toggle is honoured (§5). Training labels (Q5, supersedes C-R3's exclusion idea): MUSAN music `vocals = Y` and FSD50K *Singing* clips are **kept** and labelled **singing**, not dropped; speech-like FSD50K voice classes (Speech, Shout, Whispering, …) are labelled speech or excluded, never used as negatives.
-`tools/vad_training/<class>/` dirs: `dataset_manifest/` `DatasetManifest`, `vad_dataset/` `VadDataset`, `vad_augmenter/` `VadAugmenter`, `teacher_labeler/` `TeacherLabeler`, `separable_conv_block/` `SeparableConvBlock`, `resonant_vad_cnn/` `ResonantVadCnn`, `vad_trainer/` `VadTrainer`, `onnx_exporter/` `OnnxExporter`, `vad_benchmark/` `VadBenchmark`. Q3: the code **stays type-checked** (pyrefly, ruff, architecture rules). `torch`/`torchaudio` are reached only through one lazy-import facade class `tools/vad_training/torch_module_host/` (`importlib.import_module`, same pattern as C8), so CI needs no torch. **Sample data** (`data/vad/**`, `tests/samples/vad/**`) is excluded from ruff/pyrefly/architecture/extractor scans and is destined for **Git LFS** (`.gitattributes` later; licence rule: only CC0/CC-BY clips with an `ATTRIBUTION.md`, never NC/NC-SA sources such as EARS or LibriVAD in the repo). Our own `assets/models/resonant_vad_cnn.onnx` may be committed (project licence).
+### 2.2 Task 13-002: own detector (removed)
+Built as infrastructure on 2026-12-17, never trained, removed on 2026-12-29 by decision of the maintainer.
 
 ### 2.3 Task 13-003: SSE / PTT hook
 **Push broadcast hook (D11 ❌ → push model, v1 design restored):** `src/api/api_route_constants/` (+ `ROUTE_VAD_STREAM = "/api/hooks/vad/stream"`, `ROUTE_VAD_STATUS`, `ROUTE_VAD_TEST`) · `src/api/vad_hook_broadcaster_service/` `VadHookBroadcasterService`: **own broadcaster thread** drains every primary node's `SpeechGateEventRing` (≤ 2 ms poll) and **fans each edge out to all clients at once**; heartbeat; `force_inactive` on disable/bypass/fault/stop/shutdown/client-reconnect so a virtual PTT key never sticks · one `SseClientChannel` per client (`src/api/sse_client_channel/`: bounded, drop-oldest, a slow client never delays others; the planned `VadHookClientQueue` was not built) · `src/api/vad_hook_controller/` `VadHookController` (status, test) · SSE branch in `src/api/simply_voice_http_request_handler/` (blocks on its client queue, writes immediately, `TCP_NODELAY`) · `src/api/api_router/` registration.
@@ -105,7 +104,7 @@ class VadModelRunner(ABC):
     def m_get_hop_ms(self) -> float: ...
     def m_is_ready(self) -> bool: ...
     def m_infer_into(self, hop: np.ndarray, out: np.ndarray) -> bool: ...    # out[0]=P(speech), out[1]=P(singing) or NaN; NaN-guarded
-    def m_supports_singing(self) -> bool: ...                                # True only for resonant_cnn (13-002)
+    def m_supports_singing(self) -> bool: ...                                # False for both detectors of the app
     def m_reset(self) -> bool: ...
 
 class VadRunnerFactory:
@@ -156,13 +155,13 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
 | `sensitivity` | float | 0–100 | 50 | Basic | θ_on = 0.80 − 0.60·s/100; θ_off = max(0.01, θ_on − 0.15) (C-R1) |
 | `gateMode` | str | gate / observe | gate | Basic | geometry change |
 | `failPolicy` | str | fail_open / fail_closed | fail_open | Basic | D3 |
-| `backend` | str | silero_onnx / heuristic (/ resonant_cnn after 13-002) | silero_onnx | Adv | geometry change |
+| `backend` | str | silero_onnx / heuristic | silero_onnx | Adv | geometry change |
 | `onThresh` | float | 0.06–0.95 | 0.50 | Adv | G11 |
 | `offThresh` | float | 0.01–0.90 | 0.35 | Adv | effective = clamp(off, 0.01, on − 0.05) |
 | `onsetMs` | float | 0–3000 | 40 | Basic + Adv | Minimum Speech Time (section 4b); v2.1 had 0–200 with 0 for the neural detector (C3) |
 | `hangoverMs` | float | 0–1500 | 300 | Adv | P.340 200 ms + margin |
 | `minHoldMs` | float | 0–1000 | 150 | Adv | |
-| `singingOpensGate` | bool | true / false | **false** | **Basic (top, prominent)** | Q5; honoured exactly only by backends with `m_supports_singing()` (13-002 CNN); with Silero/heuristic the panel shows "singing detection needs ResonantVAD-CNN" (Silero tends to treat singing as speech) |
+| `singingOpensGate` | bool | true / false | **false** | **Basic (top, prominent)** | Q5; honoured exactly only by backends with `m_supports_singing()`; neither detector of the app has it, and the panel says so (Silero tends to treat singing as speech) |
 | `pttReleaseAlign` | bool | true / false | true | Adv | delay `active:false` by L + releaseMs (§2.3) |
 | `lookaheadMs` | int | 20–4000 ms (plan 13-001c) | **120** (was 150, then 60) | Basic + Adv log slider | Q4: ≤ 250 ms acceptable; superseded 2026-12-08 by the 80–160 ms end-to-end budget (fastest lookaheads ≤ 80 ms); geometry change |
 | `attackMs` / `releaseMs` | float | 1–20 / 5–300 | 5 / 40 | Adv | |
@@ -170,7 +169,7 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
 | `floorDb` | float | −120–0 | −120 | Adv | |
 | `modelPath` | str | '' or abs path | '' | Adv | |
 
-Presets (hypotheses calibrated by the 13-002 benchmark): conversation 0.50/0.35, hang 300, hold 150, L 120, rel 40 · noisy_desk 0.65/0.45, 350, 200, 120, 40 · whisper_sensitive 0.35/0.22, 450, 200, 200, 60 (**neural backends only**, C-R6) · fast_ptt 0.50/0.35, 150, 100, 60, 25.
+Presets: conversation 0.50/0.35, hang 300, hold 150, L 120, rel 40 · noisy_desk 0.65/0.45, 350, 200, 120, 40 · whisper_sensitive 0.35/0.22, 450, 200, 200, 60 (**neural backends only**, C-R6) · fast_ptt 0.50/0.35, 150, 100, 60, 25.
 
 Telemetry (`SpeechGateTelemetryKeys`): `speech_probability`, `speech_active`, `vad_state`, `vad_backend`, `vad_decision_latency_ms`, `vad_inference_us`, `vad_fault`, `latency_samples` (shared key), `gain_linear`, `onset_clip_risk`, `frames_dropped`, `model_loaded`, `warmup_remaining`.
 
@@ -221,13 +220,13 @@ User report: the gate opened on a voice call heard from another room and closed 
 - Manual (add to `MANUAL_TESTING_PLAN.md`): add Speech Gate after Noise Gate; sing with the toggle off/on; talk / type / whisper / clap; the first word is not clipped; the gate closes ≈ 300 ms after speech; renaming the model file ⇒ fault banner, audio still flows; `curl -N http://127.0.0.1:8765/api/hooks/vad/stream`; map the hook to a virtual PTT key in Discord and confirm press precedes voice and release does not cut the last word.
 
 ## 7. Risks
-GIL jitter (ORT releases the GIL, 1 thread, measured `vad_inference_us`) · ONNX state after xrun or rate change (`m_reset`) · model missing or bad hash (heuristic + `vad_fault`, fail-open) · whisper/far-field under-detection (`whisper_sensitive`, Track B) · added monitoring latency (selectable L, OBSERVE = 0) · **residual AEC echo false-opens the gate** (mitigated by AEC, measured in manual test) · **closed gate starves downstream noise trackers** such as `denoise` (G3; documented only, no warning per D9 decision) · **upstream noise gate (default position) may cut soft/whispered onsets before the VAD sees them** (tune `gate` thresholds; documented) · Silero cannot separate singing (toggle exact only with 13-002 CNN) · no model until the user fetches it (heuristic fallback, Q2) · `onnxruntime` absent from `.venv` (`model_loaded=false` visible; dev setup note).
+GIL jitter (ORT releases the GIL, 1 thread, measured `vad_inference_us`) · ONNX state after xrun or rate change (`m_reset`) · model missing or bad hash (heuristic + `vad_fault`, fail-open) · whisper/far-field under-detection (`whisper_sensitive`) · added monitoring latency (selectable L, OBSERVE = 0) · **residual AEC echo false-opens the gate** (mitigated by AEC, measured in manual test) · **closed gate starves downstream noise trackers** such as `denoise` (G3; documented only, no warning per D9 decision) · **upstream noise gate (default position) may cut soft/whispered onsets before the VAD sees them** (tune `gate` thresholds; documented) · Silero cannot separate singing (the toggle has no effect with it) · no model until the user fetches it (heuristic fallback, Q2) · `onnxruntime` absent from `.venv` (`model_loaded=false` visible; dev setup note).
 
 ## 8. Order of work
 1. Resolve open items O1–O2 (review §7), then explicit approval of this plan recorded → Implement.
 2. 13-001 bottom-up by layer: `dsp_core` → `dsp_math` → `dsp_nodes/speech_gate` → `dsp_graph` → `config` → `audio` → `api` (health) → frontend; gates after each layer.
 3. 13-003 (SSE hook) on top of `IVoiceActivitySource`.
-4. 13-002 (training, separate venv) → benchmark → ship `resonant_cnn` only if it meets acceptance (dossier §6).
+4. 13-002: removed on 2026-12-29.
 5. Docs sync: deck extractor, `DSP_SPECIFICATION.md` §13, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md`.
 
 ## 9. Test contract (tests written before implementation, 2026-12-06)
@@ -241,7 +240,7 @@ The M13 tests exist ahead of the code and **skip** (`M13PlanLoader`) until the c
 - Verified: the oracle-timing and unit tests were run against a throwaway reference implementation (not committed): all pass; strict ±20 ms holds.
 
 ## 13-004 research-scoping note (unscheduled, added 2026-12-09)
-Speaker-aware gating (mute non-target speakers) needs a speaker embedding or a Personal-VAD style conditioned model. Candidates verified as existing papers (abstract pages archived locally, PDFs not downloaded): ECAPA-TDNN (arXiv 2005.07143), TitaNet (arXiv 2110.04410); Personal VAD (arXiv 1908.04284, ~130 K params, 3-class) is already in the research folder. `VoiceActivityEvent.speaker_id` is reserved for it. Real-time compute cost has not been measured; enrollment design (7 vocal styles per `neural_vad_gate.md` section 9) is unchanged. No plan or JSON exists for 13-004; it needs its own research and plan review once 13-002/13-003 are decided.
+Speaker-aware gating (mute non-target speakers) needs a speaker embedding or a Personal-VAD style conditioned model. Candidates verified as existing papers (abstract pages archived locally, PDFs not downloaded): ECAPA-TDNN (arXiv 2005.07143), TitaNet (arXiv 2110.04410); Personal VAD (arXiv 1908.04284, ~130 K params, 3-class) is already in the research folder. `VoiceActivityEvent.speaker_id` is reserved for it. Real-time compute cost has not been measured; enrollment design (7 vocal styles per `neural_vad_gate.md` section 9) is unchanged. No plan or JSON exists for 13-004; it needs its own research and plan review of its own.
 
 ## Task plans (written 2026-12-09)
 - 13-001d health/model API: [`m13_001d_health_model_api_plan.md`](./m13_001d_health_model_api_plan.md)

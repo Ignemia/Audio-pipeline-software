@@ -2,6 +2,9 @@
 
 This document tracks verified real-world defects, acoustic corner cases, and deferred quality-of-life improvements discovered during live hardware and integration testing. Each entry records reproduction conditions, engineering root-cause hypotheses, workarounds, and planned resolution milestones.
 
+The ResonantVAD detector and `tools/vad_training/` were removed on 2026-12-29. Resolved entries that name them are
+kept as history; there is nothing left to check for them.
+
 ---
 
 ## Open and Deferred Defects
@@ -537,7 +540,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 #### Expected Behavior
 - `80-160 ms` from the microphone to the virtual input, and at most `80 ms` for all lookaheads together with the fastest options (user decision, 2026-12-08).
 - Word starts are not cut. A longer delay is better than a cut word (user decision, 2026-12-08).
-- Silero stays the detector until the in-house model (Task 13-002) is trained.
+- Silero stays the detector (the plan for an own model was dropped on 2026-12-29).
 
 #### Where the Delay Comes From
 
@@ -1117,7 +1120,7 @@ The maintainer keeps the rounding: a value that is slightly off is taken over, n
 
 ### `KD-018` — Speech Gate Misjudges Quiet Sounds: Whispers Stay Out, Random Quiet Noise Gets In and Is Made Loud
 
-- **Status**: `Resolved` (2026-12-20). The detector-model part is deferred by the maintainer (2026-12-20: with the in-house CNN training run, which was deferred on 2026-12-17; the Silero limit was accepted on 2026-12-08 "until the in-house CNN"). Fixed: Minimum Speech Time bypass (2026-12-14) and the whisper preset resetting a raised `minLevelDb`. Measured and documented: the compressor gap is a tuning limit (section 8 of the sweep plan)
+- **Status**: `Resolved` (2026-12-20). The detector-model part is an accepted limit of Silero (2026-12-08); the own model that was to lift it was dropped on 2026-12-29. Fixed: Minimum Speech Time bypass (2026-12-14) and the whisper preset resetting a raised `minLevelDb`. Measured and documented: the compressor gap is a tuning limit (section 8 of the sweep plan)
 - **Severity**: `Medium` (whispered and quiet speech is cut, so the compressor's make-up gain and `whisperBoost` cannot lift it; quiet noise that slips through is lifted instead)
 - **Component**: `SileroVadRunner`, `SpeechLevelGate`, `SpeechDecisionEngine` (`src/dsp_nodes/speech_gate/`); upstream `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/`); chain order (`speech_gate` sits before `limiter` and `comp`)
 - **Reported During**: User report, live use with Silero loaded (`backend: silero_onnx`), 2026-12-13
@@ -1149,7 +1152,7 @@ The maintainer's saved chain is the reference setup for a streamer without a qui
 
 #### Technical Root-Cause Hypotheses
 Not yet measured on a capture. In the snapshot above, three stages can each keep a whisper out:
-1. **Silero misses whispers.** The pinned model is the Silero v6.3 file (upstream commit `446da2a`, 2026-11-26; the code and several docs still call it "v5"), the newest release, so there is no newer Silero to upgrade to. Whispered speech has no voicing (no pitch, noise-like spectrum), and Silero is trained mostly on voiced speech. This was accepted on 2026-12-08 until the in-house CNN (Task 13-002, which plans synthetic whisper augmentation and a whisper acceptance check, T-13002-09).
+1. **Silero misses whispers.** The pinned model is the Silero v6.3 file (upstream commit `446da2a`, 2026-11-26; the code and several docs still call it "v5"), the newest release, so there is no newer Silero to upgrade to. Whispered speech has no voicing (no pitch, noise-like spectrum), and Silero is trained mostly on voiced speech. This limit was accepted on 2026-12-08.
 2. **The speech gate's level condition.** `minLevelDb` is `-35 dBFS` (default `-50`). While the gate is closed, `SpeechLevelGate.m_apply` forces the speech probability to `0.0` below that level, so even a confident Silero hop cannot open the gate. The compressor research puts quiet whisper RMS at `-38` to `-32 dBFS`, so a whisper sits at or under this threshold. The `whisper_sensitive` preset does not change `minLevelDb`.
 3. **The noise gate before it.** The noise gate opens at `-35.8 dBFS` peak (closes at `-39.8`). Its sidechain measures only `280-4500 Hz`, which leaves out much of a whisper's energy. `autoFloorMargin` can raise the threshold further. When closed it attenuates by `40 dB`, so a whisper that does not open it reaches the speech gate about `40 dB` quieter, far under `minLevelDb`, whatever the VAD does.
 4. **Onset timer.** The open threshold is `0.35`, and `onsetMs` needs the probability above it for that long in a row. Whisper probabilities that hover around the threshold may keep resetting the timer.
@@ -1197,7 +1200,7 @@ All three break criterion 2, because room noise at whisper level then passes too
 #### Done 2026-12-20
 - The `whisper_sensitive` preset sets `minLevelDb` back to `-50 dBFS` (hypothesis 2). A test shows a confident detector at `-42 dBFS` staying shut with `minLevelDb -35` and passing with the whisper preset. Hypotheses 3 and 4 are settings and an earlier fix.
 - The compressor gap, measured on the real node: a whisper at `-38 dBFS` comes out `11.3 dB` below speech at `whisperBoost 7` (reference setup) and `7.7 dB` at the slider maximum `12`; raising the limit to 24 would give `5.9 dB` and lift room noise inside speech windows by `23 dB`. So `whisperBoost 12` is the advice for whispers, and no code change is made. Pinned by `tests/test_dsp/test_compressor_whisper_gap.py`.
-- Hypothesis 1 (the detector model) stays until the in-house CNN exists. Whether the reference setup now passes whispers needs the maintainer's room and microphone (`BACKLOG.md`). Details: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 8.
+- Hypothesis 1 (the detector model) stays: it is a property of Silero. Whether the reference setup now passes whispers needs the maintainer's room and microphone (`BACKLOG.md`). Details: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 8.
 
 #### Planned Resolution Path
 - Measure first: record whisper, speech and yell takes in the noisy room with `--dev`. Per hop, read the raw Silero probability, the speech gate input level, the noise gate state and the compressor gain. That shows which stage closes the gate and how far the whisper output falls short.
@@ -1205,7 +1208,6 @@ All three break criterion 2, because room noise at whisper level then passes too
 - Then plan a fix (needs plan approval and the DSP research gate). The acceptance test is the three criteria above, checked on that capture. Candidates:
   - Gate: a whisper preset that lowers `minLevelDb` and the noise gate threshold together.
   - Gate: a level-normalised detector input for the VAD only (the audio path unchanged).
-  - Gate: whisper-aware detection in the in-house CNN (Task 13-002).
   - Compressor: a larger or level-tracking upward range so whispers reach speech level, while the upward floor keeps room noise down.
 
 ---

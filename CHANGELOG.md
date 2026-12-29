@@ -8,6 +8,14 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## The ResonantVAD detector is removed (2026-12-29)
+
+- The own speech detector, which never got a trained model, is gone with its training tools (`tools/vad_training/`),
+  their requirements, tests and plan. Silero stays the detector, the built-in heuristic one its stand-in; both detect
+  exactly as before.
+- Saved settings and exported files that name ResonantVAD load with Silero, and the app says so once.
+- No training data is stored outside of users' and maintainers' computers (`LICENSING.md`).
+
 ## Documentation deck (2026-12-29)
 
 - Page 5 opens with the whole application as one graph: every module with its classes and all relations between them.

@@ -132,19 +132,9 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 ## Finish testing the speech gate and its hook (M13)
 
 - **Tag:** `Manual testing pending`
-- **Finished:** 2026-12-17 (Tasks 13-001, 13-001b, 13-001c, 13-001d and 13-003 implemented and code reviewed; Task 13-002 infrastructure finished; its training run is the next item)
-- **Covers:** the speech gate with a real microphone (onset not clipped, transients and distant voices rejected, T-LAT-1 take on the **Compare** tab), the in-panel **Download Silero Model** button (loads without a restart), the additive `vad` block of `GET /api/health`, and the push-to-talk hook for external clients (two-client edges, `hold_ms` test edge, forced release on bypass and shutdown, Host/Origin refusal, client count in the panel)
+- **Finished:** 2026-12-17 (Tasks 13-001, 13-001b, 13-001c, 13-001d and 13-003 implemented and code reviewed)
+- **Covers:** the speech gate with a real microphone (the three criteria of `KD-018` for whispers and short sounds on the reference setup, with `whisperBoost 12`, onset not clipped, transients and distant voices rejected, T-LAT-1 take on the **Compare** tab), the in-panel **Download Silero Model** button (loads without a restart), the additive `vad` block of `GET /api/health`, and the push-to-talk hook for external clients (two-client edges, `hold_ms` test edge, forced release on bypass and shutdown, Host/Origin refusal, client count in the panel)
 - **Manual tests:** Test Case 21 (steps 1-9) and Test Case 23 (steps 1-5)
-- **Issues:** none
-
-## Train the ResonantVAD-CNN (M13 Task 13-002)
-
-- **Tag:** `Manual testing pending`
-- **Finished:** 2026-12-17 as infrastructure; the training run itself was skipped by the maintainer
-- **Covers:** the real training run (`py tools/vad_training/__init__.py train|export|benchmark` in the training venv, LibriSpeech + MUSAN, several GB) and the acceptance benchmark T-13002-09 (`tests/validation/test_gate_labeled_corpus.py`, needs `tests/samples/vad`): within 2 F1 points of Silero, better on whisper/yell. Until trained weights exist, backend `resonant_cnn` cannot be selected; the gate keeps its running detector.
-- **Related:** deferred to the late prototype stage together with speaker recognition (Task 13-004) and the push-to-talk scanner (Task 13-005), which will supply labeled clips for this run.
-- **Also decides:** `KD-018` (whispers stay out, short sounds open the gate): the acceptance benchmark T-13002-09 and the three criteria of that entry on the reference setup. The compressor part is measured and needs no change: use `whisperBoost 12` for whispers.
-- **Open choices when picked up:** CPU or GPU (CUDA torch in `.venv-train`), dataset download budget, Git LFS for the sample corpus
 - **Issues:** none
 
 ## Hands-on checks of the defect fixes of 2026-12-19 and 2026-12-20

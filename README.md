@@ -82,7 +82,6 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ **Neural speech gate** (M13): Silero v5 ONNX (heuristic fallback) on an async worker, minimum voice level, close delay, onset protection, 20–4000 ms lookahead. The model is downloaded by setup or on request from the panel (hash-verified), never bundled.
 - ✅ **Push-to-talk hook** (M13): multi-client SSE stream `GET /api/hooks/vad/stream` with a fail-safe release, plus `/api/hooks/vad/status` and a test endpoint.
 - ✅ **AI Denoise** (M16): DPDFNet on the processor, FastEnhancer on any graphics card or an NPU, Inworld on NVIDIA cards in its own process. Models are downloaded by setup or on request (hash-verified), never bundled.
-- 🟡 **Own causal CNN detector** (13-002): runtime backend and the whole training toolchain (`tools/vad_training/`) are built; the training run itself is still to do, so no trained weights are shipped and the backend cannot be selected yet.
 - ⚪ Push-to-talk scanner for labeled recordings (13-005, planned for the last prototype stage).
 - ✅ **Graphic EQ with live spectrum** (M14/M15): 3–32 bands, six curve types, band removal, voice presets with pitch configuration, and real-time pre/post spectrum overlay.
 - ⚪ Dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
@@ -279,7 +278,7 @@ CI: `.github/workflows/tests.yml` (lint with docs drift and architecture tests; 
 | :--- | :--- | :--- |
 | **POC Phase 1** | Scaffolding, HTTP server, settings store, telemetry endpoint (M01–M04) | ✅ Implemented |
 | **POC Phase 2** | Devices, ring buffers, monitor, telemetry, DAG, audition, A/B recorder (M05–M08) | ✅ Implemented |
-| **POC Phase 3** | Core vocal DSP nodes (M09–M13) | ✅ Implemented (own CNN training deferred) |
+| **POC Phase 3** | Core vocal DSP nodes (M09–M13) | ✅ Implemented |
 | **POC Phase 4** | Graphic EQ + RTA, AI denoise, dual-mic ANC, new GUI (M14–M17, M-GUI) | 🟡 EQ with live spectrum (M14/M15), AI denoise (M16) and the new GUI (M-GUI) implemented |
 | **POC Phase 5** | Multi-instance nodes, script node, MCP server, presets, packaging (M18–M21) | 🟡 21-001A and 21-002A landed |
 | **Rust** | `cpal` + `rtrb` native MVP, then cross-platform | ⚪ Documentation only ([`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md)) |
