@@ -7,9 +7,8 @@ names. Runs once in the image, while the app is stopped. Exit 0 when the setting
 import os
 from pathlib import Path
 
-from src.config import LocalJsonSettingsRepository, SettingsJsonKeys
+from src.config import LocalJsonSettingsRepository, SettingsJsonKeys, StorageConstants
 
-CONFIG_DIR = "/data/config"
 # The variable that holds the chosen device, the setting, and the name in the container.
 DEVICES = (
     ("SIMPLY_VOICE_MICROPHONE", SettingsJsonKeys.INPUT_DEVICE_NAME, "microphone"),
@@ -17,7 +16,7 @@ DEVICES = (
 )
 
 
-def Store_Devices(config_dir: str = CONFIG_DIR) -> int:
+def Store_Devices(config_dir: str) -> int:
     """Set both devices, an empty choice as none, and keep every other setting."""
     try:
         repository = LocalJsonSettingsRepository(Path(config_dir))
@@ -49,4 +48,4 @@ def Store_Devices(config_dir: str = CONFIG_DIR) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(Store_Devices())
+    raise SystemExit(Store_Devices(os.environ[StorageConstants.ENV_CONFIG_DIR]))

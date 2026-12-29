@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from src.config import LocalJsonSettingsRepository, UserSettingsDocument
+from src.config import LocalJsonSettingsRepository, StorageConstants, UserSettingsDocument
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_TIMEOUT_S = 90
@@ -84,6 +84,25 @@ class TestDockerSoundDevices:
         finally:
             pass
 
+    def test_every_docker_file_uses_the_settings_folder_of_the_image(self) -> None:
+        """The choice is saved where the app reads it, on the volume that keeps it."""
+        try:
+            image = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+            folders = re.findall(rf"(?m)^ENV {StorageConstants.ENV_CONFIG_DIR}=(\S+)$", image)
+            assert len(folders) == 1
+            entrypoint = (ROOT / "docker/entrypoint.sh").read_text(encoding="utf-8")
+            assert f'--config-dir "${StorageConstants.ENV_CONFIG_DIR}"' in entrypoint
+            script = (ROOT / "docker/store_devices.py").read_text(encoding="utf-8")
+            assert "Store_Devices(os.environ[StorageConstants.ENV_CONFIG_DIR])" in script
+            compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+            assert re.findall(r"- resonant-config[\w-]*:(\S+)", compose) == folders * 2
+            setup = (ROOT / "setup_parts/setup_docker.sh").read_text(encoding="utf-8")
+            assert re.findall(r'(?m)^ +folders="(\S+) /app/assets/models"$', setup) == folders
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.skipif(sys.platform == "win32", reason="the entrypoint runs in the Linux image")
     def test_the_entrypoint_names_only_the_chosen_devices(self, tmp_path: Path) -> None:
         """Without a sound server nothing is written, also not for a chosen device."""
@@ -95,6 +114,7 @@ class TestDockerSoundDevices:
                 "PATH": f"{tmp_path}:{os.environ['PATH']}",
                 "HOME": str(tmp_path),
                 "SIMPLY_VOICE_CONTAINER_PORT": "1",
+                StorageConstants.ENV_CONFIG_DIR: str(tmp_path),
                 MICROPHONE: "alsa_input.desk",
             }
             sound = tmp_path / ".asoundrc"

@@ -127,6 +127,10 @@ COPY pyproject.toml main.py docker/store_devices.py ./
 COPY src ./src
 COPY --from=webapp /build/frontend/webapp/dist ./frontend/webapp/dist
 
+# The folder of the settings. The entrypoint and store_devices.py read the variable;
+# docker-compose.yml and setup_parts/setup_docker.sh name the same folder.
+ENV SIMPLY_VOICE_CONFIG_DIR=/data/config
+
 # Recordings are written to <repo root>/recordings (/app/recordings); compose mounts the
 # resonant-recordings volume there so takes survive container rebuilds, and simply-voice-models at
 # assets/models. A new volume takes the owner of the folder in the image. The user number counts
@@ -134,8 +138,8 @@ COPY --from=webapp /build/frontend/webapp/dist ./frontend/webapp/dist
 # only its own user ("setup.sh --docker" passes that number).
 ARG SIMPLY_VOICE_UID=1000
 RUN useradd --uid "$SIMPLY_VOICE_UID" --create-home --shell /usr/sbin/nologin simplyvoice \
-    && mkdir -p /data/config /app/recordings /app/assets/models \
-    && chown -R simplyvoice:simplyvoice /data /app
+    && mkdir -p "$SIMPLY_VOICE_CONFIG_DIR" /app/recordings /app/assets/models \
+    && chown -R simplyvoice:simplyvoice "$SIMPLY_VOICE_CONFIG_DIR" /app
 USER simplyvoice
 
 # The port the app listens on inside the container; the entrypoint and the health check read it.
