@@ -89,8 +89,8 @@ class CfgBuilder:
 
     def __m_walk_block(self, stmts: list[ast.stmt], preds: OpenEnds) -> OpenEnds:
         """Walk a statement block and return its open ends."""
-        active = list(preds)
         try:
+            active = list(preds)
             for stmt in stmts:
                 if not active:
                     break

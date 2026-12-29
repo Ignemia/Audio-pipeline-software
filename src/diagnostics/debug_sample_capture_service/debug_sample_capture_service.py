@@ -197,10 +197,10 @@ class DebugSampleCaptureService(IAudioTapSink):
         state: SampleCaptureState,
         error: str,
         frames: dict[str, int],
-        folder: Path,
     ) -> bool:
         """Write one runtime log entry for the finished capture (ERROR when it failed)."""
         try:
+            folder = self.__m_store.m_get_folder(manifest.m_get_capture_id())
             fields = {"taps": list(manifest.m_get_taps()), "frames": frames, "folder": str(folder)}
             message = f"capture {state.value}: {manifest.m_get_capture_id()}"
             if error:
@@ -269,7 +269,6 @@ class DebugSampleCaptureService(IAudioTapSink):
         buffers: list[np.ndarray],
     ) -> bool:
         """Store the WAVs and the manifest, then enforce retention (no lock held)."""
-        folder = self.__m_store.m_get_folder(manifest.m_get_capture_id())
         try:
             tracks = self.__m_store.m_write_tracks(manifest, tap_names, buffers)
             error = tracks.m_get_message() if tracks.m_is_err() else failure
@@ -290,12 +289,12 @@ class DebugSampleCaptureService(IAudioTapSink):
             self.__m_store.m_write_manifest(manifest, state, error)
             # Publish the final state LAST: pollers (the API, tests) treat DONE/FAILED as
             # "everything is recorded", so the file and the log entry must exist by then.
-            self.__m_log_result(manifest, state, error, frames_written, folder)
+            self.__m_log_result(manifest, state, error, frames_written)
             manifest.m_set_state(state, error)
             return state == SampleCaptureState.DONE
         except Exception as exc:
             failure_text = f"capture finalisation failed: {exc}"
-            self.__m_log_result(manifest, SampleCaptureState.FAILED, failure_text, {}, folder)
+            self.__m_log_result(manifest, SampleCaptureState.FAILED, failure_text, {})
             manifest.m_set_state(SampleCaptureState.FAILED, failure_text)
             return False
         finally:

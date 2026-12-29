@@ -76,7 +76,7 @@ class DenoiseEngineLoader:
         block and stability_ms say how fast it must be; block 0: not known yet. It counts as
         loading until on_loaded is through, so no false fault shows in between.
         """
-        result: ServiceResult[bool] = ServiceResult.s_Err("", StatusCode.ERROR, False)
+        has_loaded = False
         try:
             with self.__m_lock:
                 self.__m_state = DenoiseLoadState.LOADING
@@ -88,14 +88,13 @@ class DenoiseEngineLoader:
             self.__m_log_outcome(result)
             if result.m_is_ok() and on_loaded is not None and not on_loaded():
                 result = self.__m_drop_engine(DenoiseConstants.MSG_SWITCH_IN_FAILED)
+            has_loaded = result.m_is_ok()
             return result
         except Exception as exc:
-            result = ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
-            return result
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             if self.__m_state == DenoiseLoadState.LOADING:  # NO_MODEL is set already
-                loaded = result.m_is_ok()
-                self.__m_state = DenoiseLoadState.LOADED if loaded else DenoiseLoadState.FAILED
+                self.__m_state = DenoiseLoadState.LOADED if has_loaded else DenoiseLoadState.FAILED
 
     def __m_drop_engine(self, reason: str) -> ServiceResult[bool]:
         """Close an engine that could not be switched in, so a new attempt can be made."""

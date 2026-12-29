@@ -61,11 +61,11 @@ class MlxRuntimeLocator(IInworldRuntimeLocator):
 
         An installation that cannot be read is reported as broken, with the command to redo it.
         """
-        report = InworldRuntimeState(
-            reason=InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
-            install_command=InferenceConstants.MLX_INSTALL_COMMAND,
-        )
         try:
+            report = InworldRuntimeState(
+                reason=InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
+                install_command=InferenceConstants.MLX_INSTALL_COMMAND,
+            )
             has_mlx = self.__m_has_mlx
             if has_mlx is None:
                 has_mlx = importlib.util.find_spec("mlx") is not None
@@ -79,9 +79,12 @@ class MlxRuntimeLocator(IInworldRuntimeLocator):
                 report.m_version = InferenceConstants.MLX_REVISION[:short]
             return ServiceResult.s_Ok(report, "")
         except Exception as exc:
-            report.m_reason = InferenceConstants.MSG_INWORLD_BROKEN
+            broken = InworldRuntimeState(
+                reason=InferenceConstants.MSG_INWORLD_BROKEN,
+                install_command=InferenceConstants.MLX_INSTALL_COMMAND,
+            )
             return ServiceResult.s_Err(
-                f"{InferenceConstants.MSG_INWORLD_BROKEN}: {exc}", StatusCode.ERROR, report
+                f"{InferenceConstants.MSG_INWORLD_BROKEN}: {exc}", StatusCode.ERROR, broken
             )
         finally:
             pass

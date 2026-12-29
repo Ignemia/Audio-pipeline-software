@@ -38,9 +38,10 @@ class InworldChildMain:
     @staticmethod
     def s_Serve(channel_name: str, parent_pid: int) -> InworldChildExit:
         """Attach to the parent's channel, warm up and answer hops until the parent is done."""
-        channel = HopChannelChild(InferenceConstants.INWORLD_BLOCK_SAMPLES)
+        channel: HopChannelChild | None = None
         parent: ProcessHandle | None = None
         try:
+            channel = HopChannelChild(InferenceConstants.INWORLD_BLOCK_SAMPLES)
             # Opened before the warm-up of up to two minutes: the app's id may be reused.
             parent = ProcessHandle(parent_pid, ProcessHandle.ACCESS_SYNCHRONIZE)
             handler = InworldHopHandler()
@@ -60,12 +61,14 @@ class InworldChildMain:
             return InworldChildExit.OK
         except Exception as exc:
             print(f"Inworld process failed: {exc}", file=sys.stderr, flush=True)
-            channel.m_set_status(HopChannelStatus.FAILED)
+            if channel is not None:
+                channel.m_set_status(HopChannelStatus.FAILED)
             return InworldChildExit.NOT_READY
         finally:
             if parent is not None:
                 parent.m_close()
-            channel.m_close()
+            if channel is not None:
+                channel.m_close()
 
     @staticmethod
     def s_Main(argv: list[str]) -> InworldChildExit:

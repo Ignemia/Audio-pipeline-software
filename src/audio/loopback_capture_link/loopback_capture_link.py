@@ -117,8 +117,9 @@ class LoopbackCaptureLink:
         The thread body. All of it stands in one COM apartment: the Windows objects of the
         stream are valid only while the apartment they were made in is open.
         """
-        priority = AudioThreadPriority()
+        priority: AudioThreadPriority | None = None
         try:
+            priority = AudioThreadPriority()
             priority.m_raise()
             with WindowsComApartmentScope():
                 return self.__m_capture()
@@ -131,7 +132,8 @@ class LoopbackCaptureLink:
             return 0
         finally:
             self.__m_is_first_open_done.set()
-            priority.m_restore()
+            if priority is not None:
+                priority.m_restore()
 
     def m_wait_for_first_open(self, timeout_s: float) -> ServiceResult[bool]:
         """Return how the first opening ended; it goes on in the thread after a timeout."""

@@ -45,8 +45,9 @@ class DenoiseSpeedCheck:
         A slow result is measured again: the app itself is busy while it starts, and a model
         refused for that reason would be missing for the whole session. The best result counts.
         """
-        priority = AudioThreadPriority()
+        priority: AudioThreadPriority | None = None
         try:
+            priority = AudioThreadPriority()
             priority.m_raise()
             best_ms = float("inf")
             for _ in range(DenoiseConstants.SPEED_CHECK_ATTEMPTS):
@@ -59,7 +60,8 @@ class DenoiseSpeedCheck:
         except Exception:
             return float("inf")
         finally:
-            priority.m_restore()
+            if priority is not None:
+                priority.m_restore()
 
     def __m_measure_once(self, engine: DenoiseEngine, hops_in_a_row: int) -> float:
         """Time one second of quiet noise; infinite when too many hops fail."""

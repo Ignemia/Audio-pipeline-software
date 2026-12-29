@@ -255,7 +255,9 @@ class PythonStandardsScanner:
                         ):
                             ok = False
             for node in Ast_Nested_Functions(tree):
-                is_shell, problem = Ast_Check_Try_Except_Finally(node)
+                is_shell, problem = Ast_Check_Try_Except_Finally(
+                    node, rel_str.startswith(StandardsConfig.TEST_ROOT)
+                )
                 if not is_shell:
                     ok = False
                     violations.append(
@@ -360,7 +362,9 @@ class PythonStandardsScanner:
                     )
                 )
                 is_valid = False
-            control_flow_ok, control_flow_message = Ast_Check_Try_Except_Finally(func_node)
+            control_flow_ok, control_flow_message = Ast_Check_Try_Except_Finally(
+                func_node, rel_str.startswith(StandardsConfig.TEST_ROOT)
+            )
             if not control_flow_ok:
                 violations.append(
                     StandardsViolation(

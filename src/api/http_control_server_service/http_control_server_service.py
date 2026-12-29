@@ -168,12 +168,13 @@ class HttpControlServerService:
         On Windows the address reuse of the standard library lets a second program share the port.
         Elsewhere it only frees the port of a server that has just ended.
         """
-        server = http.server.ThreadingHTTPServer(
-            (self.__m_host, self.__m_requested_port),
-            partial(SimplyVoiceHttpRequestHandler, dependencies),
-            bind_and_activate=False,
-        )
+        server: http.server.ThreadingHTTPServer | None = None
         try:
+            server = http.server.ThreadingHTTPServer(
+                (self.__m_host, self.__m_requested_port),
+                partial(SimplyVoiceHttpRequestHandler, dependencies),
+                bind_and_activate=False,
+            )
             if sys.platform == "win32":
                 server.allow_reuse_address = False
                 server.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -181,7 +182,8 @@ class HttpControlServerService:
             server.server_activate()
             return server
         except Exception:
-            server.server_close()
+            if server is not None:
+                server.server_close()
             raise
         finally:
             pass

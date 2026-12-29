@@ -95,8 +95,9 @@ class WasapiRenderEndpoint:
     def m_get_name(self) -> str:
         """Return the name Windows shows for the speaker."""
         store_pointer = ctypes.c_void_p()
-        name_value = WasapiPropVariantStruct()
+        name_value: WasapiPropVariantStruct | None = None
         try:
+            name_value = WasapiPropVariantStruct()
             if self.__m_device is None:
                 return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
             hresult = WasapiComVtableCaller.s_CallHr(
@@ -124,8 +125,9 @@ class WasapiRenderEndpoint:
         except Exception:
             return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
         finally:
-            with contextlib.suppress(Exception):
-                ctypes.windll.ole32.PropVariantClear(ctypes.byref(name_value))
+            if name_value is not None:
+                with contextlib.suppress(Exception):
+                    ctypes.windll.ole32.PropVariantClear(ctypes.byref(name_value))
             WasapiComVtableCaller.s_ReleaseCom(store_pointer)
 
     def m_activate_client(self) -> ctypes.c_void_p | None:

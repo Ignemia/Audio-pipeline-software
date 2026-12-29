@@ -401,8 +401,9 @@ class DenoiseInferenceWorker:
 
     def __m_thread_main(self) -> bool:
         """Drain, and sleep a millisecond when nothing is queued."""
-        priority = AudioThreadPriority()
+        priority: AudioThreadPriority | None = None
         try:
+            priority = AudioThreadPriority()
             priority.m_raise()
             while self.__m_thread.m_begin_round():
                 waiting = self.__m_wanted_stream != self.__m_done_stream
@@ -412,7 +413,8 @@ class DenoiseInferenceWorker:
         except Exception:
             return False
         finally:
-            priority.m_restore()
+            if priority is not None:
+                priority.m_restore()
 
     def m_start(self) -> ServiceResult[bool]:
         """Start the thread (idempotent), or keep one that was too busy to stop."""

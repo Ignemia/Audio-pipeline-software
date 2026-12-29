@@ -304,8 +304,9 @@ class VadInferenceWorker:
 
     def __m_thread_main(self) -> int:
         """Worker loop: drain the ring, infer, sleep briefly when idle."""
-        priority = AudioThreadPriority()
+        priority: AudioThreadPriority | None = None
         try:
+            priority = AudioThreadPriority()
             priority.m_raise()
             self.__m_is_inline = False
             idle_s = SpeechGateConstants.WORKER_IDLE_SLEEP_MS / TimeUnitConstants.MS_PER_SEC
@@ -322,7 +323,8 @@ class VadInferenceWorker:
             self.__m_latch_fault(exc)
             return 1
         finally:
-            priority.m_restore()
+            if priority is not None:
+                priority.m_restore()
 
     def __m_clear_queues(self) -> bool:
         """Drop what was queued before a new worker thread."""

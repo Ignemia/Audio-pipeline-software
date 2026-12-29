@@ -131,19 +131,21 @@ class DspWorkerThread:
 
         The thread works on at normal priority when Windows refuses, and on other systems.
         """
-        priority = AudioThreadPriority()
+        priority: AudioThreadPriority | None = None
         try:
+            priority = AudioThreadPriority()
             priority.m_raise()
             return self.__m_dsp_worker_loop()
         except Exception:
             return 0
         finally:
-            priority.m_restore()
+            if priority is not None:
+                priority.m_restore()
 
     def __m_dsp_worker_loop(self) -> int:
         """Apply queued node commands between blocks, then pull and process mic blocks."""
-        this_worker = threading.current_thread()
         try:
+            this_worker = threading.current_thread()
             DspLog.s_MarkRealtimeThread()
             while (
                 not self.__m_stop_event.is_set()
@@ -166,4 +168,4 @@ class DspWorkerThread:
             return self.__m_blocks_processed
         finally:
             DspLog.s_UnmarkRealtimeThread()
-            self.__m_executor.m_detach_worker(this_worker)
+            self.__m_executor.m_detach_worker(threading.current_thread())

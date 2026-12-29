@@ -65,9 +65,9 @@ class EngineBlockProcessor:
         A filter that refuses the rate is logged and stops nothing: a dead microphone would be
         worse than one bad filter.
         """
-        block_size = config.m_get_buffer_size_samples()
         sample_rate = config.m_sample_rate
         try:
+            block_size = config.m_get_buffer_size_samples()
             converted = self.__m_resampler.m_configure(config.m_input_sample_rate, sample_rate)
             if converted.m_is_err():
                 raise RuntimeError(converted.m_get_message())

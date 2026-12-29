@@ -78,9 +78,9 @@ class FrontendBuilder:
 
     def __m_build(self, target: BuildTarget) -> bool:
         """Make the build in a folder of its own, check it and swap it in."""
-        started = time.monotonic()
         staging = self.__m_root / BuilderConstants.WORK_DIR / f"{target.m_name}-new"
         try:
+            started = time.monotonic()
             node = self.__m_tools.m_find_node()
             print(BuilderConstants.MSG_BUILDING.format(label=target.m_label), flush=True)
             self.__m_packages.m_ensure()

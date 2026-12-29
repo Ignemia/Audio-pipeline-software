@@ -16,6 +16,9 @@ _BEFORE_TRY: tuple[type[ast.stmt], ...] = (
     ast.Global,
     ast.Nonlocal,
 )
+# Start values that only make an empty container; ctypes makes the ones Windows writes into.
+_EMPTY_CONTAINERS: tuple[str, ...] = ("list", "dict", "set", "tuple", "bytearray", "deque")
+_CTYPES_PREFIX: str = "ctypes.c_"
 
 
 def Naming_To_Snake_Case(name: str) -> str:
@@ -89,11 +92,40 @@ def Ast_Has_Docstring(func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool
         pass
 
 
-def Ast_Check_Around_Try(body: list[ast.stmt], try_index: int) -> str:
-    """Return what is wrong with the statements around the try block and inside it; else ''."""
+def Ast_Is_Start_Value(value: ast.expr | None) -> bool:
+    """Return True when the value calls nothing, except for making an empty container."""
     try:
-        if any(not isinstance(stmt, _BEFORE_TRY) for stmt in body[:try_index]):
+        if value is None or isinstance(value, ast.Lambda):
+            return True
+        for node in ast.walk(value):
+            if not isinstance(node, ast.Call):
+                continue
+            made = ast.unparse(node.func).split("[")[0]
+            is_container = made in _EMPTY_CONTAINERS or made.startswith(_CTYPES_PREFIX)
+            if not is_container or node.args or node.keywords:
+                return False
+        return True
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Ast_Check_Around_Try(body: list[ast.stmt], try_index: int, allows_calls: bool) -> str:
+    """Return what is wrong with the statements around the try block and inside it; else ''.
+
+    allows_calls: the values before the try block may come from calls (tests build their rig there).
+    """
+    try:
+        before = body[:try_index]
+        if any(not isinstance(stmt, _BEFORE_TRY) for stmt in before):
             return "only assignments and definitions may stand before the try block"
+        if not allows_calls and not all(
+            Ast_Is_Start_Value(stmt.value)
+            for stmt in before
+            if isinstance(stmt, (ast.Assign, ast.AnnAssign))
+        ):
+            return "a value from a call must be assigned inside the try block"
         if len(body) > try_index + 1:
             return "nothing may stand after the try block"
         try_stmt = body[try_index]
@@ -109,9 +141,12 @@ def Ast_Check_Around_Try(body: list[ast.stmt], try_index: int) -> str:
 
 
 def Ast_Check_Try_Except_Finally(
-    func_node: ast.FunctionDef | ast.AsyncFunctionDef,
+    func_node: ast.FunctionDef | ast.AsyncFunctionDef, allows_calls: bool
 ) -> tuple[bool, str]:
-    """Verify function wraps logic in try...except...finally with no return in finally."""
+    """Verify function wraps logic in try...except...finally with no return in finally.
+
+    allows_calls: see Ast_Check_Around_Try.
+    """
     status: tuple[bool, str] = (False, "Missing try...except...finally block")
     try:
         if Ast_Has_Decorator(func_node, "abstractmethod") or Ast_Has_Decorator(
@@ -132,7 +167,7 @@ def Ast_Check_Try_Except_Finally(
             for inner in ast.walk(fin_stmt):
                 if isinstance(inner, ast.Return):
                     return (False, "return statement forbidden inside finally clause")
-        around = Ast_Check_Around_Try(body, body.index(try_stmt))
+        around = Ast_Check_Around_Try(body, body.index(try_stmt), allows_calls)
         return (not around, around)
     except Exception as exc:
         return (False, f"AST inspection error: {exc}")

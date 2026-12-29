@@ -330,6 +330,10 @@ class TestPythonStandardsScanner:
             ("{doc}{unfinished}", "missing finally"),
             ("{doc}{unfinished}        finally:\n            return False\n", "inside finally"),
             ("{doc}        result: bool = False\n        count = 1\n{shell}", ""),
+            ("{doc}        result = self.m_run()\n{shell}", "inside the try block"),
+            ("{doc}        result = [0, len(self.m_all)]\n{shell}", "inside the try block"),
+            ("{doc}        seen = list(self.m_all)\n{shell}", "inside the try block"),
+            ("{doc}        seen: set[str] = set()\n        out = ctypes.c_void_p()\n{shell}", ""),
         ],
     )
     def test_reports_work_outside_the_try_block(
