@@ -20,7 +20,11 @@ from src.win32 import GlobalHotkeyListener
 
 @pytest.mark.skipif(sys.platform != "win32", reason="native Windows window")
 class TestGameWarningWindow:
-    """Opened off the hotkeys, so nothing on the machine is disturbed."""
+    """Opened hidden and without the hotkeys, so nothing on the machine is disturbed."""
+
+    HIDDEN: int = 0
+    SHOWN_WITHOUT_ACTIVATING: int = 4
+    APP_SHOWS_WITH: int = GameWarningWindow.SHOW_WITHOUT_FOCUS  # before a test hides it
 
     EXTENDED_STYLE: int = -20
     NEVER_ACTIVATE: int = 0x08000000
@@ -30,8 +34,9 @@ class TestGameWarningWindow:
 
     @pytest.fixture(autouse=True)
     def m_prepare(self, monkeypatch: pytest.MonkeyPatch) -> bool:
-        """No global hotkeys during tests."""
+        """No global hotkeys and nothing on the screen during tests."""
         try:
+            monkeypatch.setattr(GameWarningWindow, "SHOW_WITHOUT_FOCUS", self.HIDDEN)
             monkeypatch.setattr(GlobalHotkeyListener, "m_start", lambda _: True)
             self.m_seen: list[GameWarningAction] = []
             self.m_done: threading.Event = threading.Event()
@@ -218,9 +223,25 @@ class TestGameWarningWindow:
         finally:
             pass
 
+    def test_a_test_shows_nothing(self) -> None:
+        """The window works, but nobody at the computer sees it."""
+        try:
+            window = GameWarningWindow()
+            assert window.m_show(self.m_choose).m_is_ok()
+            if sys.platform == "win32":
+                found = self.s_Find()
+                assert found != 0
+                assert not ctypes.WinDLL("user32").IsWindowVisible(ctypes.c_void_p(found))
+            assert window.m_close() and self.s_WaitClosed()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_it_never_takes_the_keyboard(self) -> None:
         """A full-screen game minimizes when it loses the focus, to a click just the same."""
         try:
+            assert self.APP_SHOWS_WITH == self.SHOWN_WITHOUT_ACTIVATING
             window = GameWarningWindow()
             assert window.m_show(self.m_choose).m_is_ok()
             if sys.platform == "win32":
