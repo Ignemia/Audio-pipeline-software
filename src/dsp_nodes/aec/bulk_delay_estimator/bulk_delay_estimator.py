@@ -39,7 +39,6 @@ class BulkDelayEstimator:
             self.__m_is_locked: bool = False
             self.__m_delay_jumped: bool = False
             self.__m_has_aligned: bool = False  # nothing learned at any delay before
-            self.__m_psr_score: float = DspConstants.ZERO
             if not self.m_configure(sample_rate):
                 raise RuntimeError("Failed configuring BulkDelayEstimator")
         except Exception as exc:
@@ -73,7 +72,6 @@ class BulkDelayEstimator:
             self.__m_is_locked = False
             self.__m_delay_jumped = False
             self.__m_has_aligned = False
-            self.__m_psr_score = DspConstants.ZERO
             return self.m_clear_history()
         except Exception:
             return False
@@ -176,7 +174,6 @@ class BulkDelayEstimator:
                 self.__m_count_missed_peak()
                 return False
             peak_idx, psr = res
-            self.__m_psr_score = psr
             min_psr = (
                 AecConstants.CORR_RELOCK_MIN_PSR
                 if self.__m_is_locked
@@ -267,17 +264,11 @@ class BulkDelayEstimator:
         try:
             block_length = int(ref_in.shape[0])
             hist_len = self.__m_ref_hist.shape[0]
-            if block_length >= hist_len:
-                newest = slice(block_length - hist_len, block_length)
-                np.copyto(self.__m_ref_hist, ref_in[newest], casting="unsafe")
-                np.copyto(self.__m_mic_hist, mic_in[newest], casting="unsafe")
-            else:
-                keep = hist_len - block_length
-                self.__m_ref_hist[:keep] = self.__m_ref_hist[block_length:]
-                self.__m_ref_hist[keep:] = ref_in[:block_length]
-                self.__m_mic_hist[:keep] = self.__m_mic_hist[block_length:]
-                self.__m_mic_hist[keep:] = mic_in[:block_length]
-
+            keep = hist_len - block_length
+            self.__m_ref_hist[:keep] = self.__m_ref_hist[block_length:]
+            self.__m_ref_hist[keep:] = ref_in[:block_length]
+            self.__m_mic_hist[:keep] = self.__m_mic_hist[block_length:]
+            self.__m_mic_hist[keep:] = mic_in[:block_length]
             return True
         except Exception as exc:
             raise RuntimeError(f"Delay search history failed: {exc}") from exc

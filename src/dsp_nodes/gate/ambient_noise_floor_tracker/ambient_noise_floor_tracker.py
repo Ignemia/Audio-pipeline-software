@@ -13,7 +13,6 @@ class AmbientNoiseFloorTracker:
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
         """Initialize the minimum-statistics ring buffer."""
         try:
-            self.m_sample_rate: int = sample_rate
             self.__m_sub_len: int = 1
             self.__m_prime_samples: int = 1
             self.__m_sub_ring: np.ndarray = np.full(
@@ -26,7 +25,6 @@ class AmbientNoiseFloorTracker:
             self.__m_cur_sub_min: float = DspConstants.ZERO
             self.__m_cur_sub_max: float = DspBaseConstants.SILENCE_DBFS
             self.__m_cur_sub_sum: float = DspConstants.ZERO
-            self.__m_cur_sub_n: int = 0
             self.__m_floor_dbfs: float = GateConstants.FLOOR_INIT_DBFS
             self.__m_initialized: bool = False
             self.__m_seen_active_samples: int = 0
@@ -42,7 +40,6 @@ class AmbientNoiseFloorTracker:
         """Update sub-window lengths and startup guard for sample_rate."""
         try:
             rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            self.m_sample_rate = rate_hz
             self.__m_sub_len = max(
                 1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_SUBWIN_MS, rate_hz)
             )
@@ -64,7 +61,6 @@ class AmbientNoiseFloorTracker:
             self.__m_cur_sub_min = DspConstants.ZERO
             self.__m_cur_sub_max = DspBaseConstants.SILENCE_DBFS
             self.__m_cur_sub_sum = DspConstants.ZERO
-            self.__m_cur_sub_n = 0
             self.__m_floor_dbfs = GateConstants.FLOOR_INIT_DBFS
             self.__m_initialized = False
             self.__m_seen_active_samples = 0
@@ -82,12 +78,11 @@ class AmbientNoiseFloorTracker:
             self.__m_cur_sub_min = min(self.__m_cur_sub_min, blk_min)
             self.__m_cur_sub_max = max(self.__m_cur_sub_max, blk_max)
             self.__m_cur_sub_sum += blk_mean * float(count)
-            self.__m_cur_sub_n += count
             self.__m_sub_cnt += count
             if self.__m_sub_cnt < self.__m_sub_len:
                 return True
 
-            sub_mean = self.__m_cur_sub_sum / float(max(1, self.__m_cur_sub_n))
+            sub_mean = self.__m_cur_sub_sum / float(max(1, self.__m_sub_cnt))
             spread = self.__m_cur_sub_max - self.__m_cur_sub_min
             if (
                 spread < GateConstants.FLOOR_STATIONARY_SPREAD_MAX_DB
@@ -116,7 +111,6 @@ class AmbientNoiseFloorTracker:
             self.__m_cur_sub_min = DspConstants.ZERO
             self.__m_cur_sub_max = DspBaseConstants.SILENCE_DBFS
             self.__m_cur_sub_sum = DspConstants.ZERO
-            self.__m_cur_sub_n = 0
             return True
         except Exception as exc:
             raise RuntimeError(f"Noise floor window failed: {exc}") from exc

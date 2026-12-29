@@ -1,11 +1,13 @@
-"""Gain and polarity constants for passthrough placeholder nodes."""
+"""Gain, polarity and title constants for passthrough placeholder nodes."""
 
 from src.dsp_core import DspBaseConstants
 
 
 class PassthroughConstants:
-    """Gain bounds and messages."""
+    """Gain bounds, titles and messages."""
 
+    ANC_INPUT_TITLE: str = "ANC Mic Input"
+    ANC_FILTER_TITLE: str = "ANC Filter"
     MIN_GAIN_DB: float = -48.0
     MAX_GAIN_DB: float = 48.0
     MSG_INVALID_GAIN: str = (

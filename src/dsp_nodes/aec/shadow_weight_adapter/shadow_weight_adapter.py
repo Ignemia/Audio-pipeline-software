@@ -103,12 +103,10 @@ class ShadowWeightAdapter:
             error_total = float(np.sum(self.__m_error_power))
             if echo_total <= AecConstants.VALIN_YY_MIN_SUM:
                 return False
-            leakage = min(
+            leakage = DspUnitConverter.s_Clamp(
+                error_total / (echo_total + DspPrimitiveConstants.EPSILON),
+                AecConstants.VALIN_ETA_MIN,
                 AecConstants.VALIN_ETA_MAX,
-                max(
-                    AecConstants.VALIN_ETA_MIN,
-                    error_total / (echo_total + DspPrimitiveConstants.EPSILON),
-                ),
             )
             self.__m_leak_est = OnePoleSmoother.s_BlendRiseFall(
                 self.__m_leak_est,

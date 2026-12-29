@@ -51,9 +51,8 @@ class AecConstants:
     # User settings, their ranges and defaults (same document, sections 2.2, 2.3 and 3). A new
     # node is in Basic mode, so what the strength sets starts at what the default strength gives.
     # The step size is the highest learning rate itself. Larger: it learns faster but less
-    # stably, the sensitivity sees double talk sooner,
-    # the depth and the strengths cut more, a higher gain floor cuts less, a longer RT60
-    # expects more reverberation.
+    # stably, the sensitivity sees double talk sooner, the depth and the strengths cut more,
+    # a higher gain floor cuts less, a longer RT60 expects more reverberation.
     MIN_STEP_SIZE: float = 0.20
     MAX_STEP_SIZE: float = 0.85
     DEFAULT_STEP_SIZE: float = round(
@@ -177,14 +176,13 @@ class AecConstants:
     DTD_CORR_SLOPE: float = 0.40
     DTD_EXCESS_BASE: float = 2.2
 
-    # The post filter's bin count.
     POST_BINS: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1  # post filter spectra
-    # Residual echo suppression in the STFT (same document, 2.2 and 2.6). Gain and spectrum
-    # smoothing near 1 react slowly; a larger beta or path gain removes more.
     # The STFT delays the sound by its overlap; a cleared one is filled after as many samples.
     POST_OVERLAP_SAMPLES: int = (
         DspPrimitiveConstants.DEFAULT_STFT_SIZE - DspPrimitiveConstants.DEFAULT_STFT_HOP
     )
+    # Residual echo suppression in the STFT (same document, 2.2 and 2.6). Gain and spectrum
+    # smoothing near 1 react slowly; a larger beta or path gain removes more.
     POST_PSD_RING_FRAMES: int = 32
     POST_GAIN_ATTACK: float = 0.72
     POST_GAIN_RELEASE: float = 0.45

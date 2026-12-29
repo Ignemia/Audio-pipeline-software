@@ -13,7 +13,7 @@ from src.dsp_nodes.io_common import IoNodeConstants
 from src.dsp_nodes.limiter import LimiterConstants, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.node_parameter_rules import NodeParameterRules
-from src.dsp_nodes.passthrough import PassthroughAudioNode
+from src.dsp_nodes.passthrough import PassthroughAudioNode, PassthroughConstants
 from src.dsp_nodes.speech_gate import (
     SpeechGateConstants,
     SpeechGateNode,
@@ -67,11 +67,11 @@ class DefaultNodeCatalog:
                     for position, (node_id, display_name, node_class) in enumerate(chain)
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.ANC_INPUT, "ANC Mic Input", stub),
+                    NodeMeta(NodeIds.ANC_INPUT, PassthroughConstants.ANC_INPUT_TITLE, stub),
                     PassthroughAudioNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.ANC_FILTER, "ANC Filter", stub),
+                    NodeMeta(NodeIds.ANC_FILTER, PassthroughConstants.ANC_FILTER_TITLE, stub),
                     PassthroughAudioNode,
                 ),
             )
