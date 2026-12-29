@@ -1,7 +1,6 @@
 """End-to-end live HTTP integration tests for Phase 2 REST API, PCM stream, and A/B Review."""
 
 import http.client
-import re
 import time
 import urllib.request
 from pathlib import Path
@@ -17,10 +16,10 @@ from tests.support.api_harness import ApiHarness
 
 
 class TestPhase2LiveHttpApi:
-    """End-to-end REST, PCM stream, Dual-Track A/B recording, and static GUI asset tests."""
+    """End-to-end REST, PCM stream, and Dual-Track A/B recording tests."""
 
     def test_health_devices_state_global_and_error_guards(self, tmp_path: Path) -> None:
-        """Verify health, device discovery, global updates, HTTP error codes, & review assets."""
+        """Verify health, device discovery, global updates, and HTTP error codes."""
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             code, health = h.m_request_json("GET", "/api/health")
@@ -46,21 +45,6 @@ class TestPhase2LiveHttpApi:
             assert code == 405
             code, _ = h.m_request_json("GET", "/api/does-not-exist")
             assert code == 404
-
-            with urllib.request.urlopen(
-                f"http://127.0.0.1:{h.m_port}/review.html", timeout=5
-            ) as r_html:
-                assert r_html.status == 200
-                review_body = r_html.read().decode("utf-8")
-                assert 'href="index.html#compare"' in review_body
-            js_match = re.search(r'src="(/assets/[^"]+\.js)"', review_body)
-            assert js_match is not None, f"Missing Vite JS script in review.html: {review_body}"
-            with urllib.request.urlopen(
-                f"http://127.0.0.1:{h.m_port}{js_match.group(1)}", timeout=5
-            ) as r_js:
-                assert r_js.status == 200
-                # The old address only forwards to the Compare tab.
-                assert b"index.html" in r_js.read()
         except Exception:
             raise
         finally:

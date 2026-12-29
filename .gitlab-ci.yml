@@ -29,6 +29,21 @@ sca:ruff-and-pyrefly:
       - reports/pyrefly_findings.txt
     expire_in: 14 days
 
+sca:frontend:
+  stage: sca
+  image: node:22-trixie-slim
+  before_script:
+    # The builder and check:standards are Python scripts that need only the standard library.
+    - apt-get update && apt-get install -y --no-install-recommends git python3 python-is-python3
+  script:
+    # The same command as in setup and start: it installs the packages and builds both pages.
+    - python tools/frontend_builder/__init__.py
+    - npm --prefix frontend run check:standards
+    - npm --prefix frontend run typecheck
+    - npm --prefix frontend test
+    - git status --porcelain
+    - test -z "$(git status --porcelain)"
+
 test:pytest:
   stage: test
   cache:

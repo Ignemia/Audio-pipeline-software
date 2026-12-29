@@ -75,10 +75,25 @@ data/vad/
 # Untracked agent continuity store (memories, conversation logs, research dossiers, papers)
 agent_memory/
 
-# Frontend workspace (built webapp dist is tracked so backend works out-of-the-box)
+# Frontend workspace. The builds are made by setup and start (tools/frontend_builder);
+# frontend/webapp/dist is covered by dist/ above.
 node_modules/
-!frontend/webapp/dist/
-!frontend/webapp/dist/**
+/frontend/.build/
+
+# The built documentation deck, beside the hand-written plans (docs/plans/*.md, _legacy/)
+/docs/plans/index.html
+/docs/plans/build-stamp.json
+/docs/plans/assets/
+/docs/plans/deck_data/
+
+# Generated deck data, beside the tracked phases.json, milestones.json and plans/
+/docs/deck_data/cfg/
+/docs/deck_data/uml.bundle.json
+/docs/deck_data/modules.bundle.json
+/docs/deck_data/metadata.json
+
+# The sound devices of this computer (setup.sh --docker)
+/docker-compose.override.yml
 
 # Local tool artefacts (not source)
 .licenses/

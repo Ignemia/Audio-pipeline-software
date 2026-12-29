@@ -8,6 +8,7 @@ import struct
 import threading
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -21,6 +22,7 @@ from src.api import (
     SimplyVoiceHttpRequestHandler,
 )
 from src.diagnostics import RuntimeLog
+from tests.support.built_web_page import BuiltWebPage
 
 
 class TestHttpControlServerLifecycle:
@@ -52,10 +54,11 @@ class TestHttpControlServerLifecycle:
         finally:
             pass
 
-    def test_server_live_lifecycle_and_static_serving(self) -> None:
-        """Start server, fetch mockup pages over HTTP, and shut down cleanly."""
+    def test_server_live_lifecycle_and_static_serving(self, tmp_path: Path) -> None:
+        """Start server, fetch both pages and their assets over HTTP, and shut down cleanly."""
         try:
-            server = HttpControlServerService(host="127.0.0.1", port=0)
+            page = BuiltWebPage.s_Make(tmp_path / "dist")
+            server = HttpControlServerService(host="127.0.0.1", port=0, webapp_dir=page)
 
             assert server.m_get_status() == HttpServerStatus.NOT_INITIATED
             assert not server.m_is_running()
@@ -80,27 +83,32 @@ class TestHttpControlServerLifecycle:
                     assert 'id="ra-workstation-root"' in body
 
                 js_match = re.search(r'src="(/assets/[^"]+\.js)"', body)
-                assert js_match is not None, f"Missing Vite JS asset in index.html: {body}"
+                assert js_match is not None, f"Missing JS asset in index.html: {body}"
                 req_js = urllib.request.Request(f"{base_url}{js_match.group(1)}")
                 with urllib.request.urlopen(req_js, timeout=3.0) as resp:
                     assert resp.status == 200
                     assert "javascript" in resp.headers.get("Content-Type", "")
-                    body_js = resp.read().decode("utf-8")
-                    assert len(body_js) > 1000
+                    assert "ra-workstation-root" in resp.read().decode("utf-8")
 
                 css_match = re.search(r'href="(/assets/[^"]+\.css)"', body)
-                assert css_match is not None, f"Missing Vite CSS asset in index.html: {body}"
+                assert css_match is not None, f"Missing CSS asset in index.html: {body}"
                 req_css = urllib.request.Request(f"{base_url}{css_match.group(1)}")
                 with urllib.request.urlopen(req_css, timeout=3.0) as resp:
                     assert resp.status == 200
                     assert "text/css" in resp.headers.get("Content-Type", "")
-                    body_css = resp.read().decode("utf-8")
-                    assert ".ra-workstation" in body_css
+                    assert resp.read().decode("utf-8") == BuiltWebPage.STYLE
 
                 req_review = urllib.request.Request(f"{base_url}/review.html")
                 with urllib.request.urlopen(req_review, timeout=3.0) as resp:
                     assert resp.status == 200
                     assert "text/html" in resp.headers.get("Content-Type", "")
+                    review_body = resp.read().decode("utf-8")
+                    assert 'href="index.html#compare"' in review_body
+                review_js = re.search(r'src="(/assets/[^"]+\.js)"', review_body)
+                assert review_js is not None, f"Missing JS asset in review.html: {review_body}"
+                with urllib.request.urlopen(f"{base_url}{review_js[1]}", timeout=3.0) as resp:
+                    # The old address only forwards to the Compare tab.
+                    assert b"index.html" in resp.read()
 
                 req_head = urllib.request.Request(f"{base_url}/", method="HEAD")
                 with urllib.request.urlopen(req_head, timeout=3.0) as resp:
@@ -124,11 +132,17 @@ class TestHttpControlServerLifecycle:
             pass
 
     def test_abrupt_keep_alive_disconnect_emits_no_stderr_traceback(
-        self, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+        self,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
     ) -> None:
         """Abrupt TCP RST on idle HTTP/1.1 keep-alive sockets must not print tracebacks."""
         server = HttpControlServerService(
-            host="127.0.0.1", port=0, keep_alive_timeout_s=5.0
+            host="127.0.0.1",
+            port=0,
+            webapp_dir=BuiltWebPage.s_Make(tmp_path / "dist"),
+            keep_alive_timeout_s=5.0,
         )
         handled = threading.Semaphore(0)
         run_request = socketserver.ThreadingMixIn.process_request_thread
@@ -174,11 +188,14 @@ class TestHttpControlServerLifecycle:
             server.m_stop()
 
     def test_idle_keep_alive_connection_times_out_cleanly(
-        self, capsys: pytest.CaptureFixture[str]
+        self, capsys: pytest.CaptureFixture[str], tmp_path: Path
     ) -> None:
         """Idle HTTP/1.1 keep-alive connections must close cleanly after keep_alive_timeout_s."""
         server = HttpControlServerService(
-            host="127.0.0.1", port=0, keep_alive_timeout_s=0.15
+            host="127.0.0.1",
+            port=0,
+            webapp_dir=BuiltWebPage.s_Make(tmp_path / "dist"),
+            keep_alive_timeout_s=0.15,
         )
         assert server.m_start().m_is_ok()
         port = server.m_get_port()

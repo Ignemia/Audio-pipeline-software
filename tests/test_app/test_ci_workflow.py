@@ -1,4 +1,4 @@
-"""The GitHub workflow fails when it should: first failing command, stale built pages."""
+"""The CI jobs fail when they should: first failing command, pages that cannot be built."""
 
 import re
 from pathlib import Path
@@ -34,17 +34,17 @@ class TestCiWorkflow:
         finally:
             pass
 
-    def test_a_forgotten_build_fails(self) -> None:
-        """After its build, the frontend job compares webapp and deck with the committed ones."""
+    def test_both_pages_are_built_and_stay_out_of_git(self) -> None:
+        """Nobody commits a build, so CI makes one as setup does, then looks for changed files."""
         try:
-            steps = self.c_Steps()
-            build = next(i for i, step in enumerate(steps) if "frontend run build" in step)
-            for built in ("frontend/webapp/dist", "docs/plans/index.html docs/plans/assets"):
-                compare = rf"git diff --cached .*--exit-code -- {built}"
-                assert any(re.search(compare, step) for step in steps[build + 1 :]), built
-            checkout = next(i for i, step in enumerate(steps) if "core.autocrlf false" in step)
-            assert "actions/checkout" in steps[checkout + 1]
-            assert checkout < build
+            github = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+            gitlab = (ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
+            for text in (github, gitlab):
+                build = text.index("python tools/frontend_builder/__init__.py\n")
+                assert text.index('test -z "$(git status --porcelain)"') > build
+                for command in ("run check:standards", "run typecheck", "test"):
+                    assert f"npm --prefix frontend {command}\n" in text[build:], command
+            assert "git diff --cached" not in github, "there is no committed build to compare"
         except Exception:
             raise
         finally:

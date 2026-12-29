@@ -4,48 +4,35 @@ import os
 from pathlib import Path
 
 from src.api import HttpServerConstants, StaticAssetService
+from tools.frontend_builder import BuildTarget
 
 
 class TestStaticAssetService:
     """Test suite verifying path resolution, asset reading, and path traversal security."""
 
-    def setup_method(self) -> bool:
-        """Bind StaticAssetService to repository mockup directory."""
+    def test_a_built_page_is_served(self, tmp_path: Path) -> None:
+        """'/' and '' are index.html; the other page and the assets come by their names."""
         try:
-            repo_root = Path(__file__).resolve().parent.parent.parent
-            self.m_mockup_dir: Path = repo_root / HttpServerConstants.WEBAPP_REL_DIR
-            self.m_static_service: StaticAssetService = StaticAssetService(
-                root_dir=self.m_mockup_dir
-            )
-            return True
+            files = {"index.html": b"start", "review.html": b"review", "assets/index-1.js": b"code"}
+            for name, content in files.items():
+                (tmp_path / name).parent.mkdir(exist_ok=True)
+                (tmp_path / name).write_bytes(content)
+            service = StaticAssetService(root_dir=tmp_path)
+            for address, content in {"/": b"start", "": b"start", **files}.items():
+                resolved = service.m_resolve_asset_path(address)
+                assert resolved is not None, address
+                assert service.m_read_asset_bytes(resolved) == content
         except Exception:
             raise
         finally:
             pass
 
-    def test_root_resolves_to_index_html(self) -> None:
-        """Verify that '/' and '' resolve to index.html in the mockup directory."""
+    def test_the_builder_writes_where_the_app_reads(self) -> None:
+        """The folder of the web interface is named in the server and in the builder."""
         try:
-            resolved = self.m_static_service.m_resolve_asset_path("/")
-            assert resolved is not None
-            assert resolved.name == "index.html"
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_webapp_dist_assets_exist(self) -> None:
-        """Verify that built Vite index.html, review.html, and assets/ resolve cleanly."""
-        try:
-            for filename in ("index.html", "review.html"):
-                resolved = self.m_static_service.m_resolve_asset_path(filename)
-                assert resolved is not None, f"Asset {filename} failed to resolve"
-                assert resolved.is_file()
-                content = self.m_static_service.m_read_asset_bytes(resolved)
-                assert content is not None
-                assert len(content) > 0
-            asset_files = list((self.m_mockup_dir / "assets").glob("*"))
-            assert len(asset_files) >= 2
+            target = BuildTarget.s_Webapp()
+            page = f"{HttpServerConstants.WEBAPP_REL_DIR}/{HttpServerConstants.DEFAULT_INDEX_FILE}"
+            assert f"{target.m_output_dir}/{target.m_index}" == page
         except Exception:
             raise
         finally:

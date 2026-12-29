@@ -1,1 +1,0 @@
-{"class_id":602,"class_name":"IDenoiseEngineFactory","file":"src/dsp_nodes/denoise/i_denoise_engine_factory/i_denoise_engine_factory.py","methods":{"m_create":{"fn":"m_create","nodes":[[0,"entry","enter m_create()"],[1,"exit","end"]],"edges":[[0,1,"then"]]}}}

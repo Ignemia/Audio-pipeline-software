@@ -55,12 +55,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      # The file names in dist come from the sources' bytes: keep LF, as the committed build has.
-      - name: Check out with LF line endings
-        run: git config --global core.autocrlf false
       - uses: actions/checkout@v5
 
-      # check:standards is a Python script that needs only the standard library.
+      # The builder and check:standards are Python scripts that need only the standard library.
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -69,29 +66,21 @@ jobs:
         with:
           node-version: "22"
 
+      # The same command as in setup and start: it installs the packages and builds both pages.
       # bash stops at the first failure; PowerShell, the default here, reports only the last one.
-      - name: Frontend standards, typecheck, tests, and build
+      - name: Build, frontend standards, typecheck, and tests
         shell: bash
         run: |
-          npm --prefix frontend ci
+          python tools/frontend_builder/__init__.py
           npm --prefix frontend run check:standards
           npm --prefix frontend run typecheck
           npm --prefix frontend test
-          npm --prefix frontend run build
 
-      # Users and the Docker image run the committed dist, not this build.
-      - name: The committed webapp is the build of these sources
+      - name: The builds are ignored by git and change no tracked file
         shell: bash
         run: |
-          git add --all -- frontend/webapp/dist
-          git diff --cached --stat --exit-code -- frontend/webapp/dist
-
-      # The deck is opened from the committed files; its data is checked by the lint job.
-      - name: The committed documentation deck is the build of these sources
-        shell: bash
-        run: |
-          git add --all -- docs/plans/index.html docs/plans/assets
-          git diff --cached --stat --exit-code -- docs/plans/index.html docs/plans/assets
+          git status --porcelain
+          test -z "$(git status --porcelain)"
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})
