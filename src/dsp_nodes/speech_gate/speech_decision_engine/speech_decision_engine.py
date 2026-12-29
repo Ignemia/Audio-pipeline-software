@@ -42,6 +42,7 @@ class SpeechDecisionEngine:
                 SpeechGateConstants.HOP_QUEUE_CAPACITY, dtype=np.float32
             )
             self.__m_since_hop: int = 0
+            self.__m_blocks_since_hop: int = 0
             self.__m_last_probability: float = 0.0
             self.__m_drop_stale_hops: bool = False
         except Exception as exc:
@@ -89,6 +90,7 @@ class SpeechDecisionEngine:
             self.__m_fsm.m_reset()
             self.__m_level.m_reset()
             self.__m_since_hop = 0
+            self.__m_blocks_since_hop = 0
             self.__m_last_probability = 0.0
             self.__m_drop_stale_hops = True
             return True
@@ -130,6 +132,7 @@ class SpeechDecisionEngine:
             if start_result.m_is_ok():
                 self.__m_async = True
                 self.__m_since_hop = 0
+                self.__m_blocks_since_hop = 0
             return start_result
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
@@ -189,8 +192,10 @@ class SpeechDecisionEngine:
             count = 0 if self.__m_drop_stale_hops else self.__m_step_queued_hops()
             if count <= 0:
                 self.__m_since_hop += sample_count
+                self.__m_blocks_since_hop += 1
                 return 0
             self.__m_since_hop = 0
+            self.__m_blocks_since_hop = 0
             return count
         except Exception:
             return 0
@@ -259,13 +264,18 @@ class SpeechDecisionEngine:
             pass
 
     def m_is_faulted(self) -> bool:
-        """Runner exception, runner not ready, or (async) no decision for STALL_MS."""
+        """Runner exception, runner not ready, or (async) no decision for too long.
+
+        Too long is more than STALL_MS and at least STALL_MIN_BLOCKS blocks: one block can be
+        longer than STALL_MS.
+        """
         try:
             if self.__m_host.m_has_fault():
                 return True
             stall_ms = SpeechGateConstants.STALL_MS
             stall = DspUnitConverter.s_MsToSamples(stall_ms, self.__m_sample_rate)
-            return self.__m_async and self.__m_since_hop > stall
+            is_waited_for = self.__m_blocks_since_hop >= SpeechGateConstants.STALL_MIN_BLOCKS
+            return self.__m_async and is_waited_for and self.__m_since_hop > stall
         except Exception:
             return True
         finally:

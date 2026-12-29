@@ -40,6 +40,7 @@ class SpeechGateConstants:
     WARMUP_HOPS: int = 10
     MAX_UNUSABLE_HOPS: int = 2  # this many in a row are a fault, until a usable one
     STALL_MS: int = 500
+    STALL_MIN_BLOCKS: int = 2  # one long block is no stall: its decision comes with the next
     WORKER_IDLE_SLEEP_MS: int = 2
     WORKER_JOIN_TIMEOUT_S: float = 2.0
     WORKER_THREAD_NAME: str = "speech-gate-vad"

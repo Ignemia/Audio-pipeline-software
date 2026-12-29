@@ -27,6 +27,24 @@ BASE = {
 class TestSpeechGateFault:
     """FAIL_OPEN passes audio with a visible fault; FAIL_CLOSED is silent."""
 
+    def test_one_block_longer_than_the_stall_time_is_no_fault(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A block of 512 ms has no decision yet; a second one without any is a stall."""
+        try:
+            runner = ScriptedVadRunner(H.s_Flat(10, 0.02), K.HOP_20MS)
+            node = H.s_Make(runner, BASE, rate=16000)
+            H.s_UseWorkerWithoutThread(monkeypatch, node)
+            block = np.zeros(8192, dtype=np.float32)
+            node.m_process(block)
+            assert not H.s_Metric(node, K.TEL_FAULT)
+            node.m_process(block)
+            assert H.s_Metric(node, K.TEL_FAULT)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_runner_exception_fail_open_passes_audio_and_flags_fault(self) -> None:
         """Runner raising at hop 30 -> audio still flows, vad_fault True, process() never raises."""
         try:
