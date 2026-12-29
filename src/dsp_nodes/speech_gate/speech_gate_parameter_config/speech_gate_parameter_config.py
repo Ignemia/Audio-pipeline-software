@@ -35,16 +35,6 @@ class SpeechGateParameterConfig:
     def __init__(self) -> None:
         """Start from the plan defaults."""
         try:
-            self.m_preset: SpeechGatePresetId = SpeechGatePresetId.CONVERSATION
-            self.m_gate_mode: GateOutputMode = GateOutputMode.GATE
-            self.m_fail_policy: FailPolicy = FailPolicy.FAIL_OPEN
-            self.m_backend: VadBackendId = VadBackendId.SILERO_ONNX
-            self.m_values: dict[str, float] = {}
-            self.m_off_raw: float = C.DEFAULT_OFF_THRESH
-            self.m_singing_opens_gate: bool = C.DEFAULT_SINGING_OPENS_GATE
-            self.m_ptt_release_align: bool = C.DEFAULT_PTT_RELEASE_ALIGN
-            self.m_lookahead_ms: int = C.DEFAULT_LOOKAHEAD_MS
-            self.m_model_path: str = C.DEFAULT_MODEL_PATH
             self.m_restore_defaults({})
         except Exception as exc:
             raise RuntimeError(f"Failed initializing SpeechGateParameterConfig: {exc}") from exc
@@ -85,7 +75,6 @@ class SpeechGateParameterConfig:
         """Reset typed values and write the default map into params."""
         try:
             defaults = SpeechGateParameterConfig.s_Defaults()
-            self.m_preset = SpeechGatePresetId.CONVERSATION
             self.m_gate_mode = GateOutputMode.GATE
             self.m_fail_policy = FailPolicy.FAIL_OPEN
             self.m_backend = VadBackendId.SILERO_ONNX
@@ -195,7 +184,6 @@ class SpeechGateParameterConfig:
             if key in SpeechGatePresetCatalog.s_OwnedKeys():
                 if params.get(key) == value:
                     return True
-                self.m_preset = SpeechGatePresetId.CUSTOM
                 params[P.PRESET] = SpeechGatePresetId.CUSTOM.value
             if key == P.SENSITIVITY:
                 return self.m_apply_sensitivity(SpeechGateParameterConfig.c_ToFloat(value), params)
@@ -239,7 +227,6 @@ class SpeechGateParameterConfig:
     def m_apply_preset(self, preset: str, params: dict[str, object]) -> bool:
         """Load the preset's owned keys (custom keeps current values)."""
         try:
-            self.m_preset = SpeechGatePresetId(preset)
             params[P.PRESET] = preset
             values = SpeechGatePresetCatalog.c_GetPreset(preset)
             if values is None:
