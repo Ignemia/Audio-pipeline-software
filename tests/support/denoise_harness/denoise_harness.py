@@ -4,6 +4,7 @@ from typing import Any
 
 import numpy as np
 
+from src.dsp_inference import GpuSchedulingPriority
 from src.dsp_nodes.denoise import DenoiseNode, DenoiseParamKeys, DenoiseSpeedCheck
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
@@ -34,10 +35,13 @@ class DenoiseHarness:
         factory: FakeDenoiseEngineFactory,
         params: dict[str, object] | None = None,
         rate: int = RATE,
+        gpu_priority: GpuSchedulingPriority | None = None,
     ) -> Any:
         """Build a node, apply params, and load its engine when the factory has one."""
         try:
-            node = DenoiseNode(sample_rate=rate, **DenoiseHarness.s_Parts(factory))
+            node = DenoiseNode(
+                sample_rate=rate, gpu_priority=gpu_priority, **DenoiseHarness.s_Parts(factory)
+            )
             applied = node.m_apply_parameter_batch(
                 {DenoiseParamKeys.LIMIT: DenoiseHarness.WET_ONLY_DB, **(params or {})}
             )

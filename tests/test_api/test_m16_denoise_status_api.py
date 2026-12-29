@@ -8,11 +8,18 @@ import numpy as np
 from src.api import ApiRouter, DenoiseController, HttpMethod
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.dsp_graph import AudioGraphService
-from src.dsp_inference import GpuVendor, InferenceDeviceCatalog, InworldRuntimeState
-from src.dsp_nodes.denoise import DenoiseNode
+from src.dsp_inference import (
+    GpuSchedulingPriority,
+    GpuVendor,
+    InferenceDeviceCatalog,
+    InworldRuntimeState,
+)
+from src.dsp_inference.enums import GpuSchedulingLevel
+from src.dsp_nodes.denoise import DenoiseNode, DenoiseParamKeys
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
+from tests.support.fake_gpu_priority_api import FakeGpuPriorityApi
 from tests.support.stub_device_catalog import StubDeviceCatalog
 
 
@@ -108,6 +115,27 @@ class TestDenoiseStatusApi:
         finally:
             pass
 
+    def test_a_node_status_that_raises_is_reported_as_a_fault(self) -> None:
+        """The route still answers, and the node is shown with health "fault"."""
+        try:
+
+            def broken() -> dict[str, object]:
+                """A node whose status cannot be read."""
+                raise RuntimeError("status failed")
+
+            router = ApiRouter()
+            probe = self.c_Probe("x", GpuVendor.OTHER, 8000)
+            controller = DenoiseController(probe, InworldRuntimeState, broken)
+            assert controller.m_register_routes(router)
+            status, body = router.m_dispatch(HttpMethod.GET, "/api/denoise/status")
+            data = body["data"]
+            assert status == 200 and isinstance(data, dict)
+            assert data["node"]["health"] == "fault"
+        except Exception:
+            raise
+        finally:
+            pass
+
     @staticmethod
     def c_PlayUntil(node: DenoiseNode, graph: AudioGraphService, health: str) -> bool:
         """Play blocks until the status route's node report shows this health, at most 20 s."""
@@ -147,7 +175,13 @@ class TestDenoiseStatusApi:
         """Engine, health, timing, late share and delay come from the node, not from guesses."""
         try:
             engine = FakeDenoiseEngine(gain=0.1)
-            node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
+            windows = FakeGpuPriorityApi()
+            factory = FakeDenoiseEngineFactory(engine, place=FakeDenoiseEngineFactory.GAME_CARD)
+            node = DenoiseHarness.s_Make(
+                factory,
+                params={DenoiseParamKeys.GPU_PRIORITY: "on"},
+                gpu_priority=GpuSchedulingPriority(windows.m_set, windows.m_get),
+            )
             router = ApiRouter()
             probe = self.c_Probe("NVIDIA GeForce RTX 5070", GpuVendor.NVIDIA, 12000)
             controller = DenoiseController(
@@ -160,12 +194,16 @@ class TestDenoiseStatusApi:
             assert isinstance(data, dict)
             live = data["node"]
             assert live["engine"] == "dpdfnet8" and live["health"] == "running"
-            assert live["late_percent"] == 0.0 and live["infer_ms"] >= 0.0
+            assert live["device"] == "gpu-game" and live["device_name"] == "Game card"
+            assert live["on_game_card"] is True
+            assert live["late_percent"] == 0.0 and live["infer_ms"] > 0.0
             assert live["infer_p99_ms"] >= live["infer_ms"]
             assert abs(live["latency_ms"] - node.m_get_latency_samples() / 48.0) < 0.1
             assert 15.0 < live["reduction_db"] < 25.0
-            assert live["restart_required"] is False and live["gpu_priority"] in (True, False)
-            assert "message" in live
+            assert live["restart_required"] is False
+            assert live["gpu_priority"] is True and live["gpu_priority_message"] == ""
+            assert windows.m_requested == [GpuSchedulingLevel.HIGH]
+            assert live["message"] == ""
         except Exception:
             raise
         finally:
