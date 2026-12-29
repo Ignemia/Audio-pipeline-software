@@ -5,7 +5,6 @@ import numpy as np
 from src.dsp_core import DspBaseConstants, NodeTelemetry
 from src.dsp_math import DspConstants, LevelMeter
 from src.dsp_nodes.aec.aec_constants import AecConstants
-from src.dsp_nodes.aec.aec_settings import AecSettings
 from src.dsp_nodes.aec.aec_telemetry_keys import AecTelemetryKeys
 from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
@@ -29,23 +28,6 @@ def Aec_Clear_Reference_History(
             post.m_clear_reference_history(),
         )
         return all(cleared)
-    except Exception:
-        return False
-    finally:
-        pass
-
-
-def Aec_Configure_Post_Filter(post: SpectralPostFilterService, settings: AecSettings) -> bool:
-    """Push the residual-echo and dereverb settings into the STFT post-filter."""
-    try:
-        return post.m_configure_post_params(
-            res_depth_db=settings.m_res_depth_db,
-            gain_floor_db=settings.m_gain_floor_db,
-            dereverb_enabled=settings.m_dereverb_enabled,
-            dereverb_strength=settings.m_dereverb_strength,
-            room_rt60_ms=settings.m_room_rt60_ms,
-            early_reflect_ms=settings.m_early_reflect_ms,
-        )
     except Exception:
         return False
     finally:

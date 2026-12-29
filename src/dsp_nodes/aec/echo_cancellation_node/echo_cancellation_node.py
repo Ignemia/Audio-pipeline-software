@@ -27,7 +27,6 @@ from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
 from src.dsp_nodes.aec.echo_cancellation_node.utils import (
     Aec_Clear_Reference_History,
-    Aec_Configure_Post_Filter,
     Aec_Publish_Active_Telemetry,
     Aec_Publish_Idle_Telemetry,
 )
@@ -225,7 +224,7 @@ class EchoCancellationNode(
             taken_over = (
                 self.__m_dtd.m_set_sensitivity(settings.m_dtd_sensitivity),
                 self.__m_pbfdaf.m_configure(self.m_sample_rate, settings.m_tail_ms),
-                Aec_Configure_Post_Filter(self.__m_post, settings),
+                self.__m_post.m_configure_post_params(settings),
             )
             return all(taken_over)
         except Exception:

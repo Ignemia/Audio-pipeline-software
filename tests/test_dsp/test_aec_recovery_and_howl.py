@@ -12,6 +12,7 @@ from src.dsp_nodes.aec import (
     EchoCancellationNode,
     SpectralPostFilterService,
 )
+from src.dsp_nodes.aec.aec_settings import AecSettings
 from tests.test_dsp.utils import (
     Aec_Apply_Sparse_Rir,
     Aec_Make_Far_End_Signal,
@@ -313,12 +314,14 @@ class TestAecRecoveryAndHowl:
             rng = np.random.default_rng(5)
             post = SpectralPostFilterService(sample_rate=sr)
             post.m_configure_post_params(
-                res_depth_db=18.0,
-                gain_floor_db=-24.0,
-                dereverb_enabled=False,
-                dereverb_strength=0.0,
-                room_rt60_ms=450.0,
-                early_reflect_ms=32.0,
+                AecSettings(
+                    m_res_depth_db=18.0,
+                    m_gain_floor_db=-24.0,
+                    m_dereverb_enabled=False,
+                    m_dereverb_strength=0.0,
+                    m_room_rt60_ms=450.0,
+                    m_early_reflect_ms=32.0,
+                )
             )
             assert post.m_notify_linear_reset() is True
             ref_sig = (0.20 * rng.standard_normal(sr)).astype(np.float32)
