@@ -3,9 +3,15 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import DspConstants, DspUnitConverter, FadingDelayLine, SampleSanitizer
+from src.dsp_math import (
+    DspConstants,
+    DspUnitConverter,
+    FadingDelayLine,
+    LevelDetectMode,
+    SampleSanitizer,
+)
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
-from src.dsp_nodes.gate.enums import GateDetectMode, GateState
+from src.dsp_nodes.gate.enums import GateState
 from src.dsp_nodes.gate.gate_block_reading import GateBlockReading
 from src.dsp_nodes.gate.gate_constants import GateConstants
 from src.dsp_nodes.gate.gate_level_detector import GateLevelDetector
@@ -35,13 +41,13 @@ class GateBlockProcessor:
             self.__m_floor: AmbientNoiseFloorTracker = AmbientNoiseFloorTracker(sample_rate)
             self.__m_detector: GateLevelDetector = GateLevelDetector(
                 sample_rate=sample_rate,
-                mode=GateDetectMode.RMS,
+                mode=LevelDetectMode.RMS,
                 rms_window_ms=settings.m_rms_window_ms,
             )
             self.__m_floor_detector: GateLevelDetector = GateLevelDetector(
-                sample_rate=sample_rate, mode=GateDetectMode.RMS
+                sample_rate=sample_rate, mode=LevelDetectMode.RMS
             )
-            self.__m_detect_mode: GateDetectMode = GateDetectMode.RMS
+            self.__m_detect_mode: LevelDetectMode = LevelDetectMode.RMS
             self.__m_state_machine: NoiseGateStateMachine = NoiseGateStateMachine(
                 sample_rate=sample_rate,
                 attack_ms=settings.m_attack_ms,
@@ -79,7 +85,7 @@ class GateBlockProcessor:
             pass
 
     def m_configure(
-        self, sample_rate: int, settings: GateSettings, detect_mode: GateDetectMode
+        self, sample_rate: int, settings: GateSettings, detect_mode: LevelDetectMode
     ) -> bool:
         """Take over the sample rate and settings; False if a part refused them."""
         try:
@@ -99,7 +105,7 @@ class GateBlockProcessor:
                     rms_window_ms=settings.m_rms_window_ms,
                 ),
                 self.__m_floor_detector.m_configure(
-                    sample_rate=sample_rate, mode=GateDetectMode.RMS
+                    sample_rate=sample_rate, mode=LevelDetectMode.RMS
                 ),
                 self.__m_state_machine.m_configure_ballistics(
                     sample_rate=sample_rate,
@@ -217,7 +223,7 @@ class GateBlockProcessor:
         """
         try:
             bank = self.__m_bank
-            if self.__m_detect_mode == GateDetectMode.RMS:
+            if self.__m_detect_mode == LevelDetectMode.RMS:
                 return bank.m_env_db_buf
             self.__m_floor_detector.m_detect_dbfs_into(bank.m_sc_buf, bank.m_floor_db_buf, count)
             return bank.m_floor_db_buf
@@ -229,7 +235,7 @@ class GateBlockProcessor:
     def __m_get_crest_db(self) -> float:
         """Return how far the detector reads steady noise above its RMS level."""
         try:
-            is_peak = self.__m_detect_mode == GateDetectMode.PEAK
+            is_peak = self.__m_detect_mode == LevelDetectMode.PEAK
             return GateConstants.FLOOR_PEAK_CREST_DB if is_peak else DspConstants.ZERO
         except Exception as exc:
             raise RuntimeError(f"Gate crest margin is missing: {exc}") from exc

@@ -9,9 +9,9 @@ from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
-from src.dsp_math import CurveType
+from src.dsp_math import CurveType, LevelDetectMode
 from src.dsp_nodes.aec import AecConstants, AecDelayMode, AecParamKeys
-from src.dsp_nodes.compressor import CompressorConstants, CompressorDetectMode, CompressorParamKeys
+from src.dsp_nodes.compressor import CompressorConstants, CompressorParamKeys
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
     DenoiseFailPolicy,
@@ -21,7 +21,7 @@ from src.dsp_nodes.denoise import (
     DenoisePresetId,
 )
 from src.dsp_nodes.eq import EqConstants, EqParamKeys
-from src.dsp_nodes.gate import GateConstants, GateDetectMode, GateParamKeys
+from src.dsp_nodes.gate import GateConstants, GateParamKeys
 from src.dsp_nodes.highpass import HpfConstants, HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
@@ -97,7 +97,7 @@ class SettingsValueDomainConstants:
         GateParamKeys.FLOOR: ImportFieldDomain.s_FloatRange(
             GateConstants.MIN_FLOOR_DB, GateConstants.MAX_FLOOR_DB
         ),
-        GateParamKeys.DETECT_MODE: ImportFieldDomain.s_OfEnum(GateDetectMode),
+        GateParamKeys.DETECT_MODE: ImportFieldDomain.s_OfEnum(LevelDetectMode),
         GateParamKeys.RMS_WINDOW_MS: ImportFieldDomain.s_FloatRange(
             GateConstants.MIN_RMS_WINDOW_MS, GateConstants.MAX_RMS_WINDOW_MS
         ),
@@ -226,7 +226,7 @@ class SettingsValueDomainConstants:
         CompressorParamKeys.TARGET_VOL: ImportFieldDomain.s_FloatRange(
             CompressorConstants.MIN_TARGET_VOL_DB, CompressorConstants.MAX_TARGET_VOL_DB
         ),
-        CompressorParamKeys.DETECT_MODE: ImportFieldDomain.s_OfEnum(CompressorDetectMode),
+        CompressorParamKeys.DETECT_MODE: ImportFieldDomain.s_OfEnum(LevelDetectMode),
         CompressorParamKeys.RMS_WINDOW_MS: ImportFieldDomain.s_FloatRange(
             CompressorConstants.MIN_RMS_WINDOW_MS, CompressorConstants.MAX_RMS_WINDOW_MS
         ),

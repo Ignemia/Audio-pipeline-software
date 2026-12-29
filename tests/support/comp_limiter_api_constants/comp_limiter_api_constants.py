@@ -1,8 +1,8 @@
 """Paths, payload keys, and expected values shared by M12 dynamics API tests."""
 
 from src.dsp_core import NodeIds
+from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.compressor import (
-    CompressorDetectMode,
     CompressorParamKeys,
     CompressorTelemetryKeys,
 )
@@ -60,7 +60,7 @@ class CompLimiterApiConstants:
         CompressorParamKeys.RELEASE: 160.0,
         CompressorParamKeys.LOOKAHEAD: 2.0,
         CompressorParamKeys.MAKEUP: 5.0,
-        CompressorParamKeys.DETECT_MODE: CompressorDetectMode.PEAK.value,
+        CompressorParamKeys.DETECT_MODE: LevelDetectMode.PEAK.value,
         CompressorParamKeys.RMS_WINDOW_MS: 20.0,
         CompressorParamKeys.SIDECHAIN_HPF_HZ: 90.0,
         CompressorParamKeys.AUTO_RELEASE: False,

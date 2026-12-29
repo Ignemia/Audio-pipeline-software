@@ -7,10 +7,10 @@ from src.dsp_math import (
     DspConstants,
     DspPrimitiveConstants,
     DspUnitConverter,
+    LevelDetectMode,
     OnePoleRmsFollower,
     ScratchBuffer,
 )
-from src.dsp_nodes.gate.enums import GateDetectMode
 from src.dsp_nodes.gate.gate_constants import GateConstants
 
 
@@ -20,12 +20,12 @@ class GateLevelDetector:
     def __init__(
         self,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
-        mode: GateDetectMode = GateDetectMode.RMS,
+        mode: LevelDetectMode = LevelDetectMode.RMS,
         rms_window_ms: float = GateConstants.DEFAULT_RMS_WINDOW_MS,
     ) -> None:
         """Initialize Peak/RMS level detector and scratch buffers."""
         try:
-            self.__m_mode: GateDetectMode = mode
+            self.__m_mode: LevelDetectMode = mode
             self.__m_rms: OnePoleRmsFollower = OnePoleRmsFollower(
                 GateConstants.INITIAL_SCRATCH_CAPACITY
             )
@@ -57,7 +57,7 @@ class GateLevelDetector:
     def m_configure(
         self,
         sample_rate: int,
-        mode: GateDetectMode,
+        mode: LevelDetectMode,
         rms_window_ms: float = GateConstants.DEFAULT_RMS_WINDOW_MS,
     ) -> bool:
         """Configure sample rate, detector mode, and one-pole RMS averaging coefficients."""
@@ -96,7 +96,7 @@ class GateLevelDetector:
             src_view = samples[:count]
             out_view = out_db[:count]
 
-            if self.__m_mode == GateDetectMode.PEAK:
+            if self.__m_mode == LevelDetectMode.PEAK:
                 work = self.__m_work_f32[:count]
                 np.copyto(work, src_view, casting="unsafe")
                 DspUnitConverter.s_AmpToDbInto(

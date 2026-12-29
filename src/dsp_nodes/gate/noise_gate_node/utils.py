@@ -1,8 +1,7 @@
 """Helper functions for NoiseGateNode telemetry emission."""
 
 from src.dsp_core import DspBaseConstants, NodeTelemetry
-from src.dsp_math import DspConstants, DspUnitConverter
-from src.dsp_nodes.gate.enums import GateDetectMode
+from src.dsp_math import DspConstants, DspUnitConverter, LevelDetectMode
 from src.dsp_nodes.gate.gate_block_reading import GateBlockReading
 from src.dsp_nodes.gate.gate_constants import GateConstants
 from src.dsp_nodes.gate.gate_settings import GateSettings
@@ -13,7 +12,7 @@ def Gate_Publish_Telemetry(
     telemetry: NodeTelemetry,
     reading: GateBlockReading,
     settings: GateSettings,
-    detect_mode: GateDetectMode,
+    detect_mode: LevelDetectMode,
     sample_rate: int,
     is_calibrating: bool,
 ) -> bool:

@@ -1,4 +1,4 @@
-"""Noise Gate enumerations for 5-state FSM phases and sidechain detector modes."""
+"""Noise Gate enumerations: phases, calibration outcomes and presets."""
 
 from enum import Enum
 
@@ -13,13 +13,6 @@ class GateState(Enum):
     OPEN = "OPEN"
     HOLD = "HOLD"
     RELEASE = "RELEASE"
-
-
-class GateDetectMode(TextEnum):
-    """Sidechain level detection topology for NoiseGateNode."""
-
-    RMS = "RMS"
-    PEAK = "Peak"
 
 
 class CalibrationOutcome(TextEnum):

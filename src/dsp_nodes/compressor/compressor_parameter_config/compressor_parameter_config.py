@@ -1,12 +1,11 @@
 """Encapsulated parameter store and bounds catalog for CompressorNode."""
 
 from src.dsp_core import FloatParamSpec, NodeConfigMode, ServiceResult, StatusCode
-from src.dsp_math import DspPrimitiveConstants, DspValueValidator
+from src.dsp_math import DspPrimitiveConstants, DspValueValidator, LevelDetectMode
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 from src.dsp_nodes.compressor.compressor_macro_mapper import CompressorMacroMapper
 from src.dsp_nodes.compressor.compressor_param_keys import CompressorParamKeys
 from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
-from src.dsp_nodes.compressor.enums import CompressorDetectMode
 
 
 class CompressorParameterConfig:
@@ -22,7 +21,7 @@ class CompressorParameterConfig:
     m_whisper_boost_db: float
     m_yell_tame_pct: float
     m_target_vol_db: float
-    m_detect_mode: CompressorDetectMode
+    m_detect_mode: LevelDetectMode
     m_rms_window_ms: float
     m_sidechain_hpf_hz: float
     m_auto_release: bool
@@ -50,7 +49,7 @@ class CompressorParameterConfig:
             self.m_whisper_boost_db = CompressorConstants.DEFAULT_WHISPER_BOOST_DB
             self.m_yell_tame_pct = CompressorConstants.DEFAULT_YELL_TAME_PCT
             self.m_target_vol_db = CompressorConstants.DEFAULT_TARGET_VOL_DB
-            self.m_detect_mode = CompressorDetectMode.RMS
+            self.m_detect_mode = LevelDetectMode.RMS
             self.m_rms_window_ms = CompressorConstants.DEFAULT_RMS_WINDOW_MS
             self.m_sidechain_hpf_hz = CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ
             self.m_auto_release = CompressorConstants.DEFAULT_AUTO_RELEASE
@@ -125,7 +124,7 @@ class CompressorParameterConfig:
                     value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
                 )
             elif param_name == CompressorParamKeys.DETECT_MODE:
-                mode = CompressorDetectMode.s_TryFromStr(value)
+                mode = LevelDetectMode.s_TryFromStr(value)
                 if mode is None:
                     return ServiceResult.s_Err(
                         CompressorConstants.MSG_INVALID_DETECT_MODE,
@@ -155,7 +154,7 @@ class CompressorParameterConfig:
                 self.m_auto_release = bool(parsed)
                 return True
             if param_name == CompressorParamKeys.DETECT_MODE:
-                self.m_detect_mode = CompressorDetectMode(parsed)
+                self.m_detect_mode = LevelDetectMode(parsed)
                 return True
             return False
         except Exception:

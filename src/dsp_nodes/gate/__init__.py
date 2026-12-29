@@ -22,7 +22,7 @@ if __name__ == "__main__":
     )
 
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
-from src.dsp_nodes.gate.enums import GateDetectMode, GatePresetId, GateState
+from src.dsp_nodes.gate.enums import GatePresetId, GateState
 from src.dsp_nodes.gate.gate_constants import GateConstants
 from src.dsp_nodes.gate.gate_level_detector import GateLevelDetector
 from src.dsp_nodes.gate.gate_param_keys import GateParamKeys
@@ -35,7 +35,6 @@ from src.dsp_nodes.gate.room_noise_calibrator import RoomNoiseCalibrator
 
 __all__ = [
     "GateState",
-    "GateDetectMode",
     "GatePresetId",
     "GateConstants",
     "GateParamKeys",

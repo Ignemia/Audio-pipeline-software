@@ -1,6 +1,8 @@
-"""Equalizer enumerations shared by the curve interpolators and the section designer."""
+"""Enumerations of the equalizer curves and sections and of the level detectors."""
 
 from enum import Enum
+
+from src.dsp_core import TextEnum
 
 
 class CurveType(Enum):
@@ -20,3 +22,10 @@ class EqSectionKind(Enum):
     BELL = "bell"
     LOW_SHELF = "low_shelf"
     HIGH_SHELF = "high_shelf"
+
+
+class LevelDetectMode(TextEnum):
+    """What the level detector of a compressor or gate follows in its side chain."""
+
+    RMS = "RMS"
+    PEAK = "Peak"

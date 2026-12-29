@@ -3,9 +3,10 @@
 from typing import ClassVar
 
 from src.common import PresetCatalog
+from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 from src.dsp_nodes.compressor.compressor_param_keys import CompressorParamKeys
-from src.dsp_nodes.compressor.enums import CompressorDetectMode, CompressorPresetId
+from src.dsp_nodes.compressor.enums import CompressorPresetId
 
 
 class CompressorPresetCatalog(PresetCatalog):
@@ -23,7 +24,7 @@ class CompressorPresetCatalog(PresetCatalog):
             CompressorParamKeys.WHISPER_BOOST: CompressorConstants.DEFAULT_WHISPER_BOOST_DB,
             CompressorParamKeys.YELL_TAME: CompressorConstants.DEFAULT_YELL_TAME_PCT,
             CompressorParamKeys.TARGET_VOL: CompressorConstants.DEFAULT_TARGET_VOL_DB,
-            CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
+            CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
             CompressorParamKeys.RMS_WINDOW_MS: CompressorConstants.DEFAULT_RMS_WINDOW_MS,
             CompressorParamKeys.SIDECHAIN_HPF_HZ: CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ,
             CompressorParamKeys.AUTO_RELEASE: CompressorConstants.DEFAULT_AUTO_RELEASE,
@@ -39,7 +40,7 @@ class CompressorPresetCatalog(PresetCatalog):
             CompressorParamKeys.WHISPER_BOOST: 7.0,
             CompressorParamKeys.YELL_TAME: 70.0,
             CompressorParamKeys.TARGET_VOL: 0.0,
-            CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
+            CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
             CompressorParamKeys.RMS_WINDOW_MS: 10.0,
             CompressorParamKeys.SIDECHAIN_HPF_HZ: 100.0,
             CompressorParamKeys.AUTO_RELEASE: True,
@@ -55,7 +56,7 @@ class CompressorPresetCatalog(PresetCatalog):
             CompressorParamKeys.WHISPER_BOOST: 9.0,
             CompressorParamKeys.YELL_TAME: 35.0,
             CompressorParamKeys.TARGET_VOL: 0.0,
-            CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
+            CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
             CompressorParamKeys.RMS_WINDOW_MS: 12.0,
             CompressorParamKeys.SIDECHAIN_HPF_HZ: 100.0,
             CompressorParamKeys.AUTO_RELEASE: True,
@@ -71,7 +72,7 @@ class CompressorPresetCatalog(PresetCatalog):
             CompressorParamKeys.WHISPER_BOOST: 1.5,
             CompressorParamKeys.YELL_TAME: 90.0,
             CompressorParamKeys.TARGET_VOL: 0.0,
-            CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
+            CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
             CompressorParamKeys.RMS_WINDOW_MS: 5.0,
             CompressorParamKeys.SIDECHAIN_HPF_HZ: 120.0,
             CompressorParamKeys.AUTO_RELEASE: True,
@@ -87,7 +88,7 @@ class CompressorPresetCatalog(PresetCatalog):
             CompressorParamKeys.WHISPER_BOOST: 4.0,
             CompressorParamKeys.YELL_TAME: 60.0,
             CompressorParamKeys.TARGET_VOL: 0.0,
-            CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
+            CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
             CompressorParamKeys.RMS_WINDOW_MS: 10.0,
             CompressorParamKeys.SIDECHAIN_HPF_HZ: 90.0,
             CompressorParamKeys.AUTO_RELEASE: True,
@@ -103,7 +104,7 @@ class CompressorPresetCatalog(PresetCatalog):
             CompressorParamKeys.WHISPER_BOOST: 0.0,
             CompressorParamKeys.YELL_TAME: 15.0,
             CompressorParamKeys.TARGET_VOL: 0.0,
-            CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
+            CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
             CompressorParamKeys.RMS_WINDOW_MS: 15.0,
             CompressorParamKeys.SIDECHAIN_HPF_HZ: 80.0,
             CompressorParamKeys.AUTO_RELEASE: True,

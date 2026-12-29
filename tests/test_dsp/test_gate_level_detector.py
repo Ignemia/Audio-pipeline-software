@@ -2,7 +2,8 @@
 
 import numpy as np
 
-from src.dsp_nodes.gate import GateDetectMode, GateLevelDetector
+from src.dsp_math import LevelDetectMode
+from src.dsp_nodes.gate import GateLevelDetector
 
 
 class TestGateLevelDetector:
@@ -15,11 +16,11 @@ class TestGateLevelDetector:
             total = 1024
             signal_in = (0.25 * rng.standard_normal(total)).astype(np.float32)
 
-            det_ref = GateLevelDetector(sample_rate=48000, mode=GateDetectMode.RMS)
+            det_ref = GateLevelDetector(sample_rate=48000, mode=LevelDetectMode.RMS)
             out_ref = np.zeros(total, dtype=np.float32)
             det_ref.m_detect_dbfs_into(signal_in, out_ref, total)
 
-            det_chunked = GateLevelDetector(sample_rate=48000, mode=GateDetectMode.RMS)
+            det_chunked = GateLevelDetector(sample_rate=48000, mode=LevelDetectMode.RMS)
             out_chunked = np.zeros(total, dtype=np.float32)
             block_sizes = [64, 128, 139, 140, 256, 297]
             pos = 0
@@ -43,11 +44,11 @@ class TestGateLevelDetector:
             impulse = np.zeros(128, dtype=np.float32)
             impulse[10] = 0.5
 
-            det_peak = GateLevelDetector(sample_rate=48000, mode=GateDetectMode.PEAK)
+            det_peak = GateLevelDetector(sample_rate=48000, mode=LevelDetectMode.PEAK)
             out_peak = np.zeros(128, dtype=np.float32)
             peak_max = det_peak.m_detect_dbfs_into(impulse, out_peak, 128)
 
-            det_rms = GateLevelDetector(sample_rate=48000, mode=GateDetectMode.RMS)
+            det_rms = GateLevelDetector(sample_rate=48000, mode=LevelDetectMode.RMS)
             out_rms = np.zeros(128, dtype=np.float32)
             rms_max = det_rms.m_detect_dbfs_into(impulse, out_rms, 128)
 

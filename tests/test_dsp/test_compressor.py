@@ -9,11 +9,10 @@ from scipy.io import wavfile
 
 from src.dsp_cli import NodeCliRunner
 from src.dsp_core import DspBaseConstants, NodeConfigMode, TelemetryKeys
-from src.dsp_math import DspUnitConverter, LevelMeter, SoftKneeCurve
+from src.dsp_math import DspUnitConverter, LevelDetectMode, LevelMeter, SoftKneeCurve
 from src.dsp_nodes.compressor import (
     CompressorBallisticsSmoother,
     CompressorConstants,
-    CompressorDetectMode,
     CompressorMacroMapper,
     CompressorNode,
     CompressorParamKeys,
@@ -336,7 +335,7 @@ class TestCompressorNode:
             assert node.m_set_parameter(CompressorParamKeys.DETECT_MODE, "invalid").m_is_err()
             assert node.m_set_parameter(CompressorParamKeys.AUTO_RELEASE, "yes").m_is_err()
             assert node.m_set_parameter(
-                CompressorParamKeys.DETECT_MODE, CompressorDetectMode.PEAK.value
+                CompressorParamKeys.DETECT_MODE, LevelDetectMode.PEAK.value
             ).m_is_ok()
 
             dirty = np.array(

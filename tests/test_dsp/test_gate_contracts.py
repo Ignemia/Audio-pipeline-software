@@ -5,8 +5,8 @@ import math
 import numpy as np
 
 from src.dsp_core import NodeConfigMode, StatusCode, TelemetryKeys
+from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.gate import (
-    GateDetectMode,
     GateParamKeys,
     GateState,
     GateTelemetryKeys,
@@ -66,11 +66,11 @@ class TestNoiseGateContractsAndPerformance:
             assert node.m_set_parameter(GateParamKeys.DETECT_MODE, "peak").m_is_ok()
             assert (
                 node.m_get_all_parameters()[GateParamKeys.DETECT_MODE]
-                == GateDetectMode.PEAK.value
+                == LevelDetectMode.PEAK.value
             )
             assert node.m_set_parameter(GateParamKeys.DETECT_MODE, "rms").m_is_ok()
             assert (
-                node.m_get_all_parameters()[GateParamKeys.DETECT_MODE] == GateDetectMode.RMS.value
+                node.m_get_all_parameters()[GateParamKeys.DETECT_MODE] == LevelDetectMode.RMS.value
             )
         except Exception:
             raise

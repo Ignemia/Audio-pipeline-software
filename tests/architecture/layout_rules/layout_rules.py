@@ -31,7 +31,6 @@ class LayoutRules:
         ),
         "compressor": frozenset(
             {
-                "CompressorDetectMode",
                 "CompressorPresetId",
                 "CompressorParamKeys",
                 "CompressorTelemetryKeys",
@@ -110,7 +109,6 @@ class LayoutRules:
         "gate": frozenset(
             {
                 "GateState",
-                "GateDetectMode",
                 "GatePresetId",
                 "GateConstants",
                 "GateParamKeys",

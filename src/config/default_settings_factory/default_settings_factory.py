@@ -14,17 +14,16 @@ from src.config.ui_window_settings import UiWindowSettings
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
-from src.dsp_math import CurveType
+from src.dsp_math import CurveType, LevelDetectMode
 from src.dsp_nodes.aec import AecDelayMode, AecParamKeys
 from src.dsp_nodes.compressor import (
     CompressorConstants,
-    CompressorDetectMode,
     CompressorParamKeys,
 )
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.denoise import DenoiseParameterConfig
 from src.dsp_nodes.eq import EqConstants, EqParamKeys
-from src.dsp_nodes.gate import GateConstants, GateDetectMode, GateParamKeys
+from src.dsp_nodes.gate import GateConstants, GateParamKeys
 from src.dsp_nodes.highpass import HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
@@ -93,7 +92,7 @@ class DefaultSettingsFactory:
             GateParamKeys.HOLD: 150,
             GateParamKeys.RELEASE: 200,
             GateParamKeys.FLOOR: -40,
-            GateParamKeys.DETECT_MODE: GateDetectMode.RMS.value,
+            GateParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
             GateParamKeys.RMS_WINDOW_MS: 15.0,
             GateParamKeys.SIDECHAIN_ENABLED: True,
             GateParamKeys.SIDECHAIN_HPF_HZ: 250.0,
@@ -139,7 +138,7 @@ class DefaultSettingsFactory:
             CompressorParamKeys.WHISPER_BOOST: CompressorConstants.DEFAULT_WHISPER_BOOST_DB,
             CompressorParamKeys.YELL_TAME: CompressorConstants.DEFAULT_YELL_TAME_PCT,
             CompressorParamKeys.TARGET_VOL: CompressorConstants.DEFAULT_TARGET_VOL_DB,
-            CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
+            CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
             CompressorParamKeys.RMS_WINDOW_MS: CompressorConstants.DEFAULT_RMS_WINDOW_MS,
             CompressorParamKeys.SIDECHAIN_HPF_HZ: CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ,
             CompressorParamKeys.AUTO_RELEASE: CompressorConstants.DEFAULT_AUTO_RELEASE,

@@ -27,7 +27,7 @@ from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
 from src.dsp_math.dsp_value_validator import DspValueValidator
-from src.dsp_math.enums import CurveType, EqSectionKind
+from src.dsp_math.enums import CurveType, EqSectionKind, LevelDetectMode
 from src.dsp_math.eq_gain_fitter import EqGainFitter
 from src.dsp_math.eq_section_designer import EqSectionDesigner
 from src.dsp_math.fading_delay_line import FadingDelayLine
@@ -162,6 +162,7 @@ __all__ = [
     "HandleSplineInterpolator",
     "CurveType",
     "EqSectionKind",
+    "LevelDetectMode",
     "BandPowerAnalyzer",
     "BlendedBandAnalyzer",
     "DecayBallistics",

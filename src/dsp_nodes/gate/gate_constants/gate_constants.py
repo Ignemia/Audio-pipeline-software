@@ -1,7 +1,7 @@
 """Bounds, defaults, numerical constants, and validation messages for NoiseGateNode."""
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_nodes.gate.enums import GateDetectMode
+from src.dsp_math import LevelDetectMode
 
 
 class GateConstants:
@@ -41,7 +41,7 @@ class GateConstants:
     DEFAULT_FLOOR_DB: float = -40.0
     MUTE_SNAP_DB: float = MIN_FLOOR_DB  # the lowest floor mutes completely
     # Level detector (noise_gate.md 2.2): a longer RMS window is calmer and slower.
-    DEFAULT_DETECT_MODE: GateDetectMode = GateDetectMode.RMS
+    DEFAULT_DETECT_MODE: LevelDetectMode = LevelDetectMode.RMS
     DEFAULT_RMS_WINDOW_MS: float = 15.0
     MIN_RMS_WINDOW_MS: float = 2.0
     MAX_RMS_WINDOW_MS: float = 50.0
@@ -121,7 +121,7 @@ class GateConstants:
         f"Gate attenuation floor must be a finite number in [{MIN_FLOOR_DB}, {MAX_FLOOR_DB}] dB"
     )
     MSG_INVALID_DETECT_MODE: str = "Gate detectMode must be " + " or ".join(
-        f"'{member.value}'" for member in GateDetectMode
+        f"'{member.value}'" for member in LevelDetectMode
     )
     MSG_INVALID_BOOL: str = "Boolean flag expected for Noise Gate parameter"
     MSG_INVALID_SC_HPF: str = (

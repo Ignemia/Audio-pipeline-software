@@ -14,8 +14,9 @@ from src.config import (
 )
 from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
+from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.compressor import CompressorConstants
-from src.dsp_nodes.gate import GateConstants, GateDetectMode
+from src.dsp_nodes.gate import GateConstants
 from tests.support.import_loader_constants import ImportLoaderConstants
 from tests.support.loader_probe import LoaderProbe
 
@@ -277,7 +278,7 @@ class TestTolerantImportMergeMatrix:
             assert document.m_get_global_settings().m_get_app_mode() == (
                 result.m_current.m_get_global_settings().m_get_app_mode()
             )
-            assert result.m_get_params(NodeIds.GATE)["detectMode"] == GateDetectMode.RMS.value
+            assert result.m_get_params(NodeIds.GATE)["detectMode"] == LevelDetectMode.RMS.value
             assert result.m_get_count(ImportAction.REJECTED) == 4
             assert result.m_get_count(ImportAction.CLAMPED) == 0
         except Exception:
@@ -310,7 +311,7 @@ class TestTolerantImportMergeMatrix:
                 == BufferSizePreset.ULTRA_LOW
             )
             assert document.m_get_global_settings().m_get_app_mode() == NodeConfigMode.ADVANCED
-            assert result.m_get_params(NodeIds.GATE)["detectMode"] == GateDetectMode.PEAK.value
+            assert result.m_get_params(NodeIds.GATE)["detectMode"] == LevelDetectMode.PEAK.value
             assert result.m_get_count(ImportAction.REJECTED) == 0
         except Exception:
             raise

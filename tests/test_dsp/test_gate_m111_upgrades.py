@@ -6,9 +6,8 @@ import numpy as np
 import pytest
 
 from src.dsp_core import NodeConfigMode, StatusCode, TelemetryKeys
-from src.dsp_math import DspUnitConverter
+from src.dsp_math import DspUnitConverter, LevelDetectMode
 from src.dsp_nodes.gate import (
-    GateDetectMode,
     GateParamKeys,
     GateState,
     GateTelemetryKeys,
@@ -151,8 +150,8 @@ class TestNoiseGateM111Upgrades:
         finally:
             pass
 
-    @pytest.mark.parametrize("detect_mode", list(GateDetectMode))
-    def test_a_louder_fan_does_not_hold_the_gate_open(self, detect_mode: GateDetectMode) -> None:
+    @pytest.mark.parametrize("detect_mode", list(LevelDetectMode))
+    def test_a_louder_fan_does_not_hold_the_gate_open(self, detect_mode: LevelDetectMode) -> None:
         """The noise floor follows a fan that rises by 15 dB in both detector modes."""
         try:
             node = NoiseGateNode()
@@ -178,7 +177,7 @@ class TestNoiseGateM111Upgrades:
                 threshold_db = float(str(shown[GateTelemetryKeys.EFFECTIVE_OPEN_THRESH_DB]))
             assert any(is_open), "the fan was never loud enough to open the gate"
             # The peak detector reads steady noise 5 dB higher, and so does its threshold.
-            margin_db = 6.5 if detect_mode == GateDetectMode.RMS else 11.5
+            margin_db = 6.5 if detect_mode == LevelDetectMode.RMS else 11.5
             assert threshold_db == pytest.approx(floor_db + margin_db, abs=0.01)
             assert float(np.mean(is_open[-2 * 48000 // 1024 :])) < 0.05
             assert floor_db > -56.0

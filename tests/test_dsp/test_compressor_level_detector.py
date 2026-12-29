@@ -2,7 +2,8 @@
 
 import numpy as np
 
-from src.dsp_nodes.compressor import CompressorDetectMode, CompressorLevelDetector
+from src.dsp_math import LevelDetectMode
+from src.dsp_nodes.compressor import CompressorLevelDetector
 
 
 class TestCompressorLevelDetector:
@@ -16,18 +17,18 @@ class TestCompressorLevelDetector:
         try:
             loud = np.full(self.BLOCK, 0.9, dtype=np.float32)
             quiet = np.full(self.BLOCK, 0.01, dtype=np.float32)
-            switched = CompressorLevelDetector(self.RATE, CompressorDetectMode.RMS)
-            steady = CompressorLevelDetector(self.RATE, CompressorDetectMode.RMS)
+            switched = CompressorLevelDetector(self.RATE, LevelDetectMode.RMS)
+            steady = CompressorLevelDetector(self.RATE, LevelDetectMode.RMS)
             got = np.zeros(self.BLOCK, dtype=np.float32)
             expected = np.zeros(self.BLOCK, dtype=np.float32)
             for detector in (switched, steady):
                 detector.m_detect_downward_db_into(loud, got, self.BLOCK)
-            assert switched.m_configure(self.RATE, CompressorDetectMode.PEAK, 10.0)
-            assert steady.m_configure(self.RATE, CompressorDetectMode.RMS, 10.0)
+            assert switched.m_configure(self.RATE, LevelDetectMode.PEAK, 10.0)
+            assert steady.m_configure(self.RATE, LevelDetectMode.RMS, 10.0)
             for _ in range(20):
                 for detector in (switched, steady):
                     detector.m_detect_downward_db_into(quiet, got, self.BLOCK)
-            assert switched.m_configure(self.RATE, CompressorDetectMode.RMS, 10.0)
+            assert switched.m_configure(self.RATE, LevelDetectMode.RMS, 10.0)
             switched.m_detect_downward_db_into(quiet, got, self.BLOCK)
             steady.m_detect_downward_db_into(quiet, expected, self.BLOCK)
             np.testing.assert_allclose(got, expected)

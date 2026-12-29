@@ -6,8 +6,7 @@ from types import MappingProxyType
 from typing import Any, ClassVar
 
 from src.dsp_core import FloatParamSpec, NodeConfigMode, ServiceResult, StatusCode
-from src.dsp_math import DspValueValidator
-from src.dsp_nodes.gate.enums import GateDetectMode
+from src.dsp_math import DspValueValidator, LevelDetectMode
 from src.dsp_nodes.gate.gate_constants import GateConstants
 from src.dsp_nodes.gate.gate_param_keys import GateParamKeys
 from src.dsp_nodes.gate.gate_settings import GateSettings
@@ -143,7 +142,7 @@ class GateParameterConfig:
                     return switch.m_as_error()
                 return ServiceResult.s_Ok(switch.m_get_data())
             if key == GateParamKeys.DETECT_MODE:
-                mode = GateDetectMode.s_TryFromStr(value)
+                mode = LevelDetectMode.s_TryFromStr(value)
                 if mode is None:
                     return ServiceResult.s_Err(
                         GateConstants.MSG_INVALID_DETECT_MODE, code=StatusCode.INVALID_PARAMETER
@@ -178,7 +177,7 @@ class GateParameterConfig:
             elif key in self.SWITCHES:
                 changes = {self.SWITCHES[key]: canonical}
             elif key == GateParamKeys.DETECT_MODE:
-                changes = {"m_detect_mode": GateDetectMode(canonical)}
+                changes = {"m_detect_mode": LevelDetectMode(canonical)}
             else:
                 return {}
             self.__m_settings = replace(self.__m_settings, **changes)

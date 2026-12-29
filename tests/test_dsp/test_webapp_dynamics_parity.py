@@ -7,16 +7,15 @@ from typing import Any
 import pytest
 
 from src.dsp_core import NodeConfigMode
-from src.dsp_math import SoftKneeCurve
+from src.dsp_math import LevelDetectMode, SoftKneeCurve
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.aec.aec_parameter_config import AecParameterConfig
 from src.dsp_nodes.compressor import (
     CompressorConstants,
-    CompressorDetectMode,
     CompressorMacroMapper,
     CompressorPresetCatalog,
 )
-from src.dsp_nodes.gate.enums import GateDetectMode, GateState
+from src.dsp_nodes.gate.enums import GateState
 from src.dsp_nodes.highpass.enums import HpfSlopeOrder
 from src.dsp_nodes.limiter import LimiterConstants, LimiterPresetCatalog, LimiterReactionMode
 from src.dsp_nodes.speech_gate import SpeechGatePresetCatalog
@@ -115,8 +114,8 @@ class TestWebappDynamicsParity:
                 assert names
                 for name in names:
                     assert copy[name] == getattr(source, name), name
-            assert page["compressor"]["DETECT_MODE_RMS"] == CompressorDetectMode.RMS.value
-            assert page["compressor"]["DETECT_MODE_PEAK"] == CompressorDetectMode.PEAK.value
+            assert page["compressor"]["DETECT_MODE_RMS"] == LevelDetectMode.RMS.value
+            assert page["compressor"]["DETECT_MODE_PEAK"] == LevelDetectMode.PEAK.value
             assert page["limiter"]["REACTION_FAST"] == LimiterReactionMode.FAST.value
             assert page["limiter"]["REACTION_SMOOTH"] == LimiterReactionMode.SMOOTH.value
         except Exception:
@@ -129,7 +128,7 @@ class TestWebappDynamicsParity:
         try:
             page = self.c_PageValues()
             for copy, prefix, source in (
-                (page["gate"], "DETECT_MODE_", GateDetectMode),
+                (page["gate"], "DETECT_MODE_", LevelDetectMode),
                 (page["highPass"], "SLOPE_", HpfSlopeOrder),
             ):
                 shown = [value for name, value in copy.items() if name.startswith(prefix)]

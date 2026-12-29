@@ -1,7 +1,7 @@
 // The ranges, defaults and keys below mirror the Python source and are changed there first:
 //   src/dsp_nodes/compressor/: compressor_constants (CompressorConstants),
 //     compressor_param_keys, compressor_telemetry_keys,
-//     enums.py (CompressorDetectMode / CompressorPresetId)
+//     enums.py (CompressorPresetId); src/dsp_math/enums.py (LevelDetectMode)
 //   src/config/default_settings_factory (DefaultSettingsFactory.DEFAULT_NODE_PARAMS)
 export class CompressorUiConstants {
   // Parameter ranges (CompressorConstants MIN_*/MAX_*)
@@ -45,7 +45,7 @@ export class CompressorUiConstants {
   static DEFAULT_SIDECHAIN_HPF_HZ = 100.0;
   static DEFAULT_AUTO_RELEASE = true;
 
-  // CompressorDetectMode members
+  // LevelDetectMode members
   static DETECT_MODE_RMS = 'RMS';
   static DETECT_MODE_PEAK = 'Peak';
 

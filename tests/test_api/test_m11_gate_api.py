@@ -8,9 +8,9 @@ import numpy as np
 from src.api import ApiResponseKeys
 from src.config import EnvironmentJsonKeys
 from src.dsp_core import NodeConfigMode
+from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.gate import (
     GateConstants,
-    GateDetectMode,
     GateParamKeys,
     GateState,
     GateTelemetryKeys,
@@ -43,7 +43,7 @@ class TestM11NoiseGateApi:
             assert params[GateParamKeys.THRESH] == GateConstants.DEFAULT_THRESH_DB
             assert params[GateParamKeys.CLOSE_THRESH] == GateConstants.DEFAULT_CLOSE_THRESH_DB
             assert params[GateParamKeys.FLOOR] == GateConstants.DEFAULT_FLOOR_DB
-            assert params[GateParamKeys.DETECT_MODE] == GateDetectMode.RMS.value
+            assert params[GateParamKeys.DETECT_MODE] == LevelDetectMode.RMS.value
         except Exception:
             raise
         finally:
@@ -89,7 +89,7 @@ class TestM11NoiseGateApi:
                         GateParamKeys.HOLD: 80.0,
                         GateParamKeys.RELEASE: 150.0,
                         GateParamKeys.FLOOR: -72.0,
-                        GateParamKeys.DETECT_MODE: GateDetectMode.PEAK.value,
+                        GateParamKeys.DETECT_MODE: LevelDetectMode.PEAK.value,
                     },
                 },
             )
@@ -101,7 +101,7 @@ class TestM11NoiseGateApi:
             assert adv_params[GateParamKeys.HOLD] == 80.0
             assert adv_params[GateParamKeys.RELEASE] == 150.0
             assert adv_params[GateParamKeys.FLOOR] == -72.0
-            assert adv_params[GateParamKeys.DETECT_MODE] == GateDetectMode.PEAK.value
+            assert adv_params[GateParamKeys.DETECT_MODE] == LevelDetectMode.PEAK.value
 
             invalid_payloads: list[dict[str, object] | str] = [
                 {"params": {GateParamKeys.THRESH: 5.0}},
@@ -123,7 +123,7 @@ class TestM11NoiseGateApi:
             cur_params = cur["data"]["params"]
             assert cur_params[GateParamKeys.THRESH] == -38.0
             assert cur_params[GateParamKeys.CLOSE_THRESH] == -46.0
-            assert cur_params[GateParamKeys.DETECT_MODE] == GateDetectMode.PEAK.value
+            assert cur_params[GateParamKeys.DETECT_MODE] == LevelDetectMode.PEAK.value
         except Exception:
             raise
         finally:

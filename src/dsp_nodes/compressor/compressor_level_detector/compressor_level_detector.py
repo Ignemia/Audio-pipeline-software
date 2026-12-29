@@ -6,10 +6,10 @@ from src.dsp_core import DspBaseConstants
 from src.dsp_math import (
     DspPrimitiveConstants,
     DspUnitConverter,
+    LevelDetectMode,
     OnePoleRmsFollower,
 )
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
-from src.dsp_nodes.compressor.enums import CompressorDetectMode
 
 
 class CompressorLevelDetector:
@@ -18,13 +18,13 @@ class CompressorLevelDetector:
     def __init__(
         self,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
-        mode: CompressorDetectMode = CompressorDetectMode.RMS,
+        mode: LevelDetectMode = LevelDetectMode.RMS,
         rms_window_ms: float = CompressorConstants.DEFAULT_RMS_WINDOW_MS,
         capacity: int = CompressorConstants.INITIAL_SCRATCH_CAPACITY,
     ) -> None:
         """Initialize downward/upward IIR RMS detectors and pre-allocated buffers."""
         try:
-            self.__m_mode: CompressorDetectMode = mode
+            self.__m_mode: LevelDetectMode = mode
             self.__m_down: OnePoleRmsFollower = OnePoleRmsFollower(max(1, capacity), np.float64)
             self.__m_up: OnePoleRmsFollower = OnePoleRmsFollower(max(1, capacity), np.float64)
             if not self.m_configure(
@@ -39,7 +39,7 @@ class CompressorLevelDetector:
     def m_configure(
         self,
         sample_rate: int,
-        mode: CompressorDetectMode,
+        mode: LevelDetectMode,
         rms_window_ms: float,
     ) -> bool:
         """Update downward RMS/Peak and upward 28 ms RMS one-pole filter coefficients."""
@@ -86,7 +86,7 @@ class CompressorLevelDetector:
                 return 0
             # Fed in Peak mode too, so that going back to RMS does not bring back old energy.
             power = self.__m_down.m_follow(sidechain[:count])
-            if self.__m_mode == CompressorDetectMode.PEAK:
+            if self.__m_mode == LevelDetectMode.PEAK:
                 if not DspUnitConverter.s_AmpToDbInto(
                     sidechain[:count],
                     out_db[:count],
