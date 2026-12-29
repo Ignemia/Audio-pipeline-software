@@ -26,7 +26,7 @@ class TestUnclearImportReasons:
 
     @pytest.mark.parametrize(
         ("minimum", "maximum", "text"),
-        [(1.0, None, "at least 1.0"), (None, 2.0, "at most 2.0"), (1.0, 2.0, "[1.0, 2.0]")],
+        [(1.0, None, "at least 1.0"), (None, 2.0, "at most 2.0"), (1.0, 2.0, "1.0 to 2.0")],
     )
     def test_the_limits_are_named(
         self, minimum: float | None, maximum: float | None, text: str

@@ -149,7 +149,7 @@ class TestTolerantImportEdgeAndReportMatrix:
             )
             assert result.m_result.m_is_ok()
             assert any(
-                f"v{ImportLoaderConstants.LEGACY_SCHEMA_VERSION}" in note
+                f"older version ({ImportLoaderConstants.LEGACY_SCHEMA_VERSION})" in note
                 for note in result.m_get_notes()
             )
             assert result.m_get_params(NodeIds.GATE)["thresh"] == -33.0
@@ -337,7 +337,7 @@ class TestTolerantImportEdgeAndReportMatrix:
             )
             notes = trunc.m_to_dict()[ImportReportJsonKeys.NOTES]
             assert isinstance(notes, list)
-            assert any("truncated" in str(note) for note in notes)
+            assert any("more are left out" in str(note) for note in notes)
 
             root_bad = self.__m_merge(ImportLoaderConstants.NOT_AN_OBJECT)
             assert root_bad.m_result.m_is_err()

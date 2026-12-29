@@ -445,7 +445,7 @@ shared `.ra-modal` / `.ra-modal__window` scaffold — there is no second dialog 
   styled by `.ra-import__chip--<action>` (emerald / amber / crimson / cyan). Order and labels come from
   `IMPORT_ACTIONS` / `SettingsTransferConstants.ACTION_LABELS`, which mirror `ImportAction` on the backend.
 - **Notes** (`#ra-import-report-notes`): file-level statements such as the schema upgrade
-  (`"File schema v3 was upgraded to v4 before merging"`), the absent/unparsable `schema_version` note, and the
+  (`"The file is from an older version (3) and was brought to version 4"`), the absent/unparsable `schema_version` note, and the
   truncation note when the report exceeded `ImportReportConstants.MAX_REPORT_ENTRIES`.
 - **Grouped rows** (`#ra-import-report-groups`): entries roll up by the first two dotted path segments
   (`nodes.gate`, `global`, `graph.edges`, `layout.node_positions`, …) under a heading carrying the node's card title

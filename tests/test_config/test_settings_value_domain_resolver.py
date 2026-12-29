@@ -210,8 +210,8 @@ class TestSettingsValueDomainResolver:
             assert numeric.m_parse(float("nan")) is None
             assert numeric.m_parse(float("inf")) is None
             assert numeric.m_clamp(numeric.m_parse("-40")) == -10.0
-            assert numeric.m_describe_bounds() == "[-10.0, 10.0]"
-            assert numeric.m_describe_expected_type() == "Expected a finite number"
+            assert numeric.m_describe_bounds() == "-10.0 to 10.0"
+            assert numeric.m_describe_expected_type() == "This must be a number"
             assert ImportFieldDomain.s_NumberList().m_parse([]) is None
             assert ImportFieldDomain.s_FromDefaultValue(None) is None
         except Exception:

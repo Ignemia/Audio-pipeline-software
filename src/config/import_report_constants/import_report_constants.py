@@ -11,8 +11,8 @@ class ImportReportConstants:
     OBJECT_LABEL: str = "a group of settings"  # the report shows these two as values
     ARRAY_LABEL: str = "a list of values"
     BOOLEAN_LABEL: str = "boolean"
-    BELOW_LABEL: str = "below"
-    ABOVE_LABEL: str = "above"
+    BELOW_LABEL: str = "low"
+    ABOVE_LABEL: str = "high"
     OVERFLOW_NOTE_TEMPLATE: str = (
-        "Report truncated to {limit} entries; {dropped} further decisions omitted"
+        "The report shows the first {limit} entries; {dropped} more are left out"
     )

@@ -72,7 +72,7 @@ class SettingsSchemaConstants:
     MSG_INVALID_SCHEMA_VERSION: str = "Invalid settings schema_version"
     MSG_NOT_UPGRADED: str = "The settings have an older schema_version and must be upgraded first"
     MSG_FUTURE_SCHEMA_VERSION: str = (
-        f"Settings file was created by a newer {AppMetadata.NAME} schema version"
+        f"The settings file is from a newer version of {AppMetadata.NAME}"
     )
     REMOVED_DETECTOR: str = "resonant_cnn"  # ResonantVAD, removed on 2026-12-29
     MSG_DETECTOR_REMOVED: str = (

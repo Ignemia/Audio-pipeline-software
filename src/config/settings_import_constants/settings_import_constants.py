@@ -59,23 +59,25 @@ class SettingsImportConstants:
     )
 
     MSG_IMPORT_OK: str = "Settings document imported"
-    MSG_IMPORT_EMPTY: str = "The settings file contained no importable field"
+    MSG_IMPORT_EMPTY: str = "The file has no settings to import"
     MSG_VERSION_ABSENT: str = (
-        "File has no schema_version: parsed at the current version with field-level best effort"
+        "The file does not say which version it is from, so it was read as a new one"
     )
     MSG_VERSION_UNPARSABLE: str = (
-        "File schema_version is not a whole number: parsed at the current version"
+        "The version in the file cannot be read, so the file was read as a new one"
     )
     MSG_VERSION_FUTURE: str = f"{SettingsSchemaConstants.MSG_FUTURE_SCHEMA_VERSION} and was refused"
     MSG_VERSION_CHECK_FAILED: str = "The schema version of the file could not be checked"
-    MSG_MIGRATED: str = "File schema v{version} was upgraded to v{current} before merging"
-    MSG_MIGRATION_SKIPPED: str = "merged at the current version instead"
-    MSG_APPLIED: str = "Applied over the current value"
-    MSG_CLAMPED: str = "Value {direction} {bounds}; snapped to the nearest legal value"
-    MSG_COERCED: str = "Numeric text in the file was coerced to a number"
-    MSG_BAD_TYPE: str = "{expected}; kept the current value"
-    MSG_ENUM_REJECTED: str = "Expected {bounds}; kept the current value"
-    MSG_NULL_REJECTED: str = "Expected a value, not null; kept the current value"
+    MSG_MIGRATED: str = (
+        "The file is from an older version ({version}) and was brought to version {current}"
+    )
+    MSG_MIGRATION_SKIPPED: str = "it was read as a new file instead"
+    MSG_APPLIED: str = "The value of the file is used now"
+    MSG_CLAMPED: str = "Too {direction}. Allowed is {bounds}, so the nearest value is used"
+    MSG_COERCED: str = "The number was written as text in the file"
+    MSG_BAD_TYPE: str = "{expected}, so the current value stays"
+    MSG_ENUM_REJECTED: str = "Allowed is {bounds}, so the current value stays"
+    MSG_NULL_REJECTED: str = "The file has no value here, so the current value stays"
     MSG_EQ_CURVE_REFUSED: str = (
         "The equalizer curve in the file cannot be used; kept the current curve and preset"
     )
@@ -83,8 +85,8 @@ class SettingsImportConstants:
         "The file names an equalizer preset without its curve; kept the current preset"
     )
     MSG_SECTION_FAILED: str = "This part could not be merged; kept the current values"
-    MSG_UNKNOWN_KEY: str = "Unrecognised key for this target; nothing was written"
-    MSG_NODE_UNRECOGNISED: str = "Unrecognised node identifier for this build; nothing was created"
+    MSG_UNKNOWN_KEY: str = "The app does not know this setting, so it was left out"
+    MSG_NODE_UNRECOGNISED: str = "The app does not know this node, so it was left out"
     MSG_INVALID_GLOBAL_SECTION: str = SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION
     MSG_INVALID_NODES_SECTION: str = SettingsSchemaConstants.MSG_INVALID_NODES_SECTION
     MSG_INVALID_NODE_ENTRY: str = SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY

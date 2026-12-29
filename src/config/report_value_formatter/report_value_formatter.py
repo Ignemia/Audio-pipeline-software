@@ -53,9 +53,9 @@ class ReportValueFormatter:
 
     @staticmethod
     def s_DescribeDirection(parsed: object, clamped: object) -> str:
-        """Return "below" when the value was under its clamped one, otherwise "above".
+        """Return "low" when the value was under its clamped one, otherwise "high".
 
-        "above" is also the answer for equal or unreadable values.
+        "high" is also the answer for equal or unreadable values.
         """
         try:
             parsed_num = NumericClampHelper.s_ParseFloat(parsed)
