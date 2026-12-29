@@ -4,7 +4,7 @@ import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { HPF_CUTOFF_CHOICES } from '../../constants/basicChoices';
 import { HpfUiConstants, type HpfSlope } from '../../constants/hpfUiConstants';
 import { drawHpfCurve } from '../../workstation/hpfCanvas';
-import { setNodeConfigMode } from '../../workstation/wsPopup';
+import { applyPopupToggle } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
@@ -24,12 +24,6 @@ const NEUTRAL_Q_SNAP = 0.01;
 function setQ(raw: string): void {
   const q = parseFloat(raw);
   props.nodeState.qFactor = Math.abs(q - HpfUiConstants.NEUTRAL_Q) < NEUTRAL_Q_SNAP ? HpfUiConstants.NEUTRAL_Q : q;
-}
-
-/** Take a Basic cutoff over and stay in Basic. */
-function pickBasic(cutoff: number): void {
-  props.nodeState.cutoff = cutoff;
-  setNodeConfigMode('basic');
 }
 
 /** Draw the response curve, which only Advanced shows. */
@@ -52,7 +46,7 @@ watch(() => props.nodeState.cutoff, redraw);
       </div>
       <div class="ra-seg-options">
         <button v-for="choice in HPF_CUTOFF_CHOICES" :key="choice.value" class="ra-seg-opt-btn"
-          :class="{ 'is-active': nodeState.cutoff === choice.value }" @click="pickBasic(choice.value)">{{ choice.label }}</button>
+          :class="{ 'is-active': nodeState.cutoff === choice.value }" @click="applyPopupToggle('cutoff', choice.value)">{{ choice.label }}</button>
       </div>
     </div>
   </div>
