@@ -45,7 +45,7 @@
     $$S_{\text{hold}}(m, k) = \max\!\left(S_{xx}(m, k), \; 0.88 \, S_{\text{hold}}(m - 1, k)\right)$$
   - Fallback residual PSD estimate (`RES_FALLBACK_PATH_GAIN = 0.50`):
     $$\hat{R}_{\text{fb}}(m, k) = 0.50 \, S_{\text{hold}}(m, k), \qquad \hat{R}_{\text{eff}}(m, k) = \max\!\left(\hat{R}_{\text{lin}}(m, k), \; \hat{R}_{\text{fb}}(m, k)\right)$$
-  - Apply existing subtractive Wiener rule **[HRF-6, HRF-7]** (`beta_res * r_eff`) cleanly clipped between the active floor and `1.0`. During simultaneous `dtd_active == True`, fallback floor gently clamps to `RES_FALLBACK_DTD_GAIN_FLOOR_DB = -12.0 dB` per Faller & Chen **[HRF-4]** and Gustafsson et al. **[HRF-5]**, pushing closed-loop gain below unity without chopping near-end speech.
+  - Apply existing subtractive Wiener rule **[HRF-6, HRF-7]** (`beta_res * r_eff`) cleanly clipped between the active floor and `1.0`. The gain is never lowered below `-resDepthDb` or the gain floor. Only when double-talk (`dtd_active`) meets a missing linear echo estimate, so that the guess comes from the speaker sound alone, it is also never lowered below `RES_FALLBACK_DTD_GAIN_FLOOR_DB = -12.0 dB`, to spare near-end speech (a project choice; with a linear echo estimate this floor does not apply).
 
 ---
 
@@ -61,7 +61,7 @@
    - **`real_vocal_48k` (5 s real Shure MV7 recording)**: `max_em_streak = 4 < 18` → **`0` false hits**.
    - **`VOICED_HARMONIC` (`f0` + `2*f0` @ `-6 dB`, 40 hops under DTD)**: **`0` false hits**, `gain_f0 = 1.0000`.
    - **`golden_vocal` (`node_aec`)**: `max_em_streak = 0`, **`0` false hits**.
-   - **`FALLBACK_RES_ZERO_WEIGHTS` (zero linear PBFDAF weights)**: **`18.00 dB`** pure fallback suppression at default `resDepthDb = 18.0 dB`.
+   - **`FALLBACK_RES_ZERO_WEIGHTS` (zero linear PBFDAF weights)**: **`18.00 dB`** pure fallback suppression, measured with `resDepthDb = 18.0 dB` (the default today is `16.5 dB`).
 
 ---
 
@@ -84,7 +84,7 @@ Every value in this table is a **project choice**. The sources named in the last
 | `RES_FALLBACK_POST_RESET_HOPS` | `48` | `128.0 ms` @ 48k | covers the time after a reset of the adaptive filter | **[HRF-7]** |
 | `RES_FALLBACK_LOW_ERLE_HOPS` | `32` | `85.3 ms` @ 48k | grace time before the fallback engages on a poor filter | **[HRF-7]** |
 | `RES_FALLBACK_MIN_ERLE_DB` | `3.0` | `dB` | below this the linear filter counts as not converged | **[HRF-7]** |
-| `RES_FALLBACK_DTD_GAIN_FLOOR_DB` | `-12.0` | `dBFS` | gentle floor during double-talk keeps speech natural | **[HRF-4, HRF-5]** |
+| `RES_FALLBACK_DTD_GAIN_FLOOR_DB` | `-12.0` | `dB` | lowest gain during double-talk when there is no linear echo estimate | **[HRF-4, HRF-5]** |
 
 ---
 
