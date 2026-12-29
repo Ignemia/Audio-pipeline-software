@@ -24,52 +24,40 @@ def Config_Resolve_Saved_Input_Device(
         saved_idx = global_cfg.m_get_input_device_index()
         inputs = discovery.m_get_input_devices()
 
+        found = None
         if saved_name:
             name_lower = saved_name.lower()
             api_lower = saved_api.lower()
-            for dev in inputs:
-                if dev.m_get_name().lower() == name_lower and (
-                    not api_lower or dev.m_get_host_api().value.lower() == api_lower
-                ):
-                    return (
-                        dev.m_get_index(),
-                        dev.m_pick_rate(target_rate) or target_rate,
-                        None,
-                    )
-            by_name = discovery.m_find_device_by_name(
-                saved_name,
-                AudioDeviceDirection.INPUT,
-            ).m_get_data()
-            if by_name is not None:
-                return (
-                    by_name.m_get_index(),
-                    by_name.m_pick_rate(target_rate) or target_rate,
-                    None,
-                )
+            found = next(
+                (
+                    dev
+                    for dev in inputs
+                    if dev.m_get_name().lower() == name_lower
+                    and (not api_lower or dev.m_get_host_api().value.lower() == api_lower)
+                ),
+                None,
+            )
+            if found is None:
+                found = discovery.m_find_device_by_name(
+                    saved_name,
+                    AudioDeviceDirection.INPUT,
+                ).m_get_data()
         elif saved_idx is not None:
             by_idx = discovery.m_find_device_by_index(saved_idx).m_get_data()
             if by_idx is not None and by_idx.m_is_input_capable():
-                return (
-                    by_idx.m_get_index(),
-                    by_idx.m_pick_rate(target_rate) or target_rate,
-                    None,
-                )
+                found = by_idx
 
         warning: str | None = None
-        if saved_name:
-            warning = (
-                f"{StateStoreConstants.MSG_SAVED_MIC_MISSING_PREFIX} '{saved_name}'; "
-                f"{StateStoreConstants.MSG_SAVED_MIC_FALLBACK_SUFFIX}"
-            )
-
-        def_in = discovery.m_get_default_input().m_get_data()
-        if def_in is not None:
-            return (
-                def_in.m_get_index(),
-                def_in.m_pick_rate(target_rate) or target_rate,
-                warning,
-            )
-        return (None, target_rate, warning)
+        if found is None:
+            if saved_name:
+                warning = (
+                    f"{StateStoreConstants.MSG_SAVED_MIC_MISSING_PREFIX} '{saved_name}'; "
+                    f"{StateStoreConstants.MSG_SAVED_MIC_FALLBACK_SUFFIX}"
+                )
+            found = discovery.m_get_default_input().m_get_data()
+        if found is None:
+            return (None, target_rate, warning)
+        return (found.m_get_index(), found.m_pick_rate(target_rate) or target_rate, warning)
     except Exception:
         return (None, global_cfg.m_get_sample_rate(), None)
     finally:
