@@ -535,7 +535,8 @@ simply-voice/
 │   ├── inworld_runtime/        # Installs the optional Inworld runtime (CUDA on Windows, MLX on a Mac)
 │   ├── npu_runtime/            # Installs the optional Windows ML runtime for an Intel NPU
 │   ├── runtime_install/        # Steps those installers share (RuntimeInstallSteps)
-│   └── run_probe/              # What run.sh asks of the running app (RunProbe)
+│   ├── run_probe/              # What run.sh asks of the running app (RunProbe)
+│   └── stop_request/           # How run.ps1 asks the running app to end (StopRequest)
 ├── assets/models/              # Downloaded models (Silero VAD, denoise models; not committed)
 ├── tests/                      # unit, golden vectors, smoke, integration, architecture, API tests
 │   ├── golden/                 # Deterministic golden-vector baseline (npz) and recorder

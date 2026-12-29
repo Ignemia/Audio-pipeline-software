@@ -33,7 +33,12 @@ root = pathlib.Path(__file__).resolve().parent
 (root / "arguments.json").write_text(json.dumps(sys.argv[1:]), encoding="utf-8")
 print("said on stdout")
 print("said on stderr", file=sys.stderr)
-signal.signal(signal.SIGINT, lambda *_: os._exit(0))  # as the app does
+def end(*_):  # as the app does
+    (root / "ended.txt").write_text("cleanly", encoding="utf-8")
+    os._exit(0)
+signal.signal(signal.SIGINT, end)
+if hasattr(signal, "SIGBREAK"):
+    signal.signal(signal.SIGBREAK, end)
 threading.Timer(300, lambda: os._exit(3)).start()
 class Answer(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -115,7 +120,8 @@ class TestRunScript:
             for name in SCRIPT_FILES:
                 shutil.copy(ROOT / name, checkout / name)
             shutil.copytree(ROOT / "setup_parts", checkout / "setup_parts")
-            shutil.copytree(ROOT / "tools" / "run_probe", checkout / "tools" / "run_probe")
+            for tool in ("run_probe", "stop_request"):
+                shutil.copytree(ROOT / "tools" / tool, checkout / "tools" / tool)
             builder = checkout / "tools" / "frontend_builder" / "__init__.py"
             builder.parent.mkdir(parents=True)
             builder.write_text(BUILDER, encoding="utf-8")
@@ -369,6 +375,7 @@ class TestRunScript:
             flags = ["--test-env", "--no-persist"]
             assert self.c_Call(m_checkout, "start", "--port", port, *flags).returncode == 0
             assert self.c_Call(m_checkout, "stop").returncode == 0
+            assert (m_checkout / "ended.txt").is_file(), "ended by force: nothing was saved"
             record = m_checkout / ".run" / "setup.hash"
             kept = record.read_bytes()
             record.unlink()
@@ -393,8 +400,10 @@ class TestRunScript:
             assert self.c_Call(m_checkout, "start", "--port", port).returncode == 0
             # The stand-in for the kill command does nothing.
             if WINDOWS:
-                powerless = normal.replace("taskkill /PID", "rem ").replace(
-                    "$StopTimeoutS = 10", "$StopTimeoutS = 1"
+                powerless = (
+                    normal.replace("taskkill /PID", "rem ")
+                    .replace("tools\\stop_request", "tools\\missing")
+                    .replace("$StopTimeoutS = 10", "$StopTimeoutS = 1")
                 )
             else:
                 powerless = normal.replace('kill -s "$sig"', ": ").replace(

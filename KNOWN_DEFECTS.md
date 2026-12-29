@@ -97,7 +97,7 @@ The one exception for sound: if no hardware device is chosen for the monitor, th
 
 #### Observed Behavior
 The same program exists in PowerShell and in shell: arguments, saved flags, finding and ending the server, waiting, status, logs and the requirements record. Where they differ today:
-- **Ending the server**: `run.sh` sends SIGINT, SIGTERM and SIGKILL with 10 s each (up to 30 s, the first is a clean shutdown); `run.ps1` kills at once (`taskkill /F`) and waits 10 s.
+- **Ending the server**: `run.sh` sends SIGINT, SIGTERM and SIGKILL with 10 s each (up to 30 s, the first is a clean shutdown); `run.ps1` sends Ctrl+Break through `tools/stop_request`, waits 10 s for the clean shutdown, then kills (`taskkill /F`) and waits 10 s. A server typed by hand into a terminal is killed at once: the terminal would get the key as well.
 - **Saved flags**: `run.ps1` keeps them in `.run/server.json`, `run.sh` in `.run/server.pid` and `.run/server.args`.
 - **Commands**: `install-inworld`, `remove-inworld`, `install-npu` and `remove-npu` are commands of `run.ps1` only; `run.sh` refuses them and names the Python tool for Inworld (NPU is Windows only).
 

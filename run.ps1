@@ -7,7 +7,7 @@
 
     Commands
       start     (default) start the server in the background and wait until it answers
-      stop      stop the server (also one started by hand from this folder; add --port N when it
+      stop      stop the server: it gets 10 s to save, then it is ended (also one started by hand from this folder; add --port N when it
                 listens on another port than 8765)
       restart   stop, re-run setup if requirements changed or a model is missing, start again
                 with the same flags as last time (or with the flags given now). Use after git pull.
@@ -45,6 +45,7 @@ $StateFile = Join-Path $StateDir 'server.json'
 $LogFile = Join-Path $StateDir 'server.log'   # everything the app prints, errors included
 $SetupHashFile = Join-Path $StateDir 'setup.hash'
 $Builder = Join-Path $Root 'tools\frontend_builder\__init__.py'
+$StopRequest = Join-Path $Root 'tools\stop_request\__init__.py'
 $DeckLogFile = Join-Path $StateDir 'deck-build.log'
 $BuildEndedWithOldOne = 3   # exit code of the builder: the earlier build stays in use
 $DefaultPort = 8765
@@ -192,6 +193,21 @@ function Get-SpeechGateBackend([string]$HealthAnswer) {
     } catch { return 'unknown (health answer not readable)' }
 }
 
+function Send-StopRequest([int[]]$ServerIds) {
+    # Ctrl+Break in the hidden console of the server. False when it runs in somebody's terminal.
+    if (-not (Test-Path $VenvPython) -or -not (Test-Path $StopRequest)) { return $false }
+    $ids = $ServerIds
+    $state = Read-State
+    if ($state -and $state.pid) { $ids += [int]$state.pid }   # the cmd.exe that writes the log
+    & $VenvPython $StopRequest $ids | Out-Null
+    return $LASTEXITCODE -eq 0
+}
+
+function Wait-ServerEnd([int[]]$ServerIds) {
+    $deadline = (Get-Date).AddSeconds($StopTimeoutS)
+    while ((Get-Process -Id $ServerIds -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds $PollIntervalMs }
+}
+
 function Stop-Server {
     $procs = Get-ServerProcesses
     if ($procs.Count -eq 0) {
@@ -199,14 +215,16 @@ function Stop-Server {
         Clear-ServerPid
         return
     }
+    $ids = @($procs | ForEach-Object { [int]$_.ProcessId })
+    # First the clean way: the app then writes its settings, its log and a running recording.
+    if (Send-StopRequest $ids) { Wait-ServerEnd $ids }
     foreach ($process in $procs) {
+        if (-not (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue)) { continue }
         # /T: the venv python.exe is a redirector whose child is the real interpreter.
         # The child may already be gone with its parent; PowerShell 5.1 would turn that stderr into an error.
         & "$env:ComSpec" /d /c "taskkill /PID $($process.ProcessId) /T /F >nul 2>&1"
     }
-    $ids = @($procs | ForEach-Object { [int]$_.ProcessId })
-    $deadline = (Get-Date).AddSeconds($StopTimeoutS)
-    while ((Get-Process -Id $ids -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds $PollIntervalMs }
+    Wait-ServerEnd $ids
     $left = @(Get-Process -Id $ids -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
     if ($left.Count -gt 0) {
         throw "The server still runs $StopTimeoutS s after it was told to end (pid $($left -join ', ')). End it in Task Manager or restart Windows."
