@@ -95,7 +95,7 @@ const suppressionSliders = computed(() => [
       key: 'dtdSensitivity',
       ...AecUiConstants.DTD_SLIDER,
     },
-    (value) => value.toFixed(2),
+    (value) => value.toFixed(3),
   ),
   nodeSlider(
     settings.value,

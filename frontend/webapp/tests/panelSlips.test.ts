@@ -53,3 +53,11 @@ test('the help of an echo canceller setting has the name of the setting', async 
     }
   }
 });
+
+test('the double-talk slider shows its default as it is and can be set back to it', async () => {
+  const { page, nodeState } = await openPanel('aec', true);
+  const slider = page.find('[aria-label="Double-Talk Sensitivity"]');
+  const steps = (Number(nodeState.dtdSensitivity) - Number(slider.attr('min'))) / Number(slider.attr('step'));
+  assert.ok(Math.abs(steps - Math.round(steps)) < 1e-9, `${steps} steps`);
+  assert.equal(page.find('#ra-val-aec-dtd').textContent, String(nodeState.dtdSensitivity));
+});

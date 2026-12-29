@@ -71,7 +71,7 @@ export const AEC_CLARIFICATIONS = {
     desc: 'How quickly the echo is gone again after you moved the microphone or the speakers.',
     higher: '0.76–0.85 follows a move fastest, but a little more noise may stay.',
     lower: '0.20–0.74 removes more echo while nothing moves, and loud speech disturbs it less.',
-    suggestions: 'Balanced: 0.721875 (Default)'
+    suggestions: 'Balanced: about 0.72 (Default)'
   },
   aec_dtd: {
     title: 'Double-Talk Sensitivity',

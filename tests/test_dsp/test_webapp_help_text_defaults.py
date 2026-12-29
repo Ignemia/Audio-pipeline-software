@@ -50,7 +50,7 @@ NAMED_DEFAULTS = (
     ("lim_release", "limiter", "Default: {release:g} ms"),
     ("lim_lookahead", "limiter", "{lookahead:g} ms (Default)"),
     ("aec_strength", "aec", "{aecStrength}% (Default)"),
-    ("aec_step", "aec", "{stepSize:g} (Default)"),
+    ("aec_step", "aec", "about {stepSize:.2f} (Default)"),
     ("aec_dtd", "aec", "Default: {dtdSensitivity:g}"),
     ("aec_res", "aec", "{resDepthDb:g} dB (Default)"),
     ("aec_floor", "aec", "Default: {gainFloorDb:g} dBFS"),
