@@ -3,7 +3,18 @@
 import re
 from pathlib import Path
 
+from src.api.model_download_record.enums import ModelDownloadState
+from src.audio.enums import (
+    AudioEngineStatus,
+    HostApiType,
+    MonitorOutputTarget,
+    OutputSinkState,
+    VirtualOutputSource,
+)
+from src.config.import_report_constants.enums import ImportAction
 from src.dsp_core import NodeConfigMode, NodeIds, VoiceActivityState
+from src.dsp_graph.enums import AuditionMode, InputPortRole
+from src.dsp_nodes.eq.eq_voice_preset.enums import VoicePitch
 from src.dsp_nodes.gate.enums import GateState
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.hardware import FigureBasis, HardwareTier, HardwareWarningId, ReportState
@@ -57,6 +68,44 @@ class TestWebappEnumMirrors:
                 assert listed is not None, pattern
                 expected = {entry.value for entry in values}
                 assert set(re.findall(r"'(\w+)'", listed.group(1))) == expected, pattern
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_engine_routing_and_transfer_words_match_the_backend(self) -> None:
+        """A status, target, role, import result or pitch the page does not know fails here."""
+        try:
+            for source, pattern, values in (
+                ("types/engineStatus.ts", r"type EngineStatus =([^;]+);", AudioEngineStatus),
+                ("types/outputRouting.ts", r"type VirtualSource =([^;]+);", VirtualOutputSource),
+                ("types/outputRouting.ts", r"type MonitorTarget =([^;]+);", MonitorOutputTarget),
+                ("types/outputRouting.ts", r"type SinkState =([^;]+);", OutputSinkState),
+                ("types/pipeline.ts", r"AUDITION_MODES = \[(.*?)\]", AuditionMode),
+                ("types/pipeline.ts", r"type InputPortRole =([^;]+);", InputPortRole),
+                (
+                    "workstation/modelsApi.ts",
+                    r"DOWNLOAD_STATES = \[(.*?)\]",
+                    ModelDownloadState,
+                ),
+                ("constants/settingsTransfer.ts", r"IMPORT_ACTIONS = \[(.*?)\]", ImportAction),
+                ("constants/eqPresetConstants.ts", r"type VoicePitch =([^;]+);", VoicePitch),
+            ):
+                text = (SOURCE / source).read_text(encoding="utf-8")
+                listed = re.search(pattern, text, re.S)
+                assert listed is not None, pattern
+                expected = {entry.value for entry in values}
+                assert set(re.findall(r"'(\w+)'", listed.group(1))) == expected, pattern
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_default_sound_system_matches_the_backend(self) -> None:
+        """The sound system of a fresh microphone choice is the app's name of WASAPI."""
+        try:
+            text = (SOURCE / "constants" / "micConstants.ts").read_text(encoding="utf-8")
+            assert f"DEFAULT_MIC_SYSTEM = '{HostApiType.WASAPI.value}';" in text
         except Exception:
             raise
         finally:
