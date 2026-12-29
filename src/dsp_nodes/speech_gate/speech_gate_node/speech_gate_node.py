@@ -24,15 +24,15 @@ from src.dsp_math import BypassCrossfader, DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import GateOutputMode
 from src.dsp_nodes.speech_gate.gate_output_stage import GateOutputStage
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
-from src.dsp_nodes.speech_gate.speech_gate_block_reading import SpeechGateBlockReading
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
     Sgate_Gate_Target,
     Sgate_Initial_Open,
+    Sgate_Refused,
     Sgate_Release_Samples,
     Sgate_Switch_Detector,
 )
-from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
+from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.speech_gate_status_reporter import SpeechGateStatusReporter
 from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
@@ -52,7 +52,7 @@ class SpeechGateNode(
     def __init__(
         self,
         node_id: str = NodeIds.SPEECH_GATE,
-        name: str = C.DEFAULT_NAME,
+        name: str = SpeechGateConstants.DEFAULT_NAME,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
         runner: VadModelRunner | None = None,
@@ -83,7 +83,8 @@ class SpeechGateNode(
     def __m_configure_rate(self) -> bool:
         """(Re)build rate-dependent state: delay capacity, worker resampler, fades."""
         try:
-            max_delay = DspUnitConverter.s_MsToSamples(C.MAX_LOOKAHEAD_MS, self.m_sample_rate)
+            longest_ms = SpeechGateConstants.MAX_LOOKAHEAD_MS
+            max_delay = DspUnitConverter.s_MsToSamples(longest_ms, self.m_sample_rate)
             delay_ok = self.__m_output.m_configure_delay(max_delay)
             rate_ok = self.__m_engine.m_configure_rate(self.m_sample_rate, self.__m_cfg)
             return self.__m_reconfigure_dsp() and delay_ok and rate_ok
@@ -98,9 +99,9 @@ class SpeechGateNode(
             config = self.__m_cfg
             fade_ok = self.__m_output.m_configure_fade(
                 self.m_sample_rate,
-                config.m_get(P.ATTACK_MS),
-                config.m_get(P.RELEASE_MS),
-                config.m_get(P.FLOOR_DB),
+                config.m_get(SpeechGateParamKeys.ATTACK_MS),
+                config.m_get(SpeechGateParamKeys.RELEASE_MS),
+                config.m_get(SpeechGateParamKeys.FLOOR_DB),
             )
             return self.__m_engine.m_configure(config) and fade_ok
         except Exception:
@@ -150,7 +151,7 @@ class SpeechGateNode(
             res = Sgate_Switch_Detector(self.__m_engine, self.__m_cfg, self.m_parameters, params)
             return res if res.m_is_err() else super().m_apply_batch_changes(params, enabled, mode)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{C.MSG_PARAM_FAILED}: {exc}", StatusCode.ERROR, False)
+            return Sgate_Refused(f"{SpeechGateConstants.MSG_PARAM_FAILED}: {exc}")
         finally:
             pass
 
@@ -168,23 +169,24 @@ class SpeechGateNode(
                 return switched
             old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
             if not self.__m_cfg.m_commit(param_name, normalized, self.m_parameters):
-                return ServiceResult.s_Err(C.MSG_STORE_FAILED, StatusCode.ERROR, False)
+                return Sgate_Refused(SpeechGateConstants.MSG_STORE_FAILED)
             applied = self.__m_reconfigure_dsp()
             if (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry:
                 applied = self.__m_request_geometry() and applied
             self.m_bump_param_version()
             if not applied:
-                return ServiceResult.s_Err(C.MSG_APPLY_FAILED, StatusCode.ERROR, False)
-            return ServiceResult.s_Ok(True, C.MSG_PARAM_UPDATED.format(name=param_name))
+                return Sgate_Refused(SpeechGateConstants.MSG_APPLY_FAILED)
+            updated = SpeechGateConstants.MSG_PARAM_UPDATED.format(name=param_name)
+            return ServiceResult.s_Ok(True, updated)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{C.MSG_PARAM_FAILED}: {exc}", StatusCode.ERROR, False)
+            return Sgate_Refused(f"{SpeechGateConstants.MSG_PARAM_FAILED}: {exc}")
         finally:
             pass
 
     def m_restore_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Saved value: a detector whose model is missing stays selected and runs its fallback."""
         try:
-            if param_name not in (P.BACKEND, P.MODEL_PATH):
+            if param_name not in (SpeechGateParamKeys.BACKEND, SpeechGateParamKeys.MODEL_PATH):
                 return super().m_restore_parameter(param_name, value)
             saved = {param_name: value}
             self.m_bump_param_version()
@@ -216,9 +218,11 @@ class SpeechGateNode(
             is_set = self.m_sample_rate == sample_rate  # a failed first reset is made good here
             if is_set and self.__m_configure_rate() and self.m_reset():
                 return ServiceResult.s_Ok(True, "")
-            return res if res.m_is_err() else ServiceResult.s_Err(C.MSG_SAMPLE_RATE_FAILED)
+            failed = SpeechGateConstants.MSG_SAMPLE_RATE_FAILED
+            return res if res.m_is_err() else ServiceResult.s_Err(failed)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{C.MSG_SAMPLE_RATE_FAILED}: {exc}", StatusCode.ERROR)
+            failed = f"{SpeechGateConstants.MSG_SAMPLE_RATE_FAILED}: {exc}"
+            return ServiceResult.s_Err(failed, StatusCode.ERROR)
         finally:
             pass
 
@@ -260,7 +264,8 @@ class SpeechGateNode(
         try:
             old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
             wanted, own = source.m_get_all_parameters(), self.m_parameters
-            is_same = all(wanted.get(key) == own.get(key) for key in (P.BACKEND, P.MODEL_PATH))
+            detector = (SpeechGateParamKeys.BACKEND, SpeechGateParamKeys.MODEL_PATH)
+            is_same = all(wanted.get(key) == own.get(key) for key in detector)
             restored = is_same or Sgate_Switch_Detector(
                 self.__m_engine, self.__m_cfg, own, wanted, is_restored=True
             ).m_is_ok()
@@ -449,7 +454,7 @@ class SpeechGateNode(
             if target_open != self.__m_last_target_open:
                 self.__m_last_target_open = target_open
                 self.__m_reporter.m_log_edge(self.m_log_slot, target_open)
-            floor_db = self.__m_cfg.m_get(P.FLOOR_DB)
+            floor_db = self.__m_cfg.m_get(SpeechGateParamKeys.FLOOR_DB)
             gated = output.m_render(audio_buffer, target_open, floor_db, faulted)
             self.__m_finish_block(sample_count, output.m_get_last_gain(), faulted)
             self.__m_processed += sample_count
@@ -462,21 +467,17 @@ class SpeechGateNode(
     def __m_finish_block(self, sample_count: int, gain: float, faulted: bool) -> bool:
         """Advance the push-to-talk hook and publish the telemetry of one block."""
         try:
-            engine, latency = self.__m_engine, self.m_get_latency_samples()
-            release_hold = Sgate_Release_Samples(self.__m_cfg, latency, self.m_sample_rate)
-            reading = SpeechGateBlockReading(
-                m_sample_count=sample_count,
-                m_sample_rate=self.m_sample_rate,
-                m_is_enabled=self.m_enabled,
-                m_is_faulted=faulted,
-                m_is_speech=engine.m_is_open(),
-                m_state=engine.m_get_state(),
-                m_probability=engine.m_get_probability(),
-                m_warmup_hops=engine.m_get_warmup(),
-                m_backend=self.__m_reporter.m_get_backend_name(),
-                m_gain_linear=gain,
-                m_latency_samples=latency,
-                m_release_hold_samples=release_hold,
+            latency = self.m_get_latency_samples()
+            reading = self.__m_reporter.m_read_block(
+                sample_count=sample_count,
+                sample_rate=self.m_sample_rate,
+                is_enabled=self.m_enabled,
+                is_faulted=faulted,
+                gain_linear=gain,
+                latency_samples=latency,
+                release_hold_samples=Sgate_Release_Samples(
+                    self.__m_cfg, latency, self.m_sample_rate
+                ),
             )
             is_hook_active = self.__m_publisher.m_follow_block(reading)
             return self.__m_reporter.m_publish_block(self.m_telemetry, reading, is_hook_active)

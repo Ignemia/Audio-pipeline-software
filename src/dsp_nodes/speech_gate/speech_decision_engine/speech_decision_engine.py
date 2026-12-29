@@ -6,8 +6,8 @@ from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode, VoiceActiv
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate.detector_runner_host import DetectorRunnerHost
 from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
-from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
+from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.speech_gate_state_machine import SpeechGateStateMachine
 from src.dsp_nodes.speech_gate.speech_level_gate import SpeechLevelGate
@@ -37,8 +37,10 @@ class SpeechDecisionEngine:
             self.__m_fsm: SpeechGateStateMachine = SpeechGateStateMachine()
             self.__m_level: SpeechLevelGate = SpeechLevelGate()
             self.__m_sample_rate: int = 0
-            self.__m_warmup: int = C.WARMUP_HOPS
-            self.__m_hop_buffer: np.ndarray = np.zeros(C.HOP_QUEUE_CAPACITY, dtype=np.float32)
+            self.__m_warmup: int = SpeechGateConstants.WARMUP_HOPS
+            self.__m_hop_buffer: np.ndarray = np.zeros(
+                SpeechGateConstants.HOP_QUEUE_CAPACITY, dtype=np.float32
+            )
             self.__m_since_hop: int = 0
             self.__m_last_probability: float = 0.0
             self.__m_drop_stale_hops: bool = False
@@ -51,7 +53,8 @@ class SpeechDecisionEngine:
         """Point the level gate and the worker resampler at sample_rate; the detector restarts."""
         try:
             self.__m_sample_rate = sample_rate
-            level_ok = self.__m_level.m_configure(sample_rate, config.m_get(P.MIN_LEVEL_DB))
+            min_level_db = config.m_get(SpeechGateParamKeys.MIN_LEVEL_DB)
+            level_ok = self.__m_level.m_configure(sample_rate, min_level_db)
             return self.__m_host.m_configure_rate(sample_rate, config) and level_ok
         except Exception:
             return False
@@ -62,16 +65,17 @@ class SpeechDecisionEngine:
         """Push thresholds, timers, smoothing and the singing toggle."""
         try:
             fsm_ok = self.__m_fsm.m_configure(
-                config.m_get(P.ON_THRESH),
-                config.m_get(P.OFF_THRESH),
-                config.m_get(P.ONSET_MS),
-                config.m_get(P.MIN_HOLD_MS),
-                config.m_get(P.HANGOVER_MS),
+                config.m_get(SpeechGateParamKeys.ON_THRESH),
+                config.m_get(SpeechGateParamKeys.OFF_THRESH),
+                config.m_get(SpeechGateParamKeys.ONSET_MS),
+                config.m_get(SpeechGateParamKeys.MIN_HOLD_MS),
+                config.m_get(SpeechGateParamKeys.HANGOVER_MS),
             )
             smoother_ok = self.__m_smoother.m_configure(
-                config.m_get(P.SMOOTH_MS), self.__m_host.m_get_hop_ms()
+                config.m_get(SpeechGateParamKeys.SMOOTH_MS), self.__m_host.m_get_hop_ms()
             )
-            level_ok = self.__m_level.m_set_threshold(config.m_get(P.MIN_LEVEL_DB))
+            min_level_db = config.m_get(SpeechGateParamKeys.MIN_LEVEL_DB)
+            level_ok = self.__m_level.m_set_threshold(min_level_db)
             worker = self.__m_host.m_get_worker()
             singing_ok = worker.m_set_singing_opens_gate(config.m_singing_opens_gate)
             return fsm_ok and smoother_ok and level_ok and singing_ok
@@ -98,7 +102,7 @@ class SpeechDecisionEngine:
     def m_restart(self) -> bool:
         """Reset smoother, FSM and hop bookkeeping; warm-up restarts."""
         try:
-            self.__m_warmup = C.WARMUP_HOPS
+            self.__m_warmup = SpeechGateConstants.WARMUP_HOPS
             return self.m_forget_decision()
         except Exception:
             return False
@@ -248,7 +252,7 @@ class SpeechDecisionEngine:
         try:
             return self.__m_level.m_get_level_db()
         except Exception:
-            return C.LEVEL_FLOOR_DB
+            return SpeechGateConstants.LEVEL_FLOOR_DB
         finally:
             pass
 
@@ -266,7 +270,8 @@ class SpeechDecisionEngine:
         try:
             if self.__m_host.m_has_fault():
                 return True
-            stall = DspUnitConverter.s_MsToSamples(C.STALL_MS, self.__m_sample_rate)
+            stall_ms = SpeechGateConstants.STALL_MS
+            stall = DspUnitConverter.s_MsToSamples(stall_ms, self.__m_sample_rate)
             return self.__m_async and self.__m_since_hop > stall
         except Exception:
             return True

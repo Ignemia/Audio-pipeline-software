@@ -3,7 +3,7 @@
 import math
 
 from src.dsp_core import VoiceActivityState
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 
 
 class SpeechGateStateMachine:
@@ -12,8 +12,8 @@ class SpeechGateStateMachine:
     def __init__(self) -> None:
         """Start SILENT: the default thresholds, all timers zero until m_configure."""
         try:
-            self.__m_on: float = C.DEFAULT_ON_THRESH
-            self.__m_off: float = C.DEFAULT_OFF_THRESH
+            self.__m_on: float = SpeechGateConstants.DEFAULT_ON_THRESH
+            self.__m_off: float = SpeechGateConstants.DEFAULT_OFF_THRESH
             self.__m_onset_ms: float = 0.0
             self.__m_min_hold_ms: float = 0.0
             self.__m_hangover_ms: float = 0.0

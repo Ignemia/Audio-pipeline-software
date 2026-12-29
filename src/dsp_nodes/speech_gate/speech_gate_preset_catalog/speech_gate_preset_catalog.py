@@ -4,8 +4,8 @@ from typing import ClassVar
 
 from src.common import PresetCatalog
 from src.dsp_nodes.speech_gate.enums import SpeechGatePresetId
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
-from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
+from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 
 
 class SpeechGatePresetCatalog(PresetCatalog):
@@ -21,41 +21,41 @@ class SpeechGatePresetCatalog(PresetCatalog):
 
     PRESETS: ClassVar[dict[str, dict[str, object]]] = {
         SpeechGatePresetId.CONVERSATION.value: {
-            P.SENSITIVITY: C.DEFAULT_SENSITIVITY,
-            P.ON_THRESH: C.DEFAULT_ON_THRESH,
-            P.OFF_THRESH: C.DEFAULT_OFF_THRESH,
-            P.HANGOVER_MS: C.DEFAULT_HANGOVER_MS,
-            P.MIN_HOLD_MS: C.DEFAULT_HOLD_MS,
-            P.LOOKAHEAD_MS: C.DEFAULT_LOOKAHEAD_MS,
-            P.RELEASE_MS: C.DEFAULT_RELEASE_MS,
+            SpeechGateParamKeys.SENSITIVITY: SpeechGateConstants.DEFAULT_SENSITIVITY,
+            SpeechGateParamKeys.ON_THRESH: SpeechGateConstants.DEFAULT_ON_THRESH,
+            SpeechGateParamKeys.OFF_THRESH: SpeechGateConstants.DEFAULT_OFF_THRESH,
+            SpeechGateParamKeys.HANGOVER_MS: SpeechGateConstants.DEFAULT_HANGOVER_MS,
+            SpeechGateParamKeys.MIN_HOLD_MS: SpeechGateConstants.DEFAULT_HOLD_MS,
+            SpeechGateParamKeys.LOOKAHEAD_MS: SpeechGateConstants.DEFAULT_LOOKAHEAD_MS,
+            SpeechGateParamKeys.RELEASE_MS: SpeechGateConstants.DEFAULT_RELEASE_MS,
         },
         SpeechGatePresetId.NOISY_DESK.value: {
-            P.SENSITIVITY: 25.0,
-            P.ON_THRESH: 0.65,
-            P.OFF_THRESH: 0.45,
-            P.HANGOVER_MS: 350.0,
-            P.MIN_HOLD_MS: 200.0,
-            P.LOOKAHEAD_MS: 120,
-            P.RELEASE_MS: 40.0,
+            SpeechGateParamKeys.SENSITIVITY: 25.0,
+            SpeechGateParamKeys.ON_THRESH: 0.65,
+            SpeechGateParamKeys.OFF_THRESH: 0.45,
+            SpeechGateParamKeys.HANGOVER_MS: 350.0,
+            SpeechGateParamKeys.MIN_HOLD_MS: 200.0,
+            SpeechGateParamKeys.LOOKAHEAD_MS: 120,
+            SpeechGateParamKeys.RELEASE_MS: 40.0,
         },
         SpeechGatePresetId.WHISPER_SENSITIVE.value: {
-            P.SENSITIVITY: 75.0,
-            P.ON_THRESH: 0.35,
-            P.OFF_THRESH: 0.22,
-            P.HANGOVER_MS: 450.0,
-            P.MIN_HOLD_MS: 200.0,
-            P.LOOKAHEAD_MS: 200,
-            P.RELEASE_MS: 60.0,
-            P.MIN_LEVEL_DB: C.DEFAULT_MIN_LEVEL_DB,
+            SpeechGateParamKeys.SENSITIVITY: 75.0,
+            SpeechGateParamKeys.ON_THRESH: 0.35,
+            SpeechGateParamKeys.OFF_THRESH: 0.22,
+            SpeechGateParamKeys.HANGOVER_MS: 450.0,
+            SpeechGateParamKeys.MIN_HOLD_MS: 200.0,
+            SpeechGateParamKeys.LOOKAHEAD_MS: 200,
+            SpeechGateParamKeys.RELEASE_MS: 60.0,
+            SpeechGateParamKeys.MIN_LEVEL_DB: SpeechGateConstants.DEFAULT_MIN_LEVEL_DB,
         },
         SpeechGatePresetId.FAST_PTT.value: {
-            P.SENSITIVITY: 50.0,
-            P.ON_THRESH: 0.50,
-            P.OFF_THRESH: 0.35,
-            P.HANGOVER_MS: 150.0,
-            P.MIN_HOLD_MS: 100.0,
-            P.LOOKAHEAD_MS: 60,
-            P.RELEASE_MS: 25.0,
+            SpeechGateParamKeys.SENSITIVITY: 50.0,
+            SpeechGateParamKeys.ON_THRESH: 0.50,
+            SpeechGateParamKeys.OFF_THRESH: 0.35,
+            SpeechGateParamKeys.HANGOVER_MS: 150.0,
+            SpeechGateParamKeys.MIN_HOLD_MS: 100.0,
+            SpeechGateParamKeys.LOOKAHEAD_MS: 60,
+            SpeechGateParamKeys.RELEASE_MS: 25.0,
         },
     }
 
@@ -65,13 +65,13 @@ class SpeechGatePresetCatalog(PresetCatalog):
         try:
             return frozenset(
                 {
-                    P.ON_THRESH,
-                    P.OFF_THRESH,
-                    P.HANGOVER_MS,
-                    P.MIN_HOLD_MS,
-                    P.LOOKAHEAD_MS,
-                    P.RELEASE_MS,
-                    P.SENSITIVITY,
+                    SpeechGateParamKeys.ON_THRESH,
+                    SpeechGateParamKeys.OFF_THRESH,
+                    SpeechGateParamKeys.HANGOVER_MS,
+                    SpeechGateParamKeys.MIN_HOLD_MS,
+                    SpeechGateParamKeys.LOOKAHEAD_MS,
+                    SpeechGateParamKeys.RELEASE_MS,
+                    SpeechGateParamKeys.SENSITIVITY,
                 }
             )
         except Exception:

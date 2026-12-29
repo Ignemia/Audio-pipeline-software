@@ -58,6 +58,38 @@ class SpeechGateStatusReporter:
         finally:
             pass
 
+    def m_read_block(
+        self,
+        sample_count: int,
+        sample_rate: int,
+        is_enabled: bool,
+        is_faulted: bool,
+        gain_linear: float,
+        latency_samples: int,
+        release_hold_samples: int,
+    ) -> SpeechGateBlockReading:
+        """Audio thread: complete what the node did to one block with what the detector says."""
+        try:
+            engine = self.__m_engine
+            return SpeechGateBlockReading(
+                m_sample_count=sample_count,
+                m_sample_rate=sample_rate,
+                m_is_enabled=is_enabled,
+                m_is_faulted=is_faulted,
+                m_is_speech=engine.m_is_open(),
+                m_state=engine.m_get_state(),
+                m_probability=engine.m_get_probability(),
+                m_warmup_hops=engine.m_get_warmup(),
+                m_backend=self.m_get_backend_name(),
+                m_gain_linear=gain_linear,
+                m_latency_samples=latency_samples,
+                m_release_hold_samples=release_hold_samples,
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Reading the block failed: {exc}") from exc
+        finally:
+            pass
+
     def m_publish_block(
         self, telemetry: NodeTelemetry, reading: SpeechGateBlockReading, is_hook_active: bool
     ) -> bool:

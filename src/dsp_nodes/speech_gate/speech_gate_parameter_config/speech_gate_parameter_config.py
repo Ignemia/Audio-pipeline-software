@@ -9,8 +9,8 @@ from src.dsp_nodes.speech_gate.enums import (
     SpeechGatePresetId,
     VadBackendId,
 )
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
-from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
+from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_preset_catalog import SpeechGatePresetCatalog
 
 
@@ -18,19 +18,54 @@ class SpeechGateParameterConfig:
     """Owns the typed values behind SpeechGateNode.m_parameters."""
 
     FLOAT_RANGES: dict[str, tuple[float, float]] = {
-        P.SENSITIVITY: (C.MIN_SENSITIVITY, C.MAX_SENSITIVITY),
-        P.ON_THRESH: (C.MIN_ON_THRESH, C.MAX_ON_THRESH),
-        P.OFF_THRESH: (C.MIN_OFF_THRESH, C.MAX_OFF_THRESH),
-        P.ONSET_MS: (C.MIN_ONSET_MS, C.MAX_ONSET_MS),
-        P.HANGOVER_MS: (C.MIN_HANGOVER_MS, C.MAX_HANGOVER_MS),
-        P.MIN_HOLD_MS: (C.MIN_HOLD_MS, C.MAX_HOLD_MS),
-        P.ATTACK_MS: (C.MIN_ATTACK_MS, C.MAX_ATTACK_MS),
-        P.RELEASE_MS: (C.MIN_RELEASE_MS, C.MAX_RELEASE_MS),
-        P.SMOOTH_MS: (C.MIN_SMOOTH_MS, C.MAX_SMOOTH_MS),
-        P.FLOOR_DB: (C.MIN_FLOOR_DB, C.MAX_FLOOR_DB),
-        P.MIN_LEVEL_DB: (C.MIN_LEVEL_OFF_DB, C.MAX_LEVEL_DB),
+        SpeechGateParamKeys.SENSITIVITY: (
+            SpeechGateConstants.MIN_SENSITIVITY,
+            SpeechGateConstants.MAX_SENSITIVITY,
+        ),
+        SpeechGateParamKeys.ON_THRESH: (
+            SpeechGateConstants.MIN_ON_THRESH,
+            SpeechGateConstants.MAX_ON_THRESH,
+        ),
+        SpeechGateParamKeys.OFF_THRESH: (
+            SpeechGateConstants.MIN_OFF_THRESH,
+            SpeechGateConstants.MAX_OFF_THRESH,
+        ),
+        SpeechGateParamKeys.ONSET_MS: (
+            SpeechGateConstants.MIN_ONSET_MS,
+            SpeechGateConstants.MAX_ONSET_MS,
+        ),
+        SpeechGateParamKeys.HANGOVER_MS: (
+            SpeechGateConstants.MIN_HANGOVER_MS,
+            SpeechGateConstants.MAX_HANGOVER_MS,
+        ),
+        SpeechGateParamKeys.MIN_HOLD_MS: (
+            SpeechGateConstants.MIN_HOLD_MS,
+            SpeechGateConstants.MAX_HOLD_MS,
+        ),
+        SpeechGateParamKeys.ATTACK_MS: (
+            SpeechGateConstants.MIN_ATTACK_MS,
+            SpeechGateConstants.MAX_ATTACK_MS,
+        ),
+        SpeechGateParamKeys.RELEASE_MS: (
+            SpeechGateConstants.MIN_RELEASE_MS,
+            SpeechGateConstants.MAX_RELEASE_MS,
+        ),
+        SpeechGateParamKeys.SMOOTH_MS: (
+            SpeechGateConstants.MIN_SMOOTH_MS,
+            SpeechGateConstants.MAX_SMOOTH_MS,
+        ),
+        SpeechGateParamKeys.FLOOR_DB: (
+            SpeechGateConstants.MIN_FLOOR_DB,
+            SpeechGateConstants.MAX_FLOOR_DB,
+        ),
+        SpeechGateParamKeys.MIN_LEVEL_DB: (
+            SpeechGateConstants.MIN_LEVEL_OFF_DB,
+            SpeechGateConstants.MAX_LEVEL_DB,
+        ),
     }
-    BOOL_KEYS: frozenset[str] = frozenset({P.SINGING_OPENS_GATE, P.PTT_RELEASE_ALIGN})
+    BOOL_KEYS: frozenset[str] = frozenset(
+        {SpeechGateParamKeys.SINGING_OPENS_GATE, SpeechGateParamKeys.PTT_RELEASE_ALIGN}
+    )
 
     def __init__(self) -> None:
         """Start from the plan defaults."""
@@ -46,25 +81,29 @@ class SpeechGateParameterConfig:
         """Return the default parameter map."""
         try:
             return {
-                P.PRESET: SpeechGatePresetId.CONVERSATION.value,
-                P.SENSITIVITY: C.DEFAULT_SENSITIVITY,
-                P.GATE_MODE: GateOutputMode.GATE.value,
-                P.FAIL_POLICY: FailPolicy.FAIL_OPEN.value,
-                P.BACKEND: VadBackendId.SILERO_ONNX.value,
-                P.ON_THRESH: C.DEFAULT_ON_THRESH,
-                P.OFF_THRESH: C.DEFAULT_OFF_THRESH,
-                P.ONSET_MS: C.DEFAULT_ONSET_MS,
-                P.HANGOVER_MS: C.DEFAULT_HANGOVER_MS,
-                P.MIN_HOLD_MS: C.DEFAULT_HOLD_MS,
-                P.SINGING_OPENS_GATE: C.DEFAULT_SINGING_OPENS_GATE,
-                P.PTT_RELEASE_ALIGN: C.DEFAULT_PTT_RELEASE_ALIGN,
-                P.LOOKAHEAD_MS: C.DEFAULT_LOOKAHEAD_MS,
-                P.ATTACK_MS: C.DEFAULT_ATTACK_MS,
-                P.RELEASE_MS: C.DEFAULT_RELEASE_MS,
-                P.SMOOTH_MS: C.DEFAULT_SMOOTH_MS,
-                P.FLOOR_DB: C.DEFAULT_FLOOR_DB,
-                P.MIN_LEVEL_DB: C.DEFAULT_MIN_LEVEL_DB,
-                P.MODEL_PATH: C.DEFAULT_MODEL_PATH,
+                SpeechGateParamKeys.PRESET: SpeechGatePresetId.CONVERSATION.value,
+                SpeechGateParamKeys.SENSITIVITY: SpeechGateConstants.DEFAULT_SENSITIVITY,
+                SpeechGateParamKeys.GATE_MODE: GateOutputMode.GATE.value,
+                SpeechGateParamKeys.FAIL_POLICY: FailPolicy.FAIL_OPEN.value,
+                SpeechGateParamKeys.BACKEND: VadBackendId.SILERO_ONNX.value,
+                SpeechGateParamKeys.ON_THRESH: SpeechGateConstants.DEFAULT_ON_THRESH,
+                SpeechGateParamKeys.OFF_THRESH: SpeechGateConstants.DEFAULT_OFF_THRESH,
+                SpeechGateParamKeys.ONSET_MS: SpeechGateConstants.DEFAULT_ONSET_MS,
+                SpeechGateParamKeys.HANGOVER_MS: SpeechGateConstants.DEFAULT_HANGOVER_MS,
+                SpeechGateParamKeys.MIN_HOLD_MS: SpeechGateConstants.DEFAULT_HOLD_MS,
+                SpeechGateParamKeys.SINGING_OPENS_GATE: (
+                    SpeechGateConstants.DEFAULT_SINGING_OPENS_GATE
+                ),
+                SpeechGateParamKeys.PTT_RELEASE_ALIGN: (
+                    SpeechGateConstants.DEFAULT_PTT_RELEASE_ALIGN
+                ),
+                SpeechGateParamKeys.LOOKAHEAD_MS: SpeechGateConstants.DEFAULT_LOOKAHEAD_MS,
+                SpeechGateParamKeys.ATTACK_MS: SpeechGateConstants.DEFAULT_ATTACK_MS,
+                SpeechGateParamKeys.RELEASE_MS: SpeechGateConstants.DEFAULT_RELEASE_MS,
+                SpeechGateParamKeys.SMOOTH_MS: SpeechGateConstants.DEFAULT_SMOOTH_MS,
+                SpeechGateParamKeys.FLOOR_DB: SpeechGateConstants.DEFAULT_FLOOR_DB,
+                SpeechGateParamKeys.MIN_LEVEL_DB: SpeechGateConstants.DEFAULT_MIN_LEVEL_DB,
+                SpeechGateParamKeys.MODEL_PATH: SpeechGateConstants.DEFAULT_MODEL_PATH,
             }
         except Exception:
             return {}
@@ -81,11 +120,11 @@ class SpeechGateParameterConfig:
             self.m_values = {
                 k: SpeechGateParameterConfig.c_ToFloat(defaults[k]) for k in self.FLOAT_RANGES
             }
-            self.m_off_raw = C.DEFAULT_OFF_THRESH
-            self.m_singing_opens_gate = C.DEFAULT_SINGING_OPENS_GATE
-            self.m_ptt_release_align = C.DEFAULT_PTT_RELEASE_ALIGN
-            self.m_lookahead_ms = C.DEFAULT_LOOKAHEAD_MS
-            self.m_model_path = C.DEFAULT_MODEL_PATH
+            self.m_off_raw = SpeechGateConstants.DEFAULT_OFF_THRESH
+            self.m_singing_opens_gate = SpeechGateConstants.DEFAULT_SINGING_OPENS_GATE
+            self.m_ptt_release_align = SpeechGateConstants.DEFAULT_PTT_RELEASE_ALIGN
+            self.m_lookahead_ms = SpeechGateConstants.DEFAULT_LOOKAHEAD_MS
+            self.m_model_path = SpeechGateConstants.DEFAULT_MODEL_PATH
             params.update(defaults)
             return True
         except Exception:
@@ -107,28 +146,31 @@ class SpeechGateParameterConfig:
         try:
             if key in self.FLOAT_RANGES:
                 lo, hi = self.FLOAT_RANGES[key]
-                res = DspValueValidator.s_ParseFiniteFloat(value, lo, hi, C.MSG_INVALID_FLOAT)
+                message = SpeechGateConstants.MSG_INVALID_FLOAT
+                res = DspValueValidator.s_ParseFiniteFloat(value, lo, hi, message)
                 return SpeechGateParameterConfig.c_Wrap(res, key)
             if key in self.BOOL_KEYS:
-                res_b = DspValueValidator.s_ParseBool(value, C.MSG_INVALID_BOOL)
+                res_b = DspValueValidator.s_ParseBool(value, SpeechGateConstants.MSG_INVALID_BOOL)
                 return SpeechGateParameterConfig.c_Wrap(res_b, key)
-            if key == P.LOOKAHEAD_MS:
+            if key == SpeechGateParamKeys.LOOKAHEAD_MS:
                 return SpeechGateParameterConfig.c_ParseLookahead(value)
-            if key == P.MODEL_PATH:
+            if key == SpeechGateParamKeys.MODEL_PATH:
                 if not isinstance(value, str):
-                    return ServiceResult.s_Err(C.MSG_INVALID_PATH, StatusCode.INVALID_PARAMETER)
+                    message = SpeechGateConstants.MSG_INVALID_PATH
+                    return ServiceResult.s_Err(message, StatusCode.INVALID_PARAMETER)
                 return ServiceResult.s_Ok(value.strip())
             parsers = {
-                P.PRESET: SpeechGatePresetId.s_TryFromStr,
-                P.GATE_MODE: GateOutputMode.s_TryFromStr,
-                P.FAIL_POLICY: FailPolicy.s_TryFromStr,
-                P.BACKEND: VadBackendId.s_TryFromStr,
+                SpeechGateParamKeys.PRESET: SpeechGatePresetId.s_TryFromStr,
+                SpeechGateParamKeys.GATE_MODE: GateOutputMode.s_TryFromStr,
+                SpeechGateParamKeys.FAIL_POLICY: FailPolicy.s_TryFromStr,
+                SpeechGateParamKeys.BACKEND: VadBackendId.s_TryFromStr,
             }
             if key in parsers:
                 member = parsers[key](value)
                 if member is None:
                     return ServiceResult.s_Err(
-                        f"{C.MSG_INVALID_CHOICE}: {key}={value!r}", StatusCode.INVALID_PARAMETER
+                        f"{SpeechGateConstants.MSG_INVALID_CHOICE}: {key}={value!r}",
+                        StatusCode.INVALID_PARAMETER,
                     )
                 return ServiceResult.s_Ok(member.value)
             return ServiceResult.s_Ok(value)
@@ -167,9 +209,11 @@ class SpeechGateParameterConfig:
             if (
                 milliseconds is None
                 or not milliseconds.is_integer()
-                or not C.MIN_LOOKAHEAD_MS <= milliseconds <= C.MAX_LOOKAHEAD_MS
+                or milliseconds < SpeechGateConstants.MIN_LOOKAHEAD_MS
+                or milliseconds > SpeechGateConstants.MAX_LOOKAHEAD_MS
             ):
-                return ServiceResult.s_Err(C.MSG_INVALID_LOOKAHEAD, StatusCode.INVALID_PARAMETER)
+                message = SpeechGateConstants.MSG_INVALID_LOOKAHEAD
+                return ServiceResult.s_Err(message, StatusCode.INVALID_PARAMETER)
             return ServiceResult.s_Ok(int(milliseconds))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
@@ -179,21 +223,21 @@ class SpeechGateParameterConfig:
     def m_commit(self, key: str, value: object, params: dict[str, object]) -> bool:
         """Store an already-validated value, expanding presets and the sensitivity macro."""
         try:
-            if key == P.PRESET:
+            if key == SpeechGateParamKeys.PRESET:
                 return self.m_apply_preset(str(value), params)
             if key in SpeechGatePresetCatalog.s_OwnedKeys():
                 if params.get(key) == value:
                     return True
-                params[P.PRESET] = SpeechGatePresetId.CUSTOM.value
-            if key == P.SENSITIVITY:
+                params[SpeechGateParamKeys.PRESET] = SpeechGatePresetId.CUSTOM.value
+            if key == SpeechGateParamKeys.SENSITIVITY:
                 return self.m_apply_sensitivity(SpeechGateParameterConfig.c_ToFloat(value), params)
-            if key == P.OFF_THRESH:
+            if key == SpeechGateParamKeys.OFF_THRESH:
                 self.m_off_raw = SpeechGateParameterConfig.c_ToFloat(value)
                 return self.m_refresh_off(params)
             if key in self.FLOAT_RANGES:
                 self.m_values[key] = SpeechGateParameterConfig.c_ToFloat(value)
                 params[key] = value
-                return self.m_refresh_off(params) if key == P.ON_THRESH else True
+                return self.m_refresh_off(params) if key == SpeechGateParamKeys.ON_THRESH else True
             return self.m_commit_choice(key, value, params)
         except Exception:
             return False
@@ -204,19 +248,19 @@ class SpeechGateParameterConfig:
         """Store a bool / enum / lookahead / path value."""
         try:
             params[key] = value
-            if key == P.SINGING_OPENS_GATE:
+            if key == SpeechGateParamKeys.SINGING_OPENS_GATE:
                 self.m_singing_opens_gate = bool(value)
-            elif key == P.PTT_RELEASE_ALIGN:
+            elif key == SpeechGateParamKeys.PTT_RELEASE_ALIGN:
                 self.m_ptt_release_align = bool(value)
-            elif key == P.LOOKAHEAD_MS:
+            elif key == SpeechGateParamKeys.LOOKAHEAD_MS:
                 self.m_lookahead_ms = int(SpeechGateParameterConfig.c_ToFloat(value))
-            elif key == P.MODEL_PATH:
+            elif key == SpeechGateParamKeys.MODEL_PATH:
                 self.m_model_path = str(value)
-            elif key == P.GATE_MODE:
+            elif key == SpeechGateParamKeys.GATE_MODE:
                 self.m_gate_mode = GateOutputMode(value)
-            elif key == P.FAIL_POLICY:
+            elif key == SpeechGateParamKeys.FAIL_POLICY:
                 self.m_fail_policy = FailPolicy(value)
-            elif key == P.BACKEND:
+            elif key == SpeechGateParamKeys.BACKEND:
                 self.m_backend = VadBackendId(value)
             return True
         except Exception:
@@ -227,15 +271,15 @@ class SpeechGateParameterConfig:
     def m_apply_preset(self, preset: str, params: dict[str, object]) -> bool:
         """Load the preset's owned keys (custom keeps current values)."""
         try:
-            params[P.PRESET] = preset
+            params[SpeechGateParamKeys.PRESET] = preset
             values = SpeechGatePresetCatalog.c_GetPreset(preset)
             if values is None:
                 return True
             for key, val in values.items():
-                if key == P.LOOKAHEAD_MS:
+                if key == SpeechGateParamKeys.LOOKAHEAD_MS:
                     self.m_lookahead_ms = int(SpeechGateParameterConfig.c_ToFloat(val))
                     params[key] = self.m_lookahead_ms
-                elif key == P.OFF_THRESH:
+                elif key == SpeechGateParamKeys.OFF_THRESH:
                     self.m_off_raw = SpeechGateParameterConfig.c_ToFloat(val)
                 else:
                     self.m_values[key] = SpeechGateParameterConfig.c_ToFloat(val)
@@ -249,14 +293,16 @@ class SpeechGateParameterConfig:
     def m_apply_sensitivity(self, sens: float, params: dict[str, object]) -> bool:
         """theta_on = 0.80 - 0.60 s/100; theta_off = max(0.01, theta_on - 0.15)."""
         try:
-            on = C.SENS_ON_AT_ZERO - C.SENS_ON_SPAN * sens / C.MAX_SENSITIVITY
-            on = round(min(C.MAX_ON_THRESH, max(C.MIN_ON_THRESH, on)), C.THRESHOLD_DECIMALS)
-            self.m_values[P.SENSITIVITY] = sens
-            self.m_values[P.ON_THRESH] = on
-            off = max(C.OFF_THRESH_FLOOR, on - C.SENS_OFF_GAP)
-            self.m_off_raw = round(off, C.THRESHOLD_DECIMALS)
-            params[P.SENSITIVITY] = sens
-            params[P.ON_THRESH] = on
+            share = sens / SpeechGateConstants.MAX_SENSITIVITY
+            on = SpeechGateConstants.SENS_ON_AT_ZERO - SpeechGateConstants.SENS_ON_SPAN * share
+            on = min(SpeechGateConstants.MAX_ON_THRESH, max(SpeechGateConstants.MIN_ON_THRESH, on))
+            on = round(on, SpeechGateConstants.THRESHOLD_DECIMALS)
+            self.m_values[SpeechGateParamKeys.SENSITIVITY] = sens
+            self.m_values[SpeechGateParamKeys.ON_THRESH] = on
+            off = max(SpeechGateConstants.OFF_THRESH_FLOOR, on - SpeechGateConstants.SENS_OFF_GAP)
+            self.m_off_raw = round(off, SpeechGateConstants.THRESHOLD_DECIMALS)
+            params[SpeechGateParamKeys.SENSITIVITY] = sens
+            params[SpeechGateParamKeys.ON_THRESH] = on
             return self.m_refresh_off(params)
         except Exception:
             return False
@@ -266,11 +312,12 @@ class SpeechGateParameterConfig:
     def m_refresh_off(self, params: dict[str, object]) -> bool:
         """Effective off = clamp(raw off, 0.01, on - 0.05) so on/off never collapse."""
         try:
-            on = self.m_values[P.ON_THRESH]
-            hi = max(C.OFF_THRESH_FLOOR, on - C.THRESH_GAP_MIN)
-            eff = round(min(hi, max(C.OFF_THRESH_FLOOR, self.m_off_raw)), C.THRESHOLD_DECIMALS)
-            self.m_values[P.OFF_THRESH] = eff
-            params[P.OFF_THRESH] = eff
+            on = self.m_values[SpeechGateParamKeys.ON_THRESH]
+            hi = max(SpeechGateConstants.OFF_THRESH_FLOOR, on - SpeechGateConstants.THRESH_GAP_MIN)
+            eff = min(hi, max(SpeechGateConstants.OFF_THRESH_FLOOR, self.m_off_raw))
+            eff = round(eff, SpeechGateConstants.THRESHOLD_DECIMALS)
+            self.m_values[SpeechGateParamKeys.OFF_THRESH] = eff
+            params[SpeechGateParamKeys.OFF_THRESH] = eff
             return True
         except Exception:
             return False

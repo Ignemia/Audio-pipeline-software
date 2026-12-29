@@ -6,8 +6,8 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
-from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
+from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 
 
@@ -24,7 +24,7 @@ def Sgate_Switch_Detector(
     """
     try:
         changes: dict[str, object] = {}
-        for key in (P.BACKEND, P.MODEL_PATH):
+        for key in (SpeechGateParamKeys.BACKEND, SpeechGateParamKeys.MODEL_PATH):
             if key not in wanted:
                 continue
             check = cfg.m_validate(key, wanted[key])
@@ -37,13 +37,22 @@ def Sgate_Switch_Detector(
                 return switched
         for key, value in changes.items():
             if not cfg.m_commit(key, value, stored):
-                return ServiceResult.s_Err(C.MSG_STORE_FAILED, StatusCode.ERROR, False)
+                return Sgate_Refused(SpeechGateConstants.MSG_STORE_FAILED)
         if is_restored and changes and not engine.m_get_host().m_restore_backend(cfg):
-            return ServiceResult.s_Err(C.MSG_BACKEND_SWITCH_FAILED, StatusCode.ERROR, False)
+            return Sgate_Refused(SpeechGateConstants.MSG_BACKEND_SWITCH_FAILED)
         return ServiceResult.s_Ok(True, "")
     except Exception as exc:
-        failed = f"{C.MSG_BACKEND_SWITCH_FAILED}: {exc}"
-        return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
+        return Sgate_Refused(f"{SpeechGateConstants.MSG_BACKEND_SWITCH_FAILED}: {exc}")
+    finally:
+        pass
+
+
+def Sgate_Refused(message: str) -> ServiceResult[bool]:
+    """A setting that was not taken over, with the reason for the user."""
+    try:
+        return ServiceResult.s_Err(message, StatusCode.ERROR, False)
+    except Exception as exc:
+        return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
     finally:
         pass
 
@@ -80,7 +89,8 @@ def Sgate_Release_Samples(cfg: SpeechGateParameterConfig, latency: int, sample_r
     try:
         if not cfg.m_ptt_release_align:
             return 0
-        return latency + DspUnitConverter.s_MsToSamples(cfg.m_get(P.RELEASE_MS), sample_rate)
+        release_ms = cfg.m_get(SpeechGateParamKeys.RELEASE_MS)
+        return latency + DspUnitConverter.s_MsToSamples(release_ms, sample_rate)
     except Exception:
         return 0
     finally:
