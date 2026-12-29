@@ -95,6 +95,7 @@ class TestIoNodes:
         try:
             out_node = VirtualOutputNode(sample_rate=48000)
             assert out_node.m_set_parameter("outputCap", -40.0).m_is_err()
+            assert out_node.m_set_parameter("outputCap", 1.0).m_is_err()
             assert out_node.m_set_parameter("gain", 12.0412).m_is_ok()
             assert out_node.m_set_parameter("outputCap", -12.0412).m_is_ok()
 
@@ -205,7 +206,6 @@ class TestIoNodes:
                 IoNodeParamKeys.TRIM, PassthroughConstants.MAX_GAIN_DB + 1.0
             ).m_is_err()
             assert node.m_set_parameter(IoNodeParamKeys.PHASE_INVERT, "yes").m_is_err()
-            assert node.m_set_parameter(IoNodeParamKeys.OUTPUT_CAP, 5.0).m_is_err()
         except Exception:
             raise
         finally:

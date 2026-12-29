@@ -8,11 +8,11 @@ class TestPassthroughValidation:
     """The check and the set give the same answer."""
 
     def test_bad_values_are_refused_by_the_check(self) -> None:
-        """Gain, cap and polarity are checked without being set."""
+        """Gain and polarity are checked without being set."""
         try:
             node = PassthroughAudioNode(NodeIds.ANC_INPUT, "ANC Mic Input")
             before = node.m_get_all_parameters()
-            for key, value in (("trim", 99.0), ("outputCap", 5.0), ("phaseInvert", "yes")):
+            for key, value in (("trim", 99.0), ("phaseInvert", "yes")):
                 assert node.m_validate_parameter(key, value).m_is_err(), key
             assert node.m_validate_parameter("trim", 3.0).m_is_ok()
             assert node.m_get_all_parameters() == before
@@ -26,7 +26,7 @@ class TestPassthroughValidation:
         try:
             node = PassthroughAudioNode(NodeIds.ANC_FILTER, "ANC Filter")
             before = node.m_get_all_parameters()
-            refused = node.m_apply_parameter_batch({"trim": 3.0, "outputCap": 5.0})
+            refused = node.m_apply_parameter_batch({"trim": 3.0, "phaseInvert": "yes"})
             assert refused.m_is_err()
             assert node.m_get_all_parameters() == before
         except Exception:

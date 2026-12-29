@@ -209,15 +209,6 @@ class GoldenVectorSuite:
                 pass_trim, noise
             )
 
-            pass_out = PassthroughAudioNode(
-                node_id="output", name="Virtual Output", sample_rate=sr
-            )
-            pass_out.m_set_parameter("trim", GoldenConstants.PASS_OUT_GAIN_DB)
-            pass_out.m_set_parameter("outputCap", GoldenConstants.PASS_OUT_CAP_DB)
-            cases[prefix + GoldenConstants.PASS_OUT_CASE] = GoldenVectorSuite.c_RunNodeBlocks(
-                pass_out, noise
-            )
-
             cases.update(GoldenVectorSuite.s_DynamicsCases())
             cases.update(GoldenVectorSuite.s_HighPassCases())
             cases.update(GoldenVectorSuite.s_SpeechGateCases())

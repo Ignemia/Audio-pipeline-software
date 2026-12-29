@@ -31,10 +31,7 @@ class GoldenConstants:
     MIC_VARIANT_CASE: str = "node_mic_input_invert"
     OUT_VARIANT_CASE: str = "node_virtual_output_capped"
     PASS_TRIM_CASE: str = "node_passthrough_trim_invert"
-    PASS_OUT_CASE: str = "node_passthrough_output_cap"
     PASS_TRIM_DB: float = 6.0
-    PASS_OUT_GAIN_DB: float = 3.0
-    PASS_OUT_CAP_DB: float = -6.0
     MIC_VARIANT_TRIM_DB: float = -6.0
     OUT_VARIANT_GAIN_DB: float = -3.0
     OUT_VARIANT_CAP_DB: float = -12.0

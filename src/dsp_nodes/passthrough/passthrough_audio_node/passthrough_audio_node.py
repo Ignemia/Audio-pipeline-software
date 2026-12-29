@@ -12,7 +12,7 @@ from src.dsp_core import (
 from src.dsp_math import DspConstants, DspPrimitiveConstants, DspValueValidator, ScratchBuffer
 from src.dsp_nodes.io_common import IoNodeParamKeys
 from src.dsp_nodes.passthrough.passthrough_constants import PassthroughConstants
-from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig
+from src.dsp_output_controls import GainStage, GainStageConfig
 
 
 class PassthroughAudioNode(AudioNode):
@@ -25,7 +25,7 @@ class PassthroughAudioNode(AudioNode):
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.PASSTHROUGH_STUB,
     ) -> None:
-        """Initialize passthrough placeholder node with optional gain and output cap."""
+        """Initialize passthrough placeholder node with optional gain and polarity."""
         try:
             super().__init__(
                 node_id=node_id,
@@ -33,7 +33,6 @@ class PassthroughAudioNode(AudioNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.__m_cap_enabled: bool = False  # on once an output cap was set
             self.__m_gain: GainStage = GainStage(
                 sample_rate,
                 GainStageConfig(
@@ -44,11 +43,6 @@ class PassthroughAudioNode(AudioNode):
                     PassthroughConstants.MSG_INVALID_GAIN,
                     PassthroughConstants.MSG_INVALID_SMOOTH,
                 ),
-            )
-            self.__m_cap: CeilingCap = CeilingCap(
-                sample_rate,
-                PassthroughConstants.DEFAULT_SMOOTH_MS,
-                PassthroughConstants.MSG_INVALID_OUTPUT_CAP,
             )
             self.__m_out_buf: np.ndarray = np.zeros(
                 PassthroughConstants.INITIAL_SCRATCH_CAPACITY, dtype=np.float32
@@ -62,15 +56,13 @@ class PassthroughAudioNode(AudioNode):
             pass
 
     def m_clear_parameters(self) -> bool:
-        """Return gain, cap and polarity to their defaults and show the trim of 0 dB."""
+        """Return gain and polarity to their defaults and show the trim of 0 dB."""
         ok = False
         try:
-            self.__m_cap_enabled = False
             gain_ok = self.__m_gain.m_restore_defaults()
-            cap_ok = self.__m_cap.m_restore_defaults()
             ok = super().m_clear_parameters()
             self.m_parameters[IoNodeParamKeys.TRIM] = self.__m_gain.m_get_gain_db()
-            return ok and gain_ok and cap_ok
+            return ok and gain_ok
         except Exception:
             return False
         finally:
@@ -81,8 +73,6 @@ class PassthroughAudioNode(AudioNode):
         try:
             if param_name == IoNodeParamKeys.TRIM:
                 parsed = self.__m_gain.m_validate_gain_db(value)
-            elif param_name == IoNodeParamKeys.OUTPUT_CAP:
-                parsed = self.__m_cap.m_validate_cap_db(value)
             elif param_name == IoNodeParamKeys.PHASE_INVERT:
                 parsed = DspValueValidator.s_ParseBool(
                     value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
@@ -98,7 +88,7 @@ class PassthroughAudioNode(AudioNode):
             pass
 
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
-        """Validate numeric trim, output cap, and polarity flags cleanly."""
+        """Validate numeric trim and polarity flags cleanly."""
         try:
             if param_name == IoNodeParamKeys.TRIM:
                 gain_res = self.__m_gain.m_set_gain_db(value)
@@ -106,14 +96,6 @@ class PassthroughAudioNode(AudioNode):
                 if gain_res.m_is_err() or numeric is None:
                     return gain_res.m_as_error(False)
                 return super().m_set_parameter(param_name, numeric)
-
-            if param_name == IoNodeParamKeys.OUTPUT_CAP:
-                cap_res = self.__m_cap.m_set_cap_db(value)
-                cap_db = cap_res.m_get_data()
-                if cap_res.m_is_err() or cap_db is None:
-                    return cap_res.m_as_error(False)
-                self.__m_cap_enabled = True
-                return super().m_set_parameter(param_name, cap_db)
 
             if param_name == IoNodeParamKeys.PHASE_INVERT:
                 parsed = DspValueValidator.s_ParseBool(
@@ -139,21 +121,15 @@ class PassthroughAudioNode(AudioNode):
             pass
 
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Apply scalar trim/gain, polarity inversion, and optional hard output cap."""
+        """Apply scalar trim/gain and polarity inversion."""
         try:
             block_length = int(audio_buffer.shape[0])
-            if block_length <= 0 or (self.__m_gain.m_is_identity() and not self.__m_cap_enabled):
+            if block_length <= 0 or self.__m_gain.m_is_identity():
                 return audio_buffer
             self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length)
             np.copyto(self.__m_out_buf[:block_length], audio_buffer, casting="unsafe")
-            if not self.__m_gain.m_is_identity() and not self.__m_gain.m_process_inplace(
-                self.__m_out_buf, block_length
-            ):
+            if not self.__m_gain.m_process_inplace(self.__m_out_buf, block_length):
                 raise RuntimeError("GainStage.m_process_inplace reported failure")
-            if self.__m_cap_enabled and not self.__m_cap.m_process_inplace(
-                self.__m_out_buf, block_length
-            ):
-                raise RuntimeError("CeilingCap.m_process_inplace reported failure")
             return self.__m_out_buf[:block_length]
         except Exception as exc:
             raise RuntimeError(f"PassthroughAudioNode processing failed: {exc}") from exc
