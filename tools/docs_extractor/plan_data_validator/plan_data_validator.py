@@ -71,7 +71,11 @@ class PlanDataValidator:
                 if not path.is_file():
                     errors.append(f"{index_name}: missing plan file '{rel}'")
                     continue
-                doc = json.loads(path.read_text(encoding="utf-8"))
+                try:
+                    doc = self.__m_read_doc(path)
+                except (OSError, ValueError) as exc:
+                    errors.append(f"{rel}: not readable: {exc}")
+                    continue
                 milestone_id = str(entry.get("milestone_id", ""))
                 if doc.get("milestone_id") != milestone_id:
                     errors.append(f"{rel}: milestone_id does not match index entry")
@@ -122,6 +126,18 @@ class PlanDataValidator:
             return errors
         except Exception as exc:
             return [f"malformed plan document: {exc}"]
+        finally:
+            pass
+
+    def __m_read_doc(self, path: Path) -> dict[str, Any]:
+        """Return the plan of a file; raise ValueError when it is no JSON object."""
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(doc, dict):
+                raise ValueError("not a JSON object")
+            return doc
+        except Exception:
+            raise
         finally:
             pass
 
@@ -265,7 +281,7 @@ class PlanDataValidator:
     def __m_check_steps(
         self, steps: list[dict[str, Any]], test_ids: set[str], errors: list[str]
     ) -> bool:
-        """Each step's tests exist in tests[]; file paths are relative and forward-slashed."""
+        """Each step names known tests and relative, forward-slashed paths, each once."""
         try:
             for step in steps:
                 sid = step.get("id")
@@ -275,6 +291,9 @@ class PlanDataValidator:
                 for rel in step.get("files", []):
                     if not rel or "\\" in rel or rel.startswith("/") or ".." in rel:
                         errors.append(f"step '{sid}': malformed path '{rel}'")
+                for named in (step.get("files", []), step.get("tests", [])):
+                    for twice in sorted({one for one in named if named.count(one) > 1}):
+                        errors.append(f"step '{sid}': '{twice}' is named twice")
             return True
         except Exception:
             raise

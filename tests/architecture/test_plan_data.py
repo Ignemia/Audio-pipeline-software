@@ -49,6 +49,51 @@ class TestPlanData:
         finally:
             pass
 
+    def test_an_unreadable_plan_is_named_and_the_others_are_still_checked(
+        self, tmp_path: Path
+    ) -> None:
+        """A typing error in one file is reported with its name beside the other errors."""
+        try:
+            plans = tmp_path / "docs" / "deck_data" / "plans"
+            plans.mkdir(parents=True)
+            entries = [
+                {"milestone_id": "m01", "file": f"plans/{name}"}
+                for name in ("typo.json", "list.json", "empty.json")
+            ]
+            index = {"schema": 1, "plans": entries}
+            (plans / "index.json").write_text(json.dumps(index), encoding="utf-8")
+            (plans / "typo.json").write_text('{"a": 1,}', encoding="utf-8")
+            (plans / "list.json").write_text("[]", encoding="utf-8")
+            (plans / "empty.json").write_text('{"milestone_id": "m01"}', encoding="utf-8")
+            errors = PlanDataValidator(tmp_path).m_validate_all().m_get_data()
+            assert errors is not None
+            assert errors[0].startswith("plans/typo.json: not readable")
+            assert errors[1] == "plans/list.json: not readable: not a JSON object"
+            assert "plans/empty.json: missing key 'title'" in errors
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_wrong_top_text_and_a_name_listed_twice_are_rejected(self) -> None:
+        """Verify a numeric version and a file or test named twice in a step fail."""
+        try:
+            doc = copy.deepcopy(self.m_load_m10())
+            doc["version"] = 2
+            errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
+            assert errors == ["version must be a text"]
+            doc = copy.deepcopy(self.m_load_m10())
+            step = doc["steps"][0]
+            step["files"] = ["src/a.py", "src/a.py"]
+            step["tests"] = [doc["tests"][0]["id"]] * 2
+            errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
+            assert f"step '{step['id']}': 'src/a.py' is named twice" in errors
+            assert f"step '{step['id']}': '{doc['tests'][0]['id']}' is named twice" in errors
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_plan_that_lags_the_roadmap_is_rejected(self, tmp_path: Path) -> None:
         """An unlisted plan file and an unfinished plan with only ticked tasks are errors."""
         try:

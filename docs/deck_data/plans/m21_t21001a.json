@@ -959,7 +959,6 @@
         "src/config/report_value_formatter/report_value_formatter.py",
         "src/config/settings_import_entry/settings_import_entry.py",
         "src/config/settings_import_report/settings_import_report.py",
-        "src/config/enums.py",
         "src/config/import_domain_messages/import_domain_messages.py",
         "src/config/import_field_domain/import_field_domain.py",
         "src/config/settings_value_domain_constants/settings_value_domain_constants.py",

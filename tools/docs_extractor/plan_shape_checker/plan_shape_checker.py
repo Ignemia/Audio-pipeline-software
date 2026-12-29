@@ -6,6 +6,7 @@ from typing import ClassVar
 class PlanShapeChecker:
     """Compares the lists of a plan document with the types in the page's plan.ts."""
 
+    TOP_TEXT_FIELDS: ClassVar[tuple[str, ...]] = ("title", "summary", "version")
     # Per list of the document the fields of one entry: plain texts, lists of texts, and lists of
     # further entries whose own fields stand under the inner name.
     TEXT_FIELDS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -37,13 +38,16 @@ class PlanShapeChecker:
     )
 
     def m_check(self, doc: dict[str, object]) -> list[str]:
-        """Return one error per missing or wrongly typed field of the document's lists."""
+        """Return one error per wrongly typed text on top and field of the document's lists."""
         try:
-            return [
-                error
-                for list_name in self.DOC_LISTS
-                for error in self.__m_check_list(list_name, doc.get(list_name), list_name)
+            errors = [
+                f"{field} must be a text"
+                for field in self.TOP_TEXT_FIELDS
+                if not isinstance(doc.get(field), str)
             ]
+            for list_name in self.DOC_LISTS:
+                errors.extend(self.__m_check_list(list_name, doc.get(list_name), list_name))
+            return errors
         except Exception as exc:
             raise RuntimeError(f"Cannot check the shape of the plan: {exc}") from exc
         finally:
