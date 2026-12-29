@@ -6,13 +6,14 @@ class SplicedSpeechConstants:
 
     A piece starts with the first and ends with the last 5 ms frame that is at most 30 dB below
     the loud speech of its clip (95th percentile). At least 60 ms before and after it are quieter.
+    These are the longest such pieces of each clip, at most five, each at least 0.6 s long.
     """
 
     # Clip number -> (start, end) of each piece in seconds of speaker_<n>_clean.
     PIECES_S: dict[int, tuple[tuple[float, float], ...]] = {
-        1: ((2.860, 3.530), (4.085, 4.850), (5.045, 6.950), (11.740, 16.625), (16.845, 17.865)),
-        2: ((2.195, 2.905), (4.150, 5.025), (5.440, 6.040), (15.135, 18.710)),
-        3: ((0.740, 4.075), (9.190, 14.740), (17.220, 19.195)),
+        1: ((2.485, 4.230), (7.745, 9.045), (9.105, 10.320), (12.685, 13.950), (14.795, 16.385)),
+        2: ((3.220, 4.910), (7.170, 9.430), (10.250, 13.145), (14.990, 17.495), (18.170, 19.325)),
+        3: ((2.590, 4.730), (4.815, 6.275), (8.240, 9.540), (11.705, 14.110), (17.295, 19.350)),
     }
     CLIP_S: float = 20.0
     LEVEL_FRAME_S: float = 0.005

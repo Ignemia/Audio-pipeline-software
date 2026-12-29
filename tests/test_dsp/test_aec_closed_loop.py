@@ -128,15 +128,17 @@ class TestAecClosedLoopFeedback:
 
     @staticmethod
     @cache
-    def c_SpeakInLoop(trim_db: float) -> tuple[np.ndarray, np.ndarray, int, float]:
+    def c_SpeakInLoop(
+        trim_db: float, speaker: str = "speaker_2_clean"
+    ) -> tuple[np.ndarray, np.ndarray, int, float]:
         """Speak for 7 s beside open speakers, then leave 3.5 s of room noise.
 
         Return the output, the voice at the level it should have, the reported delay of the
-        canceller and how often it had to start over. Each trim runs once for all checks.
+        canceller and how often it had to start over. Each case runs once for all checks.
         """
         try:
             sr = TestAecClosedLoopFeedback.RATE
-            speech = SampleAudio.s_Named("speaker_2_clean", 7.5)[int(0.5 * sr) :]
+            speech = SampleAudio.s_Named(speaker, 7.5)[int(0.5 * sr) :]
             rng_r = np.random.default_rng(17)
             room_tail = (0.0035 * rng_r.standard_normal(int(3.5 * sr))).astype(np.float32)
 
@@ -179,11 +181,28 @@ class TestAecClosedLoopFeedback:
         finally:
             pass
 
-    @pytest.mark.parametrize("trim_db", [0.0, 5.0])
-    def test_continuous_speech_never_makes_the_canceller_start_over(self, trim_db: float) -> None:
+    @pytest.mark.parametrize(
+        ("trim_db", "speaker"),
+        [
+            (0.0, "speaker_2_clean"),
+            (5.0, "speaker_2_clean"),
+            pytest.param(
+                0.0,
+                "speaker_3_clean",
+                marks=pytest.mark.xfail(
+                    reason="KD-061: the filter learns from this voice and is reset once",
+                    strict=True,
+                    raises=AssertionError,
+                ),
+            ),
+        ],
+    )
+    def test_continuous_speech_never_makes_the_canceller_start_over(
+        self, trim_db: float, speaker: str
+    ) -> None:
         """What it learned about the room is kept while somebody speaks."""
         try:
-            resets = self.c_SpeakInLoop(trim_db)[3]
+            resets = self.c_SpeakInLoop(trim_db, speaker)[3]
             assert resets == 0.0, resets
         except Exception:
             raise
@@ -211,11 +230,13 @@ class TestAecClosedLoopFeedback:
             pass
 
     @pytest.mark.parametrize(
-        "trim_db",
+        ("trim_db", "speaker"),
         [
-            0.0,
+            (0.0, "speaker_2_clean"),
+            (5.0, "speaker_2_clean"),
             pytest.param(
                 5.0,
+                "speaker_3_clean",
                 marks=pytest.mark.xfail(
                     reason="KD-061: with +5 dB trim the echo colours the voice too much",
                     strict=True,
@@ -224,11 +245,13 @@ class TestAecClosedLoopFeedback:
             ),
         ],
     )
-    def test_kd002_continuous_speech_stays_clean_in_the_loop(self, trim_db: float) -> None:
+    def test_kd002_continuous_speech_stays_clean_in_the_loop(
+        self, trim_db: float, speaker: str
+    ) -> None:
         """The voice in the output is close to the voice alone: hardly any echo is left in it."""
         try:
             sr = self.RATE
-            out_sig, wanted, lag, _resets = self.c_SpeakInLoop(trim_db)
+            out_sig, wanted, lag, _resets = self.c_SpeakInLoop(trim_db, speaker)
             d_seg = wanted[int(1.5 * sr) : int(6.8 * sr)]
             y_seg = out_sig[int(1.5 * sr) + lag : int(6.8 * sr) + lag]
             corr = float(np.corrcoef(d_seg, y_seg)[0, 1])

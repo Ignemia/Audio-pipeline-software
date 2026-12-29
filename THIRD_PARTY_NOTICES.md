@@ -17,10 +17,14 @@ The bundled files are version 3.001, the Google Fonts subsets `latin` and `latin
 
 ## Test audio (`tests/samples/`)
 
-The six voice clips come from the Kaggle dataset
-[Speech Noise Dataset](https://www.kaggle.com/datasets/abdullahhaydarkadolu/speech-noise-dataset). They are test inputs
-only and are **not** covered by the AGPL licence of this project. Their own terms have not been confirmed, so check the
-dataset page before you redistribute them. They will be replaced.
+The speech in the six voice clips is **not** covered by the AGPL licence of this project.
+
+| Part | Licence | Author | Source |
+|---|---|---|---|
+| Clean speech of the "Noisy speech database for training speech enhancement algorithms and TTS models" | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Cassia Valentini-Botinhao, University of Edinburgh, CSTR, 2017 | https://doi.org/10.7488/ds/2117 |
+
+The sentences were cut, filtered, brought to one level and joined, and calculated noise was added to three of the clips.
+[`tests/samples/README.md`](./tests/samples/README.md) lists every change.
 
 ## Libraries installed with the app
 

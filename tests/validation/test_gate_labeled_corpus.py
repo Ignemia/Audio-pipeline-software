@@ -31,8 +31,8 @@ QUIET_ROOM = (50.0, False)
 NOISES = ((20.0, True), (10.0, True), (20.0, False))
 # Silero decides once per 32 ms, so what it hears depends on where the speech lies in its hops.
 LATER_S = (0.0, 0.008, 0.016, 0.024)
-# Word ends fade below the noise, so single boundaries move; measured 1.7 %, about half the limit.
-MAX_WRONG_SHARE_IN_NOISE = 0.03
+# Word ends fade below the noise, so single boundaries may move; measured 0 of 360, allowed 3.
+MAX_WRONG_SHARE_IN_NOISE = 0.01
 
 
 class TestGateLabeledCorpus:

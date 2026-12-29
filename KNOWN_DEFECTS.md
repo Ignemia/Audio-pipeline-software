@@ -392,6 +392,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Since the blend of `KD-069` (2026-12-29) the clip of the test (speaker 2) causes no reset any more, and its mark is gone. Speaker 1 still causes one reset at both trims, speaker 3 one at `0 dB`.
 - At `+5 dB` trim more echo stays in the voice than the test allows (correlation `0.845` of `0.88`, signal-to-noise ratio `5.4 dB` of `6 dB`; since `KD-069` `0.867` and `6.0 dB`); that case of `test_kd002_continuous_speech_stays_clean_in_the_loop` is marked `xfail` too. At `0 dB` it passes.
 - The first closed-loop test (`+5 dB` trim, gate and AEC silence the feedback) passes on the new clips.
+- On 2026-12-29 clips with a clear licence replaced those six. All measurements above and below were made on the replaced ones, which are still in the Git history. On the new clips, from 0.5 to 7.5 s: speaker 2 passes at both trims (correlation `0.956` and `0.919`, no reset), speaker 1 too; speaker 3 still causes one reset at `0 dB` and stays below the limit at `+5 dB` (`0.866` of `0.88`, `5.99 dB` of `6 dB`). Both cases of speaker 3 are marked `xfail`.
 
 #### Technical Root Cause
 Found on 2026-12-29. The check itself is right: the learning (shadow) filter really is wrong at these moments. It learns from the voice.
@@ -421,7 +422,7 @@ Found on 2026-12-29. The check itself is right: the learning (shadow) filter rea
 | Leakage from how error and echo move together (Valin 2007) | 8 | 5.8 dB | the same; speech at `+5 dB` much worse (correlation 0.43 to 0.73) |
 
 - Fewer resets would only hide the cause. A real fix must stop the filter from learning the user's own voice, for example by removing the shape of the voice before learning (PEM-AFROW, **[AEC-14]** in `docs/dsp_research/acoustic_echo_cancellation.md`, section 2.5, left out there on purpose). That changes the golden vectors of the canceller and needs a plan and the maintainer's approval.
-- The strict `xfail` on the `+5 dB` case stays: that case still fails (correlation `0.867`, limit `0.88`).
+- The strict `xfail` on the `+5 dB` case stays: that case still fails (correlation `0.867`, limit `0.88`; with the new clips `0.866`, speaker 3).
 
 ---
 

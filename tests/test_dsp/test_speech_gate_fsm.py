@@ -103,7 +103,7 @@ class TestSpeechGateStateMachine:
             pass
 
     def test_hangover_never_ends_on_a_hop_that_an_open_gate_counts_as_speech(self) -> None:
-        """Silero's values inside one word of clip 2 in its own noise: the gate stays open."""
+        """Silero's values inside one word of a noisy recording: the gate stays open."""
         try:
             fsm, S = self.c_Make(hold=150.0)
             for probability in (0.612, 0.672, 0.668, 0.669, 0.831, 0.505, 0.408):
