@@ -5,7 +5,7 @@ export const APP_SAMPLE_RATE = 48000;
 /** A rate outside these limits is not one of a sound device. */
 export const MIN_SAMPLE_RATE = 8000;
 export const MAX_SAMPLE_RATE = 192000;
-/** The block size the monitor assumes until it is told the one of the app. */
+/** The default buffer size; also the block size the monitor assumes until it is told the one of the app. */
 export const DEFAULT_BLOCK_SAMPLES = 128;
 /** The monitor starts playing, and jumps back to, at least this many queued samples. */
 export const MONITOR_MIN_QUEUED_SAMPLES = 768;

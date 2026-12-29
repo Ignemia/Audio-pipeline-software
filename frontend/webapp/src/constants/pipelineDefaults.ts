@@ -1,3 +1,4 @@
+import { DEFAULT_BLOCK_SAMPLES } from './audioConstants.ts';
 import { CompressorUiConstants } from './compressorUiConstants.ts';
 import { HpfUiConstants } from './hpfUiConstants.ts';
 import { LimiterUiConstants } from './limiterUiConstants.ts';
@@ -147,7 +148,7 @@ export function createDefaultGlobalState(): GlobalState {
     mic: '',
     micSystem: DEFAULT_MIC_SYSTEM,
     phones: '',
-    buffer: '128',
+    buffer: String(DEFAULT_BLOCK_SAMPLES),
   };
 }
 

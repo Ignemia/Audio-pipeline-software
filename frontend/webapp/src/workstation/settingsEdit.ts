@@ -1,5 +1,6 @@
 // Controller of the Settings tab: mode cards, overarching preset, devices.
 import { reactive } from 'vue';
+import { DEFAULT_BLOCK_SAMPLES } from '../constants/audioConstants';
 import { PRESET_TEXT } from '../constants/eqPresetConstants';
 import { DEFAULT_MIC_SYSTEM } from '../constants/micConstants';
 import { MONITOR_NOT_SET_TOAST, TOAST_LONG_MS } from '../constants/toastConstants';
@@ -28,7 +29,7 @@ export const settingsDraft = reactive<SettingsDraft>({
   mic: '',
   micSystem: DEFAULT_MIC_SYSTEM,
   monitorChoice: { target: 'browser', device: '' },
-  buffer: '128',
+  buffer: String(DEFAULT_BLOCK_SAMPLES),
   bufferAutoMatched: false,
   bufferAutoNote: '',
   gameWarning: null,

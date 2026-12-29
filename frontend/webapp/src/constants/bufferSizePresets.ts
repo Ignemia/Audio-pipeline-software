@@ -1,5 +1,5 @@
 // Discrete power-of-two buffer size presets matching backend BufferSizePreset (src/audio/enums.py).
-import { APP_SAMPLE_RATE } from './audioConstants.ts';
+import { APP_SAMPLE_RATE, DEFAULT_BLOCK_SAMPLES } from './audioConstants.ts';
 import { clampNumber } from '../../../shared/src/types/common.ts';
 
 export interface BufferSizeOption {
@@ -82,7 +82,7 @@ export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = BUFFER_SIZES.map
   latencyMs: `${(size.samples * 1000 / APP_SAMPLE_RATE).toFixed(2)} ms`,
 }));
 
-export const DEFAULT_BUFFER_INDEX = 1; // 128 samples
+export const DEFAULT_BUFFER_INDEX = BUFFER_SIZES.findIndex((size) => size.samples === DEFAULT_BLOCK_SAMPLES);
 
 /** The place of a size on the slider; the nearest one for any other number. */
 export function bufferSizeToIndex(value: string | number): number {
