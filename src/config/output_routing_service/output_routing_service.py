@@ -321,7 +321,7 @@ class OutputRoutingService:
                     is_applied = self.m_apply_monitor() and is_applied
                 return ServiceResult.s_Ok(is_applied)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Output routing update failed: {exc}")
+            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_ROUTING_FAILED}: {exc}")
         finally:
             pass
 

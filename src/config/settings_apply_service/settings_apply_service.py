@@ -129,7 +129,7 @@ class SettingsApplyService:
                     self.__m_state_store, document, hydration, message
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Settings replace failed: {exc}")
+            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_REPLACE_FAILED}: {exc}")
         finally:
             pass
 
@@ -147,7 +147,7 @@ class SettingsApplyService:
                     self.__m_state_store, document, hydration, message
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Settings reset failed: {exc}")
+            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_RESET_FAILED}: {exc}")
         finally:
             pass
 
@@ -161,7 +161,7 @@ class SettingsApplyService:
                     self.m_apply_imported_document,
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Settings import failed: {exc}")
+            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_IMPORT_FAILED}: {exc}")
         finally:
             pass
 
@@ -180,7 +180,7 @@ class SettingsApplyService:
                     return checked.m_as_error()
                 return self.m_apply_imported_document(document)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Settings apply failed: {exc}")
+            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_APPLY_FAILED}: {exc}")
         finally:
             pass
 
@@ -311,6 +311,6 @@ class SettingsApplyService:
                 message,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Apply imported settings failed: {exc}")
+            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_APPLY_IMPORTED_FAILED}: {exc}")
         finally:
             pass

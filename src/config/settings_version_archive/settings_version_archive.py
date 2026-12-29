@@ -1,4 +1,8 @@
-"""Copies of the settings file that belong to another schema version."""
+"""Copies of the settings file that must not be lost.
+
+Kept are files of another schema version, damaged files and files that somebody else changed;
+corrupt files are renamed.
+"""
 
 import json
 from datetime import datetime, timezone
