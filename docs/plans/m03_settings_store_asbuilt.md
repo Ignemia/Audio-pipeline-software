@@ -83,7 +83,6 @@ Validated global workstation settings snapshot.
 
 - `m_get_app_mode() -> NodeConfigMode` — Return primary workstation config mode (BASIC or ADVANCED).
 - `m_get_active_overarching() -> OverarchingPresetId` — Return active overarching pipeline preset identifier.
-- `m_get_hardware_tier() -> HardwareTier` — Return active PC hardware tier policy.
 - `m_get_input_device_name() -> str` — Return saved hardware microphone name.
 - `m_get_input_device_host_api() -> str` — Return saved host API name (e.g. Windows WASAPI).
 - `m_get_input_device_index() -> int | None` — Return last known hardware device index or None.

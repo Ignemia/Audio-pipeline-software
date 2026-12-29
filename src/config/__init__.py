@@ -5,7 +5,6 @@ from src.config.config_package_info import ConfigPackageInfo
 from src.config.default_document_source import DefaultDocumentSource
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import (
-    HardwareTier,
     OverarchingPresetId,
     SettingsSaving,
     StorageOrigin,
@@ -82,6 +81,7 @@ from src.config.settings_upgrade_v5 import SettingsUpgradeV5
 from src.config.settings_upgrade_v6 import SettingsUpgradeV6
 from src.config.settings_upgrade_v7 import SettingsUpgradeV7
 from src.config.settings_upgrade_v9 import SettingsUpgradeV9
+from src.config.settings_upgrade_v10 import SettingsUpgradeV10
 from src.config.settings_value_domain_constants import SettingsValueDomainConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.config.settings_version_archive import SettingsVersionArchive
@@ -100,7 +100,6 @@ __all__ = [
     "PACKAGE_NAME",
     "ConfigPackageInfo",
     "RuntimeEnvironmentMode",
-    "HardwareTier",
     "OverarchingPresetId",
     "UsageProfile",
     "UsageProfileCatalog",
@@ -148,6 +147,7 @@ __all__ = [
     "SettingsUpgradeV6",
     "SettingsUpgradeV7",
     "SettingsUpgradeV9",
+    "SettingsUpgradeV10",
     "ParsedSettings",
     "SettingsDocumentReader",
     "DefaultDocumentSource",

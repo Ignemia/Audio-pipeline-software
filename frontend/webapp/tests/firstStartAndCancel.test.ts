@@ -10,7 +10,6 @@ const { askOnFirstStart, skipProfiles, profileStore } = await import('../src/wor
 const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
 const { cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { handleInputMicChange } = await import('../src/workstation/micInputDialog.ts');
-const { setHardwareTier } = await import('../src/workstation/hardwareTier.ts');
 const { syncGlobalSettings } = await import('../src/workstation/settingsSave.ts');
 const { calibrateGateRoomFloor, calibration } = await import('../src/workstation/gateCalibration.ts');
 const realTimeout = window.setTimeout;
@@ -210,13 +209,11 @@ test('a new microphone says which buffer size it brought', async () => {
   await settle();
 });
 
-test('a refused game warning and a refused computer class go back', async () => {
+test('a refused game warning goes back', async () => {
   globalState.gameWarning = true;
-  globalState.hardwareTier = 'high';
   answers['PUT /api/global'] = { isRefused: true };
-  setHardwareTier('mid');
   void syncGlobalSettings({ game_warning: false });
-  assert.deepEqual([globalState.hardwareTier, globalState.gameWarning], ['mid', false], 'both show at once');
+  assert.equal(globalState.gameWarning, false, 'it shows at once');
   await settle();
-  assert.deepEqual([globalState.hardwareTier, globalState.gameWarning], ['high', true]);
+  assert.equal(globalState.gameWarning, true);
 });

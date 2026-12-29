@@ -1,7 +1,6 @@
 // The saved settings of the app, read once at the border: a wrong or missing value counts as not saved.
 import { isOverarchingPresetId, type OverarchingPresetId } from '../constants/overarchingPresets';
-import { HARDWARE_TIERS } from '../types/pipeline';
-import type { AuditionState, ConfigMode, HardwareTier, InputPortRole, NodePosition } from '../types/pipeline';
+import type { AuditionState, ConfigMode, InputPortRole, NodePosition } from '../types/pipeline';
 import { list, numOrNull, record, recordOrNull, text } from './apiValues';
 import { readAudition } from './auditionAnswer';
 
@@ -9,7 +8,6 @@ import { readAudition } from './auditionAnswer';
 export interface SavedGlobals {
   appMode: ConfigMode | null;
   activeOverarching: OverarchingPresetId | null;
-  hardwareTier: HardwareTier | null;
   gameWarning: boolean | null;
   bufferSize: number | null;
   micName: string;
@@ -50,7 +48,6 @@ function readGlobals(raw: Record<string, unknown>): SavedGlobals {
   return {
     appMode: raw.app_mode === 'adv' || raw.app_mode === 'basic' ? raw.app_mode : null,
     activeOverarching: isOverarchingPresetId(raw.active_overarching) ? raw.active_overarching : null,
-    hardwareTier: HARDWARE_TIERS.find((tier) => tier === raw.hardware_tier) ?? null,
     gameWarning: typeof raw.game_warning === 'boolean' ? raw.game_warning : null,
     bufferSize: numOrNull(raw.buffer_size) || null,
     micName: text(raw.input_device_name).trim(),

@@ -67,7 +67,7 @@ test('a preset saves one complete document', async () => {
   assert.equal(sentTo('PUT /api/global').length, 0, 'the document already carries the global values');
   assert.equal(document.schema_version, 9);
   assert.deepEqual(document.global, {
-    app_mode: globalState.appMode, active_overarching: 'far_noisy', hardware_tier: globalState.hardwareTier,
+    app_mode: globalState.appMode, active_overarching: 'far_noisy',
     game_warning: globalState.gameWarning, input_device_name: 'Legacy Headset Mic', input_device_index: 2,
     monitor_device_name: '', buffer_size: 480,
   });
@@ -147,7 +147,7 @@ test('without a new preset only the global values are saved', async () => {
     method: 'PUT',
     path: '/api/global',
     body: {
-      app_mode: 'adv', active_overarching: globalState.activeOverarching, hardware_tier: globalState.hardwareTier,
+      app_mode: 'adv', active_overarching: globalState.activeOverarching,
       mic: 'Legacy Headset Mic', input_device_index: 2, phones: '', buffer: 480,
     },
   }]);

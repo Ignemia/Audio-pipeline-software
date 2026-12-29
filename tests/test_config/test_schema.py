@@ -9,7 +9,6 @@ from src.audio import BufferSizePreset
 from src.config import (
     DefaultSettingsFactory,
     GlobalSettingsModel,
-    HardwareTier,
     InMemorySettingsRepository,
     NodePosition2D,
     NodeSettingsModel,
@@ -53,7 +52,6 @@ class TestSettingsSchema:
                 doc.m_get_global_settings().m_get_active_overarching()
                 == OverarchingPresetId.CLOSE_BALANCED
             )
-            assert doc.m_get_global_settings().m_get_hardware_tier() == HardwareTier.HIGH
             assert doc.m_get_ui().m_get_width() == 1200
             assert doc.m_get_ui().m_get_height() == 800
             assert nodes["gate"].m_get_params()["thresh"] == -48.0
@@ -94,13 +92,13 @@ class TestSettingsSchema:
             partial_bad: dict[str, object] = {
                 SettingsJsonKeys.GLOBAL: {
                     SettingsJsonKeys.APP_MODE: "adv",
-                    SettingsJsonKeys.HARDWARE_TIER: "budget",
+                    SettingsJsonKeys.GAME_WARNING: False,
                     SettingsJsonKeys.BUFFER_SIZE: 999,
                 }
             }
             lenient_doc = ParsedDocument.s_Of(partial_bad)
             assert lenient_doc.m_get_global_settings().m_get_app_mode() == NodeConfigMode.ADVANCED
-            assert lenient_doc.m_get_global_settings().m_get_hardware_tier() == HardwareTier.BUDGET
+            assert not lenient_doc.m_get_global_settings().m_is_game_warning_enabled()
             assert (
                 lenient_doc.m_get_global_settings().m_get_buffer_size()
                 == BufferSizePreset.LOW_LATENCY

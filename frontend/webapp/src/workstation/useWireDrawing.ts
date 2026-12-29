@@ -7,7 +7,7 @@ import {
   computeAdaptiveWireBezier, computePinDocks, isAncEdge, normalizePin, pinsForLayout, resolveEdgeDockSides, wiredInputPins,
   type PinDockMap,
 } from './wireGeometry';
-import { activeNodes, ALL_CANVAS_NODES, globalState, graphEdges, nodePositions, windowSize } from './wsState';
+import { activeNodes, ALL_CANVAS_NODES, graphEdges, nodePositions, windowSize } from './wsState';
 
 /** One wire as the page draws it. */
 export interface WireDraw { id: string; d: string; isAnc: boolean }
@@ -90,7 +90,7 @@ export function useWireDrawing(container: Ref<HTMLElement | null>, svg: Ref<SVGS
     });
   }
 
-  watch([graphEdges, () => Array.from(activeNodes), nodePositions, windowSize, () => globalState.hardwareTier], scheduleDraw, { deep: true });
+  watch([graphEdges, () => Array.from(activeNodes), nodePositions, windowSize], scheduleDraw, { deep: true });
   useListener(window, 'resize', scheduleDraw);
   onMounted(() => {
     resizeObs = new ResizeObserver(scheduleDraw);

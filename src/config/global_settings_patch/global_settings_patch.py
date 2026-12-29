@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import TypeVar, cast
 
 from src.audio import BufferSizePreset
-from src.config.enums import HardwareTier, OverarchingPresetId, UsageProfile
+from src.config.enums import OverarchingPresetId, UsageProfile
 from src.config.global_settings_patch.enums import PatchValue
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -73,7 +73,6 @@ class GlobalSettingsPatch:
             return (
                 (keys.APP_MODE, (), own.s_ReadMode, texts.MSG_INVALID_APP_MODE),
                 (keys.ACTIVE_OVERARCHING, (), own.s_ReadPreset, texts.MSG_INVALID_OVERARCHING),
-                (keys.HARDWARE_TIER, (), own.s_ReadTier, texts.MSG_INVALID_HARDWARE_TIER),
                 (keys.GAME_WARNING, (), own.s_ReadFlag, texts.MSG_INVALID_GAME_WARNING),
                 (keys.USAGE_PROFILE, (), own.s_ReadProfile, texts.MSG_INVALID_PROFILE),
                 (keys.INPUT_DEVICE_NAME, (keys.MIC_ALIAS,), own.s_ReadText,
@@ -109,17 +108,6 @@ class GlobalSettingsPatch:
         try:
             preset = OverarchingPresetId.s_TryFromStr(raw)
             return PatchValue.REFUSED if preset is None else preset
-        except Exception:
-            return PatchValue.REFUSED
-        finally:
-            pass
-
-    @staticmethod
-    def s_ReadTier(raw: object) -> object:
-        """Read a hardware tier."""
-        try:
-            tier = HardwareTier.s_TryFromStr(raw)
-            return PatchValue.REFUSED if tier is None else tier
         except Exception:
             return PatchValue.REFUSED
         finally:

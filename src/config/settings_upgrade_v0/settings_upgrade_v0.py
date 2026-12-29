@@ -2,6 +2,7 @@
 
 from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.settings_json_keys import SettingsJsonKeys
+from src.config.settings_schema_constants import SettingsSchemaConstants
 
 
 class SettingsUpgradeV0(ISettingsUpgradeStep):
@@ -18,7 +19,7 @@ class SettingsUpgradeV0(ISettingsUpgradeStep):
             for flat_key in (
                 SettingsJsonKeys.APP_MODE,
                 SettingsJsonKeys.ACTIVE_OVERARCHING,
-                SettingsJsonKeys.HARDWARE_TIER,
+                SettingsSchemaConstants.REMOVED_HARDWARE_TIER,
                 SettingsJsonKeys.BUFFER_SIZE,
                 SettingsJsonKeys.BUFFER_ALIAS,
                 SettingsJsonKeys.MIC_ALIAS,

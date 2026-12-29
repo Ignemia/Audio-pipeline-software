@@ -1,10 +1,13 @@
 """Merges the global section of an imported settings file onto the current one."""
 
 from src.config.global_settings_model import GlobalSettingsModel
+from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.import_value_classifier import ImportValueClassifier
+from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
+from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 
 
@@ -41,6 +44,14 @@ class SettingsGlobalMerger:
             for raw_key, raw_value in fields.items():
                 key = str(raw_key)
                 path = ImportReportPaths.s_Join(ImportReportPaths.GLOBAL, key)
+                if key in SettingsSchemaConstants.REMOVED_GLOBAL_FIELDS:
+                    report.m_record(
+                        path,
+                        ImportAction.SKIPPED,
+                        ReportValueFormatter.s_DescribeValue(raw_value),
+                        reason=SettingsImportConstants.MSG_SKIPPED_REMOVED_PARAM,
+                    )
+                    continue
                 domain = self.__m_domains.m_resolve_global_field(key)
                 if domain is None:
                     report.m_reject(path, raw_value, SettingsImportConstants.MSG_UNKNOWN_KEY)

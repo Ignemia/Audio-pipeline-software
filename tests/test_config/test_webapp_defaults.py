@@ -53,7 +53,6 @@ class TestWebappDefaults:
             assert page["global"] == {
                 "appMode": saved["app_mode"],
                 "activeOverarching": saved["active_overarching"],
-                "hardwareTier": saved["hardware_tier"],
                 "gameWarning": saved["game_warning"],
                 "mic": saved["input_device_name"],
                 "phones": saved["monitor_device_name"],

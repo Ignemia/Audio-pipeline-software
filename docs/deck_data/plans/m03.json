@@ -117,11 +117,6 @@
           "doc": "Return active overarching pipeline preset identifier."
         },
         {
-          "name": "m_get_hardware_tier",
-          "signature": "() -> HardwareTier",
-          "doc": "Return active PC hardware tier policy."
-        },
-        {
           "name": "m_get_input_device_name",
           "signature": "() -> str",
           "doc": "Return saved hardware microphone name."

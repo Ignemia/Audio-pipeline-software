@@ -19,7 +19,6 @@ class ImportLoaderConstants:
     OUT_OF_RANGE_COORD_X: float = 990000.0
     OFF_DOMAIN_BUFFER_SIZE: int = 96
     OFF_DOMAIN_MODE: str = "expert"
-    OFF_DOMAIN_TIER: str = "quantum"
     OFF_DOMAIN_DETECT_MODE: str = "Peakk"
     IN_DOMAIN_RELEASE_MS: float = 250.0
     UNKNOWN_NODE_ID: str = "phones"

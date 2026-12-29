@@ -2,7 +2,7 @@
 import { API_PATHS } from '../constants/apiPaths';
 import type { OverarchingPresetId } from '../constants/overarchingPresets';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
-import type { ConfigMode, HardwareTier, InputPortRole } from '../types/pipeline';
+import type { ConfigMode, InputPortRole } from '../types/pipeline';
 import { numOrNull, record } from './apiValues';
 import { appFacts, isNodeLocked } from './appFacts';
 import { tellChangeWarning } from './changeWarning';
@@ -25,7 +25,6 @@ export interface GlobalSyncPayload {
   phones?: string;
   app_mode?: ConfigMode;
   active_overarching?: OverarchingPresetId;
-  hardware_tier?: HardwareTier;
   game_warning?: boolean;
   input_device_index?: number | null;
 }
@@ -38,7 +37,6 @@ export function pageValuesOf(payload: GlobalSyncPayload): Partial<PageValues> {
     phones: payload.phones,
     appMode: payload.app_mode,
     activeOverarching: payload.active_overarching,
-    hardwareTier: payload.hardware_tier,
     gameWarning: payload.game_warning,
   };
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
@@ -146,7 +144,6 @@ export async function sendFullSettings(confirm: () => void = sayPresetSaved): Pr
       global: {
         app_mode: globalState.appMode,
         active_overarching: globalState.activeOverarching,
-        hardware_tier: globalState.hardwareTier,
         game_warning: globalState.gameWarning,
         input_device_name: globalState.mic,
         input_device_index: micDeviceIndex(globalState.mic),

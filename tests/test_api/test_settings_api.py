@@ -41,7 +41,6 @@ class TestSettingsPersistenceApi:
                 {
                     "app_mode": "adv",
                     "active_overarching": "broadcast_pro",
-                    "hardware_tier": "mid",
                     "mic": "Legacy Headset Mic",
                     "buffer": 256,
                 },
@@ -50,7 +49,7 @@ class TestSettingsPersistenceApi:
 
             assert h1.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             open_count_before = h1.m_stream_factory.m_open_count
-            code, _ = h1.m_request_json("PUT", "/api/global", {"hardware_tier": "budget"})
+            code, _ = h1.m_request_json("PUT", "/api/global", {"game_warning": False})
             assert code == 200
             assert h1.m_stream_factory.m_open_count == open_count_before
             assert h1.m_engine.m_is_running() is True
@@ -124,7 +123,7 @@ class TestSettingsPersistenceApi:
             nodes_sec = saved[SettingsJsonKeys.NODES]
             layout_sec = saved[SettingsJsonKeys.LAYOUT]
             ui_sec = saved[SettingsJsonKeys.UI]
-            assert glob_sec[SettingsJsonKeys.HARDWARE_TIER] == "budget"
+            assert glob_sec[SettingsJsonKeys.GAME_WARNING] is False
             assert nodes_sec["hpf"][SettingsJsonKeys.BYPASSED] is True
             hpf_node = nodes_sec["hpf"]
             assert hpf_node[SettingsJsonKeys.ACTIVE_PRESET] == "heavy_desk"

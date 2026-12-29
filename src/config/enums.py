@@ -5,14 +5,6 @@ from enum import Enum
 from src.dsp_core import TextEnum
 
 
-class HardwareTier(TextEnum):
-    """Hardware tier of the machine; it is saved with the settings and controls nothing."""
-
-    BUDGET = "budget"
-    MID = "mid"
-    HIGH = "high"
-
-
 class UsageProfile(TextEnum):
     """Answer to "What do you mostly do?"; NOT_ASKED shows the question at the next start."""
 

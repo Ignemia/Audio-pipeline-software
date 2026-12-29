@@ -7,7 +7,7 @@ import { TEST_ENVIRONMENT_NAME } from '../constants/testEnvironment';
 import type { HardwareTier } from '../types/pipeline';
 import { appFacts } from '../workstation/appFacts';
 import { openAppTab } from '../workstation/useAppTab';
-import { cycleHardwareTier, setHardwareTier } from '../workstation/hardwareTier';
+import { simulatedTier, simulateNextTier, simulateTier } from '../workstation/hardwareTier';
 import { setWindowSize } from '../workstation/windowLayout';
 import { globalState, windowSize } from '../workstation/wsState';
 import RaChoiceRow from './RaChoiceRow.vue';
@@ -34,7 +34,7 @@ function pickSize(id: string): void {
   const size = SIZES.find((entry) => entry.id === id);
   if (size) setWindowSize(size.width, size.height);
 }
-const tierLabel = computed(() => TIERS.find((option) => option.tier === globalState.hardwareTier)?.label ?? 'High-Tier Rig');
+const tierLabel = computed(() => TIERS.find((option) => option.tier === simulatedTier.value)?.label ?? 'This PC');
 const presetLabel = computed(() => OVERARCHING_PRESETS[globalState.activeOverarching]?.label ?? OVERARCHING_PRESETS.close_balanced.label);
 const envLabel = computed(() => appFacts.environment.label || TEST_ENVIRONMENT_NAME);
 </script>
@@ -46,9 +46,9 @@ const envLabel = computed(() => appFacts.environment.label || TEST_ENVIRONMENT_N
     </span>
     <RaChoiceRow class="ra-choice-row" aria-label="Window size" :options="SIZE_CHOICES" :value="activeSize" @change="pickSize" />
     <span id="ra-ribbon-dim-badge" class="ra-test-bar__size" title="Drag the edges or corners of the window to resize it">{{ windowSize.width }} × {{ windowSize.height }} px</span>
-    <RaChoiceRow class="ra-choice-row" aria-label="Simulated PC" title="Preview how latency hints adapt to other PCs. Noise removal always uses your real graphics card."
-      :options="TIER_CHOICES" :value="globalState.hardwareTier" @change="setHardwareTier" />
-    <button id="ra-top-bar-hw-pill" type="button" class="ra-test-bar__btn" title="Click for the next simulated PC" @click="cycleHardwareTier()">
+    <RaChoiceRow class="ra-choice-row" aria-label="Simulated PC" title="Shows the hints another PC would get. Nothing is saved, and noise removal keeps using your real parts. Click again for this PC."
+      :options="TIER_CHOICES" :value="simulatedTier" @change="simulateTier" />
+    <button id="ra-top-bar-hw-pill" type="button" class="ra-test-bar__btn" title="Click for the next simulated PC" @click="simulateNextTier()">
       <span id="ra-top-bar-hw-label">PC: {{ tierLabel }}</span>
     </button>
     <button type="button" class="ra-test-bar__btn" title="Change the preset in the settings" @click="openAppTab('settings')">

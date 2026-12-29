@@ -142,7 +142,6 @@ export function createDefaultGlobalState(): GlobalState {
   return {
     appMode: 'basic',
     activeOverarching: 'close_balanced',
-    hardwareTier: 'high',
     gameWarning: true,
     mic: '',
     phones: '',

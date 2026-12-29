@@ -49,7 +49,7 @@ test('a complete document fills every part of the page, and nothing is sent back
   answers[STATE] = { data: samples[STATE].data };
   assert.equal(await loadInitialState(), true);
   assert.deepEqual(plain(globalState), {
-    appMode: 'adv', activeOverarching: 'far_quiet', hardwareTier: 'budget', gameWarning: false,
+    appMode: 'adv', activeOverarching: 'far_quiet', gameWarning: false,
     mic: 'Legacy Headset Mic', phones: 'Desk speakers', buffer: '256',
   });
   assert.equal(nodeStates.input.dev, 'Legacy Headset Mic');
@@ -76,7 +76,7 @@ test('a complete document fills every part of the page, and nothing is sent back
 test('missing and broken values leave what the page has', async () => {
   const document = saved();
   document.schema_version = 'nine';
-  document.global = { app_mode: 'expert', active_overarching: 'moon', hardware_tier: 3, game_warning: 'no', buffer_size: 0, monitor_device_name: '' };
+  document.global = { app_mode: 'expert', active_overarching: 'moon', game_warning: 'no', buffer_size: 0, monitor_device_name: '' };
   document.nodes = { gate: 'broken', hpf: { params: { cutoff: 120 } }, comp: { mode: 'sideways', params: null } };
   document.graph = { active_nodes: [], edges: 'none', audition: { mode: 'solo' } };
   document.layout = { node_positions: { 'node-gate': { x: 5 }, 'node-hpf': null, 'node-moon': { x: 1, y: 1 } } };

@@ -16,7 +16,6 @@ from src.audio import (
 )
 from src.config import (
     DefaultSettingsFactory,
-    HardwareTier,
     InMemorySettingsRepository,
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
@@ -56,14 +55,14 @@ class TestStateStoreAndHydrator:
                     document,
                     {
                         SettingsJsonKeys.APP_MODE: "adv",
-                        SettingsJsonKeys.HARDWARE_TIER: "budget",
+                        SettingsJsonKeys.GAME_WARNING: False,
                         SettingsJsonKeys.BUFFER_SIZE: 64,
                     },
                 )
             )
             assert res.m_is_ok()
             snap1 = store.m_get_document_snapshot()
-            assert snap1.m_get_global_settings().m_get_hardware_tier() == HardwareTier.BUDGET
+            assert not snap1.m_get_global_settings().m_is_game_warning_enabled()
             for node_model in snap1.m_get_nodes().values():
                 assert node_model.m_get_mode() == NodeConfigMode.ADVANCED
 

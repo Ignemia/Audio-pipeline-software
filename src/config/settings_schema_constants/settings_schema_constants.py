@@ -4,7 +4,6 @@ from typing import ClassVar
 
 from src import AppMetadata
 from src.audio import BufferSizePreset
-from src.config.enums import HardwareTier
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.eq import EqConstants
@@ -14,7 +13,7 @@ from src.dsp_nodes.io_common import IoNodeParamKeys
 class SettingsSchemaConstants:
     """Centralized schema versions, bounds, defaults, and diagnostic messages."""
 
-    CURRENT_SCHEMA_VERSION: int = 10
+    CURRENT_SCHEMA_VERSION: int = 11
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
     SCHEMA_V1: int = 1
@@ -27,6 +26,7 @@ class SettingsSchemaConstants:
     SCHEMA_V8: int = 8
     SCHEMA_V9: int = 9
     SCHEMA_V10: int = 10
+    SCHEMA_V11: int = 11
     PARAM_MATCH_TOLERANCE: float = 1e-3
     COORD_MATCH_TOLERANCE: float = 1e-3  # places of cards
     # Old default master destination; settings that still hold it read as None.
@@ -42,6 +42,9 @@ class SettingsSchemaConstants:
         NodeIds.ANC_FILTER: LEGACY_INPUT_NAMES,
         NodeIds.OUTPUT: {"trim": IoNodeParamKeys.GAIN, "gain_db": IoNodeParamKeys.GAIN},
     }
+    # Global fields that older files name and no version uses any more.
+    REMOVED_HARDWARE_TIER: str = "hardware_tier"  # the app looks at the computer itself
+    REMOVED_GLOBAL_FIELDS: ClassVar[frozenset[str]] = frozenset({REMOVED_HARDWARE_TIER})
     # Former defaults that a saved Advanced node still gets for values its file does not name, so
     # that it sounds as before. In Basic mode the strength sets these values.
     LEGACY_ADVANCED_DEFAULTS: ClassVar[dict[str, dict[str, object]]] = {
@@ -102,10 +105,6 @@ class SettingsSchemaConstants:
     MSG_INVALID_GAME_WARNING: str = "game_warning must be true or false"
     MSG_INVALID_PROFILE: str = "Unknown usage profile"
     MSG_PROFILE_FAILED: str = "The usage profile could not be built"
-    MSG_INVALID_HARDWARE_TIER: str = "Unsupported hardware_tier; expected {}, or {}".format(
-        ", ".join(tier.value for tier in list(HardwareTier)[:-1]),
-        list(HardwareTier)[-1].value,
-    )
     MSG_INVALID_OVERARCHING: str = "Unsupported active_overarching preset identifier"
     MSG_INVALID_DEVICE_INDEX: str = "Invalid 'input_device_index'"
     MSG_INVALID_POSITION_MAP: str = "Field 'node_positions' must be an object of node coordinates"

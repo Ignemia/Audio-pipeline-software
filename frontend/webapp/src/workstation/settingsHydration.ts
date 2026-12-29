@@ -52,7 +52,6 @@ function takeGlobals(saved: SavedGlobals): void {
     if (popup.nodeType === null) popup.configMode = saved.appMode; // an open dialog stays on its tab
   }
   if (saved.activeOverarching) globalState.activeOverarching = saved.activeOverarching;
-  if (saved.hardwareTier) globalState.hardwareTier = saved.hardwareTier;
   if (saved.gameWarning !== null) globalState.gameWarning = saved.gameWarning;
   if (saved.bufferSize !== null) adoptBufferSize(saved.bufferSize);
   if (saved.monitorName !== null) globalState.phones = saved.monitorName; // empty: the default output

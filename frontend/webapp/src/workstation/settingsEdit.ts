@@ -166,7 +166,6 @@ export function applySettingsDraft(): void {
   const globals: GlobalSyncPayload = {
     ...(newMode ? { app_mode: newMode } : {}),
     active_overarching: preset ? draft.overarching : globalState.activeOverarching,
-    hardware_tier: globalState.hardwareTier,
     mic: draft.mic,
     input_device_index: micDeviceIndex(draft.mic),
     buffer: parseInt(draft.buffer, 10),

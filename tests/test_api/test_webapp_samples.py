@@ -26,7 +26,7 @@ IMPORT = "POST /api/settings/import"
 # The server imports only a document of the current kind with something to take over.
 IMPORT_BODY = {
     "document_kind": "simplyvoice-settings",
-    "schema_version": 10,
+    "schema_version": 11,
     "nodes": {"gate": {"params": {"thresh": -48.0}}},
 }
 

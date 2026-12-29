@@ -30,11 +30,6 @@ class TestGlobalSettingsFields:
                 SettingsSchemaConstants.MSG_INVALID_OVERARCHING,
             ),
             (
-                SettingsJsonKeys.HARDWARE_TIER,
-                "quantum",
-                SettingsSchemaConstants.MSG_INVALID_HARDWARE_TIER,
-            ),
-            (
                 SettingsJsonKeys.USAGE_PROFILE,
                 "nobody",
                 SettingsSchemaConstants.MSG_INVALID_PROFILE,

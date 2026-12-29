@@ -260,7 +260,6 @@ class TestTolerantImportMergeMatrix:
                     SettingsJsonKeys.GLOBAL: {
                         SettingsJsonKeys.BUFFER_SIZE: ImportLoaderConstants.OFF_DOMAIN_BUFFER_SIZE,
                         SettingsJsonKeys.APP_MODE: ImportLoaderConstants.OFF_DOMAIN_MODE,
-                        SettingsJsonKeys.HARDWARE_TIER: ImportLoaderConstants.OFF_DOMAIN_TIER,
                     },
                     SettingsJsonKeys.NODES: {
                         NodeIds.GATE: {
@@ -280,7 +279,7 @@ class TestTolerantImportMergeMatrix:
                 result.m_current.m_get_global_settings().m_get_app_mode()
             )
             assert result.m_get_params(NodeIds.GATE)["detectMode"] == LevelDetectMode.RMS.value
-            assert result.m_get_count(ImportAction.REJECTED) == 4
+            assert result.m_get_count(ImportAction.REJECTED) == 3
             assert result.m_get_count(ImportAction.CLAMPED) == 0
         except Exception:
             raise
