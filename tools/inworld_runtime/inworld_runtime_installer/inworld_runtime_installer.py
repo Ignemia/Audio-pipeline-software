@@ -34,6 +34,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
         " (the reason is in the lines above); the app uses DPDFNet until Inworld starts."
     )
     MSG_IN_USE_HINT: str = "; close Simply Voice, then remove Inworld again"
+    MSG_INSTALL_IN_USE: str = "Inworld is in use; close Simply Voice, then install it again"
 
     def __init__(
         self,
@@ -53,13 +54,28 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
         finally:
             pass
 
+    def __m_is_in_use(self) -> bool:
+        """Return True while the runtime's interpreter runs: Windows refuses to write it then."""
+        try:
+            python = self.__m_locator.m_python_path()
+            if not python.is_file():
+                return False
+            with python.open("ab"):  # opened only; nothing is written
+                return False
+        except PermissionError:
+            return True
+        finally:
+            pass
+
     def __m_precheck(self) -> ServiceResult[bool]:
-        """Fail early on the wrong platform, no NVIDIA card or a full disk."""
+        """Fail early on a wrong platform, no NVIDIA card, a runtime in use or a full disk."""
         try:
             if sys.platform != "win32":
                 return ServiceResult.s_Err(self.MSG_PLATFORM, StatusCode.ERROR, False)
             if shutil.which("nvidia-smi") is None:
                 return ServiceResult.s_Err(self.MSG_NO_GPU, StatusCode.ERROR, False)
+            if self.__m_is_in_use():
+                return ServiceResult.s_Err(self.MSG_INSTALL_IN_USE, StatusCode.ERROR, False)
             free = shutil.disk_usage(self.__m_locator.m_get_dir().parent).free
             # Only a complete install needs no room. A folder alone may be what a full disk left.
             report = self.__m_locator.m_probe().m_get_data()

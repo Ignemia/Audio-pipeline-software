@@ -5,6 +5,7 @@ import shutil
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -45,6 +46,50 @@ class TestInworldInstall:
             pinned = ServiceResult.s_Ok(InferenceConstants.INWORLD_WEIGHTS_SHA256, "")
             monkeypatch.setattr(FileDigest, "s_OfFile", lambda _: pinned)
             return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_runtime_in_use_is_left_as_it_is(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """The stamp stays and no step runs: the working install is not broken."""
+        try:
+            locator = self.c_Prepare(monkeypatch, tmp_path)
+            python = locator.m_python_path()
+            python.parent.mkdir(parents=True)
+            python.write_bytes(b"")
+            opened = Path.open
+
+            def Locked_Open(path: Path, *args: Any, **kwargs: Any) -> Any:
+                """Refuse the interpreter as Windows does while it runs."""
+                try:
+                    if path == python:
+                        raise PermissionError("in use")
+                    return opened(path, *args, **kwargs)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(Path, "open", Locked_Open)
+            ran: list[list[str]] = []
+
+            def Noted_Run(command: list[str], _: dict[str, str]) -> int:
+                """Note a step that must not run."""
+                try:
+                    ran.append(command)
+                    return 0
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            installer = InworldRuntimeInstaller(locator, Noted_Run)
+            assert installer.m_install().m_get_message() == installer.MSG_INSTALL_IN_USE
+            assert ran == []
+            assert (locator.m_get_dir() / InferenceConstants.INWORLD_STAMP_FILE).is_file()
         except Exception:
             raise
         finally:
