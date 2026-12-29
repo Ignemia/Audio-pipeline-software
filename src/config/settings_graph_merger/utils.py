@@ -5,7 +5,6 @@ from collections.abc import Callable
 from src.config.i_import_field_domain import IImportFieldDomain
 from src.config.import_classification import ImportClassification
 from src.config.import_report_constants.enums import ImportAction
-from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
@@ -216,14 +215,3 @@ def Config_Preview_And_Record(
         return False
     finally:
         pass
-
-
-def Config_Parse_Axis_Float(raw_value: object) -> float | None:
-    """Parse clamped numeric coordinate axis safely."""
-    try:
-        return NumericClampHelper.s_ParseFloat(raw_value)
-    except Exception:
-        return None
-    finally:
-        pass
-
