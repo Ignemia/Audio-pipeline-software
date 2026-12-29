@@ -42,7 +42,6 @@ addEventListener('DOMContentLoaded', () => {
 });`;
 /** Problems that wait for their own fix; take a line out with it. */
 const KNOWN = [
-  /graph: cut off by .*"\(~86cm\)"/, // the delay on the card of the ANC microphone
   /ra-node-aec Advanced Live: scrolls by .*ra-modal__body/, // with the warning about the monitor
 ];
 /** Helpers of the steps below, inside the page. */

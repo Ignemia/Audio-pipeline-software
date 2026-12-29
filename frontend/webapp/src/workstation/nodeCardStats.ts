@@ -141,7 +141,7 @@ function ancInputView(nodeState: NodeBaseState): CardView {
     rows: [
       { label: 'Device:', value: shortDeviceName(nodeState.dev), id: 'ra-stat-ancin-dev' },
       {
-        label: 'Distance Delay:',
+        label: 'Delay:',
         value: numberText(delay, { unit: 'ms' }),
         extra: ` (~${Math.round(delay * AncUiConstants.SOUND_CM_PER_MS)}cm)`,
         id: 'ra-stat-ancin-delay',
