@@ -8,6 +8,7 @@ import { handleLimiterCeiling, setLimiterReaction } from '../../workstation/limi
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import ChipLabel from './ChipLabel.vue';
 import HelpBtn from './HelpBtn.vue';
+import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 import LimiterGuardCard from './LimiterGuardCard.vue';
@@ -72,16 +73,9 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
           min: LimiterUiConstants.MIN_CEILING_DB, max: LimiterUiConstants.MAX_CEILING_DB, step: 0.1,
           text: `${ceil.toFixed(1)} dBFS`
         }" @change="nodeState.ceiling = $event" />
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>True-Peak 4× ISP Guard</span><HelpBtn help-key="lim_true_peak" /></span>
-            <span class="ra-param-val">{{ truePeak ? 'Enabled' : 'Sample Only' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="True-Peak 4× ISP Guard">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': truePeak }" :aria-pressed="truePeak" @click="applyPopupToggle('truePeak', true)">True-Peak On</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !truePeak }" :aria-pressed="!truePeak" @click="applyPopupToggle('truePeak', false)">Off</button>
-          </div>
-        </div>
+        <ParamChoice label="True-Peak 4× ISP Guard" help="lim_true_peak" :text="truePeak ? 'Enabled' : 'Sample Only'"
+          :options="[{ value: true, label: 'True-Peak On' }, { value: false, label: 'Off' }]" :value="truePeak"
+          @change="applyPopupToggle('truePeak', $event)" />
       </template>
       <template #timing>
         <ParamSlider :slider="{
@@ -99,15 +93,9 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
           min: LimiterUiConstants.MIN_HOLD_MS, max: LimiterUiConstants.MAX_HOLD_MS, step: 0.05,
           text: `${holdMs.toFixed(2)} ms`
         }" @change="nodeState.holdMs = $event" />
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Adaptive Release (PDR)</span><HelpBtn help-key="lim_auto_release" /></span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Adaptive Release (PDR)">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': autoRel }" :aria-pressed="autoRel" @click="applyPopupToggle('autoRelease', true)">On (Adaptive)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !autoRel }" :aria-pressed="!autoRel" @click="applyPopupToggle('autoRelease', false)">Off (Fixed)</button>
-          </div>
-        </div>
+        <ParamChoice label="Adaptive Release (PDR)" help="lim_auto_release"
+          :options="[{ value: true, label: 'On (Adaptive)' }, { value: false, label: 'Off (Fixed)' }]" :value="autoRel"
+          @change="applyPopupToggle('autoRelease', $event)" />
       </template>
     </SubTabs>
   </div>

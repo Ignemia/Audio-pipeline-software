@@ -15,7 +15,7 @@ import { findDevice, modelsFor } from './denoiseDevices';
 import DenoiseDeviceCard from './DenoiseDeviceCard.vue';
 import DenoiseLiveCard from './DenoiseLiveCard.vue';
 import DenoiseModelCard from './DenoiseModelCard.vue';
-import HelpBtn from './HelpBtn.vue';
+import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 
@@ -84,13 +84,9 @@ function setPreset(id: DenoisePresetId, presetLimit: number): void {
           <div v-if="priorityRefused" id="denoise-priority-refused" class="ra-form-hint" :title="priorityRefused">Windows did not allow this, so your game goes first.</div>
         </div>
         <template v-if="adv">
-          <div class="ra-param-card">
-            <div class="ra-param-label-row"><span class="ra-param-name-wrap"><span>When the PC can't keep up</span><HelpBtn help-key="denoise_fail" /></span></div>
-            <div class="ra-seg-options" role="group" aria-label="When the PC can't keep up">
-              <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.failPolicy !== 'mute' }" :aria-pressed="nodeState.failPolicy !== 'mute'" @click="applyPopupToggle('failPolicy', 'dry')">Let my mic through</button>
-              <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.failPolicy === 'mute' }" :aria-pressed="nodeState.failPolicy === 'mute'" @click="applyPopupToggle('failPolicy', 'mute')">Mute</button>
-            </div>
-          </div>
+          <ParamChoice label="When the PC can't keep up" help="denoise_fail"
+            :options="[{ value: 'dry', label: 'Let my mic through' }, { value: 'mute', label: 'Mute' }]"
+            :value="nodeState.failPolicy === 'mute' ? 'mute' : 'dry'" @change="applyPopupToggle('failPolicy', $event)" />
           <ParamSlider :slider="{
             inputId: 'slider-denoise-stability', label: 'Extra stability buffer', help: 'denoise_stability',
             spokenLabel: 'Extra stability buffer in milliseconds', value: stability, min: 0,

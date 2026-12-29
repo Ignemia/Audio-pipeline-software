@@ -4,6 +4,7 @@ import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { applyPopupToggle, setNodeConfigMode } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
+import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
@@ -49,16 +50,10 @@ function setNum(key: string, value: number): void {
             Est. Mic Spacing: <strong id="val-ancin-dist" class="ra-param-note__value">{{ (spacingCm() / 100).toFixed(2) }}m (~{{ Math.round(spacingCm()) }}cm)</strong>
           </div>
         </ParamSlider>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Polarity Inversion</span><HelpBtn help-key="anc_polarity" /></span>
-            <span class="ra-param-val">{{ nodeState.phaseInvert ? '180° Inverted' : '0° Normal' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Polarity Inversion">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !nodeState.phaseInvert }" :aria-pressed="!nodeState.phaseInvert" @click="applyPopupToggle('phaseInvert', false)">0° In-Phase (Standard)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.phaseInvert }" :aria-pressed="Boolean(nodeState.phaseInvert)" @click="applyPopupToggle('phaseInvert', true)">180° Inverted (Hardware Reversal)</button>
-          </div>
-        </div>
+        <ParamChoice class="ra-param-card--wide" label="Polarity Inversion" help="anc_polarity"
+          :text="nodeState.phaseInvert ? '180° Inverted' : '0° Normal'"
+          :options="[{ value: false, label: '0° In-Phase (Standard)' }, { value: true, label: '180° Inverted (Hardware Reversal)' }]"
+          :value="Boolean(nodeState.phaseInvert)" @change="applyPopupToggle('phaseInvert', $event)" />
       </template>
     </SubTabs>
   </div>
@@ -99,15 +94,9 @@ function setNum(key: string, value: number): void {
           id: 'val-ancin-spl', label: 'Exact Fine Delay (Samples)', help: 'anc_fine_delay', value: delaySamples(),
           ...AncUiConstants.DELAY_SAMPLES_SLIDER, text: `${delaySamples()} spl`
         }" @change="nodeState.delayComp = $event / AncUiConstants.SAMPLES_PER_MS" />
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>DC Offset Removal</span><HelpBtn help-key="anc_dc" /></span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="DC Offset Removal">
-            <button class="ra-seg-opt-btn is-active" @click="setNodeConfigMode('adv')">Enabled (Highpass 5Hz)</button>
-            <button class="ra-seg-opt-btn" @click="setNodeConfigMode('adv')">Disabled</button>
-          </div>
-        </div>
+        <ParamChoice class="ra-param-card--wide" label="DC Offset Removal" help="anc_dc"
+          :options="[{ value: true, label: 'Enabled (Highpass 5Hz)' }, { value: false, label: 'Disabled' }]" :value="true"
+          @change="setNodeConfigMode('adv')" />
       </template>
     </SubTabs>
   </div>

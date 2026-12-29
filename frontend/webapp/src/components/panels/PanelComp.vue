@@ -12,8 +12,8 @@ import { applyPopupToggle } from '../../workstation/wsPopup';
 import CompLiveCard from './CompLiveCard.vue';
 import CompNormalizerCard from './CompNormalizerCard.vue';
 import ChipLabel from './ChipLabel.vue';
-import HelpBtn from './HelpBtn.vue';
 import SliderScale from './SliderScale.vue';
+import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
@@ -114,28 +114,15 @@ const detMode = computed(() => (props.nodeState.detectMode === CompressorUiConst
           min: CompressorUiConstants.MIN_LOOKAHEAD_MS, max: CompressorUiConstants.MAX_LOOKAHEAD_MS, step: 0.5,
           text: `${num(nodeState.lookahead, CompressorUiConstants.DEFAULT_LOOKAHEAD_MS).toFixed(1)} ms`
         }" @change="nodeState.lookahead = $event" />
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Adaptive Release (PDR)</span><HelpBtn help-key="comp_auto_release" /></span>
-            <span class="ra-param-val ra-param-val--below">{{ nodeState.autoRelease !== false ? 'On (Program-Dependent)' : 'Off (Manual)' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Adaptive Release (PDR)">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.autoRelease !== false }" :aria-pressed="nodeState.autoRelease !== false" @click="applyPopupToggle('autoRelease', true)">On (Adaptive)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.autoRelease === false }" :aria-pressed="nodeState.autoRelease === false" @click="applyPopupToggle('autoRelease', false)">Off (Fixed)</button>
-          </div>
-        </div>
+        <ParamChoice label="Adaptive Release (PDR)" help="comp_auto_release"
+          :text="nodeState.autoRelease !== false ? 'On (Program-Dependent)' : 'Off (Manual)'" is-text-below
+          :options="[{ value: true, label: 'On (Adaptive)' }, { value: false, label: 'Off (Fixed)' }]"
+          :value="nodeState.autoRelease !== false" @change="applyPopupToggle('autoRelease', $event)" />
       </template>
       <template #detection>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Level Detector Mode</span><HelpBtn help-key="comp_detect_mode" /></span>
-            <span class="ra-param-val">{{ detMode }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Level Detector Mode">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CompressorUiConstants.DETECT_MODE_RMS }" :aria-pressed="detMode === CompressorUiConstants.DETECT_MODE_RMS" @click="applyPopupToggle('detectMode', CompressorUiConstants.DETECT_MODE_RMS)">RMS Envelope (Vocal Smooth)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CompressorUiConstants.DETECT_MODE_PEAK }" :aria-pressed="detMode === CompressorUiConstants.DETECT_MODE_PEAK" @click="applyPopupToggle('detectMode', CompressorUiConstants.DETECT_MODE_PEAK)">Peak Detector (Transient Fast)</button>
-          </div>
-        </div>
+        <ParamChoice label="Level Detector Mode" help="comp_detect_mode" :text="detMode"
+          :options="[{ value: CompressorUiConstants.DETECT_MODE_RMS, label: 'RMS Envelope (Vocal Smooth)' }, { value: CompressorUiConstants.DETECT_MODE_PEAK, label: 'Peak Detector (Transient Fast)' }]"
+          :value="detMode" @change="applyPopupToggle('detectMode', $event)" />
         <ParamSlider :slider="{
           id: 'val-comp-rms-win', label: 'RMS Integration Window', help: 'comp_rms_window',
           value: num(nodeState.rmsWindowMs, CompressorUiConstants.DEFAULT_RMS_WINDOW_MS),

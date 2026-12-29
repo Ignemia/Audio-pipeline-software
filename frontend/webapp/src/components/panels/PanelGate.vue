@@ -7,8 +7,7 @@ import { GATE_THRESH_MARKS } from '../../workstation/sliderScales';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import AecSoloGuardBanner from './AecSoloGuardBanner.vue';
 import GateLiveCard from './GateLiveCard.vue';
-import ChipLabel from './ChipLabel.vue';
-import HelpBtn from './HelpBtn.vue';
+import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import { nodeSlider } from './sliderSpec';
 import SliderScale from './SliderScale.vue';
@@ -35,6 +34,8 @@ const sidechainSliders = computed(() => [
   nodeSlider(settings.value, { id: 'val-gate-sc-lpf', label: 'Sidechain Low-Pass', help: 'gate_sc_lpf', key: 'sidechainLpfHz', ...GateUiConstants.SIDECHAIN_LPF_SLIDER }, formatWholeHz),
 ]);
 
+const lookaheadChoices = LOOKAHEAD_BASIC_MS.map((value) => ({ value, label: lookaheadLabel(value) }));
+
 /** In Basic the close level follows the open level. */
 function onBasicThresh(thresh: number): void {
   props.nodeState.thresh = thresh;
@@ -55,24 +56,11 @@ function onBasicThresh(thresh: number): void {
         }" @change="onBasicThresh($event)">
           <SliderScale :marks="GATE_THRESH_MARKS" />
         </ParamSlider>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Muting Style</span><HelpBtn help-key="gate_floor" /></span>
-          </div>
-          <div class="ra-seg-options ra-seg-options--roomy" role="group" aria-label="Muting Style">
-            <button v-for="choice in GATE_FLOOR_CHOICES" :key="choice.value" class="ra-seg-opt-btn ra-two-line"
-              :class="{ 'is-active': settings.floor === choice.value }" :aria-pressed="settings.floor === choice.value" @click="applyPopupToggle('floor', choice.value)"><ChipLabel :text="choice.label" /></button>
-          </div>
-        </div>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Pre-Open (Lookahead)</span><HelpBtn help-key="gate_lookahead" /></span>
-            <span id="val-gate-lookahead" class="ra-param-val">{{ lookaheadLabel(settings.lookaheadMs) }}</span>
-          </div>
-          <div class="ra-seg-options ra-seg-options--roomy" role="group" aria-label="Pre-Open (Lookahead)">
-            <button v-for="ms in LOOKAHEAD_BASIC_MS" :key="ms" class="ra-seg-opt-btn" :class="{ 'is-active': settings.lookaheadMs === ms }" :aria-pressed="settings.lookaheadMs === ms" @click="applyPopupToggle('lookaheadMs', ms)">{{ lookaheadLabel(ms) }}</button>
-          </div>
-        </div>
+        <ParamChoice class="ra-param-card--wide" label="Muting Style" help="gate_floor" layout="roomy" is-two-line
+          :options="GATE_FLOOR_CHOICES" :value="settings.floor" @change="applyPopupToggle('floor', $event)" />
+        <ParamChoice class="ra-param-card--wide" label="Pre-Open (Lookahead)" help="gate_lookahead" text-id="val-gate-lookahead"
+          :text="lookaheadLabel(settings.lookaheadMs)" layout="roomy" :options="lookaheadChoices" :value="settings.lookaheadMs"
+          @change="applyPopupToggle('lookaheadMs', $event)" />
       </template>
     </SubTabs>
     <SubTabs v-else :type="type" :adv="adv">
@@ -91,16 +79,10 @@ function onBasicThresh(thresh: number): void {
           id: 'val-floor', label: 'Floor Attenuation', help: 'gate_floor', value: settings.floor,
           ...GateUiConstants.FLOOR_SLIDER, text: `${settings.floor} dB`
         }" @change="nodeState.floor = $event" />
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Auto Floor Guard (Anti-Latch)</span><HelpBtn help-key="gate_auto_floor" /></span>
-            <span class="ra-param-val">{{ settings.autoFloorMargin !== false ? 'On' : 'Off' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Auto Floor Guard (Anti-Latch)">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.autoFloorMargin !== false }" :aria-pressed="settings.autoFloorMargin !== false" @click="applyPopupToggle('autoFloorMargin', true)">On (Safe Guard)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.autoFloorMargin === false }" :aria-pressed="settings.autoFloorMargin === false" @click="applyPopupToggle('autoFloorMargin', false)">Off (Fixed)</button>
-          </div>
-        </div>
+        <ParamChoice label="Auto Floor Guard (Anti-Latch)" help="gate_auto_floor"
+          :text="settings.autoFloorMargin !== false ? 'On' : 'Off'"
+          :options="[{ value: true, label: 'On (Safe Guard)' }, { value: false, label: 'Off (Fixed)' }]"
+          :value="settings.autoFloorMargin !== false" @change="applyPopupToggle('autoFloorMargin', $event)" />
       </template>
       <template #timing>
         <ParamSlider :slider="{
@@ -122,26 +104,13 @@ function onBasicThresh(thresh: number): void {
         }" @change="nodeState.release = $event" />
       </template>
       <template #detection>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Level Detector Mode</span><HelpBtn help-key="comp_detect_mode" /></span>
-            <span class="ra-param-val">{{ detMode }}</span>
-          </div>
-          <div class="ra-seg-options ra-seg-options--detect" role="group" aria-label="Level Detector Mode">
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': detMode === GateUiConstants.DETECT_MODE_RMS }" :aria-pressed="detMode === GateUiConstants.DETECT_MODE_RMS" @click="applyPopupToggle('detectMode', GateUiConstants.DETECT_MODE_RMS)"><ChipLabel text="RMS Envelope (Vocal Smooth)" /></button>
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': detMode === GateUiConstants.DETECT_MODE_PEAK }" :aria-pressed="detMode === GateUiConstants.DETECT_MODE_PEAK" @click="applyPopupToggle('detectMode', GateUiConstants.DETECT_MODE_PEAK)"><ChipLabel text="Peak Detector (Transient Fast)" /></button>
-          </div>
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Sidechain Voice Bandpass</span><HelpBtn help-key="gate_sidechain" /></span>
-            <span class="ra-param-val">{{ settings.sidechainEnabled !== false ? 'On' : 'Off' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Sidechain Voice Bandpass">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.sidechainEnabled !== false }" :aria-pressed="settings.sidechainEnabled !== false" @click="applyPopupToggle('sidechainEnabled', true)">On (Bandpass)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.sidechainEnabled === false }" :aria-pressed="settings.sidechainEnabled === false" @click="applyPopupToggle('sidechainEnabled', false)">Off (Fullband)</button>
-          </div>
-        </div>
+        <ParamChoice label="Level Detector Mode" help="comp_detect_mode" :text="detMode" layout="detect" is-two-line
+          :options="[{ value: GateUiConstants.DETECT_MODE_RMS, label: 'RMS Envelope (Vocal Smooth)' }, { value: GateUiConstants.DETECT_MODE_PEAK, label: 'Peak Detector (Transient Fast)' }]"
+          :value="detMode" @change="applyPopupToggle('detectMode', $event)" />
+        <ParamChoice label="Sidechain Voice Bandpass" help="gate_sidechain"
+          :text="settings.sidechainEnabled !== false ? 'On' : 'Off'"
+          :options="[{ value: true, label: 'On (Bandpass)' }, { value: false, label: 'Off (Fullband)' }]"
+          :value="settings.sidechainEnabled !== false" @change="applyPopupToggle('sidechainEnabled', $event)" />
         <div class="ra-gate-sidechain-row">
           <ParamSlider v-for="slider in sidechainSliders" :key="slider.id" :slider="slider" @change="nodeState[slider.key] = $event" />
         </div>

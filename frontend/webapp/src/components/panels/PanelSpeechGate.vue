@@ -14,8 +14,8 @@ import {
 import {
   CLOSE_DELAY_MARKS, LOOKAHEAD_MARKS, LOOKAHEAD_SHORT_MARKS, MIN_LEVEL_MARKS, MIN_SPEECH_MARKS, SENSITIVITY_MARKS,
 } from '../../workstation/sliderScales';
-import HelpBtn from './HelpBtn.vue';
 import SliderScale from './SliderScale.vue';
+import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 import SpeechGateLiveCard from './SpeechGateLiveCard.vue';
@@ -75,17 +75,12 @@ function setOpenThreshold(value: number): void {
 
 <template>
   <div class="ra-param-grid">
-    <div class="ra-param-card ra-param-card--wide ra-param-card--accent">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Singing Opens Gate</span><HelpBtn help-key="sgate_singing" /></span>
-        <span class="ra-param-val">{{ settings.singingOpensGate ? 'On' : 'Off (Speech Only)' }}</span>
-      </div>
-      <div class="ra-seg-options" role="group" aria-label="Singing Opens Gate">
-        <button id="btn-sgate-singing-off" class="ra-seg-opt-btn" :class="{ 'is-active': !settings.singingOpensGate }" :aria-pressed="!settings.singingOpensGate" @click="applyPopupToggle('singingOpensGate', false)">Speech Only</button>
-        <button id="btn-sgate-singing-on" class="ra-seg-opt-btn" :class="{ 'is-active': Boolean(settings.singingOpensGate) }" :aria-pressed="Boolean(settings.singingOpensGate)" @click="applyPopupToggle('singingOpensGate', true)">Speech + Singing</button>
-      </div>
+    <ParamChoice class="ra-param-card--wide ra-param-card--accent" label="Singing Opens Gate" help="sgate_singing"
+      :text="settings.singingOpensGate ? 'On' : 'Off (Speech Only)'"
+      :options="[{ value: false, label: 'Speech Only', id: 'btn-sgate-singing-off' }, { value: true, label: 'Speech + Singing', id: 'btn-sgate-singing-on' }]"
+      :value="Boolean(settings.singingOpensGate)" @change="applyPopupToggle('singingOpensGate', $event)">
       <SpeechGateSingingHint v-if="settings.singingOpensGate && !isCompact" />
-    </div>
+    </ParamChoice>
     <SubTabs v-if="!adv" :type="type" :adv="adv" :is-split="isModelMissing">
       <template #live><SpeechGateLiveCard :node-state="nodeState" :adv="adv" /></template>
       <template #model><SpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><SpeechGateModelCard :adv="adv" /></template>
@@ -103,15 +98,9 @@ function setOpenThreshold(value: number): void {
         }" @change="nodeState.minLevelDb = $event">
           <SliderScale :marks="MIN_LEVEL_MARKS" />
         </ParamSlider>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Gate Output</span><HelpBtn help-key="sgate_output" /></span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Gate Output">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.gateMode !== 'observe' }" :aria-pressed="settings.gateMode !== 'observe'" @click="applyPopupToggle('gateMode', 'gate')">Mute Non-Speech</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.gateMode === 'observe' }" :aria-pressed="settings.gateMode === 'observe'" @click="applyPopupToggle('gateMode', 'observe')">Detect Only (Pass Audio)</button>
-          </div>
-        </div>
+        <ParamChoice label="Gate Output" help="sgate_output"
+          :options="[{ value: 'gate', label: 'Mute Non-Speech' }, { value: 'observe', label: 'Detect Only (Pass Audio)' }]"
+          :value="settings.gateMode === 'observe' ? 'observe' : 'gate'" @change="applyPopupToggle('gateMode', $event)" />
       </template>
       <template #timing>
         <ParamSlider :slider="{
@@ -141,16 +130,10 @@ function setOpenThreshold(value: number): void {
       <template #live><SpeechGateLiveCard :node-state="nodeState" :adv="adv" /></template>
       <template #model><SpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><SpeechGateModelCard :adv="adv" /></template>
       <template #detection>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Detector Backend</span><HelpBtn help-key="sgate_backend" /></span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Detector Backend">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.backend !== 'heuristic' && settings.backend !== 'resonant_cnn' }" :aria-pressed="settings.backend !== 'heuristic' && settings.backend !== 'resonant_cnn'" @click="applyPopupToggle('backend', 'silero_onnx')">Silero VAD (Neural)</button>
-            <button id="btn-sgate-backend-cnn" class="ra-seg-opt-btn" :class="{ 'is-active': settings.backend === 'resonant_cnn' }" :aria-pressed="settings.backend === 'resonant_cnn'" @click="applyPopupToggle('backend', 'resonant_cnn')">ResonantVAD (Own CNN)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.backend === 'heuristic' }" :aria-pressed="settings.backend === 'heuristic'" @click="applyPopupToggle('backend', 'heuristic')">Heuristic (Built&#8209;in)</button>
-          </div>
-        </div>
+        <ParamChoice label="Detector Backend" help="sgate_backend"
+          :options="[{ value: 'silero_onnx', label: 'Silero VAD (Neural)' }, { value: 'resonant_cnn', label: 'ResonantVAD (Own CNN)', id: 'btn-sgate-backend-cnn' }, { value: 'heuristic', label: 'Heuristic (Built‑in)' }]"
+          :value="settings.backend === 'heuristic' || settings.backend === 'resonant_cnn' ? settings.backend : 'silero_onnx'"
+          @change="applyPopupToggle('backend', $event)" />
         <ParamSlider :slider="{
           id: 'val-sgate-on', label: 'Open Probability', help: 'sgate_thresholds', value: settings.onThresh,
           ...SpeechGateUiConstants.ON_THRESH_SLIDER, text: settings.onThresh.toFixed(2)
@@ -204,25 +187,14 @@ function setOpenThreshold(value: number): void {
           label: 'Closed Floor', help: 'sgate_floor', value: settings.floorDb, ...SpeechGateUiConstants.FLOOR_SLIDER,
           text: settings.floorDb <= -120 ? 'Full Mute' : `${Math.round(settings.floorDb)} dB`
         }" @change="nodeState.floorDb = $event" />
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Fail Policy</span><HelpBtn help-key="sgate_fail_policy" /></span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Fail Policy">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.failPolicy !== 'fail_closed' }" :aria-pressed="settings.failPolicy !== 'fail_closed'" @click="applyPopupToggle('failPolicy', 'fail_open')">Fail Open (Pass Audio)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.failPolicy === 'fail_closed' }" :aria-pressed="settings.failPolicy === 'fail_closed'" @click="applyPopupToggle('failPolicy', 'fail_closed')">Fail Closed (Mute)</button>
-          </div>
-        </div>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Push-to-Talk Release Alignment</span><HelpBtn help-key="sgate_ptt_align" /></span>
-            <span class="ra-param-val">{{ settings.pttReleaseAlign !== false ? 'On' : 'Off' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Push-to-Talk Release Alignment">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.pttReleaseAlign !== false }" :aria-pressed="settings.pttReleaseAlign !== false" @click="applyPopupToggle('pttReleaseAlign', true)">On (Hold Key Through Tail)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.pttReleaseAlign === false }" :aria-pressed="settings.pttReleaseAlign === false" @click="applyPopupToggle('pttReleaseAlign', false)">Off (Release At Decision)</button>
-          </div>
-        </div>
+        <ParamChoice label="Fail Policy" help="sgate_fail_policy"
+          :options="[{ value: 'fail_open', label: 'Fail Open (Pass Audio)' }, { value: 'fail_closed', label: 'Fail Closed (Mute)' }]"
+          :value="settings.failPolicy === 'fail_closed' ? 'fail_closed' : 'fail_open'"
+          @change="applyPopupToggle('failPolicy', $event)" />
+        <ParamChoice class="ra-param-card--wide" label="Push-to-Talk Release Alignment" help="sgate_ptt_align"
+          :text="settings.pttReleaseAlign !== false ? 'On' : 'Off'"
+          :options="[{ value: true, label: 'On (Hold Key Through Tail)' }, { value: false, label: 'Off (Release At Decision)' }]"
+          :value="settings.pttReleaseAlign !== false" @change="applyPopupToggle('pttReleaseAlign', $event)" />
       </template>
     </SubTabs>
   </div>

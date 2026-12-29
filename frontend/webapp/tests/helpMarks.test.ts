@@ -17,7 +17,7 @@ test('no setting name stands without a help mark', () => {
 });
 
 test('every help mark has its text', () => {
-  const keys = sources.flatMap(({ text }) => [...text.matchAll(/(?:help-key="|\bhelp: ')([a-z_0-9]+)/g)].map(([, key]) => key));
+  const keys = sources.flatMap(({ text }) => [...text.matchAll(/(?:help-key="|\bhelp: '|\bhelp=")([a-z_0-9]+)/g)].map(([, key]) => key));
   assert.ok(keys.length > 80);
   assert.deepEqual(keys.filter((key) => !PARAM_CLARIFICATIONS[key]), []);
 });

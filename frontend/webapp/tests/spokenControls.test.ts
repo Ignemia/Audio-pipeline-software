@@ -52,13 +52,28 @@ test('every slider, list and typed value has a name, and a slider says its value
   assert.deepEqual(silent.map(({ input }) => input.attr('aria-label')), []);
 });
 
-test('every choice button reports whether it is chosen, and its group says of what', () => {
-  const choices = tagsOf('button').filter(({ tag }) => /'is-(active|locked)'/.test(tag));
-  assert.ok(choices.length > 40);
-  assert.deepEqual(choices.filter(({ tag }) => !tag.includes(':aria-pressed="')), []);
-  const groups = tagsOf('div').filter(({ tag }) => /class="ra-(seg-options|target-vol-pills|lim-reaction-group|eq-quick-chips)/.test(tag));
-  // The one button of the model card is no choice.
-  assert.deepEqual(groups.filter(({ name, tag }) => name !== 'SpeechGateModelCard.vue' && !/role="group" aria-label="[^"]+"/.test(tag)), []);
+test('every choice button reports whether it is chosen, and its group says of what', async () => {
+  const groups = (await openPanels()).flatMap((page) => page.findAll('[role="group"]'));
+  assert.ok(groups.length > 25);
+  for (const group of groups) {
+    const buttons = group.findAll('.ra-seg-opt-btn');
+    assert.ok(group.attr('aria-label'), buttons.map((button) => button.textContent).join());
+    assert.deepEqual(buttons.filter((button) => button.attr('aria-pressed') === null).map((button) => button.textContent), []);
+    assert.ok(buttons.filter((button) => button.attr('aria-pressed') === 'true').length <= 1, group.attr('aria-label') ?? '');
+  }
+});
+
+test('a press on a choice is taken and shown', async () => {
+  const { default: ParamChoice } = await import('../src/components/panels/ParamChoice.vue');
+  const chosen: unknown[] = [];
+  const { page } = mountComponent(ParamChoice, {
+    label: 'Mode', help: 'comp_detect_mode', value: false, onChange: (value: unknown) => chosen.push(value),
+    options: [{ value: true, label: 'On' }, { value: false, label: 'Off' }],
+  });
+  const [on, off] = page.findAll('.ra-seg-opt-btn');
+  assert.deepEqual([on.attr('aria-pressed'), off.attr('aria-pressed')], ['false', 'true']);
+  on.fire('click');
+  assert.deepEqual(chosen, [true]);
 });
 
 test('a lock button keeps its name', () => {

@@ -6,6 +6,7 @@ import { HpfUiConstants, type HpfSlope } from '../../constants/hpfUiConstants';
 import { drawHpfCurve } from '../../workstation/hpfCanvas';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
+import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import { inputValue } from '../../workstation/inputEvents';
 
@@ -51,16 +52,8 @@ watch(() => [props.nodeState.cutoff, props.nodeState.slope, props.nodeState.qFac
 
 <template>
   <div v-if="!adv" class="ra-param-stack">
-    <div class="ra-param-card">
-      <div class="ra-param-label-row">
-        <span class="ra-param-name-wrap"><span>Desk Rumble &amp; Plosive Filter</span><HelpBtn help-key="hpf_cutoff" /></span>
-        <span id="val-hpf-basic" class="ra-param-val">{{ nodeState.cutoff }} Hz</span>
-      </div>
-      <div class="ra-seg-options" role="group" aria-label="Desk Rumble &amp; Plosive Filter">
-        <button v-for="choice in HPF_CUTOFF_CHOICES" :key="choice.value" class="ra-seg-opt-btn"
-          :class="{ 'is-active': nodeState.cutoff === choice.value }" :aria-pressed="nodeState.cutoff === choice.value" @click="applyPopupToggle('cutoff', choice.value)">{{ choice.label }}</button>
-      </div>
-    </div>
+    <ParamChoice label="Desk Rumble &amp; Plosive Filter" help="hpf_cutoff" text-id="val-hpf-basic" :text="`${nodeState.cutoff} Hz`"
+      :options="HPF_CUTOFF_CHOICES" :value="Number(nodeState.cutoff)" @change="applyPopupToggle('cutoff', $event)" />
   </div>
 
   <div v-else class="ra-param-stack">

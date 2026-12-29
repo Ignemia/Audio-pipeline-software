@@ -14,6 +14,7 @@ import AecSoloGuardBanner from './AecSoloGuardBanner.vue';
 import HelpBtn from './HelpBtn.vue';
 import IoLiveMeter from './IoLiveMeter.vue';
 import { gainSlider, smoothingSlider } from './ioSliders';
+import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 import { inputValue } from '../../workstation/inputEvents';
@@ -52,26 +53,12 @@ const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothM
         <ParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
       </template>
       <template #signal>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>5 Hz DC Offset Blocker</span><HelpBtn help-key="io_dc_block" /></span>
-            <span class="ra-param-val">{{ dcOn ? 'Active' : 'Off' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="5 Hz DC Offset Blocker">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': dcOn }" :aria-pressed="dcOn" @click="applyPopupToggle('dcBlock', true)">On (5 Hz)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !dcOn }" :aria-pressed="!dcOn" @click="applyPopupToggle('dcBlock', false)">Off</button>
-          </div>
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Polarity (180° Phase Invert)</span><HelpBtn help-key="io_polarity" /></span>
-            <span class="ra-param-val">{{ phaseInv ? 'Inverted' : 'Normal (0°)' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Polarity (180° Phase Invert)">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !phaseInv }" :aria-pressed="!phaseInv" @click="applyPopupToggle('phaseInvert', false)">Normal (0°)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': phaseInv }" :aria-pressed="phaseInv" @click="applyPopupToggle('phaseInvert', true)">Invert (180°)</button>
-          </div>
-        </div>
+        <ParamChoice label="5 Hz DC Offset Blocker" help="io_dc_block" :text="dcOn ? 'Active' : 'Off'"
+          :options="[{ value: true, label: 'On (5 Hz)' }, { value: false, label: 'Off' }]" :value="dcOn"
+          @change="applyPopupToggle('dcBlock', $event)" />
+        <ParamChoice label="Polarity (180° Phase Invert)" help="io_polarity" :text="phaseInv ? 'Inverted' : 'Normal (0°)'"
+          :options="[{ value: false, label: 'Normal (0°)' }, { value: true, label: 'Invert (180°)' }]" :value="phaseInv"
+          @change="applyPopupToggle('phaseInvert', $event)" />
       </template>
     </SubTabs>
   </div>

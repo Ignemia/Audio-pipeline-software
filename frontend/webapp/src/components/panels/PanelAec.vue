@@ -10,6 +10,7 @@ import { handleAecStrengthInput } from '../../workstation/aecDialog';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import AecDiagCard from './AecDiagCard.vue';
 import HelpBtn from './HelpBtn.vue';
+import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import { nodeSlider } from './sliderSpec';
 import SubTabs from './SubTabs.vue';
@@ -114,16 +115,10 @@ const suppressionSliders = computed(() => [
     <SubTabs :type="type" :adv="adv">
       <template #live><AecDiagCard :adv="adv" /></template>
       <template #echo>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Cancel Speakers Feedback Loop</span><HelpBtn help-key="aec_loop" /></span>
-            <span class="ra-param-val">{{ cancelLoop ? 'Loopback AEC Active' : 'Speaker Loop Off' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Cancel Speakers Feedback Loop">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': cancelLoop }" :aria-pressed="cancelLoop" @click="applyPopupToggle('cancelSpeakerLoop', true)">ON — Cancel Speaker Echo</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !cancelLoop }" :aria-pressed="!cancelLoop" @click="applyPopupToggle('cancelSpeakerLoop', false)">OFF — Headphones Only</button>
-          </div>
-        </div>
+        <ParamChoice class="ra-param-card--wide" label="Cancel Speakers Feedback Loop" help="aec_loop"
+          :text="cancelLoop ? 'Loopback AEC Active' : 'Speaker Loop Off'"
+          :options="[{ value: true, label: 'ON — Cancel Speaker Echo' }, { value: false, label: 'OFF — Headphones Only' }]"
+          :value="cancelLoop" @change="applyPopupToggle('cancelSpeakerLoop', $event)" />
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Speaker Loopback Reference Device</span><HelpBtn help-key="aec_ref_device" /></span>
@@ -140,16 +135,9 @@ const suppressionSliders = computed(() => [
         }" @change="handleAecStrengthInput($event)" />
       </template>
       <template #reverb>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Room Echo / Dereverb</span><HelpBtn help-key="aec_dereverb" /></span>
-            <span class="ra-param-val">{{ dereverbOn ? 'On' : 'Off' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Room Echo / Dereverb">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': dereverbOn }" :aria-pressed="dereverbOn" @click="applyPopupToggle('dereverbEnabled', true)">On (Dry Room)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" :aria-pressed="!dereverbOn" @click="applyPopupToggle('dereverbEnabled', false)">Off</button>
-          </div>
-        </div>
+        <ParamChoice label="Room Echo / Dereverb" help="aec_dereverb" :text="dereverbOn ? 'On' : 'Off'"
+          :options="[{ value: true, label: 'On (Dry Room)' }, { value: false, label: 'Off' }]" :value="dereverbOn"
+          @change="applyPopupToggle('dereverbEnabled', $event)" />
         <ParamSlider :slider="{
           id: 'val-aec-dereverb-str', label: 'Dereverb Strength', help: 'aec_dereverb',
           value: settings.dereverbStrength, ...AecUiConstants.STRENGTH_SLIDER, text: `${settings.dereverbStrength}%`
@@ -165,16 +153,9 @@ const suppressionSliders = computed(() => [
     <SubTabs :type="type" :adv="adv">
       <template #live><AecDiagCard :adv="adv" /></template>
       <template #echo>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Cancel Speakers Feedback Loop</span><HelpBtn help-key="aec_loop" /></span>
-            <span class="ra-param-val">{{ cancelLoop ? 'On' : 'Off' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Cancel Speakers Feedback Loop">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': cancelLoop }" :aria-pressed="cancelLoop" @click="applyPopupToggle('cancelSpeakerLoop', true)">On</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !cancelLoop }" :aria-pressed="!cancelLoop" @click="applyPopupToggle('cancelSpeakerLoop', false)">Off</button>
-          </div>
-        </div>
+        <ParamChoice label="Cancel Speakers Feedback Loop" help="aec_loop" :text="cancelLoop ? 'On' : 'Off'"
+          :options="[{ value: true, label: 'On' }, { value: false, label: 'Off' }]" :value="cancelLoop"
+          @change="applyPopupToggle('cancelSpeakerLoop', $event)" />
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Speaker Loopback Endpoint</span><HelpBtn help-key="aec_ref_device" /></span>
@@ -190,42 +171,21 @@ const suppressionSliders = computed(() => [
           value: settings.aecStrength, ...AecUiConstants.STRENGTH_SLIDER, text: `${settings.aecStrength}%`
         }" @change="nodeState.aecStrength = $event" />
         <ParamSlider :slider="tailSlider" @change="nodeState[tailSlider.key] = $event" />
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Delay Alignment Mode</span><HelpBtn help-key="aec_delay" /></span>
-            <span class="ra-param-val">{{ delayMode === 'auto' ? 'Auto (GCC-PHAT)' : 'Manual' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Delay Alignment Mode">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': delayMode === 'auto' }" :aria-pressed="delayMode === 'auto'" @click="applyPopupToggle('delayMode', 'auto')">Auto</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': delayMode === 'manual' }" :aria-pressed="delayMode === 'manual'" @click="applyPopupToggle('delayMode', 'manual')">Manual</button>
-          </div>
-        </div>
+        <ParamChoice label="Delay Alignment Mode" help="aec_delay" :text="delayMode === 'auto' ? 'Auto (GCC-PHAT)' : 'Manual'"
+          :options="[{ value: 'auto', label: 'Auto' }, { value: 'manual', label: 'Manual' }]" :value="delayMode"
+          @change="applyPopupToggle('delayMode', $event)" />
         <ParamSlider :slider="manualDelaySlider" @change="nodeState[manualDelaySlider.key] = $event" />
       </template>
       <template #suppression>
         <ParamSlider v-for="slider in suppressionSliders" :key="slider.id" :slider="slider" @change="nodeState[slider.key] = $event" />
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Divergence Guard</span><HelpBtn help-key="aec_guard" /></span>
-            <span class="ra-param-val">{{ divGuard ? 'Active' : 'Off' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Divergence Guard">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': divGuard }" :aria-pressed="divGuard" @click="applyPopupToggle('divergenceGuard', true)">On</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !divGuard }" :aria-pressed="!divGuard" @click="applyPopupToggle('divergenceGuard', false)">Off</button>
-          </div>
-        </div>
+        <ParamChoice class="ra-param-card--wide" label="Divergence Guard" help="aec_guard" :text="divGuard ? 'Active' : 'Off'"
+          :options="[{ value: true, label: 'On' }, { value: false, label: 'Off' }]" :value="divGuard"
+          @change="applyPopupToggle('divergenceGuard', $event)" />
       </template>
       <template #reverb>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Room Echo / Dereverb</span><HelpBtn help-key="aec_dereverb" /></span>
-            <span class="ra-param-val">{{ dereverbOn ? 'On' : 'Off' }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Room Echo / Dereverb">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': dereverbOn }" :aria-pressed="dereverbOn" @click="applyPopupToggle('dereverbEnabled', true)">On</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" :aria-pressed="!dereverbOn" @click="applyPopupToggle('dereverbEnabled', false)">Off</button>
-          </div>
-        </div>
+        <ParamChoice label="Room Echo / Dereverb" help="aec_dereverb" :text="dereverbOn ? 'On' : 'Off'"
+          :options="[{ value: true, label: 'On' }, { value: false, label: 'Off' }]" :value="dereverbOn"
+          @change="applyPopupToggle('dereverbEnabled', $event)" />
         <ParamSlider :slider="{
           id: 'val-aec-dereverb-str', label: 'Dereverb Strength', help: 'aec_dereverb',
           value: settings.dereverbStrength, ...AecUiConstants.STRENGTH_SLIDER, text: `${settings.dereverbStrength}%`
