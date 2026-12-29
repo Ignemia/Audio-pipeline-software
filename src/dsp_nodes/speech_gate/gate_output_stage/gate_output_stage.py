@@ -141,9 +141,10 @@ class GateOutputStage:
             gain = self.__m_scratch.m_get_gain(sample_count)
             out = self.__m_scratch.m_get_out(sample_count)
             was_unity, was_closed = fade.m_is_unity(), fade.m_is_closed()
+            was_gliding = fade.m_is_floor_gliding()
             fade.m_fill_gain(gain, sample_count, is_open)
             is_gating = self.__m_active_mode == GateOutputMode.GATE
-            held_closed = is_gating and was_closed and fade.m_is_closed()
+            held_closed = is_gating and was_closed and fade.m_is_closed() and not was_gliding
             is_floor_silent = floor_db <= SpeechGateConstants.SILENT_FLOOR_DB
             self.__m_silent = held_closed and is_floor_silent and not is_faulted
             if is_gating:
