@@ -1,0 +1,109 @@
+"""PipelineStateStoreService: a change that cannot be saved is kept and saved later."""
+
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from src.config import (
+    DefaultSettingsFactory,
+    LocalJsonSettingsRepository,
+    PipelineStateStoreService,
+    SettingsJsonKeys,
+    UserSettingsDocument,
+)
+from src.dsp_core import NodeIds, ServiceResult
+from src.dsp_graph import AuditionSelection, GraphEdge
+from tests.support.refusing_settings_repository import RefusingSettingsRepository
+
+
+class TestStateStoreFullDisk:
+    """Every way to change the settings, on a disk without room."""
+
+    USER_BUFFER: int = 64  # not the factory value, so a reset changes something
+
+    @staticmethod
+    def c_Buffer(document: UserSettingsDocument) -> int:
+        """Return the buffer size of the document."""
+        try:
+            return document.m_get_global_settings().m_get_buffer_size().value
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("change", "read"),
+        [
+            pytest.param(
+                lambda store: store.m_update_global_settings({SettingsJsonKeys.BUFFER_SIZE: 256}),
+                lambda doc: TestStateStoreFullDisk.c_Buffer(doc) == 256,
+                id="global",
+            ),
+            pytest.param(
+                lambda store: store.m_update_node_settings(NodeIds.GATE, params={"thresh": -35.5}),
+                lambda doc: doc.m_get_nodes()[NodeIds.GATE].m_get_params().get("thresh") == -35.5,
+                id="node",
+            ),
+            pytest.param(
+                lambda store: store.m_update_graph_topology(
+                    [GraphEdge(NodeIds.INPUT, NodeIds.OUTPUT)]
+                ),
+                lambda doc: len(doc.m_get_edges()) == 1,
+                id="graph",
+            ),
+            pytest.param(
+                lambda store: store.m_update_audition_selection(
+                    AuditionSelection.s_FromNodeIds([NodeIds.GATE])
+                ),
+                lambda doc: doc.m_get_audition().m_get_selected_ids() == (NodeIds.GATE,),
+                id="audition",
+            ),
+            pytest.param(
+                lambda store: store.m_replace_document(
+                    DefaultSettingsFactory.s_CreateDefaultDocument().m_to_dict()
+                ),
+                lambda doc: TestStateStoreFullDisk.c_Buffer(doc)
+                != TestStateStoreFullDisk.USER_BUFFER,
+                id="replace",
+            ),
+            pytest.param(
+                lambda store: store.m_reset_to_defaults(),
+                lambda doc: TestStateStoreFullDisk.c_Buffer(doc)
+                != TestStateStoreFullDisk.USER_BUFFER,
+                id="reset",
+            ),
+        ],
+    )
+    def test_refused_save_keeps_the_change_for_the_next_one(
+        self,
+        change: Callable[[PipelineStateStoreService], ServiceResult[object]],
+        read: Callable[[UserSettingsDocument], bool],
+        tmp_path: Path,
+    ) -> None:
+        """The user is told, the old file stays, and nothing is lost once there is room."""
+        try:
+            repo = RefusingSettingsRepository(tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            user_choice: dict[str, object] = {SettingsJsonKeys.BUFFER_SIZE: self.USER_BUFFER}
+            assert store.m_update_global_settings(user_choice).m_is_ok()
+            old_file = repo.m_get_settings_path().read_bytes()
+            assert not read(store.m_get_document_snapshot())
+
+            repo.m_is_full = True
+            refused = change(store)
+            assert refused.m_is_err() and refused.m_get_message() == repo.REFUSAL
+            assert read(store.m_get_document_snapshot())
+            assert store.m_get_sync_status().m_is_dirty()
+            assert repo.m_get_settings_path().read_bytes() == old_file
+
+            repo.m_is_full = False
+            assert store.m_flush_now().m_is_ok()
+            assert not store.m_get_sync_status().m_is_dirty()
+            loaded = LocalJsonSettingsRepository(config_dir=tmp_path).m_load().m_get_data()
+            assert loaded is not None and read(loaded.m_get_document())
+        except Exception:
+            raise
+        finally:
+            pass

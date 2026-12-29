@@ -1,7 +1,9 @@
 """Unit and stress tests for LocalJsonSettingsRepository, path resolver, and crash recovery."""
 
 import concurrent.futures
+import errno
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -17,6 +19,7 @@ from src.config import (
     SettingsSchemaConstants,
     StorageConstants,
     StorageOrigin,
+    UiWindowSettings,
     UserSettingsDocument,
 )
 
@@ -161,6 +164,56 @@ class TestLocalSettingsStorage:
             assert out is not None
             assert out.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
             assert any("2 MiB" in w for w in out.m_get_warnings())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("failing_write", [1, 2], ids=["backup", "settings"])
+    def test_failed_write_leaves_whole_files(
+        self, failing_write: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A full disk ends the save in either of its two writes; the old settings still load."""
+        writes: list[int] = []
+        fsync = os.fsync
+
+        def fill_up(handle: int) -> None:
+            """Report a full disk in the chosen write."""
+            try:
+                writes.append(handle)
+                if len(writes) == failing_write:
+                    raise OSError(errno.ENOSPC, "No space left on device")
+                fsync(handle)
+            except OSError:
+                raise
+            finally:
+                pass
+
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            documents = [
+                DefaultSettingsFactory.s_CreateDefaultDocument().m_with_updates(
+                    ui=UiWindowSettings(window_width=width, window_height=900)
+                )
+                for width in (1300, 1400, 1500)
+            ]
+            assert repo.m_save(documents[0]).m_is_ok() and repo.m_save(documents[1]).m_is_ok()
+            settings, backup = repo.m_get_settings_path(), repo.m_get_backup_path()
+            old_settings, old_backup = settings.read_bytes(), backup.read_bytes()
+
+            with monkeypatch.context() as full_disk:
+                full_disk.setattr(os, "fsync", fill_up)
+                failed = repo.m_save(documents[2])
+
+            assert len(writes) == failing_write
+            assert failed.m_is_err()
+            assert failed.m_get_message().startswith(StorageConstants.MSG_SAVE_FAILED)
+            assert settings.read_bytes() == old_settings
+            assert backup.read_bytes() == (old_backup if failing_write == 1 else old_settings)
+            assert sorted(tmp_path.iterdir()) == sorted([settings, backup])
+            loaded = repo.m_load().m_get_data()
+            assert loaded is not None
+            assert loaded.m_get_document().m_to_dict() == documents[1].m_to_dict()
         except Exception:
             raise
         finally:
