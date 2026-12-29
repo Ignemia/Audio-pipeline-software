@@ -7,14 +7,18 @@ from src.dsp_core import AudioNode, NodeIds, ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.denoise import DenoiseNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
+from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
 from tests.support.bypass_probe import BypassProbe
 from tests.support.bypass_test_constants import BypassTestConstants
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
+from tests.support.scripted_vad_runner import ScriptedVadRunner
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 DELAYED_NODES = (NodeIds.AEC, NodeIds.LIMITER, NodeIds.DENOISE)
 PART_S = 0.35  # time between two switches: longer than every delay line and fade
+GATE_PART_S = 0.7  # a new speech gate warms up its detector first
 TONE_AMP = 0.3  # below the limiter
 SILENT_LEVEL = 1e-3
 MAX_SILENT_SAMPLES = 24  # 0.5 ms: a tone and a blend with its delayed copy only cross zero
@@ -43,7 +47,13 @@ class TestFirstSolo:
 
     @classmethod
     def c_Play(
-        cls, node_id: str, block: int, selections: tuple[tuple[str, ...], ...], reset_at: int = -1
+        cls,
+        node_id: str,
+        block: int,
+        selections: tuple[tuple[str, ...], ...],
+        reset_at: int = -1,
+        part_s: float = PART_S,
+        params: dict[str, object] | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Play one part of a tone per selection; return the monitor and the sent voice.
 
@@ -52,7 +62,11 @@ class TestFirstSolo:
         try:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine())
             is_denoise = node_id == NodeIds.DENOISE
-            node = DenoiseHarness.s_Make(factory) if is_denoise else BypassProbe.s_Node(node_id, {})
+            node = (
+                DenoiseHarness.s_Make(factory)
+                if is_denoise
+                else BypassProbe.s_Node(node_id, params or {})
+            )
             pipe = cls.c_Rig(node)
             loaded: list[AudioNode] = []
 
@@ -70,8 +84,8 @@ class TestFirstSolo:
                 finally:
                     pass
 
-            part = BypassProbe.s_Blocks(PART_S, block)
-            tone = DenoiseHarness.s_Tone(len(selections) * PART_S + 1.0, amp=TONE_AMP)
+            part = BypassProbe.s_Blocks(part_s, block)
+            tone = DenoiseHarness.s_Tone(len(selections) * part_s + 1.0, amp=TONE_AMP)
             heard: list[np.ndarray] = []
             sent: list[np.ndarray] = []
             for index in range(part * len(selections)):
@@ -111,12 +125,88 @@ class TestFirstSolo:
             raw = (NodeIds.INPUT,)
             monitor, _ = self.c_Play(node_id, block, ((), solo, raw, (), solo))
             part = BypassProbe.s_Blocks(PART_S, block) * block
-            heard = monitor[part - 1 :]  # with the last sample before the first Solo
+            self.c_CheckSound(monitor[part - 1 :])  # with the last sample before the first Solo
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @classmethod
+    def c_CheckSound(cls, heard: np.ndarray) -> bool:
+        """Assert that the tone never pauses and never jumps."""
+        try:
             own_step = float(np.max(np.abs(np.diff(DenoiseHarness.s_Tone(0.1, amp=TONE_AMP)))))
             step = float(np.max(np.abs(np.diff(heard))))
-            silence = self.c_LongestSilence(heard)
+            silence = cls.c_LongestSilence(heard)
             assert silence <= MAX_SILENT_SAMPLES, f"silent for {silence} samples"
             assert step <= STEP_FACTOR * own_step, f"step {step}, the tone has {own_step}"
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_UseDetector(monkeypatch: pytest.MonkeyPatch, probability: float) -> bool:
+        """Give the speech gate and its copies a detector that always answers this."""
+        try:
+
+            def create(*_args: object) -> ScriptedVadRunner:
+                """Build one runner per node."""
+                try:
+                    return ScriptedVadRunner(np.full(1, probability))
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(VadRunnerFactory, "m_create_with_fallback", staticmethod(create))
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        "policy", [SpeechGateTestConstants.POLICY_OPEN, SpeechGateTestConstants.POLICY_CLOSED]
+    )
+    @pytest.mark.parametrize("lookahead_ms", [20, 120])
+    @pytest.mark.parametrize("block", BypassTestConstants.BLOCKS)
+    def test_a_new_speech_gate_does_not_interrupt_a_voice(
+        self, monkeypatch: pytest.MonkeyPatch, block: int, lookahead_ms: int, policy: str
+    ) -> None:
+        """NEW-40: the input plays until the copy has sound and a decision of its own."""
+        try:
+            self.c_UseDetector(monkeypatch, 0.95)
+            solo = (NodeIds.SPEECH_GATE,)
+            monitor, _ = self.c_Play(
+                NodeIds.SPEECH_GATE,
+                block,
+                ((), solo, (NodeIds.INPUT,), (), solo),
+                part_s=GATE_PART_S,
+                params={
+                    SpeechGateTestConstants.KEY_LOOKAHEAD: lookahead_ms,
+                    SpeechGateTestConstants.KEY_FAIL_POLICY: policy,
+                },
+            )
+            self.c_CheckSound(monitor[BypassProbe.s_Blocks(GATE_PART_S, block) * block - 1 :])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_new_speech_gate_closes_without_speech_and_leaves_the_sent_voice(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The copy gates once it has decided; the sent voice is that of a run without Solo."""
+        try:
+            self.c_UseDetector(monkeypatch, 0.02)
+            block = BypassTestConstants.BLOCK
+            node_id, solo = NodeIds.SPEECH_GATE, (NodeIds.SPEECH_GATE,)
+            monitor, sent = self.c_Play(node_id, block, ((), solo), part_s=GATE_PART_S)
+            _, alone = self.c_Play(node_id, block, ((), ()), part_s=GATE_PART_S)
+            assert float(np.max(np.abs(monitor[-10 * block :]))) < SILENT_LEVEL
+            np.testing.assert_array_equal(sent, alone)
         except Exception:
             raise
         finally:

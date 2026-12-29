@@ -61,7 +61,7 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 ## Clicks on calls (2026-12-29)
 
-- The first **Solo** of a filter with a delay (echo canceller, limiter, AI Denoise) no longer starts with a short silence
+- The first **Solo** of a filter with a delay (echo canceller, limiter, AI Denoise, speech gate) no longer starts with a short silence
   and a jump to full sound: the microphone plays until the filter has sound, then fades over. Your sent voice is
   not affected.
 - The app now runs at high priority (Task Manager shows "High"), so a game that fills the processor no longer stops its

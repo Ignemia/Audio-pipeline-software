@@ -365,9 +365,16 @@ class SpeechGateNode(
             pass
 
     def m_prepare_resume(self) -> int:
-        """Switched on again: close and empty, hook released, as after unwiring (KD-025, KD-036)."""
+        """Switched on again: close and empty, hook released, as after unwiring (KD-025, KD-036).
+
+        A solo copy plays its input until it can gate. The sent voice does not wait: a gate that
+        was switched on must not let the room through meanwhile.
+        """
         try:
-            if self.__m_control.m_close_and_empty():
+            is_closed = self.__m_control.m_close_and_empty()
+            if not self.__m_publisher.m_is_enabled():
+                return self.__m_control.m_get_start_samples()
+            if is_closed:
                 self.__m_publisher.m_force_inactive(VoiceActivityReason.BYPASS)
             return 0
         except Exception:

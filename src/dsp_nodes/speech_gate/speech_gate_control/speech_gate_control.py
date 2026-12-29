@@ -1,5 +1,7 @@
 """What the settings of a speech gate mean for its decision engine and its output stage."""
 
+import math
+
 from src.dsp_core import DspBaseConstants
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode
@@ -79,6 +81,25 @@ class SpeechGateControl:
             )
         except Exception:
             return 0
+        finally:
+            pass
+
+    def m_get_start_samples(self) -> int:
+        """Samples an emptied gate needs until it has sound and could have opened on speech.
+
+        That is the lookahead, or the hops of the warm-up and of the minimum speech time when
+        they take longer, with one hop for the detector to begin. OBSERVE needs none.
+        """
+        try:
+            if self.__m_config.m_gate_mode == GateOutputMode.OBSERVE:
+                return 0
+            hop_ms = self.__m_engine.m_get_host().m_get_hop_ms()
+            onset_hops = math.ceil(self.__m_config.m_get(SpeechGateParamKeys.ONSET_MS) / hop_ms)
+            hops = self.__m_engine.m_get_warmup() + onset_hops + 1
+            decided = DspUnitConverter.s_MsToSamples(hops * hop_ms, self.__m_sample_rate)
+            return max(self.m_get_delay_samples(), decided)
+        except Exception:
+            return self.m_get_delay_samples()
         finally:
             pass
 
