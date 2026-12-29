@@ -17,10 +17,7 @@ from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.aec import AecConstants, AecDelayMode, AecParamKeys
-from src.dsp_nodes.compressor import (
-    CompressorConstants,
-    CompressorParamKeys,
-)
+from src.dsp_nodes.compressor import CompressorPresetCatalog, CompressorPresetId
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.gate import GateConstants, GateParamKeys
 from src.dsp_nodes.highpass import HpfConstants, HpfParamKeys, HpfSlopeOrder
@@ -99,22 +96,7 @@ class DefaultSettingsFactory:
             HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_3.value,
             HpfParamKeys.Q_FACTOR: HpfConstants.DEFAULT_Q_FACTOR,
         },
-        NodeIds.COMP: {
-            CompressorParamKeys.THRESH: CompressorConstants.DEFAULT_THRESH_DB,
-            CompressorParamKeys.RATIO: CompressorConstants.DEFAULT_RATIO,
-            CompressorParamKeys.KNEE: CompressorConstants.DEFAULT_KNEE_DB,
-            CompressorParamKeys.ATTACK: CompressorConstants.DEFAULT_ATTACK_MS,
-            CompressorParamKeys.RELEASE: CompressorConstants.DEFAULT_RELEASE_MS,
-            CompressorParamKeys.LOOKAHEAD: CompressorConstants.DEFAULT_LOOKAHEAD_MS,
-            CompressorParamKeys.MAKEUP: CompressorConstants.DEFAULT_MAKEUP_DB,
-            CompressorParamKeys.WHISPER_BOOST: CompressorConstants.DEFAULT_WHISPER_BOOST_DB,
-            CompressorParamKeys.YELL_TAME: CompressorConstants.DEFAULT_YELL_TAME_PCT,
-            CompressorParamKeys.TARGET_VOL: CompressorConstants.DEFAULT_TARGET_VOL_DB,
-            CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
-            CompressorParamKeys.RMS_WINDOW_MS: CompressorConstants.DEFAULT_RMS_WINDOW_MS,
-            CompressorParamKeys.SIDECHAIN_HPF_HZ: CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ,
-            CompressorParamKeys.AUTO_RELEASE: CompressorConstants.DEFAULT_AUTO_RELEASE,
-        },
+        NodeIds.COMP: CompressorPresetCatalog.PRESETS[CompressorPresetId.BALANCED.value],
         NodeIds.EQ: SettingsNodeRules.s_GetDefaults(NodeIds.EQ),
         NodeIds.LIMITER: SettingsNodeRules.s_GetDefaults(NodeIds.LIMITER),
         NodeIds.OUTPUT: {
