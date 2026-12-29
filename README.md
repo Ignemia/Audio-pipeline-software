@@ -179,7 +179,7 @@ The server runs in the background. Its console output goes to the git-ignored `.
 | `.\run.ps1 install-npu` / `remove-npu` | Optional, not tried yet: lets noise removal use an Intel NPU (Core Ultra 200 or newer, Windows 11 24H2), or goes back to the normal packages. Stop the server first. |
 | `.\run.ps1 status` / `logs [--follow]` | `status` shows the URL, the flags and the speech-gate backend, which should be `silero_onnx (model_loaded: true)`. |
 
-Options: `--port N`, `--setup` (always run setup first), and any `main.py` flag such as `--dev`, `--telemetry`, `--no-persist`, `--config-dir <dir>` or `--debug-dir <dir>`. A mistyped command or setup option is refused with the list of valid ones. Use the same commands with `./run.sh` on Linux/macOS; on Windows the `.sh` scripts stop and point to the PowerShell ones. On Windows, `stop` terminates the process, so the runtime log can lose its last 10 s. `run.sh` sends SIGINT first, which allows a clean shutdown.
+Options: `--port N`, `--setup` (always run setup first), and any `main.py` flag such as `--dev`, `--telemetry`, `--no-persist`, `--config-dir <dir>` or `--debug-dir <dir>`. A mistyped command or setup option is refused with the list of valid ones. Use the same commands with `./run.sh` on Linux/macOS, except the four install and remove commands: on a Mac with an Apple chip, `.venv/bin/python tools/inworld_runtime/__init__.py install` (or `remove`) handles Inworld, and the NPU works on Windows only. On Windows the `.sh` scripts stop and point to the PowerShell ones. On Windows, `stop` terminates the process, so the runtime log can lose its last 10 s. `run.sh` sends SIGINT first, which allows a clean shutdown.
 
 ### Where your settings are kept
 | System | Folder |
