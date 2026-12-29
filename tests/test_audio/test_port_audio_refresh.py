@@ -10,6 +10,7 @@ import pytest
 
 from src.audio import (
     DeviceDiscoveryService,
+    PortAudioLibrary,
     SoundDeviceBackendProvider,
     SoundDeviceManagedStream,
     SoundDeviceStreamFactory,
@@ -70,6 +71,50 @@ class TestPortAudioRefresh:
             monkeypatch.setattr(backend, broken_call, list)
             assert discovery.m_restart_backend_and_scan().m_is_err()
             assert [device.m_name for device in discovery.m_get_cached_devices()] == names
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_queries_hold_the_library_lock(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """No query reads PortAudio's lists while another thread restarts it."""
+        try:
+            library = self.s_FakeLibrary(monkeypatch)
+            is_free: list[bool] = []
+
+            def Ask_From_Elsewhere(*_args: Any, **_kwargs: Any) -> Any:
+                """Note whether another thread could take the lock during this call."""
+                other = threading.Thread(target=self.c_TryLock, args=(is_free,))
+                other.start()
+                other.join()
+                return []
+
+            for name in ("query_hostapis", "query_devices", "check_input_settings"):
+                setattr(library.m_package, name, Ask_From_Elsewhere)
+            library.m_package.default = SimpleNamespace(device=[0, 0])
+            provider = SoundDeviceBackendProvider()
+
+            provider.m_query_host_apis()
+            provider.m_query_devices()
+            provider.m_check_settings(0, 1, self.SAMPLE_RATE, True)
+
+            assert is_free == [False, False, False]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_TryLock(answers: list[bool]) -> bool:
+        """Append whether the library lock is free for this thread."""
+        try:
+            is_taken = PortAudioLibrary.LOCK.acquire(blocking=False)
+            answers.append(is_taken)
+            if is_taken:
+                PortAudioLibrary.LOCK.release()
+            return is_taken
         except Exception:
             raise
         finally:

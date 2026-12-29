@@ -11,7 +11,11 @@ from src.win32 import WindowsComApartmentScope
 
 
 class SoundDeviceBackendProvider(IAudioBackendProvider):
-    """Concrete PortAudio / WASAPI adapter backed by the sounddevice package."""
+    """Concrete PortAudio / WASAPI adapter backed by the sounddevice package.
+
+    Every call into PortAudio holds PortAudioLibrary.LOCK: a query never reads the device lists
+    while a restart ends and starts the library.
+    """
 
     def __init__(self) -> None:
         """Reach PortAudio through the shared late import."""
@@ -26,7 +30,7 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
         """Return PortAudio host API records."""
         try:
             sd = self.__m_library.m_load()
-            with WindowsComApartmentScope():
+            with PortAudioLibrary.LOCK, WindowsComApartmentScope():
                 raw_apis = sd.query_hostapis()
                 return [dict(item) for item in raw_apis]
         except Exception as exc:
@@ -39,7 +43,7 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
         """Return PortAudio device records."""
         try:
             sd = self.__m_library.m_load()
-            with WindowsComApartmentScope():
+            with PortAudioLibrary.LOCK, WindowsComApartmentScope():
                 raw_devs = sd.query_devices()
                 return [dict(item) for item in raw_devs]
         except Exception as exc:
@@ -54,7 +58,7 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
         """Return PortAudio default (input, output) device indices."""
         try:
             sd = self.__m_library.m_load()
-            with WindowsComApartmentScope():
+            with PortAudioLibrary.LOCK, WindowsComApartmentScope():
                 pair = sd.default.device
                 in_idx = (
                     int(pair[0]) if pair[0] is not None else DeviceConstants.INVALID_DEVICE_INDEX
@@ -84,7 +88,7 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
         """Probe whether PortAudio accepts specified device, channel count, and rate."""
         try:
             sd = self.__m_library.m_load()
-            with WindowsComApartmentScope():
+            with PortAudioLibrary.LOCK, WindowsComApartmentScope():
                 if is_input:
                     sd.check_input_settings(
                         device=device_index,
