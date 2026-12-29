@@ -1,7 +1,5 @@
 """On-request audio capture: arm on the control thread, copy on the audio thread, write off it."""
 
-import json
-import re
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -11,15 +9,14 @@ from typing import Any
 
 import numpy as np
 
-from src.common import AtomicFileWriter, PeriodicWorker
-from src.diagnostics.debug_retention_policy import DebugRetentionPolicy
+from src.common import PeriodicWorker
 from src.diagnostics.debug_sample_manifest import DebugSampleManifest
+from src.diagnostics.debug_sample_store import DebugSampleStore, WavWriter
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory, SampleCaptureState
 from src.diagnostics.runtime_log import RuntimeLog
 from src.dsp_core import DspBaseConstants, IAudioTapSink, ServiceResult, StatusCode
 
-WavWriter = Callable[[Path, np.ndarray, int], ServiceResult[int]]
 TelemetryProvider = Callable[[int], list[dict[str, Any]]]
 LogWindowProvider = Callable[[int, int], list[str]]
 
@@ -29,17 +26,12 @@ class DebugSampleCaptureService(IAudioTapSink):
 
     The control thread allocates one float32 array per tap, then sets the armed flag last. The audio
     thread only copies slices into those arrays (no allocation, no lock). A writer thread polls,
-    writes <tap>.wav and manifest.json, attaches telemetry and the log window, enforces retention.
+    attaches telemetry and the log window and gives the capture to DebugSampleStore.
     A capture that cannot finish (deadline, stop, rate change) keeps the audio collected so far.
     """
 
     THREAD_NAME: str = "DebugSampleCaptureWriter"
     JOIN_TIMEOUT_S: float = 1.0
-    __RE_SAFE_ID: re.Pattern[str] = re.compile(r"^[A-Za-z0-9._-]+$")
-    __RE_SLUG: re.Pattern[str] = re.compile(r"[^a-z0-9]+")
-    MANIFEST_NAME: str = "manifest.json"
-    SLUG_MAX_CHARS: int = 32
-    SLUG_DEFAULT: str = "capture"
 
     def __init__(
         self,
@@ -54,12 +46,12 @@ class DebugSampleCaptureService(IAudioTapSink):
     ) -> None:
         """Bind the output directory, the injected WAV writer and the (testable) limits."""
         try:
-            self.__m_samples_dir: Path = samples_dir
-            self.__m_wav_writer: WavWriter = wav_writer
+            self.__m_store: DebugSampleStore = DebugSampleStore(
+                samples_dir, wav_writer, retention_bytes
+            )
             self.__m_min_seconds: float = min_seconds
             self.__m_max_seconds: float = max_seconds
             self.__m_margin_s: float = margin_s
-            self.__m_retention_bytes: int = retention_bytes
             preroll_s = max(0.0, log_preroll_s)
             self.__m_log_preroll_ns: int = int(preroll_s * DspBaseConstants.NS_PER_SEC)
             self.__m_armed: bool = False
@@ -127,21 +119,6 @@ class DebugSampleCaptureService(IAudioTapSink):
         finally:
             pass
 
-    def __m_make_id(self, label: str) -> str:
-        """Build '<UTC yyyymmdd-HHMMSS>-<slug>' and make it unique inside the samples directory."""
-        try:
-            slug = self.__RE_SLUG.sub("-", label.lower()).strip("-")[: self.SLUG_MAX_CHARS]
-            base = f"{RuntimeLog.s_MakeStamp()}-{slug or self.SLUG_DEFAULT}"
-            candidate, counter = base, 1
-            while (self.__m_samples_dir / candidate).exists():
-                counter += 1
-                candidate = f"{base}-{counter}"
-            return candidate
-        except Exception:
-            return f"{RuntimeLog.s_MakeStamp()}-{self.SLUG_DEFAULT}"
-        finally:
-            pass
-
     def m_request_capture(
         self,
         taps: Sequence[str],
@@ -177,7 +154,7 @@ class DebugSampleCaptureService(IAudioTapSink):
                     return self.__m_invalid("A capture is already active")
                 frames = max(1, round(seconds * sample_rate))
                 manifest = DebugSampleManifest(
-                    self.__m_make_id(label),
+                    self.__m_store.m_make_id(label),
                     label,
                     datetime.now(UTC).isoformat(timespec="seconds"),
                     seconds,
@@ -285,23 +262,12 @@ class DebugSampleCaptureService(IAudioTapSink):
         tap_names: list[str],
         buffers: list[np.ndarray],
     ) -> bool:
-        """Write the WAVs and manifest.json, then enforce retention (no lock held)."""
-        folder = self.__m_samples_dir
+        """Store the WAVs and the manifest, then enforce retention (no lock held)."""
+        folder = self.__m_store.m_get_folder(manifest.m_get_capture_id())
         try:
-            folder = self.__m_samples_dir / manifest.m_get_capture_id()
-            folder.mkdir(parents=True, exist_ok=True)
-            frames_written: dict[str, int] = {}
-            error = failure
-            for tap, buf in zip(tap_names, buffers, strict=True):
-                if buf.shape[0] == 0:
-                    continue
-                res = self.__m_wav_writer(
-                    folder / f"{tap}.wav", buf, manifest.m_get_sample_rate()
-                )
-                if res.m_is_err():
-                    error = f"{tap}: {res.m_get_message()}"
-                    break
-                frames_written[tap] = res.m_get_data() or 0
+            tracks = self.__m_store.m_write_tracks(manifest, tap_names, buffers)
+            error = tracks.m_get_message() if tracks.m_is_err() else failure
+            frames_written = tracks.m_get_data() or {}
             end_wall = time.time_ns()
             telemetry = (
                 self.__m_telemetry_provider(self.__m_start_mono_ns)
@@ -315,9 +281,7 @@ class DebugSampleCaptureService(IAudioTapSink):
             )
             manifest.m_set_results(frames_written, telemetry, excerpt)
             state = SampleCaptureState.FAILED if error else SampleCaptureState.DONE
-            document = manifest.m_to_dict(state, error)
-            payload = json.dumps(document, indent=2, default=str).encode("utf-8")
-            AtomicFileWriter.s_Write(folder / self.MANIFEST_NAME, payload)
+            self.__m_store.m_write_manifest(manifest, state, error)
             # Publish the final state LAST: pollers (the API, tests) treat DONE/FAILED as
             # "everything is recorded", so the file and the log entry must exist by then.
             self.__m_log_result(manifest, state, error, frames_written, folder)
@@ -329,9 +293,7 @@ class DebugSampleCaptureService(IAudioTapSink):
             manifest.m_set_state(SampleCaptureState.FAILED, failure_text)
             return False
         finally:
-            DebugRetentionPolicy.s_Enforce(
-                self.__m_samples_dir, self.__m_retention_bytes, manifest.m_get_capture_id()
-            )
+            self.__m_store.m_enforce_limit(manifest.m_get_capture_id())
 
     def m_poll_once(self) -> bool:
         """Writer thread step: finish a complete capture, or fail one that cannot complete."""
@@ -373,16 +335,11 @@ class DebugSampleCaptureService(IAudioTapSink):
     def m_get_capture(self, capture_id: str) -> ServiceResult[DebugSampleManifest]:
         """Return the active capture or the manifest stored on disk."""
         try:
-            if not self.__RE_SAFE_ID.match(capture_id):
-                return ServiceResult.s_Err("Invalid capture id", code=StatusCode.INVALID_PARAMETER)
             with self.__m_lock:
                 active = self.__m_active
                 if active is not None and active.m_get_capture_id() == capture_id:
                     return ServiceResult.s_Ok(active)
-            path = self.__m_samples_dir / capture_id / self.MANIFEST_NAME
-            if not path.is_file():
-                return ServiceResult.s_Err("Capture not found", code=StatusCode.NOT_FOUND)
-            return DebugSampleManifest.s_FromDict(json.loads(path.read_text(encoding="utf-8")))
+            return self.__m_store.m_find(capture_id)
         except Exception as exc:
             return ServiceResult.s_Err(f"Capture lookup failed: {exc}")
         finally:
@@ -391,13 +348,7 @@ class DebugSampleCaptureService(IAudioTapSink):
     def m_list_captures(self) -> list[DebugSampleManifest]:
         """Return stored and active captures, newest first."""
         try:
-            found: dict[str, DebugSampleManifest] = {}
-            if self.__m_samples_dir.is_dir():
-                for folder in self.__m_samples_dir.iterdir():
-                    res = self.m_get_capture(folder.name)
-                    manifest = res.m_get_data()
-                    if res.m_is_ok() and manifest is not None:
-                        found[folder.name] = manifest
+            found = self.__m_store.m_list()
             with self.__m_lock:
                 if self.__m_active is not None:
                     found[self.__m_active.m_get_capture_id()] = self.__m_active

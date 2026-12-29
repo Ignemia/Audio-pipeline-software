@@ -668,10 +668,10 @@ simply-voice/
     │   audio_clip, cli_argument_parser, cli_constants, cli_dsp_log_sink, cli_report_keys,
     │   cli_report_writer, cli_request, configured_node_factory, level_summary, node_cli_runner, node_settings, node_settings_loader,
     │   offline_block_renderer, render_result, wav_file_io
-    ├── diagnostics/            # one class per directory (29): runtime log, probes, telemetry trace and debug captures (section 6c;
+    ├── diagnostics/            # one class per directory (30): runtime log, probes, telemetry trace and debug captures (section 6c;
     │                           #   docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
     │   api_action_logger, debug_directory_resolver, debug_retention_policy, debug_sample_capture_service,
-    │   debug_sample_manifest, deadline_watcher, device_facts_watcher, diagnostics_constants, diagnostics_options,
+    │   debug_sample_manifest, debug_sample_store, deadline_watcher, device_facts_watcher, diagnostics_constants, diagnostics_options,
     │   diagnostics_package_info, dsp_event_drain, engine_state_watcher, engine_status_probe, first_error_log, i_engine_status_view,
     │   i_probe_watcher, output_sink_watcher, process_load_probe, process_load_sample, process_load_watcher,
     │   ring_watcher, runtime_log, runtime_log_buffer, runtime_log_dsp_sink, runtime_log_file_writer,
