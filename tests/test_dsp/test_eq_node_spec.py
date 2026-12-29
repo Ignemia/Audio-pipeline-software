@@ -98,6 +98,25 @@ class TestEqNodeSpec:
         finally:
             pass
 
+    @pytest.mark.parametrize("poison", [float("nan"), float("inf"), -float("inf")])
+    def test_non_finite_input_does_not_stay_in_the_filters(self, poison: float) -> None:
+        """One bad sample counts as zero, so the blocks after it are unharmed."""
+        try:
+            noise = self.c_Noise()
+            spoiled, zeroed = noise.copy(), noise.copy()
+            spoiled[10] = poison
+            zeroed[10] = 0.0
+            out, expected = (
+                EqProbe.c_Run(EqProbe.c_Configured(list(EqProbe.BANDS_10), [9.0] * 10), signal)
+                for signal in (spoiled, zeroed)
+            )
+            assert np.isfinite(out).all()
+            np.testing.assert_array_equal(out, expected)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_r16_audition_copy_sounds_the_same(self) -> None:
         """EQ-R16: clone output equals the live node's."""
         try:
