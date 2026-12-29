@@ -5,6 +5,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -317,6 +318,29 @@ class ApiHarness:
                 assert time.monotonic() < deadline, "the engine did not process the samples"
                 time.sleep(0.002)
             return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_feed_until(
+        self, samples: np.ndarray, is_reached: Callable[[dict[str, Any]], bool]
+    ) -> dict[str, Any]:
+        """Keep sending samples until the telemetry snapshot shows what is waited for.
+
+        A packet comes only every few milliseconds of real time and only with a block, so the
+        newest one can be older than the last blocks that were fed.
+        """
+        try:
+            deadline = time.monotonic() + self.FEED_TIMEOUT_S
+            while True:
+                self.m_feed(samples)
+                code, reply = self.m_request_json("GET", "/api/telemetry/snapshot")
+                assert code == 200
+                if is_reached(reply["data"]):
+                    return reply["data"]
+                assert time.monotonic() < deadline, f"never shown: {reply['data']}"
+                time.sleep(0.002)
         except Exception:
             raise
         finally:

@@ -1,6 +1,5 @@
 """M09 AEC lifecycle, basic-mode override and telemetry state tests."""
 
-import time
 from pathlib import Path
 from typing import Any
 
@@ -172,21 +171,18 @@ class TestM09AecLifecycleApi:
             assert h.m_stream_factory.m_last_stream is not None
 
             blk = np.zeros((128, 1), dtype=np.float32)
-            for _ in range(4):
-                before = h.m_engine.m_get_blocks_processed()
-                h.m_stream_factory.m_last_stream.m_inject_samples(blk)
-                deadline = time.monotonic() + 2.0
-                while (
-                    h.m_engine.m_get_blocks_processed() < before + 1
-                    and time.monotonic() < deadline
-                ):
-                    time.sleep(0.005)
+            def Aec_Metrics(data: dict[str, Any]) -> dict[str, Any]:
+                """The echo canceller's part of a telemetry snapshot."""
+                return data["node_metrics"]["aec"]["custom_metrics"]
 
-            code_t, snap = h.m_request_json("GET", "/api/telemetry/snapshot")
-            assert code_t == 200
-            aec_cm = snap["data"]["node_metrics"]["aec"]["custom_metrics"]
-            assert aec_cm[AecTelemetryKeys.AEC_STATE] == AecOperatingState.IDLE_NO_REF.value
-            assert aec_cm[AecTelemetryKeys.HOWL_BINS_SUPPRESSED] == 0
+            h.m_feed_until(
+                blk,
+                lambda data: (
+                    Aec_Metrics(data)[AecTelemetryKeys.AEC_STATE]
+                    == AecOperatingState.IDLE_NO_REF.value
+                    and Aec_Metrics(data)[AecTelemetryKeys.HOWL_BINS_SUPPRESSED] == 0
+                ),
+            )
         except Exception:
             raise
         finally:

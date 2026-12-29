@@ -1,11 +1,12 @@
 """End-to-end HTTP integration tests for Milestone 11 Noise Gate & Default Chain Ordering."""
 
-import time
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
 from src.api import ApiResponseKeys
+from src.audio import BrowserStreamConstants
 from src.config import EnvironmentJsonKeys
 from src.dsp_core import NodeConfigMode
 from src.dsp_math import LevelDetectMode
@@ -148,49 +149,44 @@ class TestM11NoiseGateApi:
                 (amp_noise * np.sin(2.0 * np.pi * 300.0 * t)).astype(np.float32).reshape(128, 1)
             )
             for _ in range(6):
-                before = h.m_engine.m_get_blocks_processed()
-                h.m_stream_factory.m_last_stream.m_inject_samples(noise_block)
-                deadline = time.monotonic() + 2.0
-                while (
-                    h.m_engine.m_get_blocks_processed() < before + 1
-                    and time.monotonic() < deadline
-                ):
-                    time.sleep(0.005)
-
-            code_tel, tel = h.m_request_json("GET", "/api/telemetry/snapshot")
-            assert code_tel == 200
-            gate_cm = tel["data"]["node_metrics"]["gate"]["custom_metrics"]
-            assert gate_cm[GateTelemetryKeys.GATE_STATE] == GateState.CLOSED.value
-            assert gate_cm[GateTelemetryKeys.INPUT_ENV_DBFS] < -55.0
-            assert abs(float(gate_cm[GateTelemetryKeys.GAIN_REDUCTION_DB]) - 40.0) <= 0.5
+                h.m_feed(noise_block)
 
             pcm_closed = np.frombuffer(h.m_browser_stream.m_read_pcm_chunk(6 * 128), dtype="<f4")
             assert len(pcm_closed) >= 128
             assert float(np.max(np.abs(pcm_closed[-128:]))) < amp_noise * 0.015
+
+            def Gate_Metrics(data: dict[str, Any]) -> dict[str, Any]:
+                """The gate's part of a telemetry snapshot."""
+                return data["node_metrics"]["gate"]["custom_metrics"]
+
+            h.m_feed_until(
+                noise_block,
+                lambda data: (
+                    Gate_Metrics(data)[GateTelemetryKeys.GATE_STATE] == GateState.CLOSED.value
+                    and Gate_Metrics(data)[GateTelemetryKeys.INPUT_ENV_DBFS] < -55.0
+                    and abs(float(Gate_Metrics(data)[GateTelemetryKeys.GAIN_REDUCTION_DB]) - 40.0)
+                    <= 0.5
+                ),
+            )
+            h.m_browser_stream.m_read_pcm_chunk(BrowserStreamConstants.MONITOR_RING_CAPACITY)
 
             amp_speech = float(10.0 ** (-12.0 / 20.0))
             speech_block = (
                 (amp_speech * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
             )
             for _ in range(16):
-                before2 = h.m_engine.m_get_blocks_processed()
-                h.m_stream_factory.m_last_stream.m_inject_samples(speech_block)
-                deadline2 = time.monotonic() + 2.0
-                while (
-                    h.m_engine.m_get_blocks_processed() < before2 + 1
-                    and time.monotonic() < deadline2
-                ):
-                    time.sleep(0.005)
-
-            code_tel2, tel2 = h.m_request_json("GET", "/api/telemetry/snapshot")
-            assert code_tel2 == 200
-            gate_cm2 = tel2["data"]["node_metrics"]["gate"]["custom_metrics"]
-            assert gate_cm2[GateTelemetryKeys.GATE_STATE] == GateState.OPEN.value
-            assert gate_cm2[GateTelemetryKeys.GAIN_REDUCTION_DB] < 0.5
+                h.m_feed(speech_block)
 
             pcm_open = np.frombuffer(h.m_browser_stream.m_read_pcm_chunk(16 * 128), dtype="<f4")
             assert len(pcm_open) >= 128
             assert float(np.max(np.abs(pcm_open[-128:]))) >= amp_speech * 0.7
+            h.m_feed_until(
+                speech_block,
+                lambda data: (
+                    Gate_Metrics(data)[GateTelemetryKeys.GATE_STATE] == GateState.OPEN.value
+                    and Gate_Metrics(data)[GateTelemetryKeys.GAIN_REDUCTION_DB] < 0.5
+                ),
+            )
         except Exception:
             raise
         finally:

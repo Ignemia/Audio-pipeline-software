@@ -173,36 +173,12 @@ class TestM11GateRewireAndCalibrateApi:
             assert cal_resp["data"]["calibrating"] is True
 
             amp = float(10.0 ** (-50.0 / 20.0)) * math.sqrt(2.0)
-            engine_block = h.m_engine.m_get_config().m_get_buffer_size_samples()
             t_vec = np.arange(256, dtype=np.float32) / 48000.0
             noise_blk = (
                 (amp * np.sin(2.0 * np.pi * 500.0 * t_vec)).astype(np.float32).reshape(256, 1)
             )
-            blocks_per_injection = max(1, noise_blk.shape[0] // engine_block)
-            start_blocks = h.m_engine.m_get_blocks_processed()
-            for idx in range(160):
-                before = h.m_engine.m_get_blocks_processed()
-                h.m_stream_factory.m_last_stream.m_inject_samples(noise_blk)
-                deadline = time.monotonic() + 2.0
-                while (
-                    h.m_engine.m_get_blocks_processed() < before + blocks_per_injection
-                    and time.monotonic() < deadline
-                ):
-                    time.sleep(0.002)
-                assert h.m_engine.m_get_blocks_processed() >= before + blocks_per_injection, (
-                    f"DSP worker did not consume calibration injection {idx + 1} cleanly"
-                )
-
-            expected_blocks = start_blocks + 160 * blocks_per_injection
-            deadline = time.monotonic() + 5.0
-            while (
-                h.m_engine.m_get_blocks_processed() < expected_blocks
-                and time.monotonic() < deadline
-            ):
-                time.sleep(0.002)
-            assert h.m_engine.m_get_blocks_processed() >= expected_blocks, (
-                "DSP worker left injected calibration samples unprocessed"
-            )
+            for _ in range(160):
+                h.m_feed(noise_blk)
 
             gate = h.m_graph.m_get_node(NodeIds.GATE).m_get_data()
             assert gate is not None
