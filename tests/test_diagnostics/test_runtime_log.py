@@ -1,9 +1,12 @@
 """Unit tests for the static RuntimeLog facade (severity filter, sync, shutdown, hooks)."""
 
 import re
+import sys
 import threading
 import time
 from pathlib import Path
+
+import pytest
 
 from src.diagnostics import RuntimeEventCategory, RuntimeLog, RuntimeLogSeverity
 
@@ -172,6 +175,64 @@ class TestRuntimeLog:
             )
             assert "break_the_worker" in header
             assert RuntimeLog.LOCATION_DEFERRED not in header
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_a_main_thread_error_is_written_at_once_and_passed_on(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """No flush needed; the earlier hooks run, and s_Shutdown puts both of them back."""
+        passed_on: list[BaseException] = []
+
+        def previous_hook(_type: object, error: BaseException, _trace: object) -> None:
+            """Take the error silently, as the hook that was there before."""
+            passed_on.append(error)
+
+        def previous_thread_hook(_args: object) -> None:
+            """Stay silent."""
+            return None
+
+        try:
+            monkeypatch.setattr(sys, "excepthook", previous_hook)
+            monkeypatch.setattr(threading, "excepthook", previous_thread_hook)
+            RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
+            assert RuntimeLog.s_Start()
+            assert sys.excepthook is not previous_hook
+            try:
+                raise ValueError("main thread broke")
+            except ValueError as exc:
+                sys.excepthook(type(exc), exc, exc.__traceback__)
+                assert passed_on == [exc]
+            text = self.c_ReadAll(tmp_path / "logs")
+            assert "CRITICAL" in text and "Unhandled exception in main thread" in text
+            assert "Traceback" in text and "ValueError: main thread broke" in text
+            RuntimeLog.s_Shutdown()
+            assert sys.excepthook is previous_hook
+            assert threading.excepthook is previous_thread_hook
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_a_failed_write_is_reported_and_the_entry_kept(self, tmp_path: Path) -> None:
+        """While the log folder cannot be made the flush is an error; later the entry is there."""
+        try:
+            blocker = tmp_path / "blocker"
+            blocker.write_text("x", encoding="utf-8")
+            RuntimeLog.s_Configure(False, blocker / "logs", flush_interval_s=300.0)
+            assert RuntimeLog.s_Error("kept for later")
+            assert RuntimeLog.s_Flush().m_is_err()
+            blocker.unlink()
+            assert RuntimeLog.s_Flush().m_is_ok()
+            assert RuntimeLog.s_Flush().m_is_ok()
+            headers = [
+                line
+                for line in self.c_ReadAll(blocker / "logs").splitlines()
+                if line.endswith("kept for later")
+            ]
+            assert len(headers) == 1
         except Exception:
             raise
         finally:
