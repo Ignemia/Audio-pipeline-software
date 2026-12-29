@@ -2,7 +2,7 @@
 import { API_PATHS } from '../constants/apiPaths';
 import { list, num, record, text } from './apiValues';
 import { downloadStateOf, fetchModelFiles, type DownloadState } from './modelsApi';
-import { apiCall, dataOf, isSuccess } from './wsHttp';
+import { fetchData } from './wsHttp';
 
 
 // The types below mirror the Python enums InferenceDevice, InferenceDeviceKey, DenoiseEngineId,
@@ -124,9 +124,8 @@ async function withDownloadState(status: DenoiseStatus): Promise<DenoiseStatus> 
   return status;
 }
 
-/** Ask for the status; null when the app refuses. Throws when it does not answer. */
+/** Ask for the status; null when the app refuses or does not answer. */
 export async function requestDenoiseStatus(): Promise<DenoiseStatus | null> {
-  const res = await apiCall('GET', API_PATHS.denoiseStatus);
-  const data = isSuccess(res) ? dataOf(res) : null;
+  const data = await fetchData(API_PATHS.denoiseStatus);
   return data ? withDownloadState(parseStatus(data)) : null;
 }

@@ -15,7 +15,7 @@ import { onGraphTopologyChanged } from './wsAudition';
 import { applyHydratedSettings, micDeviceIndex, showToast } from './wsBridge';
 import { refillSettings } from './settingsSession';
 import { isAncEdge } from './wireGeometry';
-import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+import { apiCall, dataOf, errorText, isSuccess, messageOf } from './wsHttp';
 import { refreshOutputRouting } from './wsOutputRouting';
 import { closeReplacedNodePopup } from './wsPopup';
 import {
@@ -238,7 +238,7 @@ export async function resetAllSettings(): Promise<boolean> {
     showToast('↺ Settings reset to factory defaults', 'success', TOAST_BRIEF_MS);
     return true;
   } catch (err) {
-    showToast(`Reset failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+    showToast(`Reset failed: ${errorText(err)}`, 'error');
     return false;
   }
 }

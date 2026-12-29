@@ -9,7 +9,7 @@ import { APP_NOT_RUNNING_TOAST, TOAST_RECORDING_LINK_MS } from '../constants/toa
 import { createSpeakerShare, type PausableMonitor } from './speakerShare';
 import { refreshRecordingCount, showToast } from './wsBridge';
 import { isServerMonitor, monitorTargetLabel } from './wsOutputRouting';
-import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+import { apiCall, dataOf, errorText, isSuccess, messageOf } from './wsHttp';
 import { bridge, globalState, reviewHref } from './wsState';
 
 export const player = new BrowserAudioMonitorPlayer();
@@ -115,7 +115,7 @@ export async function toggleMonitor(): Promise<boolean> {
   } catch (err) {
     if (nextEnabled) await player.stop();
     syncPlayerFlag();
-    showToast(`Monitor connection failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+    showToast(`Monitor connection failed: ${errorText(err)}`, 'error');
     return false;
   }
 }
@@ -162,7 +162,7 @@ export async function toggleRecord(): Promise<boolean> {
       showToast(`⏺ Recording Raw Mic + ${label} (monitor keeps playing)`, 'success');
       return true;
     } catch (err) {
-      showToast(`Recording failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      showToast(`Recording failed: ${errorText(err)}`, 'error');
       return false;
     }
   }
@@ -188,7 +188,7 @@ export async function toggleRecord(): Promise<boolean> {
     bridge.isRecording = false;
     stopRecTimer();
     syncPlayerFlag();
-    showToast(`Stop recording failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+    showToast(`Stop recording failed: ${errorText(err)}`, 'error');
     return false;
   }
 }

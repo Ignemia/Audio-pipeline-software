@@ -1,7 +1,7 @@
 // Model files on the server, for every panel that uses one. A download only ever starts from a button.
 import { API_PATHS } from '../constants/apiPaths';
 import { list, num, text } from './apiValues';
-import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+import { apiCall, fetchData, isSuccess, messageOf } from './wsHttp';
 
 
 const DOWNLOAD_STATES = ['idle', 'running', 'done', 'failed'] as const;
@@ -42,24 +42,14 @@ function parseModelFile(data: Record<string, unknown>): ModelFileStatus {
 
 /** One model file by its id; null when the server does not answer. */
 export async function fetchModelFile(modelId: string): Promise<ModelFileStatus | null> {
-  try {
-    const res = await apiCall('GET', `${API_PATHS.models}/${modelId}`);
-    const data = isSuccess(res) ? dataOf(res) : null;
-    return data ? parseModelFile(data) : null;
-  } catch {
-    return null;
-  }
+  const data = await fetchData(`${API_PATHS.models}/${modelId}`);
+  return data ? parseModelFile(data) : null;
 }
 
 /** Every model file by its id, in one request; empty when the server does not answer. */
 export async function fetchModelFiles(): Promise<Map<string, ModelFileStatus>> {
-  try {
-    const res = await apiCall('GET', API_PATHS.models);
-    const data = isSuccess(res) ? dataOf(res) : null;
-    return new Map(list(data?.models).map((item) => [text(item.id), parseModelFile(item)]));
-  } catch {
-    return new Map();
-  }
+  const data = await fetchData(API_PATHS.models);
+  return new Map(list(data?.models).map((item) => [text(item.id), parseModelFile(item)]));
 }
 
 /** Whether a download started, or why not. */

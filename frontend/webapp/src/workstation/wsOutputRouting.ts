@@ -5,7 +5,7 @@ import { reactive } from 'vue';
 import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
 import { showToast } from './wsBridge';
 import { record, recordOrNull, text } from './apiValues';
-import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+import { apiCall, dataOf, errorText, fetchData, isSuccess, messageOf } from './wsHttp';
 import { bridge } from './wsState';
 
 
@@ -56,27 +56,16 @@ function applyRouting(data: Record<string, unknown>): boolean {
 /** Read the output routing. */
 export async function loadOutputRouting(): Promise<boolean> {
   const sentAt = routingChanges;
-  try {
-    const res = await apiCall('GET', API_PATHS.outputRouting);
-    const data = dataOf(res);
-    if (!isSuccess(res) || !data) return false;
-    return sentAt === routingChanges ? applyRouting(data) : true;
-  } catch {
-    return false;
-  }
+  const data = await fetchData(API_PATHS.outputRouting);
+  if (!data) return false;
+  return sentAt === routingChanges ? applyRouting(data) : true;
 }
 
 /** Read the devices of the app's computer. */
 export async function loadServerDevices(): Promise<boolean> {
-  try {
-    const res = await apiCall('GET', API_PATHS.devices);
-    const data = dataOf(res);
-    if (!isSuccess(res) || !data) return false;
-    applyDevices(data);
-    return true;
-  } catch {
-    return false;
-  }
+  const data = await fetchData(API_PATHS.devices);
+  if (data) applyDevices(data);
+  return data !== null;
 }
 
 /** Change the output routing. */
@@ -92,7 +81,7 @@ export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boo
     applyRouting(data);
     return true;
   } catch (err) {
-    showToast(`Output routing failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_LONG_MS);
+    showToast(`Output routing failed: ${errorText(err)}`, 'error', TOAST_LONG_MS);
     return false;
   } finally {
     routingChanges += 1;
@@ -169,7 +158,7 @@ export async function refreshDevices(): Promise<boolean> {
     showToast('Device list refreshed', 'success', TOAST_BRIEF_MS);
     return true;
   } catch (err) {
-    showToast(`Device refresh failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_LONG_MS);
+    showToast(`Device refresh failed: ${errorText(err)}`, 'error', TOAST_LONG_MS);
     return false;
   }
 }

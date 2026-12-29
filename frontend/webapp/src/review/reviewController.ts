@@ -4,6 +4,7 @@ import { API_PATHS } from '../constants/apiPaths.ts';
 import { reactive } from 'vue';
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import type { RecordingTake, ReviewTrack } from '../types/review';
+import { fetchData } from '../workstation/wsHttp.ts';
 import { ReviewConstants } from './ReviewConstants.ts';
 import { WaveformRenderer } from './WaveformRenderer.ts';
 
@@ -63,21 +64,16 @@ export function setVolume(value: string): void {
 
 /** Read the list of takes; false when the server does not answer. With an empty list no take stays open. */
 async function loadTakeList(): Promise<boolean> {
-  try {
-    const res = await fetch(API_PATHS.recordings, { cache: 'no-store' });
-    const json = await res.json();
-    review.takes = json && json.data && Array.isArray(json.data.recordings) ? json.data.recordings : [];
-    review.loadError = false;
-    if (review.takes.length === 0) {
-      review.selectedTake = null;
-      stopPlayback(true);
-      clearLoadedAudio();
-    }
-    return true;
-  } catch {
-    review.loadError = true;
-    return false;
+  const data = await fetchData(API_PATHS.recordings);
+  review.loadError = !data;
+  if (!data) return false;
+  review.takes = Array.isArray(data.recordings) ? (data.recordings as RecordingTake[]) : [];
+  if (review.takes.length === 0) {
+    review.selectedTake = null;
+    stopPlayback(true);
+    clearLoadedAudio();
   }
+  return true;
 }
 
 /** Open the preferred take if it is in the list, else the open one, else the first. */

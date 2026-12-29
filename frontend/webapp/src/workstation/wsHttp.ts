@@ -29,6 +29,21 @@ export function dataOf(result: ApiResult): Record<string, unknown> | null {
   return d && typeof d === 'object' ? (d as Record<string, unknown>) : null;
 }
 
+/** The data of one read; null when the app refuses, sends none or does not answer. */
+export async function fetchData(path: string): Promise<Record<string, unknown> | null> {
+  try {
+    const res = await apiCall('GET', path);
+    return res.ok && isSuccess(res) ? dataOf(res) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The words of something that was thrown. */
+export function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 /** True when the app says the request worked. */
 export function isSuccess(result: ApiResult): boolean {
   return Boolean(result.json && result.json.success);

@@ -1,6 +1,6 @@
 // The usage profiles of the app: reading the choices and sending the chosen one.
 import { API_PATHS } from '../constants/apiPaths';
-import { apiCall, dataOf, isSuccess } from './wsHttp';
+import { apiCall, fetchData } from './wsHttp';
 
 
 /** One answer to what the app is used for. */
@@ -19,14 +19,9 @@ export interface ProfileListing {
 
 /** Ask for the choices; null when the app does not give them. */
 export async function requestProfiles(): Promise<ProfileListing | null> {
-  try {
-    const res = await apiCall('GET', API_PATHS.profiles);
-    const data = isSuccess(res) ? dataOf(res) : null;
-    if (!data || !Array.isArray(data.profiles)) return null;
-    return { profiles: data.profiles as UsageProfile[], current: String(data.current ?? '') };
-  } catch {
-    return null;
-  }
+  const data = await fetchData(API_PATHS.profiles);
+  if (!data || !Array.isArray(data.profiles)) return null;
+  return { profiles: data.profiles as UsageProfile[], current: String(data.current ?? '') };
 }
 
 /** Send a choice. Throws when the app does not answer. */

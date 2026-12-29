@@ -14,7 +14,7 @@ import { syncAuditionStateFromServer } from './wsAudition';
 import { refillSettings } from './settingsSession';
 import { TelemetryStreamClient } from './telemetryStreamClient';
 import { showWindowSize } from './windowLayout';
-import { apiCall, dataOf, isSuccess } from './wsHttp';
+import { apiCall, fetchData, isSuccess } from './wsHttp';
 import { applyMonitorOutput, initMonitorOutputWatcher } from './wsMonitorOutput';
 import { loadOutputRouting, loadServerDevices } from './wsOutputRouting';
 import { refillNodePopup } from './wsPopup';
@@ -209,9 +209,8 @@ export function applyDspHealth(health: unknown, errors: unknown): boolean {
 /** Read everything the app holds now. */
 export async function loadInitialState(): Promise<boolean> {
   try {
-    const res = await apiCall('GET', API_PATHS.state);
-    const data = dataOf(res);
-    if (!isSuccess(res) || !data) return false;
+    const data = await fetchData(API_PATHS.state);
+    if (!data) return false;
     serverInstance = numOrNull(data.instance) ?? serverInstance;
     const cfg = record(data.engine_config);
     if (cfg.buffer_size) adoptBufferSize(Number(cfg.buffer_size));
@@ -237,15 +236,10 @@ export async function loadInitialState(): Promise<boolean> {
 
 /** Read how many takes there are. */
 export async function refreshRecordingCount(): Promise<number> {
-  try {
-    const res = await apiCall('GET', API_PATHS.recordings);
-    const data = dataOf(res);
-    const count = data ? Number(data.count || 0) : 0;
-    bridge.recCount = count;
-    return count;
-  } catch {
-    return 0;
-  }
+  const data = await fetchData(API_PATHS.recordings);
+  if (!data) return 0;
+  bridge.recCount = Number(data.count || 0);
+  return bridge.recCount;
 }
 
 /** Say when the microphone stream stops and when it is back. */
@@ -309,9 +303,8 @@ function forgetVoiceDelay(): boolean {
 export async function pollServerState(): Promise<boolean> {
   if (!bridge.online) return false;
   try {
-    const res = await apiCall('GET', API_PATHS.state);
-    const data = dataOf(res);
-    if (!res.ok || !isSuccess(res) || !data) return forgetVoiceDelay();
+    const data = await fetchData(API_PATHS.state);
+    if (!data) return forgetVoiceDelay();
     await applyHealthPoll(data);
     return applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
   } catch {
@@ -331,14 +324,8 @@ export function applyTelemetryPacket(packet: Record<string, unknown>): boolean {
 
 /** Ask once for the live values. */
 async function pollTelemetry(): Promise<boolean> {
-  try {
-    const res = await apiCall('GET', API_PATHS.telemetrySnapshot);
-    const packet = dataOf(res);
-    if (!res.ok || !isSuccess(res) || !packet) return false;
-    return applyTelemetryPacket(packet);
-  } catch {
-    return false;
-  }
+  const packet = await fetchData(API_PATHS.telemetrySnapshot);
+  return packet ? applyTelemetryPacket(packet) : false;
 }
 
 /** Ask for the live values regularly. */
