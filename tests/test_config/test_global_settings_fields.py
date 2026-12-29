@@ -13,7 +13,6 @@ from src.config import (
 )
 from src.dsp_core import StatusCode
 
-SECTION = SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION
 BAD_KEY = SettingsSchemaConstants.MSG_INVALID_KEY
 
 
@@ -47,17 +46,17 @@ class TestGlobalSettingsFields:
             (
                 SettingsJsonKeys.MASTER_OUTPUT_DEVICE,
                 3,
-                f"{SECTION}: {BAD_KEY.format(key=SettingsJsonKeys.MASTER_OUTPUT_DEVICE)}",
+                BAD_KEY.format(key=SettingsJsonKeys.MASTER_OUTPUT_DEVICE),
             ),
             (
                 SettingsJsonKeys.MONITOR_OUTPUT_TARGET,
                 "speaker",
-                f"{SECTION}: {BAD_KEY.format(key=SettingsJsonKeys.MONITOR_OUTPUT_TARGET)}",
+                BAD_KEY.format(key=SettingsJsonKeys.MONITOR_OUTPUT_TARGET),
             ),
             (
                 SettingsJsonKeys.USER_VIRTUAL_OUTPUTS,
                 "cable",
-                f"{SECTION}: {BAD_KEY.format(key=SettingsJsonKeys.USER_VIRTUAL_OUTPUTS)}",
+                BAD_KEY.format(key=SettingsJsonKeys.USER_VIRTUAL_OUTPUTS),
             ),
         ],
     )

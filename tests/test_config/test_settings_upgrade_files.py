@@ -10,6 +10,8 @@ from src.config import (
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
     SettingsSchemaConstants,
+    StateStoreConstants,
+    StorageConstants,
     StorageOrigin,
 )
 
@@ -83,7 +85,9 @@ class TestSettingsUpgradeFiles:
             newer = self.c_Write(repo.m_get_settings_path(), CURRENT + 1, 64)
             self.c_Write(repo.m_get_backup_path(), CURRENT + 1, 64)
             self.c_Write(tmp_path / f"settings.v{CURRENT}.json", CURRENT, 512)
-            outcome = repo.m_load().m_get_data()
+            loaded = repo.m_load()
+            assert loaded.m_get_message() == StorageConstants.MSG_NEWER_SET_ASIDE
+            outcome = loaded.m_get_data()
             assert outcome is not None
             assert outcome.m_get_origin() == StorageOrigin.DISK_BACKUP
             size = outcome.m_get_document().m_get_global_settings().m_get_buffer_size()
@@ -140,6 +144,25 @@ class TestSettingsUpgradeFiles:
             assert repo.m_save(outcome.m_get_document()).m_is_err()
             assert path.read_text(encoding="utf-8") == newer
             assert not list(tmp_path.glob("*.corrupt.*"))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_load_that_fails_says_so(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The error names what went wrong, not that the store was initialized."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+
+            def Broken_Load() -> None:
+                """Fail as an unexpected error inside loading would."""
+                raise OSError("disk gone")
+
+            monkeypatch.setattr(repo, "m_load", Broken_Load)
+            result = PipelineStateStoreService(repository=repo).m_initialize()
+            assert result.m_get_message() == f"{StateStoreConstants.MSG_LOAD_FAILED}: disk gone"
         except Exception:
             raise
         finally:

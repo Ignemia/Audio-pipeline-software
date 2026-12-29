@@ -56,6 +56,7 @@ class StorageConstants:
     MSG_LOADED_PRIMARY: str = "Settings loaded from primary local file"
     MSG_LOADED_BACKUP_AFTER_CORRUPT: str = "Primary settings corrupted; recovered from backup"
     MSG_LOADED_BACKUP_PRIMARY_MISSING: str = "Primary settings missing; recovered from backup"
+    MSG_NEWER_SET_ASIDE: str = "Settings of a newer version were set aside"
     MSG_LOADED_DEFAULTS: str = "Initialized with factory default settings"
     MSG_LOADED_MEMORY: str = "Loaded settings from in-memory store"
     MSG_UPGRADED: str = (

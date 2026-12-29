@@ -8,6 +8,7 @@ class StateStoreConstants:
     AUTOSAVE_DEBOUNCE_SEC: float = 0.25
     MIN_DEBOUNCE_SEC: float = 0.01
     MSG_INITIALIZED: str = "Pipeline state store initialized"
+    MSG_LOAD_FAILED: str = "Settings could not be loaded"
     MSG_GLOBAL_UPDATED: str = "Global settings updated"
     MSG_NODE_UPDATED: str = "Node settings updated"
     MSG_GRAPH_UPDATED: str = "Graph topology updated"

@@ -98,7 +98,7 @@ class PipelineStateStoreService:
                 return ServiceResult.s_Ok(outcome, StateStoreConstants.MSG_INITIALIZED)
         except Exception as exc:
             return ServiceResult.s_Err(
-                f"{StateStoreConstants.MSG_INITIALIZED}: {exc}", code=StatusCode.ERROR
+                f"{StateStoreConstants.MSG_LOAD_FAILED}: {exc}", code=StatusCode.ERROR
             )
         finally:
             pass

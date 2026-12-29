@@ -245,7 +245,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         warnings=tuple(warnings),
                         notice=StorageConstants.MSG_NEWER_OLD_USED.format(name=newer),
                     ),
-                    StorageConstants.MSG_LOADED_BACKUP_PRIMARY_MISSING,
+                    StorageConstants.MSG_NEWER_SET_ASIDE,
                 )
             notice = StorageConstants.MSG_NEWER_DEFAULTS_USED.format(name=newer)
             return self.__m_load_defaults(warnings, notice)

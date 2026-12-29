@@ -109,9 +109,8 @@ class OutputRoutingSettings:
     def c_RejectField(key: str) -> ServiceResult["OutputRoutingSettings"]:
         """Return the invalid-field error for key."""
         try:
-            detail = SettingsSchemaConstants.MSG_INVALID_KEY.format(key=key)
             return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION}: {detail}",
+                SettingsSchemaConstants.MSG_INVALID_KEY.format(key=key),
                 code=StatusCode.INVALID_PARAMETER,
             )
         except Exception:
