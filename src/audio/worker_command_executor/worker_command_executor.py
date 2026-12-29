@@ -6,7 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from src.audio.command_executor_constants import CommandExecutorConstants
-from src.audio.i_node_command_executor import INodeCommandExecutor, T
+from src.audio.i_node_command_executor import CommandResult, INodeCommandExecutor
 from src.audio.pending_command import PendingCommand
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -26,7 +26,7 @@ class WorkerCommandExecutor(INodeCommandExecutor):
     ) -> None:
         """Initialize lock-free command queue and thread ownership lock."""
         try:
-            self.m_queue: queue.SimpleQueue[PendingCommand[Any]] = queue.SimpleQueue()
+            self.__m_queue: queue.SimpleQueue[PendingCommand[Any]] = queue.SimpleQueue()
             self.__m_worker: threading.Thread | None = None
             self.__m_active: bool = False
             self.__m_ownership_lock: threading.Lock = threading.Lock()
@@ -34,6 +34,15 @@ class WorkerCommandExecutor(INodeCommandExecutor):
             self.__m_default_timeout_s: float = default_timeout_s
         except Exception as exc:
             raise RuntimeError(f"Failed initializing WorkerCommandExecutor: {exc}") from exc
+        finally:
+            pass
+
+    def m_get_queue(self) -> queue.SimpleQueue[PendingCommand[Any]]:
+        """Return the queue of the commands that wait for the next drain."""
+        try:
+            return self.__m_queue
+        except Exception as exc:
+            raise RuntimeError(f"Command queue unavailable: {exc}") from exc
         finally:
             pass
 
@@ -92,14 +101,15 @@ class WorkerCommandExecutor(INodeCommandExecutor):
         """Run every queued command not cancelled; returns count executed."""
         executed = 0
         try:
-            while True:
+            while not self.__m_queue.empty():  # idle worker passes must not raise an exception
                 try:
-                    pending = self.m_queue.get_nowait()
+                    pending = self.__m_queue.get_nowait()
                 except queue.Empty:
                     return executed
                 if pending.m_try_claim():
                     pending.m_run_claimed()
                     executed += 1
+            return executed
         except Exception:
             return executed
         finally:
@@ -111,7 +121,7 @@ class WorkerCommandExecutor(INodeCommandExecutor):
         try:
             while True:
                 try:
-                    pending = self.m_queue.get_nowait()
+                    pending = self.__m_queue.get_nowait()
                 except queue.Empty:
                     return cancelled
                 if pending.m_try_claim():
@@ -124,24 +134,20 @@ class WorkerCommandExecutor(INodeCommandExecutor):
 
     def m_execute(
         self,
-        command: Callable[[], ServiceResult[T]],
+        command: Callable[[], ServiceResult[CommandResult]],
         timeout_s: float | None = None,
-    ) -> ServiceResult[T]:
+    ) -> ServiceResult[CommandResult]:
         """Queue command for worker and wait; run inline when no worker owns state."""
         try:
-            pending: PendingCommand[T] = PendingCommand(command)
+            pending: PendingCommand[CommandResult] = PendingCommand(command)
             if self.__m_active and threading.current_thread() is self.__m_worker:
-                pending.m_try_claim()
-                pending.m_run_claimed()
-                return pending.m_get_result()
+                return pending.m_run_now()
             if not self.__m_active:
                 with self.__m_inline_lock:
                     if not self.__m_active:
-                        pending.m_try_claim()
-                        pending.m_run_claimed()
-                        return pending.m_get_result()
+                        return pending.m_run_now()
 
-            self.m_queue.put(pending)
+            self.__m_queue.put(pending)
             limit = self.__m_default_timeout_s if timeout_s is None else timeout_s
             if pending.m_wait(limit):
                 return pending.m_get_result()
@@ -151,10 +157,10 @@ class WorkerCommandExecutor(INodeCommandExecutor):
         finally:
             pass
 
-    def m_post(self, command: Callable[[], ServiceResult[T]]) -> bool:
+    def m_post(self, command: Callable[[], ServiceResult[CommandResult]]) -> bool:
         """Queue command without waiting; the worker runs it, at the latest when it detaches."""
         try:
-            self.m_queue.put(PendingCommand(command))
+            self.__m_queue.put(PendingCommand(command))
             if not self.__m_active:
                 with self.__m_inline_lock:
                     if not self.__m_active:
@@ -165,7 +171,9 @@ class WorkerCommandExecutor(INodeCommandExecutor):
         finally:
             pass
 
-    def m_resolve_timeout(self, pending: PendingCommand[T]) -> ServiceResult[T]:
+    def m_resolve_timeout(
+        self, pending: PendingCommand[CommandResult]
+    ) -> ServiceResult[CommandResult]:
         """Cancel an unstarted command or wait briefly for a running one."""
         try:
             if pending.m_try_claim():
@@ -189,7 +197,7 @@ class WorkerCommandExecutor(INodeCommandExecutor):
         finally:
             pass
 
-    def m_run_exclusive(self, command: Callable[[], T]) -> T:
+    def m_run_exclusive(self, command: Callable[[], CommandResult]) -> CommandResult:
         """Run a lifecycle mutation (no worker attached) serialized with inline commands."""
         try:
             with self.__m_inline_lock:

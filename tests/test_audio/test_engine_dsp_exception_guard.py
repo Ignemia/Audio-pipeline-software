@@ -2,7 +2,9 @@
 
 from pathlib import Path
 
-from src.audio import AudioEngineConstants
+import pytest
+
+from src.dsp_core import NodeFaultConstants
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.engine_stack import EngineStack
 
@@ -10,6 +12,7 @@ from tests.support.engine_stack import EngineStack
 class TestEngineDspExceptionGuard:
     """A node exception skips that block and is counted; it never ends audio."""
 
+    @pytest.mark.expects_node_faults
     def test_failing_blocks_are_counted_and_audio_resumes(self, tmp_path: Path) -> None:
         """Verify transient DSP failures increment counters and keep worker alive."""
         try:
@@ -33,7 +36,7 @@ class TestEngineDspExceptionGuard:
                 last = stack.m_engine.m_get_last_dsp_error()
                 assert last.startswith(EngineCommandTestConstants.ERROR_PREFIX)
                 assert "\n" not in last
-                assert len(last) <= AudioEngineConstants.MAX_DSP_ERROR_TEXT_CHARS
+                assert len(last) <= NodeFaultConstants.MAX_ERROR_TEXT_CHARS
 
                 before = stack.m_probe.m_processed
                 stack.m_stream().m_inject_samples(

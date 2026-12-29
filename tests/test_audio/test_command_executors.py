@@ -1,7 +1,11 @@
 """WorkerCommandExecutor queue, claim, timeout, cancel, and detach tests."""
 
+import queue
 import threading
 import time
+from collections.abc import Callable
+from typing import Any
+from unittest.mock import MagicMock, patch
 
 from src.audio import CommandExecutorConstants, PendingCommand, WorkerCommandExecutor
 from src.dsp_core import ServiceResult, StatusCode
@@ -11,6 +15,37 @@ from tests.support.executor_test_constants import ExecutorTestConstants
 
 class TestWorkerCommandExecutor:
     """Queue, claim, timeout, cancel, drain-on-detach, and re-entrancy behavior."""
+
+    @staticmethod
+    def s_CountTimeoutsFrom(
+        started: threading.Event, grace: threading.Event, waits: list[float]
+    ) -> Callable[[PendingCommand[Any], float], bool]:
+        """Return an m_wait whose timeouts count only once the worker runs the command.
+
+        Each timeout is recorded in waits; grace is set when the second wait, the one for a
+        running command, begins.
+        """
+        try:
+            original = PendingCommand.m_wait
+
+            def Wait(pending: PendingCommand[Any], timeout_s: float) -> bool:
+                """Wait for the start of the command, then for its end."""
+                try:
+                    started.wait(ExecutorTestConstants.JOIN_S)
+                    waits.append(timeout_s)
+                    if len(waits) > 1:
+                        grace.set()
+                    return original(pending, timeout_s)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            return Wait
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_unattached_executor_runs_inline(self) -> None:
         """Verify unattached WorkerCommandExecutor executes commands inline."""
@@ -31,6 +66,22 @@ class TestWorkerCommandExecutor:
             assert executor.m_is_attached() is False
             assert executor.m_execute(command).m_is_ok()
             assert names == [threading.current_thread().name]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_drain_never_asks_an_empty_queue(self) -> None:
+        """The DSP worker drains on every pass: asking an empty queue raises an exception."""
+        try:
+            watched_queue = MagicMock(wraps=queue.SimpleQueue())
+            with patch("queue.SimpleQueue", return_value=watched_queue):
+                executor = WorkerCommandExecutor()
+            assert executor.m_drain() == 0
+            assert watched_queue.get_nowait.call_count == 0
+            executor.m_get_queue().put(PendingCommand(lambda: ServiceResult.s_Ok(True)))
+            assert executor.m_drain() == 1
+            assert watched_queue.get_nowait.call_count == 1
         except Exception:
             raise
         finally:
@@ -153,22 +204,71 @@ class TestWorkerCommandExecutor:
             executor = WorkerCommandExecutor()
             worker = DrainThread(executor)
             worker.m_start()
+            started, grace = threading.Event(), threading.Event()
+            waits: list[float] = []
             try:
 
                 def slow() -> ServiceResult[str]:
-                    """Sleep briefly to outlast initial caller wait."""
+                    """Finish only after the caller's first wait has timed out."""
                     try:
-                        time.sleep(ExecutorTestConstants.SLOW_COMMAND_S)
+                        started.set()
+                        grace.wait(ExecutorTestConstants.JOIN_S)
                         return ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
                     except Exception:
                         raise
                     finally:
                         pass
 
-                res = executor.m_execute(slow, ExecutorTestConstants.SHORT_TIMEOUT_S)
+                wait = self.s_CountTimeoutsFrom(started, grace, waits)
+                with patch.object(PendingCommand, "m_wait", autospec=True, side_effect=wait):
+                    res = executor.m_execute(slow, ExecutorTestConstants.SHORT_TIMEOUT_S)
                 assert res.m_is_ok() and res.m_get_data() == ExecutorTestConstants.RESULT_OK
+                assert len(waits) == 2
             finally:
                 worker.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_command_outlasting_the_grace_time_is_reported_and_runs_once(self) -> None:
+        """The caller gets 'still running'; the change still takes effect, exactly once."""
+        try:
+            executor = WorkerCommandExecutor()
+            worker = DrainThread(executor)
+            worker.m_start()
+            started, release = threading.Event(), threading.Event()
+            waits: list[float] = []
+            ran: list[bool] = []
+            try:
+
+                def stuck() -> ServiceResult[bool]:
+                    """Hold the worker until the caller has given up."""
+                    try:
+                        started.set()
+                        release.wait(ExecutorTestConstants.LONG_TIMEOUT_S)
+                        ran.append(True)
+                        return ServiceResult.s_Ok(True)
+                    except Exception:
+                        raise
+                    finally:
+                        pass
+
+                wait = self.s_CountTimeoutsFrom(started, threading.Event(), waits)
+                with (
+                    patch.object(PendingCommand, "m_wait", autospec=True, side_effect=wait),
+                    patch.object(CommandExecutorConstants, "CLAIMED_GRACE_S", 0.05),
+                ):
+                    res = executor.m_execute(stuck, ExecutorTestConstants.SHORT_TIMEOUT_S)
+                assert res.m_is_err() and res.m_get_code() == StatusCode.ERROR
+                assert res.m_get_message() == CommandExecutorConstants.MSG_STILL_RUNNING
+                assert waits == [ExecutorTestConstants.SHORT_TIMEOUT_S, 0.05]
+                assert ran == []
+                release.set()
+            finally:
+                release.set()
+                worker.m_stop()
+            assert ran == [True]
         except Exception:
             raise
         finally:
@@ -209,9 +309,9 @@ class TestWorkerCommandExecutor:
             try:
                 submitter.start()
                 deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
-                while executor.m_queue.qsize() == 0 and time.monotonic() < deadline:
+                while executor.m_get_queue().qsize() == 0 and time.monotonic() < deadline:
                     time.sleep(ExecutorTestConstants.POLL_S)
-                assert executor.m_queue.qsize() == 1
+                assert executor.m_get_queue().qsize() == 1
                 worker.m_halt()
                 assert executor.m_detach_worker(worker.m_get_thread()) is True
                 submitter.join(timeout=ExecutorTestConstants.JOIN_S)

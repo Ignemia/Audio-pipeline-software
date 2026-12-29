@@ -6,57 +6,72 @@ from typing import Any
 import numpy as np
 
 from src.audio.audio_engine_constants import AudioEngineConstants
+from src.audio.device_json_keys import DeviceJsonKeys
+from src.audio.enums import HostApiType
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.master_output_constants import MasterOutputConstants
+from src.audio.port_audio_library import PortAudioLibrary
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode, TimeUnitConstants
+from src.dsp_math import DspUnitConverter
 from src.win32 import WindowsComApartmentScope
 
 
 class SoundDeviceStreamFactory(IAudioStreamFactory):
-    """Concrete sounddevice stream factory producing float32 PortAudio input streams."""
+    """Concrete sounddevice stream factory producing float32 PortAudio input and output streams."""
 
     def __init__(self, sounddevice_module: Any | None = None) -> None:
         """Bind optional sounddevice module override for hardware-free unit tests."""
         try:
-            self.__m_sounddevice_module: Any | None = sounddevice_module
+            self.__m_library: PortAudioLibrary = PortAudioLibrary(sounddevice_module)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing SoundDeviceStreamFactory: {exc}") from exc
         finally:
             pass
 
-    def __m_resolve_sounddevice_module(self) -> ServiceResult[Any]:
-        """Return injected sounddevice backend or lazily import sounddevice."""
+    @staticmethod
+    def c_DescribeInput(sd_mod: Any, device_index: int | None) -> dict[str, Any]:
+        """Return PortAudio's record of the microphone, or of the default one; empty if unknown."""
         try:
-            if self.__m_sounddevice_module is not None:
-                return ServiceResult.s_Ok(self.__m_sounddevice_module)
-            import sounddevice as sd
-
-            return ServiceResult.s_Ok(sd)
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                f"Failed to import sounddevice: {exc}",
-                code=StatusCode.ERROR,
-            )
+            target_idx = device_index
+            if target_idx is None:
+                default_pair = sd_mod.default.device
+                if default_pair and default_pair[0] is not None and int(default_pair[0]) >= 0:
+                    target_idx = int(default_pair[0])
+            return {} if target_idx is None else dict(sd_mod.query_devices(target_idx))
+        except Exception:
+            return {}
         finally:
             pass
 
     @staticmethod
-    def c_QueryMaxInputChannels(sd_mod: Any, device_index: int | None) -> int:
-        """Query max input channel count cleanly inside an active COM scope."""
+    def c_IsWasapi(sd_mod: Any, device: dict[str, Any]) -> bool:
+        """Return True when the device of this record is driven by WASAPI."""
         try:
-            target_idx = device_index
-            if target_idx is None:
-                default_pair = sd_mod.default.device  # type: ignore[attr-defined]
-                if default_pair and default_pair[0] is not None and int(default_pair[0]) >= 0:
-                    target_idx = int(default_pair[0])
-            if target_idx is None:
-                return AudioEngineConstants.CHANNEL_COUNT
-            dev_info = sd_mod.query_devices(target_idx)  # type: ignore[attr-defined]
-            return int(dev_info.get("max_input_channels", AudioEngineConstants.CHANNEL_COUNT))
+            host = sd_mod.query_hostapis(int(device.get(DeviceJsonKeys.HOST_API_RAW, 0)))
+            host_name = str(host.get(DeviceJsonKeys.NAME, ""))
+            return HostApiType.s_FromName(host_name) == HostApiType.WASAPI
         except Exception:
-            return AudioEngineConstants.CHANNEL_COUNT
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def c_PickCaptureLatencyMs(sd_mod: Any, device: dict[str, Any]) -> tuple[float, float]:
+        """Return the latency to ask for and PortAudio's own one; 0.0 twice: ask for none.
+
+        PortAudio empties a WASAPI microphone every few ms, so a longer buffer delays nothing: it is
+        room for callbacks that come late (KD-072). Other systems fill the buffer first.
+        """
+        try:
+            if not SoundDeviceStreamFactory.c_IsWasapi(sd_mod, device):
+                return 0.0, 0.0
+            usual_s = float(device.get(DeviceJsonKeys.DEFAULT_HIGH_INPUT_LATENCY, 0.0))
+            usual_ms = usual_s * TimeUnitConstants.MS_PER_SEC
+            return max(AudioEngineConstants.CAPTURE_RESERVE_MS, usual_ms), usual_ms
+        except Exception:
+            return 0.0, 0.0
         finally:
             pass
 
@@ -69,32 +84,21 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     ) -> ServiceResult[IManagedAudioStream]:
         """Instantiate sounddevice.InputStream with mono/stereo and host-blocksize fallbacks."""
         try:
-            with WindowsComApartmentScope():
-                sd_res = self.__m_resolve_sounddevice_module()
-                sd = sd_res.m_get_data()
-                if sd_res.m_is_err() or sd is None:
-                    return ServiceResult.s_Err(sd_res.m_get_message(), code=StatusCode.ERROR)
-
-                max_channels = SoundDeviceStreamFactory.c_QueryMaxInputChannels(sd, device_index)
-                candidates: list[tuple[int, int]] = [
-                    (AudioEngineConstants.CHANNEL_COUNT, block_size),
-                ]
+            with PortAudioLibrary.LOCK, WindowsComApartmentScope():
+                sd = self.__m_library.m_load()
+                device = SoundDeviceStreamFactory.c_DescribeInput(sd, device_index)
+                mono = AudioEngineConstants.CHANNEL_COUNT
+                max_channels = int(device.get(DeviceJsonKeys.MAX_INPUT_CHANNELS, mono))
+                latency_ms, usual_ms = SoundDeviceStreamFactory.c_PickCaptureLatencyMs(sd, device)
+                channel_counts = [mono]
                 if max_channels >= AudioEngineConstants.FALLBACK_STEREO_CHANNELS:
-                    candidates.append((AudioEngineConstants.FALLBACK_STEREO_CHANNELS, block_size))
-                if block_size != AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE:
-                    candidates.append(
-                        (
-                            AudioEngineConstants.CHANNEL_COUNT,
-                            AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE,
-                        )
-                    )
-                    if max_channels >= AudioEngineConstants.FALLBACK_STEREO_CHANNELS:
-                        candidates.append(
-                            (
-                                AudioEngineConstants.FALLBACK_STEREO_CHANNELS,
-                                AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE,
-                            )
-                        )
+                    channel_counts.append(AudioEngineConstants.FALLBACK_STEREO_CHANNELS)
+                block_sizes = (block_size, AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE)
+                candidates: list[tuple[int, int]] = [
+                    (channel_count, host_block_size)
+                    for host_block_size in block_sizes
+                    for channel_count in channel_counts
+                ]
 
                 last_exc: Exception | None = None
                 for channels, blk in candidates:
@@ -105,25 +109,36 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                             blocksize=blk,
                             channels=channels,
                             dtype=AudioEngineConstants.FLOAT32_DTYPE,
+                            latency=latency_ms / TimeUnitConstants.MS_PER_SEC or None,
                             callback=callback,
                         )
                         actual_sr = int(stream.samplerate)
                         if actual_sr != sample_rate:
                             stream.close()
                             return ServiceResult.s_Err(
-                                f"Hardware sample-rate mismatch: requested {sample_rate} Hz, "
-                                f"negotiated {actual_sr} Hz on device index {device_index}. "
-                                "Set the Windows audio format to match the engine configuration.",
+                                AudioEngineConstants.MSG_RATE_MISMATCH.format(
+                                    requested=sample_rate,
+                                    negotiated=actual_sr,
+                                    device_index=device_index,
+                                ),
                                 code=StatusCode.ERROR,
                             )
+                        # PortAudio reports its whole buffer: a block and the longer of both
+                        block_ms = DspUnitConverter.s_SamplesToMs(blk, sample_rate)
+                        reserve_ms = (
+                            max(latency_ms, block_ms) - max(usual_ms, block_ms)
+                            if latency_ms > 0.0
+                            else None
+                        )
                         return ServiceResult.s_Ok(
-                            SoundDeviceManagedStream(stream), "Input stream opened"
+                            SoundDeviceManagedStream(stream, reserve_ms),
+                            AudioEngineConstants.MSG_INPUT_OPENED,
                         )
                     except Exception as exc:
                         last_exc = exc
 
                 return ServiceResult.s_Err(
-                    f"Failed to open hardware input stream: {last_exc}",
+                    AudioEngineConstants.MSG_INPUT_OPEN_FAILED.format(error=last_exc),
                     code=StatusCode.ERROR,
                 )
         except Exception as exc:
@@ -135,11 +150,10 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     def c_BuildOutputExtraSettings(sd_mod: Any, device_index: int) -> Any:
         """Return WasapiSettings(auto_convert=True) for WASAPI devices so shared mode resamples."""
         try:
-            info = sd_mod.query_devices(device_index)  # type: ignore[attr-defined]
-            host = sd_mod.query_hostapis(int(info.get("hostapi", 0)))  # type: ignore[attr-defined]
-            if MasterOutputConstants.WASAPI_HOST_TOKEN not in str(host.get("name", "")):
+            device = sd_mod.query_devices(device_index)
+            if not SoundDeviceStreamFactory.c_IsWasapi(sd_mod, device):
                 return None
-            return sd_mod.WasapiSettings(auto_convert=True)  # type: ignore[attr-defined]
+            return sd_mod.WasapiSettings(auto_convert=True)
         except Exception:
             return None
         finally:
@@ -155,25 +169,27 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     ) -> ServiceResult[IManagedAudioStream]:
         """Open sounddevice.OutputStream, falling back from the requested channels to mono."""
         try:
-            with WindowsComApartmentScope():
-                sd_res = self.__m_resolve_sounddevice_module()
-                sd = sd_res.m_get_data()
-                if sd_res.m_is_err() or sd is None:
-                    return ServiceResult.s_Err(sd_res.m_get_message(), code=StatusCode.ERROR)
+            with PortAudioLibrary.LOCK, WindowsComApartmentScope():
+                sd = self.__m_library.m_load()
                 extra = SoundDeviceStreamFactory.c_BuildOutputExtraSettings(sd, device_index)
+                latency = (
+                    MasterOutputConstants.LATENCY_HINT
+                    if extra is None  # not WASAPI
+                    else MasterOutputConstants.WASAPI_LATENCY_S
+                )
                 candidates = [max(1, channels)]
                 if channels > MasterOutputConstants.MONO_CHANNELS:
                     candidates.append(MasterOutputConstants.MONO_CHANNELS)
                 last_exc: Exception | None = None
-                for ch in candidates:
+                for channel in candidates:
                     try:
                         stream = sd.OutputStream(
                             device=device_index,
                             samplerate=sample_rate,
                             blocksize=block_size,
-                            channels=ch,
+                            channels=channel,
                             dtype=AudioEngineConstants.FLOAT32_DTYPE,
-                            latency=MasterOutputConstants.LATENCY_HINT,
+                            latency=latency,
                             extra_settings=extra,
                             callback=callback,
                         )
@@ -183,7 +199,8 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                     except Exception as exc:
                         last_exc = exc
                 return ServiceResult.s_Err(
-                    f"Failed to open hardware output stream: {last_exc}", code=StatusCode.ERROR
+                    MasterOutputConstants.MSG_OPEN_FAILED.format(error=last_exc),
+                    code=StatusCode.ERROR,
                 )
         except Exception as exc:
             return ServiceResult.s_Err(

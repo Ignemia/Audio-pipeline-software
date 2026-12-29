@@ -2,14 +2,13 @@
 
 import sys
 import threading
-import time
 import tracemalloc
 from itertools import pairwise
 
 import numpy as np
 import pytest
 
-from src.dsp_graph import GraphEdge
+from src.dsp_graph import AudioGraphService, GraphEdge
 from src.dsp_graph.audio_tap_fan_out import AudioTapFanOut
 from src.dsp_math import BlendedBandAnalyzer, FftEngine
 from src.visualizer.spectrum_constants import SpectrumConstants
@@ -22,6 +21,8 @@ from tests.support.spectrum_reference import SpectrumReference as Ref
 from tests.support.spectrum_rig import SpectrumRig
 
 FLOOR_DB = -120.0
+MAX_READS = 100_000  # a run needs about 2,000
+STUCK_AFTER_S = 60.0  # a thread that does nothing for so long hangs
 DOUBLE_DB = 20.0 * np.log10(2.0)
 
 
@@ -94,7 +95,9 @@ class TestSpectrumAnalyzer:
             rig = SpectrumRig()
             rig.m_service.m_start()
             assert rig.m_play(tone)[-1].m_active
-            rig.m_pipeline.m_get_graph().m_replace_edges([GraphEdge("input", "output")])
+            graph = rig.m_pipeline.m_get_graph()
+            assert isinstance(graph, AudioGraphService)
+            graph.m_replace_edges([GraphEdge("input", "output")])
             frames = rig.m_play(np.tile(tone, 4))
             assert not frames[-1].m_active and np.all(frames[-1].m_before_db == FLOOR_DB)
         except Exception:
@@ -209,7 +212,7 @@ class TestSpectrumAnalyzer:
     def test_r11_sides_stay_aligned_between_two_threads(self) -> None:
         """RTA-R11: reading, skipping and flushing while blocks arrive never shifts one side."""
         interval = sys.getswitchinterval()
-        enough = threading.Event()
+        enough, arrived = threading.Event(), threading.Event()
         producer: threading.Thread | None = None
         try:
             sys.setswitchinterval(1e-5)
@@ -223,7 +226,8 @@ class TestSpectrumAnalyzer:
                     first = (index % 1000) * 480
                     block = np.arange(first, first + 480, dtype=np.float32)
                     tap.m_offer("raw", block)
-                    tap.m_offer("eq", -block)
+                    if tap.m_offer("eq", -block):
+                        arrived.set()
                     index += 1
                 return True
 
@@ -232,8 +236,9 @@ class TestSpectrumAnalyzer:
             entered, left = np.zeros(2048, np.float32), np.zeros(2048, np.float32)
             chooser = np.random.default_rng(5)
             checked = 0
-            deadline = time.monotonic() + 5.0
-            while checked < 200_000 and time.monotonic() < deadline:
+            for _ in range(MAX_READS):  # counted, not timed: the machine may be slow
+                if checked >= 1_000_000:
+                    break
                 action = chooser.integers(20)
                 if action == 0:
                     tap.m_flush()
@@ -242,15 +247,18 @@ class TestSpectrumAnalyzer:
                 count = tap.m_read_into(entered, left)
                 assert np.array_equal(left[:count], -entered[:count])
                 checked += count
+                if count == 0:  # the buffer is empty, so the next block is stored and wakes us
+                    assert arrived.wait(STUCK_AFTER_S), "no block arrives any more"
+                    arrived.clear()
             enough.set()
-            producer.join(5.0)
-            assert checked >= 200_000 and not producer.is_alive()
+            producer.join(STUCK_AFTER_S)
+            assert checked >= 1_000_000 and not producer.is_alive()
         except Exception:
             raise
         finally:
             enough.set()
             if producer is not None and producer.is_alive():
-                producer.join(5.0)
+                producer.join(STUCK_AFTER_S)
             sys.setswitchinterval(interval)
 
     def test_r11_flat_gain_is_exact_through_overflow_and_slow_reading(self) -> None:
@@ -286,6 +294,7 @@ class TestSpectrumAnalyzer:
         try:
             rig = SpectrumRig(DummyGainNode("eq", "Eq", 2.0))
             graph = rig.m_pipeline.m_get_graph()
+            assert isinstance(graph, AudioGraphService)
             graph.m_register_node(DummyGainNode("up", "Up", 4.0))
             path = [*chain, "output"]
             graph.m_replace_edges([GraphEdge(a, b) for a, b in pairwise(path)])

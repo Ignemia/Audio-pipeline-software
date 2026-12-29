@@ -6,10 +6,12 @@ import numpy as np
 
 from src.audio.hardware_output_stream_service import HardwareOutputStreamService
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
-from src.audio.master_output_constants import MasterOutputConstants
+from src.audio.i_output_block_sink import IOutputBlockSink
+from src.audio.output_sink_json_keys import OutputSinkJsonKeys
+from src.audio.output_sink_status import OutputSinkStatus
 
 
-class HardwareOutputBus:
+class HardwareOutputBus(IOutputBlockSink):
     """Owns the master destination and server-side monitor output streams (D6: both concurrent)."""
 
     def __init__(self, stream_factory: IAudioStreamFactory) -> None:
@@ -47,9 +49,9 @@ class HardwareOutputBus:
     def m_push(self, master_block: np.ndarray | None, monitor_block: np.ndarray | None) -> bool:
         """DSP worker: feed both sinks; a None block or inactive sink is skipped."""
         try:
-            if master_block is not None and self.__m_master.m_is_active():
+            if master_block is not None:
                 self.__m_master.m_push_block(master_block)
-            if monitor_block is not None and self.__m_monitor.m_is_active():
+            if monitor_block is not None:
                 self.__m_monitor.m_push_block(monitor_block)
             return True
         except Exception:
@@ -68,13 +70,22 @@ class HardwareOutputBus:
         finally:
             pass
 
+    def m_get_statuses(self) -> dict[str, OutputSinkStatus]:
+        """Return both sinks' states under their payload names."""
+        try:
+            return {
+                OutputSinkJsonKeys.MASTER: self.__m_master.m_get_status(),
+                OutputSinkJsonKeys.MONITOR: self.__m_monitor.m_get_status(),
+            }
+        except Exception:
+            return {}
+        finally:
+            pass
+
     def m_get_status_dict(self) -> dict[str, Any]:
         """Return both sinks' status dictionaries."""
         try:
-            return {
-                MasterOutputConstants.KEY_MASTER: self.__m_master.m_get_status_dict(),
-                MasterOutputConstants.KEY_MONITOR: self.__m_monitor.m_get_status_dict(),
-            }
+            return {name: sink.m_to_dict() for name, sink in self.m_get_statuses().items()}
         except Exception:
             return {}
         finally:

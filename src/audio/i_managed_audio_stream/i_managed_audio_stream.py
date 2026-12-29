@@ -55,3 +55,13 @@ class IManagedAudioStream(ABC):
             return 0.0
         finally:
             pass
+
+    @abstractmethod
+    def m_get_capture_buffer_ms(self) -> float:
+        """Return how long a microphone keeps sound for a late callback in ms (0.0 if unknown)."""
+        try:
+            return 0.0
+        except Exception:
+            return 0.0
+        finally:
+            pass
