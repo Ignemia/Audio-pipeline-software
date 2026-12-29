@@ -10,8 +10,6 @@ export interface SnapshotCardRow {
   prefix?: string;
 }
 
-export const AEC_MODE_ROW_ID = 'stat-aec-mode';
-
 // The nodes whose two main values the graph card already words.
 export const SNAPSHOT_CARD_ROWS: Record<string, SnapshotCardRow[]> = {
   input: [{ param: 'trim', rowId: 'stat-input-trim', prefix: 'Gain ' }],

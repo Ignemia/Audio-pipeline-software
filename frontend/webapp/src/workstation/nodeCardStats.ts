@@ -5,6 +5,7 @@ import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseCons
 import { AecUiConstants, AncUiConstants, LevelMeterUiConstants } from '../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../types/pipeline';
 import { num, numOrNull, record, text } from './apiValues';
+import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
 import { denoiseStore, type DenoiseHealth } from './denoiseApi';
 import { eqPresetName } from './eqPresets';
 import { isEchoIdle } from './liveTelemetry';
@@ -34,6 +35,11 @@ export interface CardView {
   meter?: CardMeter;
 }
 
+/** A row that words a saved value, as Compare words it too. */
+function savedRow(label: string, id: string, nodeState: NodeBaseState): CardRow {
+  return { label, id, value: SAVED_ROW_TEXTS[id](nodeState as unknown as SavedValues) };
+}
+
 /** Same peak source and scale as the popup IoLiveMeter. */
 function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): number {
   const nodeMetrics = record(record(telem.node_metrics)[key]);
@@ -42,25 +48,14 @@ function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): 
   return clampNumber(((peakDb - floorDb) / -floorDb) * 100, 0, 100);
 }
 
-/** Badge and mode words of the echo canceller: what it cancels. */
-function aecWords(loopOn: boolean, revOn: boolean): { badge: string; mode: string } {
-  if (loopOn && revOn) return { badge: 'AEC+REV', mode: 'Loop + Room' };
-  if (loopOn) return { badge: 'AEC', mode: 'Speaker Loop' };
-  if (revOn) return { badge: 'DEREV', mode: 'Dereverb Only' };
-  return { badge: 'IDLE', mode: 'Standby' };
-}
-
 /** The card of the echo canceller. */
 function aecView(nodeState: NodeBaseState): CardView {
-  const loopOn = nodeState.cancelSpeakerLoop !== false;
-  const revOn = Boolean(nodeState.dereverbEnabled);
-  const { badge, mode } = aecWords(loopOn, revOn);
   return {
-    badge,
+    badge: aecWords(nodeState as unknown as SavedValues).badge,
     badgeClass: 'ra-badge-active',
     badgeId: 'stat-aec-badge',
     rows: [
-      { label: 'Mode:', value: mode, id: 'stat-aec-mode' },
+      savedRow('Mode:', 'stat-aec-mode', nodeState),
       { label: 'ERLE:', value: 'Idle', id: 'stat-aec-erle' },
     ],
   };
@@ -104,25 +99,10 @@ function denoiseView(nodeState: NodeBaseState): CardView {
   };
 }
 
-// Short names of the speech detectors other than Silero, which has several ids.
-const DETECTOR_NAMES: Record<string, string> = { heuristic: 'Heuristic', resonant_cnn: 'ResonantVAD' };
-
-/** The name of a detector on the card, or `other` for an id without one. */
-function detectorName(id: string, other: string): string {
-  if (id.startsWith('silero')) return 'Silero';
-  return DETECTOR_NAMES[id] ?? other;
-}
-
 /** The badge of the speech gate as it is set. */
 function speechGateBadge(nodeState: NodeBaseState): string {
   if (nodeState.bypassed) return 'BYPASS';
   return nodeState.gateMode === 'observe' ? 'OBSERVE' : 'VAD';
-}
-
-/** The gain of the output node; older settings call it trim. */
-function outputGainDb(nodeState: NodeBaseState): number {
-  if (typeof nodeState.gain === 'number') return nodeState.gain;
-  return typeof nodeState.trim === 'number' ? nodeState.trim : 0.0;
 }
 
 /** Badge and colour of the output: whether the voice reaches a virtual input. */
@@ -141,7 +121,7 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: '',
         rows: [
           { label: 'Device:', value: dev, id: 'stat-input-dev' },
-          { label: 'Gain Trim:', value: numberText(num(nodeState.trim), { unit: 'dB', signed: true }), id: 'stat-input-trim' },
+          savedRow('Gain Trim:', 'stat-input-trim', nodeState),
         ],
         meter: { kind: 'level', percent: 0 },
       };
@@ -155,7 +135,7 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         rows: [
           { label: 'Device:', value: `${dev.split(' ')[0]} ${dev.split(' ')[1] || ''}`, id: 'stat-ancin-dev' },
           { label: 'Distance Delay:', value: numberText(delay, { unit: 'ms' }), extra: ` (~${Math.round(delay * AncUiConstants.SOUND_CM_PER_MS)}cm)`, id: 'stat-ancin-delay' },
-          { label: 'Trim:', value: numberText(num(nodeState.trim), { unit: 'dB', signed: true }), id: 'stat-ancin-trim' },
+          savedRow('Trim:', 'stat-ancin-trim', nodeState),
         ],
       };
     }
@@ -166,7 +146,7 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: '',
         rows: [
           { label: 'Inputs:', value: 'Main + Ref', color: 'var(--status-amber)' },
-          { label: 'Cancellation:', value: numberText(num(nodeState.depthDb), { unit: 'dB' }), id: 'stat-anc-depth' },
+          savedRow('Cancellation:', 'stat-anc-depth', nodeState),
           { label: 'Phase Match:', value: `${Math.round(match)}% Aligned`, id: 'stat-anc-match' },
         ],
       };
@@ -179,8 +159,8 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: nodeState.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
         badgeId: 'stat-gate-badge',
         rows: [
-          { label: 'Threshold:', value: numberText(num(nodeState.thresh), { unit: 'dB' }), id: 'stat-gate-thresh' },
-          { label: 'Release:', value: `${nodeState.release} ms`, id: 'stat-gate-rel' },
+          savedRow('Threshold:', 'stat-gate-thresh', nodeState),
+          savedRow('Release:', 'stat-gate-rel', nodeState),
           { label: 'Pre-Open:', value: num(nodeState.lookaheadMs) > 0 ? `${num(nodeState.lookaheadMs)} ms` : 'Off', id: 'stat-gate-lookahead' },
         ],
       };
@@ -190,8 +170,8 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: nodeState.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
         badgeId: 'stat-sgate-badge',
         rows: [
-          { label: 'Detector:', value: detectorName(String(nodeState.backend), 'Silero'), id: 'stat-sgate-backend' },
-          { label: 'Lookahead:', value: `${num(nodeState.lookaheadMs, 120)} ms`, id: 'stat-sgate-lookahead' },
+          savedRow('Detector:', 'stat-sgate-backend', nodeState),
+          savedRow('Lookahead:', 'stat-sgate-lookahead', nodeState),
         ],
         meter: { kind: 'gate', open: nodeState.bypassed ? true : null },
       };
@@ -203,8 +183,8 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: 'ra-badge-active',
         badgeId: 'stat-hpf-badge',
         rows: [
-          { label: 'Cutoff:', value: `${nodeState.cutoff} Hz`, id: 'stat-hpf-cutoff' },
-          { label: 'Slope:', value: String(nodeState.slope), id: 'stat-hpf-slope' },
+          savedRow('Cutoff:', 'stat-hpf-cutoff', nodeState),
+          savedRow('Slope:', 'stat-hpf-slope', nodeState),
         ],
       };
     case 'comp':
@@ -213,8 +193,8 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: 'ra-badge-active',
         badgeId: 'stat-comp-badge',
         rows: [
-          { label: 'Threshold:', value: numberText(num(nodeState.thresh), { unit: 'dB' }), id: 'stat-comp-thresh' },
-          { label: 'Makeup:', value: numberText(num(nodeState.makeup), { unit: 'dB', signed: true }), id: 'stat-comp-makeup' },
+          savedRow('Threshold:', 'stat-comp-thresh', nodeState),
+          savedRow('Makeup:', 'stat-comp-makeup', nodeState),
         ],
       };
     case 'eq': {
@@ -236,19 +216,17 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeId: 'stat-lim-badge',
         badgeColor: 'var(--text-danger)',
         rows: [
-          { label: 'Ceiling:', value: numberText(num(nodeState.ceiling), { unit: 'dBFS' }), id: 'stat-lim-ceil' },
-          { label: 'Release:', value: `${nodeState.release} ms`, id: 'stat-lim-rel' },
+          savedRow('Ceiling:', 'stat-lim-ceil', nodeState),
+          savedRow('Release:', 'stat-lim-rel', nodeState),
         ],
       };
     case 'output': {
-      const outGain = outputGainDb(nodeState);
-      const cap = typeof nodeState.outputCap === 'number' && nodeState.outputCap < 0 ? ` · Cap ${numberText(nodeState.outputCap)}` : '';
       const dest = outputRouting.masterDevice;
       return {
         ...outputBadge(dest),
         rows: [
           { label: 'Destination:', value: dest ? dest.split(' (')[0] : 'None' },
-          { label: 'Master Out:', value: `${numberText(outGain, { unit: 'dB', signed: true })}${cap}`, id: 'stat-out-gain' },
+          savedRow('Master Out:', 'stat-out-gain', nodeState),
         ],
         meter: { kind: 'level', percent: 0 },
       };

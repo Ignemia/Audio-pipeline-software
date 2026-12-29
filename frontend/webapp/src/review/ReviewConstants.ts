@@ -1,6 +1,6 @@
 // Constants of the A/B comparison of recorded takes.
 import type { ReviewTrack } from '../types/review';
-import { WAVE_THEME } from '../workstation/eqTheme.ts';
+import { WAVE_THEME } from '../constants/eqTheme.ts';
 
 /** What differs between the two tracks: its letter, waveform colour and the element ids only one of them has. */
 export interface ReviewTrackInfo {

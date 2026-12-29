@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { EQ_THEME, HPF_THEME, WAVE_THEME } from '../src/workstation/eqTheme.ts';
+import { EQ_THEME, HPF_THEME, WAVE_THEME } from '../src/constants/eqTheme.ts';
 
 const styles = readFileSync(new URL('../src/styles/sv-0-tokens.styl', import.meta.url), 'utf8');
 /** The value of one CSS colour token. */

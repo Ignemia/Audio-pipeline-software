@@ -1,7 +1,7 @@
 // Live spectrum behind the equalizer curve (M-15): the curve's frequency axis and dB per pixel.
 import type { NodeBaseState } from '../types/pipeline.ts';
 import { clampNumber } from '../../../shared/src/types/common.ts';
-import { EQ_THEME, PLOT_SMALL_FONT } from './eqTheme.ts';
+import { EQ_THEME, PLOT_SMALL_FONT } from '../constants/eqTheme.ts';
 import { PLOT_SPAN_DB, xOfHz } from './eqView.ts';
 import type { SpectrumFrame } from './spectrumStream.ts';
 

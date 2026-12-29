@@ -1,10 +1,9 @@
 // The short text of one node in the settings of a take: its two main values with units.
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants.ts';
-import { AEC_MODE_ROW_ID, DEFAULT_SNAPSHOT_TEXT, NOT_ACTIVE_TEXT, SNAPSHOT_CARD_ROWS, SNAPSHOT_SEPARATOR } from '../constants/reviewSnapshot.ts';
+import { DEFAULT_SNAPSHOT_TEXT, NOT_ACTIVE_TEXT, SNAPSHOT_CARD_ROWS, SNAPSHOT_SEPARATOR } from '../constants/reviewSnapshot.ts';
 import type { SnapshotNodeInfo } from '../types/review.ts';
-import type { NodeBaseState, NodeId } from '../types/pipeline.ts';
 import { withMinusSign } from '../workstation/minusSign.ts';
-import { buildCardView } from '../workstation/nodeCardStats.ts';
+import { aecWords, SAVED_ROW_TEXTS } from '../workstation/cardValueTexts.ts';
 
 /** The settings of one node as a take saved them. */
 type Params = Record<string, unknown>;
@@ -19,20 +18,13 @@ export const isNodeOn = (info: SnapshotNodeInfo | undefined): boolean =>
 /** The texts of the graph card rows whose value the take has. */
 function cardTexts(nodeId: string, params: Params): string[] {
   const wanted = (SNAPSHOT_CARD_ROWS[nodeId] ?? []).filter((one) => has(params, one.param));
-  if (wanted.length === 0) return [];
-  const { rows } = buildCardView(nodeId as NodeId, params as unknown as NodeBaseState);
-  return wanted.flatMap((one) => {
-    const row = rows.find((candidate) => candidate.id === one.rowId);
-    return row ? [`${one.prefix ?? ''}${row.value}`] : [];
-  });
+  return wanted.map((one) => `${one.prefix ?? ''}${SAVED_ROW_TEXTS[one.rowId](params)}`);
 }
 
 /** Echo cancellation: what it removed, in the words of its graph card. */
 function echoTexts(params: Params): string[] {
   if (!has(params, 'cancelSpeakerLoop') && !has(params, 'dereverbEnabled')) return [];
-  const mode = buildCardView('aec', params as unknown as NodeBaseState).rows.find((row) => row.id === AEC_MODE_ROW_ID);
-  if (!mode) return [];
-  const words = mode.value;
+  const words = aecWords(params).mode;
   return [words.charAt(0) + words.slice(1).toLowerCase()];
 }
 

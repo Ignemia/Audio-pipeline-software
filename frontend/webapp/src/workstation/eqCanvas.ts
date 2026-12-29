@@ -2,7 +2,7 @@
 import { EQ_MAX_DB, EQ_MAX_HZ, EQ_MIN_HZ } from '../constants/eqLimits';
 import { gainTag } from './eqGeometry';
 import { formatHz } from './eqMath';
-import { EQ_THEME, PLOT_POINT_FONT, PLOT_SMALL_FONT, PLOT_SMALL_TEXT_PX } from './eqTheme';
+import { EQ_THEME, PLOT_POINT_FONT, PLOT_SMALL_FONT, PLOT_SMALL_TEXT_PX } from '../constants/eqTheme';
 import { dbToY, gainLabelY, handleEnd, slopeAt, xOfHz, type EqResponse } from './eqView';
 
 /** Place of one band on the plot. */
