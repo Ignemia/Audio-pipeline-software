@@ -9,7 +9,7 @@ import pytest
 
 from src.dsp_core import AudioNode, NodeConfigMode, NodeIds
 from src.dsp_math import DspUnitConverter
-from src.dsp_nodes.compressor import CompressorParamKeys
+from src.dsp_nodes.compressor import CompressorConstants, CompressorParamKeys
 from src.dsp_nodes.limiter import LimiterParamKeys
 from tests.support.bypass_probe import BypassProbe
 from tests.support.bypass_test_constants import BypassTestConstants
@@ -23,7 +23,6 @@ COMP: dict[str, object] = {CompressorParamKeys.THRESH: -20.0, CompressorParamKey
 WHISPER: dict[str, object] = {CompressorParamKeys.WHISPER_BOOST: 12.0}
 NO_WHISPER: dict[str, object] = {CompressorParamKeys.WHISPER_BOOST: 0.0}
 Setup = tuple[NodeConfigMode, dict[str, object]]
-# 6 dB of make-up gain is the largest step whose 5 ms glide stays below the click limit.
 # (node, mode and settings before, mode and settings that change, level of the tone).
 CASES: tuple[tuple[str, Setup, Setup, float], ...] = (
     (
@@ -42,14 +41,14 @@ CASES: tuple[tuple[str, Setup, Setup, float], ...] = (
     (NodeIds.COMP, (ADVANCED, COMP), (ADVANCED, {CompressorParamKeys.RATIO: 20.0}), LOUD),
     (
         NodeIds.COMP,
-        (ADVANCED, {**COMP, CompressorParamKeys.MAKEUP: 0.0}),
-        (ADVANCED, {CompressorParamKeys.MAKEUP: 6.0}),
+        (ADVANCED, {**COMP, CompressorParamKeys.MAKEUP: CompressorConstants.MIN_MAKEUP_DB}),
+        (ADVANCED, {CompressorParamKeys.MAKEUP: CompressorConstants.MAX_MAKEUP_DB}),
         LOUD,
     ),
     (
         NodeIds.COMP,
-        (ADVANCED, {**COMP, CompressorParamKeys.MAKEUP: 6.0}),
-        (ADVANCED, {CompressorParamKeys.MAKEUP: 0.0}),
+        (ADVANCED, {**COMP, CompressorParamKeys.MAKEUP: CompressorConstants.MAX_MAKEUP_DB}),
+        (ADVANCED, {CompressorParamKeys.MAKEUP: CompressorConstants.MIN_MAKEUP_DB}),
         LOUD,
     ),
     (NodeIds.COMP, (ADVANCED, COMP), (ADVANCED, {CompressorParamKeys.DETECT_MODE: "Peak"}), LOUD),

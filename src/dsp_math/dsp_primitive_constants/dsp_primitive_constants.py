@@ -12,6 +12,9 @@ class DspPrimitiveConstants:
     MAX_SMOOTH_MS: float = 50.0
     DEFAULT_SMOOTH_MS: float = 5.0
     SNAP_EPSILON: float = 1e-7
+    GLIDE_STAGES: int = 4  # one-pole smoothers in a row in a SoftStartGlide
+    # That many time constants of one of them until a step has arrived by 63 % (1 - 1/e).
+    GLIDE_STAGE_TIMES: float = 4.352
     COLA_DEFAULT_SCALE: float = 0.5
     DEFAULT_STFT_SIZE: int = 512
     DEFAULT_STFT_HOP: int = 128

@@ -93,7 +93,7 @@ class CompressorConstants:
 
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     MAX_DELAY_SAMPLES: int = 2048
-    MAKEUP_SMOOTH_MS: float = 5.0
+    MAKEUP_SMOOTH_MS: float = 5.0  # until 63 % of a step; no step within the limits clicks
     LOOKAHEAD_FADE_MS: float = 20.0  # blend of the old and the new delay, like a bypass
     LEVEL_CEIL_DB: float = 48.0
     LEVEL_FLOOR_DB: float = DspBaseConstants.SILENCE_DBFS

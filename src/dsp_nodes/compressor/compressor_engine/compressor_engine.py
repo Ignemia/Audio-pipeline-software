@@ -8,9 +8,9 @@ from src.dsp_math import (
     FadingDelayLine,
     KWeightingLoudnessMeter,
     LevelMeter,
-    ParameterSmoother,
     SampleSanitizer,
     SoftKneeCurve,
+    SoftStartGlide,
 )
 from src.dsp_nodes.compressor.compressor_ballistics_smoother import CompressorBallisticsSmoother
 from src.dsp_nodes.compressor.compressor_block_reading import CompressorBlockReading
@@ -48,7 +48,7 @@ class CompressorEngine:
                 release_ms=config.m_release_ms,
                 auto_release=config.m_auto_release,
             )
-            self.__m_makeup: ParameterSmoother = ParameterSmoother(
+            self.__m_makeup: SoftStartGlide = SoftStartGlide(
                 initial_value=config.m_makeup_db,
                 sample_rate=sample_rate,
                 smooth_ms=CompressorConstants.MAKEUP_SMOOTH_MS,

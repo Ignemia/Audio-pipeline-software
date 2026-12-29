@@ -71,6 +71,7 @@ from src.dsp_math.silence_sleep_controller.enums import SleepState
 from src.dsp_math.sliding_window_min import SlidingWindowMin
 from src.dsp_math.smoothed_high_pass_cascade import SmoothedHighPassCascade
 from src.dsp_math.soft_knee_curve import SoftKneeCurve
+from src.dsp_math.soft_start_glide import SoftStartGlide
 from src.dsp_math.sos_response_evaluator import SosResponseEvaluator
 from src.dsp_math.spsc_ring_buffer import SpscRingBuffer
 from src.dsp_math.step_declicker import StepDeclicker
@@ -154,6 +155,7 @@ __all__ = [
     "SosResponseEvaluator",
     "EqSectionDesigner",
     "SoftKneeCurve",
+    "SoftStartGlide",
     "CurveKnots",
     "ICurveInterpolator",
     "CurveInterpolatorFactory",
