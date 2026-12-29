@@ -5,6 +5,7 @@ import { AecEchoTestBurstPlayer } from '../audio/AecEchoTestBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/BrowserAudioMonitorPlayer';
 import { SYSTEM_SPEAKERS_TEXT, MONITOR_BUTTON_LOOKS, type MonitorButtonState } from '../constants/monitorOutput';
 import { APP_NOT_RUNNING_TOAST } from '../constants/toastConstants';
+import { ENGINE_INPUT_LOST } from '../types/engineStatus';
 import { text } from './apiValues';
 import { connection } from './connection';
 import { createSpeakerShare, type PausableMonitor } from './speakerShare';
@@ -93,11 +94,14 @@ function handleMonitorStreamEnded(reason: string): void {
   void player.stop();
 }
 
-/** Play the stream of the app in this page and say where it is heard. */
-async function playInPage(streamUrl: string): Promise<void> {
-  await player.start(streamUrl, (reason) => handleMonitorStreamEnded(reason));
-  const target = player.getOutputDevice() ? globalState.phones : SYSTEM_SPEAKERS_TEXT;
-  showToast(`🎧 You now hear yourself through ${target}`, 'success');
+/** Say where the monitor is heard; without a microphone, that it is heard once that is back. */
+function tellMonitorOn(isServer: boolean, isWaiting: boolean): void {
+  if (isWaiting) showToast('🎧 Monitoring is on. You will hear it once the microphone is back.', 'success');
+  else if (isServer) showToast(`🎧 Monitoring active → ${monitorTargetLabel()}`, 'success');
+  else {
+    const target = player.getOutputDevice() ? globalState.phones : SYSTEM_SPEAKERS_TEXT;
+    showToast(`🎧 You now hear yourself through ${target}`, 'success');
+  }
 }
 
 /** Switch live monitoring on; in this page unless the app plays it itself. */
@@ -117,8 +121,11 @@ async function startMonitor(): Promise<boolean> {
       return false;
     }
     liveMonitor.monitorEnabled = true;
-    if (isServer) showToast(`🎧 Monitoring active → ${monitorTargetLabel()}`, 'success');
-    else await playInPage(text(dataOf(res)?.stream_url) || API_PATHS.monitorStream);
+    if (!isServer) {
+      const streamUrl = text(dataOf(res)?.stream_url) || API_PATHS.monitorStream;
+      await player.start(streamUrl, (reason) => handleMonitorStreamEnded(reason));
+    }
+    tellMonitorOn(isServer, dataOf(res)?.engine_status === ENGINE_INPUT_LOST);
     syncPlayerFlag();
     return true;
   } catch (err) {

@@ -8,3 +8,6 @@ export type EngineStatus =
   | 'STOPPED'
   | 'ERROR'
   | 'INPUT_LOST';
+
+/** The status while the app waits for a lost microphone to come back. */
+export const ENGINE_INPUT_LOST: EngineStatus = 'INPUT_LOST';

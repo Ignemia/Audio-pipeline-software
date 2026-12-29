@@ -78,3 +78,15 @@ test('once the app plays the monitor itself, the page plays nothing', async () =
   assert.equal(player.isPlaying(), false);
   assert.equal(monitorButton.value, MONITOR_BUTTON_LOOKS.server);
 });
+
+test('with a lost microphone the monitor is on and is said to be heard later', async () => {
+  answers[MONITOR] = { data: { monitor_enabled: true, engine_status: 'INPUT_LOST' } };
+  for (const target of ['browser', 'hardware'] as const) {
+    outputRouting.monitorTarget = target;
+    liveMonitor.monitorEnabled = false;
+    await player.stop();
+    assert.equal(await toggleMonitor(), true);
+    assert.equal(liveMonitor.monitorEnabled, true);
+    assert.equal(ui.toast.message, '🎧 Monitoring is on. You will hear it once the microphone is back.', target);
+  }
+});

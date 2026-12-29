@@ -4,7 +4,7 @@ import { API_PATHS } from '../constants/apiPaths';
 import { DSP_HEALTH_POLL_MS } from '../constants/pollingConstants';
 import { TOAST_MIC_LOST_MS, TOAST_NOTICE_MS } from '../constants/toastConstants';
 import type { DspHealthSummary } from './dspHealthSummary';
-import type { EngineStatus } from '../types/engineStatus';
+import { ENGINE_INPUT_LOST, type EngineStatus } from '../types/engineStatus';
 import { adoptRecordingState, recordingMark } from './abRecording';
 import { connection, setHydrating, setOffline } from './connection';
 import { refreshDenoiseStatus } from './denoiseStore';
@@ -34,7 +34,6 @@ export const engineHealth = reactive({
 });
 
 const ENGINE_FAILED: EngineStatus = 'ERROR';
-const ENGINE_INPUT_LOST: EngineStatus = 'INPUT_LOST';
 const ENGINE_RUNNING: EngineStatus = 'RUNNING';
 let lastEngineStatus: EngineStatus | '' = ''; // KD-017: toast when the mic is lost and when it comes back
 let serverInstance: number | null = null;
