@@ -5,6 +5,7 @@ import threading
 import weakref
 from typing import Any, ClassVar
 
+from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.port_audio_library import PortAudioLibrary
 from src.dsp_core import TimeUnitConstants
@@ -67,21 +68,24 @@ class SoundDeviceManagedStream(IManagedAudioStream):
             pass
 
     def m_stop(self) -> bool:
-        """Stop PortAudio stream inside a COM-initialized thread scope."""
+        """Stop PortAudio stream inside a COM-initialized thread scope; False when it refuses.
+
+        A stream that has already ended, as an unplugged device leaves it, counts as stopped.
+        """
         try:
             with WindowsComApartmentScope():
-                self.__m_stream.stop()
+                self.__m_stream.stop(ignore_errors=False)
             return True
-        except Exception:
-            return False
+        except Exception as exc:  # sounddevice puts PortAudio's error number behind the text
+            return AudioEngineConstants.PORT_AUDIO_ALREADY_STOPPED in exc.args
         finally:
             pass
 
     def m_close(self) -> bool:
-        """Close PortAudio stream inside a COM-initialized thread scope."""
+        """Close PortAudio stream inside a COM-initialized thread scope; False when it refuses."""
         try:
             with WindowsComApartmentScope(), self.__m_close_lock:
-                self.__m_stream.close()
+                self.__m_stream.close(ignore_errors=False)
             return True
         except Exception:
             return False

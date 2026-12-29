@@ -287,6 +287,18 @@ class TestSoundDeviceStreamFactory:
         finally:
             pass
 
+    def test_a_stream_that_has_ended_by_itself_counts_as_stopped(self, library: Library) -> None:
+        """XTHREAD-09: PortAudio calls a second stop an error; nothing is wrong with it."""
+        try:
+            stream = self.c_OpenInput(Library.STEREO_MIC).m_get_data()
+            assert stream is not None and stream.m_start()
+            library.m_streams[0].m_handle.active = False
+            assert stream.m_stop() and stream.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_the_backend_passes_on_what_the_library_lists(self, library: Library) -> None:
         """Host APIs, devices and defaults; a direction without a default device is -1."""
         try:

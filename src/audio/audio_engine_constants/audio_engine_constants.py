@@ -13,6 +13,7 @@ class AudioEngineConstants:
     FLOAT32_DTYPE: str = InputSampleType.FLOAT32.value  # the format the sound card delivers
     CAPTURE_RESERVE_MS: float = 40.0  # room for late callbacks, about as long as the output lasts
     CAPTURE_JOIN_MS: float = 5.0  # how long a step in the voice takes to fade after lost sound
+    PORT_AUDIO_ALREADY_STOPPED: int = -9983  # paStreamIsStopped
     WORKER_IDLE_SLEEP_S: float = 0.0005
     STOP_JOIN_TIMEOUT_S: float = 2.0
     WORKER_THREAD_NAME: str = "SimplyVoiceDspWorkerThread"

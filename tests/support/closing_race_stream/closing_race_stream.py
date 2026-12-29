@@ -50,9 +50,10 @@ class ClosingRaceStream:
         finally:
             pass
 
-    def m_free(self) -> bool:
-        """Free the stream while another thread asks for its state."""
+    def m_free(self, ignore_errors: bool = True) -> bool:
+        """Free the stream while another thread asks for its state; it never fails."""
         try:
+            _ = ignore_errors
             self.__m_closing = True
             self.m_thread = threading.Thread(target=self.__m_ask, daemon=True)
             self.m_thread.start()

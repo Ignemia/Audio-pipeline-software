@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 
 STEPS = ("start", "stop", "close")
+STREAM_IS_STOPPED = -9983  # paStreamIsStopped
 
 
 class FakePortAudioStream:
@@ -33,10 +34,14 @@ class FakePortAudioStream:
         """Return the start, stop or close of the real package."""
         try:
 
-            def run_step() -> bool:
-                """Change the state, or raise as PortAudio does."""
+            def run_step(ignore_errors: bool = step != "start") -> bool:
+                """Change the state, or raise as the package does: a stop or close only if asked."""
                 if step in self.m_failing_steps or self.m_closed:
+                    if ignore_errors:
+                        return False
                     raise RuntimeError(f"PortAudio: {step} failed")
+                if step == "stop" and not self.m_is_active() and not ignore_errors:
+                    raise RuntimeError("PortAudio: stream is stopped", STREAM_IS_STOPPED)
                 self.m_handle.active = step == "start"
                 self.m_closed = step == "close"
                 return True
