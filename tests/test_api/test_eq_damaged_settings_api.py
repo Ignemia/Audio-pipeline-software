@@ -9,7 +9,6 @@ import pytest
 from src.config import (
     DefaultSettingsFactory,
     SettingsJsonKeys,
-    SettingsSchemaConstants,
     StateStoreConstants,
     StateStoreJsonKeys,
     StorageConstants,
@@ -44,7 +43,7 @@ class TestEqDamagedSettingsApi:
             equalizer[SettingsJsonKeys.ACTIVE_PRESET] = "radio:low"
             text = json.dumps(raw)
             folder.mkdir(parents=True)
-            path = folder / SettingsSchemaConstants.SETTINGS_FILENAME
+            path = folder / StorageConstants.SETTINGS_FILENAME
             path.write_text(text, encoding="utf-8")
             return text
         except Exception:

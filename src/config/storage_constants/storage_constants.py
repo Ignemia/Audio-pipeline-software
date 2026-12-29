@@ -1,11 +1,20 @@
-"""OS environment keys, file encoding, file name marks, and storage diagnostic messages."""
-
-from src.config.settings_schema_constants import SettingsSchemaConstants
+"""OS environment keys, folder and file names, encoding, and storage diagnostic messages."""
 
 
 class StorageConstants:
-    """OS environment keys, file encoding, file name marks, and storage diagnostic messages."""
+    """OS environment keys, folder and file names, encoding, and storage diagnostic messages."""
 
+    APP_DIR_NAME: str = "SimplyVoice"
+    FORMER_APP_DIR_NAME: str = "ResonantAudio"  # settings of earlier versions are copied from here
+    SETTINGS_FILENAME: str = "settings.json"
+    BACKUP_SUFFIX: str = ".bak"
+    BACKUP_FILENAME: str = f"{SETTINGS_FILENAME}{BACKUP_SUFFIX}"
+    TEMP_SUFFIX: str = ".tmp"
+    CORRUPT_SUFFIX_PREFIX: str = ".corrupt."
+    ENV_CONFIG_DIR: str = "SIMPLY_VOICE_CONFIG_DIR"
+    FORMER_ENV_CONFIG_DIR: str = "RESONANT_AUDIO_CONFIG_DIR"  # read when the new one is not set
+    MAX_SETTINGS_FILE_MIB: int = 2
+    MAX_SETTINGS_FILE_BYTES: int = MAX_SETTINGS_FILE_MIB * 1_048_576
     ENV_LOCALAPPDATA: str = "LOCALAPPDATA"
     ENV_APPDATA: str = "APPDATA"
     ENV_XDG_CONFIG_HOME: str = "XDG_CONFIG_HOME"
@@ -40,7 +49,7 @@ class StorageConstants:
     )
     MSG_FOLDER_FILE_TOO_LARGE: str = (
         "Settings folder file '{name}' exceeds "
-        f"{SettingsSchemaConstants.MAX_SETTINGS_FILE_MIB} MiB size limit"
+        f"{MAX_SETTINGS_FILE_MIB} MiB size limit"
     )
     MSG_FOLDER_ENTRY_EXISTS: str = "Unexpected entry already exists: {target}"
     MSG_READ_ERR: str = "Failed reading settings file"
@@ -82,7 +91,7 @@ class StorageConstants:
     MSG_DELETED_OK: str = "Settings files deleted"
     MSG_DELETE_ERR: str = "Failed deleting settings files"
     MSG_FILE_TOO_LARGE: str = (
-        f"Settings file exceeds {SettingsSchemaConstants.MAX_SETTINGS_FILE_MIB} MiB size limit"
+        f"Settings file exceeds {MAX_SETTINGS_FILE_MIB} MiB size limit"
     )
     MSG_INVALID_JSON: str = "Settings file is not valid JSON"
     MSG_NON_FINITE_JSON: str = "Settings file contains unsupported NaN or Infinity token"

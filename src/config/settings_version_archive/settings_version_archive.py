@@ -50,7 +50,7 @@ class SettingsVersionArchive:
         try:
             version = json.loads(raw_text).get(SettingsJsonKeys.SCHEMA_VERSION, 0)
             target = self.m_free_path(version)
-            temp = Path(f"{target}{SettingsSchemaConstants.TEMP_SUFFIX}")
+            temp = Path(f"{target}{StorageConstants.TEMP_SUFFIX}")
             payload = raw_text.encode(StorageConstants.UTF8_ENCODING)
             AtomicFileWriter.s_Write(target, payload, temp)
             return StorageConstants.MSG_UPGRADED.format(name=target.name)
@@ -98,7 +98,7 @@ class SettingsVersionArchive:
                 while target.exists():
                     target = self.__m_path.with_name(f"{stem}.{mark}-{stamp}-{counter}{suffix}")
                     counter += 1
-            temp = Path(f"{target}{SettingsSchemaConstants.TEMP_SUFFIX}")
+            temp = Path(f"{target}{StorageConstants.TEMP_SUFFIX}")
             AtomicFileWriter.s_Write(target, payload, temp)
             return target.name
         except Exception as exc:
@@ -109,7 +109,7 @@ class SettingsVersionArchive:
     def m_read_newer_version(self) -> int:
         """Return the schema version of a file that a newer app wrote, 0 for any other."""
         try:
-            if self.__m_path.stat().st_size > SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES:
+            if self.__m_path.stat().st_size > StorageConstants.MAX_SETTINGS_FILE_BYTES:
                 return 0
             raw = json.loads(self.__m_path.read_text(encoding=StorageConstants.UTF8_ENCODING))
             version = raw.get(SettingsJsonKeys.SCHEMA_VERSION) if isinstance(raw, dict) else None

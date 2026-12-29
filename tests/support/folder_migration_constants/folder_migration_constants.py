@@ -2,15 +2,14 @@
 
 from typing import ClassVar
 
-from src.config import SettingsSchemaConstants
 from src.config.storage_constants import StorageConstants
 
 
 class FolderMigrationConstants:
     """The old folder's files, the copied-folder marker, and faked file modes."""
 
-    SETTINGS: str = SettingsSchemaConstants.SETTINGS_FILENAME
-    BACKUP: str = f"{SETTINGS}{SettingsSchemaConstants.BACKUP_SUFFIX}"
+    SETTINGS: str = StorageConstants.SETTINGS_FILENAME
+    BACKUP: str = f"{SETTINGS}{StorageConstants.BACKUP_SUFFIX}"
     MARKER: ClassVar[dict[str, bytes]] = {StorageConstants.FOLDER_COPIED_MARKER: b""}
     FILES: ClassVar[dict[str, bytes]] = {
         SETTINGS: b'{"a": 1}',

@@ -43,11 +43,11 @@ class LocalJsonSettingsRepository(ISettingsRepository):
 
             self.__m_settings_path: Path = resolved
             self.__m_backup_path: Path = Path(
-                f"{resolved}{SettingsSchemaConstants.BACKUP_SUFFIX}"
+                f"{resolved}{StorageConstants.BACKUP_SUFFIX}"
             )
-            self.__m_temp_path: Path = Path(f"{resolved}{SettingsSchemaConstants.TEMP_SUFFIX}")
+            self.__m_temp_path: Path = Path(f"{resolved}{StorageConstants.TEMP_SUFFIX}")
             self.__m_backup_temp_path: Path = Path(
-                f"{self.__m_backup_path}{SettingsSchemaConstants.TEMP_SUFFIX}"
+                f"{self.__m_backup_path}{StorageConstants.TEMP_SUFFIX}"
             )
             self.__m_migrator: SettingsSchemaMigrator = (
                 migrator if migrator is not None else SettingsSchemaMigrator()

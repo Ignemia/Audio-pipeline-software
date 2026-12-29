@@ -1,4 +1,4 @@
-"""Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
+"""Centralized schema versions, bounds, defaults, and diagnostic messages."""
 
 from src import AppMetadata
 from src.audio import BufferSizePreset
@@ -8,7 +8,7 @@ from src.dsp_nodes.io_common import IoNodeConstants
 
 
 class SettingsSchemaConstants:
-    """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
+    """Centralized schema versions, bounds, defaults, and diagnostic messages."""
 
     CURRENT_SCHEMA_VERSION: int = 9
     MIN_SCHEMA_VERSION: int = 0
@@ -37,24 +37,8 @@ class SettingsSchemaConstants:
     GATE_NODE_ID: str = NodeIds.GATE
     GATE_DOM_ID: str = "node-gate"
     AEC_DOM_ID: str = "node-aec"
-    V2_GATE_DEFAULT_X: float = 260.0
-    V2_GATE_DEFAULT_Y: float = 70.0
-    V2_AEC_DEFAULT_X: float = 480.0
-    V2_AEC_DEFAULT_Y: float = 70.0
     COORD_ROUND_DIGITS: int = 2
-    APP_DIR_NAME: str = "SimplyVoice"
-    FORMER_APP_DIR_NAME: str = "ResonantAudio"  # settings of earlier versions are copied from here
-    SETTINGS_FILENAME: str = "settings.json"
-    BACKUP_SUFFIX: str = ".bak"
-    BACKUP_FILENAME: str = f"{SETTINGS_FILENAME}{BACKUP_SUFFIX}"
-    TEMP_SUFFIX: str = ".tmp"
-    CORRUPT_SUFFIX_PREFIX: str = ".corrupt."
-    ENV_CONFIG_DIR: str = "SIMPLY_VOICE_CONFIG_DIR"
-    FORMER_ENV_CONFIG_DIR: str = "RESONANT_AUDIO_CONFIG_DIR"  # read when the new one is not set
-    MAX_SETTINGS_FILE_MIB: int = 2
-    MAX_SETTINGS_FILE_BYTES: int = MAX_SETTINGS_FILE_MIB * 1_048_576
     JSON_INDENT: int = 2
-    AUTOSAVE_DEBOUNCE_SEC: float = 0.25
 
     MIN_WINDOW_WIDTH: int = 720
     MAX_WINDOW_WIDTH: int = 1600

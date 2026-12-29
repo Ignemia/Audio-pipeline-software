@@ -18,7 +18,6 @@ from src.config.pipeline_state_store_service.utils import (
 )
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_load_outcome import SettingsLoadOutcome
-from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_sync_status import SettingsSyncStatus
 from src.config.state_store_constants import StateStoreConstants
 from src.config.ui_window_settings import UiWindowSettings
@@ -34,7 +33,7 @@ class PipelineStateStoreService:
         self,
         repository: ISettingsRepository,
         defaults: DefaultSettingsFactory | None = None,
-        debounce_sec: float = SettingsSchemaConstants.AUTOSAVE_DEBOUNCE_SEC,
+        debounce_sec: float = StateStoreConstants.AUTOSAVE_DEBOUNCE_SEC,
         env_policy: RuntimeEnvironmentPolicy | None = None,
         graph: AudioGraphService | None = None,
     ) -> None:

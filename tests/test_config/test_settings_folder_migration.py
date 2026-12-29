@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from src.config import SettingsFolderMigrator, SettingsSchemaConstants
+from src.config import SettingsFolderMigrator
 from src.config.storage_constants import StorageConstants
 from src.dsp_core import StatusCode
 from tests.support.folder_migration_constants import FolderMigrationConstants
@@ -227,7 +227,7 @@ class TestSettingsFolderMigrator:
                     patch,
                     old / "huge.json",
                     FolderMigrationConstants.REGULAR_FILE_MODE,
-                    SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES + 1,
+                    StorageConstants.MAX_SETTINGS_FILE_BYTES + 1,
                 )
                 result = SettingsFolderMigrator.s_Migrate(old, new)
             assert result.m_is_err()

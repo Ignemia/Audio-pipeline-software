@@ -12,6 +12,7 @@ from src.config import (
     SettingsSchemaConstants,
     UserSettingsDocument,
 )
+from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_nodes.compressor import CompressorConstants
 from src.dsp_nodes.gate import GateConstants, GateDetectMode
@@ -202,6 +203,7 @@ class TestTolerantImportMergeMatrix:
         """Verify out-of-range numeric fields clamp to owning bounds and log CLAMPED actions."""
         try:
             gate_dom = DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE)
+            _, gate_y = CanvasLayoutConstants.LEGACY_GATE_PLACE
             result = self.__m_merge(
                 {
                     SettingsJsonKeys.NODES: {
@@ -223,7 +225,7 @@ class TestTolerantImportMergeMatrix:
                         SettingsJsonKeys.NODE_POSITIONS: {
                             gate_dom: {
                                 SettingsJsonKeys.X: ImportLoaderConstants.OUT_OF_RANGE_COORD_X,
-                                SettingsJsonKeys.Y: SettingsSchemaConstants.V2_GATE_DEFAULT_Y,
+                                SettingsJsonKeys.Y: gate_y,
                             }
                         }
                     },

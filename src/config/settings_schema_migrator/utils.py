@@ -156,6 +156,7 @@ def Config_Matches_Legacy_V1_Positions(
 
 def Config_Matches_V2_Gate_Aec_Coords(
     raw_positions: dict[str, object],
+    v2_positions: dict[str, tuple[float, float]],
     tolerance: float,
 ) -> bool:
     """Return True when node-gate and node-aec still sit at untouched V2 coordinates."""
@@ -170,11 +171,13 @@ def Config_Matches_V2_Gate_Aec_Coords(
         ay = NumericClampHelper.s_ParseFloat(pos_aec.get(SettingsJsonKeys.Y))
         if gx is None or gy is None or ax is None or ay is None:
             return False
+        gate_x, gate_y = v2_positions[SettingsSchemaConstants.GATE_DOM_ID]
+        aec_x, aec_y = v2_positions[SettingsSchemaConstants.AEC_DOM_ID]
         return (
-            abs(gx - SettingsSchemaConstants.V2_GATE_DEFAULT_X) <= tolerance
-            and abs(gy - SettingsSchemaConstants.V2_GATE_DEFAULT_Y) <= tolerance
-            and abs(ax - SettingsSchemaConstants.V2_AEC_DEFAULT_X) <= tolerance
-            and abs(ay - SettingsSchemaConstants.V2_AEC_DEFAULT_Y) <= tolerance
+            abs(gx - gate_x) <= tolerance
+            and abs(gy - gate_y) <= tolerance
+            and abs(ax - aec_x) <= tolerance
+            and abs(ay - aec_y) <= tolerance
         )
     except Exception:
         return False

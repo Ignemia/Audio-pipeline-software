@@ -4,7 +4,6 @@ import os
 import sys
 from pathlib import Path
 
-from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.storage_constants import StorageConstants
 
 
@@ -27,7 +26,7 @@ class SettingsPathResolver:
             chosen = SettingsPathResolver.s_ResolveEnvironmentDir()
             if chosen is not None:
                 return chosen
-            name = SettingsSchemaConstants.APP_DIR_NAME
+            name = StorageConstants.APP_DIR_NAME
             if sys.platform == "win32":
                 return SettingsPathResolver.c_PlatformDir(name)
             return (Path.home() / f"{StorageConstants.HOME_DIR_PREFIX}{name}").resolve()
@@ -45,11 +44,11 @@ class SettingsPathResolver:
         """
         try:
             former = SettingsPathResolver.c_PlatformDir(
-                SettingsSchemaConstants.FORMER_APP_DIR_NAME
+                StorageConstants.FORMER_APP_DIR_NAME
             )
             if sys.platform == "win32":
                 return (former,)
-            current = SettingsPathResolver.c_PlatformDir(SettingsSchemaConstants.APP_DIR_NAME)
+            current = SettingsPathResolver.c_PlatformDir(StorageConstants.APP_DIR_NAME)
             return (current, former)
         except Exception as exc:
             raise RuntimeError("Failed to resolve the former configuration directories") from exc
@@ -61,8 +60,8 @@ class SettingsPathResolver:
         """Return the folder an environment variable names; None when none is set."""
         try:
             for name in (
-                SettingsSchemaConstants.ENV_CONFIG_DIR,
-                SettingsSchemaConstants.FORMER_ENV_CONFIG_DIR,
+                StorageConstants.ENV_CONFIG_DIR,
+                StorageConstants.FORMER_ENV_CONFIG_DIR,
             ):
                 value = os.environ.get(name, "").strip()
                 if value:
@@ -117,7 +116,7 @@ class SettingsPathResolver:
         try:
             return (
                 SettingsPathResolver.s_ResolveConfigDir(override_dir=override_dir)
-                / SettingsSchemaConstants.SETTINGS_FILENAME
+                / StorageConstants.SETTINGS_FILENAME
             )
         except Exception as exc:
             raise RuntimeError("Failed to resolve settings file path") from exc

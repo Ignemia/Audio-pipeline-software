@@ -4,7 +4,6 @@ import stat
 from pathlib import Path
 
 from src.common import AtomicFileWriter
-from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.storage_constants import StorageConstants
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -77,14 +76,14 @@ class SettingsFolderMigrator:
             preserve_old = True
             sources = SettingsFolderMigrator.c_FilesInOrder(old_dir)
             for source in sources:
-                if source.lstat().st_size > SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES:
+                if source.lstat().st_size > StorageConstants.MAX_SETTINGS_FILE_BYTES:
                     raise ValueError(
                         StorageConstants.MSG_FOLDER_FILE_TOO_LARGE.format(name=source.name)
                     )
             new_dir.mkdir(parents=True, exist_ok=True)
             primary_names = (
-                SettingsSchemaConstants.SETTINGS_FILENAME,
-                SettingsSchemaConstants.BACKUP_FILENAME,
+                StorageConstants.SETTINGS_FILENAME,
+                StorageConstants.BACKUP_FILENAME,
             )
             for source in sources:
                 target = new_dir / source.name
@@ -132,8 +131,8 @@ class SettingsFolderMigrator:
         Raises OSError when that cannot be found out.
         """
         try:
-            name = SettingsSchemaConstants.SETTINGS_FILENAME
-            backup = SettingsSchemaConstants.BACKUP_FILENAME
+            name = StorageConstants.SETTINGS_FILENAME
+            backup = StorageConstants.BACKUP_FILENAME
             return SettingsFolderMigrator.c_IsFile(
                 folder / name
             ) or SettingsFolderMigrator.c_IsFile(folder / backup)
@@ -208,12 +207,12 @@ class SettingsFolderMigrator:
     def c_FilesInOrder(folder: Path) -> list[Path]:
         """List the kept older files first, then the settings file, then its backup."""
         try:
-            name = SettingsSchemaConstants.SETTINGS_FILENAME
-            last = (name, SettingsSchemaConstants.BACKUP_FILENAME)
+            name = StorageConstants.SETTINGS_FILENAME
+            last = (name, StorageConstants.BACKUP_FILENAME)
             files = [
                 path
                 for path in folder.iterdir()
-                if path.suffix != SettingsSchemaConstants.TEMP_SUFFIX
+                if path.suffix != StorageConstants.TEMP_SUFFIX
                 # s_Migrate writes its own marker last; a copied one would end a halted copy
                 and path.name != StorageConstants.FOLDER_COPIED_MARKER
                 and not path.name.startswith(AtomicFileWriter.TEMP_PREFIX)

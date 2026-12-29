@@ -5,6 +5,7 @@ class StateStoreConstants:
     """Thread timer naming, debounce bounds, and state store diagnostic messages."""
 
     DEBOUNCE_TIMER_NAME: str = "SimplyVoiceSettingsAutosave"
+    AUTOSAVE_DEBOUNCE_SEC: float = 0.25
     MIN_DEBOUNCE_SEC: float = 0.01
     MSG_INITIALIZED: str = "Pipeline state store initialized"
     MSG_GLOBAL_UPDATED: str = "Global settings updated"

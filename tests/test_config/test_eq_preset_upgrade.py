@@ -11,6 +11,7 @@ from src.config import (
     SettingsJsonKeys,
     SettingsSchemaConstants,
     SettingsSchemaMigrator,
+    StorageConstants,
     UserSettingsDocument,
 )
 from tests.support.eq_preset_library_rig import EqPresetLibraryRig as Rig
@@ -98,7 +99,7 @@ class TestSchema8Upgrade:
     def test_a_saved_old_file_loads_as_schema_8(self, tmp_path: Path) -> None:
         """Start-up upgrades the file on disk."""
         try:
-            path = tmp_path / SettingsSchemaConstants.SETTINGS_FILENAME
+            path = tmp_path / StorageConstants.SETTINGS_FILENAME
             path.write_text(json.dumps(self.c_Old("far", [2.0] * 10)), encoding="utf-8")
             rig = Rig(tmp_path)
             assert rig.m_equalizer().m_get_active_preset() is None

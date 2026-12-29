@@ -15,6 +15,7 @@ from src.config import (
     SettingsJsonKeys,
     SettingsPathResolver,
     SettingsSchemaConstants,
+    StorageConstants,
     StorageOrigin,
     UserSettingsDocument,
 )
@@ -146,19 +147,19 @@ class TestLocalSettingsStorage:
         try:
             override_dir = tmp_path / "cli_override"
             env_dir = tmp_path / "env_dir"
-            monkeypatch.setenv(SettingsSchemaConstants.ENV_CONFIG_DIR, str(env_dir))
+            monkeypatch.setenv(StorageConstants.ENV_CONFIG_DIR, str(env_dir))
 
             assert SettingsPathResolver.s_ResolveConfigDir(override_dir) == override_dir.resolve()
             assert SettingsPathResolver.s_ResolveConfigDir(None) == env_dir.resolve()
 
-            monkeypatch.delenv(SettingsSchemaConstants.ENV_CONFIG_DIR, raising=False)
-            monkeypatch.delenv(SettingsSchemaConstants.FORMER_ENV_CONFIG_DIR, raising=False)
+            monkeypatch.delenv(StorageConstants.ENV_CONFIG_DIR, raising=False)
+            monkeypatch.delenv(StorageConstants.FORMER_ENV_CONFIG_DIR, raising=False)
             default_os_dir = SettingsPathResolver.s_ResolveConfigDir(None)
-            assert default_os_dir.name.lstrip(".") == SettingsSchemaConstants.APP_DIR_NAME
+            assert default_os_dir.name.lstrip(".") == StorageConstants.APP_DIR_NAME
 
             repo = LocalJsonSettingsRepository(config_dir=override_dir)
             override_dir.mkdir(parents=True, exist_ok=True)
-            oversized_bytes = b" " * (SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES + 128)
+            oversized_bytes = b" " * (StorageConstants.MAX_SETTINGS_FILE_BYTES + 128)
             repo.m_get_settings_path().write_bytes(oversized_bytes)
             out = repo.m_load().m_get_data()
             assert out is not None

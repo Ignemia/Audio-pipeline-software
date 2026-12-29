@@ -14,14 +14,13 @@ from src.config import (
     EnvironmentConstants,
     RuntimeEnvironmentMode,
     SettingsFolderMigrator,
-    SettingsSchemaConstants,
     StorageConstants,
 )
 
-SETTINGS = SettingsSchemaConstants.SETTINGS_FILENAME
-BACKUP = f"{SETTINGS}{SettingsSchemaConstants.BACKUP_SUFFIX}"
-NAME = SettingsSchemaConstants.APP_DIR_NAME
-FORMER = SettingsSchemaConstants.FORMER_APP_DIR_NAME
+SETTINGS = StorageConstants.SETTINGS_FILENAME
+BACKUP = f"{SETTINGS}{StorageConstants.BACKUP_SUFFIX}"
+NAME = StorageConstants.APP_DIR_NAME
+FORMER = StorageConstants.FORMER_APP_DIR_NAME
 MARKER = StorageConstants.FOLDER_COPIED_MARKER
 HOME_FOLDER = ".SimplyVoice"
 # platform, XDG_CONFIG_HOME below the home folder, where the old version kept its folders
@@ -40,8 +39,8 @@ def Simulate_Platform(
         monkeypatch.setattr(sys, "platform", platform)
         monkeypatch.setattr(Path, "home", staticmethod(lambda: home))
         for name in (
-            SettingsSchemaConstants.ENV_CONFIG_DIR,
-            SettingsSchemaConstants.FORMER_ENV_CONFIG_DIR,
+            StorageConstants.ENV_CONFIG_DIR,
+            StorageConstants.FORMER_ENV_CONFIG_DIR,
             StorageConstants.ENV_XDG_CONFIG_HOME,
         ):
             monkeypatch.delenv(name, raising=False)
@@ -223,7 +222,7 @@ class TestSettingsHomeMove:
             Write_Folder(tmp_path / ".config" / NAME, {SETTINGS: Settings_Text(1024)})
             chosen = tmp_path / "chosen"
             assert Start_App(tmp_path, config_dir=chosen).parent == chosen.resolve()
-            monkeypatch.setenv(SettingsSchemaConstants.ENV_CONFIG_DIR, str(chosen))
+            monkeypatch.setenv(StorageConstants.ENV_CONFIG_DIR, str(chosen))
             assert Start_App(tmp_path).parent == chosen.resolve()
             assert not chosen.exists()
             assert not (tmp_path / HOME_FOLDER).exists()

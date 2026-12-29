@@ -32,7 +32,7 @@ def Config_Try_Parse_Settings_File(
     try:
         try:
             file_size = file_path.stat().st_size
-            if file_size > SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES:
+            if file_size > StorageConstants.MAX_SETTINGS_FILE_BYTES:
                 return ServiceResult.s_Err(
                     f"{StorageConstants.MSG_FILE_TOO_LARGE}: {file_size}",
                     code=StatusCode.INVALID_PARAMETER,
@@ -98,11 +98,11 @@ def Config_Quarantine_Corrupt_Primary(settings_path: Path) -> str | None:
         if not settings_path.exists():
             return None
         stamp = datetime.now(timezone.utc).strftime(StorageConstants.QUARANTINE_TIME_FMT)
-        candidate = Path(f"{settings_path}{SettingsSchemaConstants.CORRUPT_SUFFIX_PREFIX}{stamp}")
+        candidate = Path(f"{settings_path}{StorageConstants.CORRUPT_SUFFIX_PREFIX}{stamp}")
         counter = StorageConstants.QUARANTINE_COUNTER_START
         while candidate.exists():
             candidate = Path(
-                f"{settings_path}{SettingsSchemaConstants.CORRUPT_SUFFIX_PREFIX}{stamp}.{counter}"
+                f"{settings_path}{StorageConstants.CORRUPT_SUFFIX_PREFIX}{stamp}.{counter}"
             )
             counter += 1
         os.replace(settings_path, candidate)
