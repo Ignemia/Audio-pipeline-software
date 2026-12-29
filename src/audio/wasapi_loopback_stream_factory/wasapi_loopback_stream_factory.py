@@ -36,7 +36,7 @@ class WasapiLoopbackStreamFactory(ILoopbackStreamFactory):
             stream = WasapiLoopbackStream(endpoint_id=endpoint_id)
             open_res = stream.m_open()
             if open_res.m_is_err():
-                return ServiceResult.s_Err(open_res.m_get_message())
+                return open_res.m_as_error()
             return ServiceResult.s_Ok(stream, WasapiLoopbackConstants.MSG_LOOPBACK_OPENED)
         except Exception as exc:
             return ServiceResult.s_Err(f"Open loopback failed: {exc}")

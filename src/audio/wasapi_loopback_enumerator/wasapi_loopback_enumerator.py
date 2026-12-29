@@ -28,7 +28,7 @@ class WasapiLoopbackEnumerator:
                     enum_res = WasapiComVtableCaller.s_CreateDeviceEnumerator()
                     enum_ptr = enum_res.m_get_data()
                     if enum_res.m_is_err() or enum_ptr is None:
-                        return ServiceResult.s_Err(enum_res.m_get_message(), data=[])
+                        return enum_res.m_as_error([])
 
                     default_id = self.c_ReadDefaultId(enum_ptr)
                     hr_col = WasapiComVtableCaller.s_CallHr(

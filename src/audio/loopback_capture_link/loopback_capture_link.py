@@ -82,7 +82,7 @@ class LoopbackCaptureLink:
             open_res = self.__m_factory.m_open_loopback(self.__m_endpoint_id)
             stream = open_res.m_get_data()
             if open_res.m_is_err() or stream is None:
-                return ServiceResult.s_Err(open_res.m_get_message(), data=False)
+                return open_res.m_as_error(False)
             self.__m_stream = stream
             if self.__m_stop_event.is_set():
                 self.__m_close()

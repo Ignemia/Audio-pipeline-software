@@ -316,7 +316,7 @@ class AudioEngineService:
                 stream_handle = open_res.m_get_data()
                 if open_res.m_is_err() or stream_handle is None:
                     self.__m_status = AudioEngineStatus.ERROR
-                    return ServiceResult.s_Err(open_res.m_get_message(), data=False)
+                    return open_res.m_as_error(False)
 
                 new_worker: threading.Thread | None = None
                 try:

@@ -33,7 +33,7 @@ class WasapiRenderEndpoint:
             created = WasapiComVtableCaller.s_CreateDeviceEnumerator()
             enumerator = created.m_get_data()
             if created.m_is_err() or enumerator is None:
-                return ServiceResult.s_Err(created.m_get_message())
+                return created.m_as_error()
             endpoint = WasapiRenderEndpoint.s_Find(enumerator, endpoint_id)
             if endpoint is None:
                 return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_OPEN_ENDPOINT_FAIL)

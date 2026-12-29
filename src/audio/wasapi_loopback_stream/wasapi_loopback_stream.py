@@ -66,7 +66,7 @@ class WasapiLoopbackStream(ILoopbackStream):
                 found = WasapiRenderEndpoint.s_Open(self.__m_endpoint_id)
                 endpoint = found.m_get_data()
                 if found.m_is_err() or endpoint is None:
-                    return ServiceResult.s_Err(found.m_get_message(), data=False)
+                    return found.m_as_error(False)
                 try:
                     opened = self.__m_open_clients(endpoint)
                 finally:
@@ -111,7 +111,7 @@ class WasapiLoopbackStream(ILoopbackStream):
             prepared = Audio_Init_Event_Or_Polling_Client(endpoint, first_client, format_pointer)
             handles = prepared.m_get_data()
             if prepared.m_is_err() or handles is None:
-                return ServiceResult.s_Err(prepared.m_get_message(), data=False)
+                return prepared.m_as_error(False)
             self.__m_audio_client = handles.m_client
             self.__m_wake_up = handles.m_event
             self.__m_event_driven = handles.m_event is not None
