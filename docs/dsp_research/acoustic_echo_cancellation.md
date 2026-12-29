@@ -114,12 +114,16 @@
 
 ## 3. Specialist-Recommended Default Settings Matrix
 
-| Scenario / Preset | `tailMs` (Partitions @ 48k) | `stepSize` ($\mu$) | `dtdSensitivity` | `resDepthDb` | `gainFloorDb` | `dereverbEnabled` | `roomRt60Ms` | `earlyReflectMs` | Reference Basis |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`desk_speakers` (Factory Default)** | `128 ms` (`48`) | `0.45` | `0.55` | `18.0 dB` | `-24.0 dB` | `False` | `450 ms` | `32 ms` | WebRTC AEC3 desktop window **[AEC-10]** |
-| **`headphone_leak` (Near-Field Bleed)** | `64 ms` (`24`) | `0.35` | `0.60` | `12.0 dB` | `-20.0 dB` | `False` | `300 ms` | `24 ms` | Short-tail ITU-T P.340 **[AEC-11]** |
-| **`living_room` (Reverberant Speakers)** | `200 ms` (`75`) | `0.50` | `0.65` | `22.0 dB` | `-24.0 dB` | `True` | `650 ms` | `35 ms` | Conference room tail **[AEC-7, AEC-11]** |
-| **`dereverb_only` (Headphones + Echoey Room)** | N/A (`cancel=False`) | N/A | N/A | `0.0 dB` | `-18.0 dB` | `True` | `500 ms` | `32 ms` | Lebart/Habets LRSV **[AEC-6, AEC-7]** |
+As built (`AecPresetCatalog`, mirrored in the webapp's `nodePresets.ts`). Every preset uses `delayMode = auto`; `tail` is in ms at 48 kHz. The last column is what Basic mode derives from `aecStrength` $s$: `stepSize` $= 0.10 + 0.45\,s/100$, `dtdSensitivity` $= 0.45 + 0.30\,s/100$, `resDepthDb` $= 22\,s/100$.
+
+| Scenario / Preset | `cancelSpeakerLoop` | `aecStrength` | `tailMs` (Partitions) | `dereverbEnabled` / `dereverbStrength` | `roomRt60Ms` | Basic: `stepSize` / `dtdSensitivity` / `resDepthDb` | Reference Basis |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`desk_speakers` (Factory Default)** | `True` | `75` | `128 ms` (`48`) | `False` / `40` | not set | `0.4375` / `0.675` / `16.5 dB` | WebRTC AEC3 desktop window **[AEC-10]** |
+| **`headphone_leak` (Near-Field Bleed)** | `True` | `55` | `64 ms` (`24`) | `False` / not set | not set | `0.3475` / `0.615` / `12.1 dB` (preset sets `resDepthDb = 12`) | Short-tail ITU-T P.340 **[AEC-11]** |
+| **`living_room` (Reverberant Speakers)** | `True` | `88` | `200 ms` (`75`) | `True` / `65` | `650 ms` | `0.496` / `0.714` / `19.4 dB` | Conference room tail **[AEC-7, AEC-11]** |
+| **`dereverb_only` (Headphones + Echoey Room)** | `False` | `0` | not set | `True` / `55` | `500 ms` | cancellation off | Lebart/Habets LRSV **[AEC-6, AEC-7]** |
+
+No preset sets `gainFloorDb` or `earlyReflectMs`, and in Advanced mode no preset sets `stepSize` or `dtdSensitivity`: these keep their current value (defaults `-24 dB`, `32 ms`, `0.45`, `0.55`). The per-preset values this dossier first proposed for them were not built.
 
 ---
 
