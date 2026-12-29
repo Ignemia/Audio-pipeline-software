@@ -92,7 +92,7 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
       </div>
     </template>
 
-    <RaTabRow id="ra-popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tab" @select="setNodeConfigMode" />
+    <RaTabRow id="ra-popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tabs__tab" @select="setNodeConfigMode" />
 
     <div id="ra-popup-node-body" class="ra-modal__body" role="tabpanel" :aria-labelledby="isAdv ? 'ra-btn-mode-adv' : 'ra-btn-mode-basic'" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
       <template v-if="popup.nodeType && popup.tempState && entry">

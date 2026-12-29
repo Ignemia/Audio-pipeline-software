@@ -20,7 +20,7 @@ const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'stre
 <template>
   <footer class="ra-app-status">
     <div id="ra-live-telemetry-pill" class="ra-app-status__live">
-      <span v-if="connection.isOffline || recording.isRecording" id="ra-live-backend-dot" class="ra-live-dot" :class="connection.isOffline ? 'ra-dot-offline' : 'ra-dot-recording'"></span>
+      <span v-if="connection.isOffline || recording.isRecording" id="ra-live-backend-dot" class="ra-app-status__dot" :class="connection.isOffline ? 'ra-app-status__dot--offline' : 'ra-app-status__dot--recording'"></span>
       <span id="ra-live-telemetry-text" class="ra-app-status__values">
         <template v-if="connection.isOffline">Offline</template>
         <template v-else>

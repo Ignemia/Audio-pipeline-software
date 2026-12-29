@@ -605,7 +605,7 @@
       "change": "edit",
       "layer": "app",
       "module": "src/app/game_warning_theme_constants/game_warning_theme_constants.py",
-      "doc": "Colours of sv-0-tokens.styl; a button has no outline colour any more.",
+      "doc": "Colours of tokens.styl; a button has no outline colour any more.",
       "attributes": [
         "BUTTON_COLORS: tuple[tuple[int, int, int, int], ...] (fill, hover, text, dim)"
       ],

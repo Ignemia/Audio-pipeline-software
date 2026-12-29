@@ -15,7 +15,7 @@ class TestGameWarningTheme:
     def test_colours_equal_the_style_tokens(self) -> None:
         """ARGB values and the BGR window border match their CSS variables."""
         try:
-            styles = (STYLES / "sv-0-tokens.styl").read_text(encoding="utf-8")
+            styles = (STYLES / "tokens.styl").read_text(encoding="utf-8")
             tokens = dict(re.findall(r"(--[\w-]+): #([0-9a-f]{6});", styles))
             theme = GameWarningThemeConstants
             dismiss = theme.BUTTON_COLORS[GameWarningAction.DISMISS]

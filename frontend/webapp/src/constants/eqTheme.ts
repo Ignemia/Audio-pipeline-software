@@ -1,5 +1,5 @@
 // The canvas theme: colours and font of the equalizer, high-pass and Compare plots. A canvas cannot use
-// CSS variables, so these repeat the tokens of sv-0-tokens.styl; tests/eqTheme.test.ts keeps them equal.
+// CSS variables, so these repeat the tokens of tokens.styl; tests/eqTheme.test.ts keeps them equal.
 export const EQ_THEME = {
   textMuted: '#b7b2cc', // --text-secondary
   accent: '#c3b8ff', // --accent

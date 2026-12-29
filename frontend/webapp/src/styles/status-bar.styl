@@ -1,0 +1,212 @@
+// What stands around the pages: the status bar, short messages and the bar for testers.
+
+.ra-app-status {
+  ra-flex-row(18px)
+  flex: none;
+  height: 44px;
+  padding: 0 var(--page-pad);
+  border-top: 1px solid var(--border-default);
+  background: var(--bg-bar);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ra-app-status__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ra-app-status__dot.ra-app-status__dot--offline {
+  background: var(--text-faint);
+}
+
+.ra-app-status__dot.ra-app-status__dot--recording {
+  background: var(--status-danger);
+  box-shadow: 0 0 8px token-mix('status-danger', 90%);
+  animation: recPulse 1s infinite alternate;
+}
+
+.ra-app-status__live, .ra-app-status__monitoring {
+  align-items: center;
+  gap: 8px;
+  height: 21px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg-control);
+  color: var(--text-secondary);
+}
+
+.ra-app-status__live {
+  display: flex;
+  padding: 0 16px;
+  font-size: 11.5px;
+}
+
+.ra-app-status__values {
+  display: flex;
+  gap: 16px;
+}
+
+.ra-app-status__values b {
+  display: inline-block;
+  min-width: 62px;
+  margin-left: 4px;
+  color: var(--text-primary);
+}
+
+// Dotted line: resting the mouse on these words explains them.
+.ra-app-status__values span[title] {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.ra-app-status__values b.is-time {
+  min-width: 48px;
+}
+
+.ra-app-status__health {
+  overflow: hidden;
+  color: var(--text-success);
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.ra-app-status__health.is-warn {
+  color: var(--status-warning);
+}
+
+.ra-app-status__health.is-degraded {
+  color: var(--status-danger);
+}
+
+.ra-app-status__monitoring {
+  display: block;
+  max-width: 45%;
+  margin-left: auto;
+  padding: 0 12px;
+  overflow: hidden;
+  font: 600 11px/21px var(--font-ui);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.ra-toast {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: token-mix('bg-surface', 96%);
+  border: 1px solid var(--border-hover);
+  color: var(--text-main);
+  padding: 9px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--shadow-live-toast);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: var(--z-toast);
+  ra-flex-row(10px)
+  bottom: 60px;
+  border-radius: var(--radius-pill);
+}
+
+.ra-toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.ra-toast.is-error {
+  state-edge('status-danger')
+}
+
+.ra-toast.is-success {
+  state-edge('status-success')
+}
+
+.ra-toast a {
+  color: var(--accent-sky);
+  text-decoration: underline;
+  font-weight: 700;
+}
+
+// Messages let clicks through to what they cover; only their links can be clicked
+.ra-toast.is-visible a {
+  pointer-events: auto;
+}
+
+// Tools for testers, above the window
+.ra-test-bar {
+  ra-flex-row(6px 14px)
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-bar);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ra-test-bar__env {
+  color: var(--status-warning);
+}
+
+.ra-test-bar__size {
+  color: var(--text-success);
+}
+
+// One pill button for the tester's bar and for every row of choices (RaChoiceRow.vue)
+.ra-test-bar__btn, .ra-choice-row__btn {
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg-control);
+  color: var(--text-secondary);
+  font: 600 11px var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ra-test-bar__btn:hover {
+  color: var(--text-primary);
+}
+
+@keyframes recPulse {
+  from { opacity: 0.45; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1.25); }
+}
+
+// Small window: all four values in full; the button's tooltip still says what it shows
+.is-compact .ra-app-status {
+  gap: 10px;
+}
+
+.is-compact .ra-app-status__live {
+  padding: 0 10px;
+  font-size: 10.5px;
+}
+
+.is-compact .ra-app-status__values {
+  gap: 9px;
+}
+
+.is-compact .ra-app-status__values b {
+  min-width: 53px;
+  margin-left: 1px;
+}
+
+.is-compact .ra-app-status__values b.is-time {
+  min-width: 41px;
+}
+
+.is-compact .ra-app-status__health {
+  font-size: 10.5px;
+}
+
+.is-compact .ra-app-status__monitoring {
+  font-size: 10.5px;
+}

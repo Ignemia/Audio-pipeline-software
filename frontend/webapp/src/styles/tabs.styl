@@ -1,0 +1,89 @@
+// The tabs of the app, and the row for Basic and Advanced in a dialog.
+
+.ra-app-tabs {
+  display: flex;
+  flex: none;
+  height: 30px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 27px;
+  text-align: center;
+}
+
+// The design's default tab look, shared by the app's tabs and the Basic / Advanced row of a node dialog
+.ra-app-tabs__tab {
+  flex: 1 1 0;
+  border: solid var(--border-default);
+  color: var(--text-secondary);
+  border-width: 0 0 1px;
+  background: var(--bg-window);
+  text-decoration: none;
+}
+
+.ra-app-tabs__tab:first-child {
+  border-radius: 0 0 0 15px;
+}
+
+.ra-app-tabs__tab:last-child {
+  border-radius: 0 0 15px 0;
+}
+
+.ra-app-tabs__tab:hover {
+  color: var(--text-primary);
+}
+
+.ra-app-tabs__tab.is-active, .ra-mode-tabs__tab[aria-selected="true"] {
+  border-width: 0 1px 2px;
+  border-bottom-color: var(--accent);
+  background: var(--bg-bar);
+  color: var(--text-primary);
+}
+
+.ra-app-tabs__tab:focus-visible {
+  outline: 2px solid var(--accent-light);
+  outline-offset: -3px;
+}
+
+.ra-app-tabs__count {
+  margin-left: 4px;
+  color: var(--text-muted);
+}
+
+// Basic and Advanced: one row over the full width, below the title
+.ra-mode-tabs {
+  display: flex;
+  flex: none;
+  background: var(--bg-panel);
+}
+
+// This row has its own height, frame and font.
+.ra-mode-tabs__tab {
+  flex: 1 1 0;
+  border: solid var(--border-default);
+  color: var(--text-secondary);
+  height: 30px;
+  border-width: 1px 0;
+  background: transparent;
+  font: 600 11px var(--font-ui);
+  cursor: pointer;
+}
+
+.ra-mode-tabs__tab:first-child {
+  border-radius: 0 0 0 15px;
+}
+
+.ra-mode-tabs__tab:last-child {
+  border-radius: 0 0 15px 0;
+}
+
+.ra-mode-tabs__tab:focus-visible {
+  outline-offset: -3px;
+}
+
+.ra-mode-tabs__tab:hover {
+  color: var(--text-on-accent);
+}
+
+.is-compact .ra-modal__window--node .ra-mode-tabs__tab {
+  height: 24px;
+}

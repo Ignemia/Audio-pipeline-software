@@ -8,7 +8,7 @@ This document defines the comprehensive user interface architecture, visual gram
 
 Simply Voice adheres to a modern, dark, distraction-free Digital Audio Workstation (DAW) visual language inspired by Ableton Live, FL Studio Patcher, Blender Geometry Nodes, and DaVinci Resolve:
 
-- **Colours**: a dark violet background with pastel accents. Every colour, font and corner radius is a variable in `frontend/webapp/src/styles/sv-0-tokens.styl`; other style files use only these. Text on a pastel fill is dark (`--text-on-tile`).
+- **Colours**: a dark violet background with pastel accents. Every colour, font and corner radius is a variable in `frontend/webapp/src/styles/tokens.styl`; other style files use only these. Text on a pastel fill is dark (`--text-on-tile`).
 - **Font**: Roboto Mono everywhere, also on buttons and in lists. It ships with the app, so it works offline. In a small window the letters stand closer together, because each is equally wide. The game warning window is drawn by Windows and uses Segoe UI.
 - **Shapes**: single-line controls are pills (`--radius-pill`), setting cards and dialogs have large round corners.
 - **Dialogs**: title and a small close button on top, then Basic and Advanced as two tabs over the full width, the settings, and Cancel and OK at the bottom. A setting card shows its name on top and its value at the bottom right.
@@ -294,7 +294,7 @@ In the test environment bar, the **Hardware Tier Selector** (`Budget` / `Mid-Tie
 
 **Switch to a smaller model** is left out when the app cannot restart itself, and a button names its hotkey only when Windows granted it.
 
-The first two share a line, the red button fills the line below. `GameWarningPainter` draws the window (440 x 240 at 96 dpi, scaled to the screen) in the colours of `sv-0-tokens.styl`. It never takes the keyboard focus and closes by itself when the game ends. It may not be visible over exclusive full screen; the hotkeys still work.
+The first two share a line, the red button fills the line below. `GameWarningPainter` draws the window (440 x 240 at 96 dpi, scaled to the screen) in the colours of `tokens.styl`. It never takes the keyboard focus and closes by itself when the game ends. It may not be visible over exclusive full screen; the hotkeys still work.
 
 ### First-start question (`RaProfilePicker.vue`)
 

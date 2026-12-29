@@ -99,10 +99,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="ra-desktop-workbench">
+  <div class="ra-desktop">
     <RaTestEnvironmentBar v-if="isTestEnv" />
 
-    <div id="ra-desktop-viewport" class="ra-desktop-viewport">
+    <div id="ra-desktop-viewport" class="ra-desktop__viewport">
       <div
         id="ra-app-window"
         class="ra-app-window"
@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
       >
         <RaAppTitleBar :is-test-env="isTestEnv" />
 
-        <div id="ra-app-inner-frame" class="ra-app-inner-frame">
+        <div id="ra-app-inner-frame" class="ra-app-window__frame">
           <RaAppTabs />
           <div v-show="activeTab === 'graph'" id="ra-page-graph" class="ra-graph">
             <RaPipelineCanvas />
@@ -133,14 +133,14 @@ onBeforeUnmount(() => {
         <div
           v-for="handle in RESIZE_HANDLES"
           :key="handle.dir"
-          class="ra-resize-handle"
-          :class="`ra-rh-${handle.dir}`"
+          class="ra-app-window__handle"
+          :class="`ra-app-window__handle--${handle.dir}`"
           :data-dir="handle.dir"
           :title="`Drag to Resize (${handle.title})`"
           @mousedown="startResize(handle.dir, $event)"
         ></div>
-        <div class="ra-resize-handle ra-rh-br" data-dir="br" title="Drag to Resize (Bottom-Right)" @mousedown="startResize('br', $event)">
-          <svg viewBox="0 0 10 10" width="8" height="8" class="ra-resize-grip-icon">
+        <div class="ra-app-window__handle ra-app-window__handle--br" data-dir="br" title="Drag to Resize (Bottom-Right)" @mousedown="startResize('br', $event)">
+          <svg viewBox="0 0 10 10" width="8" height="8" class="ra-app-window__grip">
             <circle cx="8" cy="8" r="1.2" fill="rgba(255,255,255,0.45)" />
             <circle cx="4" cy="8" r="1.2" fill="rgba(255,255,255,0.45)" />
             <circle cx="8" cy="4" r="1.2" fill="rgba(255,255,255,0.45)" />

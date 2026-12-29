@@ -1,7 +1,32 @@
-// Shared controls of the Simply Voice design. Loaded after the older files, so equal selectors win here.
+// The base of every page: plain elements, focus, controls that cannot be used, scroll bars and two small helpers.
 
-.ra-live-toast {
-  border-radius: var(--radius-pill);
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  scrollbar-color: var(--bg-chip) transparent;
+  scrollbar-width: thin;
+}
+
+body {
+  background-color: var(--bg-window);
+  color: var(--text-main);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+}
+
+// Browsers give these a font and spacing of their own.
+button, input, select, textarea {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+.is-hidden {
+  display: none !important;
 }
 
 button:focus-visible, select:focus-visible, input:focus-visible, .ra-node:focus-visible,
@@ -23,13 +48,16 @@ button:disabled:not(.ra-add-node__action), select:disabled {
   user-select: text;
 }
 
-* {
-  scrollbar-color: var(--bg-chip) transparent;
-  scrollbar-width: thin;
-}
-
 // The first click on a button for what cannot be undone: it asks
 button.ra-confirm-btn.is-confirming, button.ra-confirm-btn.is-confirming:hover {
   color: var(--danger);
   border-color: var(--danger);
+}
+
+.ra-align-start {
+  align-self: flex-start;
+}
+
+.ra-text-warn {
+  color: var(--status-warning);
 }

@@ -23,11 +23,11 @@ const ariaCurrentOf = (id: AppTab): 'page' | undefined => (activeTab.value === i
       v-for="tab in tabs"
       :id="tab.elementId"
       :key="tab.id"
-      class="ra-app-tab"
+      class="ra-app-tabs__tab"
       :class="{ 'is-active': activeTab === tab.id }"
       :href="tab.href"
       :title="tab.title"
       :aria-current="ariaCurrentOf(tab.id)"
-    >{{ tab.label }} <span v-if="tab.hasCount" v-show="recording.recCount > 0" id="ra-live-rec-count" class="ra-app-tab__count">{{ recording.recCount }}</span></a>
+    >{{ tab.label }} <span v-if="tab.hasCount" v-show="recording.recCount > 0" id="ra-live-rec-count" class="ra-app-tabs__count">{{ recording.recCount }}</span></a>
   </nav>
 </template>

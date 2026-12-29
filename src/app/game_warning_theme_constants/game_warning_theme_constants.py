@@ -4,7 +4,7 @@ from src.app.enums import GameWarningAction
 
 
 class GameWarningThemeConstants:
-    """Colours come from sv-0-tokens.styl; sizes are for 96 dpi."""
+    """Colours come from tokens.styl; sizes are for 96 dpi."""
 
     WIDTH: int = 440
     HEIGHT: int = 240

@@ -51,7 +51,7 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
       <b>Advanced is on:</b> OK sets all filters to Advanced mode. You can switch any of them back to Basic individually.
     </div>
 
-    <RaTabRow v-if="hasTabs" class="ra-mode-tabs ra-settings__tabs" aria-label="Settings" :tabs="sectionTabs" :active="section" tab-class="ra-mode-tab" @select="section = $event" />
+    <RaTabRow v-if="hasTabs" class="ra-mode-tabs ra-settings__tabs" aria-label="Settings" :tabs="sectionTabs" :active="section" tab-class="ra-mode-tabs__tab" @select="section = $event" />
 
     <div class="ra-settings__body">
       <div v-show="isShown('preset') || isShown('storage')" class="ra-settings__column">

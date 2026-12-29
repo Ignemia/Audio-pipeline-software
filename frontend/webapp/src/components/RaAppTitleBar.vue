@@ -30,15 +30,15 @@ const WINDOW_BUTTONS = [
 </script>
 
 <template>
-  <div id="ra-window-titlebar" class="ra-window-titlebar">
-    <div class="ra-win-title-left">
-      <span class="ra-win-app-dot"></span>
-      <span class="ra-win-app-title">{{ APP_NAME }}</span>
-      <span v-if="isTestEnv" id="ra-win-dim-pill" class="ra-win-dim-pill">{{ windowSize.width }} × {{ windowSize.height }}</span>
+  <div id="ra-window-titlebar" class="ra-title-bar">
+    <div class="ra-title-bar__left">
+      <span class="ra-title-bar__dot"></span>
+      <span class="ra-title-bar__name">{{ APP_NAME }}</span>
+      <span v-if="isTestEnv" id="ra-win-dim-pill" class="ra-title-bar__size">{{ windowSize.width }} × {{ windowSize.height }}</span>
     </div>
-    <div class="ra-win-controls">
+    <div class="ra-title-bar__controls">
       <button
-        v-for="button in WINDOW_BUTTONS" :key="button.id" class="ra-win-btn" :class="`ra-win-btn-${button.id}`"
+        v-for="button in WINDOW_BUTTONS" :key="button.id" class="ra-title-bar__btn" :class="`ra-title-bar__btn--${button.id}`"
         :title="button.title" @click="button.press()"
       ><svg viewBox="0 0 12 12" aria-hidden="true"><path :d="button.icon"></path></svg></button>
     </div>

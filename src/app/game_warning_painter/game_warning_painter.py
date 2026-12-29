@@ -10,7 +10,7 @@ from src.app.game_warning_theme_constants import GameWarningThemeConstants as Th
 
 
 class GameWarningPainter:
-    """Colours and measures come from sv-0-tokens.styl; sizes are for 96 dpi."""
+    """Colours and measures come from tokens.styl; sizes are for 96 dpi."""
 
     PIXEL_UNIT: int = 2
     PIXEL_FORMAT: int = 0x0026200A  # 32 bit with alpha
