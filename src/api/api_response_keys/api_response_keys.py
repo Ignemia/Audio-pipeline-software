@@ -1,5 +1,7 @@
 """Canonical REST payload keys across all controllers."""
 
+from src.config import SettingsImportConstants
+
 
 class ApiResponseKeys:
     """Canonical REST payload keys across all controllers."""
@@ -59,8 +61,8 @@ class ApiResponseKeys:
     DOWNLOAD_HEADERS: str = "download_headers"
     SECTIONS: str = "sections"
     SCHEMA_VERSION: str = "schema_version"
-    REPORT: str = "report"
-    LIVE_APPLIED: str = "live_applied"
-    PERSISTED: str = "persisted"
+    REPORT: str = SettingsImportConstants.REPORT
+    LIVE_APPLIED: str = SettingsImportConstants.LIVE_APPLIED
+    PERSISTED: str = SettingsImportConstants.PERSISTED
     CALIBRATING: str = "calibrating"
     DURATION_MS: str = "duration_ms"
