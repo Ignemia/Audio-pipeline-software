@@ -112,9 +112,7 @@ class DenoiseNode(
         """Side-effect-free check."""
         try:
             check = self.__m_config.m_validate(param_name, value)
-            if check.m_is_err():
-                return check.m_as_error(False)
-            return ServiceResult.s_Ok(True, "")
+            return check.m_as_error(False) if check.m_is_err() else ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
