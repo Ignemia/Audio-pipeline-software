@@ -16,4 +16,3 @@ class ImportReportConstants:
     OVERFLOW_NOTE_TEMPLATE: str = (
         "Report truncated to {limit} entries; {dropped} further decisions omitted"
     )
-    EMPTY_SUMMARY_NOTE: str = "The file contained no importable settings field"
