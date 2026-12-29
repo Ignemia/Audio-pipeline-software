@@ -121,7 +121,7 @@ class EqPresetLibraryModel:
         try:
             if EqPresetCatalog.s_Find(preset_id) is None:
                 return ServiceResult.s_Err(
-                    EqPresetLibraryConstants.MSG_UNKNOWN_ID, StatusCode.INVALID_PARAMETER
+                    EqPresetLibraryConstants.MSG_UNKNOWN_ID, StatusCode.NOT_FOUND
                 )
             if hidden and preset_id == EqPresetCatalog.FLAT_ID:
                 return ServiceResult.s_Err(

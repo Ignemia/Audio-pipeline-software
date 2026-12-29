@@ -75,7 +75,7 @@ class ModelController(BaseApiController):
             model_id = params.get(ApiRouteConstants.PARAM_MODEL_ID, "")
             found = ModelAssetCatalog.s_Get(model_id)
             if found.m_is_err():
-                return ServiceResult.s_Err(found.m_get_message(), StatusCode.INVALID_PARAMETER)
+                return ServiceResult.s_Err(found.m_get_message(), found.m_get_code())
             return ServiceResult.s_Ok(
                 self.__m_downloads.m_get_status_dict(model_id), ModelDownloadConstants.MSG_STATUS
             )

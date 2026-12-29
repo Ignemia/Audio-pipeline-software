@@ -85,7 +85,7 @@ def Api_Resolve_Input_Device(
         if not is_kept:
             return ServiceResult.s_Err(
                 ControllerConstants.MSG_MIC_NOT_FOUND.format(mic=mic_name or raw_idx),
-                code=StatusCode.INVALID_PARAMETER,
+                code=StatusCode.NOT_FOUND,
             )
         return ServiceResult.s_Ok(ResolvedInputDevice(dev_idx, in_rate, mic_name or None))
     except Exception as exc:

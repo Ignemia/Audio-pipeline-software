@@ -321,7 +321,7 @@ class DualTrackRecorderService:
             if not candidate.is_relative_to(self.__m_storage_dir) or not candidate.is_file():
                 return ServiceResult.s_Err(
                     f"{RecorderConstants.MSG_NOT_FOUND}: {recording_id}/{track.value}",
-                    code=StatusCode.INVALID_PARAMETER,
+                    code=StatusCode.NOT_FOUND,
                 )
             return ServiceResult.s_Ok(candidate)
         except Exception as exc:
@@ -359,7 +359,7 @@ class DualTrackRecorderService:
             if not removed_any:
                 return ServiceResult.s_Err(
                     f"{RecorderConstants.MSG_NOT_FOUND}: {recording_id}",
-                    code=StatusCode.INVALID_PARAMETER,
+                    code=StatusCode.NOT_FOUND,
                     data=False,
                 )
             return ServiceResult.s_Ok(True, RecorderConstants.MSG_DELETED)

@@ -266,7 +266,7 @@ class RecordingController(BaseApiController):
             if track is None:
                 return ServiceResult.s_Err(
                     f"Track '{track_name}' not found",
-                    code=StatusCode.INVALID_PARAMETER,
+                    code=StatusCode.NOT_FOUND,
                 )
             return self.__m_recorder.m_get_audio_file_path(recording_id=rec_id, track=track)
         except Exception as exc:

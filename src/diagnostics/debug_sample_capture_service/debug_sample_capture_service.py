@@ -381,7 +381,7 @@ class DebugSampleCaptureService(IAudioTapSink):
                     return ServiceResult.s_Ok(active)
             path = self.__m_samples_dir / capture_id / self.MANIFEST_NAME
             if not path.is_file():
-                return ServiceResult.s_Err("Capture not found", code=StatusCode.WARNING)
+                return ServiceResult.s_Err("Capture not found", code=StatusCode.NOT_FOUND)
             return DebugSampleManifest.s_FromDict(json.loads(path.read_text(encoding="utf-8")))
         except Exception as exc:
             return ServiceResult.s_Err(f"Capture lookup failed: {exc}")

@@ -53,9 +53,7 @@ class ModelDownloadService:
             found = ModelAssetCatalog.s_Get(model_id)
             spec = found.m_get_data()
             if spec is None:
-                return ServiceResult.s_Err(
-                    found.m_get_message(), StatusCode.INVALID_PARAMETER, False
-                )
+                return ServiceResult.s_Err(found.m_get_message(), found.m_get_code(), False)
             if model_id not in self.__m_sources:
                 return ServiceResult.s_Err(
                     ModelDownloadConstants.MSG_NO_FETCHER, StatusCode.ERROR, False

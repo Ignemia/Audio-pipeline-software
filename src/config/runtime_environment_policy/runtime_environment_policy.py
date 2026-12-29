@@ -102,7 +102,8 @@ class RuntimeEnvironmentPolicy:
                 return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
             message = f"{EnvironmentConstants.MSG_NODE_LOCKED_PREFIX}: '{node_id}'"
             if node_id not in self.__m_locked_nodes and graph.m_get_node(node_id).m_is_err():
-                message = EnvironmentConstants.MSG_NODE_UNKNOWN.format(node_id=node_id)
+                unknown = EnvironmentConstants.MSG_NODE_UNKNOWN.format(node_id=node_id)
+                return ServiceResult.s_Err(unknown, code=StatusCode.NOT_FOUND, data=False)
             return ServiceResult.s_Err(message, code=StatusCode.INVALID_PARAMETER, data=False)
         except Exception as exc:
             return ServiceResult.s_Err(

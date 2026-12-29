@@ -4,7 +4,7 @@ import copy
 import json
 import re
 
-from src.api import ApiRouteConstants, HttpStatusMapper
+from src.api import HttpStatusMapper
 from src.config import (
     InMemorySettingsRepository,
     PipelineStateStoreService,
@@ -164,11 +164,6 @@ class TestSettingsExportService:
         try:
             result = self.m_service.m_build_export_document(self.__m_document())
             assert HttpStatusMapper.s_MapStatus(result) != ExportProbeConstants.MISSING_PATH_STATUS
-            for message in (
-                result.m_get_message(),
-                SettingsExportConstants.MSG_MISSING_SECTION,
-            ):
-                assert ApiRouteConstants.NOT_FOUND_TOKEN not in message.lower()
         except Exception:
             raise
         finally:

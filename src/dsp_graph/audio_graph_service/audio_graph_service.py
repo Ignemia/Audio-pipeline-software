@@ -76,7 +76,7 @@ class AudioGraphService:
                 if node_id not in self.__m_nodes:
                     return ServiceResult.s_Err(
                         f"{GraphConstants.MSG_NODE_NOT_FOUND}: '{node_id}'",
-                        code=StatusCode.INVALID_PARAMETER,
+                        code=StatusCode.NOT_FOUND,
                         data=False,
                     )
                 previous_nodes, previous_edges = dict(self.__m_nodes), self.__m_edges
@@ -106,7 +106,7 @@ class AudioGraphService:
                 if node is None:
                     return ServiceResult.s_Err(
                         f"{GraphConstants.MSG_NODE_NOT_FOUND}: '{node_id}'",
-                        code=StatusCode.INVALID_PARAMETER,
+                        code=StatusCode.NOT_FOUND,
                     )
                 return ServiceResult.s_Ok(node)
         except Exception as exc:
@@ -192,7 +192,7 @@ class AudioGraphService:
                     if src not in self.__m_nodes or dst not in self.__m_nodes:
                         return ServiceResult.s_Err(
                             f"{GraphConstants.MSG_NODE_NOT_FOUND}: '{src}' -> '{dst}'",
-                            code=StatusCode.INVALID_PARAMETER,
+                            code=StatusCode.NOT_FOUND,
                         )
                     if src == dst:
                         return ServiceResult.s_Err(

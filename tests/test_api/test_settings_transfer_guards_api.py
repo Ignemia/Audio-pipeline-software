@@ -232,7 +232,6 @@ class TestSettingsTransferGuardsApi:
             assert body["message"] == SettingsImportConstants.MSG_VERSION_FUTURE
             refusal = body["data"][SettingsImportConstants.REFUSAL]
             assert refusal == SettingsImportConstants.REFUSAL_NEWER_SCHEMA
-            assert ApiRouteConstants.NOT_FOUND_TOKEN not in body["message"].lower()
             report = body["data"][ApiResponseKeys.REPORT]
             assert TransferApiProbe.s_Count(report, ImportAction.REJECTED) == 1
             assert body["data"][ApiResponseKeys.LIVE_APPLIED] is False

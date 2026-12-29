@@ -155,7 +155,7 @@ class ApiRouter:
 
             err_404: ServiceResult[dict[str, object]] = ServiceResult.s_Err(
                 f"{ApiRouteConstants.MSG_ENDPOINT_NOT_FOUND}: {clean_path}",
-                code=StatusCode.ERROR,
+                code=StatusCode.NOT_FOUND,
             )
             return (ApiRouteConstants.HTTP_NOT_FOUND, err_404.m_to_dict())
         except Exception as exc:

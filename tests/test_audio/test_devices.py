@@ -254,7 +254,7 @@ class TestDeviceDiscoveryService:
         finally:
             pass
 
-    def test_unknown_index_is_an_invalid_parameter(self) -> None:
+    def test_unknown_index_is_not_found(self) -> None:
         """A device index that is not in the list is refused, not guessed."""
         try:
             svc = DeviceDiscoveryService(backend=MockAudioBackendProvider())
@@ -262,7 +262,7 @@ class TestDeviceDiscoveryService:
 
             result = svc.m_find_device_by_index(99)
 
-            assert result.m_is_err() and result.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert result.m_is_err() and result.m_get_code() == StatusCode.NOT_FOUND
             assert result.m_get_data() is None
         except Exception:
             raise

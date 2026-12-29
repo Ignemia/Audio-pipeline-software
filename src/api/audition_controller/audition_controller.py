@@ -110,7 +110,7 @@ class AuditionController(BaseApiController):
                 if self.__m_graph.m_get_node(nid).m_is_err():
                     return ServiceResult.s_Err(
                         f"Node '{nid}' not found in graph",
-                        code=StatusCode.INVALID_PARAMETER,
+                        code=StatusCode.NOT_FOUND,
                     )
 
             raw_mode = payload.get(AuditionConstants.KEY_MODE)

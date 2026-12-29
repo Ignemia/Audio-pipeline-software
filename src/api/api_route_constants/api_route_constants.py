@@ -54,7 +54,6 @@ class ApiRouteConstants:
     MSG_NON_FINITE_JSON: str = "JSON payload cannot contain NaN or Infinity"
     MSG_METHOD_NOT_ALLOWED: str = "HTTP method not allowed for this endpoint"
     MSG_ENDPOINT_NOT_FOUND: str = "API endpoint not found"
-    NOT_FOUND_TOKEN: str = "not found"
     ROUTE_MODELS: str = "/api/models"
     ROUTE_MODEL_BY_ID: str = "/api/models/<id>"
     ROUTE_MODEL_DOWNLOAD_BY_ID: str = "/api/models/<id>/download"

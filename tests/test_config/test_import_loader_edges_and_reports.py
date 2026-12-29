@@ -325,17 +325,6 @@ class TestTolerantImportEdgeAndReportMatrix:
             assert isinstance(notes, list)
             assert any("truncated" in str(note) for note in notes)
 
-            for message in (
-                SettingsImportConstants.MSG_VERSION_FUTURE,
-                SettingsImportConstants.MSG_NODE_UNRECOGNISED,
-                SettingsImportConstants.MSG_EDGE_NODE_UNKNOWN,
-                SettingsImportConstants.MSG_UNKNOWN_KEY,
-                SettingsImportConstants.MSG_IMPORT_OK,
-                SettingsImportConstants.MSG_LIVE_REJECTED,
-                SettingsImportConstants.MSG_PERSIST_FAILED,
-            ):
-                assert ApiRouteConstants.NOT_FOUND_TOKEN not in message.lower()
-
             root_bad = self.__m_merge(ImportLoaderConstants.NOT_AN_OBJECT)
             assert root_bad.m_result.m_is_err()
             assert root_bad.m_result.m_get_code() == StatusCode.INVALID_PARAMETER

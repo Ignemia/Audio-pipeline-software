@@ -156,11 +156,9 @@ current_doc, apply_and_persist)` receives `SettingsController.m_apply_imported_d
 `m_export_settings` / `m_import_settings` / `m_apply_imported_document`, registered as
 `ApiRouteConstants.ROUTE_SETTINGS_EXPORT` and `ROUTE_SETTINGS_IMPORT` (`src/api/api_route_constants/`).
 
-**Report wording is a safety property.** `HttpStatusMapper.s_MapStatus` sniffs the result **message** for the token
-`"not found"` (`ApiRouteConstants.NOT_FOUND_TOKEN`) and answers 404, so no export/import message may contain it —
-unknown things are "unrecognised". Per-entry reasons live in `data`, which the mapper never inspects. Tests in
-`tests/test_config/test_import_loader_edges_and_reports.py`, `tests/test_config/test_export_service.py` and
-`tests/test_api/test_settings_transfer_guards_api.py` pin this.
+**404 comes from the code, not the wording.** `HttpStatusMapper.s_MapStatus` answers 404 for `StatusCode.NOT_FOUND`
+only, which a service sets where an id or a file it was asked for does not exist. A missing part of a valid request (the
+model file of a chosen detector) keeps `INVALID_PARAMETER`, 400. Test: `tests/test_api/test_http_status_mapper.py`.
 
 ### Node Bypass Without Clicks (Task 10-002)
 

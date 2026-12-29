@@ -237,7 +237,9 @@ class TestAudioGraphService:
             assert graph.m_replace_edges(edges).m_is_ok()
             result = self.c_Refused(graph, case)
             assert result.m_is_err()
-            assert result.m_get_code() == StatusCode.INVALID_PARAMETER
+            is_missing = message == GraphConstants.MSG_NODE_NOT_FOUND
+            expected = StatusCode.NOT_FOUND if is_missing else StatusCode.INVALID_PARAMETER
+            assert result.m_get_code() == expected
             assert message in result.m_get_message()
             assert graph.m_get_edges() == edges
             assert graph.m_get_active_plan().m_get_ordered_ids() == ("input", "gate", "output")

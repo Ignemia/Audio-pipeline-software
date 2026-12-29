@@ -86,7 +86,7 @@ class NodeController(BaseApiController):
             node = res.m_get_data()
             if res.m_is_err() or node is None:
                 return ServiceResult.s_Err(
-                    f"Node '{node_id}' not found", code=StatusCode.INVALID_PARAMETER
+                    f"Node '{node_id}' not found", code=StatusCode.NOT_FOUND
                 )
             return ServiceResult.s_Ok(
                 Api_Serialize_Node_State(node), ControllerConstants.MSG_NODE_RETRIEVED
@@ -112,7 +112,7 @@ class NodeController(BaseApiController):
             node = res.m_get_data()
             if res.m_is_err() or node is None:
                 return ServiceResult.s_Err(
-                    f"Node '{node_id}' not found", code=StatusCode.INVALID_PARAMETER
+                    f"Node '{node_id}' not found", code=StatusCode.NOT_FOUND
                 )
 
             request_res = NodeUpdateRequest.s_Parse(payload)
@@ -195,7 +195,7 @@ class NodeController(BaseApiController):
             if node_res.m_is_err() or not isinstance(node, ICalibratable):
                 return ServiceResult.s_Err(
                     ControllerConstants.MSG_GATE_CAL_NOT_FOUND,
-                    code=StatusCode.INVALID_PARAMETER,
+                    code=StatusCode.NOT_FOUND,
                 )
 
             calibratable: ICalibratable = node

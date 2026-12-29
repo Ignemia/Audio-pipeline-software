@@ -94,7 +94,7 @@ class ModelAssetCatalog:
                 if spec.m_model_id == model_id:
                     return ServiceResult.s_Ok(spec, "")
             return ServiceResult.s_Err(
-                f"{InferenceConstants.MSG_UNKNOWN_MODEL}: {model_id}", StatusCode.ERROR
+                f"{InferenceConstants.MSG_UNKNOWN_MODEL}: {model_id}", StatusCode.NOT_FOUND
             )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)

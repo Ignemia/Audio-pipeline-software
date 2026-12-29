@@ -236,7 +236,7 @@ class DeviceDiscoveryService:
                     return ServiceResult.s_Ok(dev)
             return ServiceResult.s_Err(
                 f"{DeviceConstants.MSG_NOT_FOUND}: index {device_index}",
-                code=StatusCode.INVALID_PARAMETER,
+                code=StatusCode.NOT_FOUND,
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Device lookup error: {exc}")
@@ -264,7 +264,7 @@ class DeviceDiscoveryService:
                     return ServiceResult.s_Ok(dev)
             return ServiceResult.s_Err(
                 f"{DeviceConstants.MSG_NOT_FOUND}: '{name}'",
-                code=StatusCode.INVALID_PARAMETER,
+                code=StatusCode.NOT_FOUND,
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Device lookup error: {exc}")

@@ -137,7 +137,7 @@ class RuntimeLogTailReader:
 
         try:
             if not path.exists():
-                return ServiceResult.s_Err(f"Log file not found: {path}", code=StatusCode.WARNING)
+                return ServiceResult.s_Err(f"Log file not found: {path}", code=StatusCode.NOT_FOUND)
             wanted = max(1, min(lines, DiagnosticsConstants.TAIL_MAX_LINES))
             return ServiceResult.s_Ok(
                 RuntimeLogTailReader.c_Collect(path, wanted, classify_by_category)
@@ -170,7 +170,7 @@ class RuntimeLogTailReader:
 
         try:
             if not path.exists():
-                return ServiceResult.s_Err(f"Log file not found: {path}", code=StatusCode.WARNING)
+                return ServiceResult.s_Err(f"Log file not found: {path}", code=StatusCode.NOT_FOUND)
             return ServiceResult.s_Ok(
                 RuntimeLogTailReader.c_Collect(path, max(1, max_lines), classify_by_time)
             )

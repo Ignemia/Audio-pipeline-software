@@ -161,7 +161,9 @@ class EqPresetLibraryService:
                         flag = hidden if isinstance(hidden, bool) else None
                         changed = library.m_with_own(own.m_with_updates(name, flag))
                     elif EqPresetCatalog.s_Find(preset_id) is None:
-                        return ServiceResult.s_Err(EqPresetLibraryConstants.MSG_UNKNOWN_ID, invalid)
+                        return ServiceResult.s_Err(
+                            EqPresetLibraryConstants.MSG_UNKNOWN_ID, StatusCode.NOT_FOUND
+                        )
                     elif name is not None:
                         return ServiceResult.s_Err(
                             EqPresetLibraryConstants.MSG_RENAME_BUILTIN, invalid
@@ -199,13 +201,14 @@ class EqPresetLibraryService:
                 try:
                     library = document.m_get_eq_presets()
                     if library.m_find_own(preset_id) is None:
-                        builtin = EqPresetCatalog.s_Find(preset_id) is not None
-                        message = (
-                            EqPresetLibraryConstants.MSG_DELETE_BUILTIN
-                            if builtin
-                            else EqPresetLibraryConstants.MSG_UNKNOWN_ID
+                        if EqPresetCatalog.s_Find(preset_id) is None:
+                            return ServiceResult.s_Err(
+                                EqPresetLibraryConstants.MSG_UNKNOWN_ID, StatusCode.NOT_FOUND
+                            )
+                        return ServiceResult.s_Err(
+                            EqPresetLibraryConstants.MSG_DELETE_BUILTIN,
+                            StatusCode.INVALID_PARAMETER,
                         )
-                        return ServiceResult.s_Err(message, StatusCode.INVALID_PARAMETER)
                     nodes = document.m_get_nodes()
                     equalizer = nodes.get(NodeIds.EQ)
                     reference = f"{EqPresetLibraryConstants.ACTIVE_OWN_PREFIX}{preset_id}"
