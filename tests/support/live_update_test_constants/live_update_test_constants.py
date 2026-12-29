@@ -18,6 +18,9 @@ class LiveUpdateTestConstants:
     AEC_ROUNDS: int = 20
     JOIN_S: float = 3.0
     BLOCK_WAIT_S: float = 20.0
+    # The longest a live change may keep the feeder waiting for room in the full input ring. A
+    # normal run does not wait at all; the limit is for a loaded computer.
+    MAX_ROOM_WAIT_S: float = 1.0
     LIMITER_SEQUENCE: tuple[dict[str, object], ...] = (
         {"lookahead": 0.5},
         {"lookahead": 5.0},

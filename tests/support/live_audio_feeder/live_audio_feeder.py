@@ -15,7 +15,7 @@ class LiveAudioFeeder:
     """Feeds alternating whisper and shout blocks into the mock stream from a helper thread.
 
     A block is held back while the input ring is full, so no block is lost on a computer that is
-    too slow for the interval.
+    too slow for the interval. The longest such wait shows whether the audio thread was held up.
     """
 
     def __init__(
@@ -31,6 +31,7 @@ class LiveAudioFeeder:
             self.__m_harness: ApiHarness = harness
             self.__m_interval_s: float = interval_s
             self.__m_sent: int = 0
+            self.__m_longest_wait_s: float = 0.0
             self.__m_processed_at_start: int = 0
             self.__m_failure: Exception | None = None
             self.__m_stop: threading.Event = threading.Event()
@@ -74,6 +75,15 @@ class LiveAudioFeeder:
         """Return how many blocks went into the input stream."""
         try:
             return self.__m_sent
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_get_longest_wait_s(self) -> float:
+        """Return the longest time in seconds that a block waited for room in the input ring."""
+        try:
+            return self.__m_longest_wait_s
         except Exception:
             raise
         finally:
@@ -133,6 +143,7 @@ class LiveAudioFeeder:
 
     def __m_wait_for_room(self) -> bool:
         """Wait until the input ring takes a whole block; False when the feeder is stopped."""
+        started = time.monotonic()
         try:
             while not self.__m_stop.is_set():
                 metrics = self.__m_harness.m_engine.m_get_ring_metrics()
@@ -145,7 +156,8 @@ class LiveAudioFeeder:
         except Exception:
             raise
         finally:
-            pass
+            waited = time.monotonic() - started
+            self.__m_longest_wait_s = max(self.__m_longest_wait_s, waited)
 
     def __m_run(self) -> bool:
         """Inject low and high blocks into the newest input stream, also after a restart."""

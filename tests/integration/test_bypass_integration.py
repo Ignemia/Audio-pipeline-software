@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 
 from src.app import DefaultPipelineCatalog
-from src.audio import AudioEngineConstants
 from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_graph import AudioPipelineService
@@ -44,8 +43,7 @@ class TestBypassIntegration:
             assert replies == {(HTTPStatus.OK, True)}
             assert feeder.m_stop(), "the feeder thread failed"
             assert feeder.m_wait_until_processed() == feeder.m_get_blocks_sent() > 0
-            ring = h.m_engine.m_get_ring_metrics()[AudioEngineConstants.KEY_INPUT_RING]
-            assert ring.m_get_overrun_count() == 0
+            assert feeder.m_get_longest_wait_s() < L.MAX_ROOM_WAIT_S
             assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()
             for node in h.m_graph.m_get_all_nodes():
                 assert node.m_get_fault_state().m_get_total_failures() == 0
