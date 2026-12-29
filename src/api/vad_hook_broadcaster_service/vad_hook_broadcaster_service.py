@@ -143,12 +143,15 @@ class VadHookBroadcasterService(BaseSseStreamService):
         try:
             with self.__m_lock:
                 stale = [
-                    nid
-                    for nid, active in self.__m_active.items()
-                    if active and nid != VadHookConstants.TEST_NODE_ID and nid not in present
+                    node_id
+                    for node_id, active in self.__m_active.items()
+                    if active
+                    and node_id != VadHookConstants.TEST_NODE_ID
+                    and node_id not in present
                 ]
             return sum(
-                int(self.__m_force_release(nid, VoiceActivityReason.BYPASS)) for nid in stale
+                int(self.__m_force_release(node_id, VoiceActivityReason.BYPASS))
+                for node_id in stale
             )
         except Exception:
             return 0
@@ -276,7 +279,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
             stopped = self.__m_worker.m_stop(SseStreamConstants.STOP_JOIN_TIMEOUT_S)
             self.m_poll_once()
             with self.__m_lock:
-                held = [nid for nid, active in self.__m_active.items() if active]
+                held = [node_id for node_id, active in self.__m_active.items() if active]
             for node_id in held:
                 self.__m_force_release(node_id, VoiceActivityReason.STOP)
             self.__m_registry.m_wait_drained(VadHookConstants.DRAIN_TIMEOUT_S)
@@ -314,10 +317,13 @@ class VadHookBroadcasterService(BaseSseStreamService):
             events = [src.m_get_vad_snapshot() for src in self.__m_provider()]
             present = {event.m_node_id for event in events}
             gone = [
-                self.c_Release(nid, VoiceActivityReason.BYPASS, seq)
-                for nid, seq in self.__m_last_seq.items()
-                if nid not in present
-                and not (nid == VadHookConstants.TEST_NODE_ID and self.__m_active.get(nid, False))
+                self.c_Release(node_id, VoiceActivityReason.BYPASS, seq)
+                for node_id, seq in self.__m_last_seq.items()
+                if node_id not in present
+                and not (
+                    node_id == VadHookConstants.TEST_NODE_ID
+                    and self.__m_active.get(node_id, False)
+                )
             ]
             return [
                 self.c_Renumber(event, self.__m_last_seq.get(event.m_node_id, 0))

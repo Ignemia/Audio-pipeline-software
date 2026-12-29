@@ -145,7 +145,9 @@ class HttpControlServerService:
     def __m_stop_streams(self) -> bool:
         """Stop every stream; one that hangs is logged and does not keep the others alive."""
         try:
-            hanging = [s.m_get_route() for s in self.__m_streams if not s.m_stop()]
+            hanging = [
+                stream.m_get_route() for stream in self.__m_streams if not stream.m_stop()
+            ]
             if hanging:
                 RuntimeLog.s_Warning(
                     HttpServerConstants.MSG_STREAM_NOT_STOPPED,

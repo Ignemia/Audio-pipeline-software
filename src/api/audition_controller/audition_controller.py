@@ -108,14 +108,14 @@ class AuditionController(BaseApiController):
                     code=StatusCode.INVALID_PARAMETER,
                 )
 
-            normalized = [NodeIdNormalizer.s_Normalize(str(nid)) for nid in raw_ids]
+            normalized = [NodeIdNormalizer.s_Normalize(str(node_id)) for node_id in raw_ids]
             env_res = self.__m_env_policy.m_validate_audition_ids(normalized, self.__m_graph)
             if env_res.m_is_err():
                 return env_res.m_as_error()
-            for nid in normalized:
-                if self.__m_graph.m_get_node(nid).m_is_err():
+            for node_id in normalized:
+                if self.__m_graph.m_get_node(node_id).m_is_err():
                     return ServiceResult.s_Err(
-                        f"Node '{nid}' not found in graph",
+                        f"Node '{node_id}' not found in graph",
                         code=StatusCode.NOT_FOUND,
                     )
 

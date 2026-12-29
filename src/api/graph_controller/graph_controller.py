@@ -119,7 +119,9 @@ class GraphController(BaseApiController):
                 if self.__m_state_store is not None:
                     raw_active = payload.get(SettingsJsonKeys.ACTIVE_NODES)
                     active_list: list[str] | None = (
-                        [str(nid) for nid in raw_active] if isinstance(raw_active, list) else None
+                        [str(node_id) for node_id in raw_active]
+                        if isinstance(raw_active, list)
+                        else None
                     )
                     changed = self.__m_state_store.m_update_document(
                         lambda document: SettingsDocumentEditor.s_SetWiring(
