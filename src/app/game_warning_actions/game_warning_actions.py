@@ -27,16 +27,15 @@ class GameWarningActions:
         finally:
             pass
 
-    def m_get_engine_beside_games(self) -> DenoiseEngineId | None:
-        """Return the model only while it shares the graphics card with games."""
+    def m_is_demanding_beside_games(self) -> bool:
+        """Return True while a demanding model shares the graphics card with games."""
         try:
             node = self.__m_launcher.m_get_graph().m_get_node(NodeIds.DENOISE).m_get_data()
             if not isinstance(node, IFixedModelNode) or not node.m_is_on_game_card():
-                return None
-            engine = node.m_get_engine_id()
-            return engine if isinstance(engine, DenoiseEngineId) else None
+                return False
+            return node.m_is_demanding()
         except Exception:
-            return None
+            return False
         finally:
             pass
 

@@ -63,6 +63,20 @@ class DenoiseParameterConfig:
         finally:
             pass
 
+    def m_get_asked(self, parameters: dict[str, object], preview_model: str) -> tuple[str, str]:
+        """Return the model and device the settings ask for; a preview copy has its own."""
+        try:
+            if preview_model:
+                return preview_model, InferenceDeviceKey.CPU.value
+            text = DenoiseParameterConfig.s_Text
+            return text(parameters, DenoiseParamKeys.MODEL), text(
+                parameters, DenoiseParamKeys.DEVICE
+            )
+        except Exception:
+            return "", ""
+        finally:
+            pass
+
     @staticmethod
     def s_Text(parameters: dict[str, object], name: str) -> str:
         """Return a parameter as text."""

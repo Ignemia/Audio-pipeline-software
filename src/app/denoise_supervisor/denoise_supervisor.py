@@ -14,7 +14,7 @@ from src.app.running_game_detector import RunningGameDetector
 from src.common import PeriodicWorker
 from src.diagnostics import RuntimeLog
 from src.dsp_core import AudioNode, IDenoiseStatusSource, IFixedModelNode, NodeIds
-from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
+from src.dsp_nodes.denoise import DenoiseParamKeys
 
 
 class DenoiseSupervisor:
@@ -50,7 +50,7 @@ class DenoiseSupervisor:
                 detector=RunningGameDetector(),
                 policy=GameWarningPolicy(),
                 window=GameWarningWindow(),
-                get_engine=buttons.m_get_engine_beside_games,
+                is_demanding=buttons.m_is_demanding_beside_games,
                 is_warning_enabled=buttons.m_is_warning_enabled,
                 disable_warning=buttons.m_disable_warning,
                 use_smaller_model=buttons.m_use_smaller_model,
@@ -110,7 +110,7 @@ class DenoiseSupervisor:
     def __m_watch_game(self) -> bool:
         """Look for a game once a model runs; True when a warning opened."""
         try:
-            if self.__m_get_engine_id() is None:
+            if not self.__m_has_model():
                 return False  # looking now would miss the game start later
             return self.__m_warning.m_tick()
         except Exception:
@@ -168,14 +168,13 @@ class DenoiseSupervisor:
         finally:
             pass
 
-    def __m_get_engine_id(self) -> DenoiseEngineId | None:
-        """Return the model that runs."""
+    def __m_has_model(self) -> bool:
+        """Return True while a model runs."""
         try:
             node = self.__m_get_node()
-            engine = node.m_get_engine_id() if isinstance(node, IFixedModelNode) else None
-            return engine if isinstance(engine, DenoiseEngineId) else None
+            return isinstance(node, IFixedModelNode) and node.m_get_engine_id() is not None
         except Exception:
-            return None
+            return False
         finally:
             pass
 

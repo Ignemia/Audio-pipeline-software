@@ -53,7 +53,7 @@ class TestDenoiseSupervisor:
                 detector=RunningGameDetector(probe=lambda: False),
                 policy=GameWarningPolicy(),
                 window=FakeGameWarningWindow(),
-                get_engine=lambda: None,
+                is_demanding=lambda: False,
                 is_warning_enabled=lambda: True,
                 disable_warning=lambda: True,
                 use_smaller_model=lambda: True,
@@ -173,6 +173,21 @@ class TestDenoiseSupervisor:
                 assert saved[DenoiseParamKeys.MODEL] == model
                 assert saved.get(DenoiseParamKeys.DEVICE, "auto") == device
                 assert supervisor.m_tick() and self.m_launches == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_node_says_which_loaded_model_is_demanding(self) -> None:
+        """Only Inworld and FastEnhancer-M are heavy enough for the game warning."""
+        try:
+            for engine, expected in (
+                (DenoiseEngineId.INWORLD, True),
+                (DenoiseEngineId.FASTENHANCER_M, True),
+                (DenoiseEngineId.FASTENHANCER_S, False),
+            ):
+                factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(), engine)
+                assert DenoiseHarness.s_Make(factory).m_is_demanding() is expected, engine
         except Exception:
             raise
         finally:

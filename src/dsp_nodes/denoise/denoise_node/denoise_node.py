@@ -19,7 +19,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_inference import GpuSchedulingPriority, InferenceDeviceKey
+from src.dsp_inference import GpuSchedulingPriority
 from src.dsp_math import BypassCrossfader, DspUnitConverter, SleepState
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
@@ -103,20 +103,6 @@ class DenoiseNode(
         finally:
             pass
 
-    def __m_asked(self) -> tuple[str, str]:
-        """Return the model and device the settings ask for; a preview copy has its own."""
-        try:
-            if self.__m_preview_model:
-                return self.__m_preview_model, InferenceDeviceKey.CPU.value
-            text = DenoiseParameterConfig.s_Text
-            return text(self.m_parameters, DenoiseParamKeys.MODEL), text(
-                self.m_parameters, DenoiseParamKeys.DEVICE
-            )
-        except Exception:
-            return "", ""
-        finally:
-            pass
-
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check."""
         try:
@@ -191,7 +177,9 @@ class DenoiseNode(
             if self.__m_ready:
                 return ServiceResult.s_Ok(True, "")
             return self.__m_loader.m_load(
-                *self.__m_asked(), self.m_sample_rate, self.m_on_engine_loaded
+                *self.__m_config.m_get_asked(self.m_parameters, self.__m_preview_model),
+                self.m_sample_rate,
+                self.m_on_engine_loaded,
             )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
@@ -232,7 +220,9 @@ class DenoiseNode(
     def m_is_restart_required(self, model: str = "", device: str = "") -> bool:
         """Return True when this choice (default: the current one) is not what runs."""
         try:
-            asked_model, asked_device = self.__m_asked()
+            asked_model, asked_device = self.__m_config.m_get_asked(
+                self.m_parameters, self.__m_preview_model
+            )
             return self.__m_loader.m_is_restart_required(
                 model or asked_model, device or asked_device
             )
@@ -245,6 +235,15 @@ class DenoiseNode(
         """Return True while the model shares the graphics card with games."""
         try:
             return self.__m_loader.m_is_on_game_card()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_demanding(self) -> bool:
+        """Return True while the loaded model is heavy enough to cost a game performance."""
+        try:
+            return self.__m_loader.m_get_engine_id() in DenoiseConstants.DEMANDING_ENGINES
         except Exception:
             return False
         finally:
@@ -412,7 +411,9 @@ class DenoiseNode(
         """Audio thread: while audio runs, ask the loader to load in the background."""
         try:
             return self.__m_async and self.__m_loader.m_request(
-                *self.__m_asked(), self.m_sample_rate, self.m_on_engine_loaded
+                *self.__m_config.m_get_asked(self.m_parameters, self.__m_preview_model),
+                self.m_sample_rate,
+                self.m_on_engine_loaded,
             )
         except Exception:
             return False
@@ -460,7 +461,8 @@ class DenoiseNode(
     def m_retry_load_after_download(self) -> bool:
         """Status thread: after a finished download, let the next audio block load the model."""
         try:
-            return self.__m_loader.m_retry_when_installed(*self.__m_asked())
+            asked = self.__m_config.m_get_asked(self.m_parameters, self.__m_preview_model)
+            return self.__m_loader.m_retry_when_installed(*asked)
         except Exception:
             return False
         finally:

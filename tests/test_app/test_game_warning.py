@@ -1,4 +1,4 @@
-"""Game-start warning: once per game, only for demanding models, and its three buttons."""
+"""Game-start warning: once per game, only for a demanding model, and its three buttons."""
 
 from src.app import (
     GameSessionState,
@@ -7,7 +7,6 @@ from src.app import (
     GameWarningService,
     RunningGameDetector,
 )
-from src.dsp_nodes.denoise import DenoiseEngineId
 from tests.support.fake_game_warning_window import FakeGameWarningWindow
 
 
@@ -15,10 +14,10 @@ class TestGameWarning:
     """A scripted game, a fake window, recorded actions."""
 
     def setup_method(self) -> bool:
-        """Start without a game, with DPDFNet-8 loaded and warnings on."""
+        """Start without a game, with a demanding model loaded and warnings on."""
         try:
             self.m_game: bool = False
-            self.m_engine: DenoiseEngineId | None = DenoiseEngineId.INWORLD
+            self.m_demanding: bool = True
             self.m_enabled: bool = True
             self.m_calls: list[str] = []
             self.m_window: FakeGameWarningWindow = FakeGameWarningWindow()
@@ -66,7 +65,7 @@ class TestGameWarning:
                 detector=RunningGameDetector(probe=lambda: self.m_game),
                 policy=GameWarningPolicy(),
                 window=self.m_window,
-                get_engine=lambda: self.m_engine,
+                is_demanding=lambda: self.m_demanding,
                 is_warning_enabled=lambda: self.m_enabled,
                 disable_warning=self.m_disable,
                 use_smaller_model=self.m_use_smaller,
@@ -108,17 +107,15 @@ class TestGameWarning:
             pass
 
     def test_warns_once_per_game_for_demanding_models(self) -> None:
-        """One warning per game for Inworld and FastEnhancer-M, none for small ones or when off."""
+        """One warning per game for a demanding model, none otherwise or when off."""
         try:
-            for engine, enabled, expected in (
-                (DenoiseEngineId.INWORLD, True, 2),
-                (DenoiseEngineId.FASTENHANCER_M, True, 2),
-                (DenoiseEngineId.FASTENHANCER_S, True, 0),
-                (None, True, 0),
-                (DenoiseEngineId.INWORLD, False, 0),
+            for demanding, enabled, expected in (
+                (True, True, 2),
+                (False, True, 0),
+                (True, False, 0),
             ):
                 self.m_window = FakeGameWarningWindow()
-                self.m_engine = engine
+                self.m_demanding = demanding
                 self.m_enabled = enabled
                 self.m_game = False
                 service = self.m_make_service()
