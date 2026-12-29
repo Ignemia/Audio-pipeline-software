@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from src.config import SettingsImportConstants
 from tests.support.api_harness import ApiHarness
 from tests.support.refusing_settings_repository import RefusingSettingsRepository
 
@@ -112,6 +113,11 @@ class TestUnsavedSettingsApi:
             settings_file = {"nodes": {"gate": {"params": {"thresh": -31.0}}}}
             code, reply = h.m_request_json("POST", "/api/settings/import", settings_file)
             assert code == 500
+            assert reply["message"] == SettingsImportConstants.MSG_PERSIST_FAILED
+            refused = [e for e in reply["data"]["report"]["entries"] if e["action"] == "rejected"]
+            assert [(entry["path"], entry["reason"]) for entry in refused] == [
+                (SettingsImportConstants.PATH_PERSIST, RefusingSettingsRepository.REFUSAL)
+            ]
             assert reply["data"]["live_applied"] is True
             assert reply["data"]["persisted"] is False
             assert reply["data"]["settings"]["nodes"]["gate"]["params"]["thresh"] == -31.0

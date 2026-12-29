@@ -49,20 +49,21 @@ class SettingsImportService:
             applied = apply_res.m_get_data()
             callback_data = applied if isinstance(applied, dict) else {}
             if apply_res.m_is_err():
-                persisted = bool(callback_data.get(SettingsImportConstants.PERSISTED, False))
+                # Live but still an error: only the save failed.
+                is_live = callback_data.get(SettingsImportConstants.LIVE_APPLIED) is True
                 headline = (
                     SettingsImportConstants.MSG_PERSIST_FAILED
-                    if persisted
+                    if is_live
                     else SettingsImportConstants.MSG_LIVE_REJECTED
                 )
-                reason = headline if persisted else apply_res.m_get_message()
+                reason = apply_res.m_get_message()
                 if reason.startswith(StateStoreConstants.MSG_RUNTIME_NOT_APPLIED):
                     # That text speaks of a save, which an import has not made at this point.
                     reason = self.__m_describe_hydration(callback_data)
                 report.m_record(
                     (
                         SettingsImportConstants.PATH_PERSIST
-                        if persisted
+                        if is_live
                         else SettingsImportConstants.PATH_LIVE
                     ),
                     ImportAction.REJECTED,

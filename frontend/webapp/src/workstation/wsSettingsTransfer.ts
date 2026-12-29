@@ -65,6 +65,11 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     ui.importReportOpen = true;
     if (!res.ok || !isSuccess(res)) {
       const reason = messageOf(res, 'the settings file was refused');
+      if (data.live_applied === true) {
+        await applyReplacedSettings(data);
+        showToast(SettingsTransferConstants.TOASTS.importNotSaved.replace('{reason}', reason), 'error', TOAST_LONG_MS);
+        return false;
+      }
       showToast(
         data.refusal === SettingsTransferConstants.REFUSAL_NEWER_SCHEMA ? SettingsTransferConstants.TOASTS.refused : SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', reason),
         'error',

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { resetPage } from './appHarness.ts';
 
-const { bridge, ui } = await import('../src/workstation/wsState.ts');
+const { bridge, nodeStates, ui } = await import('../src/workstation/wsState.ts');
 const { exportSettings, importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
 const { buildReportChips, buildReportGroups, buildReportNotes } = await import('../src/workstation/importReportView.ts');
 const realDocument = globalThis.document;
@@ -77,6 +77,14 @@ test('a refused import shows the reason of the server', async () => {
   serverIsGone();
   assert.equal(await importSettingsFile(chosen('{}')), false);
   assert.deepEqual(toast(), ['The settings were not imported. The app does not answer.', 'error']);
+});
+
+test('an import that is live but not saved is shown and not called refused', async () => {
+  const settings = { nodes: { gate: { params: { thresh: -31 } } } };
+  serverAnswers({ success: false, message: 'No room', data: { report: {}, settings, live_applied: true } }, false);
+  assert.equal(await importSettingsFile(chosen('{}')), false);
+  assert.deepEqual(toast(), ['The imported settings are in use but were not saved. No room', 'error']);
+  assert.equal(nodeStates.gate.thresh, -31);
 });
 
 test('without the server, export and import say that it is not running', async () => {
