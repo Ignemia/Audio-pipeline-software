@@ -12,6 +12,7 @@ from src.config.local_json_settings_repository.utils import (
     Config_Is_Eq_Usable,
     Config_Write_Atomic_Text,
 )
+from src.config.settings_file_probe import SettingsFileProbe
 from src.config.settings_file_reader import SettingsFileReader
 from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_path_resolver import SettingsPathResolver
@@ -77,7 +78,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         try:
             with self.__m_io_lock:
                 warnings: list[str] = []
-                had_primary = self.__m_settings_path.is_file()
+                had_primary = SettingsFileProbe.s_IsFile(self.__m_settings_path)
                 if had_primary:
                     found = self.__m_load_primary(warnings)
                     if found is not None:
@@ -142,7 +143,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
     ) -> ServiceResult[SettingsLoadOutcome] | None:
         """Load the .bak file; None when there is no usable one."""
         try:
-            if not self.__m_backup_path.is_file():
+            if not SettingsFileProbe.s_IsFile(self.__m_backup_path):
                 return None
             parsed = SettingsFileReader.s_Read(self.__m_backup_path)
             content = parsed.m_get_data()
@@ -288,7 +289,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     + StorageConstants.LINE_NEWLINE
                 )
 
-                if self.__m_settings_path.is_file():
+                if SettingsFileProbe.s_IsFile(self.__m_settings_path):
                     existing_res = SettingsFileReader.s_Read(self.__m_settings_path)
                     existing = existing_res.m_get_data()
                     if existing_res.m_is_ok() and existing is not None:

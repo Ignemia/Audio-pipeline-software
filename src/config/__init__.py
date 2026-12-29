@@ -41,6 +41,7 @@ from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_export_service import SettingsExportService
 from src.config.settings_file_content import SettingsFileContent
+from src.config.settings_file_probe import SettingsFileProbe
 from src.config.settings_file_reader import SettingsFileReader
 from src.config.settings_folder_migrator import SettingsFolderMigrator
 from src.config.settings_folder_migrator.enums import FolderMoveOutcome
@@ -107,6 +108,7 @@ __all__ = [
     "SettingsVersionArchive",
     "StorageConstants",
     "SettingsFileContent",
+    "SettingsFileProbe",
     "SettingsFileReader",
     "SettingsLoadOutcome",
     "SettingsPathResolver",

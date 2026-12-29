@@ -4,6 +4,7 @@ import stat
 from pathlib import Path
 
 from src.common import AtomicFileWriter
+from src.config.settings_file_probe import SettingsFileProbe
 from src.config.settings_folder_migrator.enums import (
     FolderMoveOutcome,
     FolderMovePlan,
@@ -25,7 +26,7 @@ class SettingsFolderMigrator:
         try:
             for folder in former_dirs:
                 try:
-                    marked = SettingsFolderMigrator.c_IsFile(
+                    marked = SettingsFileProbe.s_IsPlainFile(
                         folder / StorageConstants.FOLDER_COPIED_MARKER
                     )
                     if marked or SettingsFolderMigrator.c_HasSettings(folder):
@@ -83,7 +84,7 @@ class SettingsFolderMigrator:
         """Decide what to do; for an unreadable folder the message says what went wrong."""
         try:
             try:
-                if SettingsFolderMigrator.c_IsFile(
+                if SettingsFileProbe.s_IsPlainFile(
                     new_dir / StorageConstants.FOLDER_COPIED_MARKER
                 ):
                     return ServiceResult.s_Ok(FolderMovePlan.NOTHING)
@@ -207,9 +208,9 @@ class SettingsFolderMigrator:
         try:
             name = StorageConstants.SETTINGS_FILENAME
             backup = StorageConstants.BACKUP_FILENAME
-            return SettingsFolderMigrator.c_IsSettingsFile(
+            return SettingsFileProbe.s_IsFile(
                 folder / name
-            ) or SettingsFolderMigrator.c_IsSettingsFile(folder / backup)
+            ) or SettingsFileProbe.s_IsFile(folder / backup)
         except OSError:
             raise
         finally:
@@ -221,35 +222,6 @@ class SettingsFolderMigrator:
         try:
             path.lstat()
             return True
-        except (FileNotFoundError, NotADirectoryError):
-            return False
-        finally:
-            pass
-
-    @staticmethod
-    def c_IsFile(path: Path) -> bool:
-        """Return True for a regular non-symlink file; raise OSError if unreadable.
-
-        Uses lstat so symlinks are never followed and Python 3.14+ Path.is_file masking is avoided.
-        """
-        try:
-            return stat.S_ISREG(path.lstat().st_mode)
-        except (FileNotFoundError, NotADirectoryError):
-            return False
-        finally:
-            pass
-
-    @staticmethod
-    def c_IsSettingsFile(path: Path) -> bool:
-        """Return True for a regular file or a link to one; raise OSError if unreadable.
-
-        For settings.json and its backup only: the app reads them through a link too.
-        """
-        try:
-            mode = path.lstat().st_mode
-            if stat.S_ISLNK(mode):
-                mode = path.stat().st_mode
-            return stat.S_ISREG(mode)
         except (FileNotFoundError, NotADirectoryError):
             return False
         finally:
@@ -309,9 +281,9 @@ class SettingsFolderMigrator:
                 and path.name != StorageConstants.FOLDER_COPIED_MARKER
                 and not path.name.startswith(AtomicFileWriter.TEMP_PREFIX)
                 and (
-                    SettingsFolderMigrator.c_IsSettingsFile(path)
+                    SettingsFileProbe.s_IsFile(path)
                     if path.name in last
-                    else SettingsFolderMigrator.c_IsFile(path)
+                    else SettingsFileProbe.s_IsPlainFile(path)
                 )
             ]
             return sorted(

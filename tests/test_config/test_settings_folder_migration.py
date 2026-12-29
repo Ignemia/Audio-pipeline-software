@@ -203,7 +203,7 @@ class TestSettingsFolderMigrator:
     def test_symlinks_in_old_dir_are_skipped(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Symlink entries are ignored by c_IsFile/c_FilesInOrder and never copied."""
+        """Symlink entries are ignored by SettingsFileProbe/c_FilesInOrder and never copied."""
         try:
             files = {SETTINGS: b'{"a": 1}', "link.json": b"target"}
             old = FolderMigrationHarness.s_WriteFiles(tmp_path / "old", files)
