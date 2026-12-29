@@ -161,13 +161,8 @@ class BulkDelayEstimator:
         finally:
             pass
 
-    def __m_judge_search(
-        self,
-        current_erle_db: float,
-        tail_samples: int,
-        divergence_resets: int,
-    ) -> bool:
-        """Evaluate the peak of an ended search and apply non-destructive re-lock hysteresis."""
+    def __m_judge_peak(self) -> bool:
+        """Count the peak of an ended search; True once enough peaks agree to lock to it."""
         try:
             res = self.__m_search.m_get_peak()
             if res is None:
@@ -199,9 +194,21 @@ class BulkDelayEstimator:
                 if self.__m_is_locked
                 else AecConstants.CORR_INIT_STREAK
             )
-            if self.__m_cand_streak < req_streak:
-                return True
+            return self.__m_cand_streak >= req_streak
+        except Exception as exc:
+            raise RuntimeError(f"GCC-PHAT peak was not judged: {exc}") from exc
+        finally:
+            pass
 
+    def __m_lock_to_candidate(
+        self, current_erle_db: float, tail_samples: int, divergence_resets: int
+    ) -> bool:
+        """Lock to the agreed peak; True when the reference got a new delay for it.
+
+        A peak that the adaptive filter still covers keeps the delay, and what it has learned.
+        """
+        try:
+            peak_idx = self.__m_prev_candidate_lag
             new_applied = (
                 0
                 if peak_idx < AecConstants.ZERO_DELAY_FAST_ZONE_SAMPLES
@@ -236,9 +243,9 @@ class BulkDelayEstimator:
                 elif degraded_tail_ok:
                     self.__m_lock_supervisor.m_on_in_tail_confirmed(divergence_resets)
             self.__m_is_locked = True
-            return True
+            return not in_tail
         except Exception as exc:
-            raise RuntimeError(f"GCC-PHAT delay search failed: {exc}") from exc
+            raise RuntimeError(f"Locking to the echo delay failed: {exc}") from exc
         finally:
             pass
 
@@ -302,8 +309,8 @@ class BulkDelayEstimator:
                 self.__m_cand_streak = 0
                 self.__m_search.m_cancel()  # it belongs to the streak that ends here
             has_ended = self.__m_search.m_advance()
-            if has_ended:
-                self.__m_judge_search(
+            if has_ended and self.__m_judge_peak():
+                self.__m_lock_to_candidate(
                     current_erle_db=current_erle_db,
                     tail_samples=tail_samples,
                     divergence_resets=divergence_resets,
