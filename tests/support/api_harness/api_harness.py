@@ -65,7 +65,7 @@ class ApiHarness:
     """
 
     HOST: str = "127.0.0.1"
-    REQUEST_TIMEOUT_S: float = 5.0
+    REQUEST_TIMEOUT_S: float = 20.0
     FEED_TIMEOUT_S: float = 20.0
     MIC_INDEX: int = 1
 

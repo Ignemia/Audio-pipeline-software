@@ -1,0 +1,155 @@
+"""The answers the webapp tests are given are the ones the real server gives."""
+
+import json
+import re
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+
+from src.api import ApiRouter, DenoiseController, HttpMethod
+from src.app.denoise_api_wiring import DenoiseApiWiring
+from src.dsp_graph import AudioGraphService
+from src.dsp_inference import InworldRuntimeState
+from tests.support.api_harness import ApiHarness
+from tests.support.gui_contract_constants import GuiContractConstants
+from tests.support.stub_device_catalog import StubDeviceCatalog
+from tests.support.stub_model_asset_locator import StubModelAssetLocator
+
+SAMPLES: dict[str, dict[str, Any]] = json.loads(
+    GuiContractConstants.API_SAMPLES_FILE.read_text(encoding="utf-8")
+)
+# The API harness leaves this route out: it looks for the real graphics card.
+DENOISE_STATUS = "GET /api/denoise/status"
+IMPORT = "POST /api/settings/import"
+# The server gives a report only for a document of the current kind.
+IMPORT_BODY = {"document_kind": "simplyvoice-settings", "schema_version": 9, "global": {}}
+
+
+@pytest.fixture(scope="module")
+def Sample_Server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ApiHarness]:
+    """One server for all samples; its settings and takes are temporary."""
+    folder = tmp_path_factory.mktemp("samples")
+    harness = ApiHarness(folder / "settings", folder / "takes")
+    try:
+        yield harness
+    except Exception:
+        raise
+    finally:
+        harness.m_shutdown()
+
+
+class TestWebappSamples:
+    """frontend/webapp/tests/apiSamples.json against the server; appHarness.ts uses the file."""
+
+    @staticmethod
+    def c_Differences(sample: object, real: object, place: str) -> list[str]:
+        """Every field of the sample that the real answer lacks or that has another type there."""
+        try:
+            if sample is None or real is None:
+                return []
+            if isinstance(sample, dict):
+                if not isinstance(real, dict):
+                    return [f"{place} is no object"]
+                found = [f"{place}.{key} is missing" for key in sample if key not in real]
+                for key in sample.keys() & real.keys():
+                    found += TestWebappSamples.c_Differences(
+                        sample[key], real[key], f"{place}.{key}"
+                    )
+                return found
+            if isinstance(sample, list):
+                if not isinstance(real, list):
+                    return [f"{place} is no list"]
+                if not sample or not real:
+                    return []
+                return TestWebappSamples.c_Differences(sample[0], real[0], f"{place}[0]")
+            is_number = all(
+                isinstance(value, (int, float)) and not isinstance(value, bool)
+                for value in (sample, real)
+            )
+            return [] if is_number or type(sample) is type(real) else [f"{place} has another type"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Send(server: ApiHarness, key: str, body: object) -> tuple[int, dict[str, Any]]:
+        """Send the request of a sample; {gate} in its path stands for gate."""
+        try:
+            method, path = key.split(" ", 1)
+            if key == "POST /api/recordings/stop":
+                server.m_request_json("POST", "/api/recordings/start", {})
+            return server.m_request_json(method, re.sub(r"[{}]", "", path), body)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("key", [key for key in SAMPLES if key != DENOISE_STATUS])
+    def test_the_server_takes_the_request_and_answers_like_the_sample(
+        self, Sample_Server: ApiHarness, key: str
+    ) -> None:
+        """The sample request is accepted and each field of the sample answer really comes."""
+        try:
+            sample = SAMPLES[key]
+            body = IMPORT_BODY if key == IMPORT else sample.get("body")
+            status, answer = self.c_Send(Sample_Server, key, body)
+            assert status == 200, answer
+            assert answer["success"] is True
+            assert self.c_Differences(sample["data"], answer["data"], "data") == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("key", "field"),
+        [(key, field) for key, sample in SAMPLES.items() for field in sample.get("needs", [])],
+    )
+    def test_the_server_refuses_a_request_without_a_needed_field(
+        self, Sample_Server: ApiHarness, key: str, field: str
+    ) -> None:
+        """What the webapp tests insist on is what the server insists on, with a reason."""
+        try:
+            body = {name: value for name, value in SAMPLES[key]["body"].items() if name != field}
+            status, answer = self.c_Send(Sample_Server, key, body)
+            assert status == 400
+            assert answer["success"] is False and answer["message"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_denoise_status_has_the_fields_of_the_sample(self) -> None:
+        """The one route the API harness has not, for a scripted PC without a graphics card."""
+        try:
+            router = ApiRouter()
+            controller = DenoiseController(
+                StubDeviceCatalog(()),
+                lambda: InworldRuntimeState(False, ""),
+                lambda: DenoiseApiWiring.s_RetryLoadAndGetNodeStatus(AudioGraphService()),
+                StubModelAssetLocator(("dpdfnet2",)),
+            )
+            assert controller.m_register_routes(router)
+            status, answer = router.m_dispatch(HttpMethod.GET, DENOISE_STATUS.split(" ")[1])
+            assert status == 200
+            assert self.c_Differences(SAMPLES[DENOISE_STATUS]["data"], answer["data"], "data") == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_differences_are_noticed(self) -> None:
+        """A missing field and another type are reported; a value and an empty list are not."""
+        try:
+            sample = {"gone": 1, "text": "a", "items": [{"id": "x"}], "none": None, "value": 1.5}
+            real = {"text": 3, "items": [{"id": "y"}], "none": "b", "value": 2, "more": 0}
+            assert sorted(self.c_Differences(sample, real, "data")) == [
+                "data.gone is missing",
+                "data.text has another type",
+            ]
+        except Exception:
+            raise
+        finally:
+            pass

@@ -7,6 +7,7 @@ class GuiContractConstants:
     """Files and patterns scanned in frontend/webapp/src."""
 
     WEBAPP_SRC_DIR: Path = Path(__file__).resolve().parents[3] / "frontend" / "webapp" / "src"
+    API_SAMPLES_FILE: Path = WEBAPP_SRC_DIR.parent / "tests" / "apiSamples.json"
     DEFAULTS_TS_REL: str = "constants/pipelineDefaults.ts"
     SCHEMA_FALLBACK_PATTERN: str = r"SETTINGS_SCHEMA_FALLBACK_VERSION\s*=\s*(\d+);"
     SCHEMA_LITERAL_PATTERN: str = r"schema_version:\s*\d+"

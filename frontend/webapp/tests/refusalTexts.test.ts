@@ -26,7 +26,7 @@ async function refusalOf(answer: Record<string, unknown>): Promise<string> {
 test('a refused setting without a reason says that the app refused it', async () => {
   resetPage();
   bridge.online = true;
-  answers['PUT /api/global'] = { isRefused: true };
+  answers['PUT /api/global'] = { isRefused: true, message: '' };
   assert.equal(await syncGlobalSettings({ mic: 'Line' }), false);
   assert.equal(ui.toast.message, 'The setting was not saved. The app refused it.');
 });

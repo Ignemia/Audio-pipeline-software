@@ -33,10 +33,10 @@ test('an action without an answer says that the app does not answer', async () =
 test('a refused wire and a refused node setting name what was not changed', async () => {
   resetPage();
   bridge.online = true;
-  answers['POST /api/graph/edges'] = { isRefused: true };
+  answers['POST /api/graph/edges'] = { isRefused: true, message: 'It would run in a circle.' };
   assert.equal(await syncGraphEdges([]), false);
-  assert.equal(ui.toast.message, 'The wiring was not changed. The app refused it.');
-  answers['PUT /api/nodes/gate'] = { isRefused: true };
+  assert.equal(ui.toast.message, 'The wiring was not changed. It would run in a circle.');
+  answers['PUT /api/nodes/gate'] = { isRefused: true, message: '' };
   assert.equal(await syncNodeParams('gate', nodeStates.gate), false);
   assert.equal(ui.toast.message, 'Noise Gate was not changed. The app refused it.');
 });
