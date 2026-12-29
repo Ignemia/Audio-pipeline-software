@@ -32,9 +32,8 @@ $target-zone-width = 40%
   font-size: var(--size-small);
   font-weight: 700;
   padding: 2px 8px;
-  background: token-mix('status-success', 20%);
-  color: var(--status-green-bright);
-  border: 1px solid token-mix('status-green-bright', 35%);
+  border: 1px solid;
+  state-tint('status-success', 'status-green-bright')
   border-radius: var(--radius-pill);
 }
 
@@ -192,9 +191,8 @@ $target-zone-width = 40%
   font-size: var(--size-small);
   font-weight: 700;
   padding: 3px 8px;
-  background: token-mix('status-danger', $tint-fill);
-  color: var(--status-danger);
-  border: 1px solid token-mix('status-danger', 40%);
+  border: 1px solid;
+  state-tint('status-danger')
   display: inline-flex;
   align-items: center;
   gap: 4px;
