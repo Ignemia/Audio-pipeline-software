@@ -20,7 +20,7 @@ from src.audio import (
     LoopbackTarget,
     WasapiLoopbackConstants,
 )
-from src.config import ISettingsDocumentStore, RuntimeEnvironmentPolicy, SettingsJsonKeys
+from src.config import ISettingsReader, RuntimeEnvironmentPolicy, SettingsJsonKeys
 from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService
@@ -34,7 +34,7 @@ class EngineControlController(BaseApiController):
         engine: AudioEngineService,
         pipeline: AudioPipelineService,
         recorder: DualTrackRecorderService,
-        state_store: ISettingsDocumentStore | None = None,
+        state_store: ISettingsReader | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
         get_voice_delays: Callable[[], ServiceResult[dict[str, object]]] | None = None,
         *,

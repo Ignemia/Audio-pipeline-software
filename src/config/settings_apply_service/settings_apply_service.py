@@ -25,7 +25,7 @@ from src.config.tolerant_settings_loader import TolerantSettingsLoader
 from src.config.user_settings_document import UserSettingsDocument
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_graph import AudioGraphService
+from src.dsp_graph import INodeGraphView
 
 
 class SettingsApplyService:
@@ -45,7 +45,7 @@ class SettingsApplyService:
         self,
         state_store: PipelineStateStoreService,
         hydrator: SettingsRuntimeHydrator,
-        graph: AudioGraphService | None = None,
+        graph: INodeGraphView | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
         on_hydrated: Callable[[], bool] | None = None,
         *,
