@@ -3,7 +3,16 @@
 import json
 from pathlib import Path
 
-from src.dsp_cli import CliArgumentParser, CliExitCode, NodeCliRunner, NodeSettingsLoader
+import pytest
+
+from src.dsp_cli import (
+    CliArgumentParser,
+    CliConstants,
+    CliExitCode,
+    NodeCliRunner,
+    NodeSettingsLoader,
+)
+from src.dsp_core import NodeConfigMode, SettingsVersionConstants
 from src.dsp_nodes.eq import EqNode, EqParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from tests.golden import GoldenSignalFactory
@@ -26,7 +35,7 @@ class TestSettingsAndArguments:
             app.write_text(
                 json.dumps(
                     {
-                        "schema_version": 3,
+                        "schema_version": SettingsVersionConstants.CURRENT_SCHEMA_VERSION,
                         "nodes": {"gate": {"mode": "adv", "params": {"thresh": -40.0}}},
                     }
                 )
@@ -36,8 +45,24 @@ class TestSettingsAndArguments:
                 assert res.m_is_ok()
                 settings = res.m_get_data()
                 assert settings is not None
-                assert settings.m_mode == "adv"
+                assert settings.m_mode == NodeConfigMode.ADVANCED
                 assert settings.m_params == {"thresh": -40.0}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("version", [10, "11"])
+    def test_an_older_app_file_is_refused(self, tmp_path: Path, version: object) -> None:
+        """Its numbers may mean something else now, so it is not rendered with them."""
+        try:
+            old = tmp_path / "settings.json"
+            old.write_text(
+                json.dumps({"schema_version": version, "nodes": {"aec": {"params": {}}}})
+            )
+            res = NodeSettingsLoader.s_Load(old, "aec")
+            assert res.m_is_err()
+            assert res.m_get_message() == CliConstants.MSG_SETTINGS_OLD_VERSION
         except Exception:
             raise
         finally:

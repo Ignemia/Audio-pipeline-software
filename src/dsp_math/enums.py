@@ -1,21 +1,8 @@
-"""DSP math enumerations."""
+"""Enumerations of the equalizer curves and sections and of the level detectors."""
 
-from enum import Enum, StrEnum
+from enum import Enum
 
-
-class FadeCurve(Enum):
-    """Shape of a crossfade; both gains always sum to 1."""
-
-    LINEAR = "linear"
-    RAISED_COSINE = "raised_cosine"
-
-
-class FilterKind(Enum):
-    """Supported Butterworth response types."""
-
-    HIGHPASS = "highpass"
-    LOWPASS = "lowpass"
-    BANDSTOP = "bandstop"
+from src.dsp_core import TextEnum
 
 
 class CurveType(Enum):
@@ -37,17 +24,8 @@ class EqSectionKind(Enum):
     HIGH_SHELF = "high_shelf"
 
 
-class InputSampleType(Enum):
-    """Supported hardware PCM input sample formats."""
+class LevelDetectMode(TextEnum):
+    """What the level detector of a compressor or gate follows in its side chain."""
 
-    FLOAT32 = "float32"
-    INT16 = "int16"
-    INT24 = "int24"
-
-
-class SleepState(StrEnum):
-    """Whether a filter works, lets the last sound out, or rests."""
-
-    ACTIVE = "active"
-    DRAINING = "draining"
-    ASLEEP = "asleep"
+    RMS = "RMS"
+    PEAK = "Peak"

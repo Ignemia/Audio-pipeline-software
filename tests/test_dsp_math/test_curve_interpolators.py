@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
 
-from tests.support.milestone_plan_loader import MilestonePlanLoader
+from src.dsp_math import CurveInterpolatorFactory, CurveKnots, CurveType
 
 X = np.array([5.0, 6.0, 7.5, 8.0, 10.0, 12.0, 14.0])
 Y = np.array([-6.0, 2.0, 2.0, 12.0, -9.0, 0.0, 6.0])
@@ -28,17 +28,14 @@ class TestCurveInterpolators:
     ) -> Any:
         """Evaluate the factory's curve of a type."""
         try:
-            req = MilestonePlanLoader.s_Require
-            knots_cls = req("M14", "src.dsp_math", "CurveKnots")
-            factory = req("M14", "src.dsp_math", "CurveInterpolatorFactory")
-            curve_type = req("M14", "src.dsp_math", "CurveType")(name)
-            knots = knots_cls(
+            curve_type = CurveType(name)
+            knots = CurveKnots(
                 x,
                 y,
                 np.zeros_like(x) if slopes is None else slopes,
                 np.zeros(len(x), dtype=bool) if manual is None else manual,
             )
-            return factory.s_Create(curve_type).m_evaluate(knots, query)
+            return CurveInterpolatorFactory.s_Create(curve_type).m_evaluate(knots, query)
         except Exception:
             raise
         finally:
@@ -186,6 +183,42 @@ class TestCurveInterpolators:
             np.testing.assert_allclose(
                 self.c_Curve("handles", FINE), PchipInterpolator(X, Y)(FINE), atol=1e-9
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("name", TYPES)
+    @pytest.mark.parametrize(("points", "level"), [(0, 0.0), (1, -4.5)])
+    def test_fewer_than_two_points_give_a_flat_curve(
+        self, name: str, points: int, level: float
+    ) -> None:
+        """No point draws 0 dB, a single point draws its own gain."""
+        try:
+            x = np.full(points, 9.0)
+            y = np.full(points, level)
+            query = np.array([5.0, 9.0, 14.0])
+            np.testing.assert_array_equal(self.c_Curve(name, query, x, y), np.full(3, level))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_every_curve_type_has_an_interpolator(self) -> None:
+        """A new CurveType without an entry is found here."""
+        try:
+            assert set(CurveInterpolatorFactory.TYPES) == set(CurveType)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("unknown", [None, "spiral", "arc"])
+    def test_unknown_type_is_refused(self, unknown: Any) -> None:
+        """Anything that is not a CurveType member raises instead of drawing another curve."""
+        try:
+            with pytest.raises(RuntimeError, match="s_Create failed"):
+                CurveInterpolatorFactory.s_Create(unknown)
         except Exception:
             raise
         finally:

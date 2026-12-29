@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from src.dsp_math import DspUnitConverter, TruePeakOversampler
+from src.dsp_math import DspUnitConverter
 from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig, SafetyLimiter
 from tests.support.live_geometry_constants import LiveGeometryConstants
 from tests.support.stage_test_constants import StageTestConstants
@@ -52,25 +52,6 @@ def Limiter_Make_Tone(
         t = np.arange(count, dtype=np.float64) / float(fix.RATE)
         amp = DspUnitConverter.s_DbToLinear(fix.TONE_DBFS)
         return (amp * np.sin(2.0 * math.pi * freq_hz * t)).astype(np.float32)
-    except Exception:
-        raise
-    finally:
-        pass
-
-
-def Limiter_True_Peak_Db(sig: np.ndarray) -> float:
-    """Measure independent 4x oversampled True-Peak amplitude in dBFS."""
-    try:
-        fix = LiveGeometryConstants
-        probe = TruePeakOversampler()
-        peaks = np.zeros(fix.BLOCK, dtype=np.float64)
-        worst = 0.0
-        for pos in range(0, sig.shape[0], fix.BLOCK):
-            cnt = min(fix.BLOCK, sig.shape[0] - pos)
-            worst = max(
-                worst, probe.m_detect_peaks_into(sig[pos : pos + cnt], peaks[:cnt], cnt)
-            )
-        return DspUnitConverter.s_LinearToDb(worst, floor_db=-120.0)
     except Exception:
         raise
     finally:

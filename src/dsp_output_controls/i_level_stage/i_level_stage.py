@@ -14,8 +14,11 @@ class ILevelStage(ABC):
         ...
 
     @abstractmethod
-    def m_process_inplace(self, buf: np.ndarray, n: int) -> bool:
-        """Apply the stage to buf[:n] in place."""
+    def m_process_inplace(self, audio_buffer: np.ndarray, sample_count: int) -> bool:
+        """Apply the stage to audio_buffer[:sample_count] in place.
+
+        False for refused arguments; an error is raised with its cause, for the fault log.
+        """
         ...
 
     @abstractmethod

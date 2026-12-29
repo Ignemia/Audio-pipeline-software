@@ -1,4 +1,4 @@
-"""Node CLI runner package."""
+"""One offline run of a node, from the command line to the written file."""
 
 from .node_cli_runner import NodeCliRunner
 

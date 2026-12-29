@@ -1,46 +1,40 @@
-"""Static logging facade for every DSP library (lane B: control paths, lane C: real-time ring)."""
+"""Static logging facade for every DSP library (control threads; audio-thread ring)."""
 
 import threading
 import time
-from collections import deque
 from collections.abc import Mapping
 
 from src.dsp_core.dsp_component_registry import DspComponentRegistry
+from src.dsp_core.dsp_deferred_log_queue import DspDeferredLogQueue
 from src.dsp_core.dsp_event_ring import DspEventRing
-from src.dsp_core.dsp_object_ring import DspObjectRing
+from src.dsp_core.dsp_log_entry import DspLogEntry
 from src.dsp_core.enums import DspEventCode, DspLogSeverity
 from src.dsp_core.i_dsp_log_sink import IDspLogSink
-
-_Deferred = tuple[DspLogSeverity, str, str, BaseException | None, Mapping[str, object]]
 
 
 class DspLog:
     """Forwards DSP-library log entries to the host-installed sink; silent without a sink.
 
-    Lane B (s_Debug..s_Critical) is for control paths only. Calls arriving on the thread marked as
+    s_Debug..s_Critical are for control threads only. Calls arriving on the thread marked as
     real-time are parked and delivered later from a drain thread, without a stack.
     """
 
-    DEFERRED_CAPACITY: int = 256
+    DEFERRED_CAPACITY: int = DspDeferredLogQueue.DEFAULT_CAPACITY
     STACK_SKIP_PUBLIC: int = 2
-    STACK_SKIP_NONE: int = -1
 
     __c_sink: IDspLogSink | None = None
     __c_rt_ident: int = 0
-    __c_deferred: deque[_Deferred] = deque(maxlen=DEFERRED_CAPACITY)
-    __c_deferred_dropped: int = 0
+    __c_deferred: DspDeferredLogQueue = DspDeferredLogQueue(DEFERRED_CAPACITY)
     __c_components: DspComponentRegistry = DspComponentRegistry()
     __c_events: DspEventRing = DspEventRing()
-    __c_objects: DspObjectRing = DspObjectRing()
 
     @staticmethod
     def s_InstallSink(sink: IDspLogSink | None) -> bool:
         """Install (or with None remove) the host sink; stale parked entries and events go."""
         try:
             DspLog.__c_sink = sink
-            DspLog.__c_deferred.clear()
+            DspLog.__c_deferred.m_clear()
             DspLog.__c_events.m_clear()
-            DspLog.__c_objects.m_clear()
             return True
         except Exception:
             return False
@@ -79,13 +73,21 @@ class DspLog:
             pass
 
     @staticmethod
-    def s_MarkRealtimeThread(clear: bool = False) -> bool:
-        """Mark the calling thread as the real-time DSP thread (clear=True removes its own mark)."""
+    def s_MarkRealtimeThread() -> bool:
+        """Mark the calling thread as the real-time DSP thread."""
         try:
-            me = threading.get_ident()
-            if not clear:
-                DspLog.__c_rt_ident = me
-            elif DspLog.__c_rt_ident == me:
+            DspLog.__c_rt_ident = threading.get_ident()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_UnmarkRealtimeThread() -> bool:
+        """Remove the real-time mark if the calling thread holds it."""
+        try:
+            if DspLog.__c_rt_ident == threading.get_ident():
                 DspLog.__c_rt_ident = 0
             return True
         except Exception:
@@ -107,10 +109,8 @@ class DspLog:
             if sink is None or not sink.m_is_enabled(severity):
                 return False
             if threading.get_ident() == DspLog.__c_rt_ident:
-                if len(DspLog.__c_deferred) >= DspLog.DEFERRED_CAPACITY:
-                    DspLog.__c_deferred_dropped += 1
-                DspLog.__c_deferred.append((severity, component, message, exc, fields))
-                return True
+                entry = DspLogEntry(severity, component, message, exc, fields)
+                return DspLog.__c_deferred.m_park(entry)
             return sink.m_write(severity, component, message, exc, fields, DspLog.STACK_SKIP_PUBLIC)
         except Exception:
             return False
@@ -124,12 +124,7 @@ class DspLog:
             sink = DspLog.__c_sink
             if sink is None:
                 return 0
-            delivered = 0
-            while DspLog.__c_deferred:
-                severity, component, message, exc, fields = DspLog.__c_deferred.popleft()
-                sink.m_write(severity, component, message, exc, fields, DspLog.STACK_SKIP_NONE)
-                delivered += 1
-            return delivered
+            return DspLog.__c_deferred.m_deliver(sink)
         except Exception:
             return 0
         finally:
@@ -137,19 +132,23 @@ class DspLog:
 
     @staticmethod
     def s_GetDeferredDropped() -> int:
-        """Return parked entries lost to the bounded queue (for status endpoints)."""
+        """Return parked entries lost to the bounded queue (part of the drain's loss report)."""
         try:
-            return DspLog.__c_deferred_dropped
+            return DspLog.__c_deferred.m_get_dropped()
         except Exception:
             return 0
         finally:
             pass
 
     @staticmethod
-    def s_RtEvent(code: DspEventCode, slot: int, a: float = 0.0, b: float = 0.0) -> bool:
-        """Lane C (audio thread): one numeric record into the ring; never locks or formats."""
+    def s_RtEvent(
+        code: DspEventCode, slot: int, first_value: float = 0.0, second_value: float = 0.0
+    ) -> bool:
+        """Audio thread: one numeric record into the ring; never locks or formats."""
         try:
-            return DspLog.__c_events.m_push(code, slot, a, b, time.perf_counter_ns())
+            return DspLog.__c_events.m_push(
+                code, slot, first_value, second_value, time.perf_counter_ns()
+            )
         except Exception:
             return False
         finally:
@@ -157,15 +156,11 @@ class DspLog:
 
     @staticmethod
     def s_RtException(slot: int, exc: BaseException, count: float = 0.0) -> bool:
-        """Lane C (audio thread): park the caught exception and push a NODE_EXCEPTION event."""
+        """Audio thread: push a NODE_EXCEPTION event that carries the caught exception."""
         try:
-            index = DspLog.__c_objects.m_put(exc)
-            pushed = DspLog.__c_events.m_push(
-                DspEventCode.NODE_EXCEPTION, slot, count, float(index), time.perf_counter_ns()
+            return DspLog.__c_events.m_push(
+                DspEventCode.NODE_EXCEPTION, slot, count, 0.0, time.perf_counter_ns(), exc
             )
-            if not pushed and index >= 0:
-                DspLog.__c_objects.m_take(index)
-            return pushed
         except Exception:
             return False
         finally:
@@ -178,16 +173,6 @@ class DspLog:
             return DspLog.__c_events
         except Exception:
             return DspEventRing()
-        finally:
-            pass
-
-    @staticmethod
-    def s_GetObjectRing() -> DspObjectRing:
-        """Consumer access to parked exceptions."""
-        try:
-            return DspLog.__c_objects
-        except Exception:
-            return DspObjectRing()
         finally:
             pass
 

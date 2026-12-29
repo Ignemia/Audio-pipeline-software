@@ -50,20 +50,14 @@ class TestAudioNodeContract:
             pass
 
     def test_parameter_get_and_set(self) -> None:
-        """Verify parameter storage, retrieval, and error reporting on missing keys."""
+        """Verify parameter storage and retrieval."""
         try:
             node = DummyGainNode(default_gain=2.5)
-            get_res = node.m_get_parameter("gain")
-            assert get_res.m_is_ok()
-            assert get_res.m_get_data() == 2.5
+            assert node.m_parameters["gain"] == 2.5
 
             set_res = node.m_set_parameter("gain", 4.0)
             assert set_res.m_is_ok()
-            assert node.m_get_parameter("gain").m_get_data() == 4.0
-
-            missing_res = node.m_get_parameter("non_existent")
-            assert missing_res.m_is_err()
-            assert missing_res.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert node.m_parameters["gain"] == 4.0
         except Exception:
             raise
         finally:
@@ -104,7 +98,7 @@ class TestAudioNodeContract:
 
             telemetry = node.m_get_telemetry()
             assert not telemetry.m_is_bypassed()
-            assert telemetry.m_get_execution_time_ns() >= 0
+            assert telemetry.m_get_execution_time_ns() > 0
         except Exception:
             raise
         finally:
@@ -123,6 +117,36 @@ class TestAudioNodeContract:
             np.testing.assert_array_equal(output_signal, input_signal)
             assert node.m_get_telemetry().m_is_bypassed()
             assert node.m_get_telemetry().m_get_execution_time_ns() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_reset_is_not_reported_as_success(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A new sample rate with a node that cannot reset is an error."""
+        try:
+            node = DummyGainNode()
+            monkeypatch.setattr(node, "m_reset", lambda: False)
+            result = node.m_set_sample_rate(44100)
+            assert result.m_is_err()
+            assert node.m_get_sample_rate() == 44100
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_refused_mode_or_switch_ends_the_batch(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The batch reports the refusal instead of 'applied'."""
+        try:
+            node = DummyGainNode()
+            monkeypatch.setattr(node, "m_set_config_mode", lambda _mode: False)
+            assert node.m_apply_parameter_batch({}, mode=NodeConfigMode.ADVANCED).m_is_err()
+            monkeypatch.setattr(node, "m_set_enabled", lambda _enabled: False)
+            assert node.m_apply_parameter_batch({}, enabled=False).m_is_err()
         except Exception:
             raise
         finally:

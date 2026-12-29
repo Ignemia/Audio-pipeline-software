@@ -45,3 +45,17 @@ class TestServiceResult:
             raise
         finally:
             pass
+
+    def test_a_failure_is_handed_on_with_its_code(self) -> None:
+        """Message and code stay; only the data is the caller's. A success becomes an ERROR."""
+        try:
+            refused: ServiceResult[int] = ServiceResult.s_Err("no", StatusCode.CONFLICT, 3)
+            handed_on: ServiceResult[bool] = refused.m_as_error(False)
+            assert handed_on.m_is_err() and handed_on.m_get_code() == StatusCode.CONFLICT
+            assert handed_on.m_get_message() == "no" and handed_on.m_get_data() is False
+            empty: ServiceResult[bool] = ServiceResult.s_Ok(None, "nothing").m_as_error()
+            assert empty.m_is_err() and empty.m_get_code() == StatusCode.ERROR
+        except Exception:
+            raise
+        finally:
+            pass

@@ -1,4 +1,4 @@
-"""Instant rise and limited fall for a whole spectrum."""
+"""Instant rise and limited fall for a whole spectrum or a single level."""
 
 import math
 
@@ -16,6 +16,26 @@ class DecayBallistics:
             self.__m_shown_db: np.ndarray = np.full(max(0, band_count), floor_db)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing DecayBallistics: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_StepLevel(
+        shown_db: float,
+        level_db: float,
+        fall_db_per_s: float,
+        elapsed_s: float,
+        floor_db: float,
+    ) -> float:
+        """One level with the same ballistics; plain numbers, so it may run on the audio thread."""
+        try:
+            held_db = shown_db
+            if fall_db_per_s > 0.0 and math.isfinite(elapsed_s) and elapsed_s > 0.0:
+                held_db -= fall_db_per_s * elapsed_s
+            held_db = max(held_db, floor_db)
+            return level_db if level_db > held_db else held_db  # a NaN level never wins
+        except Exception as exc:
+            raise RuntimeError("DecayBallistics.s_StepLevel failed") from exc
         finally:
             pass
 

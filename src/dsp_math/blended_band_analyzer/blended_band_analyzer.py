@@ -2,14 +2,16 @@
 
 import numpy as np
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_math.band_power_analyzer import BandPowerAnalyzer
+from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
 
 
 class BlendedBandAnalyzer:
     """Joins two FFT lengths without a step (docs/dsp_research/realtime_spectrum.md)."""
 
-    REFERENCE_RATE: int = 48000
+    REFERENCE_RATE: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
     LONG_LENGTH: int = 8192
     SHORT_LENGTH: int = 2048
     BLEND_START_HZ: float = 1131.0
@@ -18,9 +20,9 @@ class BlendedBandAnalyzer:
     REFERENCE_HZ: float = 1000.0
     LOWEST_HZ: float = 20.0
     HIGHEST_HZ: float = 20000.0
-    FLOOR_DB: float = -120.0
+    FLOOR_DB: float = DspBaseConstants.SILENCE_DBFS
     CEILING_DB: float = 24.0
-    MIN_POWER: float = 1e-12
+    MIN_POWER: float = DspPrimitiveConstants.EPSILON  # the power of SILENCE_DBFS
 
     def __init__(self, sample_rate: int) -> None:
         """Prepare both lengths for the sample rate."""
@@ -56,7 +58,11 @@ class BlendedBandAnalyzer:
         """Return the band centres whose upper edge stays below half the sample rate."""
         try:
             ratio = BandPowerAnalyzer.OCTAVE_RATIO
-            steps = np.arange(-7 * cls.BANDS_PER_OCTAVE, 6 * cls.BANDS_PER_OCTAVE)
+            # Whole band steps from the reference that enclose LOWEST_HZ..HIGHEST_HZ.
+            limits_hz = np.array([cls.LOWEST_HZ, cls.HIGHEST_HZ])
+            limit_steps = np.log(limits_hz / cls.REFERENCE_HZ) / np.log(ratio)
+            limit_steps *= cls.BANDS_PER_OCTAVE
+            steps = np.arange(int(np.floor(limit_steps[0])), int(np.ceil(limit_steps[1])) + 1)
             centers = cls.REFERENCE_HZ * ratio ** (steps / cls.BANDS_PER_OCTAVE)
             upper_edges = centers * ratio ** (BandPowerAnalyzer.BAND_WIDTH_OCTAVES / 2.0)
             in_range = (centers >= cls.LOWEST_HZ) & (centers <= cls.HIGHEST_HZ)
@@ -95,28 +101,25 @@ class BlendedBandAnalyzer:
             pass
 
     def m_analyze_into(self, samples: np.ndarray, levels_db: np.ndarray) -> int:
-        """Write the band levels of the newest samples (0 dB = full-scale sine)."""
+        """Write the band levels of the newest samples (0 dB = full-scale sine).
+
+        Returns the band count. Raises when the levels cannot be measured.
+        """
         try:
             if levels_db.shape != self.__m_centers_hz.shape:
-                return 0
-            if (
-                self.__m_long_powers.shape[0] > 0
-                and self.__m_long.m_analyze_into(samples, self.__m_long_powers) == 0
-            ):
-                return 0
-            if (
-                self.__m_short_powers.shape[0] > 0
-                and self.__m_short.m_analyze_into(samples, self.__m_short_powers) == 0
-            ):
-                return 0
+                raise ValueError(f"levels has {levels_db.shape}, not {self.__m_centers_hz.shape}")
+            if self.__m_long_powers.shape[0] > 0:
+                self.__m_long.m_analyze_into(samples, self.__m_long_powers)
+            if self.__m_short_powers.shape[0] > 0:
+                self.__m_short.m_analyze_into(samples, self.__m_short_powers)
             levels_db.fill(0.0)
             levels_db[self.__m_long_bands] += self.__m_long_share * self.__m_long_powers
             levels_db[self.__m_short_bands] += self.__m_short_share * self.__m_short_powers
-            converted = DspUnitConverter.s_PowerToDbInto(
-                levels_db, self.MIN_POWER, self.FLOOR_DB, self.CEILING_DB
+            DspUnitConverter.s_PowerToDbInto(
+                levels_db, levels_db, self.MIN_POWER, self.FLOOR_DB, self.CEILING_DB
             )
-            return int(levels_db.shape[0]) if converted else 0
-        except Exception:
-            return 0
+            return int(levels_db.shape[0])
+        except Exception as exc:
+            raise RuntimeError(f"Band levels cannot be measured: {exc}") from exc
         finally:
             pass

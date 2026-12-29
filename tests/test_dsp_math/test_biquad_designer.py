@@ -1,8 +1,10 @@
 """Unit tests for BiquadDesigner Butterworth SOS filter design and BiquadSosCascade."""
 
 import math
+from typing import Any
 
 import numpy as np
+import pytest
 from scipy import signal
 
 from src.dsp_math import BiquadDesigner, BiquadSosCascade, FilterKind
@@ -45,6 +47,19 @@ class TestBiquadDesigner:
             out = np.zeros(MathTestConstants.N, dtype=np.float32)
             cascade.m_process_into(np.ones(MathTestConstants.N, dtype=np.float32), out)
             assert abs(float(out[-1])) < 1e-3
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("kind", "order"), [(FilterKind.LOWPASS, 0), (FilterKind.HIGHPASS, -2), (None, 2)]
+    )
+    def test_refused_design_has_no_sections(self, kind: Any, order: int) -> None:
+        """An order below 1 or a missing filter kind gives an empty SOS matrix."""
+        try:
+            sos = BiquadDesigner.s_ButterSos(kind, order, 0.1)
+            assert sos.shape == (0, BiquadSosCascade.SOS_COLUMNS)
         except Exception:
             raise
         finally:

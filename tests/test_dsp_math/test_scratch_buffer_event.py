@@ -23,7 +23,7 @@ class TestScratchBufferEvent:
             assert grown.shape[0] == 32
             events = ring.m_drain(10)
             assert len(events) == 1
-            code, _slot, a, b, _t = events[0]
+            code, _slot, a, b, _t, _payload = events[0]
             assert code == int(DspEventCode.SCRATCH_REALLOCATED)
             assert (a, b) == (8.0, 32.0)
         except Exception:

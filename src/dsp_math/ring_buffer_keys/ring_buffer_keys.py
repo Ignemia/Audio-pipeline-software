@@ -2,7 +2,7 @@
 
 
 class RingBufferKeys:
-    """Canonical dictionary keys for ring buffer metrics serialization."""
+    """Use these names when ring buffer metrics become a dictionary."""
 
     CAPACITY: str = "capacity"
     UNREAD_SAMPLES: str = "unread_samples"

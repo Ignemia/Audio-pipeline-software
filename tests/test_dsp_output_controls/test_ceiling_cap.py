@@ -1,6 +1,7 @@
 """Unit tests for CeilingCap ceiling enforcement, clip counters, and validation."""
 
 import numpy as np
+import pytest
 
 from src.dsp_output_controls import LevelStageConstants
 from tests.support.stage_test_constants import StageTestConstants
@@ -67,6 +68,36 @@ class TestCeilingCap:
                     np.isfinite(buf).all()
                     and float(np.max(np.abs(buf))) <= LevelStageConstants.SAFETY_LIMIT
                 )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("rate", [StageTestConstants.RATE, 2 * StageTestConstants.RATE])
+    def test_a_cap_changed_while_running_glides_to_its_value(self, rate: int) -> None:
+        """With 10 ms smoothing the ceiling moves without a step and no sample is above it."""
+        try:
+            cap = Stage_Make_Cap()
+            assert cap.m_set_smooth_ms(10.0) and cap.m_configure(rate)
+            loud = np.full(StageTestConstants.BLOCK, 0.9, dtype=np.float32)
+            first = loud.copy()
+            assert cap.m_process_inplace(first, StageTestConstants.BLOCK)
+            assert cap.m_set_cap_db(-12.0).m_is_ok()
+            blocks, hits = [first], 0
+            for _ in range(rate // 10 // StageTestConstants.BLOCK):
+                buf = loud.copy()
+                assert cap.m_process_inplace(buf, StageTestConstants.BLOCK)
+                hits += cap.m_get_last_cap_hits()
+                blocks.append(buf)
+            out = np.concatenate(blocks).astype(np.float64)
+            target = 10.0 ** (-12.0 / 20.0)
+            steps = np.arange(1, out.shape[0] - StageTestConstants.BLOCK + 1)
+            moving = target + (1.0 - target) * np.exp(-steps / (0.010 * rate))
+            expected = np.minimum(np.float32(0.9), moving)
+            np.testing.assert_allclose(out[StageTestConstants.BLOCK :], expected, atol=1e-6)
+            assert float(np.max(np.abs(np.diff(out)))) < 2.0 / (0.010 * rate)
+            assert abs(out[-1] - target) < 1e-4
+            assert hits == int(np.count_nonzero(np.float32(0.9) > moving.astype(np.float32)))
         except Exception:
             raise
         finally:
