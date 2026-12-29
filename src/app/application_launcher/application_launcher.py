@@ -376,10 +376,11 @@ class ApplicationLauncher:
             if self.m_is_stop_requested():
                 return self.__m_end_after_signal()
             if start_res.m_is_err():
-                self.__m_signals.m_restore()
                 ConsoleNotice.s_Problem(
                     f"{LauncherConstants.MSG_STARTUP_ERR}: {start_res.m_get_message()}"
                 )
+                self.m_stop()  # the microphone and the outputs may be open already
+                self.__m_signals.m_restore()
                 return AppExitCode.FAILED
 
             while self.__m_running and not self.m_is_stop_requested():

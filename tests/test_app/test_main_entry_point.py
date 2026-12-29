@@ -224,12 +224,14 @@ class TestMainEntryPoint:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """The reason is printed, and Ctrl+C keeps its normal meaning."""
+        """The reason is printed, everything is closed, and Ctrl+C keeps its normal meaning."""
         rig = LauncherRig(tmp_path, monkeypatch)
         try:
             before = signal.getsignal(signal.SIGINT)
             monkeypatch.setattr(application_launcher, "HttpControlServerService", self.c_Fail)
             assert rig.m_launcher.m_run_blocking() == 1
+            assert rig.m_streams.m_open_count > 0  # the engine starts before the server
+            assert rig.m_launcher.m_get_audio_engine().m_is_running() is False
             printed = capsys.readouterr()
             assert "no such device" in printed.out + printed.err
             assert signal.getsignal(signal.SIGINT) is before
