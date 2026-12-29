@@ -189,6 +189,7 @@ class LayoutCheck {
       await new Promise((done) => setTimeout(done, ${TWO_READINGS_MS})); return true;`);
   }
 
+  /** Run code in the page, with the helpers at hand, and return its value. */
   private step<Value = boolean>(code: string): Promise<Value> {
     return this.browser.evaluate<Value>(`(async () => { ${HELPERS} ${code} })()`);
   }

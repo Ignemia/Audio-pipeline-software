@@ -50,6 +50,7 @@ function answerTo(key: string, { size, shown, setup, hasWeakMic }: Served): obje
   return { success: true, code: 'OK', message: '', data };
 }
 
+/** Stream the sample readings to the page until it closes the connection. */
 function sendTelemetry(answer: ServerResponse, served: Served): void {
   answer.writeHead(200, { 'content-type': 'text/event-stream' });
   let count = 0;

@@ -57,6 +57,7 @@ const ESCAPE_ACTIONS: Record<EscapeTarget, () => unknown> = {
   nothing: () => false,
 };
 
+/** Escape closes what is open on top; with nothing open on the Settings page it discards the changes there. */
 function onKeydown(ev: KeyboardEvent): void {
   // Escape in an open list only closes the list.
   if (ev.key !== 'Escape' || ev.target instanceof HTMLOptionElement) return;
@@ -72,6 +73,7 @@ function onKeydown(ev: KeyboardEvent): void {
   ESCAPE_ACTIONS[target]();
 }
 
+/** A press outside an open help text and its button closes the help. */
 function onPointerDown(ev: PointerEvent): void {
   const target = ev.target as HTMLElement;
   if (ui.help && !target.closest('.ra-help-popover') && !target.classList.contains('ra-help-btn')) closeHelp();

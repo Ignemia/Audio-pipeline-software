@@ -62,6 +62,7 @@ export class HiddenBrowser {
     socket.onmessage = ({ data }) => this.take(JSON.parse(String(data)) as Reply);
   }
 
+  /** Start the browser at this path, without a window and with an empty profile, and connect to its page. */
   static async open(path: string): Promise<HiddenBrowser> {
     const profile = mkdtempSync(join(tmpdir(), 'layout-check-'));
     const program = spawn(path, [...FLAGS, `--user-data-dir=${profile}`], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
@@ -88,6 +89,7 @@ export class HiddenBrowser {
     return String((await this.send('Browser.getVersion')).product);
   }
 
+  /** Give the page a window of this size, in pixels. */
   async resize(width: number, height: number): Promise<boolean> {
     await this.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     return true;
@@ -100,6 +102,7 @@ export class HiddenBrowser {
     return true;
   }
 
+  /** Load the page at this address anew. */
   async show(address: string): Promise<boolean> {
     // The same address with another hash would not load the page again.
     await this.send('Page.navigate', { url: 'about:blank' });
@@ -130,6 +133,7 @@ export class HiddenBrowser {
     return true;
   }
 
+  /** Send a command to the browser; the promise holds its result, or fails with its error. */
   private send(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
     const id = ++this.lastId;
     return new Promise((done, fail) => {
@@ -138,6 +142,7 @@ export class HiddenBrowser {
     });
   }
 
+  /** Hand a reply of the browser to the command that waits for it. */
   private take({ id, result, error }: Reply): void {
     const waiting = this.waiting.get(id ?? 0);
     if (!waiting) return;
