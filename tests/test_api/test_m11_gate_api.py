@@ -15,6 +15,7 @@ from src.dsp_nodes.gate import (
     GateState,
     GateTelemetryKeys,
 )
+from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
 from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 
@@ -22,38 +23,19 @@ class TestM11NoiseGateApi:
     """End-to-end HTTP integration coverage for Milestone 11 Noise Gate."""
 
     def test_fresh_test_env_boot_chain_and_gate_defaults(self, tmp_path: Path) -> None:
-        """Fresh --test-env boot chains input->aec->gate->comp->limiter->output with defaults."""
+        """Fresh --test-env boot chains the finished nodes and sets the gate defaults."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code_g, graph_resp = h.m_request_json("GET", "/api/graph")
             assert code_g == 200
-            assert graph_resp["data"]["ordered_ids"] == [
-                "input",
-                "gate",
-                "aec",
-                "hpf",
-                "speech_gate",
-                "eq",
-                "limiter",
-                "comp",
-                "output",
-            ]
+            assert graph_resp["data"]["ordered_ids"] == list(CompLimiterApiConstants.V4_CHAIN)
 
             code_s, state_resp = h.m_request_json("GET", "/api/state")
             assert code_s == 200
             env = state_resp["data"][ApiResponseKeys.ENVIRONMENT]
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
-                "input",
-                "gate",
-                "aec",
-                "hpf",
-                "speech_gate",
-                "denoise",
-                "eq",
-                "limiter",
-                "comp",
-                "output",
-            ]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == list(
+                CompLimiterApiConstants.IMPLEMENTED_NODES
+            )
 
             code_n, node_resp = h.m_request_json("GET", "/api/nodes/gate")
             assert code_n == 200

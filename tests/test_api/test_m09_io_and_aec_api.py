@@ -15,6 +15,7 @@ from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_graph import AuditionMode, GraphConstants
 from src.dsp_nodes.aec import AecDelayMode, AecParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
+from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
 from tests.support.m09_api_harness import M09ApiHarness
 
 
@@ -74,29 +75,10 @@ class TestM09IoAndAecApi:
             _, st0 = h.m_request_json("GET", "/api/state")
             active0 = st0["data"]["settings"]["graph"]["active_nodes"]
             env = st0["data"][ApiResponseKeys.ENVIRONMENT]
-            assert active0 == [
-                "input",
-                "gate",
-                "aec",
-                "hpf",
-                "speech_gate",
-                "eq",
-                "limiter",
-                "comp",
-                "output",
-            ]
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
-                "input",
-                "gate",
-                "aec",
-                "hpf",
-                "speech_gate",
-                "denoise",
-                "eq",
-                "limiter",
-                "comp",
-                "output",
-            ]
+            assert active0 == list(CompLimiterApiConstants.V4_CHAIN)
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == list(
+                CompLimiterApiConstants.IMPLEMENTED_NODES
+            )
             assert h.m_engine.m_is_loopback_wanted() is True
 
             code_rem, rem_resp = h.m_request_json(
