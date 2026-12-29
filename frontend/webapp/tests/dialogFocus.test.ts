@@ -5,6 +5,7 @@ import { nextTick } from 'vue';
 import './appHarness.ts';
 import { body, firePage, mountComponent, PageNode } from './mountComponent.ts';
 
+const { default: RaAddNodeDropup } = await import('../src/components/RaAddNodeDropup.vue');
 const { default: RaContextMenu } = await import('../src/components/RaContextMenu.vue');
 const { default: RaHelpPopover } = await import('../src/components/RaHelpPopover.vue');
 const { default: RaImportReportModal } = await import('../src/components/RaImportReportModal.vue');
@@ -126,4 +127,15 @@ test('the right-click menu gives the focus back before it does what was chosen',
   menu.find('button').focus();
   menu.find('button').fire('click');
   assert.equal(wasBack, true);
+});
+
+test('Escape in the menu of the filters puts the focus on its button, and leaves a focus elsewhere alone', () => {
+  const { page: menu } = mountComponent(RaAddNodeDropup);
+  for (const [inside, end] of [[menu.find('.ra-add-node__action'), menu.find('#ra-btn-add-node')], [opener, opener]]) {
+    ui.dropupOpen = true;
+    inside.focus();
+    firePage(document, 'keydown', { key: 'Escape' });
+    assert.equal(ui.dropupOpen, false);
+    assert.ok(hasFocus(end));
+  }
 });

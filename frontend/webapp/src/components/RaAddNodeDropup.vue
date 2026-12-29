@@ -11,6 +11,7 @@ import { isNodeActive, ui } from '../workstation/wsState';
 import RaConfirmButton from './RaConfirmButton.vue';
 
 const wrapperRef = ref<HTMLElement | null>(null);
+const openButtonRef = ref<HTMLElement | null>(null);
 
 const sections = computed(() => addNodeSections((id) => addBlockedReason(id)?.menu ?? null));
 
@@ -45,9 +46,11 @@ function onDocPointerDown(ev: PointerEvent): void {
   if (wrapperRef.value && !wrapperRef.value.contains(ev.target as Node)) ui.dropupOpen = false;
 }
 
-/** Escape closes the menu. */
+/** Escape closes the menu; a focus inside it goes to the button, or it would be lost with the menu. */
 function onKey(ev: KeyboardEvent): void {
-  if (ev.key === 'Escape') ui.dropupOpen = false;
+  if (ev.key !== 'Escape' || !ui.dropupOpen) return;
+  if (wrapperRef.value?.contains(document.activeElement)) openButtonRef.value?.focus({ preventScroll: true });
+  ui.dropupOpen = false;
 }
 
 useListener(document, 'pointerdown', onDocPointerDown);
@@ -56,7 +59,7 @@ useListener(document, 'keydown', onKey);
 
 <template>
   <div id="ra-add-node-wrapper" ref="wrapperRef" class="ra-add-node">
-    <button id="ra-btn-add-node" type="button" class="ra-add-node__open" :class="{ 'is-open': ui.dropupOpen }" title="Add filter" aria-label="Add filter" aria-controls="ra-node-dropup-menu" :aria-expanded="ui.dropupOpen" @click="toggleDropup">
+    <button id="ra-btn-add-node" ref="openButtonRef" type="button" class="ra-add-node__open" :class="{ 'is-open': ui.dropupOpen }" title="Add filter" aria-label="Add filter" aria-controls="ra-node-dropup-menu" :aria-expanded="ui.dropupOpen" @click="toggleDropup">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
     </button>
     <div id="ra-node-dropup-menu" class="ra-add-node__menu" :class="{ 'is-open': ui.dropupOpen }">
