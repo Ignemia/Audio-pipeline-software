@@ -5,7 +5,7 @@ import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import {
   DENOISE_DEMANDING, DENOISE_LIMIT_MAX_DB, DENOISE_LIMIT_MIN_DB, DENOISE_PRESETS, DENOISE_STABILITY_MAX_MS,
-  DENOISE_DEFAULT_LIMIT_DB, DENOISE_FALLBACK_ENGINE, denoisePresetFor, denoiseStrengthText,
+  DENOISE_DEFAULT_LIMIT_DB, DENOISE_FALLBACK_ENGINE, denoisePresetFor, denoiseStrengthText, type DenoisePresetId,
 } from '../../constants/denoiseConstants';
 import { denoiseStore, refreshDenoiseStatus } from '../../workstation/denoiseStore';
 import { usePolling } from '../../workstation/polling';
@@ -45,7 +45,7 @@ function setLimit(value: string): void {
 }
 
 /** Apply one of the strength presets. */
-function setPreset(id: string, presetLimit: number): void {
+function setPreset(id: DenoisePresetId, presetLimit: number): void {
   props.nodeState.limit = presetLimit;
   clearPresetSelection();
   applyPopupToggle('preset', id);
