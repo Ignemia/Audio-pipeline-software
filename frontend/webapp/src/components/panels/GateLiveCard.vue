@@ -40,7 +40,7 @@ const stateClass = computed(() => {
 
 /** A level as a place on the track, in percent. */
 const placeOf = (db: number): string => `${levelPercent(db).toFixed(1)}%`;
-/** Where the bar and the measured markers stand; a marker without a reading keeps its nominal place. */
+/** Where the bar and the measured markers stand; an effective threshold without a reading keeps its nominal place. */
 const places = computed(() => {
   const reading = live.value;
   const floorDb = reading?.floorDb ?? null;
@@ -48,7 +48,7 @@ const places = computed(() => {
   const effOpen = reading?.effOpen ?? null;
   return {
     bar: reading ? { width: placeOf(reading.envDb) } : undefined,
-    floor: floorDb === null ? '18.8%' : placeOf(floorDb),
+    floor: floorDb === null ? null : placeOf(floorDb),
     effectiveClose: effClose === null ? `${closePct.value}%` : placeOf(effClose),
     effectiveOpen: effOpen === null ? `${threshPct.value}%` : placeOf(effOpen),
   };
@@ -73,6 +73,7 @@ const stateText = computed(() => {
     <div class="ra-gate-live-track">
       <div id="gate-live-bar" class="ra-gate-live-fill" :style="places.bar"></div>
       <div
+        v-if="places.floor !== null"
         id="gate-live-floor-marker"
         class="ra-gate-floor-marker"
         :style="{ left: places.floor }"

@@ -150,15 +150,12 @@ function ancInputView(nodeState: NodeBaseState): CardView {
 
 /** The card of the noise canceller that works from the reference microphone. */
 function ancFilterView(nodeState: NodeBaseState): CardView {
-  const perStrength = AncUiConstants.PHASE_MATCH_PCT_PER_STRENGTH;
-  const match = num(nodeState.strength) * perStrength + AncUiConstants.PHASE_MATCH_BASE_PCT;
   return {
     badge: '2-IN · 1-OUT',
     badgeClass: '',
     rows: [
       { label: 'Inputs:', value: 'Main + Ref', color: 'var(--status-amber)' },
       savedRow('Cancellation:', 'stat-anc-depth', nodeState),
-      { label: 'Phase Match:', value: `${Math.round(match)}% Aligned`, id: 'stat-anc-match' },
     ],
   };
 }

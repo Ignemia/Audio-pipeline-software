@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // The live level display of the compressor's Basic view; an example moves while nothing is reported.
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { clampNumber } from '../../../../shared/src/types/common';
 import { CompressorUiConstants } from '../../constants/compressorUiConstants';
 import { SILENCE_TEXT } from '../../constants/levelMeterUiConstants';
-import { compMetrics, levelPercent, lufsText, type Metrics } from '../../workstation/liveTelemetry';
+import { compMetrics, dbText, levelPercent, lufsText, type Metrics } from '../../workstation/liveTelemetry';
+import { numOrNull } from '../../workstation/apiValues';
 import { signedText } from '../../workstation/minusSign';
 import { bridge } from '../../workstation/wsState';
 import HelpBtn from './HelpBtn.vue';
@@ -15,9 +16,10 @@ const props = defineProps<{ whisperBoost: number; yellTame: number; targetVolume
 // Animation of the Basic mode level normalizer.
 const barWidth = ref('');
 const levelText = ref('');
-const livePill = ref<string | null>(null);
-const liveWhisper = ref<string | null>(null);
-const liveScream = ref<string | null>(null);
+const NO_VALUE = dbText(null, 'dB');
+const pillText = ref('');
+const whisperText = ref(NO_VALUE);
+const screamText = ref(NO_VALUE);
 let animTime = 0;
 
 /** The level the display shows: the compressor's own, else the output's, else silence. */
@@ -25,6 +27,16 @@ function outputLevel(reading: Metrics | null, telem: Record<string, unknown>): n
   const own = reading?.[CompressorUiConstants.TELEM_OUTPUT_DBFS];
   if (typeof own === 'number') return own;
   return typeof telem.output_rms_dbfs === 'number' ? telem.output_rms_dbfs : CompressorUiConstants.METER_FLOOR_DB;
+}
+
+/** Show what the compressor measured; dashes while it reports nothing. */
+function showCompressorReading(reading: Metrics | null): void {
+  const boost = numOrNull(reading?.[CompressorUiConstants.TELEM_WHISPER_BOOST_DB]);
+  const reduction = numOrNull(reading?.[CompressorUiConstants.TELEM_GAIN_REDUCTION_DB]);
+  whisperText.value = boost === null ? NO_VALUE : `+${boost.toFixed(1)} dB`;
+  screamText.value = dbText(reduction, 'dB');
+  if (reduction === null) pillText.value = '● No reading';
+  else pillText.value = reduction < CompressorUiConstants.COMPRESSING_GAIN_REDUCTION_DB ? '● Compressing' : '● Live Signal';
 }
 
 /** One frame of the level display: live values, or an example while there are none. */
@@ -38,17 +50,9 @@ function frame(): void {
     const floorDb = CompressorUiConstants.METER_FLOOR_DB;
     levelText.value = outDb <= floorDb ? SILENCE_TEXT : `${outDb.toFixed(1)} dB`;
     barWidth.value = `${Math.round(levelPercent(outDb, floorDb))}%`;
-    if (fullReading) {
-      const boost = fullReading[CompressorUiConstants.TELEM_WHISPER_BOOST_DB];
-      if (typeof boost === 'number') liveWhisper.value = `+${boost.toFixed(1)} dB`;
-      const reduction = fullReading[CompressorUiConstants.TELEM_GAIN_REDUCTION_DB];
-      if (typeof reduction === 'number') {
-        liveScream.value = `${reduction.toFixed(1)} dB`;
-        const isCompressing = reduction < CompressorUiConstants.COMPRESSING_GAIN_REDUCTION_DB;
-        livePill.value = isCompressing ? '● Compressing' : '● Live Signal';
-      }
-    }
+    showCompressorReading(fullReading);
   } else {
+    showCompressorReading(null);
     const cycle = Math.sin(animTime * 1.8);
     const subCycle = Math.sin(animTime * 0.7);
     const raw = clampNumber(0.5 + 0.35 * cycle + 0.15 * subCycle, 0.08, 0.96);
@@ -59,14 +63,6 @@ function frame(): void {
     barWidth.value = `${Math.round(out * 100)}%`;
   }
 }
-
-// A changed Basic choice makes the reading it produced out of date.
-watch(() => props.whisperBoost, () => {
-  liveWhisper.value = null;
-});
-watch(() => props.yellTame, () => {
-  liveScream.value = null;
-});
 
 const lufs = computed(() => {
   const compReading = compMetrics(bridge.latestTelemetry);
@@ -83,7 +79,7 @@ useAnimationLoop(frame);
         <span>Dynamic Vocal Normalizer</span>
         <HelpBtn help-key="comp_whisper_boost" />
       </span>
-      <span id="norm-status-pill" class="ra-normalizer-status-pill">{{ livePill ?? '● Uniform Output' }}</span>
+      <span id="norm-status-pill" class="ra-normalizer-status-pill">{{ pillText }}</span>
     </div>
     <div class="ra-normalizer-visual-wrap">
       <div class="ra-normalizer-meter-lane">
@@ -99,8 +95,8 @@ useAnimationLoop(frame);
       </div>
     </div>
     <div class="ra-normalizer-telemetry-row">
-      <div class="ra-telem-pill ra-pill-whisper"><span>Whisper Lift:</span><strong id="telem-whisper-val">{{ liveWhisper ?? `+${whisperBoost.toFixed(1)} dB` }}</strong></div>
-      <div class="ra-telem-pill ra-pill-scream"><span>Scream Tamed:</span><strong id="telem-scream-val">{{ liveScream ?? `-${(yellTame * 0.12).toFixed(1)} dB` }}</strong></div>
+      <div class="ra-telem-pill ra-pill-whisper"><span>Whisper Lift:</span><strong id="telem-whisper-val">{{ whisperText }}</strong></div>
+      <div class="ra-telem-pill ra-pill-scream"><span>Scream Tamed:</span><strong id="telem-scream-val">{{ screamText }}</strong></div>
       <div class="ra-telem-pill ra-pill-target"><span>Target Vocal Level:</span><strong id="telem-target-val">{{ signedText(targetVolume) }} dB</strong></div>
       <div class="ra-telem-pill ra-pill-lufs"><span>Momentary Loudness:</span><strong id="telem-comp-lufs">{{ lufs }}</strong></div>
     </div>

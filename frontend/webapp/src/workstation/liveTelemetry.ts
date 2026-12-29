@@ -90,6 +90,13 @@ export function lufsText(value: unknown): string {
   return withMinusSign(`${value.toFixed(1)} LUFS`);
 }
 
+/** What the echo cancellation measured; null when the packet holds nothing from one that runs. */
+export function aecMetrics(telem: Record<string, unknown> | null): Metrics | null {
+  if (!telem || isBypassed(telem, 'aec')) return null;
+  const metrics = nodeCustomMetrics(telem, 'aec');
+  return metrics && Object.keys(metrics).length > 0 ? metrics : null;
+}
+
 /** Same rule for the limiter when it reports no custom metrics. */
 export function limiterMetrics(telem: Record<string, unknown> | null): Metrics | null {
   if (!telem || isBypassed(telem, 'limiter')) return null;

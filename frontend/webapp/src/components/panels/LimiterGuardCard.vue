@@ -1,21 +1,26 @@
 <script setup lang="ts">
 // The live level display of the limiter's Basic view; an example moves while nothing is reported.
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { LimiterUiConstants } from '../../constants/limiterUiConstants';
 import { dbToMeterPct } from '../../workstation/limiterMeter';
 import { SILENCE_TEXT } from '../../constants/levelMeterUiConstants';
-import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
+import { limiterGuardText } from '../../workstation/limiterGuardText';
+import { limiterMetrics } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';
 import HelpBtn from './HelpBtn.vue';
 import { useAnimationLoop } from '../../workstation/useAnimationLoop';
 
-const props = defineProps<{ ceiling: number; lookahead: number }>();
+const props = defineProps<{ ceiling: number; lookahead: number; isBypassed: boolean }>();
 
 // Animation of the Basic mode Scream Guard.
 const barWidth = ref('');
 const levelText = ref('');
 const limiting = ref(false);
-const grText = ref('0.0');
+const isMeasured = ref(false);
+const reductionDb = ref(0);
+const badgeText = computed(() => limiterGuardText({
+  isBypassed: props.isBypassed, isMeasured: isMeasured.value, isLimiting: limiting.value, gainReductionDb: reductionDb.value,
+}));
 let animTime = 0;
 
 /** One frame of the level display: live values, or an example while there are none. */
@@ -28,11 +33,11 @@ function frame(): void {
   let isLimiting = false;
   const telem = bridge.online ? bridge.latestTelemetry : null;
   if (telem) {
-    const limiterReading = nodeCustomMetrics(telem, 'limiter');
+    const limiterReading = limiterMetrics(telem);
     const outTp = limiterReading ? limiterReading[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP] : null;
     if (typeof outTp === 'number') peakDb = outTp;
     else if (typeof telem.output_peak_dbfs === 'number') peakDb = telem.output_peak_dbfs;
-    isLimiting = Boolean(limiterReading && limiterReading[LimiterUiConstants.TELEM_IS_LIMITING]) || peakDb >= ceilingDb - LimiterUiConstants.LIMITING_MARGIN_DB;
+    isLimiting = !props.isBypassed && (Boolean(limiterReading && limiterReading[LimiterUiConstants.TELEM_IS_LIMITING]) || peakDb >= ceilingDb - LimiterUiConstants.LIMITING_MARGIN_DB);
     const reduction = limiterReading ? limiterReading[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB] : null;
     grDb = typeof reduction === 'number' ? Math.abs(reduction) : Math.max(0, peakDb - ceilingDb);
   } else {
@@ -40,13 +45,14 @@ function frame(): void {
     const base = 0.45 + 0.25 * Math.sin(animTime * 1.1);
     const speechPeak = Math.min(1.0, base + spike * 0.45);
     peakDb = 20.0 * Math.log10(Math.max(0.0001, speechPeak));
-    isLimiting = speechPeak >= Math.pow(10, ceilingDb / 20.0);
-    grDb = Math.max(0, peakDb - ceilingDb);
   }
-  barWidth.value = `${Math.min(ceilPct, dbToMeterPct(peakDb)).toFixed(1)}%`;
-  levelText.value = peakDb <= LimiterUiConstants.METER_MIN_DB ? SILENCE_TEXT : `${peakDb.toFixed(1)} dB`;
+  isMeasured.value = telem !== null;
+  const barPct = dbToMeterPct(peakDb);
+  barWidth.value = `${(props.isBypassed ? barPct : Math.min(ceilPct, barPct)).toFixed(1)}%`;
+  if (!telem) levelText.value = '';
+  else levelText.value = peakDb <= LimiterUiConstants.METER_MIN_DB ? SILENCE_TEXT : `${peakDb.toFixed(1)} dB`;
   limiting.value = isLimiting;
-  grText.value = grDb.toFixed(1);
+  reductionDb.value = grDb;
 }
 
 useAnimationLoop(frame);
@@ -60,7 +66,7 @@ useAnimationLoop(frame);
         <HelpBtn help-key="lim_ceiling" />
       </span>
       <span id="scream-blocked-badge" class="ra-scream-blocked-badge" :class="{ 'is-active': limiting }">
-        <span id="scream-blocked-icon">{{ limiting ? '🛡️' : '●' }}</span> <span id="scream-blocked-text">{{ limiting ? `Scream Blocked (-${grText} dB)` : 'Ceiling Protected' }}</span>
+        <span id="scream-blocked-icon">{{ limiting ? '🛡️' : '●' }}</span> <span id="scream-blocked-text">{{ badgeText }}</span>
       </span>
     </div>
     <div class="ra-level-row">
@@ -75,8 +81,7 @@ useAnimationLoop(frame);
     </div>
     <div class="ra-normalizer-telemetry-row">
       <div class="ra-telem-pill ra-pill-target"><span>Scream Ceiling:</span><strong id="telem-lim-ceil">{{ ceiling.toFixed(1) }} dBFS</strong></div>
-      <div class="ra-telem-pill ra-pill-whisper"><span>Lookahead:</span><strong id="telem-lim-la">{{ lookahead.toFixed(1) }} ms (Zero Clip)</strong></div>
-      <div class="ra-telem-pill ra-pill-scream"><span>Ear Protection:</span><strong>100% Guaranteed</strong></div>
+      <div class="ra-telem-pill ra-pill-whisper"><span>Lookahead:</span><strong id="telem-lim-la">{{ lookahead.toFixed(1) }} ms</strong></div>
     </div>
   </div>
 </template>

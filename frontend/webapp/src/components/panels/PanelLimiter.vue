@@ -32,7 +32,7 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
   <div v-if="!adv" class="ra-param-grid">
     <SubTabs :type="type" :adv="adv">
       <template #live>
-        <LimiterGuardCard :ceiling="ceil" :lookahead="lookahead" />
+        <LimiterGuardCard :ceiling="ceil" :lookahead="lookahead" :is-bypassed="Boolean(nodeState.bypassed)" />
         <LimiterLiveCard />
       </template>
       <template #main>
