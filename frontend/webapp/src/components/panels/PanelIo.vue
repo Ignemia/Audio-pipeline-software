@@ -36,10 +36,28 @@ const isLowQuality = computed(() => isLowQualityMic(bridge.inputDevices.find((de
 const micBadge = computed(() => (selectedMic.value ? selectedMic.value.split(' ').slice(0, 3).join(' ') : 'No Device'));
 
 /** The gain card of the input and of the output differ only in the name. */
-const gainSlider = (label: string): SliderSpec => ({ id: 'val-io-gain', label, help: 'io_gain', value: ioVal.value, min: -24, max: 24, step: 0.5, text: `${ioVal.value} dB` });
+const gainSlider = (label: string): SliderSpec => ({
+  id: 'val-io-gain',
+  label,
+  help: 'io_gain',
+  value: ioVal.value,
+  min: -24,
+  max: 24,
+  step: 0.5,
+  text: `${ioVal.value} dB`,
+});
 const inputGain = computed(() => gainSlider('Microphone Input Gain'));
 const outputGain = computed(() => gainSlider('Output Master Gain'));
-const smoothing = computed<SliderSpec>(() => ({ id: 'val-io-smooth', label: 'Gain Smoothing Time (Zipper Guard)', help: 'io_smooth', value: smoothMs.value, min: 0, max: 30, step: 0.5, text: `${smoothMs.value.toFixed(1)} ms` }));
+const smoothing = computed<SliderSpec>(() => ({
+  id: 'val-io-smooth',
+  label: 'Gain Smoothing Time (Zipper Guard)',
+  help: 'io_smooth',
+  value: smoothMs.value,
+  min: 0,
+  max: 30,
+  step: 0.5,
+  text: `${smoothMs.value.toFixed(1)} ms`,
+}));
 
 /** The output keeps its level as 'gain', the input as 'trim'. */
 function setGain(value: number): void {

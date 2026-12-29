@@ -40,6 +40,22 @@ const stateClass = computed(() => {
   return reading.calibrating ? GATE_STATE_LOOKS.HOLD.liveClass : GATE_STATE_LOOKS[reading.state as GateState]?.liveClass;
 });
 
+/** A level as a place on the track, in percent. */
+const placeOf = (db: number): string => `${levelPercent(db).toFixed(1)}%`;
+/** Where the bar and the measured markers stand; a marker without a reading keeps its nominal place. */
+const places = computed(() => {
+  const reading = live.value;
+  const floorDb = reading?.floorDb ?? null;
+  const effClose = reading?.effClose ?? null;
+  const effOpen = reading?.effOpen ?? null;
+  return {
+    bar: reading ? { width: placeOf(reading.envDb) } : undefined,
+    floor: floorDb === null ? '18.8%' : placeOf(floorDb),
+    effectiveClose: effClose === null ? `${closePct.value}%` : placeOf(effClose),
+    effectiveOpen: effOpen === null ? `${threshPct.value}%` : placeOf(effOpen),
+  };
+});
+
 /** The words of the state pill. */
 const stateText = computed(() => {
   const reading = live.value;
@@ -57,10 +73,25 @@ const stateText = computed(() => {
       <span id="gate-live-state-badge" class="ra-gate-state-pill" :class="stateClass">{{ stateText }}</span>
     </div>
     <div class="ra-gate-live-track">
-      <div id="gate-live-bar" class="ra-gate-live-fill" :style="live ? { width: `${levelPercent(live.envDb).toFixed(1)}%` } : undefined"></div>
-      <div id="gate-live-floor-marker" class="ra-gate-floor-marker" :style="{ left: live && live.floorDb !== null ? `${levelPercent(live.floorDb).toFixed(1)}%` : '18.8%' }" title="Estimated Room Noise Floor"></div>
-      <div id="gate-live-eff-close-marker" class="ra-gate-eff-marker is-close" :style="{ left: live && live.effClose !== null ? `${levelPercent(live.effClose).toFixed(1)}%` : `${closePct}%` }" title="Effective Guarded Close Threshold"></div>
-      <div id="gate-live-eff-open-marker" class="ra-gate-eff-marker" :style="{ left: live && live.effOpen !== null ? `${levelPercent(live.effOpen).toFixed(1)}%` : `${threshPct}%` }" title="Effective Guarded Open Threshold"></div>
+      <div id="gate-live-bar" class="ra-gate-live-fill" :style="places.bar"></div>
+      <div
+        id="gate-live-floor-marker"
+        class="ra-gate-floor-marker"
+        :style="{ left: places.floor }"
+        title="Estimated Room Noise Floor"
+      ></div>
+      <div
+        id="gate-live-eff-close-marker"
+        class="ra-gate-eff-marker is-close"
+        :style="{ left: places.effectiveClose }"
+        title="Effective Guarded Close Threshold"
+      ></div>
+      <div
+        id="gate-live-eff-open-marker"
+        class="ra-gate-eff-marker"
+        :style="{ left: places.effectiveOpen }"
+        title="Effective Guarded Open Threshold"
+      ></div>
       <div id="gate-live-close-marker" class="ra-gate-close-marker" :style="{ left: `${closePct}%` }" title="Nominal Close Threshold"></div>
       <div id="gate-live-thresh-marker" class="ra-gate-thresh-marker" :style="{ left: `${threshPct}%` }" title="Nominal Open Threshold"></div>
     </div>

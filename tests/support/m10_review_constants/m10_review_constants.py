@@ -48,6 +48,7 @@ class M10ReviewConstants:
     TS_PRESET_PATTERN: str = r"(\w+): \{ label: '[^']*', values: \{ ([^}]*) \} \}"
     TS_VALUE_PATTERN: str = r"(\w+): ('[^']*'|[\d.]+)"
     OVERARCHING_TS: Path = PRESETS_TS.with_name("overarchingPresets.ts")
-    TS_OVERARCHING_HPF_PATTERN: str = r"nodeStates\.hpf\.cutoff = [^\n]*"
+    # The cutoff line and the two statements after it (slope, Q).
+    TS_OVERARCHING_HPF_PATTERN: str = r"nodeStates\.hpf\.cutoff = [^\n]*(?:\n[^\n]*){2}"
     TS_OVERARCHING_Q: str = "nodeStates.hpf.qFactor = 0.707;"
     OVERARCHING_COUNT: int = 6

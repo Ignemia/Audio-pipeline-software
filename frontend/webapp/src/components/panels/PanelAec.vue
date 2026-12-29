@@ -41,13 +41,91 @@ function onRefDevice(ev: Event): void {
 /** A time in milliseconds with its unit. */
 const formatMs = (value: number): string => `${value} ms`;
 
-const tailSlider = computed(() => nodeSlider(props.nodeState, { id: 'val-aec-tail', label: 'Adaptive Tail Length', help: 'aec_tail', key: 'tailMs', min: 32, max: 256, step: 8 }, 128, formatMs));
-const manualDelaySlider = computed(() => nodeSlider(props.nodeState, { id: 'val-aec-manual-delay', label: 'Manual Delay Offset', help: 'aec_delay', key: 'manualDelayMs', min: 0, max: 250, step: 1 }, 0, formatMs));
+const tailSlider = computed(() => nodeSlider(
+  props.nodeState,
+  {
+    id: 'val-aec-tail',
+    label: 'Adaptive Tail Length',
+    help: 'aec_tail',
+    key: 'tailMs',
+    min: 32,
+    max: 256,
+    step: 8,
+  },
+  128,
+  formatMs,
+));
+const manualDelaySlider = computed(() => nodeSlider(
+  props.nodeState,
+  {
+    id: 'val-aec-manual-delay',
+    label: 'Manual Delay Offset',
+    help: 'aec_delay',
+    key: 'manualDelayMs',
+    min: 0,
+    max: 250,
+    step: 1,
+  },
+  0,
+  formatMs,
+));
 const suppressionSliders = computed(() => [
-  nodeSlider(props.nodeState, { id: 'val-aec-step', label: 'PBFDAF Step Size (μ)', help: 'aec_step', key: 'stepSize', min: 0.05, max: 0.85, step: 0.05 }, 0.45, (value) => value.toFixed(2)),
-  nodeSlider(props.nodeState, { id: 'val-aec-dtd', label: 'Double-Talk Sensitivity', help: 'aec_dtd', key: 'dtdSensitivity', min: 0.1, max: 0.9, step: 0.05 }, 0.55, (value) => value.toFixed(2)),
-  nodeSlider(props.nodeState, { id: 'val-aec-res', label: 'Residual Echo Suppression', help: 'aec_res', key: 'resDepthDb', min: 0, max: 36, step: 1 }, 18, (value) => `${value} dB`),
-  nodeSlider(props.nodeState, { id: 'val-aec-floor', label: 'Spectral Gain Floor', help: 'aec_floor', key: 'gainFloorDb', min: -60, max: -6, step: 1 }, -24, (value) => `${value} dBFS`),
+  nodeSlider(
+    props.nodeState,
+    {
+      id: 'val-aec-step',
+      label: 'PBFDAF Step Size (μ)',
+      help: 'aec_step',
+      key: 'stepSize',
+      min: 0.05,
+      max: 0.85,
+      step: 0.05,
+    },
+    0.45,
+    (value) => value.toFixed(2),
+  ),
+  nodeSlider(
+    props.nodeState,
+    {
+      id: 'val-aec-dtd',
+      label: 'Double-Talk Sensitivity',
+      help: 'aec_dtd',
+      key: 'dtdSensitivity',
+      min: 0.1,
+      max: 0.9,
+      step: 0.05,
+    },
+    0.55,
+    (value) => value.toFixed(2),
+  ),
+  nodeSlider(
+    props.nodeState,
+    {
+      id: 'val-aec-res',
+      label: 'Residual Echo Suppression',
+      help: 'aec_res',
+      key: 'resDepthDb',
+      min: 0,
+      max: 36,
+      step: 1,
+    },
+    18,
+    (value) => `${value} dB`,
+  ),
+  nodeSlider(
+    props.nodeState,
+    {
+      id: 'val-aec-floor',
+      label: 'Spectral Gain Floor',
+      help: 'aec_floor',
+      key: 'gainFloorDb',
+      min: -60,
+      max: -6,
+      step: 1,
+    },
+    -24,
+    (value) => `${value} dBFS`,
+  ),
 ]);
 </script>
 

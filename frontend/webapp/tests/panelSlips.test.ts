@@ -16,7 +16,7 @@ test('only the main mouse button grabs something on the equalizer canvas', () =>
 });
 
 test('the manual delay slider falls back to the default delay', () => {
-  const line = source('../src/components/panels/PanelAec.vue').match(/^const manualDelaySlider .*$/m)?.[0] ?? '';
-  const fallback = Number(line.match(/\}, (\d+), formatMs\)/)?.[1]);
+  const call = source('../src/components/panels/PanelAec.vue').match(/^const manualDelaySlider [\s\S]*?\)\);$/m)?.[0] ?? '';
+  const fallback = Number(call.match(/\},\s*(\d+),\s*formatMs/)?.[1]);
   assert.equal(fallback, createDefaultNodeStates().aec.manualDelayMs);
 });

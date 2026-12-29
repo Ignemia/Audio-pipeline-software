@@ -27,7 +27,9 @@ const selectedValue = (ev: Event): string => (ev.target as HTMLSelectElement).va
 
 /** Choose a device; a model it cannot run goes back to automatic. */
 function setDevice(key: string): void {
-  if (props.nodeState.model !== 'auto' && !modelsFor(status.value, key).includes(String(props.nodeState.model))) applyPopupToggle('model', 'auto');
+  const model = String(props.nodeState.model);
+  const isRunnable = props.nodeState.model === 'auto' || modelsFor(status.value, key).includes(model);
+  if (!isRunnable) applyPopupToggle('model', 'auto');
   applyPopupToggle('device', key);
 }
 </script>

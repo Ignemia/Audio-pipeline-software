@@ -165,7 +165,13 @@ function onCardClick(ev: MouseEvent): void {
     </div>
     <div class="ra-node-body">
       <div v-for="row in view.rows" :key="row.label" class="ra-node-param-row">
-        <span>{{ row.label }}</span><span :id="row.id" class="ra-node-param-val" :class="valueClasses(row)" :title="`${row.value}${row.extra ?? ''}`" :style="row.color ? { color: row.color } : undefined"><span class="ra-node-param-text">{{ row.value }}<span v-if="row.extra" class="ra-node-param-extra">{{ row.extra }}</span></span></span>
+        <span>{{ row.label }}</span><span
+          :id="row.id"
+          class="ra-node-param-val"
+          :class="valueClasses(row)"
+          :title="`${row.value}${row.extra ?? ''}`"
+          :style="row.color ? { color: row.color } : undefined"
+        ><span class="ra-node-param-text">{{ row.value }}<span v-if="row.extra" class="ra-node-param-extra">{{ row.extra }}</span></span></span>
       </div>
     </div>
     <div
