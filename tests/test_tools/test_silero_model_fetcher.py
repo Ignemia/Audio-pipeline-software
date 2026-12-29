@@ -63,6 +63,19 @@ class TestSileroModelFetcher:
         finally:
             pass
 
+    def test_a_wrong_hash_leaves_no_catalog_model_file(self, tmp_path: Path) -> None:
+        """The pinned fetcher refuses other bytes for a catalog model and keeps nothing."""
+        try:
+            bad = PinnedModelFetcher(opener=lambda _url: b"not the pinned bytes")
+            spec = ModelAssetCatalog.s_Get("dpdfnet2").m_get_data()
+            assert spec is not None
+            assert bad.m_fetch(spec, tmp_path / "models").m_is_err()
+            assert not (tmp_path / "models" / spec.m_file_name).exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_importing_the_module_never_touches_the_network(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
