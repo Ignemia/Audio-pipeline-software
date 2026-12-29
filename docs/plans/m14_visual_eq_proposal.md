@@ -1,10 +1,10 @@
 # M14 Visual EQ: research findings and design
 
 Date: 2026-12-22. Branch: `feature/M-14-M-15-visual_graphic_eq` (from `dev` `03ec4c0`).
-Status: design with the maintainer's decisions of 2026-12-22. It is not an implementation plan: no classes,
+Status: history, built by [`m14_visual_eq_plan.md`](./m14_visual_eq_plan.md). It was the design with the maintainer's decisions of 2026-12-22: Section 1 and the "Today" column of section 6 are the state before M14.
 signatures or tasks.
 
-## 1. What exists today
+## 1. What existed before M14
 
 | Part | State |
 |---|---|
@@ -116,6 +116,8 @@ axis) to each neighbour.
 | First | HP | Everything below its band's upper edge | 8th-order Butterworth high-pass (4 sections) |
 | Last | LP | Everything above its band's lower edge | 8th-order Butterworth low-pass (4 sections) |
 | Any other | CUT | Its band | 4th-order Butterworth band-stop (4 sections) |
+
+As built, removed points use elliptic filters instead of Butterworth (`BiquadDesigner`, see the implementation plan), so the filters above and the figures measured below are those of the proposal.
 
 - Neighbouring removed bands merge into one wider cut, which is deep throughout.
 - Measured: an edge cut is 48 dB down one octave past the corner. A single removed octave band is complete at its
