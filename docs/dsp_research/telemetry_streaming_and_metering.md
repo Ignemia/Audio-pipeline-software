@@ -45,7 +45,7 @@ Not obtainable: IEC 60268-10 (PPM) and IEC 60268-18 (digital peak) are paid stan
 | Poll fallback | 160 ms (`TELEMETRY_POLL_MS`), only when the stream is refused or keeps failing; retried after 10 s | existing code |
 
 ## 4. Mapping to Code
-Built: `TelemetryStreamService` (30 Hz publisher thread) reads the newest packet of `TelemetryCollectorService` (`src/visualizer/telemetry_constants`: `EMIT_INTERVAL_MS = 16.6`, `QUEUE_MAX_PACKETS = 32`) and fans it out through `SseClientRegistry`; route `GET /api/telemetry/stream`, served by `SimplyVoiceHttpRequestHandler` behind `HttpControlServerService`; webapp client `TelemetryStreamClient`. Plan: `docs/plans/m04_telemetry_stream_plan.md`.
+Built: `TelemetryStreamService` (30 Hz publisher thread) reads the newest packet of `TelemetryCollectorService` (it keeps only that one; `TelemetryConstants.EMIT_INTERVAL_MS`, about 16.7 ms, makes two packets per read) and fans it out through `SseClientRegistry`; route `GET /api/telemetry/stream`, served by `SimplyVoiceHttpRequestHandler` behind `HttpControlServerService`; webapp client `TelemetryStreamClient`. Plan: `docs/plans/m04_telemetry_stream_plan.md`.
 
 ## 5. M07 — dBFS Metering & Node Timing (added 2026-12-09)
 
