@@ -27,6 +27,8 @@ export class GateUiConstants {
   static MIN_THRESH_DB = -80;
   /** Basic view: the gate closes this far below where it opens. */
   static BASIC_HYSTERESIS_DB = 6;
+  /** Basic view: the look-ahead choices; 0 = Off. */
+  static readonly BASIC_LOOKAHEAD_CHOICES_MS: readonly number[] = [0, 5, 10, 20, 40];
 
   // The sliders of the dialog.
   static readonly BASIC_THRESH_SLIDER: SliderRange = { min: -54, max: -30, step: 1 };

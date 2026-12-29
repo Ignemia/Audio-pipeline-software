@@ -17,8 +17,6 @@ import { settingsOf } from '../../workstation/nodeSettings';
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
 const settings = computed(() => settingsOf('gate', props.nodeState));
-// Plan 13-001c: mirrors GateConstants Basic look-ahead choices (0 = Off).
-const LOOKAHEAD_BASIC_MS = [0, 5, 10, 20, 40];
 /** A look-ahead choice in words. */
 const lookaheadLabel = (ms: number): string => (ms <= 0 ? 'Off' : `${ms} ms`);
 
@@ -34,7 +32,7 @@ const sidechainSliders = computed(() => [
   nodeSlider(settings.value, { id: 'ra-val-gate-sc-lpf', label: 'Sidechain Low-Pass', help: 'gate_sc_lpf', key: 'sidechainLpfHz', ...GateUiConstants.SIDECHAIN_LPF_SLIDER }, formatWholeHz),
 ]);
 
-const lookaheadChoices = LOOKAHEAD_BASIC_MS.map((value) => ({ value, label: lookaheadLabel(value) }));
+const lookaheadChoices = GateUiConstants.BASIC_LOOKAHEAD_CHOICES_MS.map((value) => ({ value, label: lookaheadLabel(value) }));
 
 /** In Basic the close level follows the open level. */
 function onBasicThresh(thresh: number): void {

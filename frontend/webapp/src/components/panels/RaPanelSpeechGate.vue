@@ -38,7 +38,7 @@ const minLevelSlider = computed((): SliderSpec => {
   const { minLevelDb } = settings.value;
   return {
     id: 'ra-val-sgate-min-level', inputId: 'ra-slider-sgate-min-level', label: 'Minimum Voice Level', help: 'sgate_min_level',
-    value: minLevelDb, ...SpeechGateUiConstants.MIN_LEVEL_SLIDER, text: minLevelDb <= -80 ? 'Off' : `${Math.round(minLevelDb)} dBFS`,
+    value: minLevelDb, ...SpeechGateUiConstants.MIN_LEVEL_SLIDER, text: minLevelDb <= SpeechGateUiConstants.MIN_LEVEL_SLIDER.min ? 'Off' : `${Math.round(minLevelDb)} dBFS`,
   };
 });
 const minSpeechSlider = computed((): SliderSpec => ({
@@ -170,7 +170,7 @@ function setOpenThreshold(value: number): void {
       <template #output>
         <RaParamSlider :slider="{
           label: 'Level when closed', help: 'sgate_floor', value: settings.floorDb, ...SpeechGateUiConstants.FLOOR_SLIDER,
-          text: settings.floorDb <= -120 ? 'Full Mute' : `${Math.round(settings.floorDb)} dB`
+          text: settings.floorDb <= SpeechGateUiConstants.FLOOR_SLIDER.min ? 'Full Mute' : `${Math.round(settings.floorDb)} dB`
         }" @change="nodeState.floorDb = $event" />
         <RaParamChoice label="If detection fails" help="sgate_fail_policy"
           :options="[{ value: 'fail_open', label: 'Let my mic through' }, { value: 'fail_closed', label: 'Mute' }]"

@@ -2,6 +2,7 @@
 // The chosen take: play both tracks in step, switch between them and see what was measured.
 // In a small window the sound and the details are two tabs, so nothing has to scroll.
 import { computed, ref } from 'vue';
+import { PLAYBACK_VOLUME_SLIDER } from '../constants/audioConstants';
 import { TEST_ENVIRONMENT_TAG } from '../constants/testEnvironment';
 import { NO_RECORDINGS_TEXT } from '../constants/toastConstants';
 import { comparePlayer } from '../review/comparePlayer';
@@ -81,7 +82,7 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
 
         <label class="ra-transport__volume">
           <span>Volume</span>
-          <input id="ra-vol-slider" type="range" min="0" max="1.5" step="0.02" :value="review.volume" title="Volume of the playback" aria-label="Volume of the playback" @input="comparePlayer.setVolume(($event.target as HTMLInputElement).value)">
+          <input id="ra-vol-slider" type="range" v-bind="PLAYBACK_VOLUME_SLIDER" :value="review.volume" title="Volume of the playback" aria-label="Volume of the playback" @input="comparePlayer.setVolume(($event.target as HTMLInputElement).value)">
         </label>
       </section>
 

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { clampNumber } from '../../../../shared/src/types/common';
 import { SPEECH_GATE_WORDS } from '../../constants/gateStates';
+import { SpeechGateUiConstants } from '../../constants/speechGateUiConstants';
 import type { NodeBaseState } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { runningDetectorName } from '../../workstation/speechDetectorTexts';
@@ -19,10 +20,8 @@ const settings = computed(() => settingsOf('speech_gate', props.nodeState));
 const probabilityPercent = (p: number): number => clampNumber(p * 100, 0, 100);
 const onPct = computed(() => probabilityPercent(settings.value.onThresh).toFixed(1));
 const offPct = computed(() => probabilityPercent(settings.value.offThresh).toFixed(1));
-// Input level meter spans -80 .. 0 dBFS (levelPercent); the hysteresis mirrors SpeechGateConstants.LEVEL_HYSTERESIS_DB.
-const LEVEL_HYSTERESIS_DB = 6;
 const minLevel = computed(() => settings.value.minLevelDb);
-const levelOn = computed(() => minLevel.value > -80);
+const levelOn = computed(() => minLevel.value > SpeechGateUiConstants.MIN_LEVEL_SLIDER.min);
 
 const live = computed(() => speechGateReading(liveTelemetry.value));
 const probability = computed(() => live.value?.probability ?? 0);
@@ -82,7 +81,7 @@ const isFallback = computed(() => Boolean(live.value && live.value.isModelMissin
     <div class="ra-gate-meter__track">
       <div id="ra-sgate-live-level-bar" class="ra-gate-meter__fill" :style="live && live.inputLevelDbfs !== null ? { width: `${levelPercent(live.inputLevelDbfs).toFixed(1)}%` } : undefined"></div>
       <template v-if="levelOn">
-        <div class="ra-gate-meter__close" :style="{ left: `${levelPercent(minLevel - LEVEL_HYSTERESIS_DB).toFixed(1)}%` }" title="Stays open down to this level"></div>
+        <div class="ra-gate-meter__close" :style="{ left: `${levelPercent(minLevel - SpeechGateUiConstants.LEVEL_HYSTERESIS_DB).toFixed(1)}%` }" title="Stays open down to this level"></div>
         <div class="ra-gate-meter__threshold" :style="{ left: `${levelPercent(minLevel).toFixed(1)}%` }" title="Minimum Voice Level (opens above)"></div>
       </template>
     </div>

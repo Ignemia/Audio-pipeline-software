@@ -16,6 +16,8 @@ export class HpfUiConstants {
   static DEFAULT_CUTOFF_HZ = 85;
   /** Butterworth response: maximally flat, the neutral resonance. */
   static NEUTRAL_Q = 0.707;
+  /** A Q this close to the neutral one is taken as it. */
+  static NEUTRAL_Q_SNAP = 0.01;
 
   static PLOT_MIN_HZ = 10;
   static PLOT_MAX_HZ = 1000;

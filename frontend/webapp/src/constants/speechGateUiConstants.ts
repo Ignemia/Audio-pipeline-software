@@ -3,6 +3,9 @@
 import type { SliderRange } from './sliderRange.ts';
 
 export class SpeechGateUiConstants {
+  /** An open level check stays open this far below the Minimum Voice Level. */
+  static readonly LEVEL_HYSTERESIS_DB = 6;
+
   static readonly SENSITIVITY_SLIDER: SliderRange = { min: 0, max: 100, step: 1 };
   static readonly MIN_LEVEL_SLIDER: SliderRange = { min: -80, max: -10, step: 1 };
   static readonly BASIC_CLOSE_DELAY_SLIDER: SliderRange = { min: 100, max: 1500, step: 10 };

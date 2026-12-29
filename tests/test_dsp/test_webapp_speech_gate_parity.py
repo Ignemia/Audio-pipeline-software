@@ -11,11 +11,13 @@ SENSITIVITIES = (0.0, 10.0, 33.0, 50.0, 87.0, 100.0)
 PAGE_ROUNDING = 0.0005 + 1e-9  # the page keeps three decimals
 PAGE_SCRIPT = """
 const page = await import('./src/workstation/speechGateParams.ts');
+const ui = await import('./src/constants/speechGateUiConstants.ts');
 process.stdout.write(JSON.stringify({
   thresholds: __SENSITIVITIES__.map((value) => page.sensitivityThresholds(value)),
   lookahead: [page.LOOKAHEAD_MIN_MS, page.LOOKAHEAD_MAX_MS, page.LOOKAHEAD_DEFAULT_MS],
   onsetMax: page.ONSET_MAX_MS,
   closeLimit: page.closeThresholdLimit(0.5),
+  levelHysteresis: ui.SpeechGateUiConstants.LEVEL_HYSTERESIS_DB,
 }));
 """
 
@@ -45,6 +47,7 @@ class TestWebappSpeechGateParity:
             ]
             assert page["onsetMax"] == SpeechGateConstants.MAX_ONSET_MS
             assert abs(page["closeLimit"] - (0.5 - SpeechGateConstants.THRESH_GAP_MIN)) < 1e-9
+            assert page["levelHysteresis"] == SpeechGateConstants.LEVEL_HYSTERESIS_DB
         except Exception:
             raise
         finally:

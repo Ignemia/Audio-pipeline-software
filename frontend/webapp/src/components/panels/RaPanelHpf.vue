@@ -22,11 +22,9 @@ const SLOPES: readonly { value: HpfSlope; label: string }[] = [
   { value: HpfUiConstants.SLOPE_ORDER_4, label: '24 dB/oct (4th Order Brickwall)' },
 ];
 
-const NEUTRAL_Q_SNAP = 0.01;
-
 /** The 0.05 slider steps skip 0.707, so the nearest step (0.70) selects it (KD-022). */
 function setQ(q: number): void {
-  props.nodeState.qFactor = Math.abs(q - HpfUiConstants.NEUTRAL_Q) < NEUTRAL_Q_SNAP ? HpfUiConstants.NEUTRAL_Q : q;
+  props.nodeState.qFactor = Math.abs(q - HpfUiConstants.NEUTRAL_Q) < HpfUiConstants.NEUTRAL_Q_SNAP ? HpfUiConstants.NEUTRAL_Q : q;
 }
 
 /** Draw the response curve, which only Advanced shows. */

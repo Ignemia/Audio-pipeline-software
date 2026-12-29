@@ -13,7 +13,7 @@ import { inputValue } from '../../workstation/inputEvents';
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
 const settings = computed(() => settingsOf('anc_filter', props.nodeState));
-const alpha = ref(1.4);
+const alpha = ref(AncUiConstants.DEFAULT_ALPHA);
 
 /** The strength also sets how deep the filter cuts. */
 function onStrength(strength: number): void {
