@@ -1,6 +1,7 @@
 """Silero VAD v5 ONNX runner mirroring silero_vad/utils_vad.py OnnxWrapper."""
 
 import math
+from typing import ClassVar
 
 import numpy as np
 
@@ -19,6 +20,10 @@ from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
 class SileroVadRunner(VadModelRunner):
     """x = [context64 | hop512] -> run(input, state[2,1,128], sr) -> p; state carried."""
+
+    BACKEND_ID: ClassVar[VadBackendId] = VadBackendId.SILERO_ONNX
+    HOP_SAMPLES: ClassVar[int] = SpeechGateConstants.SILERO_HOP_SAMPLES
+    # One speech head only; it tends to treat singing as speech.
 
     def __init__(self) -> None:
         """Pre-allocate input, state and context buffers; the model loads in m_load."""
@@ -69,46 +74,10 @@ class SileroVadRunner(VadModelRunner):
         finally:
             pass
 
-    def m_get_backend_id(self) -> VadBackendId:
-        """Return SILERO_ONNX."""
-        try:
-            return VadBackendId.SILERO_ONNX
-        except Exception:
-            return VadBackendId.SILERO_ONNX
-        finally:
-            pass
-
-    def m_get_model_sample_rate(self) -> int:
-        """Return 16000."""
-        try:
-            return SpeechGateConstants.MODEL_SAMPLE_RATE
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_get_hop_samples(self) -> int:
-        """Return 512."""
-        try:
-            return SpeechGateConstants.SILERO_HOP_SAMPLES
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_is_ready(self) -> bool:
         """Return True once the verified model session is loaded."""
         try:
             return self.__m_host.m_is_loaded()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_supports_singing(self) -> bool:
-        """Silero has a single speech head (it tends to treat singing as speech)."""
-        try:
-            return False
         except Exception:
             return False
         finally:

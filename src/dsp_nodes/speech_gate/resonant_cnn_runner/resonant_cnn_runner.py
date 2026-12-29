@@ -2,6 +2,7 @@
 
 import math
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 
@@ -21,6 +22,11 @@ class ResonantCnnRunner(VadModelRunner):
     ONNX contract (shared with tools/vad_training OnnxExporter): inputs features[1, 64] and
     state_in[1, S], outputs probs[1, 2] and state_out[1, S]; S is read from the model.
     """
+
+    BACKEND_ID: ClassVar[VadBackendId] = VadBackendId.RESONANT_CNN
+    MODEL_SAMPLE_RATE: ClassVar[int] = ResonantCnnConstants.SAMPLE_RATE
+    HOP_SAMPLES: ClassVar[int] = ResonantCnnConstants.HOP_SAMPLES
+    HAS_SINGING_HEAD: ClassVar[bool] = True  # out[1] is P(singing)
 
     def __init__(self, host: OnnxSessionHost | None = None) -> None:
         """Pre-allocate the frame ring, feature vectors and the (injectable) session host."""
@@ -103,48 +109,12 @@ class ResonantCnnRunner(VadModelRunner):
         finally:
             pass
 
-    def m_get_backend_id(self) -> VadBackendId:
-        """Return RESONANT_CNN."""
-        try:
-            return VadBackendId.RESONANT_CNN
-        except Exception:
-            return VadBackendId.RESONANT_CNN
-        finally:
-            pass
-
-    def m_get_model_sample_rate(self) -> int:
-        """Return 16000."""
-        try:
-            return ResonantCnnConstants.SAMPLE_RATE
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_get_hop_samples(self) -> int:
-        """Return 320 (20 ms)."""
-        try:
-            return ResonantCnnConstants.HOP_SAMPLES
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_is_ready(self) -> bool:
         """Return True once a session satisfying the streaming contract is loaded."""
         try:
             return self.__m_host.m_is_loaded() and bool(self.__m_feeds)
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_supports_singing(self) -> bool:
-        """Both heads are real: out[1] is P(singing)."""
-        try:
-            return True
-        except Exception:
-            return True
         finally:
             pass
 

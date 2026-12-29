@@ -1,6 +1,7 @@
 """Model-free fallback detector: voice-band tonality x SNR above a tracked floor."""
 
 import math
+from typing import ClassVar
 
 import numpy as np
 
@@ -24,6 +25,9 @@ class HeuristicVadRunner(VadModelRunner):
     under-detected (documented limitation; use a neural backend for whispers).
     """
 
+    BACKEND_ID: ClassVar[VadBackendId] = VadBackendId.HEURISTIC
+    HOP_SAMPLES: ClassVar[int] = SpeechGateConstants.HEURISTIC_HOP_SAMPLES
+
     def __init__(self) -> None:
         """Pre-compute the analysis window and voice-band bin range."""
         try:
@@ -43,46 +47,10 @@ class HeuristicVadRunner(VadModelRunner):
         finally:
             pass
 
-    def m_get_backend_id(self) -> VadBackendId:
-        """Return HEURISTIC."""
-        try:
-            return VadBackendId.HEURISTIC
-        except Exception:
-            return VadBackendId.HEURISTIC
-        finally:
-            pass
-
-    def m_get_model_sample_rate(self) -> int:
-        """Return 16000."""
-        try:
-            return SpeechGateConstants.MODEL_SAMPLE_RATE
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_get_hop_samples(self) -> int:
-        """Return 320 (20 ms)."""
-        try:
-            return SpeechGateConstants.HEURISTIC_HOP_SAMPLES
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_is_ready(self) -> bool:
         """Always ready: needs no model file and no onnxruntime."""
         try:
             return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_supports_singing(self) -> bool:
-        """No singing head."""
-        try:
-            return False
         except Exception:
             return False
         finally:
