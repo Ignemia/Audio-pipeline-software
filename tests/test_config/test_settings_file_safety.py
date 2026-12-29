@@ -68,6 +68,35 @@ class TestSettingsFileSafety:
         finally:
             pass
 
+    def test_a_linked_settings_file_stays_linked(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Settings kept in a dotfiles folder: a save writes there, not over the link.
+
+        The link is acted out, since Windows lets only some users create one.
+        """
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path / "cfg")
+            link = repo.m_get_settings_path()
+            target = tmp_path / "dotfiles" / "settings.json"
+            real_path, is_link = os.path.realpath, Path.is_symlink
+            document = DefaultSettingsFactory.s_CreateDefaultDocument()
+
+            def Point_Away(path: object, **options: bool) -> str:
+                """Lead the settings file to the dotfiles folder."""
+                return str(target) if path == link else real_path(str(path), **options)
+
+            with monkeypatch.context() as linked:
+                linked.setattr(Path, "is_symlink", lambda path: path == link or is_link(path))
+                linked.setattr(os.path, "realpath", Point_Away)
+                assert repo.m_save(document).m_is_ok()
+            assert "schema_version" in target.read_text(encoding="utf-8")
+            assert not link.exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("version", [CURRENT, CURRENT + 1])
     def test_a_byte_order_mark_is_skipped(self, tmp_path: Path, version: int) -> None:
         """Notepad and Windows PowerShell write one; the content behind it is fine."""

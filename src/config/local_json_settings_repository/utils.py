@@ -1,6 +1,7 @@
 """Atomic text write and copy notes for LocalJsonSettingsRepository."""
 
 import json
+import os
 from pathlib import Path
 
 from src.common import AtomicFileWriter
@@ -60,9 +61,14 @@ def Config_Join_Notes(*notes: str) -> str:
 
 
 def Config_Write_Atomic_Text(target_path: Path, payload_text: str) -> bool:
-    """Write text to a file of its own, which then replaces target_path in one step."""
+    """Write text to a file of its own, which then replaces target_path in one step.
+
+    A linked file stays linked: what the link points to is replaced.
+    """
     try:
         payload = payload_text.encode(StorageConstants.UTF8_ENCODING)
+        if target_path.is_symlink():
+            target_path = Path(os.path.realpath(target_path))
         return AtomicFileWriter.s_Write(target_path, payload)
     except OSError:
         raise
