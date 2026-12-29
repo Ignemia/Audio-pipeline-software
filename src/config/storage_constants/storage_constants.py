@@ -26,6 +26,8 @@ class StorageConstants:
     WIN_DIR_APPDATA: str = "AppData"
     WIN_DIR_LOCAL: str = "Local"
     UTF8_ENCODING: str = "utf-8"
+    # Skips the byte order mark that Notepad and Windows PowerShell put in front.
+    READ_ENCODING: str = "utf-8-sig"
     LINE_NEWLINE: str = "\n"
     QUARANTINE_TIME_FMT: str = "%Y%m%dT%H%M%SZ"
     VERSIONED_TIME_FMT: str = "%Y%m%dT%H%M%S%fZ"

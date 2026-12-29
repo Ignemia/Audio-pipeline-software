@@ -122,7 +122,7 @@ class SettingsVersionArchive:
         try:
             if self.__m_path.stat().st_size > StorageConstants.MAX_SETTINGS_FILE_BYTES:
                 return 0
-            raw = json.loads(self.__m_path.read_text(encoding=StorageConstants.UTF8_ENCODING))
+            raw = json.loads(self.__m_path.read_text(encoding=StorageConstants.READ_ENCODING))
             version = raw.get(SettingsJsonKeys.SCHEMA_VERSION) if isinstance(raw, dict) else None
             newest = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             return version if isinstance(version, int) and version > newest else 0

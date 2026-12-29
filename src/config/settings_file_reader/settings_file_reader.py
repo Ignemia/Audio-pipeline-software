@@ -25,7 +25,7 @@ class SettingsFileReader:
                         f"{StorageConstants.MSG_FILE_TOO_LARGE}: {file_size}",
                         code=StatusCode.INVALID_PARAMETER,
                     )
-                raw_text = file_path.read_text(encoding=StorageConstants.UTF8_ENCODING)
+                raw_text = file_path.read_text(encoding=StorageConstants.READ_ENCODING)
             except OSError as exc:
                 return ServiceResult.s_Err(
                     f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}",
