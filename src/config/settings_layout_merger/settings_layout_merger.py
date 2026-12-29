@@ -1,31 +1,22 @@
 """Merges the card places of an imported settings file onto the current ones."""
 
+from typing import cast
+
 from src.common import NodeIdNormalizer
-from src.config.import_classification import ImportClassification
 from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.import_value_classifier import ImportValueClassifier
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
-from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
-from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
+from src.config.settings_value_domain_constants import SettingsValueDomainConstants
 
 
 class SettingsLayoutMerger:
     """A card moves only when both of its coordinates are valid."""
-
-    def __init__(self, domains: SettingsValueDomainResolver) -> None:
-        """Bind the accepted values of every setting."""
-        try:
-            self.__m_domains: SettingsValueDomainResolver = domains
-        except Exception as exc:
-            raise ValueError("Failed to initialize SettingsLayoutMerger") from exc
-        finally:
-            pass
 
     def m_merge(
         self,
@@ -112,14 +103,12 @@ class SettingsLayoutMerger:
     ) -> tuple[float, float] | None:
         """Classify both axes before writing so a half-valid entry never moves a card."""
         try:
-            outcomes: dict[str, tuple[object, ImportClassification]] = {}
-            for axis in (SettingsJsonKeys.X, SettingsJsonKeys.Y):
-                domain = self.__m_domains.m_resolve_position_field(axis)
-                if domain is None:
-                    continue
-                raw_value = entry.get(axis)
-                outcomes[axis] = (raw_value, ImportValueClassifier.s_Preview(domain, raw_value))
-            if len(outcomes) < 2:
+            domain = SettingsValueDomainConstants.NODE_POSITION_DOMAIN
+            checked = [
+                (axis, entry.get(axis), ImportValueClassifier.s_Preview(domain, entry.get(axis)))
+                for axis in (SettingsJsonKeys.X, SettingsJsonKeys.Y)
+            ]
+            if not all(outcome.m_is_accepted() for _axis, _raw, outcome in checked):
                 report.m_record(
                     path,
                     ImportAction.REJECTED,
@@ -128,28 +117,12 @@ class SettingsLayoutMerger:
                     SettingsImportConstants.MSG_INVALID_POSITION_COORDS,
                 )
                 return None
-            accepted: dict[str, float] = {}
-            for axis, (_raw, outcome) in outcomes.items():
-                if not outcome.m_is_accepted():
-                    continue
-                value = NumericClampHelper.s_ParseFloat(outcome.m_get_value())
-                if value is None:
-                    continue
-                accepted[axis] = value
-            if SettingsJsonKeys.X not in accepted or SettingsJsonKeys.Y not in accepted:
-                report.m_record(
-                    path,
-                    ImportAction.REJECTED,
-                    ReportValueFormatter.s_DescribeShape(entry),
-                    None,
-                    SettingsImportConstants.MSG_INVALID_POSITION_COORDS,
-                )
-                return None
-            for axis, (raw_value, outcome) in outcomes.items():
+            for axis, raw_value, outcome in checked:
                 ImportValueClassifier.s_Record(
                     outcome, ImportReportPaths.s_Join(path, axis), raw_value, report
                 )
-            return (accepted[SettingsJsonKeys.X], accepted[SettingsJsonKeys.Y])
+            pos_x, pos_y = (cast(float, outcome.m_get_value()) for _axis, _raw, outcome in checked)
+            return (pos_x, pos_y)
         except Exception:
             return None
         finally:

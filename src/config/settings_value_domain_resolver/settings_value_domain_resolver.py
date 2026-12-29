@@ -3,7 +3,6 @@
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.i_import_field_domain import IImportFieldDomain
 from src.config.import_field_domain import ImportFieldDomain
-from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_value_domain_constants import SettingsValueDomainConstants
 
 
@@ -49,17 +48,6 @@ class SettingsValueDomainResolver:
         """Return the domain for a node-level control key (enabled, bypassed, mode, preset)."""
         try:
             return SettingsValueDomainConstants.NODE_CONTROL_FIELDS.get(key)
-        except Exception:
-            return None
-        finally:
-            pass
-
-    def m_resolve_position_field(self, key: str) -> IImportFieldDomain | None:
-        """Return the canvas coordinate domain for an 'x' or 'y' key."""
-        try:
-            if key in (SettingsJsonKeys.X, SettingsJsonKeys.Y):
-                return SettingsValueDomainConstants.NODE_POSITION_DOMAIN
-            return None
         except Exception:
             return None
         finally:

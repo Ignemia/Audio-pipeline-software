@@ -9,6 +9,7 @@ from src.config import (
     SettingsValueDomainResolver,
 )
 from src.config.import_domain_messages import ImportDomainMessages
+from src.config.settings_value_domain_constants import SettingsValueDomainConstants
 from src.dsp_core import DspBaseConstants, NodeIds
 from src.dsp_nodes.compressor import CompressorConstants
 from src.dsp_nodes.gate import GateConstants
@@ -153,12 +154,10 @@ class TestSettingsValueDomainResolver:
             assert preset is not None and preset.m_allows_null()
             enabled = self.m_resolver.m_resolve_node_control(SettingsJsonKeys.ENABLED)
             assert enabled is not None and enabled.m_parse("true") is None
-            position = self.m_resolver.m_resolve_position_field(SettingsJsonKeys.X)
-            assert position is not None
+            position = SettingsValueDomainConstants.NODE_POSITION_DOMAIN
             assert position.m_clamp(ImportLoaderConstants.OUT_OF_RANGE_COORD_X) == (
                 SettingsSchemaConstants.MAX_NODE_POS_COORD
             )
-            assert self.m_resolver.m_resolve_position_field("z") is None
             assert (
                 self.m_resolver.m_resolve_node_field(
                     NodeIds.GATE, ImportLoaderConstants.UNKNOWN_PARAM

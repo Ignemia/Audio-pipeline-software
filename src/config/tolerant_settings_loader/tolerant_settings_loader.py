@@ -33,7 +33,7 @@ class TolerantSettingsLoader:
             domains = SettingsValueDomainResolver()
             self.__m_global_merger: SettingsGlobalMerger = SettingsGlobalMerger(domains)
             self.__m_node_merger: SettingsNodeMerger = SettingsNodeMerger(domains)
-            self.__m_layout_merger: SettingsLayoutMerger = SettingsLayoutMerger(domains)
+            self.__m_layout_merger: SettingsLayoutMerger = SettingsLayoutMerger()
             self.__m_graph_merger: SettingsGraphMerger = SettingsGraphMerger(graph, env_policy)
         except Exception as exc:
             raise ValueError("Failed to initialize TolerantSettingsLoader") from exc
