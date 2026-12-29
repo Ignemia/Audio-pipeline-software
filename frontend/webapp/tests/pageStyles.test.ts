@@ -62,7 +62,10 @@ test('a message lies over the title bar, where nothing is operated', () => {
   assert.equal(valueOf('.ra-toast', 'bottom'), undefined);
   // The frame below the title bar cuts off what leaves it, so the message stands before it.
   const app = readFileSync(new URL('../src/RaAppWorkstation.vue', import.meta.url), 'utf8');
-  assert.ok(app.indexOf('<RaAppToast />') < app.indexOf('id="ra-app-inner-frame"'));
+  const toastAt = app.indexOf('<RaAppToast');
+  const frameAt = app.indexOf('id="ra-app-inner-frame"');
+  assert.ok(toastAt >= 0, 'the page shows no message');
+  assert.ok(toastAt < frameAt, 'the message stands inside or after the frame');
 });
 
 test('the link of a message that is gone cannot be reached', () => {
