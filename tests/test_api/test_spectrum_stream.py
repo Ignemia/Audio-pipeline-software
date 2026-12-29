@@ -217,9 +217,14 @@ class TestSpectrumStream:
         service = SpectrumStreamService(source)
         monkeypatch.setattr(RuntimeLog, "s_Error", note_error)
         try:
-            for _ in range(3):
-                assert not service.m_publish_once()
-            assert logged == [SpectrumStreamConstants.MSG_NOT_MEASURED]
+            service.m_start()
+            for run in (1, 2):
+                channel = service.m_open_client().m_get_data()
+                assert channel is not None
+                wanted = source.m_reads + 3
+                assert self.c_Until(lambda wanted=wanted: source.m_reads >= wanted, 10.0)
+                assert service.m_close_client(channel)
+                assert logged == [SpectrumStreamConstants.MSG_NOT_MEASURED] * run
         except Exception:
             raise
         finally:
