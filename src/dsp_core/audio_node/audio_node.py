@@ -436,11 +436,11 @@ class AudioNode(ABC):
                 self.m_telemetry.m_set_bypassed(True)
                 self.m_telemetry.m_update_timing(0)
                 return audio_buffer
-            self.__m_fault.m_rearm_if_changed(self.__m_store.m_get_version())
+            is_rearmed = self.__m_fault.m_rearm_if_changed(self.__m_store.m_get_version())
             if self.__m_fault.m_is_tripped():
                 return self.m_contain_fault(audio_buffer)
             t_start: int = time.perf_counter_ns()
-            if action == BypassAction.RESUME:
+            if is_rearmed or action == BypassAction.RESUME:
                 self.__m_bypass.m_start_warmup(self.m_prepare_resume())
             wet: np.ndarray = self.m_process_core(audio_buffer)
             processed: np.ndarray = self.__m_bypass.m_finish_block(audio_buffer, wet)

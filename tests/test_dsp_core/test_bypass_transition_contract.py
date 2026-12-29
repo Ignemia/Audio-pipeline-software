@@ -166,7 +166,7 @@ class TestBypassTransitionContract:
 
     @pytest.mark.expects_node_faults
     def test_a_tripped_node_that_recovers_processes_again(self) -> None:
-        """A parameter change re-arms the breaker; a clean block closes it completely."""
+        """A parameter change re-arms the breaker; the node blends in like after a bypass."""
         try:
             node, x = ResumeProbeNode(B.FS), self.c_Block()
             node.m_broken = True
@@ -175,8 +175,13 @@ class TestBypassTransitionContract:
             node.m_broken = False
             assert node.m_process(x) is x  # still open: nothing changed
             assert node.m_set_parameter(DummyGainNode.PARAM_GAIN, 3.0).m_is_ok()
-            np.testing.assert_array_equal(node.m_process(x), x * 3.0)
+            first = node.m_process(x)
+            assert node.m_resumes == 1 and float(first[0]) < 3.0 * B.DRY
             assert not node.m_get_telemetry().m_is_bypassed()
+            for _ in range(int(BypassCrossfader.FADE_MS * B.FS / 1000 / B.BLOCK) + 1):
+                node.m_process(x)
+            np.testing.assert_array_equal(node.m_process(x), x * 3.0)
+            assert node.m_resumes == 1
             fault = node.m_get_fault_state()
             assert not fault.m_is_tripped() and fault.m_get_consecutive_failures() == 0
             node.m_broken = True
