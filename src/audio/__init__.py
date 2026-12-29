@@ -61,6 +61,7 @@ from src.audio.loopback_target_controller import LoopbackTargetController
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
 from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.microphone_link import MicrophoneLink
+from src.audio.output_cut_fader import OutputCutFader
 from src.audio.output_sink_json_keys import OutputSinkJsonKeys
 from src.audio.output_sink_status import OutputSinkStatus
 from src.audio.packet_timing_snapshot import PacketTimingSnapshot
@@ -113,6 +114,7 @@ __all__ = [
     "TrackLevels",
     "AudioEngineJsonKeys",
     "LoopbackSyncConstants",
+    "OutputCutFader",
     "OutputSinkJsonKeys",
     "LoopbackJsonKeys",
     "Float32WavFileWriter",

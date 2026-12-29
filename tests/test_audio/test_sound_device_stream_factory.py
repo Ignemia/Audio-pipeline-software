@@ -197,8 +197,9 @@ class TestSoundDeviceStreamFactory:
             for _ in range(16):
                 sink.m_push_block(np.full(BLOCK, 0.5, dtype=np.float32))
             played = np.zeros((BLOCK, 1), dtype=np.float32)
-            assert stream.m_call_back(played)
-            np.testing.assert_allclose(played[BLOCK // 2 :], 0.5, atol=1e-3)
+            for _ in range(3):  # the first two fade in
+                assert stream.m_call_back(played)
+            np.testing.assert_allclose(played, 0.5, atol=1e-3)
             assert sink.m_close()
             assert stream.m_closed and not SoundDeviceManagedStream.s_HasOpenStream()
         except Exception:

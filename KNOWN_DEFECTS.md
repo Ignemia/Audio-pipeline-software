@@ -13,11 +13,11 @@ kept as history; there is nothing left to check for them.
 | :--- | :--- | :--- | :--- |
 | `KD-068` | Critical | Mitigated | A Preempted Web or Telemetry Thread Stops All Audio Threads for up to 100 ms (Interpreter Lock) |
 | `KD-069` | Critical | Open | The Echo Canceller Makes Steps Every 2.7 ms While the Headset Plays Sound |
-| `KD-070` | Critical | Open | One Block Later Than About 15 ms Empties the Output Buffer, With Hard Edges |
+| `KD-070` | Critical | In Progress | One Block Later Than About 15 ms Empties the Output Buffer, With Hard Edges |
 | `KD-071` | Critical | In Progress | The Windows Output Buffer Holds Only 20 ms and Its Holes Are Never Counted |
 | `KD-072` | High | Open | A Late Microphone Callback or a Full Input Buffer Cuts Samples Out of the Voice |
 | `KD-073` | High | Open | A Late Denoise Block Lets the Raw Microphone Through for About 21 ms |
-| `KD-074` | High | Open | The Output Skips Queued Sound Without a Blend After a Stall |
+| `KD-074` | High | In Progress | The Output Skips Queued Sound Without a Blend After a Stall |
 | `KD-076` | High | Open | The Compressor Raises the Voice After the Limiter, and the Output Cuts the Peaks Off |
 | `KD-078` | Medium | Open | Key and Mouse Clicks Pass While the Speech Gate Is Open |
 | `KD-079` | Critical | Open | Audio, API and Web Page Are Not Independent Layers |
@@ -199,7 +199,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-070` — One Block Later Than About 15 ms Empties the Output Buffer, With Hard Edges
 
-- **Status**: `Open` (2026-12-28; the 20 ms target was deferred with `KD-009`, the clicks are a reason to decide it now)
+- **Status**: `In Progress` (2026-12-28; the hard edges are gone since 2026-12-29, the larger reserve is left)
 - **Severity**: `Critical` (seen in real logs of this machine)
 - **Component**: `src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py` (`m_audio_callback`, `s_TargetFill`), `src/audio/master_output_constants/master_output_constants.py`
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
@@ -218,8 +218,10 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Buffer `2048`: blocks up to 30 ms late pass, at about 45 ms more delay.
 
 #### Planned Resolution Path
-- Fade out over the last 5 ms before the hole and fade in over 5 ms when the sound returns (small, no extra delay; turns clicks into a soft dip).
 - Raise the fill by 20 ms (`TARGET_FILL_MS`), costs 20 ms of delay against the budget of `KD-067`. Approved by the maintainer on 2026-12-29.
+
+#### Fixed (2026-12-29)
+- An empty ring gives a soft dip instead of two clicks, at no extra delay: `OutputCutFader` lets the sound fade out over 5 ms (the last samples played backwards, because nothing else is left to play) and fades it in over 5 ms when it returns. Measured with a 440 Hz tone at level `0.5` in 12 simulated stalls: the largest step from sample to sample was `0.50` and is `0.029` now, as in the tone itself. Test: `tests/test_audio/test_output_cuts.py`.
 
 ---
 
@@ -310,9 +312,9 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-074` — The Output Skips Queued Sound Without a Blend After a Stall
 
-- **Status**: `Open` (2026-12-28)
+- **Status**: `In Progress` (2026-12-28; the output is fixed since 2026-12-29, the echo reference is left)
 - **Severity**: `High`
-- **Component**: `src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py` (`m_audio_callback`); the same for the echo reference in `src/audio/loopback_clock_synchronizer/loopback_clock_synchronizer.py`
+- **Component**: `src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py` (`m_audio_callback`), fixed; the same for the echo reference in `src/audio/loopback_clock_synchronizer/loopback_clock_synchronizer.py`
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -328,7 +330,10 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - None. The measures of `KD-068` prevent most of it.
 
 #### Planned Resolution Path
-- Blend about 5 ms from the old to the new read position (small, no delay), best together with the fades of `KD-070`.
+- For the echo reference: decide it together with what is left of `KD-069`. Nobody hears the reference, so a blend there only helps if the canceller takes the jump better with it.
+
+#### Fixed (2026-12-29)
+- The output blends over 5 ms from the first skipped samples into the sound at the new read position (`OutputCutFader.m_skip`), and the sound that starts again after a hole fades in. No delay. A skip during a running blend waits for its end. Measured as in `KD-070`: the largest step was `0.93` and is `0.030` now. Test: `tests/test_audio/test_output_cuts.py`.
 
 ---
 

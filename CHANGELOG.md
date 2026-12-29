@@ -16,6 +16,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - Windows 11 can no longer slow the app's timers while its window is hidden, for example behind a full-screen game.
 - **Dropouts** also counts the short holes that Windows plays when the app hands over sound too late. Until now the
   number stayed at 0 while a listener heard clicks (`KD-071`).
+- When the sound for the virtual input runs out, it fades out over 5 ms and fades in again when it returns, and a skip of
+  queued sound after a stall is a 5 ms blend. Both were hard cuts, heard as clicks (`KD-070`, `KD-074`).
 
 ## A lost microphone is never replaced by another one (2026-12-29)
 

@@ -55,7 +55,7 @@ class TestHardwareOutputStreamService:
             pass
 
     def test_callback_silent_until_primed_then_duplicates_mono(self) -> None:
-        """Before the target fill the callback writes silence; then mono fills every channel."""
+        """Before the target fill silence is written; then mono fades in on every channel."""
         try:
             fac = MockAudioStreamFactory()
             svc = HardwareOutputStreamService(fac, clock=CLOCK.m_now)
@@ -65,8 +65,11 @@ class TestHardwareOutputStreamService:
             assert not out.any()
             self.s_Push(svc, 12, 0.5)
             assert svc.m_audio_callback(out, BLOCK, None, None) is True
-            np.testing.assert_allclose(out[BLOCK // 2 :, 0], 0.5, atol=1e-3)
+            assert out[0, 0] == pytest.approx(0.0, abs=1e-3)
             np.testing.assert_array_equal(out[:, 0], out[:, 1])
+            for _ in range(2):  # CUT_FADE_MS is less than two of these blocks
+                assert svc.m_audio_callback(out, BLOCK, None, None) is True
+            np.testing.assert_allclose(out, 0.5, atol=1e-3)
         except Exception:
             raise
         finally:

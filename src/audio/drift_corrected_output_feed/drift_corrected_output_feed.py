@@ -7,6 +7,7 @@ from collections.abc import Callable
 import numpy as np
 
 from src.audio.master_output_constants import MasterOutputConstants
+from src.audio.output_cut_fader import OutputCutFader
 from src.dsp_core import DspBaseConstants, DspErrorText
 from src.dsp_math import (
     ConsumerPhaseFillEstimator,
@@ -31,7 +32,8 @@ class DriftCorrectedOutputFeed:
     once target + half a device period + half a push is queued and trims any excess, so the loop
     starts at its target. The integrator is held while unprimed (anti-windup), a ring over-filled
     past max(4096, 8 pushes), clamped below the ring capacity, is trimmed back in one step (hard
-    skip), and the smoothed fill is re-seeded after every underrun or hard skip.
+    skip), and the smoothed fill is re-seeded after every underrun or hard skip. OutputCutFader
+    turns the cuts this makes in the sound into short blends.
 
     Nothing here is locked: m_configure is allowed only while no block is pushed and no callback
     runs, which the owner of the device sees to.
@@ -58,6 +60,7 @@ class DriftCorrectedOutputFeed:
             self.__m_ring: SpscRingBuffer = SpscRingBuffer(MasterOutputConstants.RING_CAPACITY)
             self.__m_resampler: VariableRateResampler = VariableRateResampler()
             self.__m_ctrl: FillLevelDriftController = FillLevelDriftController()
+            self.__m_cuts: OutputCutFader = OutputCutFader(DspBaseConstants.DEFAULT_SAMPLE_RATE)
             self.__m_cb_scratch: np.ndarray = np.zeros(
                 MasterOutputConstants.CALLBACK_SCRATCH_FRAMES, dtype=np.float32
             )
@@ -90,6 +93,7 @@ class DriftCorrectedOutputFeed:
             self.__m_estimator.m_configure(sample_rate)
             self.__m_read_frames = 0
             self.__m_resampler.m_configure(sample_rate, sample_rate)
+            self.__m_cuts = OutputCutFader(sample_rate)
             frames = block_size * RingBufferConstants.BLOCK_MULTIPLIER
             self.__m_ring = SpscRingBuffer.s_Ensure(
                 self.__m_ring, max(MasterOutputConstants.RING_CAPACITY, frames)
@@ -237,6 +241,33 @@ class DriftCorrectedOutputFeed:
         finally:
             pass
 
+    def __m_play_silence(self, outdata: np.ndarray, frames: int) -> bool:
+        """Nothing is ready to be played: end a running fade-out, then stay silent."""
+        try:
+            if not self.__m_cuts.m_is_active():
+                outdata.fill(DspConstants.ZERO)
+                return False
+            mono = self.__m_cb_scratch[:frames]
+            mono.fill(DspConstants.ZERO)
+            self.__m_cuts.m_play(mono)
+            self.__m_fill_channels(outdata, mono)
+            return False
+        except Exception:
+            raise  # m_audio_callback counts it and plays silence
+        finally:
+            pass
+
+    def __m_fill_channels(self, outdata: np.ndarray, mono: np.ndarray) -> bool:
+        """Copy mono into every channel of the device."""
+        try:
+            for channel in range(int(outdata.shape[1])):
+                outdata[: mono.shape[0], channel] = mono
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_audio_callback(
         self, outdata: np.ndarray, frames: int, time_info: object, status: object
     ) -> bool:
@@ -244,8 +275,8 @@ class DriftCorrectedOutputFeed:
 
         Priming waits for target + (frames + last push) / 2 and trims any excess to exactly that
         level, the mean pre-push fill then sits at target. A ring over-filled past the emergency
-        limit is trimmed to the same level (hard skip). Returns True when queued audio was played
-        (sounddevice ignores the value).
+        limit is trimmed to the same level (hard skip), once a running blend has ended. Returns
+        True when queued audio was played (sounddevice ignores the value).
         """
         try:
             _ = (time_info, status)
@@ -256,29 +287,33 @@ class DriftCorrectedOutputFeed:
             level = self.__m_target + (frames + push) // 2
             avail = ring.m_available_read()
             if not self.__m_primed and avail < level:
-                outdata.fill(DspConstants.ZERO)
-                return False
+                return self.__m_play_silence(outdata, frames)
             self.__m_read_seq += 1
             is_continued = self.__m_primed  # the callback before this one played to its end
             if not is_continued:
                 ring.m_skip(avail - level)
+                self.__m_cuts.m_begin()
                 self.__m_primed = True
-            elif avail > self.__m_emergency_limit(frames, push, level):
-                ring.m_skip(avail - level)
+            elif (
+                avail > self.__m_emergency_limit(frames, push, level)
+                and not self.__m_cuts.m_is_active()
+            ):
+                self.__m_cuts.m_skip(ring, avail - level)
                 self.__m_hard_skips += 1
             mono = self.__m_cb_scratch[:frames]
-            short = ring.m_available_read() < frames
-            ring.m_read_into(mono)
+            played = ring.m_read_into(mono)
             read_time = self.__m_clock()
             if is_continued and self.__m_is_hole(read_time - self.__m_read_time):
                 self.__m_device_holes += 1
             self.__m_read_time = read_time
             self.__m_read_frames = frames
             self.__m_read_seq += 1
-            for channel in range(int(outdata.shape[1])):
-                outdata[:frames, channel] = mono
-            if short:
+            if played < frames:
                 self.__m_primed = False
+                self.__m_cuts.m_break_off(mono, played)
+            else:
+                self.__m_cuts.m_play(mono)
+            self.__m_fill_channels(outdata, mono)
             return True
         except Exception as exc:
             if self.__m_read_seq % 2:

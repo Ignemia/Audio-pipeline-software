@@ -9,6 +9,7 @@ class MasterOutputConstants:
     OUTPUT_CHANNELS: int = 2
     MONO_CHANNELS: int = 1
     TARGET_FILL_MS: float = 20.0
+    CUT_FADE_MS: float = 5.0  # blend where the played sound breaks off, begins or jumps
     HOST_PERIOD_FRAMES: int = 0
     EMERGENCY_MIN_FRAMES: int = 4096
     EMERGENCY_PUSH_FACTOR: int = 8

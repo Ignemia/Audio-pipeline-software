@@ -20,15 +20,21 @@ class ParametricCrossfader:
         fade_ms: float,
         max_block: int,
         curve: FadeCurve = FadeCurve.LINEAR,
+        sample_type: type[np.floating] = np.float64,
     ) -> None:
-        """Pre-allocate the fade ramp and blend scratch for sample_rate, fade_ms and max_block."""
+        """Pre-allocate the fade ramp and blend scratch for sample_rate, fade_ms and max_block.
+
+        Give the sample_type of the blended signals where a blend must not allocate: NumPy takes
+        a conversion buffer per call otherwise.
+        """
         try:
+            self.__m_sample_type: type[np.floating] = sample_type
             self.__m_curve: FadeCurve = curve
             self.__m_fade_len: int = 1
             self.__m_pos: int = 0
             self.__m_active: bool = False
-            self.__m_one_minus_w: np.ndarray = np.zeros(1, dtype=np.float64)
-            self.__m_scratch: np.ndarray = np.zeros(max(1, max_block), dtype=np.float64)
+            self.__m_one_minus_w: np.ndarray = np.zeros(1, dtype=sample_type)
+            self.__m_scratch: np.ndarray = np.zeros(max(1, max_block), dtype=sample_type)
             if not self.m_configure(sample_rate, fade_ms):
                 raise ValueError(f"Invalid rate {sample_rate} or fade time {fade_ms} ms")
         except Exception as exc:
@@ -45,10 +51,11 @@ class ParametricCrossfader:
             length = max(1, DspUnitConverter.s_MsToSamples(fade_ms, rate))
             if self.__m_curve == FadeCurve.RAISED_COSINE:
                 angle = np.arange(length, dtype=np.float64) * (math.pi / max(1, length - 1))
-                self.__m_one_minus_w = DspConstants.HALF * (DspConstants.UNITY + np.cos(angle))
+                ramp = DspConstants.HALF * (DspConstants.UNITY + np.cos(angle))
             else:
                 steps = np.arange(1, length + 1, dtype=np.float64) / float(length)
-                self.__m_one_minus_w = DspConstants.UNITY - steps
+                ramp = DspConstants.UNITY - steps
+            self.__m_one_minus_w = ramp.astype(self.__m_sample_type)
             self.__m_fade_len = length
             self.__m_pos = 0
             self.__m_active = False
