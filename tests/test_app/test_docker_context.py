@@ -1,4 +1,4 @@
-"""The Docker build context holds no local environment and no downloaded model."""
+"""The Docker build context holds no local environment, no model and nothing private."""
 
 from pathlib import Path
 
@@ -6,12 +6,14 @@ from pathlib import Path
 class TestDockerContext:
     """Reads .dockerignore; no Docker needed."""
 
-    def test_local_environments_and_models_stay_out(self) -> None:
-        """Each is large or downloaded, and COPY . . would put it into the test image."""
+    def test_local_environments_models_and_private_folders_stay_out(self) -> None:
+        """COPY . . would put them into the image: large downloads, or the user's recordings."""
         try:
             root = Path(__file__).resolve().parents[2]
             ignored = (root / ".dockerignore").read_text(encoding="utf-8").splitlines()
-            assert {".venv", ".venv-train", ".venv-inworld", "assets/models"} <= set(ignored)
+            environments = {".venv", ".venv-train", ".venv-inworld", "assets/models"}
+            private = {"recordings", "debug_probes", "user_data", "agent_memory", ".run"}
+            assert environments | private <= set(ignored)
         except Exception:
             raise
         finally:
