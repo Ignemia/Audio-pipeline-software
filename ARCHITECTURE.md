@@ -84,6 +84,8 @@ The rules of the codebase (one class per directory and file, where module-level 
 | **Speech hook broadcaster** | `VadHookBroadcasterService` | server start | server stop | yes | Push-to-talk events |
 | **`output-reconnect`** and **`input-reconnect`** | two `ReconnectSupervisor` | app start | app stop | yes | Reconnect passes (table below) |
 | **Model download** | `ModelDownloadService` | a download request | with the download or the app | yes | Fetches and checks a model |
+| **`calibration-saver`** | `CalibrationSaver` (`PeriodicWorker`) | a calibration starts | when the result is saved, or the node measures no more | yes | Every 100 ms: saves what a room calibration measured, also when no page asks for it |
+| **`hardware-report`** | `HardwareReportService` (built by `HardwareApiWiring`) | app start | ends by itself after one read | yes | Reads the parts of the computer once (section 4.2) |
 | **Settings flush timer** | `PipelineStateStoreService` (`DebouncedFlushTimer`) | a settings change | fires once, or `m_shutdown`; again after a longer wait when the save failed | yes | Saves the settings file |
 | **Log writer and probes** | `DiagnosticsBootstrapper` (`RuntimeLog`, engine status, telemetry trace, debug capture) | app start (the trace and capture threads only with `--telemetry`) | app stop, the log writer last | yes | Section 6c |
 | **Denoise figures** | `DenoiseStatusPublisher` | app start | app stop | yes | Once a second: what the noise removal does goes into its telemetry. `GET /api/denoise/status` only reads |
