@@ -3,10 +3,14 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from src.audio import MonitorOutputTarget, RecordingManifestKeys
 from src.dsp_graph import AuditionSelection
+from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.master_output_engine_stack import MasterOutputEngineStack
+
+SOLO_SETTLE_BLOCKS = 64  # the switch to the soloed filter and the output queue are done
 
 
 class TestEngineMasterOutput:
@@ -44,6 +48,42 @@ class TestEngineMasterOutput:
                 assert stack.m_browser.m_drop_stale_and_check_chunk(256)
                 np.testing.assert_allclose(stack.m_drain(monitor=False)[64:, 0], 0.5, atol=2e-3)
                 assert not stack.m_drain(monitor=True).any()
+            finally:
+                stack.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("target", list(MonitorOutputTarget))
+    def test_solo_is_heard_by_the_user_only(
+        self, tmp_path: Path, target: MonitorOutputTarget
+    ) -> None:
+        """TESTS-AUDIO-02: the call gets the whole chain; the user hears the soloed filter."""
+        try:
+            voice, first_gain, second_gain = 0.8, 0.5, 0.25
+            stack = MasterOutputEngineStack(
+                tmp_path,
+                target,
+                (DummyGainNode("first", "First", first_gain),
+                 DummyGainNode("second", "Second", second_gain)),
+            )
+            try:
+                solo = AuditionSelection.s_FromNodeIds(["first"])
+                assert stack.m_pipeline.m_set_audition_selection(solo).m_is_ok()
+                master = heard = np.empty(0)
+                for _ in range(SOLO_SETTLE_BLOCKS):
+                    assert stack.m_feed(1, voice)
+                    master = stack.m_drain(monitor=False)
+                    heard = stack.m_drain(monitor=True)
+                if target == MonitorOutputTarget.BROWSER_PAGE:
+                    assert not heard.any()  # the headphones are silent: the page plays it
+                    stack.m_browser.m_flush_ring()
+                    assert stack.m_feed(2, voice)
+                    assert stack.m_browser.m_drop_stale_and_check_chunk(256)
+                    heard = np.frombuffer(stack.m_browser.m_read_pcm_chunk(256), dtype="<f4")
+                np.testing.assert_allclose(master, voice * first_gain * second_gain, atol=1e-4)
+                np.testing.assert_allclose(heard, voice * first_gain, atol=1e-4)
             finally:
                 stack.m_close()
         except Exception:
