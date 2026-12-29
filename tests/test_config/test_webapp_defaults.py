@@ -3,6 +3,7 @@
 from typing import Any
 
 from src.config import DefaultSettingsFactory
+from src.dsp_nodes.denoise import DenoiseParameterConfig
 from tests.support.webapp_module_runner import WebappModuleRunner
 
 # The page keeps these beside a node's parameters; the backend keeps them on the node itself.
@@ -27,6 +28,8 @@ class TestWebappDefaults:
                 for node_id, state in page["nodes"].items()
             }
             assert nodes == DefaultSettingsFactory.DEFAULT_NODE_PARAMS
+            for key, value in DenoiseParameterConfig().m_get_defaults().items():
+                assert nodes["denoise"][key] == value, key
             edges = [(edge["fromNode"], edge["toNode"]) for edge in page["edges"]]
             assert edges == list(DefaultSettingsFactory.DEFAULT_EDGE_CHAIN)
             document = DefaultSettingsFactory.s_CreateDefaultDocument()
@@ -40,6 +43,7 @@ class TestWebappDefaults:
                 "phones": saved["monitor_device_name"],
                 "buffer": str(saved["buffer_size"]),
             }
+            assert page["global"]["gameWarning"] is True
         except Exception:
             raise
         finally:

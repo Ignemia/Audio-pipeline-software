@@ -63,7 +63,7 @@ class TestDenoiseGuiDefaults:
             pass
 
     def test_gui_and_backend_defaults_match(self) -> None:
-        """Ranges, presets, engines, default parameters and no legacy engine names."""
+        """Ranges, presets, engines and no legacy engine names."""
         try:
             constants = (SOURCE / "constants" / "denoiseConstants.ts").read_text(encoding="utf-8")
             for name, value in (
@@ -87,16 +87,6 @@ class TestDenoiseGuiDefaults:
             assert tuple(page["demanding"]) == DenoiseConstants.DEMANDING_ENGINES
 
             defaults = (SOURCE / "constants" / "pipelineDefaults.ts").read_text(encoding="utf-8")
-            block = defaults[defaults.index("    denoise: {") :]
-            block = block[: block.index("\n    },")]
-            expected = DenoiseParameterConfig().m_get_defaults()
-            for key, value in expected.items():
-                text = str(value).lower() if isinstance(value, bool) else value
-                if isinstance(value, float):
-                    text = f"{value:g}"
-                shown = f"'{text}'" if isinstance(value, str) else str(text)
-                assert f"{key}: {shown}" in block, key
-
             presets_ts = (SOURCE / "constants" / "nodePresets.ts").read_text(encoding="utf-8")
             for ts_file in (presets_ts, defaults):
                 assert "RNNoise" not in ts_file and "DeepFilterNet" not in ts_file

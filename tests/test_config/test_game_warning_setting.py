@@ -1,18 +1,6 @@
 """Global setting game_warning (M16): on by default, saved, and only true or false."""
 
-import re
-from pathlib import Path
-
 from src.config import GlobalSettingsModel, SettingsJsonKeys
-
-DEFAULTS = (
-    Path(__file__).resolve().parents[2]
-    / "frontend"
-    / "webapp"
-    / "src"
-    / "constants"
-    / "pipelineDefaults.ts"
-)
 
 
 class TestGameWarningSetting:
@@ -43,16 +31,6 @@ class TestGameWarningSetting:
             loaded = GlobalSettingsModel.s_FromDict(old).m_get_data()
             assert loaded is not None and loaded.m_is_game_warning_enabled()
             assert GlobalSettingsModel().m_with_updates({"game_warning": "no"}).m_is_err()
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_gui_default_matches(self) -> None:
-        """The webapp starts with the same value."""
-        try:
-            found = re.search(r"gameWarning: (\w+),", DEFAULTS.read_text(encoding="utf-8"))
-            assert found is not None and found.group(1) == "true"
         except Exception:
             raise
         finally:
