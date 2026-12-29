@@ -61,4 +61,3 @@ class SpeechGateTestConstants:
     ROUTE_STREAM: str = "/api/hooks/vad/stream"
     ROUTE_STATUS: str = "/api/hooks/vad/status"
     ROUTE_TEST: str = "/api/hooks/vad/test"
-    LABEL_CORPUS_DIR: str = "tests/samples/vad"

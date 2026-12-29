@@ -127,9 +127,9 @@ jobs:
 
       # On Python 3.15, onnxruntime is omitted by the lock files and no model is fetched, so
       # the tests with a real model skip while heuristic/FSM/node speech-gate tests still run.
-      # -rs lists every skipped test with its reason.
+      # -rs lists every skipped test with its reason. The validation job runs the ignored file.
       - name: Full suite with coverage (unit, golden vectors, smoke, API, integration, architecture)
-        run: python -m pytest -q -rs --cov=src --cov-report=term-missing:skip-covered --cov-report=xml
+        run: python -m pytest -q -rs --cov=src --cov-report=term-missing:skip-covered --cov-report=xml --ignore=tests/validation/test_gate_labeled_corpus.py
 
       - name: Upload coverage report
         if: always()
@@ -138,3 +138,35 @@ jobs:
           name: coverage-${{ matrix.os }}-py${{ matrix.python }}
           path: coverage.xml
           if-no-files-found: ignore
+
+  validation:
+    name: validation (speech gate against known speech times)
+    # A merge into testing is a push to it; no other branch and no pull request waits for this job.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/testing'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.lock
+            requirements.lock
+
+      - name: Install dependencies
+        run: python -m pip install --require-hashes -r requirements.lock -r requirements-dev.lock
+
+      - name: Cache the speech and AI Denoise models
+        uses: actions/cache@v4
+        with:
+          path: assets/models
+          key: models-${{ hashFiles('src/dsp_inference/inference_constants/inference_constants.py') }}
+
+      - name: Fetch the missing models
+        run: python tools/model_fetcher/__init__.py --all
+
+      - name: Validation tests
+        run: python -m pytest tests/validation -q -rs

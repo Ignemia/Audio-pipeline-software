@@ -266,7 +266,7 @@ python tools/docs_extractor/__init__.py --verify   # the deck can be generated, 
 npm --prefix frontend run check:standards; npm --prefix frontend run typecheck; npm --prefix frontend test
 python tools/frontend_builder/__init__.py          # builds the web interface and the docs deck if needed
 ```
-CI: `.github/workflows/tests.yml` (lint with docs drift and architecture tests; Windows Python 3.12–3.14 required, Windows 3.15 and Ubuntu informational; frontend in its own Windows job).
+CI: `.github/workflows/tests.yml` (lint with docs drift and architecture tests; Windows Python 3.12–3.14 required, Windows 3.15 and Ubuntu informational; frontend in its own Windows job; `tests/validation` in its own job after a merge into `testing`).
 
 ---
 

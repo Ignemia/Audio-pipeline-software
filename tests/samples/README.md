@@ -22,6 +22,10 @@ These clips were picked only because they were freely downloadable. Pair 3 is a 
 
 They will be replaced as soon as better data exists. Until then they are test inputs and nothing more.
 
+## Use as labelled recordings
+
+`tests/validation/test_gate_labeled_corpus.py` cuts speech pieces out of the clean files and joins them with pauses of known length, under generated noise or the noise of the noisy twin. The times stand in `tests/support/spliced_speech_constants/`; they come from the level curve of the clean files and were not labelled by hand. The recordings are made during the test and not stored.
+
 ## Use as a denoising reference
 
 Each clean file is the ground truth for its noisy twin. To judge AI Denoise (M16: DPDFNet, FastEnhancer, Inworld), run it on every `*_noisy_48k.wav` and compare the result with the matching `*_clean_48k.wav`, for example by SNR improvement and spectral distance. Do not use the clean files as inputs to the noisy-path tests.

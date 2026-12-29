@@ -34,6 +34,24 @@ class TestCiWorkflow:
         finally:
             pass
 
+    def test_the_detector_is_validated_after_a_merge_into_testing_only(self) -> None:
+        """One job runs tests/validation with the models; the full suite leaves one file out."""
+        try:
+            workflow = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+            jobs = dict(re.findall(r"(?ms)^  (\w+):\n(    name: .*?)(?=^  \w+:\n|\Z)", workflow))
+            job = jobs["validation"]
+            only_testing = "github.event_name == 'push' && github.ref == 'refs/heads/testing'"
+            assert f"    if: {only_testing}\n" in job
+            fetch = job.index("python tools/model_fetcher/__init__.py --all\n")
+            assert fetch < job.index("python -m pytest tests/validation ")
+            slow_file = "tests/validation/test_gate_labeled_corpus.py"
+            assert (ROOT / slow_file).is_file()
+            assert f"--ignore={slow_file}\n" in jobs["test"]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_both_pages_are_built_and_stay_out_of_git(self) -> None:
         """Nobody commits a build, so CI makes one as setup does, then looks for changed files."""
         try:
