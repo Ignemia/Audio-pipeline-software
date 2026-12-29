@@ -1,6 +1,6 @@
 # Plan 13-001c: Onset Protection (Noise Gate lookahead + long speech gate lookahead)
 
-> Status: **approved 2026-12-08** (O1 = 20 ms, O2 = yes). Follows 13-001b. Requirements: agent memory entries 20261208-013 / 014.
+> Status: **implemented** (commit 585e8b3); approved 2026-12-08 (O1 = 20 ms, O2 = yes). Follows 13-001b. Requirements: agent memory entries 20261208-013 / 014.
 
 ## 1. Problem (measured)
 
@@ -42,7 +42,7 @@ On its own the speech gate (Silero) decides 36–65 ms after the −36 dB crossi
   - Changing `D` resets the delay line, as the compressor does.
 - **Constants** (`GateConstants`):
   - `MIN_LOOKAHEAD_MS = 0.0`, `MAX_LOOKAHEAD_MS = 50.0`, `DEFAULT_LOOKAHEAD_MS = 0.0`;
-  - `LOOKAHEAD_CHOICES_BASIC_MS = (0, 5, 10, 20, 40)`;
+  - the Basic choices (0, 5, 10, 20, 40) are `LOOKAHEAD_BASIC_MS` in `PanelGate.vue`;
   - `MSG_INVALID_LOOKAHEAD`.
 - **Param key and telemetry**:
   - `GateParamKeys.LOOKAHEAD_MS = "lookaheadMs"`;
