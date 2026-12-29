@@ -49,7 +49,7 @@ class TestDenoiseIntegration:
     def c_Pipeline(engine: FakeDenoiseEngine) -> tuple[AudioPipelineService, AudioGraphService]:
         """Build the default chain around a scripted speech gate and a loaded denoise node."""
         try:
-            graph = DefaultPipelineCatalog.s_BuildGraph(
+            built = DefaultPipelineCatalog.s_BuildGraph(
                 RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
             )
             gate = SpeechGateNode(
@@ -62,9 +62,10 @@ class TestDenoiseIntegration:
             )
             assert applied.m_is_ok(), applied.m_get_message()
             denoise = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
-            for node in (gate, denoise):
-                assert graph.m_remove_node(node.m_get_node_id()).m_is_ok()
-                assert graph.m_register_node(node).m_is_ok()
+            swapped = {node.m_get_node_id(): node for node in (gate, denoise)}
+            graph = AudioGraphService()
+            for node in built.m_get_all_nodes():
+                assert graph.m_register_node(swapped.get(node.m_get_node_id(), node)).m_is_ok()
             edges = [GraphEdge(*pair) for pair in DefaultSettingsFactory.DEFAULT_EDGE_CHAIN]
             assert graph.m_replace_edges(edges).m_is_ok()
             pipeline = AudioPipelineService(

@@ -4,7 +4,6 @@ import threading
 
 from src.dsp_core import AudioNode, ServiceResult, StatusCode
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
-from src.dsp_graph.enums import InputPortRole
 from src.dsp_graph.execution_plan_compiler import ExecutionPlanCompiler
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.graph_edge import GraphEdge
@@ -27,7 +26,6 @@ class AudioGraphService(INodeGraphView):
                 ordered_nodes=(),
                 ordered_ids=(),
                 inputs_by_node={},
-                reachable_ids=frozenset(),
                 has_complete_path=False,
                 nodes_by_id={},
             )
@@ -59,33 +57,6 @@ class AudioGraphService(INodeGraphView):
                     del self.__m_nodes[node_id]
                     return compiled.m_as_error(False)
                 return ServiceResult.s_Ok(True, GraphConstants.MSG_NODE_REGISTERED)
-        except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
-        finally:
-            pass
-
-    def m_remove_node(self, node_id: str) -> ServiceResult[bool]:
-        """Remove a node and attached edges, recompiling the active plan."""
-        try:
-            with self.__m_lock:
-                if node_id not in self.__m_nodes:
-                    return ServiceResult.s_Err(
-                        f"{GraphConstants.MSG_NODE_NOT_FOUND}: '{node_id}'",
-                        code=StatusCode.NOT_FOUND,
-                        data=False,
-                    )
-                previous_nodes, previous_edges = dict(self.__m_nodes), self.__m_edges
-                del self.__m_nodes[node_id]
-                self.__m_edges = [
-                    edge
-                    for edge in self.__m_edges
-                    if edge.m_get_source_id() != node_id and edge.m_get_target_id() != node_id
-                ]
-                compiled = self.__m_compile_locked(self.__m_edges)
-                if compiled.m_is_err():  # the plan still runs the node: keep the tables alike
-                    self.__m_nodes, self.__m_edges = previous_nodes, previous_edges
-                    return compiled.m_as_error(False)
-                return ServiceResult.s_Ok(True, GraphConstants.MSG_NODE_REMOVED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
         finally:
@@ -133,38 +104,6 @@ class AudioGraphService(INodeGraphView):
             return self.__m_compiled_plan
         except Exception as exc:
             raise RuntimeError("Compiled plan unavailable") from exc
-        finally:
-            pass
-
-    def m_add_edge(self, edge: GraphEdge) -> ServiceResult[CompiledExecutionPlan]:
-        """Add one edge transactionally; rolls back if it introduces a cycle."""
-        try:
-            with self.__m_lock:
-                candidate = list(self.__m_edges)
-                if edge not in candidate:
-                    candidate.append(edge)
-                return self.m_replace_edges(candidate)
-        except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
-        finally:
-            pass
-
-    def m_remove_edge(
-        self,
-        source_id: str,
-        target_id: str,
-        target_port: InputPortRole = InputPortRole.MAIN,
-    ) -> ServiceResult[CompiledExecutionPlan]:
-        """Remove matching edge and recompile topology."""
-        try:
-            with self.__m_lock:
-                target_edge = GraphEdge(
-                    source_id=source_id, target_id=target_id, target_port=target_port
-                )
-                candidate = [edge for edge in self.__m_edges if edge != target_edge]
-                return self.m_replace_edges(candidate)
-        except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:
             pass
 
@@ -224,16 +163,6 @@ class AudioGraphService(INodeGraphView):
                 )
         except Exception as exc:
             raise RuntimeError("Failed to check the wires") from exc
-        finally:
-            pass
-
-    def m_compile_plan(self) -> ServiceResult[CompiledExecutionPlan]:
-        """Recompile active edges into a fresh CompiledExecutionPlan snapshot."""
-        try:
-            with self.__m_lock:
-                return self.__m_compile_locked(self.__m_edges)
-        except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:
             pass
 

@@ -20,7 +20,7 @@ class TestGraphFailureResults:
     def test_failed_compile_leaves_nodes_and_edges_as_they_were(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Register and remove answer an error and undo their change when compiling fails."""
+        """Registering answers an error and undoes its change when compiling fails."""
         try:
             graph = AudioGraphService()
             for node_id in ("input", "output"):
@@ -29,7 +29,6 @@ class TestGraphFailureResults:
             before = graph.m_to_topology_dict()
             monkeypatch.setattr(ExecutionPlanCompiler, "s_Sort", Mock(return_value=None))
             assert graph.m_register_node(PassthroughAudioNode("extra", "Extra")).m_is_err()
-            assert graph.m_remove_node("output").m_is_err()
             assert graph.m_to_topology_dict() == before
         except Exception:
             raise

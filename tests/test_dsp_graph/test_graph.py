@@ -72,7 +72,7 @@ class TestAudioGraphService:
             assert graph.m_replace_edges(valid_edges).m_is_ok()
             before_version = graph.m_get_active_plan().m_get_version()
 
-            assert graph.m_add_edge(GraphEdge("gate", "gate")).m_is_err()
+            assert graph.m_replace_edges([*valid_edges, GraphEdge("gate", "gate")]).m_is_err()
             assert graph.m_get_active_plan().m_get_ordered_ids() == (
                 "input",
                 "gate",
@@ -143,7 +143,6 @@ class TestAudioGraphService:
             ).m_is_ok()
             plan = graph.m_get_active_plan()
             assert plan.m_has_complete_path() is True
-            assert plan.m_is_reachable("orphan_eq") is False
             assert "orphan_eq" not in plan.m_get_ordered_ids()
 
             assert graph.m_replace_edges([GraphEdge("input", "gate")]).m_is_ok()
@@ -208,8 +207,6 @@ class TestAudioGraphService:
                     spare = PassthroughAudioNode(node_id=f"spare_{index}", name="Spare")
                     assert graph.m_register_node(spare).m_is_ok()
                 return graph.m_register_node(PassthroughAudioNode(node_id="one_more", name="No"))
-            if case == "unknown_removal":
-                return graph.m_remove_node("ghost")
             if case == "edge_limit":
                 many = [GraphEdge("input", "output")] * (GraphConstants.MAX_EDGES + 1)
                 return graph.m_replace_edges(many)
@@ -224,7 +221,6 @@ class TestAudioGraphService:
         [
             ("duplicate_node", GraphConstants.MSG_NODE_EXISTS),
             ("node_limit", GraphConstants.MSG_MAX_NODES),
-            ("unknown_removal", GraphConstants.MSG_NODE_NOT_FOUND),
             ("edge_limit", GraphConstants.MSG_MAX_EDGES),
             ("edge_to_unknown", GraphConstants.MSG_NODE_NOT_FOUND),
         ],

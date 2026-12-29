@@ -32,7 +32,6 @@ class ExecutionPlanCompiler:
                 ordered_nodes=tuple(nodes[nid] for nid in active_ids),
                 ordered_ids=active_ids,
                 inputs_by_node={nid: tuple(inputs) for nid, inputs in inputs_by_node.items()},
-                reachable_ids=reachable,
                 has_complete_path=has_complete,
                 nodes_by_id=dict(nodes),
             )

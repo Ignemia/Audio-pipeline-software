@@ -12,7 +12,6 @@ class GraphConstants:
     MAX_EDGES: int = 128
     LOG_SLOT: int = DspLog.s_RegisterComponent("audio_graph")  # real-time failure events
     MSG_NODE_REGISTERED: str = "Node registered in audio graph"
-    MSG_NODE_REMOVED: str = "Node removed from audio graph"
     MSG_NODE_EXISTS: str = "Node ID already exists in audio graph"
     MSG_NODE_NOT_FOUND: str = "Node ID not found in audio graph"
     MSG_MAX_NODES: str = "Maximum graph node capacity reached"

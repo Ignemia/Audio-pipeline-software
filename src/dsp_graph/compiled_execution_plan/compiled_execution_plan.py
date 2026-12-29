@@ -14,7 +14,6 @@ class CompiledExecutionPlan:
         ordered_nodes: tuple[AudioNode, ...],
         ordered_ids: tuple[str, ...],
         inputs_by_node: dict[str, tuple[GraphEdge, ...]],
-        reachable_ids: frozenset[str],
         has_complete_path: bool,
         nodes_by_id: dict[str, AudioNode],
     ) -> None:
@@ -24,7 +23,6 @@ class CompiledExecutionPlan:
             self.__m_ordered_nodes: tuple[AudioNode, ...] = ordered_nodes
             self.__m_ordered_ids: tuple[str, ...] = ordered_ids
             self.__m_inputs_by_node: dict[str, tuple[GraphEdge, ...]] = inputs_by_node
-            self.__m_reachable_ids: frozenset[str] = reachable_ids
             self.__m_has_complete_path: bool = has_complete_path
             self.__m_nodes_by_id: dict[str, AudioNode] = nodes_by_id
         except Exception as exc:
@@ -83,15 +81,6 @@ class CompiledExecutionPlan:
             return self.__m_inputs_by_node.get(node_id, ())
         except Exception:
             return ()
-        finally:
-            pass
-
-    def m_is_reachable(self, node_id: str) -> bool:
-        """Return True if node_id participates in an active input -> output path."""
-        try:
-            return node_id in self.__m_reachable_ids
-        except Exception:
-            return False
         finally:
             pass
 
