@@ -43,8 +43,11 @@ export function echoSentence(telem: TelemetryPacket | null): string {
 export function levelSentence(telem: TelemetryPacket | null, side: LevelSide): string {
   if (!telem) return NOTHING_MEASURED;
   const reading = readIo(nodeCustomMetrics(telem, side) ?? {});
-  if (reading.isClipping || peakDbfs(telem, side) >= LevelMeterUiConstants.CLIP_PEAK_DBFS) {
+  const peak = peakDbfs(telem, side);
+  if (reading.isClipping || peak >= LevelMeterUiConstants.CLIP_PEAK_DBFS) {
     return 'Too loud: the sound distorts. Turn the gain down.';
   }
+  // A dead or muted microphone gives no level, or one below what the meter shows.
+  if (peak <= LevelMeterUiConstants.FLOOR_DBFS) return 'No sound arrives.';
   return reading.isCapEngaged ? 'The volume cap holds the sound down.' : 'The level is fine.';
 }

@@ -41,6 +41,14 @@ test('Basic says what happens', () => {
   assert.match(live(shown('output', false, { is_clipping: true })), /Too loud/);
 });
 
+test('a microphone that gives no level is not called fine', () => {
+  for (const levels of [{}, { input_peak_dbfs: -120 }, { input_peak_dbfs: -80 }]) {
+    Object.assign(liveValues, { latestTelemetry: { ...levels, node_metrics: {} }, telemetryAtMs: performance.now() });
+    openNodePopup('input');
+    assert.match(live(mountComponent(PANELS.input, { type: 'input', nodeState: popup.tempState, adv: false }).page), /No sound arrives/);
+  }
+});
+
 test('Basic shows no measurements for engineers, and Advanced keeps them', () => {
   const words = /dBFS|dBTP|ERLE|Double-Talk|p = |µs|GR:|DC Offset|SHA-256|\/api\//;
   for (const [id, metrics] of [['gate', GATE], ['speech_gate', SPEECH], ['aec', ECHO], ['input', {}], ['output', {}]] as [Id, object][]) {
