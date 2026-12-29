@@ -6,6 +6,7 @@ import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import { AUDITION_MODES } from '../types/pipeline';
 import type { AuditionMode, AuditionState, NodeId } from '../types/pipeline';
 import { formatAuditionSelectionLabel } from './auditionLabel';
+import { signalOrder, wiredChain } from './graphOrder';
 import { showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 import {
@@ -24,89 +25,15 @@ function getActiveUnlockedNodes(): string[] {
   return ALL_CANVAS_NODES.filter((nid) => activeNodes.has(nid) && !isNodeLocked(nid));
 }
 
-/** These nodes in signal order. */
-function kahnSortNodeIds(eligibleIds: string[]): string[] {
-  const eligibleSet = new Set(eligibleIds);
-  if (eligibleSet.size === 0) return [];
-  const inDegree = new Map<string, number>();
-  const adjacency = new Map<string, string[]>();
-  const rank = new Map<string, number>();
-  ALL_CANVAS_NODES.forEach((id, idx) => rank.set(id, idx));
-  /** Order by the place in the list of all nodes. */
-  const byRank = (a: string, b: string): number => (rank.get(a) ?? 999) - (rank.get(b) ?? 999);
-  for (const id of eligibleSet) {
-    inDegree.set(id, 0);
-    adjacency.set(id, []);
-  }
-  for (const edge of graphEdges.value) {
-    const src = edge.fromNode;
-    const dst = edge.toNode;
-    if (src !== dst && eligibleSet.has(src) && eligibleSet.has(dst)) {
-      adjacency.get(src)!.push(dst);
-      inDegree.set(dst, (inDegree.get(dst) ?? 0) + 1);
-    }
-  }
-  const queue: string[] = [];
-  for (const [id, degree] of inDegree.entries()) if (degree === 0) queue.push(id);
-  queue.sort(byRank);
-  const ordered: string[] = [];
-  while (queue.length > 0) {
-    const nodeId = queue.shift()!;
-    ordered.push(nodeId);
-    const neighbors = [...(adjacency.get(nodeId) ?? [])].sort(byRank);
-    for (const neighbour of neighbors) {
-      const nextDeg = (inDegree.get(neighbour) ?? 0) - 1;
-      inDegree.set(neighbour, nextDeg);
-      if (nextDeg === 0) {
-        queue.push(neighbour);
-        queue.sort(byRank);
-      }
-    }
-  }
-  return ordered;
-}
-
 /** The nodes wired between microphone and output. */
 export function computeMasterWiredNodeIds(): string[] {
-  const eligible = getActiveUnlockedNodes();
-  const eligibleSet = new Set(eligible);
-  if (!eligibleSet.has('input') || !eligibleSet.has('output')) return [];
-  const downstream = new Map<string, string[]>();
-  const upstream = new Map<string, string[]>();
-  for (const id of eligibleSet) {
-    downstream.set(id, []);
-    upstream.set(id, []);
-  }
-  for (const edge of graphEdges.value) {
-    if (eligibleSet.has(edge.fromNode) && eligibleSet.has(edge.toNode)) {
-      downstream.get(edge.fromNode)!.push(edge.toNode);
-      upstream.get(edge.toNode)!.push(edge.fromNode);
-    }
-  }
-  /** Every node reached from a start. */
-  const walk = (start: string, graph: Map<string, string[]>): Set<string> => {
-    const seen = new Set<string>();
-    const stack = [start];
-    while (stack.length > 0) {
-      const nodeId = stack.pop()!;
-      if (seen.has(nodeId)) continue;
-      seen.add(nodeId);
-      for (const neighbour of graph.get(nodeId) || []) stack.push(neighbour);
-    }
-    return seen;
-  };
-  const fromInput = walk('input', downstream);
-  if (!fromInput.has('output')) return [];
-  const toOutput = walk('output', upstream);
-  const orderedAll = kahnSortNodeIds(eligible);
-  if (orderedAll.length === eligible.length) return orderedAll.filter((id) => toOutput.has(id));
-  return Array.from(toOutput);
+  return wiredChain(getActiveUnlockedNodes(), graphEdges.value, 'input', 'output');
 }
 
 /** The wanted nodes in signal order, unwired ones last. */
 function orderNodeIdsByGraph(nodeIds: string[]): string[] {
   const wanted = new Set(nodeIds);
-  const ordered = kahnSortNodeIds(getActiveUnlockedNodes()).filter((id) => wanted.has(id));
+  const ordered = signalOrder(getActiveUnlockedNodes(), graphEdges.value).filter((id) => wanted.has(id));
   const seen = new Set(ordered);
   for (const id of nodeIds) {
     if (!seen.has(id) && activeNodes.has(id as NodeId) && !isNodeLocked(id)) {
