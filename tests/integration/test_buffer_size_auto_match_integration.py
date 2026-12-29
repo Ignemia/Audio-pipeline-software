@@ -29,9 +29,9 @@ from src.config import (
 )
 from src.dsp_graph import AudioPipelineService, AuditionSelection
 from src.visualizer import TelemetryCollectorService
-from tests.support.api_mock_loopback_factory import ApiMockLoopbackFactory
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 pytestmark = pytest.mark.integration
 
@@ -72,7 +72,7 @@ class TestBufferSizeAutoMatchIntegration:
             telemetry = TelemetryCollectorService()
             browser = BrowserAudioStreamService(chunk_frames=256)
             recorder = DualTrackRecorderService(storage_dir=rec_dir, environment_mode=None)
-            loopback = LoopbackReferenceService(factory=ApiMockLoopbackFactory())
+            loopback = LoopbackReferenceService(factory=MockLoopbackFactory())
             factory = MockAudioStreamFactory()
             engine = AudioEngineService(
                 pipeline=pipeline,

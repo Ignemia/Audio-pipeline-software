@@ -3,6 +3,7 @@
 import time
 
 import numpy as np
+import pytest
 
 from src.audio import (
     LoopbackJsonKeys,
@@ -162,12 +163,12 @@ class TestLoopbackReferenceService:
             factory = MockLoopbackFactory(sample_rate=48000)
             svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
             try:
-                assert svc.m_set_target_device("{mock-spk-1}", enabled=True).m_is_ok()
+                assert svc.m_set_target_device(MockLoopbackFactory.SPEAKERS, enabled=True).m_is_ok()
                 assert svc.m_is_enabled() is True
 
                 assert svc.m_update_sample_rate(sample_rate=48000, block_size=256) is True
                 assert svc.m_is_enabled() is True
-                assert svc.m_get_active_endpoint_id() == "{mock-spk-1}"
+                assert svc.m_get_active_endpoint_id() == MockLoopbackFactory.SPEAKERS
 
                 factory.m_stream.m_push_packet(np.full(256, 0.3, dtype=np.float32), is_silent=False)
                 deadline = time.monotonic() + 1.5
@@ -177,6 +178,29 @@ class TestLoopbackReferenceService:
                 dst = np.zeros(256, dtype=np.float32)
                 assert svc.m_read_aligned_block(dst, 256) is True
                 np.testing.assert_allclose(dst, 0.3, atol=1e-5)
+            finally:
+                svc.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("endpoint_id", "refusal"),
+        [("{unplugged}", ""), ("default", "m_can_open"), ("default", "m_can_start")],
+    )
+    def test_a_speaker_that_cannot_be_captured_is_reported(
+        self, endpoint_id: str, refusal: str
+    ) -> None:
+        """An unknown speaker, a refused open and a refused start leave the capture off."""
+        try:
+            factory = MockLoopbackFactory()
+            if refusal:
+                setattr(factory, refusal, False)
+            svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
+            try:
+                assert svc.m_set_target_device(endpoint_id, enabled=True).m_is_err()
+                assert svc.m_is_enabled() is False
             finally:
                 svc.m_stop()
         except Exception:

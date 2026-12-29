@@ -16,8 +16,8 @@ from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from src.visualizer import TelemetryCollectorService
 from src.win32 import AudioThreadPriority
-from tests.support.api_mock_loopback_factory import ApiMockLoopbackFactory
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class TestWorkerThreadPriority:
@@ -77,7 +77,7 @@ class TestWorkerThreadPriority:
             telemetry=TelemetryCollectorService(),
             browser_stream=BrowserAudioStreamService(),
             stream_factory=MockAudioStreamFactory(),
-            loopback_service=LoopbackReferenceService(factory=ApiMockLoopbackFactory()),
+            loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
         )
         try:
             assert engine.m_start().m_is_ok()
@@ -90,7 +90,7 @@ class TestWorkerThreadPriority:
     def test_loopback_capture_raises_and_restores(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The speaker loopback capture thread does the same."""
         calls = self.c_RecordCalls(monkeypatch)
-        loopback = LoopbackReferenceService(factory=ApiMockLoopbackFactory())
+        loopback = LoopbackReferenceService(factory=MockLoopbackFactory())
         try:
             assert loopback.m_set_target_device("default", True).m_is_ok()
         except Exception:

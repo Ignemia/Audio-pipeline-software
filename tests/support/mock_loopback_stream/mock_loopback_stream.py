@@ -10,13 +10,17 @@ from src.audio import ILoopbackStream, LoopbackPacket
 class MockLoopbackStream(ILoopbackStream):
     """Deterministic speaker packet source for loopback thread & drift tests."""
 
-    def __init__(self, sample_rate: int = 48000, period_frames: int = 0) -> None:
+    def __init__(
+        self, sample_rate: int = 48000, period_frames: int = 0, can_start: bool = True
+    ) -> None:
         """Initialize mock loopback packet queue; a period above 0 behaves like a real device."""
         try:
             self.m_sample_rate: int = sample_rate
             self.__m_period_frames: int = period_frames
             self.__m_packets: list[tuple[np.ndarray, bool]] = []
             self.__m_started: bool = False
+            self.__m_closed: bool = False
+            self.__m_can_start: bool = can_start
         except Exception:
             raise
         finally:
@@ -33,8 +37,10 @@ class MockLoopbackStream(ILoopbackStream):
             pass
 
     def m_start(self) -> bool:
-        """Mark mock loopback stream started."""
+        """Start, unless refused, closed or already running, as WASAPI does."""
         try:
+            if not self.__m_can_start or self.__m_closed or self.__m_started:
+                return False
             self.__m_started = True
             return True
         except Exception:
@@ -43,19 +49,20 @@ class MockLoopbackStream(ILoopbackStream):
             pass
 
     def m_stop(self) -> bool:
-        """Mark mock loopback stream stopped."""
+        """Stop; False when it does not run."""
         try:
-            self.__m_started = False
-            return True
+            was_started, self.__m_started = self.__m_started, False
+            return was_started
         except Exception:
             raise
         finally:
             pass
 
     def m_close(self) -> bool:
-        """Close mock loopback stream."""
+        """Close; a closed stream cannot be started again."""
         try:
             self.__m_started = False
+            self.__m_closed = True
             return True
         except Exception:
             raise

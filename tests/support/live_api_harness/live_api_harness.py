@@ -27,9 +27,9 @@ from src.audio import (
 )
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.visualizer import TelemetryCollectorService
-from tests.support.api_mock_loopback_factory import ApiMockLoopbackFactory
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class LiveApiHarness:
@@ -53,7 +53,7 @@ class LiveApiHarness:
                 storage_dir=tmp_path, environment_mode=None
             )
             self.m_loopback_service: LoopbackReferenceService = LoopbackReferenceService(
-                factory=ApiMockLoopbackFactory()
+                factory=MockLoopbackFactory()
             )
             self.m_stream_factory: MockAudioStreamFactory = MockAudioStreamFactory()
             self.m_engine: AudioEngineService = AudioEngineService(

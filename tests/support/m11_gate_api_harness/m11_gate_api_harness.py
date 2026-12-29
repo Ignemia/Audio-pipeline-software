@@ -44,9 +44,9 @@ from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.dsp_inference import ModelAssetId
 from src.visualizer import TelemetryCollectorService
-from tests.support.api_mock_loopback_factory import ApiMockLoopbackFactory
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class M11GateApiHarness:
@@ -76,7 +76,7 @@ class M11GateApiHarness:
                 storage_dir=rec_dir,
                 environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
             )
-            self.m_loopback_factory: ApiMockLoopbackFactory = ApiMockLoopbackFactory()
+            self.m_loopback_factory: MockLoopbackFactory = MockLoopbackFactory()
             self.m_loopback_service: LoopbackReferenceService = LoopbackReferenceService(
                 factory=self.m_loopback_factory
             )
