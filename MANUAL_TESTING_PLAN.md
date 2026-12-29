@@ -217,7 +217,7 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 10: Dual-Track A/B Recording & Side-by-Side Filter Review (Compare tab)
 
-**Objective**: Confirm recording keeps live monitoring playing, captures sample-aligned Raw Mic + Selected Monitor WAV tracks, and opens cleanly in the Compare tab.
+**Objective**: Confirm recording keeps live monitoring playing, captures time-aligned Raw Mic + Selected Monitor WAV tracks, and opens cleanly in the Compare tab.
 
 ### Steps:
 1. Select an individual filter (or Master Output). Optional: open `Mic Input` or `Graphic EQ` and tweak gain/trim or bypass state so A and B differ audibly, then click **OK**.
@@ -230,7 +230,7 @@ Run the DSP contract test suite:
    - Inspect **Track A — Raw Microphone Input** (left cyan waveform) next to **Track B — Selected Monitor Output** (right emerald waveform).
    - Click **Play** (or press `Space`), switch **Loop** on (`L`), and press **`T`** (or `A` / `B`) to toggle seamlessly between Raw and Filtered mid-playback.
    - Click anywhere on either waveform to seek both playheads in lockstep.
-   - Verify Peak dBFS, RMS dBFS, Peak/RMS Deltas, Aligned Frame Count, and the Captured Pipeline Snapshot panel.
+   - Verify the Loudest Moment and Average Loudness differences, the Sample Rate and the "Settings Used for This Recording" panel.
    - Optionally click `×` on a take card in the left list to test clean deletion.
    - In a window smaller than 960 x 580 the right side has the tabs **Sound** and **Details**.
 
