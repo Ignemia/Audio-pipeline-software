@@ -309,7 +309,7 @@ class DenoiseNode(
             pass
 
     def __m_build_preview(self) -> AudioNode:
-        """Build one preview copy with its own engine and state."""
+        """Build one preview copy with its own engine; it gets the settings at the hand-out."""
         try:
             factory, planner = self.__m_parts
             clone = DenoiseNode(
@@ -323,7 +323,6 @@ class DenoiseNode(
                 self.__m_speed_check,
             )
             clone.m_configure_as_shadow(self.m_get_engine_id())
-            clone.m_sync_from(self)
             return clone
         except Exception as exc:
             raise RuntimeError(f"Failed cloning DenoiseNode: {exc}") from exc
