@@ -62,7 +62,7 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
           <RaChoiceRow class="ra-limiter-reaction" button-class="ra-segments__btn ra-segments__btn--tinted" is-two-line
             aria-label="How Fast the Volume Comes Back" :options="REACTION_CHOICES" :value="reactionMode" @change="setLimiterReaction($event)" />
           <div class="ra-hint ra-param-note">
-            {{ reactionMode === LimiterUiConstants.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.' }}
+            {{ reactionMode === LimiterUiConstants.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Brings the volume back gently after a long loud part.' }}
           </div>
         </div>
       </template>
