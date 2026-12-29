@@ -14,7 +14,6 @@ from src.audio import (
     AudioDeviceInfo,
     DeviceDiscoveryService,
     DeviceJsonKeys,
-    LoopbackJsonKeys,
     LoopbackReferenceService,
     VirtualCableDetector,
     VirtualOutputSource,
@@ -86,9 +85,7 @@ class DeviceController(BaseApiController):
         try:
             payload = self.__m_discovery.m_build_api_payload()
             self.__m_annotate_inputs(payload)
-            virtual_names: set[str] = set()
-            if self.__m_classify is not None:
-                virtual_names = self.__m_annotate_outputs(payload)
+            virtual_names = self.__m_annotate_outputs(payload)
             if self.__m_loopback is not None:
                 listed = self.__m_loopback.m_list_devices()
                 if listed.m_is_err():  # without the list: the page keeps the one it has
@@ -98,7 +95,7 @@ class DeviceController(BaseApiController):
                 payload[ApiResponseKeys.PLAYBACK_OUTPUTS] = [
                     dev.m_to_dict()
                     for dev in listed.m_get_data() or []
-                    if dev.m_to_dict().get(LoopbackJsonKeys.NAME) not in virtual_names
+                    if dev.m_name not in virtual_names
                 ]
             return payload
         except Exception as exc:
