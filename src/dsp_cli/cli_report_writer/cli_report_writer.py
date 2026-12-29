@@ -82,7 +82,7 @@ class CliReportWriter:
                 CliReportKeys.OUTPUT: CliReportWriter.s_Measure(result.m_clip).m_to_dict(),
                 CliReportKeys.SETTINGS: {
                     CliReportKeys.ENABLED: settings.m_enabled,
-                    CliReportKeys.MODE: settings.m_mode,
+                    CliReportKeys.MODE: None if settings.m_mode is None else settings.m_mode.value,
                     CliReportKeys.PARAMS: settings.m_params,
                 },
                 CliReportKeys.TELEMETRY: result.m_telemetry,

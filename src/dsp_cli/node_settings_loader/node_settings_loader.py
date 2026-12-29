@@ -63,11 +63,10 @@ class NodeSettingsLoader:
                 enabled = bool(obj[CliConstants.SETTINGS_ENABLED_KEY])
             elif isinstance(obj.get(CliConstants.SETTINGS_BYPASSED_KEY), bool):
                 enabled = not bool(obj[CliConstants.SETTINGS_BYPASSED_KEY])
-            mode = obj.get(CliConstants.SETTINGS_MODE_KEY)
-            if mode is not None and mode not in (
-                CliConstants.MODE_BASIC,
-                CliConstants.MODE_ADVANCED,
-            ):
+            mode_text = obj.get(CliConstants.SETTINGS_MODE_KEY)
+            try:
+                mode = NodeConfigMode(mode_text) if mode_text is not None else None
+            except ValueError:
                 return ServiceResult.s_Err(
                     CliConstants.MSG_SETTINGS_INVALID_MODE, code=StatusCode.INVALID_PARAMETER
                 )
@@ -123,7 +122,6 @@ class NodeSettingsLoader:
     def s_Apply(node: AudioNode, settings: NodeSettings) -> ServiceResult[bool]:
         """Validate mode, enabled flag, and parameters as a batch, then apply them."""
         try:
-            mode = NodeConfigMode(settings.m_mode) if settings.m_mode is not None else None
             errors: list[str] = []
             for key, value in settings.m_params.items():
                 checked = node.m_validate_parameter(key, value)
@@ -139,7 +137,7 @@ class NodeSettingsLoader:
                     data=False,
                 )
             applied = node.m_apply_parameter_batch(
-                settings.m_params, enabled=settings.m_enabled, mode=mode
+                settings.m_params, enabled=settings.m_enabled, mode=settings.m_mode
             )
             if applied.m_is_err():
                 return ServiceResult.s_Err(

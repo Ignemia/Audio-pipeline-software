@@ -11,6 +11,7 @@ from src.dsp_cli import (
     NodeSettings,
     RenderResult,
 )
+from src.dsp_core import NodeConfigMode
 from tests.support import SampleAudio, SampleAudioConstants
 from tests.support.cli_unit_constants import CliUnitConstants
 
@@ -52,7 +53,7 @@ class TestReportWriter:
         """Verify JSON report schema and unwritable-directory error return."""
         try:
             clip, result = self.__m_result()
-            settings = NodeSettings(True, "adv", {"a": 1})
+            settings = NodeSettings(True, NodeConfigMode.ADVANCED, {"a": 1})
             path = tmp_path / "report.json"
             assert CliReportWriter.s_WriteJson(path, "gate", clip, result, settings).m_is_ok()
             data = json.loads(path.read_text())

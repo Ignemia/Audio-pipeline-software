@@ -1,7 +1,7 @@
 """Constants, flags, bounds, and messages for the offline node CLI runner."""
 
 from src.dsp_cli.enums import BitDepth
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import DspBaseConstants, NodeConfigMode
 
 
 class CliConstants:
@@ -44,8 +44,6 @@ class CliConstants:
         SETTINGS_MODE_KEY,
         SETTINGS_PRESET_KEY,
     )
-    MODE_BASIC: str = "basic"
-    MODE_ADVANCED: str = "adv"
     PCM24_BYTES: int = 3
     JSON_INDENT: int = 2
     ENCODING: str = "utf-8"
@@ -61,7 +59,9 @@ class CliConstants:
     MSG_SETTINGS_INVALID_PARAM: str = "Parameter rejected by node"
     MSG_SETTINGS_UNKNOWN_KEY: str = "Unknown parameter(s)"
     MSG_SETTINGS_VALID_KEYS: str = "Valid parameters"
-    MSG_SETTINGS_INVALID_MODE: str = "Mode must be 'basic' or 'adv'"
+    MSG_SETTINGS_INVALID_MODE: str = "Mode must be " + " or ".join(
+        f"'{mode.value}'" for mode in NodeConfigMode
+    )
     MSG_WAV_UNREADABLE: str = "Cannot read WAV file"
     MSG_WAV_UNSUPPORTED: str = "Unsupported WAV encoding"
     MSG_WAV_WRITE: str = "Cannot write WAV file"
