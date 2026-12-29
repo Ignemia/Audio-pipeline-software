@@ -396,15 +396,29 @@ The slow release is the one `SafetyLimiter` derives: 5 times the fast release, h
 
 ### 7.6 Quantitative Static Gain-Staging & Monotonicity Verification Table
 
-Evaluated with the exact Section 3.4 & 3.6 static equations followed by the paired `-1.0 dBTP` True-Peak Limiter (assuming `0 dB` input trim):
+Evaluated with the static equations of Sections 3.4 & 3.6 (assuming `0 dB` input trim), per node mode, because no mode produces both a preset's stored $T$ / $R$ and the upward lift. **Basic** derives $T_{\text{down}}$, $R_{\text{down}}$ and makeup from `yellTame` / `targetVol` and adds the upward lift of `whisperBoost`; **Advanced** uses the preset's stored $T_{\text{down}}$, $R_{\text{down}}$, knee and makeup, without upward lift. The values are steady-state compressor outputs; all lie below `-1.0 dBTP`, so a `-1.0 dBTP` limiter behind the compressor leaves them unchanged.
 
-| Input Level (dBFS) | Acoustic Role | **`balanced`** (`Comp -> Lim`) | **`uniform`** (`Comp -> Lim`) | **`whispers`** (`Comp -> Lim`) | Verified Physical Invariant |
+**Basic mode**
+
+| Input Level (dBFS) | Acoustic Role | **`balanced`** | **`uniform`** | **`whispers`** | Verified Physical Invariant |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| **`-60.0 dBFS`** | Silence / Room Pause | `GR 0.0`, `Up 0.0` $\rightarrow$ `-57.5` (`-57.5 dBTP`) | `GR 0.0`, `Up 0.0` $\rightarrow$ `-56.0` (`-56.0 dBTP`) | `GR 0.0`, `Up +0.86` *(taper; `0.0` at `-62`)* $\rightarrow$ `-54.64` | **Zero silence swell** (no `+6..+11 dB` room pumping) |
-| **`-36.0 dBFS`** | Quiet Whisper | `GR 0.0`, `Up +4.5` $\rightarrow$ `-29.0` (`-29.0 dBTP`) | `GR 0.0`, `Up +6.0` $\rightarrow$ `-26.0` (`-26.0 dBTP`) | `GR 0.0`, `Up +5.14` *(reaches `+9.0` at `-42`)* $\rightarrow$ `-26.36` | **Audible whisper lift** (`+4.5` to `+9.0 dB`) |
-| **`-18.0 dBFS`** | Normal Speech (RMS) | `GR -1.49`, `Up 0.0` $\rightarrow$ `-16.99` (`-16.99 dBTP`) | `GR -4.67`, `Up 0.0` $\rightarrow$ `-18.67` (`-18.67 dBTP`) | `GR -5.71`, `Up 0.0` $\rightarrow$ `-19.21` (`-19.21 dBTP`) | **Strictly monotonic**: whispers remain `7–12 dB` below normal speech |
-| **`-8.0 dBFS`** | Loud Laugh / Emphasis | `GR -8.57`, `Up 0.0` $\rightarrow$ `-14.07` (`-14.07 dBTP`) | `GR -12.44`, `Up 0.0` $\rightarrow$ `-16.44` (`-16.44 dBTP`) | `GR -12.86`, `Up 0.0` $\rightarrow$ `-16.36` (`-16.36 dBTP`) | **Uniform leveling**: `28 dB` speech swing compressed to `10–15 dB` |
-| **`+6.0 dBFS`** | Sudden Scream Transient | Steady `-10.07`; Attack transient $\rightarrow$ **`-1.0 dBTP`** | Steady `-13.33`; Attack transient $\rightarrow$ **`-1.0 dBTP`** | Steady `-12.36`; Attack transient $\rightarrow$ **`-1.0 dBTP`** | **Brickwall true-peak safety**: never exceeds `-1.0 dBTP` |
+| **`-60.0 dBFS`** | Silence / Room Pause | `GR 0.0`, `Up 0.0` $\rightarrow$ `-57.88` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-57.03` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-57.83` | **Zero silence swell** (makeup only) |
+| **`-36.0 dBFS`** | Quiet Whisper | `GR 0.0`, `Up +4.5` $\rightarrow$ `-29.38` | `GR 0.0`, `Up +7.0` $\rightarrow$ `-26.03` | `GR 0.0`, `Up +7.71` $\rightarrow$ `-26.12` *(reaches `+9.0` at `-42`)* | **Audible whisper lift** (`+4.5` to `+9.0 dB`) |
+| **`-18.0 dBFS`** | Normal Speech (RMS) | `GR -0.83`, `Up 0.0` $\rightarrow$ `-16.71` | `GR -1.95`, `Up 0.0` $\rightarrow$ `-16.99` | `GR -0.89`, `Up 0.0` $\rightarrow$ `-16.72` | **Strictly monotonic**: whispers remain `9.0–12.7 dB` below normal speech |
+| **`-8.0 dBFS`** | Loud Laugh / Emphasis | `GR -7.82`, `Up 0.0` $\rightarrow$ `-13.69` | `GR -9.92`, `Up 0.0` $\rightarrow$ `-14.96` | `GR -6.93`, `Up 0.0` $\rightarrow$ `-12.76` | **Uniform leveling**: `28 dB` speech swing compressed to `11–16 dB` |
+| **`+6.0 dBFS`** | Sudden Scream Transient | Steady `-9.92` | Steady `-12.35` | Steady `-8.38` | A limiter behind the compressor catches the attack transient at **`-1.0 dBTP`** |
+
+**Advanced mode**
+
+| Input Level (dBFS) | Acoustic Role | **`balanced`** | **`uniform`** | **`whispers`** | Verified Physical Invariant |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| **`-60.0 dBFS`** | Silence / Room Pause | `GR 0.0`, `Up 0.0` $\rightarrow$ `-57.5` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-56.0` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-55.5` | Makeup only |
+| **`-36.0 dBFS`** | Quiet Whisper | `GR 0.0`, `Up 0.0` $\rightarrow$ `-33.5` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-32.0` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-31.5` | No upward lift in this mode |
+| **`-18.0 dBFS`** | Normal Speech (RMS) | `GR -1.49`, `Up 0.0` $\rightarrow$ `-16.99` | `GR -4.67`, `Up 0.0` $\rightarrow$ `-18.67` | `GR -5.71`, `Up 0.0` $\rightarrow$ `-19.21` | Whispers remain `12.3–16.5 dB` below normal speech |
+| **`-8.0 dBFS`** | Loud Laugh / Emphasis | `GR -8.57`, `Up 0.0` $\rightarrow$ `-14.07` | `GR -12.44`, `Up 0.0` $\rightarrow$ `-16.44` | `GR -12.86`, `Up 0.0` $\rightarrow$ `-16.36` | `28 dB` speech swing compressed to `15–20 dB` |
+| **`+6.0 dBFS`** | Sudden Scream Transient | Steady `-10.07` | Steady `-13.33` | Steady `-12.36` | As above |
+
+In the shipped default chain the limiter sits **before** the compressor (Section 5), so there the limiter does not guard the compressor's transients.
 
 ---
 
