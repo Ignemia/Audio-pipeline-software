@@ -25,7 +25,6 @@ class AudioHopFramer:
             )
             cap = PowerOfTwo.s_AtLeast(min_cap)
             self.__m_capacity: int = cap
-            self.__m_mask: int = cap - 1
             self.__m_in_a: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_in_b: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_out_fifo: np.ndarray = np.zeros(cap, dtype=np.float32)
@@ -42,15 +41,14 @@ class AudioHopFramer:
     @staticmethod
     def c_RingWrite(
         buf: np.ndarray,
-        mask: int,
-        cap: int,
         write_pos: int,
         src: np.ndarray,
         count: int,
     ) -> int:
         """Write count samples into power-of-two ring buffer and return new cursor."""
         try:
-            idx = write_pos & mask
+            cap = buf.shape[0]
+            idx = write_pos & (cap - 1)
             first = cap - idx
             if count < first:
                 first = count
@@ -67,15 +65,14 @@ class AudioHopFramer:
     @staticmethod
     def c_RingRead(
         buf: np.ndarray,
-        mask: int,
-        cap: int,
         read_pos: int,
         dst: np.ndarray,
         count: int,
     ) -> int:
         """Read count samples from power-of-two ring buffer and return new cursor."""
         try:
-            idx = read_pos & mask
+            cap = buf.shape[0]
+            idx = read_pos & (cap - 1)
             first = cap - idx
             if count < first:
                 first = count
@@ -146,16 +143,12 @@ class AudioHopFramer:
                 return 0
             self.c_RingWrite(
                 self.__m_in_a,
-                self.__m_mask,
-                self.__m_capacity,
                 self.__m_in_w,
                 sig_a,
                 to_write,
             )
             self.__m_in_w = self.c_RingWrite(
                 self.__m_in_b,
-                self.__m_mask,
-                self.__m_capacity,
                 self.__m_in_w,
                 sig_b,
                 to_write,
@@ -182,10 +175,10 @@ class AudioHopFramer:
                 return False
             h = self.__m_hop_size
             self.c_RingRead(
-                self.__m_in_a, self.__m_mask, self.__m_capacity, self.__m_in_r, dst_a, h
+                self.__m_in_a, self.__m_in_r, dst_a, h
             )
             self.__m_in_r = self.c_RingRead(
-                self.__m_in_b, self.__m_mask, self.__m_capacity, self.__m_in_r, dst_b, h
+                self.__m_in_b, self.__m_in_r, dst_b, h
             )
             return True
         except Exception:
@@ -207,8 +200,6 @@ class AudioHopFramer:
                 return 0
             self.__m_out_w = self.c_RingWrite(
                 self.__m_out_fifo,
-                self.__m_mask,
-                self.__m_capacity,
                 self.__m_out_w,
                 src_out,
                 to_write,
@@ -232,8 +223,6 @@ class AudioHopFramer:
             if to_read > 0:
                 self.__m_out_r = self.c_RingRead(
                     self.__m_out_fifo,
-                    self.__m_mask,
-                    self.__m_capacity,
                     self.__m_out_r,
                     dst_out,
                     to_read,
