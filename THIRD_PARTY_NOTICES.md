@@ -64,9 +64,9 @@ Setup or the app downloads them, with their licence texts. None of them is part 
 | Part | Command | Licence |
 |---|---|---|
 | Inworld Voice Isolator, code and weights, Copyright 2026 Inworld AI | `run.ps1 install-inworld` | Apache-2.0; `LICENSE` and `NOTICE` are saved beside the download |
-| Inworld MLX port by Moonbox (Apple chips) | `run.sh install-inworld` | Apache-2.0; `LICENSE` and `NOTICE` are saved beside the download |
+| Inworld MLX port by Moonbox (Apple chips) | `python tools/inworld_runtime/__init__.py install` | Apache-2.0; `LICENSE` and `NOTICE` are saved beside the download |
 | PyTorch, torchaudio | part of the Inworld install | BSD-style |
 | NVIDIA CUDA and cuDNN libraries, shipped inside the CUDA build of PyTorch | part of the Inworld install | NVIDIA's licence terms (not open source) |
 | triton-windows, safetensors, huggingface_hub, setuptools, soundfile | part of the Inworld install | MIT, Apache-2.0 or BSD |
-| MLX (Apple chips) | `run.sh install-inworld` | MIT |
+| MLX (Apple chips) | `python tools/inworld_runtime/__init__.py install` | MIT |
 | Windows ML packages and Intel's NPU provider | `run.ps1 install-npu` | Microsoft and Intel licence terms (not open source) |
