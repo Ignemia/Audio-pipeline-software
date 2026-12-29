@@ -2,10 +2,13 @@
 
 import re
 import socket
+import socketserver
 import struct
+import threading
 import time
 import urllib.error
 import urllib.request
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -111,12 +114,23 @@ class TestHttpControlServerLifecycle:
             pass
 
     def test_abrupt_keep_alive_disconnect_emits_no_stderr_traceback(
-        self, capsys: pytest.CaptureFixture[str]
+        self, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Abrupt TCP RST on idle HTTP/1.1 keep-alive sockets must not print tracebacks."""
         server = HttpControlServerService(
             host="127.0.0.1", port=0, keep_alive_timeout_s=5.0
         )
+        handled = threading.Semaphore(0)
+        run_request = socketserver.ThreadingMixIn.process_request_thread
+
+        def report_end(mixin: Any, request: Any, client_address: Any) -> None:
+            """Handle one connection and report that its thread is through."""
+            try:
+                run_request(mixin, request, client_address)
+            finally:
+                handled.release()
+
+        monkeypatch.setattr(socketserver.ThreadingMixIn, "process_request_thread", report_end)
         assert server.m_start().m_is_ok()
         port = server.m_get_port()
         try:
@@ -138,7 +152,7 @@ class TestHttpControlServerLifecycle:
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
                 sock.close()
 
-            time.sleep(0.15)
+            assert all(handled.acquire(timeout=5.0) for _ in sockets)
             with urllib.request.urlopen(f"{server.m_get_server_url()}/", timeout=3.0) as resp:
                 assert resp.status == 200
 

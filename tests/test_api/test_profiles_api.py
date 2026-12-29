@@ -2,7 +2,6 @@
 
 import json
 import threading
-import time
 from pathlib import Path
 from typing import Any
 
@@ -15,9 +14,10 @@ from src.config import EqPresetLibraryService, RuntimeEnvironmentPolicy, UsagePr
 from src.dsp_core import NodeIds
 from tests.support.eq_preset_library_rig import EqPresetLibraryRig
 from tests.support.persistent_api_harness import PersistentApiHarness
+from tests.support.wait_reporting_lock import WaitReportingLock
 
 APPLY: str = "/api/profiles/apply"
-HEAD_START_SEC: float = 0.3
+WAIT_SEC: float = 5.0
 
 
 class TestProfilesApi:
@@ -28,7 +28,8 @@ class TestProfilesApi:
         harness = PersistentApiHarness(tmp_path / "config", tmp_path / "rec")
         try:
             router = ApiRouter()
-            write_lock = threading.RLock()
+            write_lock = WaitReportingLock()
+            shared_lock: Any = write_lock
             assert SettingsApiWiring.s_Register(
                 router,
                 harness.m_state_store,
@@ -36,7 +37,7 @@ class TestProfilesApi:
                 harness.m_graph,
                 RuntimeEnvironmentPolicy(),
                 lambda: True,
-                write_lock,
+                shared_lock,
             )
             profile = UsageProfileCatalog.s_List()[0]["id"]
             statuses: list[int] = []
@@ -55,7 +56,7 @@ class TestProfilesApi:
             worker = threading.Thread(target=apply_profile)
             with write_lock:
                 worker.start()
-                time.sleep(HEAD_START_SEC)
+                assert write_lock.m_waiting.wait(WAIT_SEC), "the profile did not wait its turn"
                 library = EqPresetLibraryService(harness.m_state_store)
                 assert library.m_save("Mine", EqPresetLibraryRig.s_Curve()).m_is_ok()
             worker.join(timeout=10)

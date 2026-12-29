@@ -172,7 +172,6 @@ class TestPhase2LiveHttpApi:
             deadline = time.monotonic() + 2.0
             while h.m_engine.m_get_blocks_processed() < 16 and time.monotonic() < deadline:
                 time.sleep(0.005)
-            time.sleep(0.03)
 
             code, stop = h.m_request_json("POST", "/api/recordings/stop", {})
             assert code == 200

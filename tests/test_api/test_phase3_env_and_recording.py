@@ -108,7 +108,6 @@ class TestPhase3EnvAndRecordingApi:
             assert code == 200
             assert upd["data"]["params"]["trim"] == 6.0
             assert h.m_state_store.m_get_sync_status().m_is_dirty() is False
-            time.sleep(0.09)
             _, st1 = h.m_request_json("GET", "/api/state")
             assert st1["data"]["settings_status"]["save_count"] == save_count_before
 
@@ -130,8 +129,14 @@ class TestPhase3EnvAndRecordingApi:
                 {"preview": False, "params": {"trim": -3.0}},
             )
             assert code == 200
-            time.sleep(0.12)
+            deadline = time.monotonic() + 5.0  # the save waits for a quiet moment first
             _, st2 = h.m_request_json("GET", "/api/state")
+            while (
+                st2["data"]["settings_status"]["save_count"] == save_count_before
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.02)
+                _, st2 = h.m_request_json("GET", "/api/state")
             assert st2["data"]["settings_status"]["save_count"] > save_count_before
         except Exception:
             raise
@@ -162,7 +167,6 @@ class TestPhase3EnvAndRecordingApi:
             deadline = time.monotonic() + 2.0
             while h.m_engine.m_get_blocks_processed() < 8 and time.monotonic() < deadline:
                 time.sleep(0.005)
-            time.sleep(0.03)
 
             code, stop_resp = h.m_request_json("POST", "/api/recordings/stop", {})
             assert code == 200

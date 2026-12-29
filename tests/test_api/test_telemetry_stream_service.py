@@ -64,7 +64,6 @@ class TestTelemetryStreamService:
             assert svc.m_start()
             channel = svc.m_open_client().m_get_data()
             assert channel is not None
-            time.sleep(0.1)
             t0 = time.perf_counter()
             assert svc.m_stop()
             assert time.perf_counter() - t0 < 1.0
