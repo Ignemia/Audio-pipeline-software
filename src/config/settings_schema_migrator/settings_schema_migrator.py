@@ -11,10 +11,9 @@ from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator.utils import (
-    Config_Extract_Edge_Pairs,
     Config_Matches_Legacy_V1_Positions,
-    Config_Matches_Topology,
     Config_Matches_V2_Gate_Aec_Coords,
+    Config_Replace_Untouched_Chain,
     Config_Upgrade_V0_Flat_Keys,
     Config_Upgrade_V2_Gate_Params,
     Config_Upgrade_V3_Node_Params,
@@ -24,7 +23,6 @@ from src.config.settings_schema_migrator.utils import (
     Config_Upgrade_V7_Eq_Preset,
 )
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
-from src.dsp_graph import GraphEdge
 
 
 class SettingsSchemaMigrator:
@@ -199,39 +197,21 @@ class SettingsSchemaMigrator:
     def c_UpgradeV1ToV2(cls, upgraded: dict[str, object]) -> bool:
         """Upgrade untouched v1 default topologies and 5+4 grid coordinates to v2."""
         try:
-            from src.api import NodeIdNormalizer
-
             raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
-            if isinstance(raw_graph, dict):
-                raw_active = raw_graph.get(SettingsJsonKeys.ACTIVE_NODES)
-                raw_edges = raw_graph.get(SettingsJsonKeys.EDGES)
-                if isinstance(raw_active, list):
-                    norm_active = tuple(
-                        NodeIdNormalizer.s_Normalize(nid)
-                        for nid in raw_active
-                        if isinstance(nid, str) and nid.strip()
-                    )
-                    edge_pairs = Config_Extract_Edge_Pairs(raw_edges)
-                    if Config_Matches_Topology(
-                        norm_active,
-                        edge_pairs,
-                        cls.LEGACY_V1_TEST_ENV_NODES,
-                        cls.LEGACY_V1_TEST_ENV_EDGES,
-                    ):
-                        raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V2_TEST_ENV_NODES)
-                        raw_graph[SettingsJsonKeys.EDGES] = [
-                            GraphEdge(src, dst).m_to_dict() for src, dst in cls.V2_TEST_ENV_EDGES
-                        ]
-                    elif Config_Matches_Topology(
-                        norm_active,
-                        edge_pairs,
-                        cls.LEGACY_V1_FULL_NODES,
-                        cls.LEGACY_V1_FULL_EDGES,
-                    ):
-                        raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V2_FULL_NODES)
-                        raw_graph[SettingsJsonKeys.EDGES] = [
-                            GraphEdge(src, dst).m_to_dict() for src, dst in cls.V2_FULL_EDGES
-                        ]
+            if not Config_Replace_Untouched_Chain(
+                raw_graph,
+                cls.LEGACY_V1_TEST_ENV_NODES,
+                cls.LEGACY_V1_TEST_ENV_EDGES,
+                cls.V2_TEST_ENV_NODES,
+                cls.V2_TEST_ENV_EDGES,
+            ):
+                Config_Replace_Untouched_Chain(
+                    raw_graph,
+                    cls.LEGACY_V1_FULL_NODES,
+                    cls.LEGACY_V1_FULL_EDGES,
+                    cls.V2_FULL_NODES,
+                    cls.V2_FULL_EDGES,
+                )
 
             raw_layout = upgraded.get(SettingsJsonKeys.LAYOUT)
             if isinstance(raw_layout, dict):
@@ -258,42 +238,21 @@ class SettingsSchemaMigrator:
     def c_UpgradeV2ToV3(cls, upgraded: dict[str, object]) -> bool:
         """Reorder untouched V2 gate->aec defaults to canonical aec->gate."""
         try:
-            from src.api import NodeIdNormalizer
-
             raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
-            if isinstance(raw_graph, dict):
-                raw_active = raw_graph.get(SettingsJsonKeys.ACTIVE_NODES)
-                raw_edges = raw_graph.get(SettingsJsonKeys.EDGES)
-                if isinstance(raw_active, list):
-                    norm_active = tuple(
-                        NodeIdNormalizer.s_Normalize(nid)
-                        for nid in raw_active
-                        if isinstance(nid, str) and nid.strip()
-                    )
-                    edge_pairs = Config_Extract_Edge_Pairs(raw_edges)
-                    if Config_Matches_Topology(
-                        norm_active,
-                        edge_pairs,
-                        cls.V2_TEST_ENV_NODES,
-                        cls.V2_TEST_ENV_EDGES,
-                    ):
-                        raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V3_TEST_ENV_NODES)
-                        raw_graph[SettingsJsonKeys.EDGES] = [
-                            GraphEdge(src, dst).m_to_dict() for src, dst in cls.V3_TEST_ENV_EDGES
-                        ]
-                    elif Config_Matches_Topology(
-                        norm_active,
-                        edge_pairs,
-                        cls.V2_FULL_NODES,
-                        cls.V2_FULL_EDGES,
-                    ):
-                        raw_graph[SettingsJsonKeys.ACTIVE_NODES] = (
-                            DefaultSettingsFactory.s_CreateDefaultActiveNodes()
-                        )
-                        raw_graph[SettingsJsonKeys.EDGES] = [
-                            edge.m_to_dict()
-                            for edge in DefaultSettingsFactory.s_CreateDefaultEdges()
-                        ]
+            if not Config_Replace_Untouched_Chain(
+                raw_graph,
+                cls.V2_TEST_ENV_NODES,
+                cls.V2_TEST_ENV_EDGES,
+                cls.V3_TEST_ENV_NODES,
+                cls.V3_TEST_ENV_EDGES,
+            ):
+                Config_Replace_Untouched_Chain(
+                    raw_graph,
+                    cls.V2_FULL_NODES,
+                    cls.V2_FULL_EDGES,
+                    DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS,
+                    DefaultSettingsFactory.DEFAULT_EDGE_CHAIN,
+                )
 
             raw_layout = upgraded.get(SettingsJsonKeys.LAYOUT)
             if isinstance(raw_layout, dict):
@@ -327,28 +286,13 @@ class SettingsSchemaMigrator:
     def c_UpgradeV3ToV4(cls, upgraded: dict[str, object]) -> bool:
         """Chain comp/limiter into the untouched V3 test-env graph and refresh factory params."""
         try:
-            from src.api import NodeIdNormalizer
-
-            raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
-            if isinstance(raw_graph, dict):
-                raw_active = raw_graph.get(SettingsJsonKeys.ACTIVE_NODES)
-                if isinstance(raw_active, list):
-                    norm_active = tuple(
-                        NodeIdNormalizer.s_Normalize(nid)
-                        for nid in raw_active
-                        if isinstance(nid, str) and nid.strip()
-                    )
-                    edge_pairs = Config_Extract_Edge_Pairs(raw_graph.get(SettingsJsonKeys.EDGES))
-                    if Config_Matches_Topology(
-                        norm_active,
-                        edge_pairs,
-                        cls.V3_TEST_ENV_NODES,
-                        cls.V3_TEST_ENV_EDGES,
-                    ):
-                        raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V4_TEST_ENV_NODES)
-                        raw_graph[SettingsJsonKeys.EDGES] = [
-                            GraphEdge(src, dst).m_to_dict() for src, dst in cls.V4_TEST_ENV_EDGES
-                        ]
+            Config_Replace_Untouched_Chain(
+                upgraded.get(SettingsJsonKeys.GRAPH),
+                cls.V3_TEST_ENV_NODES,
+                cls.V3_TEST_ENV_EDGES,
+                cls.V4_TEST_ENV_NODES,
+                cls.V4_TEST_ENV_EDGES,
+            )
 
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
             if isinstance(raw_nodes, dict):

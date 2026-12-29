@@ -9,6 +9,7 @@ from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import NodeIds
+from src.dsp_graph import GraphEdge
 from src.dsp_inference import InferenceDeviceKey
 from src.dsp_math import CurveType
 from src.dsp_nodes.denoise import (
@@ -99,6 +100,39 @@ def Config_Matches_Topology(
         )
     except Exception:
         return False
+    finally:
+        pass
+
+
+def Config_Replace_Untouched_Chain(
+    raw_graph: object,
+    old_nodes: tuple[str, ...],
+    old_edges: tuple[tuple[str, str], ...],
+    new_nodes: tuple[str, ...],
+    new_edges: tuple[tuple[str, str], ...],
+) -> bool:
+    """Write the new nodes and wires when the saved graph still is exactly the old chain."""
+    try:
+        if not isinstance(raw_graph, dict):
+            return False
+        raw_active = raw_graph.get(SettingsJsonKeys.ACTIVE_NODES)
+        if not isinstance(raw_active, list):
+            return False
+        norm_active = tuple(
+            NodeIdNormalizer.s_Normalize(nid)
+            for nid in raw_active
+            if isinstance(nid, str) and nid.strip()
+        )
+        edge_pairs = Config_Extract_Edge_Pairs(raw_graph.get(SettingsJsonKeys.EDGES))
+        if not Config_Matches_Topology(norm_active, edge_pairs, old_nodes, old_edges):
+            return False
+        raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(new_nodes)
+        raw_graph[SettingsJsonKeys.EDGES] = [
+            GraphEdge(source, target).m_to_dict() for source, target in new_edges
+        ]
+        return True
+    except Exception as exc:
+        raise RuntimeError("Failed to replace an untouched chain") from exc
     finally:
         pass
 
