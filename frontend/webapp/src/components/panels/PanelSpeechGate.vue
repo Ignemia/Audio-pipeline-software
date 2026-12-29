@@ -5,6 +5,7 @@ import { clampNumber } from '../../../../shared/src/types/common';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { isCompact } from '../../workstation/windowLayout';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
+import { releaseSlider } from '../../workstation/releaseSlider';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
 import SpeechGateLiveCard from './SpeechGateLiveCard.vue';
@@ -56,6 +57,8 @@ const posToLookahead = (pos: number): number => {
   const step = lookaheadStep(ms);
   return clampNumber(Math.round(ms / step) * step, LOOKAHEAD_MIN_MS, LOOKAHEAD_MAX_MS);
 };
+/** The look-ahead as its slider shows it while dragged. */
+const lookahead = releaseSlider(() => n(props.nodeState.lookaheadMs, LOOKAHEAD_DEFAULT_MS), lookaheadToPos, posToLookahead);
 /** A time as milliseconds or seconds. */
 const onsetText = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
 
@@ -88,7 +91,7 @@ function onOnset(ev: Event): void {
 
 /** Applied on release (change), not while dragging: every new lookahead re-arms the delay line. */
 function onLookahead(ev: Event): void {
-  setOwned('lookaheadMs', posToLookahead(val(ev)));
+  setOwned('lookaheadMs', lookahead.release(val(ev)));
 }
 
 /** Set the open threshold and keep the close threshold below it. */
@@ -171,9 +174,9 @@ function onOnThresh(ev: Event): void {
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Lookahead (Pre-Roll)</span><HelpBtn help-key="sgate_lookahead" /></span>
-            <span id="val-sgate-lookahead" class="ra-param-val">{{ onsetText(n(nodeState.lookaheadMs, LOOKAHEAD_DEFAULT_MS)) }}</span>
+            <span id="val-sgate-lookahead" class="ra-param-val">{{ onsetText(lookahead.value) }}</span>
           </div>
-          <input id="slider-sgate-lookahead" type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="lookaheadToPos(n(nodeState.lookaheadMs, LOOKAHEAD_DEFAULT_MS))" @change="onLookahead">
+          <input id="slider-sgate-lookahead" type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="lookahead.place" @input="lookahead.drag(val($event))" @change="onLookahead">
           <div class="ra-param-scale">
             <span>Fast (20 ms)</span><span>Safe Onsets (120 ms)</span><span>Max (4 s)</span>
           </div>
@@ -227,9 +230,9 @@ function onOnThresh(ev: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Lookahead (Pre-Roll)</span><HelpBtn help-key="sgate_lookahead" /></span>
-            <span id="val-sgate-lookahead-adv" class="ra-param-val">{{ onsetText(n(nodeState.lookaheadMs, LOOKAHEAD_DEFAULT_MS)) }}</span>
+            <span id="val-sgate-lookahead-adv" class="ra-param-val">{{ onsetText(lookahead.value) }}</span>
           </div>
-          <input id="slider-sgate-lookahead-adv" type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="lookaheadToPos(n(nodeState.lookaheadMs, LOOKAHEAD_DEFAULT_MS))" @change="onLookahead">
+          <input id="slider-sgate-lookahead-adv" type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="lookahead.place" @input="lookahead.drag(val($event))" @change="onLookahead">
           <div class="ra-param-scale">
             <span>Fast (20 ms)</span><span>Safe Onsets (120 ms)</span><span>Max (4 s)</span>
           </div>
