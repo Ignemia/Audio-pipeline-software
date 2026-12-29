@@ -7,7 +7,7 @@ from src.dsp_nodes.eq.eq_settings import EqSettings
 
 
 class EqResponseReporter:
-    """Computes the report on the caller's thread and keeps the newest one."""
+    """Makes the report on the caller's thread and keeps the newest one."""
 
     def __init__(self) -> None:
         """Start without a report."""
@@ -19,9 +19,13 @@ class EqResponseReporter:
             pass
 
     def m_get_report(
-        self, settings: EqSettings, sample_rate: int
+        self, settings: EqSettings, sample_rate: int, published: EqDesign | None = None
     ) -> ServiceResult[ResponseCurve]:
-        """Return the target and actual response for settings."""
+        """Return the target and actual response for settings.
+
+        published is the design that is heard; settings are designed here only when it is for
+        other ones.
+        """
         try:
             request = (settings, sample_rate)
             cached = self.__m_cached
@@ -29,10 +33,12 @@ class EqResponseReporter:
                 cached_request, cached_report = cached
                 if cached_request == request:
                     return ServiceResult.s_Ok(cached_report)
-            result = EqDesigner.s_Design(settings, sample_rate)
-            design = result.m_get_data()
-            if result.m_is_err() or design is None:
-                return result.m_as_error()
+            design = published
+            if design is None or (design.m_settings, design.m_sample_rate) != request:
+                result = EqDesigner.s_Design(settings, sample_rate)
+                design = result.m_get_data()
+                if result.m_is_err() or design is None:
+                    return result.m_as_error()
             report = self.c_MakeReport(design)
             self.__m_cached = (request, report)
             return ServiceResult.s_Ok(report)

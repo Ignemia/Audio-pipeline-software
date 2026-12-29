@@ -183,13 +183,14 @@ class EqNode(
             pass
 
     def m_get_response_curve(self) -> ServiceResult[ResponseCurve]:
-        """Report for the current settings, computed on the caller's thread and cached."""
+        """Report for the current settings: of the published design when it is for them."""
         try:
             consistent = self.__m_config.m_check_consistency({})
             if consistent.m_is_err():
                 return consistent.m_as_error()
+            settings = self.__m_config.m_get_settings(self.m_config_mode)
             return self.__m_reporter.m_get_report(
-                self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate
+                settings, self.m_sample_rate, self.__m_slot.m_read()
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"EQ report failed: {exc}", StatusCode.ERROR)

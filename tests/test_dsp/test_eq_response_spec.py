@@ -3,8 +3,9 @@
 import numpy as np
 import pytest
 
-from src.dsp_core import NodeConfigMode
+from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_nodes.eq import EqConstants
+from src.dsp_nodes.eq.eq_designer import EqDesigner
 from tests.support.eq_probe import EqProbe
 
 
@@ -99,6 +100,22 @@ class TestEqResponseSpec:
             freqs, measured = EqProbe.c_Response(node)
             audible = reported > -40.0
             assert np.max(np.abs(np.interp(grid, freqs, measured) - reported)[audible]) <= 0.1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_drawn_curve_comes_from_the_published_design(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The settings that are heard are not designed a second time for the drawing."""
+        try:
+            gains = [0.0, 8.0, -8.0, 8.0, -8.0, 8.0, 0.0, 6.0, -6.0, 0.0]
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), gains)  # designed on each change
+            refused: ServiceResult[None] = ServiceResult.s_Err("designed again", StatusCode.ERROR)
+            monkeypatch.setattr(EqDesigner, "s_Design", staticmethod(lambda *_args: refused))
+            report = node.m_get_response_curve()
+            assert report.m_is_ok(), report.m_get_message()
         except Exception:
             raise
         finally:

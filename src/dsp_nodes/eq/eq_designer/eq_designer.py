@@ -127,6 +127,7 @@ class EqDesigner:
             high_edges = removed[:, EqDesigner.HIGH_EDGE_COLUMN]
             np.minimum(high_edges, nyquist, out=high_edges)
             return EqDesign(
+                settings,
                 sample_rate,
                 sos,
                 settings.m_output_gain_db,
