@@ -17,9 +17,6 @@ debug_probes
 user_data
 debug.log
 .run
-Dockerfile
-docker-compose.yml
-.dockerignore
 
 # Untracked local state (git-ignored; no .git in the build context, so tools cannot see .gitignore)
 agent_memory
