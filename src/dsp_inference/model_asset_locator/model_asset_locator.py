@@ -1,6 +1,5 @@
 """Resolve and verify user-downloaded model files (never downloads)."""
 
-import os
 from pathlib import Path
 
 from src.common import FileDigestCache, RepositoryRoot
@@ -27,23 +26,6 @@ class ModelAssetLocator:
         """Return the default path of a model."""
         try:
             return str(Path(ModelAssetLocator.s_ModelDir()) / spec.m_file_name)
-        except Exception:
-            return ""
-        finally:
-            pass
-
-    @staticmethod
-    def s_InModelDir(model_path: str) -> str:
-        """Return the full path of a file that lies in assets/models, "" for any other path.
-
-        A path from a settings file goes through here before anything opens it. Only the text is
-        compared: one look at a network path already makes Windows sign in to that computer.
-        """
-        try:
-            folder = os.path.normpath(ModelAssetLocator.s_ModelDir())
-            wanted = os.path.normpath(os.path.join(folder, model_path.strip()))
-            is_inside = os.path.normcase(wanted).startswith(os.path.normcase(folder) + os.sep)
-            return wanted if is_inside else ""
         except Exception:
             return ""
         finally:

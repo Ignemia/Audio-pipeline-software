@@ -40,10 +40,9 @@ class VadModelRunner(ABC):
         finally:
             pass
 
-    def m_load(self, model_path: str) -> ServiceResult[bool]:
+    def m_load(self) -> ServiceResult[bool]:
         """Load what the detector needs; one without a model file has nothing to load."""
         try:
-            del model_path  # there is no model file to open
             return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_RUNNER_OK)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)

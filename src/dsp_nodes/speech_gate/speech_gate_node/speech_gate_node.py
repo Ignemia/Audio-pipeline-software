@@ -137,7 +137,7 @@ class SpeechGateNode(
     def m_apply_batch_changes(
         self, params: dict[str, object], enabled: bool | None, mode: NodeConfigMode | None
     ) -> ServiceResult[bool]:
-        """Change backend and modelPath of a valid batch together, then apply the batch."""
+        """Switch the detector of a valid batch first, then apply the batch."""
         try:
             res = self.__m_detector.m_switch(params)
             return res if res.m_is_err() else super().m_apply_batch_changes(params, enabled, mode)
@@ -188,7 +188,7 @@ class SpeechGateNode(
     def m_clear_parameters(self) -> bool:
         """Restore every key to its default (backend rebuilt when it differs)."""
         try:
-            previous = (self.__m_cfg.m_backend, self.__m_cfg.m_model_path)
+            previous = self.__m_cfg.m_backend
             done = [super().m_clear_parameters()]
             done.append(self.__m_cfg.m_restore_defaults(self.m_parameters))
             done.append(self.__m_engine.m_get_host().m_rebuild_if_changed(previous, self.__m_cfg))

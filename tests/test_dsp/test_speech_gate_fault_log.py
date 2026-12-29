@@ -109,7 +109,7 @@ class TestSpeechGateFaultLog:
                 staticmethod(lambda *_args: ServiceResult.s_Err("no such file", StatusCode.ERROR)),
             )
             DspLog.s_InstallSink(sink)
-            runner = VadRunnerFactory().m_create_with_fallback(VadBackendId.SILERO_ONNX, "")
+            runner = VadRunnerFactory().m_create_with_fallback(VadBackendId.SILERO_ONNX)
             assert runner.m_get_backend_id() == VadBackendId.HEURISTIC
             assert [entry[0] for entry in sink.m_entries] == [DspLogSeverity.WARNING]
             assert sink.m_payloads[0][1]["reason"] == "no such file"

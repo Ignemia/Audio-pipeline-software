@@ -2,7 +2,6 @@
 
 from src.common import JsonNumber
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import ModelAssetLocator
 from src.dsp_math import DspValueValidator
 from src.dsp_nodes.speech_gate.enums import (
     FailPolicy,
@@ -99,7 +98,6 @@ class SpeechGateParameterConfig:
                 SpeechGateParamKeys.SMOOTH_MS: SpeechGateConstants.DEFAULT_SMOOTH_MS,
                 SpeechGateParamKeys.FLOOR_DB: SpeechGateConstants.DEFAULT_FLOOR_DB,
                 SpeechGateParamKeys.MIN_LEVEL_DB: SpeechGateConstants.DEFAULT_MIN_LEVEL_DB,
-                SpeechGateParamKeys.MODEL_PATH: SpeechGateConstants.DEFAULT_MODEL_PATH,
             }
         except Exception:
             return {}
@@ -119,7 +117,6 @@ class SpeechGateParameterConfig:
             self.m_off_raw = SpeechGateConstants.DEFAULT_OFF_THRESH
             self.m_ptt_release_align = SpeechGateConstants.DEFAULT_PTT_RELEASE_ALIGN
             self.m_lookahead_ms = SpeechGateConstants.DEFAULT_LOOKAHEAD_MS
-            self.m_model_path = SpeechGateConstants.DEFAULT_MODEL_PATH
             params.update(defaults)
             return True
         except Exception:
@@ -149,15 +146,6 @@ class SpeechGateParameterConfig:
                 return SpeechGateParameterConfig.c_Wrap(res_b, key)
             if key == SpeechGateParamKeys.LOOKAHEAD_MS:
                 return SpeechGateParameterConfig.c_ParseLookahead(value)
-            if key == SpeechGateParamKeys.MODEL_PATH:
-                if not isinstance(value, str):
-                    message = SpeechGateConstants.MSG_INVALID_PATH
-                    return ServiceResult.s_Err(message, StatusCode.INVALID_PARAMETER)
-                path = value.strip()
-                if path and not ModelAssetLocator.s_InModelDir(path):
-                    message = SpeechGateConstants.MSG_PATH_OUTSIDE
-                    return ServiceResult.s_Err(message, StatusCode.INVALID_PARAMETER)
-                return ServiceResult.s_Ok(path)
             parsers = {
                 SpeechGateParamKeys.PRESET: SpeechGatePresetId.s_TryFromStr,
                 SpeechGateParamKeys.GATE_MODE: GateOutputMode.s_TryFromStr,
@@ -245,15 +233,13 @@ class SpeechGateParameterConfig:
             pass
 
     def __m_commit_choice(self, key: str, value: object, params: dict[str, object]) -> bool:
-        """Store a bool / enum / lookahead / path value."""
+        """Store a bool / enum / lookahead value."""
         try:
             params[key] = value
             if key == SpeechGateParamKeys.PTT_RELEASE_ALIGN:
                 self.m_ptt_release_align = bool(value)
             elif key == SpeechGateParamKeys.LOOKAHEAD_MS:
                 self.m_lookahead_ms = int(SpeechGateParameterConfig.c_ToFloat(value))
-            elif key == SpeechGateParamKeys.MODEL_PATH:
-                self.m_model_path = str(value)
             elif key == SpeechGateParamKeys.GATE_MODE:
                 self.m_gate_mode = GateOutputMode(value)
             elif key == SpeechGateParamKeys.FAIL_POLICY:

@@ -95,7 +95,6 @@ class SpeechGateConstants:
     LEVEL_FLOOR_POWER: float = 1e-12
     LEVEL_FLOOR_DB: float = DspBaseConstants.SILENCE_DBFS  # the level of LEVEL_FLOOR_POWER
     DEFAULT_PTT_RELEASE_ALIGN: bool = True
-    DEFAULT_MODEL_PATH: str = ""
 
     THRESHOLD_DECIMALS: int = 6  # derived on / off thresholds
     DECISION_LATENCY_DECIMALS: int = 2  # telemetry, ms
@@ -109,8 +108,6 @@ class SpeechGateConstants:
         "lookaheadMs must be a whole number of ms in "
         f"[{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}]"
     )
-    MSG_INVALID_PATH: str = "modelPath must be a string"
-    MSG_PATH_OUTSIDE: str = "modelPath must name a file in the app's folder assets/models"
     MSG_MODEL_UNKNOWN: str = "The Silero model is missing from the catalog"
     MSG_ONNX_IO: str = "ONNX model inputs do not match the Silero v5 contract"
     MSG_BACKEND_UNKNOWN: str = "Unknown VAD backend"

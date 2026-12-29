@@ -91,7 +91,7 @@ export function createDefaultNodeStates(): NodeStateMap {
       mode: 'basic', preset: 'conversation', sensitivity: 50, gateMode: 'gate', failPolicy: 'fail_open',
       backend: 'silero_onnx', onThresh: 0.5, offThresh: 0.35, onsetMs: 40, hangoverMs: 300, minHoldMs: 150,
       pttReleaseAlign: true, lookaheadMs: 120, attackMs: 5, releaseMs: 40,
-      smoothMs: 20, floorDb: -120, minLevelDb: -50, modelPath: '', bypassed: false,
+      smoothMs: 20, floorDb: -120, minLevelDb: -50, bypassed: false,
     },
     denoise: {
       mode: 'basic', model: 'auto', limit: 28, preset: 'balanced', failPolicy: 'dry', stabilityMs: 20,

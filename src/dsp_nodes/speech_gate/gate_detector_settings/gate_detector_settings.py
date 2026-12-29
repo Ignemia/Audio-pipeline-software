@@ -1,9 +1,9 @@
 """The detector settings of one speech gate: check, switch, store, restore and sync."""
 
 from collections.abc import Mapping
-from typing import ClassVar
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
@@ -11,12 +11,10 @@ from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGatePar
 
 
 class GateDetectorSettings:
-    """Takes over backend and modelPath in one step: a model fits one backend only.
+    """Takes over the backend setting, which names the detector.
 
     Owns the three places a choice has to reach: the engine, the settings and the stored values.
     """
-
-    KEYS: ClassVar[tuple[str, ...]] = (SpeechGateParamKeys.BACKEND, SpeechGateParamKeys.MODEL_PATH)
 
     def __init__(
         self,
@@ -37,7 +35,7 @@ class GateDetectorSettings:
     def m_owns(self, param_name: str) -> bool:
         """Return True when this setting names the detector."""
         try:
-            return param_name in GateDetectorSettings.KEYS
+            return param_name == SpeechGateParamKeys.BACKEND
         except Exception:
             return False
         finally:
@@ -46,29 +44,27 @@ class GateDetectorSettings:
     def m_switch(
         self, wanted: Mapping[str, object], is_restored: bool = False
     ) -> ServiceResult[bool]:
-        """Take over the detector settings among wanted; the other keys are left alone.
+        """Take over the detector setting if wanted has it; the other keys are left alone.
 
         is_restored keeps a saved choice whose model is missing and runs a stand-in (KD-039).
         """
         try:
-            changes: dict[str, object] = {}
-            for key in GateDetectorSettings.KEYS:
-                if key not in wanted:
-                    continue
-                check = self.__m_cfg.m_validate(key, wanted[key])
-                if check.m_is_err():
-                    return check.m_as_error(False)
-                changes[key] = check.m_get_data()
+            key = SpeechGateParamKeys.BACKEND
+            if key not in wanted:
+                return ServiceResult.s_Ok(True, "")
+            check = self.__m_cfg.m_validate(key, wanted[key])
+            if check.m_is_err():
+                return check.m_as_error(False)
+            backend = check.m_get_data()
             host = self.__m_engine.m_get_host()
             if not is_restored:
-                switched = host.m_switch_backend(changes, self.__m_cfg)
+                switched = host.m_switch_backend(VadBackendId(backend), self.__m_cfg)
                 if switched.m_is_err():
                     return switched
-            for key, value in changes.items():
-                if not self.__m_cfg.m_commit(key, value, self.__m_stored):
-                    failed = SpeechGateConstants.MSG_STORE_FAILED
-                    return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
-            if is_restored and changes and not host.m_restore_backend(self.__m_cfg):
+            if not self.__m_cfg.m_commit(key, backend, self.__m_stored):
+                failed = SpeechGateConstants.MSG_STORE_FAILED
+                return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
+            if is_restored and not host.m_restore_backend(self.__m_cfg):
                 failed = SpeechGateConstants.MSG_BACKEND_SWITCH_FAILED
                 return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
             return ServiceResult.s_Ok(True, "")
@@ -85,8 +81,8 @@ class GateDetectorSettings:
         is made good here.
         """
         try:
-            keys = GateDetectorSettings.KEYS
-            if all(wanted.get(key) == self.__m_stored.get(key) for key in keys):
+            key = SpeechGateParamKeys.BACKEND
+            if wanted.get(key) == self.__m_stored.get(key):
                 return self.__m_engine.m_get_host().m_repair_runner(self.__m_cfg)
             return self.m_switch(wanted, is_restored=True).m_is_ok()
         except Exception:

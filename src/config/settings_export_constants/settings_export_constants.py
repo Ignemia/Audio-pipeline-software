@@ -6,7 +6,6 @@ from src.config.settings_json_keys import SettingsJsonKeys
 from src.dsp_core import NodeIds
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.dsp_nodes.speech_gate import SpeechGateParamKeys
 
 
 class SettingsExportConstants:
@@ -27,7 +26,6 @@ class SettingsExportConstants:
         NodeIds.INPUT: frozenset({IoNodeParamKeys.DEV}),
         NodeIds.ANC_INPUT: frozenset({IoNodeParamKeys.DEV}),
         NodeIds.AEC: frozenset({AecParamKeys.REF_DEVICE}),
-        NodeIds.SPEECH_GATE: frozenset({SpeechGateParamKeys.MODEL_PATH}),
         NodeIds.OUTPUT: frozenset({IoNodeParamKeys.DEST}),
     }
     # The global settings that name a sound device; never exported and never imported, since

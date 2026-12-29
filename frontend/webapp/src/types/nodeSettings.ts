@@ -105,7 +105,6 @@ export interface SpeechGateSettings extends NodeSettings {
   smoothMs: number;
   floorDb: number;
   minLevelDb: number;
-  modelPath: string;
 }
 
 /** The settings of the noise removal. */

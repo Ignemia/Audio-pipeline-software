@@ -14,12 +14,12 @@ class VadRunnerFixtures:
     """Runner construction and 16 kHz fixtures shared by the runner / benchmark tests."""
 
     @staticmethod
-    def s_Make(backend: str, model_path: str = "") -> Any:
+    def s_Make(backend: str) -> Any:
         """Create a runner through VadRunnerFactory; skip only without model file or onnxruntime."""
         try:
             if backend == SpeechGateTestConstants.BACKEND_SILERO:
                 RequiredModelFile.s_Path(ModelAssetId.SILERO)
-            res = VadRunnerFactory().m_create(VadBackendId.s_TryFromStr(backend), model_path)
+            res = VadRunnerFactory().m_create(VadBackendId.s_TryFromStr(backend))
             assert res.m_is_ok(), f"{backend}: {res.m_get_message()}"
             return res.m_get_data()
         except Exception:

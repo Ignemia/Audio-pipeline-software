@@ -45,7 +45,7 @@ class SileroVadRunner(VadModelRunner):
         finally:
             pass
 
-    def m_load(self, model_path: str) -> ServiceResult[bool]:
+    def m_load(self) -> ServiceResult[bool]:
         """Verify the pinned model, open the session and validate the I/O names."""
         try:
             spec = ModelAssetCatalog.s_Get(ModelAssetId.SILERO.value).m_get_data()
@@ -53,12 +53,7 @@ class SileroVadRunner(VadModelRunner):
                 return ServiceResult.s_Err(
                     SpeechGateConstants.MSG_MODEL_UNKNOWN, StatusCode.ERROR, False
                 )
-            chosen = ModelAssetLocator.s_InModelDir(model_path) if model_path else ""
-            if model_path and not chosen:
-                return ServiceResult.s_Err(
-                    SpeechGateConstants.MSG_PATH_OUTSIDE, StatusCode.INVALID_PARAMETER, False
-                )
-            resolved = ModelAssetLocator().m_resolve(spec, chosen)
+            resolved = ModelAssetLocator().m_resolve(spec)
             path = resolved.m_get_data()
             if resolved.m_is_err() or not path:
                 return resolved.m_as_error(False)

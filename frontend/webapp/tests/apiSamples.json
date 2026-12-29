@@ -119,8 +119,7 @@
               "releaseMs": 40.0,
               "smoothMs": 20.0,
               "floorDb": -120.0,
-              "minLevelDb": -50.0,
-              "modelPath": ""
+              "minLevelDb": -50.0
             }
           },
           "denoise": {

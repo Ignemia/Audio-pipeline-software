@@ -12,5 +12,4 @@ class PreparedDetectorRunner(IPreparedVoiceDetector):
     """m_runner is None when the requested detector already runs."""
 
     m_backend: VadBackendId
-    m_model_path: str
     m_runner: VadModelRunner | None

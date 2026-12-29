@@ -13,9 +13,9 @@ test('a node without stored values has the default settings', () => {
 });
 
 test('stored values win, also zero, off and empty; unusable ones become the default', () => {
-  const stored = { bypassed: true, onThresh: 0, pttReleaseAlign: false, modelPath: '', minLevelDb: null, floorDb: 'low', smoothMs: NaN };
+  const stored = { bypassed: true, onThresh: 0, pttReleaseAlign: false, failPolicy: '', minLevelDb: null, floorDb: 'low', smoothMs: NaN };
   const settings = settingsOf('speech_gate', stored);
-  assert.deepEqual([settings.bypassed, settings.onThresh, settings.pttReleaseAlign, settings.modelPath], [true, 0, false, '']);
+  assert.deepEqual([settings.bypassed, settings.onThresh, settings.pttReleaseAlign, settings.failPolicy], [true, 0, false, '']);
   assert.deepEqual([settings.minLevelDb, settings.floorDb, settings.smoothMs], [-50, -120, 20]);
 });
 

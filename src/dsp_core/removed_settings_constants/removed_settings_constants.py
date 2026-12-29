@@ -9,5 +9,5 @@ class RemovedSettingsConstants:
     """Settings that no longer exist, by node; older settings files still hold them."""
 
     REMOVED_PARAMS: ClassVar[dict[str, frozenset[str]]] = {
-        NodeIds.SPEECH_GATE: frozenset({"singingOpensGate"}),
+        NodeIds.SPEECH_GATE: frozenset({"singingOpensGate", "modelPath"}),
     }

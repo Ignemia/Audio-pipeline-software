@@ -183,7 +183,7 @@ class TestSpeechGateReload:
             node = self.c_Node()
             assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
             broken = ScriptedVadRunner(H.s_Flat(10, 0.9), hop_samples=0)
-            prepared = PreparedDetectorRunner(VadBackendId.HEURISTIC, "", broken)
+            prepared = PreparedDetectorRunner(VadBackendId.HEURISTIC, broken)
             refused = node.m_reload_vad_model(prepared)
             assert refused.m_is_err() and "take over" in refused.m_get_message()
             out = H.s_Run(node, H.s_Tone(0.2))
@@ -235,7 +235,7 @@ class TestSpeechGateReload:
     def test_saved_model_that_is_missing_does_not_block_later_edits(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """KD-039: the saved choice is kept with a fallback; picking a missing one still fails."""
+        """KD-039: the saved choice is kept with a fallback and later edits go through."""
         try:
             monkeypatch.setattr(
                 SileroVadRunner,
@@ -243,9 +243,9 @@ class TestSpeechGateReload:
                 lambda *_args: ServiceResult.s_Err("model file not found", StatusCode.ERROR),
             )
             node = self.c_Node()
-            batch: dict[str, object] = {K.KEY_MODEL_PATH: "missing.onnx", K.KEY_HANGOVER: 400.0}
-            assert node.m_apply_parameter_batch(batch, enabled=False).m_is_err()
-            assert node.m_restore_parameter(K.KEY_MODEL_PATH, "missing.onnx").m_is_ok()
+            assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
+            assert node.m_restore_parameter(K.KEY_BACKEND, SILERO).m_is_ok()
+            batch: dict[str, object] = {K.KEY_BACKEND: SILERO, K.KEY_HANGOVER: 400.0}
             assert node.m_apply_parameter_batch(batch, enabled=False).m_is_ok()
             assert node.m_parameters[K.KEY_HANGOVER] == 400.0
             assert not node.m_is_enabled()
@@ -288,14 +288,14 @@ class TestSpeechGateReload:
             real_create = VadRunnerFactory().m_create
             installed = [False]
 
-            def fake_create(backend: VadBackendId, path: str) -> ServiceResult:
+            def fake_create(backend: VadBackendId) -> ServiceResult:
                 """Only the heuristic one, plus Silero once it is installed."""
                 if backend == VadBackendId.SILERO_ONNX and installed[0]:
                     runner = ScriptedVadRunner(np.zeros(1))
                     monkeypatch.setattr(runner, "m_get_backend_id", lambda: backend)
                     return ServiceResult.s_Ok(runner)
                 if backend == VadBackendId.HEURISTIC:
-                    return real_create(backend, path)
+                    return real_create(backend)
                 return ServiceResult.s_Err("model file not found", StatusCode.ERROR)
 
             monkeypatch.setattr(VadRunnerFactory, "m_create", staticmethod(fake_create))
@@ -324,89 +324,20 @@ class TestSpeechGateReload:
                 "m_load",
                 lambda *_args: ServiceResult.s_Err("model file not found", StatusCode.ERROR),
             )
-            missing = "missing.onnx"
             node = self.c_Node()
-            assert node.m_set_parameter(K.KEY_MODEL_PATH, missing).m_is_err()
-            assert node.m_restore_parameter(K.KEY_MODEL_PATH, missing).m_is_ok()
             saved = node.m_get_all_parameters()
-            preview: dict[str, object] = {
-                **saved,
-                K.KEY_BACKEND: "heuristic",
-                K.KEY_MODEL_PATH: "",
-            }
+            assert saved[K.KEY_BACKEND] == SILERO
+            preview: dict[str, object] = {**saved, K.KEY_BACKEND: "heuristic"}
             assert node.m_apply_parameter_batch(preview).m_is_ok()
             assert node.m_apply_parameter_batch(saved).m_is_ok()
-            assert node.m_parameters[K.KEY_MODEL_PATH] == missing
+            assert node.m_parameters[K.KEY_BACKEND] == SILERO
             assert node.m_apply_parameter_batch(preview).m_is_ok()
             mode = node.m_get_config_mode()
             assert node.m_restore_parameter_snapshot(saved, enabled=True, mode=mode).m_is_ok()
-            assert node.m_parameters[K.KEY_MODEL_PATH] == missing
+            assert node.m_parameters[K.KEY_BACKEND] == SILERO
             assert node.m_clear_parameters()
-            assert node.m_set_parameter(K.KEY_MODEL_PATH, missing).m_is_err()
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_model_path_that_does_not_load_keeps_the_running_detector(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An edit is refused, a saved value stays with a stand-in, and a clone copies both."""
-        try:
-            monkeypatch.setattr(VadRunnerFactory, "m_create", staticmethod(self.c_CreateByPath))
-            node = self.c_Node()
-            refused = node.m_set_parameter(K.KEY_MODEL_PATH, "missing.onnx")
-            assert refused.m_is_err() and "not found" in refused.m_get_message()
-            assert node.m_parameters[K.KEY_MODEL_PATH] == ""
-            H.s_Run(node, H.s_Tone(0.1))
-            assert node.m_get_vad_status().m_backend == SILERO  # the scripted one, still running
-            assert node.m_restore_parameter(K.KEY_MODEL_PATH, "missing.onnx").m_is_ok()
-            assert node.m_parameters[K.KEY_MODEL_PATH] == "missing.onnx"
-            clone = node.m_create_audition_clone()
-            assert clone.m_get_all_parameters() == node.m_get_all_parameters()
-            assert node.m_set_parameter(K.KEY_MODEL_PATH, "").m_is_ok()
-            assert node.m_set_parameter(K.KEY_MODEL_PATH, "missing.onnx").m_is_ok()  # Cancel
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_a_model_path_counts_for_its_own_detector_only(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Both keys change together in a batch; a lone backend edit leaves the other's file."""
-        try:
-            monkeypatch.setattr(VadRunnerFactory, "m_create", staticmethod(self.c_CreateByPath))
-            own_file = "other.onnx"
-            for keys in ((K.KEY_BACKEND, K.KEY_MODEL_PATH), (K.KEY_MODEL_PATH, K.KEY_BACKEND)):
-                node = self.c_Node()
-                values = {K.KEY_BACKEND: K.BACKEND_HEURISTIC, K.KEY_MODEL_PATH: own_file}
-                both: dict[str, object] = {key: values[key] for key in keys}
-                assert node.m_apply_parameter_batch(both).m_is_ok(), keys
-                assert node.m_parameters[K.KEY_MODEL_PATH] == own_file
-                assert node.m_set_parameter(K.KEY_BACKEND, SILERO).m_is_ok()
-                H.s_Run(node, H.s_Tone(0.1))
-                assert node.m_get_vad_status().m_backend == SILERO  # not the heuristic one
-                bad: dict[str, object] = {K.KEY_BACKEND: SILERO, K.KEY_MODEL_PATH: "missing.onnx"}
-                assert node.m_apply_parameter_batch(bad, enabled=False).m_is_err()
-                assert node.m_parameters[K.KEY_BACKEND] == SILERO
-                assert node.m_is_enabled()
-            started = VadRunnerFactory().m_create_with_fallback(VadBackendId.SILERO_ONNX, own_file)
-            assert started.m_get_backend_id() == VadBackendId.SILERO_ONNX  # at the next start too
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @staticmethod
-    def c_CreateByPath(backend: VadBackendId, path: str) -> ServiceResult:
-        """Scripted factory: every default model is there, and so is a file named after it."""
-        try:
-            if backend == VadBackendId.HEURISTIC:
-                return ServiceResult.s_Ok(HeuristicVadRunner())
-            if path in ("", f"{backend.value}.onnx"):
-                return ServiceResult.s_Ok(ScriptedVadRunner(H.s_Flat(100, 0.9)))
-            return ServiceResult.s_Err(f"model file not found: {path}", StatusCode.ERROR)
+            assert node.m_set_parameter(K.KEY_BACKEND, "heuristic").m_is_ok()
+            assert node.m_set_parameter(K.KEY_BACKEND, SILERO).m_is_ok()
         except Exception:
             raise
         finally:
@@ -419,10 +350,10 @@ class TestSpeechGateReload:
         try:
             real_create = VadRunnerFactory().m_create
 
-            def fake_create(backend: VadBackendId, path: str) -> ServiceResult:
+            def fake_create(backend: VadBackendId) -> ServiceResult:
                 """Only the built-in detector is available."""
                 if backend == VadBackendId.HEURISTIC:
-                    return real_create(backend, path)
+                    return real_create(backend)
                 return ServiceResult.s_Err("model file not found", StatusCode.ERROR)
 
             monkeypatch.setattr(VadRunnerFactory, "m_create", staticmethod(fake_create))

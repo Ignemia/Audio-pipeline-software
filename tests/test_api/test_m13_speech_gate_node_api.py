@@ -24,7 +24,6 @@ PANEL_STATE: dict[str, object] = {
     "smoothMs": 20,
     "floorDb": -120,
     "minLevelDb": -42,
-    "modelPath": "",
     "bypassed": False,
     "_activePreset": None,
 }

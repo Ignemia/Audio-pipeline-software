@@ -12,16 +12,14 @@ from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
 
 class VadRunnerFactory(IVadRunnerFactory):
-    """Backend id + model path -> ready runner."""
+    """Backend id -> ready runner."""
 
     RUNNERS: ClassVar[dict[VadBackendId | None, type[VadModelRunner]]] = {
         VadBackendId.HEURISTIC: HeuristicVadRunner,
         VadBackendId.SILERO_ONNX: SileroVadRunner,
     }
 
-    def m_create(
-        self, backend: VadBackendId | None, model_path: str
-    ) -> ServiceResult[VadModelRunner]:
+    def m_create(self, backend: VadBackendId | None) -> ServiceResult[VadModelRunner]:
         """Return a ready runner, or an error (unknown backend, missing model, no ORT)."""
         try:
             runner_class = VadRunnerFactory.RUNNERS.get(backend)
@@ -31,7 +29,7 @@ class VadRunnerFactory(IVadRunnerFactory):
                     StatusCode.INVALID_PARAMETER,
                 )
             runner = runner_class()
-            loaded = runner.m_load(model_path)
+            loaded = runner.m_load()
             if loaded.m_is_err():
                 return loaded.m_as_error()
             return ServiceResult.s_Ok(runner, SpeechGateConstants.MSG_RUNNER_OK)
@@ -41,29 +39,19 @@ class VadRunnerFactory(IVadRunnerFactory):
         finally:
             pass
 
-    def m_create_with_fallback(
-        self, backend: VadBackendId | None, model_path: str
-    ) -> VadModelRunner:
-        """Return the requested runner, or the first stand-in that loads.
-
-        A file that is not for this backend gives way to its default model; the heuristic one
-        always works.
-        """
+    def m_create_with_fallback(self, backend: VadBackendId | None) -> VadModelRunner:
+        """Return the requested runner, or the heuristic one, which always works."""
         try:
-            choices = [(backend, model_path)]
-            if model_path:
-                choices.append((backend, SpeechGateConstants.DEFAULT_MODEL_PATH))
-            for wanted, path in choices:
-                res = self.m_create(wanted, path)
-                runner = res.m_get_data()
-                if res.m_is_ok() and runner is not None:
-                    return runner
-                DspLog.s_Warning(
-                    SpeechGateConstants.MSG_DETECTOR_REPLACED,
-                    SpeechGateConstants.LOG_COMPONENT,
-                    backend=str(wanted),
-                    reason=res.m_get_message(),
-                )
+            res = self.m_create(backend)
+            runner = res.m_get_data()
+            if res.m_is_ok() and runner is not None:
+                return runner
+            DspLog.s_Warning(
+                SpeechGateConstants.MSG_DETECTOR_REPLACED,
+                SpeechGateConstants.LOG_COMPONENT,
+                backend=str(backend),
+                reason=res.m_get_message(),
+            )
             return HeuristicVadRunner()
         except Exception:
             return HeuristicVadRunner()

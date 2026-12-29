@@ -20,5 +20,4 @@ class SpeechGateParamKeys:
     RELEASE_MS: str = "releaseMs"
     SMOOTH_MS: str = "smoothMs"
     FLOOR_DB: str = "floorDb"
-    MODEL_PATH: str = "modelPath"
     MIN_LEVEL_DB: str = "minLevelDb"

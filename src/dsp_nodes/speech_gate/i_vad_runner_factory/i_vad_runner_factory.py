@@ -11,13 +11,9 @@ class IVadRunnerFactory(ABC):
     """What DetectorRunnerHost needs; tests can script it."""
 
     @abstractmethod
-    def m_create(
-        self, backend: VadBackendId | None, model_path: str
-    ) -> ServiceResult[VadModelRunner]:
+    def m_create(self, backend: VadBackendId | None) -> ServiceResult[VadModelRunner]:
         """Return a ready runner, or an error."""
 
     @abstractmethod
-    def m_create_with_fallback(
-        self, backend: VadBackendId | None, model_path: str
-    ) -> VadModelRunner:
+    def m_create_with_fallback(self, backend: VadBackendId | None) -> VadModelRunner:
         """Return the requested runner, or one that stands in for it."""

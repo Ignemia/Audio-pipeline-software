@@ -155,7 +155,6 @@ class SettingsValueDomainConstants:
         SpeechGateParamKeys.FLOOR_DB: ImportFieldDomain.s_FloatRange(
             SpeechGateConstants.MIN_FLOOR_DB, SpeechGateConstants.MAX_FLOOR_DB
         ),
-        SpeechGateParamKeys.MODEL_PATH: ImportFieldDomain.s_Text(),
     }
     AEC_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
         AecParamKeys.CANCEL_SPEAKER_LOOP: ImportFieldDomain.s_Boolean(),

@@ -49,7 +49,7 @@ class TestRemovedDetector:
             assert store.m_initialize().m_is_ok()
             params = store.m_get_document_snapshot().m_get_nodes()[NodeIds.SPEECH_GATE]
             assert params.m_get_params()["backend"] == "silero_onnx"
-            assert params.m_get_params()["modelPath"] == ""
+            assert "modelPath" not in params.m_get_params()
             assert params.m_get_params()["hangoverMs"] == 420.0
             assert NOTICE in str(store.m_get_sync_status().m_to_dict()["notice"])
             copies = [path.read_text(encoding="utf-8") for path in tmp_path.glob("settings.v*")]

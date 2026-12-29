@@ -6,7 +6,7 @@ from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_upgrade_helper import SettingsUpgradeHelper
 from src.dsp_core import NodeIds
-from src.dsp_nodes.speech_gate import SpeechGateConstants, SpeechGateParamKeys, VadBackendId
+from src.dsp_nodes.speech_gate import SpeechGateParamKeys, VadBackendId
 
 
 class RemovedDetectorReplacer:
@@ -16,7 +16,6 @@ class RemovedDetectorReplacer:
     def s_Replace(document: dict[str, object]) -> tuple[dict[str, object], bool]:
         """Return the document with Silero for the removed detector, and whether it named it.
 
-        The model file of the removed detector is of no use to Silero, so its path goes too.
         The given document is never changed.
         """
         try:
@@ -25,8 +24,6 @@ class RemovedDetectorReplacer:
             replaced = deepcopy(document)
             for params in RemovedDetectorReplacer.c_FindParams(replaced):
                 params[SpeechGateParamKeys.BACKEND] = VadBackendId.SILERO_ONNX.value
-                if SpeechGateParamKeys.MODEL_PATH in params:
-                    params[SpeechGateParamKeys.MODEL_PATH] = SpeechGateConstants.DEFAULT_MODEL_PATH
             return (replaced, True)
         except Exception as exc:
             raise RuntimeError("Failed to replace the removed speech detector") from exc

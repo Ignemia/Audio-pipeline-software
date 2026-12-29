@@ -11,7 +11,6 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import ModelAssetId, ModelAssetLocator
 from src.dsp_nodes.speech_gate import (
     HeuristicVadRunner,
-    SpeechGateConstants,
     SpeechGateNode,
     VadBackendId,
     VadInferenceWorker,
@@ -166,10 +165,10 @@ class TestSpeechGateDetectorChange:
         is_there = [False]
         real_create = VadRunnerFactory().m_create
 
-        def create(backend: VadBackendId, path: str) -> ServiceResult:
+        def create(backend: VadBackendId) -> ServiceResult:
             """The built-in detector always, Silero once its file is there."""
             if backend == VadBackendId.HEURISTIC:
-                return real_create(backend, path)
+                return real_create(backend)
             if not is_there[0]:
                 return ServiceResult.s_Err("model file not found", StatusCode.ERROR)
             return ServiceResult.s_Ok(ScriptedVadRunner(Harness.s_Flat(1000, 0.95), Keys.HOP_20MS))
@@ -220,10 +219,10 @@ class TestSpeechGateDetectorChange:
             assert node.m_stop_async_worker().m_is_ok()
 
     @pytest.mark.parametrize("is_threaded", [False, True])
-    def test_a_wrong_model_path_keeps_the_running_silero(
+    def test_a_gone_model_keeps_the_running_silero(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, is_threaded: bool
     ) -> None:
-        """An edit is refused and a saved path is kept; neither brings the simple detector."""
+        """A saved choice stays on the loaded model; only a new start has the simple detector."""
         node = SpeechGateNode(sample_rate=Keys.RATE)
         try:
             RequiredModelFile.s_Path(ModelAssetId.SILERO)
@@ -231,16 +230,9 @@ class TestSpeechGateDetectorChange:
             assert node.m_get_vad_status().m_backend == Keys.BACKEND_SILERO
             if is_threaded:
                 assert node.m_start_async_worker().m_is_ok()
-            gone = str(tmp_path / "gone.onnx")  # the default model cannot stand in either
+            gone = str(tmp_path / "gone.onnx")
             monkeypatch.setattr(ModelAssetLocator, "s_PathFor", staticmethod(lambda _spec: gone))
-            wrong: dict[str, object] = {Keys.KEY_MODEL_PATH: "missing.onnx"}
-            assert not node.m_prepare_vad_change(wrong)  # it says that it did not load
-            refused = node.m_apply_parameter_batch(wrong)
-            assert refused.m_is_err()
-            assert SpeechGateConstants.MSG_DETECTOR_KEPT in refused.m_get_message()
-            assert "missing.onnx" in refused.m_get_message()
-            assert node.m_parameters[Keys.KEY_MODEL_PATH] == ""
-            assert node.m_restore_parameter(Keys.KEY_MODEL_PATH, "missing.onnx").m_is_ok()
+            assert node.m_restore_parameter(Keys.KEY_BACKEND, Keys.BACKEND_SILERO).m_is_ok()
             Harness.s_Run(node, Harness.s_Tone(0.1))
             assert node.m_get_vad_status().m_backend == Keys.BACKEND_SILERO
             started = SpeechGateNode(sample_rate=Keys.RATE)

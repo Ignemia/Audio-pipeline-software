@@ -30,7 +30,6 @@ class UsageProfileService:
         NodeIds.AEC: (AecParamKeys.REF_DEVICE,),
         NodeIds.SPEECH_GATE: (
             SpeechGateParamKeys.BACKEND,
-            SpeechGateParamKeys.MODEL_PATH,
             SpeechGateParamKeys.FAIL_POLICY,
         ),
         NodeIds.DENOISE: (

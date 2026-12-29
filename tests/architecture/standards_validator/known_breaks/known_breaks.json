@@ -454,7 +454,6 @@
     "tests/test_common/test_no_console_windows.py": 1,
     "tests/test_common/test_worker_thread.py": 3,
     "tests/test_config/test_eq_preset_upgrade.py": 1,
-    "tests/test_config/test_model_path_stays_local.py": 1,
     "tests/test_config/test_settings_file_held.py": 2,
     "tests/test_config/test_settings_file_safety.py": 4,
     "tests/test_config/test_settings_upgrade_files.py": 4,

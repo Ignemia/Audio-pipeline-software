@@ -25,9 +25,9 @@ class DetectorSupply:
             self.__m_factory: IVadRunnerFactory = factory
             self.__m_is_audio_running: Callable[[], bool] = is_audio_running
             self.__m_lock: threading.Lock = threading.Lock()  # not for the DSP thread
-            self.__m_loaded: dict[tuple[VadBackendId, str], ServiceResult[VadModelRunner]] = {}
+            self.__m_loaded: dict[VadBackendId, ServiceResult[VadModelRunner]] = {}
             self.__m_copies: weakref.WeakSet[DetectorSupply] = weakref.WeakSet()
-            self.__m_missed: tuple[VadBackendId, str] | None = None  # asked for in vain
+            self.__m_missed: VadBackendId | None = None  # asked for in vain
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize DetectorSupply: {exc}") from exc
         finally:
@@ -44,7 +44,7 @@ class DetectorSupply:
         finally:
             pass
 
-    def m_stock(self, choices: Iterable[tuple[VadBackendId, str]]) -> bool:
+    def m_stock(self, choices: Iterable[VadBackendId]) -> bool:
         """Control thread: load one detector per choice, here and for every solo copy.
 
         A choice that does not load is remembered with its reason. Earlier stock is let go.
@@ -52,11 +52,11 @@ class DetectorSupply:
         try:
             wanted = list(dict.fromkeys(choices))
             with self.__m_lock:
-                loaded: dict[tuple[VadBackendId, str], ServiceResult[VadModelRunner]] = {}
+                loaded: dict[VadBackendId, ServiceResult[VadModelRunner]] = {}
                 for choice in wanted:
                     present = self.__m_loaded.get(choice)
                     if present is None or present.m_is_err():
-                        present = self.__m_factory.m_create(*choice)
+                        present = self.__m_factory.m_create(choice)
                     loaded[choice] = present
                 self.__m_loaded = loaded
                 copies = list(self.__m_copies)
@@ -74,7 +74,7 @@ class DetectorSupply:
             with self.__m_lock:
                 choice, self.__m_missed = self.__m_missed, None
                 if choice is not None and choice not in self.__m_loaded:
-                    self.__m_loaded[choice] = self.__m_factory.m_create(*choice)
+                    self.__m_loaded[choice] = self.__m_factory.m_create(choice)
                 copies = list(self.__m_copies)
             for copy in copies:
                 copy.m_stock_missed()
@@ -84,7 +84,7 @@ class DetectorSupply:
         finally:
             pass
 
-    def m_has_failed(self, choice: tuple[VadBackendId, str]) -> bool:
+    def m_has_failed(self, choice: VadBackendId) -> bool:
         """Return True when this choice was stocked and did not load."""
         try:
             with self.__m_lock:
@@ -101,47 +101,38 @@ class DetectorSupply:
             with self.__m_lock:
                 for choice, present in list(self.__m_loaded.items()):
                     if present.m_is_err():
-                        self.__m_loaded[choice] = self.__m_factory.m_create(*choice)
+                        self.__m_loaded[choice] = self.__m_factory.m_create(choice)
             return True
         except Exception:
             return False
         finally:
             pass
 
-    def __m_take(self, choice: tuple[VadBackendId, str]) -> VadModelRunner | None:
-        """Give away the loaded detector of this choice, None when there is none."""
+    def m_take_loaded(self, backend: VadBackendId) -> VadModelRunner | None:
+        """Give away the detector loaded ahead for this backend, None when there is none."""
         try:
-            present = self.__m_loaded.get(choice)
+            present = self.__m_loaded.get(backend)
             if present is None or present.m_is_err():
                 return None
-            self.__m_loaded.pop(choice, None)
+            self.__m_loaded.pop(backend, None)
             return present.m_get_data()
         except Exception:
             return None
         finally:
             pass
 
-    def m_take_loaded(self, backend: VadBackendId, model_path: str) -> VadModelRunner | None:
-        """Give away the detector loaded ahead for this choice, None when there is none."""
-        try:
-            return self.__m_take((backend, model_path))
-        except Exception:
-            return None
-        finally:
-            pass
-
-    def m_create(self, backend: VadBackendId, model_path: str) -> ServiceResult[VadModelRunner]:
+    def m_create(self, backend: VadBackendId) -> ServiceResult[VadModelRunner]:
         """Return the detector of an edit, or why there is none."""
         try:
-            runner = self.__m_take((backend, model_path))
+            runner = self.m_take_loaded(backend)
             if runner is not None:
                 return ServiceResult.s_Ok(runner, SpeechGateConstants.MSG_RUNNER_OK)
             if not self.__m_is_audio_running():
-                return self.__m_factory.m_create(backend, model_path)
-            refused = self.__m_loaded.get((backend, model_path))
+                return self.__m_factory.m_create(backend)
+            refused = self.__m_loaded.get(backend)
             if refused is not None:
                 return refused
-            self.__m_missed = (backend, model_path)
+            self.__m_missed = backend
             return ServiceResult.s_Err(SpeechGateConstants.MSG_NOT_LOADED_AHEAD, StatusCode.ERROR)
         except Exception as exc:
             failed = f"{SpeechGateConstants.MSG_RUNNER_FAILED}: {exc}"
@@ -149,22 +140,18 @@ class DetectorSupply:
         finally:
             pass
 
-    def m_create_with_fallback(
-        self, backend: VadBackendId, model_path: str
-    ) -> VadModelRunner | None:
+    def m_create_with_fallback(self, backend: VadBackendId) -> VadModelRunner | None:
         """Return the detector or its stand-in; None: not loaded ahead, keep the running one."""
         try:
-            default_choice = (backend, SpeechGateConstants.DEFAULT_MODEL_PATH)
-            runner = self.__m_take((backend, model_path))
-            if runner is None and not self.__m_is_audio_running():
-                return self.__m_factory.m_create_with_fallback(backend, model_path)
-            if runner is None:
-                runner = self.__m_take(default_choice)
-            refused = self.__m_loaded.get(default_choice)
-            if runner is None and refused is None:
-                self.__m_missed = (backend, model_path)
-            if runner is not None or refused is None:
+            runner = self.m_take_loaded(backend)
+            if runner is not None:
                 return runner
+            if not self.__m_is_audio_running():
+                return self.__m_factory.m_create_with_fallback(backend)
+            refused = self.__m_loaded.get(backend)
+            if refused is None:
+                self.__m_missed = backend
+                return None
             DspLog.s_Warning(
                 SpeechGateConstants.MSG_DETECTOR_REPLACED,
                 SpeechGateConstants.LOG_COMPONENT,
