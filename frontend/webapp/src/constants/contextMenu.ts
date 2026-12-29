@@ -3,7 +3,7 @@ import type { InputPin, NodeId } from '../types/pipeline.ts';
 
 export type MenuTarget = { kind: 'node'; id: NodeId } | { kind: 'canvas' };
 export type NodeMenuAction = 'open' | 'power' | 'monitor' | 'connect' | 'connectTo' | 'disconnect' | 'remove';
-export type CanvasMenuAction = 'add' | 'arrange' | 'resetWiring';
+export type CanvasMenuAction = 'add' | 'arrange' | 'resetWiring' | 'resetWiringNow';
 export type MenuAction = NodeMenuAction | CanvasMenuAction;
 
 export interface MenuItem {
@@ -34,6 +34,9 @@ export interface NodeMenuFacts {
 /** Shared with the tool buttons of the add-node menu. */
 export const GRAPH_TOOL_LABELS = { arrange: 'Auto-Arrange', resetWiring: 'Reset Wires' } as const;
 
+export const RESET_WIRING_QUESTION = 'Really reset wires?';
+export const RESET_WIRING_LOSS = 'Replaces your own wiring with the usual order of the nodes.';
+
 const CANVAS_ITEMS: readonly MenuItem[] = [
   { action: 'add', label: 'Add node' },
   { action: 'arrange', label: GRAPH_TOOL_LABELS.arrange },
@@ -54,6 +57,9 @@ export function menuItemsFor(facts: NodeMenuFacts | null): MenuItem[] {
   if (facts.isRemovable) items.push({ action: 'remove', label: 'Remove', isDanger: true });
   return items;
 }
+
+/** The second menu of "Reset Wires". */
+export const RESET_WIRING_ITEMS: readonly MenuItem[] = [{ action: 'resetWiringNow', label: RESET_WIRING_QUESTION, isDanger: true }];
 
 /** What tells the two inputs of one node apart. */
 const INPUT_WORDS: Partial<Record<InputPin, string>> = { 'pin-in-main': ' (voice)', 'pin-in-anc': ' (room noise)' };

@@ -342,11 +342,11 @@ The workstation supports dual-microphone acoustic cancellation for high-noise en
 ## 8. Dynamic Node Catalog & Canvas Toolbar
 
 A circular floating `+` button in the bottom-left canvas corner opens the add node menu (`constants/addNodeMenu.ts`):
-- **Audio Processing Nodes**: Categorized list of all available filters with active badges and one-click add/remove toggles.
+- **Audio Processing Nodes**: Categorized list of all available filters; a click on a row adds the node. A node with a ✓ is on the canvas, and only its **Remove** button takes it away.
 - **Not available**: nodes that cannot be added now, with the reason. Filters that are not implemented yet (ANC Mic Input, ANC Filter) show **Locked** here, with or without `--test-env`.
 - **Canvas & Graph Tools**:
   - **`📐 Auto-Arrange`**: Automatically aligns nodes into clean, logical signal tiers with standardized spacing.
-  - **`🔄 Reset Wires`**: Restores optimal default DAG patch cables with zero spaghetti crossing.
+  - **`🔄 Reset Wires`**: Wires the nodes on the canvas in the usual order. It replaces your own wiring, so it asks first, also in the right-click menu.
 
 ### 8.1 As-Built: Speech Gate (VAD) Node (M13 Task 13-001)
 

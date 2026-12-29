@@ -7,6 +7,7 @@ import { deleteTake, refreshTakes, selectTake } from '../review/takeLibrary';
 import { heardNameOf } from '../workstation/auditionLabel';
 import { formatSampleRate } from '../workstation/deviceText';
 import { NO_RECORDINGS_TEXT } from '../constants/toastConstants';
+import ConfirmButton from './ConfirmButton.vue';
 import type { RecordingTake } from '../types/review';
 /** What was heard while a take was recorded, named as in the status bar. */
 const heardOf = (t: RecordingTake): string => heardNameOf(t.audition_mode, t.selected_node_ids, t.audition_label);
@@ -46,7 +47,7 @@ const heardOf = (t: RecordingTake): string => heardNameOf(t.audition_mode, t.sel
             <span class="ra-take-time">{{ formatCreated(t.created_iso) || t.recording_id }}</span>
             <span v-if="isTestTake(t)" class="ra-take-env-badge">{{ TEST_ENVIRONMENT_TAG }}</span>
           </button>
-          <button type="button" class="ra-take-delete-btn" title="Delete recording" aria-label="Delete recording" @click="deleteTake(t.recording_id)">×</button>
+          <ConfirmButton class="ra-take-delete-btn" label="×" question="Delete?" title="Delete this recording and both its sound files" spoken-label="Delete recording" @confirm="deleteTake(t.recording_id)" />
         </div>
       </template>
     </div>

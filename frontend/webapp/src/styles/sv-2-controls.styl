@@ -394,3 +394,9 @@ button:disabled:not(.ra-dropup-action-btn), select:disabled {
   scrollbar-color: var(--bg-chip) transparent;
   scrollbar-width: thin;
 }
+
+// The first click on a button for what cannot be undone: it asks
+button.ra-confirm-btn.is-confirming, button.ra-confirm-btn.is-confirming:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}

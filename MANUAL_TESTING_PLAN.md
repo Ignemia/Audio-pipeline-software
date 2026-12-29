@@ -518,7 +518,7 @@ Run the DSP contract test suite:
 8. While streaming, disable the cable device in Windows (Sound → Playback → Disable). Within about 2 s the status turns red (`The device stopped the stream…`). Re-enable it and wait without pressing anything: streaming resumes on its own within about 30 s (automatic reconnect; **↻ Reconnect**, shown while the stream is stopped, does it at once). Disable it again and restart the server: the status shows `Device not found` with the hint to press **↻ Refresh devices** and no **↻ Reconnect** button. Re-enable it and press **↻ Refresh devices**: streaming resumes without a restart.
 9. AEC → reference device list: virtual inputs are not offered.
 10. Low-rate microphone: select a 16 kHz input (for example a Bluetooth headset's Hands-Free mic) and stream into the cable for 2 minutes. `dropouts` stays at 0 and the buffer at about 20 ms.
-11. Save any global setting (for example toggle a node and press OK in Settings), then reload the page: the destination is unchanged and still streaming. Press **Reset Defaults** on the **Settings** tab: the destination returns to None and streaming stops.
+11. Save any global setting (for example toggle a node and press OK in Settings), then reload the page: the destination is unchanged and still streaming. Press **Reset Defaults** on the **Settings** tab twice: the destination returns to None and streaming stops.
 
 ### Observed Verification Notes
 - **Automated Companion (2026-12-08)**: Ruff, Pyrefly and pytest are clean. A live probe streamed into `Speakers (Steam Streaming Microphone)` at 19.2 ms fill with 0 under- or overruns.
@@ -754,7 +754,7 @@ Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plan
 3. Move a point: the list shows Custom. Move Output gain: the preset stays.
 4. Save the curve as a preset, rename it, restart the app: it is still there. Delete it: the sound stays.
 5. Hide a preset. In Advanced mode, Show again brings it back. Flat cannot be hidden.
-6. **Settings** tab, **Reset Defaults**: your own presets are still in the list.
+6. **Settings** tab, **Reset Defaults**, then **Really reset?**: your own presets are still in the list.
 
 ### Observed Verification Notes
 - **Live Result**: pending.
@@ -781,7 +781,7 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 
 7. Open every node in **Basic** and in **Advanced** and look at every tab, at 720 x 480 and 1200 x 800. No dialog needs scrolling, and every control works.
 8. Right-click a card: **Open settings**, **Turn off** / **Turn on**, **Add to monitor** / **Remove from monitor**, **Disconnect** and **Remove** do what they say (Mic Input and Virtual Output have no **Remove**).
-9. Right-click the empty graph: **Add node**, **Auto-Arrange** and **Reset Wires** work. Add a removed node again with the round **+** button.
+9. Right-click the empty graph: **Add node**, **Auto-Arrange** and **Reset Wires** (it asks first) work. Add a removed node again with the round **+** button.
 
 **Part D, compare a real take** (Task GUI-004)
 

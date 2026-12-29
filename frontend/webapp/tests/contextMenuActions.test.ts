@@ -111,7 +111,12 @@ test('arrange puts the cards back and saves their places', async () => {
 test('reset wires connects the nodes on the canvas in the usual order', async () => {
   activeNodes.clear();
   for (const id of DEFAULT_CHAIN) activeNodes.add(id);
+  const before = graphEdges.value;
   await choose('resetWiring', { kind: 'canvas' });
+  assert.equal(graphEdges.value, before, 'the menu asks first');
+  assert.deepEqual(contextMenu.items.map((item) => item.label), ['Really reset wires?']);
+  runMenuAction(contextMenu.items[0]);
+  await settle();
   const ends = (edges: typeof graphEdges.value): string[] => edges.map((edge) => `${edge.fromNode} ${edge.toNode}`);
   assert.deepEqual(ends(graphEdges.value), ends(createDefaultGraphEdges()));
   assert.equal(sentTo('POST /api/graph/edges').length, 1);

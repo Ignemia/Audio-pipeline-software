@@ -12,6 +12,7 @@ import {
 } from '../workstation/eqPresetStore';
 import { isTightDialog } from '../workstation/windowLayout';
 import { showToast } from '../workstation/toast';
+import ConfirmButton from './ConfirmButton.vue';
 import EqHiddenPresets from './EqHiddenPresets.vue';
 import EqPresetNameField from './EqPresetNameField.vue';
 
@@ -46,7 +47,6 @@ watch(() => eqPresetState.error, (error) => {
 
 const naming = ref<'save' | 'rename' | null>(null);
 const nameError = ref('');
-const confirmingDelete = ref(false);
 
 /** Close the name field and forget its message. */
 function closeField(): void {
@@ -54,10 +54,7 @@ function closeField(): void {
   nameError.value = '';
 }
 
-watch(() => props.state._activePreset, () => {
-  closeField();
-  confirmingDelete.value = false;
-});
+watch(() => props.state._activePreset, closeField);
 
 /** Open the name field for a new preset or for renaming. */
 function openField(kind: 'save' | 'rename'): void {
@@ -72,17 +69,6 @@ async function submitName(title: string): Promise<void> {
     : await saveAsPreset(title);
   if (result.outcome === 'done') closeField();
   else nameError.value = result.error;
-}
-
-/** The first click asks, the second one deletes. */
-function askDelete(): void {
-  if (!active.value) return;
-  if (!confirmingDelete.value) {
-    confirmingDelete.value = true;
-    return;
-  }
-  confirmingDelete.value = false;
-  void deletePreset(active.value.id);
 }
 </script>
 
@@ -120,10 +106,8 @@ function askDelete(): void {
         :disabled="eqPresetState.busy" @click="openField('save')">Save as preset</button>
       <template v-if="active?.own">
         <button type="button" class="ra-eq-chip-btn" :disabled="eqPresetState.busy" @click="openField('rename')">Rename</button>
-        <button type="button" class="ra-eq-chip-btn ra-eq-preset-bar__delete" :class="{ 'is-confirming': confirmingDelete }"
-          :disabled="eqPresetState.busy" @click="askDelete" @blur="confirmingDelete = false">
-          {{ confirmingDelete ? 'Really delete?' : 'Delete' }}
-        </button>
+        <ConfirmButton :key="active.id" class="ra-eq-chip-btn ra-eq-preset-bar__delete" label="Delete" question="Really delete?"
+          :disabled="eqPresetState.busy" @confirm="deletePreset(active.id)" />
       </template>
       <button v-if="active && canHide" type="button" class="ra-eq-chip-btn" :disabled="eqPresetState.busy"
         title="Take this preset off the list. Advanced mode brings it back." @click="setPresetHidden(active.id, true)">

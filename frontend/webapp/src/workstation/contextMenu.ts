@@ -1,8 +1,8 @@
 // Opens the right-click menu of the graph and runs what was chosen.
 import { reactive } from 'vue';
 import {
-  connectItems, menuItemsFor, type CanvasMenuAction, type InputPlace, type MenuAction, type MenuItem, type MenuTarget,
-  type NodeMenuAction,
+  connectItems, menuItemsFor, RESET_WIRING_ITEMS, type CanvasMenuAction, type InputPlace, type MenuAction, type MenuItem,
+  type MenuTarget, type NodeMenuAction,
 } from '../constants/contextMenu';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import type { InputPin, NodeId } from '../types/pipeline';
@@ -75,7 +75,9 @@ const CANVAS_ACTIONS: Record<CanvasMenuAction, () => unknown> = {
     ui.dropupOpen = true;
   },
   arrange: autoArrangeNodes,
-  resetWiring: resetDefaultWiring,
+  /** The user's own wires are lost, so the menu asks first. */
+  resetWiring: () => Object.assign(contextMenu, { target: { kind: 'canvas' }, items: [...RESET_WIRING_ITEMS] }),
+  resetWiringNow: resetDefaultWiring,
 };
 
 /** True for an entry of the node menu. */

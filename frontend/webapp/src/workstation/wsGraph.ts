@@ -204,13 +204,3 @@ export function removeNode(type: NodeId): void {
   graphEdges.value = next;
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }
-
-/** Add the node, or remove it if it is there. */
-export function toggleNode(type: NodeId): void {
-  if (isNodeLocked(type)) {
-    showToast(LOCKED_NODE_TEXT.refusal(type), 'error');
-    return;
-  }
-  if (isNodeActive(type)) removeNode(type);
-  else addNode(type);
-}

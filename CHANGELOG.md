@@ -131,6 +131,12 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - **Cancel** keeps the levels of a room calibration.
 - The compressor curve shows what runs in **Basic**, the high-pass curve shows slope and resonance, and slider marks
   stand at their values. Help texts name the factory defaults.
+- **Reset Defaults**, **Reset Wires** and the × of a recording ask before they act. In the add node menu a node on the
+  canvas has a ✓, and only its **Remove** button takes it away.
+- The keyboard opens cards, help and the right-click menu, moves in a recording and stays inside an open dialog.
+  **Connect to…** in the right-click menu leads a wire without dragging.
+- A press on a pin no longer opens the settings of its node, and a card cannot be dragged off the canvas.
+- **Your level** in the compressor and the limiter stays empty while nothing is measured.
 - Every pipeline preset sets the same set of values, so none depends on the one before. A speech gate preset sets its
   own sensitivity, saving a preset keeps what you monitor, and a usage profile sounds the same in **Advanced**.
 - A failed part of an action and a canvas layout that was not saved are told.
@@ -138,6 +144,7 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 ### Recordings and Compare
 
 - Deleting another take keeps the open one playing. Switching **Loop** keeps the play line in place.
+- A recording that has no sound or was not deleted says why.
 - Loading, an app that does not answer and "no recordings" read differently; so does the list of virtual inputs.
 - The measurements are called **Loudest Moment** and **Average Loudness**, and the number of frames is gone.
 - A take names what was monitored as the status bar does.
