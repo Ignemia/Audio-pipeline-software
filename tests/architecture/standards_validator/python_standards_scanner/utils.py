@@ -7,6 +7,16 @@ from tests.architecture.standards_validator.python_structure_scanner import (
     PythonStructureScanner,
 )
 
+# Values and helpers of the function; everything that can fail belongs into the try block.
+_BEFORE_TRY: tuple[type[ast.stmt], ...] = (
+    ast.Assign,
+    ast.AnnAssign,
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.Global,
+    ast.Nonlocal,
+)
+
 
 def Naming_To_Snake_Case(name: str) -> str:
     """Convert UpperCamelCase identifier into snake_case."""
@@ -79,6 +89,25 @@ def Ast_Has_Docstring(func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool
         pass
 
 
+def Ast_Check_Around_Try(body: list[ast.stmt], try_index: int) -> str:
+    """Return what is wrong with the statements around the try block and inside it; else ''."""
+    try:
+        if any(not isinstance(stmt, _BEFORE_TRY) for stmt in body[:try_index]):
+            return "only assignments and definitions may stand before the try block"
+        if len(body) > try_index + 1:
+            return "nothing may stand after the try block"
+        try_stmt = body[try_index]
+        if isinstance(try_stmt, ast.Try):
+            blocks = [try_stmt.body, *(handler.body for handler in try_stmt.handlers)]
+            if any(all(isinstance(stmt, ast.Pass) for stmt in block) for block in blocks):
+                return "try and except must do something, not only pass"
+        return ""
+    except Exception:
+        raise
+    finally:
+        pass
+
+
 def Ast_Check_Try_Except_Finally(
     func_node: ast.FunctionDef | ast.AsyncFunctionDef,
 ) -> tuple[bool, str]:
@@ -90,13 +119,11 @@ def Ast_Check_Try_Except_Finally(
         ):
             status = (True, "")
             return status
-        try_stmt: ast.Try | None = None
-        for stmt in func_node.body[1:]:
-            if isinstance(stmt, ast.Try):
-                try_stmt = stmt
-                break
-        if try_stmt is None:
+        body = func_node.body[1:] if Ast_Has_Docstring(func_node) else func_node.body
+        tries = [stmt for stmt in body if isinstance(stmt, ast.Try)]
+        if not tries:
             return status
+        try_stmt = tries[0]
         if not try_stmt.handlers:
             return (False, "try block missing except handler")
         if not try_stmt.finalbody:
@@ -105,8 +132,8 @@ def Ast_Check_Try_Except_Finally(
             for inner in ast.walk(fin_stmt):
                 if isinstance(inner, ast.Return):
                     return (False, "return statement forbidden inside finally clause")
-        status = (True, "")
-        return status
+        around = Ast_Check_Around_Try(body, body.index(try_stmt))
+        return (not around, around)
     except Exception as exc:
         return (False, f"AST inspection error: {exc}")
     finally:

@@ -1,5 +1,6 @@
 """The Python scanner reports every rule it carries, and leaves allowed forms alone."""
 
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -176,6 +177,46 @@ class TestPythonStandardsScanner:
                 "Nested 'helper' must declare an explicit non-None return annotation",
                 "Nested 'told' must declare an explicit non-None return annotation",
             ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("body", "problem"),
+        [
+            ("{doc}{work}{shell}", "before the try block"),
+            ("{doc}{shell}{work}", "after the try block"),
+            ("{doc}{empty}", "not only pass"),
+            ("{doc}{swallowed}", "not only pass"),
+            ("{doc}{work}", "Missing try"),
+            ("{doc}{unhandled}", "missing except"),
+            ("{doc}{unfinished}", "missing finally"),
+            ("{doc}{unfinished}        finally:\n            return False\n", "inside finally"),
+            ("{doc}        result: bool = False\n        count = 1\n{shell}", ""),
+        ],
+    )
+    def test_reports_work_outside_the_try_block(
+        self, tmp_path: Path, body: str, problem: str
+    ) -> None:
+        """All the work stands inside try; only start values come before it, nothing after it."""
+        try:
+            doc, shell = METHOD_SHELL.split("\n", 1)
+            unfinished = shell[: shell.index("        finally:")]
+            empty = shell.replace("return True", "pass")
+            source = body.format(
+                doc=f"{doc}\n",
+                shell=shell,
+                work="        self.m_run()\n",
+                empty=empty,
+                swallowed=shell.replace("raise", "pass"),
+                unfinished=unfinished,
+                unhandled=re.sub(r"(?s) {8}except.*(?= {8}finally)", "", shell),
+            )
+            method = f"    def m_run(self) -> bool:\n{source}"
+            found = self.c_Messages(tmp_path, "src/probe/probe.py", self.c_ClassFile(method))
+            assert len(found) == bool(problem)
+            assert all(problem in message for message in found)
         except Exception:
             raise
         finally:
