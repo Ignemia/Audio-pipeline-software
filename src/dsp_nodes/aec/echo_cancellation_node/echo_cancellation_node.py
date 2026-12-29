@@ -292,7 +292,7 @@ class EchoCancellationNode(
             self.__m_was_active = False
             self.__m_was_aec_on = False
             self.__m_is_framed = True
-            return True
+            return Aec_Publish_Idle_Telemetry(self.m_telemetry)
         except Exception:
             return False
         finally:

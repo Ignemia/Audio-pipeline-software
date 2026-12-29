@@ -1,16 +1,18 @@
 """A gate or echo canceller that could not be set up says so instead of reporting success."""
 
+import numpy as np
 import pytest
 
-from src.dsp_core import NodeConfigMode
+from src.dsp_core import NodeConfigMode, TelemetryKeys
 from src.dsp_math import BypassCrossfader, SosResponseEvaluator
 from src.dsp_nodes.aec import (
     AecParamKeys,
+    AecTelemetryKeys,
     EchoCancellationNode,
     PbfdafEchoCanceller,
     SpectralPostFilterService,
 )
-from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+from src.dsp_nodes.gate import GateParamKeys, GateTelemetryKeys, NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode, HpfParamKeys, HpfSlopeOrder
 
 
@@ -127,6 +129,30 @@ class TestNodeRefusalsReported:
             assert node.m_set_parameter(AecParamKeys.AEC_STRENGTH, 40).m_is_ok()
             assert node.m_clear_parameters()
             assert node.m_get_all_parameters() == defaults
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_reset_leaves_no_old_readings_behind(self) -> None:
+        """A gate reset while calibrating, and a reset canceller, show idle values at once."""
+        try:
+            gate = NoiseGateNode()
+            assert gate.m_start_calibration(1000.0).m_is_ok()
+            gate.m_process(np.zeros(480, dtype=np.float32))
+            assert gate.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS][
+                GateTelemetryKeys.IS_CALIBRATING
+            ]
+            assert gate.m_reset()
+            shown = gate.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
+            assert shown[GateTelemetryKeys.IS_CALIBRATING] is False
+            assert shown[GateTelemetryKeys.IS_OPEN] is False
+
+            echo = EchoCancellationNode()
+            assert echo.m_reset()
+            shown = echo.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
+            assert shown[AecTelemetryKeys.DELAY_LOCKED] is False
+            assert shown[AecTelemetryKeys.ESTIMATED_DELAY_MS] == 0.0
         except Exception:
             raise
         finally:

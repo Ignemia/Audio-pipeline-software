@@ -34,6 +34,7 @@ from src.dsp_nodes.gate.gate_telemetry_keys import GateTelemetryKeys
 from src.dsp_nodes.gate.noise_gate_node.dsp import Gate_Reconfigure_Engines, Gate_Run_Block
 from src.dsp_nodes.gate.noise_gate_node.utils import (
     Gate_Parse_Param,
+    Gate_Publish_Idle_Telemetry,
 )
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
 
@@ -397,7 +398,15 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
             self.__m_state_machine.m_reset()
             self.__m_delay_line.m_reset()
             self.__m_pending_cal_persist = None
-            return True
+            return Gate_Publish_Idle_Telemetry(
+                self.m_telemetry,
+                thresh_db=self.__m_cfg.m_thresh_db,
+                eff_close_thresh_db=self.m_get_effective_close_thresh_db(),
+                detect_mode=self.__m_cfg.m_active_detect_mode(self.m_config_mode),
+                gain_linear=self.__m_state_machine.m_get_current_gain(),
+                sample_rate=self.m_sample_rate,
+                sidechain_enabled=self.__m_cfg.m_sidechain_enabled,
+            )
         except Exception:
             return False
         finally:

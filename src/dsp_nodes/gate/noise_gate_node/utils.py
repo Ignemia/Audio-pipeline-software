@@ -192,3 +192,37 @@ def Gate_Publish_Telemetry(
         return False
     finally:
         pass
+
+
+def Gate_Publish_Idle_Telemetry(
+    telemetry: NodeTelemetry,
+    thresh_db: float,
+    eff_close_thresh_db: float,
+    detect_mode: GateDetectMode,
+    gain_linear: float,
+    sample_rate: int,
+    sidechain_enabled: bool,
+) -> bool:
+    """Publish what a gate shows before its first block: closed, silent and not calibrating."""
+    try:
+        return Gate_Publish_Telemetry(
+            telemetry=telemetry,
+            end_state=GateState.CLOSED,
+            peak_env_db=DspBaseConstants.SILENCE_DBFS,
+            gain_linear=gain_linear,
+            thresh_db=thresh_db,
+            eff_close_thresh_db=eff_close_thresh_db,
+            detect_mode=detect_mode,
+            hold_rem_samples=0,
+            sample_rate=sample_rate,
+            is_open=False,
+            amb_floor_db=GateConstants.FLOOR_INIT_DBFS,
+            open_eff=thresh_db,
+            close_eff=eff_close_thresh_db,
+            is_calibrating=False,
+            sidechain_enabled=sidechain_enabled,
+        )
+    except Exception:
+        return False
+    finally:
+        pass

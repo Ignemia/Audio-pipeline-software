@@ -193,6 +193,9 @@ def Aec_Publish_Idle_Telemetry(telemetry: NodeTelemetry) -> bool:
             AecTelemetryKeys.LOOPBACK_DBFS, DspBaseConstants.SILENCE_DBFS
         )
         telemetry.m_set_custom_metric(AecTelemetryKeys.LOOPBACK_ACTIVE, False)
+        telemetry.m_set_custom_metric(AecTelemetryKeys.ESTIMATED_DELAY_MS, DspConstants.ZERO)
+        telemetry.m_set_custom_metric(AecTelemetryKeys.DELAY_LOCKED, False)
+        telemetry.m_set_custom_metric(AecTelemetryKeys.DIVERGENCE_RESETS, DspConstants.ZERO)
         telemetry.m_set_custom_metric(AecTelemetryKeys.ERLE_DB, DspConstants.ZERO)
         telemetry.m_set_custom_metric(AecTelemetryKeys.DTD_ACTIVE, False)
         telemetry.m_set_custom_metric(AecTelemetryKeys.DEREVERB_REDUCTION_DB, DspConstants.ZERO)
