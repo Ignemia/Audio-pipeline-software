@@ -195,6 +195,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   too slow or sound could not be written.
 - A recording that reaches 5 minutes, or that the disk takes no more sound of, is ended and saved by the app at once.
   Before, the button went on counting while nothing was recorded.
+- Both tracks of a new recording stand at the same moment, so switching A/B in Compare no longer jumps by the delay of
+  the filters. Older recordings still open, with their offset.
 - Refreshing the list keeps the open take.
 
 ### Settings files

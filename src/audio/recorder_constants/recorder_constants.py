@@ -13,6 +13,7 @@ class RecorderConstants:
     WRITER_POLL_SEC: float = 0.01
     WRITER_JOIN_TIMEOUT_SEC: float = 3.0
     MAX_DURATION_SEC: float = 300.0
+    MAX_TRACK_DELAY_SEC: float = 1.0  # more delay of the filters than this is not evened out
     RECORDINGS_REL_DIR: str = "recordings"
     WAV_CHANNELS: int = 1
     WAV_SAMPLE_WIDTH_BYTES: int = 2
@@ -47,6 +48,9 @@ class RecorderConstants:
     )
     NOTICE_NOT_WRITTEN: str = "{lost_ms} ms of sound could not be written; is the disk full?"
     NOTICE_WRITE_FAILED: str = "It ends where the disk took no more sound ({reason})."
+    NOTICE_TOO_SHORT: str = (
+        "It holds no sound, because it is shorter than the filters hold the voice back."
+    )
     NOTICE_INTERRUPTED: str = (
         "The app was closed during this recording; which nodes and settings it used is unknown."
     )

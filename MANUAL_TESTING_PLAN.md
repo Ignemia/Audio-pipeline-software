@@ -235,7 +235,7 @@ Run the DSP contract test suite:
    - In a window smaller than 960 x 580 the right side has the tabs **Sound** and **Details**.
 
 ### Expected Results:
-- Both waveforms align identically sample-for-sample with zero playhead drift.
+- Both waveforms align identically sample-for-sample with zero playhead drift: a clap stands at the same place in both, and switching A/B while it plays does not jump back or ahead. Takes recorded before 2026-12-29 keep their offset (the delay of the filters).
 - Pressing `A` / `B` / `T` switches smoothly without audible pops.
 - Saved files live under `recordings/` (git-ignored) and disappear cleanly when deleted.
 

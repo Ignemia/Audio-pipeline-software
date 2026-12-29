@@ -1,7 +1,7 @@
 """How long the nodes the sound runs through hold the voice back."""
 
-from src.dsp_core import ILatencyReportingNode, ServiceResult
-from src.dsp_graph import INodeGraphView
+from src.dsp_core import ServiceResult
+from src.dsp_graph import ChainDelay, INodeGraphView
 from src.dsp_math import DspUnitConverter
 
 
@@ -25,15 +25,8 @@ class ChainDelayReporter:
                 return ServiceResult.s_Ok(None)
             delay_ms = 0.0
             for node in plan.m_ordered_nodes:
-                if not isinstance(node, ILatencyReportingNode) or not node.m_is_enabled():
-                    continue
-                if (
-                    node.m_get_fault_state().m_is_tripped()
-                    and not node.m_keeps_delay_when_tripped()
-                ):
-                    continue
                 delay_ms += DspUnitConverter.s_SamplesToMs(
-                    node.m_get_latency_samples(), node.m_sample_rate
+                    ChainDelay.s_GetNodeSamples(node), node.m_sample_rate
                 )
             return ServiceResult.s_Ok(round(delay_ms, 1))
         except Exception as exc:

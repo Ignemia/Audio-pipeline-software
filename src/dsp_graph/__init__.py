@@ -6,6 +6,7 @@ from src.dsp_graph.audio_tap_fan_out import AudioTapFanOut
 from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_graph.audition_selection import AuditionSelection
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
+from src.dsp_graph.chain_delay import ChainDelay
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.dsp_package_info import DspPackageInfo
 from src.dsp_graph.enums import AuditionMode, InputPortRole
@@ -35,4 +36,5 @@ __all__ = [
     "PipelineFaultSummary",
     "AudioPipelineService",
     "AudioTapFanOut",
+    "ChainDelay",
 ]

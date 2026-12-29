@@ -680,7 +680,7 @@ simply-voice/
     ├── dsp_graph/              # one class per directory (21): the DAG (Kahn sort), pipeline execution with audition and crossfade, the
     │                           #   per-node circuit-breaker roll-up for /api/state and one audio tap for several listeners
     │   audio_graph_service, audio_pipeline_service, audio_tap_fan_out, audition_constants, audition_renderer, audition_selection,
-    │   audition_shadow_pool, chain_executor, chain_membership_tracker, compiled_execution_plan, dsp_package_info, execution_plan_compiler, graph_constants, graph_edge, graph_json_keys, i_node_graph_view,
+    │   audition_shadow_pool, chain_delay, chain_executor, chain_membership_tracker, compiled_execution_plan, dsp_package_info, execution_plan_compiler, graph_constants, graph_edge, graph_json_keys, i_node_graph_view,
     │   node_worker_supervisor, pipeline_block_output, pipeline_fault_summary, shadow_slot, voice_model_reloader, prepared_voice_model, shadow_clone_table
     ├── dsp_cli/                # one class per directory (15): offline per-node runner (arguments, settings loader, WAV I/O, block renderer,
     │                           #   report writer)

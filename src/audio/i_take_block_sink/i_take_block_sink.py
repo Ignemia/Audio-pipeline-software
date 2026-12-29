@@ -14,8 +14,13 @@ class ITakeBlockSink(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def m_push_aligned_pair(self, raw_samples: np.ndarray, processed_samples: np.ndarray) -> int:
-        """Take one raw and one processed block of the same length, without waiting."""
+    def m_push_aligned_pair(
+        self, raw_samples: np.ndarray, processed_samples: np.ndarray, delay_samples: int = 0
+    ) -> int:
+        """Take one raw and one processed block of the same length, without waiting.
+
+        delay_samples says how far the processed sound is behind the raw sound.
+        """
         raise NotImplementedError
 
     @abstractmethod

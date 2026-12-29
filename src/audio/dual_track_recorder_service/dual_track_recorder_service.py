@@ -52,6 +52,11 @@ class DualTrackRecorderService(ITakeBlockSink):
             self.__m_status: RecorderStatus = RecorderStatus.IDLE
             self.__m_raw_ring: SpscRingBuffer = SpscRingBuffer(RecorderConstants.REC_RING_CAPACITY)
             self.__m_proc_ring: SpscRingBuffer = SpscRingBuffer(RecorderConstants.REC_RING_CAPACITY)
+            self.__m_silence: np.ndarray = np.zeros(
+                RecorderConstants.DISK_CHUNK_FRAMES, dtype=np.float32
+            )
+            self.__m_evened_delay: int = 0  # by how much the processed track is moved forward
+            self.__m_max_delay: int = 0
             self.__m_disk_raw: np.ndarray = np.zeros(
                 RecorderConstants.DISK_CHUNK_FRAMES, dtype=np.float32
             )
@@ -182,12 +187,19 @@ class DualTrackRecorderService(ITakeBlockSink):
                     RuntimeLog.s_Error(open_res.m_get_message(), RuntimeEventCategory.RECORDING)
                     return open_res.m_as_error()
 
-                self.__m_raw_ring = SpscRingBuffer.s_Ensure(self.__m_raw_ring, self.__m_ring_frames)
+                # The raw sound waits in its ring until the filters have let the same moment out.
+                self.__m_max_delay = int(
+                    RecorderConstants.MAX_TRACK_DELAY_SEC * float(self.__m_take_rate)
+                )
+                self.__m_raw_ring = SpscRingBuffer.s_Ensure(
+                    self.__m_raw_ring, self.__m_ring_frames + self.__m_max_delay
+                )
                 self.__m_proc_ring = SpscRingBuffer.s_Ensure(
                     self.__m_proc_ring, self.__m_ring_frames
                 )
                 self.__m_raw_ring.m_reset()
                 self.__m_proc_ring.m_reset()
+                self.__m_evened_delay = 0
                 self.__m_dropped_frames = 0
                 self.__m_unwritten_frames = 0
                 self.__m_stop_event.clear()
@@ -222,9 +234,12 @@ class DualTrackRecorderService(ITakeBlockSink):
         self,
         raw_samples: np.ndarray,
         processed_samples: np.ndarray,
+        delay_samples: int = 0,
     ) -> int:
         """Lock-free real-time push of identical-length (raw, processed) sample blocks.
 
+        The processed sound is delay_samples behind; both files hold the same moment at the
+        same place, also after a change of the delay during the take.
         Samples that do not fit, because the disk stalls, are counted for the user.
         """
         try:
@@ -240,8 +255,33 @@ class DualTrackRecorderService(ITakeBlockSink):
             if count <= 0:
                 return 0
             self.__m_raw_ring.m_write(raw_samples[:count])
-            self.__m_proc_ring.m_write(processed_samples[:count])
+            skipped = self.__m_even_out_delay(delay_samples, count)
+            if skipped < count:
+                self.__m_proc_ring.m_write(processed_samples[skipped:count])
             return count
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def __m_even_out_delay(self, delay_samples: int, count: int) -> int:
+        """Return how many samples of this processed block to leave out; add silence instead.
+
+        A longer delay than before repeats a stretch of time, which is left out. A shorter one
+        skips a stretch, which becomes silence. A big change takes a few blocks.
+        """
+        try:
+            change = min(max(0, delay_samples), self.__m_max_delay) - self.__m_evened_delay
+            if change >= 0:
+                skipped = min(change, count)
+                self.__m_evened_delay += skipped
+                return skipped
+            free = self.__m_proc_ring.m_available_write() - count
+            gap = min(-change, free, self.__m_silence.shape[0])
+            if gap > 0:
+                self.__m_proc_ring.m_write(self.__m_silence[:gap])
+                self.__m_evened_delay -= gap
+            return 0
         except Exception:
             return 0
         finally:
@@ -332,6 +372,8 @@ class DualTrackRecorderService(ITakeBlockSink):
         """Return what the user should know about a take that is not complete ('' if it is)."""
         try:
             sentences = [self.__m_take_notice] if self.__m_take_notice else []
+            if self.__m_evened_delay > 0 and self.__m_wav_writer.m_get_frames_written() == 0:
+                sentences.append(RecorderConstants.NOTICE_TOO_SHORT)
             for sentence, frames in (
                 (RecorderConstants.NOTICE_SAMPLES_LOST, self.__m_dropped_frames),
                 (RecorderConstants.NOTICE_NOT_WRITTEN, self.__m_unwritten_frames),

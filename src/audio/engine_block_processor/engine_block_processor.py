@@ -153,7 +153,9 @@ class EngineBlockProcessor:
             target = config.m_monitor_target
             # D6 (Task 21-002A): recording, browser monitor and hardware outputs run concurrently.
             if self.__m_recorder is not None and self.__m_recorder.m_is_recording():
-                self.__m_recorder.m_push_aligned_pair(raw, monitor_buf)
+                self.__m_recorder.m_push_aligned_pair(
+                    raw, monitor_buf, block_out.m_get_monitor_delay_samples()
+                )
             if config.m_monitor_enabled and target == MonitorOutputTarget.BROWSER_PAGE:
                 self.__m_monitor.m_push_monitor_block(monitor_buf)
             is_on_hardware = (
