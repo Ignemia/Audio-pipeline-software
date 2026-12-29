@@ -23,7 +23,7 @@
 Every preset in `LimiterPresetCatalog` was executed through the live `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`) and measured with an independent fresh `TruePeakOversampler` probe on:
 1. `+12 dBFS` single-sample impulse (`x[200] = 4.0`)
 2. `+6 dBFS` `12 kHz` $45^\circ$-phase inter-sample peak sine
-3. `+18 dB` boosted `tests/samples/real_vocal_raw_48k.wav` (`3.0 s`)
+3. `+18 dB` boosted `tests/samples/real_vocal_raw_48k.wav` (`3.0 s`; that recording was removed from the repository on 2026-12-21, so the "Real Vocal" figures below cannot be reproduced as measured)
 4. `+6 dBFS` `1 kHz` steady sine (measuring steady-state harmonic distortion `THD`, harmonics `2..7`)
 
 | Preset ID | Latency (`smp` / `ms`) | Ceiling (`dBTP`) | `+12 dBFS` Impulse (`dBTP`) | `12 kHz` ISP (`dBTP`) | `+18 dB` Real Vocal (`dBTP`) | `+6 dB` `1 kHz` Steady THD | Verdict |

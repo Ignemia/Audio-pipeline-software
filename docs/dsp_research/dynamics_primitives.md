@@ -43,7 +43,7 @@ Uses the normative **ITU-R BS.1770-4 / BS.1770-5 Annex 2 Table 3** 48-tap 4-phas
   - `+12 dBFS` single impulse (`C = -1.0`): `out_TP = -1.2452 dBTP`, `sample_pk = -1.0000 dBFS`.
   - `+12 dBFS` Nyquist alternation (`[+4, -4]`): `out_TP = -1.0000 dBTP`, `sample_pk = -1.8848 dBFS`.
   - `+6 dBFS` `12 kHz` $45^\circ$ ISP sine: `out_TP = -1.0000 dBTP`, `sample_pk = -4.0768 dBFS`.
-  - Real speech `real_vocal_raw_48k.wav` (`+18 dB` boost, `3 s`): `out_TP = -0.9999 dBTP`, `sample_pk = -1.0051 dBFS`, `0.00e+00` block-split diff (`64` vs `128`).
+  - Real speech `real_vocal_raw_48k.wav` (`+18 dB` boost, `3 s`): `out_TP = -0.9999 dBTP`, `sample_pk = -1.0051 dBFS`, `0.00e+00` block-split diff (`64` vs `128`). That recording was removed from the repository on 2026-12-21, so these figures cannot be reproduced as measured.
 
 ### 2.2 `KWeightingLoudnessMeter` (`src/dsp_math/k_weighting_loudness_meter/k_weighting_loudness_meter.py`)
 
