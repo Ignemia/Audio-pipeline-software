@@ -779,9 +779,9 @@
     {
       "id": "T-13003-08",
       "file": "tests/test_api/test_m13_vad_hook_api.py",
-      "name": "test_fan_out_identical_sequences_and_low_latency",
-      "verifies": "Identical seq at three clients; HTTP round trip plus edge to client socket under 100 ms.",
-      "threshold": "< 100 ms (socket)",
+      "name": "test_fan_out_identical_sequences_to_three_clients",
+      "verifies": "Identical seq at three clients, in order; the delay is timed by T-13003-20.",
+      "threshold": "",
       "status": "written"
     },
     {

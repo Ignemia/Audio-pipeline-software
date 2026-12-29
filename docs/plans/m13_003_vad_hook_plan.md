@@ -250,7 +250,7 @@ sequenceDiagram
 | T-13003-05 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_forced_inactive_on_stop_and_vanished_source` | A held key is released when the source leaves the graph and on stop (node leg: tests/test_dsp/test_speech_gate_hook_state.py). |  | written |
 | T-13003-06 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_slow_client_does_not_delay_others` | A non-reading client drops only its own oldest frames. |  | written |
 | T-13003-07 | `tests/test_api/test_m13_vad_hook_api.py` | `test_status_shape` | Status lists nodes with the documented keys. |  | written |
-| T-13003-08 | `tests/test_api/test_m13_vad_hook_api.py` | `test_fan_out_identical_sequences_and_low_latency` | Identical seq at three clients; HTTP round trip plus edge to client socket under 100 ms. | < 100 ms (socket) | written |
+| T-13003-08 | `tests/test_api/test_m13_vad_hook_api.py` | `test_fan_out_identical_sequences_to_three_clients` | Identical seq at three clients, in order; the delay is timed by T-13003-20. |  | written |
 | T-13003-09 | `tests/test_api/test_m13_vad_hook_api.py` | `test_heartbeat_arrives_on_an_idle_stream` | Heartbeat comment arrives (slow clients: broadcaster tests). |  | written |
 | T-13003-10 | `tests/test_api/test_m13_vad_hook_api.py` | `test_release_is_emitted_on_shutdown` | Server stop while a key is held delivers active:false before the stream closes. |  | written |
 | T-13003-11 | `tests/test_api/test_vad_hook_security_api.py` | `test_stream_has_no_cors_header_and_cap_returns_503` | No Access-Control-Allow-Origin on the stream; the client beyond the cap gets 503. |  | written |
