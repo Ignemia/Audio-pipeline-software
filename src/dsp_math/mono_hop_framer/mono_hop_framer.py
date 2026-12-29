@@ -11,7 +11,7 @@ class MonoHopFramer:
     """Zero-allocation power-of-two FIFO yielding contiguous hop-sized frames in order."""
 
     def __init__(self, hop_size: int, capacity: int = 0) -> None:
-        """Pre-allocate storage for at least four hops (or capacity samples)."""
+        """Pre-allocate storage for at least FRAMER_MIN_HOPS hops (or capacity samples)."""
         try:
             self.__m_hop_size: int = 1
             self.__m_capacity: int = 1
@@ -31,7 +31,11 @@ class MonoHopFramer:
         try:
             if hop_size < DspPrimitiveConstants.MIN_HOP_SIZE:
                 return False
-            min_cap = max(hop_size * 4, capacity, DspPrimitiveConstants.MIN_FRAMER_CAPACITY)
+            min_cap = max(
+                hop_size * DspPrimitiveConstants.FRAMER_MIN_HOPS,
+                capacity,
+                DspPrimitiveConstants.MIN_FRAMER_CAPACITY,
+            )
             cap = PowerOfTwo.s_AtLeast(min_cap)
             self.__m_hop_size = hop_size
             self.__m_capacity = cap

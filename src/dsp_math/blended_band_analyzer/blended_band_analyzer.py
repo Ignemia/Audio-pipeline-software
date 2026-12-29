@@ -58,7 +58,11 @@ class BlendedBandAnalyzer:
         """Return the band centres whose upper edge stays below half the sample rate."""
         try:
             ratio = BandPowerAnalyzer.OCTAVE_RATIO
-            steps = np.arange(-7 * cls.BANDS_PER_OCTAVE, 6 * cls.BANDS_PER_OCTAVE)
+            # Whole band steps from the reference that enclose LOWEST_HZ..HIGHEST_HZ.
+            limits_hz = np.array([cls.LOWEST_HZ, cls.HIGHEST_HZ])
+            limit_steps = np.log(limits_hz / cls.REFERENCE_HZ) / np.log(ratio)
+            limit_steps *= cls.BANDS_PER_OCTAVE
+            steps = np.arange(int(np.floor(limit_steps[0])), int(np.ceil(limit_steps[1])) + 1)
             centers = cls.REFERENCE_HZ * ratio ** (steps / cls.BANDS_PER_OCTAVE)
             upper_edges = centers * ratio ** (BandPowerAnalyzer.BAND_WIDTH_OCTAVES / 2.0)
             in_range = (centers >= cls.LOWEST_HZ) & (centers <= cls.HIGHEST_HZ)

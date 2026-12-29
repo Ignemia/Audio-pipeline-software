@@ -6,6 +6,10 @@ class ClockDriftConstants:
 
     PHASES: int = 256
     TAPS: int = 16
+    MIN_PHASES: int = 16
+    MIN_TAPS: int = 4
+    # The work buffer of the resampler holds at least this many filter lengths.
+    WORK_MIN_TAP_SPANS: int = 4
     KAISER_BETA: float = 8.5
     CUTOFF_RATIO: float = 0.90
 

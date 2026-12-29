@@ -20,7 +20,7 @@ class AudioHopFramer:
             self.__m_hop_size: int = max(DspPrimitiveConstants.MIN_HOP_SIZE, hop_size)
             min_cap = max(
                 DspPrimitiveConstants.MIN_FRAMER_CAPACITY,
-                self.__m_hop_size * 4,
+                self.__m_hop_size * DspPrimitiveConstants.FRAMER_MIN_HOPS,
                 capacity,
             )
             cap = PowerOfTwo.s_AtLeast(min_cap)

@@ -23,6 +23,7 @@ class DspPrimitiveConstants:
     DEFAULT_FRAMER_CAPACITY: int = 2048
     MIN_FRAMER_CAPACITY: int = 512
     MIN_HOP_SIZE: int = 16
+    FRAMER_MIN_HOPS: int = 4  # a hop framer holds at least this many hops
     MSG_INVALID_FLOAT: str = "Expected a finite numeric value within allowed range"
     MSG_INVALID_BOOL: str = "Expected a strict boolean flag"
     MSG_INVALID_PARAM_BOOL: str = "{name} must be true or false"

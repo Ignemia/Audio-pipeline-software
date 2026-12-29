@@ -46,6 +46,21 @@ class TestBandPowerAnalyzer:
         finally:
             pass
 
+    def test_band_range_follows_the_two_limit_constants(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """LOWEST_HZ and HIGHEST_HZ alone decide how far the bands reach."""
+        try:
+            monkeypatch.setattr(BlendedBandAnalyzer, "LOWEST_HZ", 2.0)
+            monkeypatch.setattr(BlendedBandAnalyzer, "HIGHEST_HZ", 90000.0)
+            centers = BlendedBandAnalyzer.c_Centers(384000)
+            assert centers[0] < 2.2
+            assert centers[-1] > 80000.0
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("rate", RATES)
     def test_r1_full_scale_sine_reads_zero_db(self, rate: int) -> None:
         """RTA-R1: 0 +-0.5 dB in the band of the tone or the next one, and nowhere above."""

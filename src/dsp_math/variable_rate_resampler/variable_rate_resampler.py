@@ -26,8 +26,8 @@ class VariableRateResampler:
         try:
             self.__m_src_rate: int = src_rate
             self.__m_dst_rate: int = dst_rate
-            self.__m_phases: int = max(16, phases)
-            t_even = max(4, taps)
+            self.__m_phases: int = max(ClockDriftConstants.MIN_PHASES, phases)
+            t_even = max(ClockDriftConstants.MIN_TAPS, taps)
             if (t_even % 2) != 0:
                 t_even += 1
             self.__m_taps: int = t_even
@@ -39,7 +39,10 @@ class VariableRateResampler:
             self.__m_offsets: np.ndarray = np.arange(
                 -(self.__m_half - 1), self.__m_half + 1, dtype=np.int32
             )
-            cap = max(ClockDriftConstants.WORK_INITIAL_CAPACITY, self.__m_taps * 4)
+            cap = max(
+                ClockDriftConstants.WORK_INITIAL_CAPACITY,
+                self.__m_taps * ClockDriftConstants.WORK_MIN_TAP_SPANS,
+            )
             self.__m_work_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_work_len: int = self.__m_taps
             self.__m_phase: float = float(self.__m_half - 1)
