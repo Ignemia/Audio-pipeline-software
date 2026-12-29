@@ -11,6 +11,7 @@ from src.api import (
     SpeakerCaptureSwitch,
 )
 from src.app import DefaultPipelineCatalog
+from src.app.part_stopper import PartStopper
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -145,11 +146,15 @@ class OutputRoutingRig:
             pass
 
     def m_close(self) -> bool:
-        """Release streams and the store."""
+        """Stop the parts in the order of the app; fail when one of them did not end well."""
         try:
-            self.m_engine.m_get_output_bus().m_close_all()
-            self.m_loopback_service.m_stop()
-            self.m_store.m_shutdown()
+            stopper = PartStopper()
+            stopper.m_stop_part("engine", self.m_engine.m_stop)
+            stopper.m_stop_part("speaker capture", self.m_loopback_service.m_stop)
+            stopper.m_stop_part("outputs", self.m_routing.m_shutdown)
+            stopper.m_stop_part("settings saving", self.m_store.m_shutdown)
+            result = stopper.m_get_result()
+            assert result.m_is_ok(), result.m_get_message()
             return True
         except Exception:
             raise

@@ -35,6 +35,7 @@ from src.api import (
 from src.app import DefaultPipelineCatalog
 from src.app.device_routing_parts import DeviceRoutingParts
 from src.app.graph_api_wiring import GraphApiWiring
+from src.app.part_stopper import PartStopper
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 from src.audio import (
@@ -352,15 +353,19 @@ class ApiHarness:
             pass
 
     def m_shutdown(self) -> bool:
-        """Stop the parts in the order of the app."""
+        """Stop the parts in the order of the app; fail when one of them did not end well."""
         try:
-            self.m_server.m_stop()
+            stopper = PartStopper()
+            stopper.m_stop_part("HTTP server", self.m_server.m_stop)
             if self.m_recorder.m_is_recording():
-                self.m_recorder.m_stop_recording()
-            self.m_engine.m_stop()
-            self.m_loopback_service.m_stop()
-            self.m_output_routing.m_shutdown()
-            self.m_state_store.m_shutdown()
+                stopper.m_stop_part("recording", self.m_recorder.m_stop_recording)
+            stopper.m_stop_part("engine", self.m_engine.m_stop)
+            stopper.m_stop_part("speaker capture", self.m_loopback_service.m_stop)
+            stopper.m_stop_part("outputs", self.m_output_routing.m_shutdown)
+            self.m_repo.m_is_full = False  # a disk the test filled has room for the last write
+            stopper.m_stop_part("settings saving", self.m_state_store.m_shutdown)
+            result = stopper.m_get_result()
+            assert result.m_is_ok(), result.m_get_message()
             return True
         except Exception:
             raise
