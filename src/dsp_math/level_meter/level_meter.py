@@ -1,5 +1,7 @@
 """Single implementation of RMS and peak level measurement."""
 
+import math
+
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
@@ -58,6 +60,18 @@ class LevelMeter:
             return float(np.dot(block, block)) / count
         except Exception as exc:
             raise RuntimeError("LevelMeter.s_MeanSquare failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_RmsOfEnergy(energy: float, count: int, min_power: float = 0.0) -> float:
+        """Root-mean-square of count samples from the sum of their squares; 0.0 without samples."""
+        try:
+            if count <= 0:
+                return 0.0
+            return math.sqrt(max(min_power, energy / float(count)))
+        except Exception as exc:
+            raise RuntimeError("LevelMeter.s_RmsOfEnergy failed") from exc
         finally:
             pass
 

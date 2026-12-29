@@ -1,7 +1,5 @@
 """GCC-PHAT correlation helpers for BulkDelayEstimator."""
 
-import math
-
 import numpy as np
 
 from src.dsp_math import DspPrimitiveConstants, FftEngine, LevelMeter
@@ -43,7 +41,9 @@ def Aec_Compute_Gcc_Phat_Peak(
         peak_end = min(search_len, peak_idx + neighbourhood + 1)
         sq_sum = LevelMeter.s_Energy(search) - LevelMeter.s_Energy(search[peak_start:peak_end])
         count_other = max(1, search_len - (peak_end - peak_start))
-        noise_rms = math.sqrt(max(DspPrimitiveConstants.EPSILON, sq_sum / float(count_other)))
+        noise_rms = LevelMeter.s_RmsOfEnergy(
+            sq_sum, count_other, min_power=DspPrimitiveConstants.EPSILON
+        )
         return (peak_idx, peak_val / noise_rms)
     except Exception:
         return None

@@ -44,6 +44,17 @@ class TestLevelMeter:
         finally:
             pass
 
+    def test_rms_of_a_running_energy(self) -> None:
+        """The sum of squares of many blocks gives the level of them all, never below min_power."""
+        try:
+            assert LevelMeter.s_RmsOfEnergy(4.0, 16) == 0.5
+            assert LevelMeter.s_RmsOfEnergy(4.0, 0) == 0.0
+            assert LevelMeter.s_RmsOfEnergy(-1e-9, 16, min_power=0.25) == 0.5
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_silence_and_per_channel(self) -> None:
         """Verify silence, empty buffers, half-scale peaks, and multi-channel RMS."""
         try:

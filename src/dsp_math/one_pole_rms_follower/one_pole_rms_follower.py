@@ -11,9 +11,13 @@ from src.dsp_math.scratch_buffer import ScratchBuffer
 class OnePoleRmsFollower:
     """Smoothed signal power per sample; the state carries over from block to block."""
 
-    def __init__(self, capacity: int) -> None:
-        """Start silent, unsmoothed until configured, with work space for capacity samples."""
+    def __init__(self, capacity: int, square_type: type = np.float32) -> None:
+        """Start silent, unsmoothed until configured, with work space for capacity samples.
+
+        square_type is the precision the samples are squared in; the smoothing is float64.
+        """
         try:
+            self.__m_square_type: type = square_type
             self.__m_numerator: np.ndarray = np.array([DspConstants.UNITY], dtype=np.float64)
             self.__m_denominator: np.ndarray = np.array(
                 [DspConstants.UNITY, DspConstants.ZERO], dtype=np.float64
@@ -53,7 +57,9 @@ class OnePoleRmsFollower:
             count = int(samples.shape[0])
             self.__m_square = ScratchBuffer.s_Ensure(self.__m_square, count)
             square = self.__m_square[:count]
-            np.multiply(samples, samples, out=square, casting="unsafe")
+            np.multiply(
+                samples, samples, out=square, casting="unsafe", dtype=self.__m_square_type
+            )
             power, final_state = signal.lfilter(
                 self.__m_numerator, self.__m_denominator, square, zi=self.__m_state
             )
