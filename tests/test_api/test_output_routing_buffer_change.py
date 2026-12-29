@@ -104,7 +104,7 @@ class TestOutputRoutingBufferChange:
             pass
 
     def test_lower_buffer_size_gives_the_delay_back(self) -> None:
-        """From 4096 to 256 the fill target falls back to 20 ms instead of keeping 85 ms."""
+        """From 4096 to 256 the fill target falls to TARGET_FILL_MS instead of keeping 85 ms."""
         try:
             rig = self.s_OpenRig()
             try:
@@ -123,7 +123,7 @@ class TestOutputRoutingBufferChange:
             pass
 
     def test_same_fill_target_keeps_the_streams_open(self) -> None:
-        """128 to 512 share the 20 ms target, so the sinks are not reopened for nothing."""
+        """128 to 512 share the TARGET_FILL_MS target, so the sinks are not reopened for nothing."""
         try:
             rig = self.s_OpenRig()
             try:

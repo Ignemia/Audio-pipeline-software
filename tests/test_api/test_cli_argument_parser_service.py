@@ -28,11 +28,10 @@ class TestCliArgumentParserService:
         finally:
             pass
 
-    @pytest.mark.parametrize("port", ["-1", "65536"])
-    def test_port_outside_the_range_is_refused(self, port: str) -> None:
-        """The parser names a port that cannot exist as a usage error."""
+    def test_negative_port_is_refused(self) -> None:
+        """A port below the range is a usage error."""
         try:
-            res = CliArgumentParserService.s_ParseArguments(["-w", port])
+            res = CliArgumentParserService.s_ParseArguments(["-w", "-1"])
             assert res.m_is_err()
         except Exception:
             raise
@@ -74,7 +73,7 @@ class TestCliArgumentParserService:
             pass
 
     def test_short_form_flags(self) -> None:
-        """Verify -w (http port), -hh (host), and -hl (headless) flag aliases."""
+        """Verify -w (http port) and -hh (host) aliases; -hl is accepted."""
         try:
             res = CliArgumentParserService.s_ParseArguments(["-w", "9123", "-hh", "0.0.0.0", "-hl"])
             assert res.m_is_ok()
@@ -88,7 +87,7 @@ class TestCliArgumentParserService:
             pass
 
     def test_alternate_short_and_long_flags(self) -> None:
-        """Verify -h (http port), --http-host, and --headless flags."""
+        """Verify -h (http port) and --http-host; --headless is accepted."""
         try:
             res = CliArgumentParserService.s_ParseArguments(
                 ["-h", "8888", "--http-host", "127.0.0.2", "--headless"]

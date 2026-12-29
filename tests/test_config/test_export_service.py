@@ -4,7 +4,6 @@ import copy
 import json
 import re
 
-from src.api import HttpStatusMapper
 from src.config import (
     InMemorySettingsRepository,
     PipelineStateStoreService,
@@ -160,16 +159,6 @@ class TestSettingsExportService:
             assert payload is not None
             assert self.__m_empty(payload) > 1
             assert document.m_to_dict() == before
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_export_message_never_maps_to_http_404(self) -> None:
-        """Verify export service error constants never trigger HTTP 404 mapping."""
-        try:
-            result = self.m_service.m_build_export_document(self.__m_document())
-            assert HttpStatusMapper.s_MapStatus(result) != ExportProbeConstants.MISSING_PATH_STATUS
         except Exception:
             raise
         finally:

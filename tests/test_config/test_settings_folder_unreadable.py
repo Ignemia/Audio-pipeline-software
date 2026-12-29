@@ -74,7 +74,7 @@ class TestSettingsFolderMigratorUnreadable:
     def test_unreadable_new_folder_without_old_settings_does_not_request_fallback(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """When old_dir has no settings, an unreadable new_dir reports data=False (no fallback)."""
+        """When old_dir has no settings, an unreadable new_dir gives NEW_FOLDER_UNREADABLE."""
         try:
             old = tmp_path / "old"
             new = FolderMigrationHarness.s_WriteFiles(tmp_path / "new", {SETTINGS: b"mine"})

@@ -96,7 +96,7 @@ class TestHardwareOutputStreamConfirm:
     def test_is_open_on_tracks_fill_target(self) -> None:
         """T-HOS-20: a block size that changes the fill target is not 'open'; one that keeps it is.
 
-        At 48 kHz the 20 ms target is 960 samples, so blocks 128 and 512 share it; 2048 does not.
+        At 48 kHz TARGET_FILL_MS is 1920 samples, so blocks 128 and 512 share it; 2048 does not.
         """
         try:
             svc, _stream = self.s_Open()
