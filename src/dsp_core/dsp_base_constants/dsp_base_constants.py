@@ -19,6 +19,7 @@ class DspBaseConstants:
     US_PER_SEC: int = 1_000_000
     MS_PER_SEC: int = 1_000
     SILENCE_DBFS: float = -120.0
+    REFERENCE_SIGNAL_PEAK: float = 1e-4  # a far-end block with a higher peak carries a signal
     PROBABILITY_DECIMALS: int = 4  # speech probability
     TELEMETRY_DECIMALS: int = 2  # node card values: levels in dB, ratios
     TELEMETRY_OFFSET_DECIMALS: int = 6  # DC offset estimate, in full-scale units

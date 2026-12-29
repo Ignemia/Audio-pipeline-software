@@ -2,11 +2,13 @@
 
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 from scipy.io import wavfile
 
-from src.dsp_cli import AudioClip, BitDepth, NodeCliRunner, WavFileIo
+from src.dsp_cli import AudioClip, BitDepth, NodeCliRunner, OfflineBlockRenderer, WavFileIo
+from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from tests.golden import GoldenSignalFactory
 from tests.support.cli_test_constants import CliTestConstants
@@ -93,6 +95,23 @@ class TestWavAndRenderer:
                 )
                 _, data = wavfile.read(str(out_wav))
                 assert np.isfinite(data).all()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_silent_reference_blocks_carry_no_signal(self) -> None:
+        """As in the app, silence and the padding after a short reference are flagged quiet."""
+        try:
+            node = EchoCancellationNode()
+            bound = Mock(return_value=True)
+            node.m_set_reference_buffer = bound
+            mic = np.zeros(384, dtype=np.float32)
+            reference = np.zeros(384, dtype=np.float32)
+            reference[128:256] = 0.5
+            assert OfflineBlockRenderer.c_RenderChannel(node, mic, reference, 128).m_is_ok()
+            flags = [call.kwargs["has_signal"] for call in bound.call_args_list]
+            assert flags == [False, True, False]
         except Exception:
             raise
         finally:

@@ -9,13 +9,14 @@ from src.dsp_cli.cli_constants import CliConstants
 from src.dsp_cli.render_result import RenderResult
 from src.dsp_core import (
     AudioNode,
+    DspBaseConstants,
     IFixedModelNode,
     IReferenceAwareNode,
     SampleRateRange,
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import AudioFormatAdapter
+from src.dsp_math import AudioFormatAdapter, LevelMeter
 
 
 class OfflineBlockRenderer:
@@ -129,7 +130,10 @@ class OfflineBlockRenderer:
             for start in range(0, padded_len, block):
                 if ref_src is not None and ref_node is not None:
                     far_end = ref_src[start : start + block].copy()
-                    ref_node.m_set_reference_buffer(far_end, has_signal=True)
+                    peak = LevelMeter.s_Peak(far_end)  # silence and padding are no signal
+                    ref_node.m_set_reference_buffer(
+                        far_end, has_signal=peak > DspBaseConstants.REFERENCE_SIGNAL_PEAK
+                    )
                 out[start : start + block] = node.m_process(src[start : start + block].copy())
             if not np.all(np.isfinite(out)):
                 return ServiceResult.s_Err(CliConstants.MSG_NON_FINITE, code=StatusCode.ERROR)

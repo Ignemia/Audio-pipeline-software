@@ -290,7 +290,7 @@ class LoopbackReferenceService:
             else:
                 self.__m_last_level_dbfs = LevelMeter.s_RmsDbfs(block)
                 peak = LevelMeter.s_Peak(block)
-                self.__m_has_signal = peak > WasapiLoopbackConstants.SIGNAL_PEAK_THRESHOLD
+                self.__m_has_signal = peak > DspBaseConstants.REFERENCE_SIGNAL_PEAK
             return self.__m_has_signal
         except Exception:
             return False

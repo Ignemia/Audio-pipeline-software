@@ -50,7 +50,6 @@ class WasapiLoopbackConstants:
     MAX_PACKET_FRAMES: int = 1920
     DEFAULT_BLOCK_ALIGN: int = 8
     STEREO_HALF: float = 0.5
-    SIGNAL_PEAK_THRESHOLD: float = 1e-4
     CHANNEL_ACTIVE_RMS: float = 1e-6
     MONO_CHANNELS: int = 1
     STEREO_CHANNELS: int = 2
