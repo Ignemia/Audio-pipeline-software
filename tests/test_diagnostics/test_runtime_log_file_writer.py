@@ -12,7 +12,7 @@ class TestRuntimeLogFileWriter:
     """T-4003-24: no file before the first batch; rotation keeps at most 5 parts."""
 
     def test_lazy_create_and_rotation(self, tmp_path: Path) -> None:
-        """Nothing is created until the first non-empty batch; rotation caps parts and size."""
+        """Nothing is created before the first batch; rotation moves whole entries along 5 parts."""
         try:
             logs = tmp_path / "logs"
             writer = RuntimeLogFileWriter(logs, "20261210-120000", max_bytes=4096, backup_count=4)
@@ -20,14 +20,19 @@ class TestRuntimeLogFileWriter:
             assert writer.m_get_path() is None
             assert writer.m_write_batch("").m_is_ok()
             assert not logs.exists()
-            entry = "2026-12-10 12:00:00.000+0100 INFO     [t] GENERAL m:1 f - " + "x" * 400 + "\n"
-            for _ in range(60):
-                assert writer.m_write_batch(entry * 3).m_is_ok()
-            files = sorted(p.name for p in logs.iterdir())
-            assert len(files) <= 5
-            assert files[0] == "run-20261210-120000.log"
-            for p in logs.iterdir():
-                assert p.stat().st_size <= 4096
+            head = "2026-12-10 12:00:00.000+0100 INFO     [t] GENERAL m:1 f - entry "
+            entries = [f"{head}{number:04d} {'x' * 400}\n" for number in range(180)]
+            for first in range(0, 180, 3):
+                assert writer.m_write_batch("".join(entries[first : first + 3])).m_is_ok()
+            current_name = "run-20261210-120000.log"
+            names = [f"{current_name}.{index}" for index in (4, 3, 2, 1)] + [current_name]
+            assert sorted(p.name for p in logs.iterdir()) == sorted(names)
+            kept: list[str] = []
+            for name in names:  # oldest part first
+                part = (logs / name).read_bytes()
+                assert len(part) <= 4096 and part.startswith(head.encode("utf-8"))
+                kept += part.decode("utf-8").splitlines(keepends=True)
+            assert kept == entries[-len(kept) :]
             current = writer.m_get_path()
             assert current is not None and current.name == "run-20261210-120000.log"
         except Exception:
