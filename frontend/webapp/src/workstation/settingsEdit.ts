@@ -3,7 +3,7 @@ import { reactive } from 'vue';
 import { PRESET_TEXT } from '../constants/eqPresetConstants';
 import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
 import { MONITOR_NOT_SET_TOAST, TOAST_LONG_MS } from '../constants/toastConstants';
-import { isOverarchingPresetId, OVERARCHING_PRESETS, type OverarchingValues } from '../constants/overarchingPresets';
+import { isOverarchingPresetId, OVERARCHING_PRESETS, type OverarchingPreset, type OverarchingValues } from '../constants/overarchingPresets';
 import type { MonitorChoice } from '../types/outputRouting';
 import type { ConfigMode, NodeId, NodeStateMap } from '../types/pipeline';
 import { loadVoicePreset } from './eqPresetStore';
@@ -141,33 +141,42 @@ export function applyOverarchingValues(states: NodeStateMap, values: Overarching
 let globalApplySerial = 0;
 let pendingFullSnapshot = false;
 
+/** Take the level of detail for the page and for every node. */
+function applyDetailLevel(mode: ConfigMode): void {
+  if (mode !== globalState.appMode) adoptDetailLevel(mode);
+  globalState.appMode = mode;
+  for (const key of Object.keys(nodeStates) as NodeId[]) nodeStates[key].mode = mode;
+}
+
+/** Take the microphone and the block size; an open Mic Input dialog must not put the old ones back. */
+function applyMicAndBuffer(mic: string, buffer: string): void {
+  const isNewMic = mic !== globalState.mic;
+  if (isNewMic || buffer !== globalState.buffer) adoptInputDevice(isNewMic ? mic : null);
+  adoptMicrophone(mic);
+  adoptBufferSize(parseInt(buffer, 10));
+}
+
+/** Put the values of a chosen all-filter preset into the nodes; null without a newly chosen one. */
+function applyChosenPreset(): OverarchingPreset | null {
+  const preset = settingsDraft.presetChanged ? OVERARCHING_PRESETS[settingsDraft.overarching] : null;
+  if (!preset?.values) return null;
+  closeReplacedNodePopup();
+  globalState.activeOverarching = settingsDraft.overarching;
+  applyOverarchingValues(nodeStates, preset.values);
+  // The equalizer keeps its preset name until its new voice preset is in.
+  for (const key of Object.keys(nodeStates) as NodeId[]) if (key !== 'eq') delete nodeStates[key]._activePreset;
+  return preset;
+}
+
 /** OK: put the chosen values in use. */
 export function applySettingsDraft(): void {
   const serial = ++globalApplySerial;
-  if (settingsDraft.mode !== globalState.appMode) adoptDetailLevel(settingsDraft.mode);
-  const isNewMic = settingsDraft.mic !== globalState.mic;
-  if (isNewMic || settingsDraft.buffer !== globalState.buffer) adoptInputDevice(isNewMic ? settingsDraft.mic : null);
-  globalState.appMode = settingsDraft.mode;
-  for (const key of Object.keys(nodeStates) as NodeId[]) nodeStates[key].mode = settingsDraft.mode;
-
-  const preset = OVERARCHING_PRESETS[settingsDraft.overarching];
-  const presetValues = settingsDraft.presetChanged ? preset?.values ?? null : null;
-  const shouldApplyPreset = presetValues !== null;
-  if (presetValues) {
-    closeReplacedNodePopup();
-    globalState.activeOverarching = settingsDraft.overarching;
-    applyOverarchingValues(nodeStates, presetValues);
-    // The equalizer keeps its preset name until its new voice preset is in.
-    for (const key of Object.keys(nodeStates) as NodeId[]) if (key !== 'eq') delete nodeStates[key]._activePreset;
-  }
-  pendingFullSnapshot = pendingFullSnapshot || shouldApplyPreset;
+  applyMicAndBuffer(settingsDraft.mic, settingsDraft.buffer);
+  applyDetailLevel(settingsDraft.mode);
+  const preset = applyChosenPreset();
+  pendingFullSnapshot = pendingFullSnapshot || preset !== null;
   applyGameWarning();
-
-  adoptMicrophone(settingsDraft.mic);
-  adoptBufferSize(parseInt(settingsDraft.buffer, 10));
-  const equalizer = shouldApplyPreset && preset?.eqPreset
-    ? loadChainEqualizer(preset.eqPreset, serial)
-    : Promise.resolve(true);
+  const equalizer = preset?.eqPreset ? loadChainEqualizer(preset.eqPreset, serial) : Promise.resolve(true);
   void Promise.allSettled([applyMonitorChoice(settingsDraft.monitorChoice), equalizer]).then(([monitor]) => {
     if (serial !== globalApplySerial) return;
     const syncFull = pendingFullSnapshot;
