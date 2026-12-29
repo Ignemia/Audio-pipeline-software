@@ -1,5 +1,7 @@
 """Licence rules, audio geometry and training defaults of the ResonantVAD-CNN toolchain."""
 
+from pathlib import Path
+
 
 class VadTrainingConstants:
     """Shared literals; the runtime-side geometry lives in ResonantCnnConstants (src)."""
@@ -58,6 +60,7 @@ class VadTrainingConstants:
     PARAMETER_BUDGET: int = 100_000
     PARITY_TOLERANCE: float = 1e-4
     MANIFEST_KEY: str = "entries"
-    CHECKPOINT_DIR: str = "data/vad/checkpoints"
+    # Below the repository, so a run started elsewhere writes to the same place.
+    CHECKPOINT_DIR: str = str(Path(__file__).resolve().parents[3] / "data/vad/checkpoints")
     SMOKE_DIR_PREFIX: str = "vad_smoke_"
     ATTRIBUTION_TITLE: str = "# ResonantVAD-CNN training data attribution"

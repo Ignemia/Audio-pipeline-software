@@ -5,6 +5,7 @@ import json
 import tempfile
 from pathlib import Path
 
+from src.dsp_nodes.speech_gate import ResonantCnnRunner
 from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.onnx_exporter import OnnxExporter
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
@@ -42,7 +43,7 @@ class VadTrainingCli:
                     cmd.add_argument("--manifest", required=True)
             exp = sub.add_parser("export")
             exp.add_argument("--ckpt", required=True)
-            exp.add_argument("--out", default="assets/models/resonant_vad_cnn.onnx")
+            exp.add_argument("--out", default=ResonantCnnRunner.s_DefaultModelPath())
             bench = sub.add_parser("benchmark")
             bench.add_argument("--model", required=True)
             bench.add_argument("--manifest", required=True)

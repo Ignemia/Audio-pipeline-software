@@ -4,11 +4,14 @@ import tempfile
 from pathlib import Path
 
 from src.dsp_core import ServiceResult
+from src.dsp_nodes.speech_gate import ResonantCnnRunner
 from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
+from tools.vad_training.onnx_exporter import OnnxExporter
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.vad_training_cli import VadTrainingCli
+from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
 class TestVadTrainingCli:
@@ -61,6 +64,25 @@ class TestVadTrainingCli:
             ):
                 assert VadTrainingCli.s_Main([*command, "--manifest", missing]) == 1
                 assert reason in capsys.readouterr().out, command
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_default_outputs_do_not_depend_on_the_current_folder(
+        self, tmp_path: Path, monkeypatch
+    ) -> None:
+        """export writes where the app looks, and checkpoints stay below the repository."""
+        try:
+            monkeypatch.chdir(tmp_path)
+            targets: list[Path] = []
+            stop = ServiceResult.s_Err("stop before exporting")
+            monkeypatch.setattr(
+                OnnxExporter, "m_export", lambda *args: targets.append(args[2]) or stop
+            )
+            assert VadTrainingCli.s_Main(["export", "--ckpt", "absent.pt"]) == 1
+            assert targets == [Path(ResonantCnnRunner.s_DefaultModelPath())]
+            assert targets[0].is_absolute() and Path(K.CHECKPOINT_DIR).is_absolute()
         except Exception:
             raise
         finally:
