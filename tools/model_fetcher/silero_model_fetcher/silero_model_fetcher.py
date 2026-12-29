@@ -6,27 +6,30 @@ from pathlib import Path
 
 from src.common import VerifiedFileFetcher
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import ModelAssetCatalog, ModelAssetId, ModelAssetLocator
-from src.dsp_nodes.speech_gate import SpeechGateConstants
+from src.dsp_inference import (
+    ModelAssetCatalog,
+    ModelAssetId,
+    ModelAssetLocator,
+    ModelAssetSpec,
+)
 from tools.model_fetcher.pinned_model_fetcher import PinnedModelFetcher
 
 
 class SileroModelFetcher:
     """The pinned Silero files on top of the general VerifiedFileFetcher."""
 
-    LICENSE_URL: str = next(
-        spec.m_license_url
-        for spec in ModelAssetCatalog.s_All()
-        if spec.m_model_id == ModelAssetId.SILERO
+    SPEC: ModelAssetSpec = next(
+        spec for spec in ModelAssetCatalog.s_All() if spec.m_model_id == ModelAssetId.SILERO
     )
+    LICENSE_URL: str = SPEC.m_license_url
     MSG_OK: str = "Silero VAD model fetched and verified"
 
     def __init__(
         self,
-        url: str = SpeechGateConstants.SILERO_UPSTREAM_URL,
-        expected_sha256: str = SpeechGateConstants.SILERO_SHA256,
+        url: str = SPEC.m_url,
+        expected_sha256: str = SPEC.m_sha256,
         opener: Callable[[str], bytes] | None = None,
-        file_name: str = SpeechGateConstants.SILERO_FILE_NAME,
+        file_name: str = SPEC.m_file_name,
     ) -> None:
         """Store the pin; opener defaults to a urllib GET (injected in tests)."""
         try:
