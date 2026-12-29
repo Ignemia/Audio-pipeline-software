@@ -4,6 +4,6 @@
 
 <template>
   <div class="ra-form-hint ra-sgate-singing-hint">
-    Separate singing detection needs the ResonantVAD (Own CNN) detector backend (Advanced mode). Silero already tends to treat singing as speech.
+    Only the ResonantVAD detector tells singing from speech, and its model does not come with the app. Silero, the usual detector, already tends to treat singing as speech, so nothing more is needed.
   </div>
 </template>

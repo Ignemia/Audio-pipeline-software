@@ -4,6 +4,7 @@ import { clampNumber } from '../../../../shared/src/types/common';
 import { SPEECH_GATE_TELEMETRY } from '../../constants/telemetryKeys';
 import type { NodeBaseState, SpeechGateNodeState, VoiceActivityState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
+import { detectorName } from '../../workstation/cardValueTexts';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { bridge } from '../../workstation/wsState';
 import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry';
@@ -32,7 +33,7 @@ const live = computed(() => {
     prob: numOrNull(metrics[SPEECH_GATE_TELEMETRY.probability]) ?? 0,
     active: Boolean(metrics[SPEECH_GATE_TELEMETRY.isActive]),
     state: (typeof state === 'string' ? state : 'SILENT') as VoiceActivityState,
-    backend: typeof backend === 'string' ? backend : '',
+    backend: typeof backend === 'string' ? detectorName(backend) : '',
     latencyMs: numOrNull(metrics[SPEECH_GATE_TELEMETRY.decisionLatencyMs]),
     inferUs: numOrNull(metrics[SPEECH_GATE_TELEMETRY.inferenceUs]),
     fault: Boolean(metrics[SPEECH_GATE_TELEMETRY.hasFault]),
@@ -107,7 +108,7 @@ const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded 
       <span>Inference: <strong id="sgate-live-infer">{{ live && live.inferUs !== null ? `${Math.round(live.inferUs)} µs` : '-- µs' }}</strong></span>
     </div>
     <div v-if="live && live.fault" class="ra-aec-loop-warning">
-      <span>Speech detector fault: the gate follows its fail policy ({{ settings.failPolicy === 'fail_closed' ? 'muted' : 'passing audio' }}). Reset by toggling bypass or restarting audio.</span>
+      <span>Speech detector fault: the gate follows its fail policy ({{ settings.failPolicy === 'fail_closed' ? 'muted' : 'passing audio' }}). Switch the node off and on again, or restart the app.</span>
     </div>
     <div v-else-if="live && isFallback && !isModelMissing" class="ra-aec-loop-warning">
       <span>The chosen detector’s model is not loaded, so “{{ live.backend }}” is in use.</span>

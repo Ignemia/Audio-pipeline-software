@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { MODEL_POLL_MS } from '../../constants/pollingConstants';
 import { computed } from 'vue';
-import { APP_SILENT_TEXT } from '../../workstation/deviceOptions';
 import { usePolling } from '../../workstation/polling';
 import {
   refreshModelStatus,
   speechGateModel,
   startModelDownload,
 } from '../../workstation/speechGateModelStore';
-import { modelSize } from '../../workstation/modelsApi';
+import { missingModelText, modelStateText, runningDetectorName } from '../../workstation/speechDetectorTexts';
+import { bridge } from '../../workstation/wsState';
 import ModelDownloadButton from './ModelDownloadButton.vue';
 import SpeechGateHookCard from './SpeechGateHookCard.vue';
 
@@ -17,16 +17,9 @@ import SpeechGateHookCard from './SpeechGateHookCard.vue';
 const status = computed(() => speechGateModel.status);
 const running = computed(() => status.value.state === 'running');
 const ready = computed(() => status.value.present && status.value.sha256Ok);
-const sizeText = computed(() => modelSize(status.value.sizeBytes));
-const downloadText = computed(() => modelSize(status.value.downloadBytes));
 
-/** What the card says about the model file. */
-const modelStateText = computed((): string => {
-  if (!speechGateModel.known) return speechGateModel.offline ? APP_SILENT_TEXT : 'Checking…';
-  if (running.value) return 'Downloading…';
-  if (ready.value) return `Installed (${sizeText.value})`;
-  return status.value.present ? 'Hash mismatch' : 'Not installed';
-});
+const stateText = computed(() => modelStateText(speechGateModel.known ? status.value : null, speechGateModel.offline));
+const missingText = computed(() => missingModelText(status.value, runningDetectorName(bridge.latestTelemetry)));
 
 // The file only changes during a download, but it is read again each time the panel opens.
 let isFirst = true;
@@ -44,11 +37,11 @@ usePolling(refreshModel, MODEL_POLL_MS);
     <div class="ra-param-label-row">
       <span class="ra-param-name-wrap"><span>Detector Model (Silero)</span></span>
       <span id="sgate-model-state" class="ra-param-val">
-        {{ modelStateText }}
+        {{ stateText }}
       </span>
     </div>
     <div v-if="speechGateModel.known && !ready" class="ra-aec-loop-warning ra-sgate-model__block">
-      <span>The built-in heuristic detector is in use. The neural Silero model (MIT licence, about {{ downloadText }}) is downloaded from its official repository only when you press the button, and its SHA-256 is verified before it is saved.</span>
+      <span>{{ missingText }}</span>
     </div>
     <div v-if="speechGateModel.known && (!ready || status.state === 'failed')" class="ra-seg-options ra-sgate-model__block">
       <ModelDownloadButton id="btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" />
@@ -60,7 +53,7 @@ usePolling(refreshModel, MODEL_POLL_MS);
       <span>{{ speechGateModel.message }}</span>
     </div>
     <div v-else-if="status.state === 'done' && ready && !status.loaded" id="sgate-model-not-loaded" class="ra-aec-loop-warning ra-sgate-model__block">
-      <span>Downloaded, but not in use yet: {{ status.error || 'restart audio to load it' }}</span>
+      <span>Downloaded, but not in use yet: {{ status.error || 'restart the app to load it' }}</span>
     </div>
     <div v-else-if="status.state === 'done' && ready" class="ra-sgate-model__done">
       Model downloaded and loaded; no restart needed.
