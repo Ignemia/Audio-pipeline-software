@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AncUiConstants } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { applyPopupToggle, setNodeConfigMode } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
@@ -10,6 +11,10 @@ const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean
 const toNumber = (value: unknown): number => Number(value ?? 0);
 /** The name of the saved reference microphone. */
 const deviceName = (): string => String(props.nodeState.dev ?? '');
+/** The delay compensation in samples at the app's rate. */
+const delaySamples = (): number => Math.round(toNumber(props.nodeState.delayComp) * AncUiConstants.SAMPLES_PER_MS);
+/** How far apart the microphones are for the delay compensation to fit, in centimetres. */
+const spacingCm = (): number => toNumber(props.nodeState.delayComp) * AncUiConstants.SOUND_CM_PER_MS;
 /** Write a slider's number into the node. */
 function setNum(key: string, event: Event): void {
   props.nodeState[key] = parseFloat((event.target as HTMLInputElement).value);
@@ -45,9 +50,9 @@ function setNum(key: string, event: Event): void {
             <span class="ra-param-name-wrap"><span>Physical Delay Compensation</span><HelpBtn help-key="anc_input_delay" /></span>
             <span id="val-ancin-delay" class="ra-param-val">{{ toNumber(nodeState.delayComp).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" max="15" step="0.1" :value="nodeState.delayComp" @input="setNum('delayComp', $event)">
+          <input type="range" class="ra-param-slider" min="0" :max="AncUiConstants.MAX_DELAY_COMP_MS" step="0.1" :value="nodeState.delayComp" @input="setNum('delayComp', $event)">
           <div class="ra-form-hint ra-param-note">
-            Est. Mic Spacing: <strong id="val-ancin-dist" class="ra-param-note__value">{{ (toNumber(nodeState.delayComp) * 0.343).toFixed(2) }}m (~{{ Math.round(toNumber(nodeState.delayComp) * 34.3) }}cm)</strong>
+            Est. Mic Spacing: <strong id="val-ancin-dist" class="ra-param-note__value">{{ (spacingCm() / 100).toFixed(2) }}m (~{{ Math.round(spacingCm()) }}cm)</strong>
           </div>
         </div>
         <div class="ra-param-card ra-param-card--wide">
@@ -101,10 +106,10 @@ function setNum(key: string, event: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Exact Fine Delay (Samples)</span><HelpBtn help-key="anc_fine_delay" /></span>
-            <span id="val-ancin-spl" class="ra-param-val">{{ Math.round(toNumber(nodeState.delayComp) * 48) }} spl</span>
+            <span id="val-ancin-spl" class="ra-param-val">{{ delaySamples() }} spl</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" max="720" step="1" :value="Math.round(toNumber(nodeState.delayComp) * 48)"
-            @input="nodeState.delayComp = parseInt(($event.target as HTMLInputElement).value) / 48">
+          <input type="range" class="ra-param-slider" min="0" :max="AncUiConstants.MAX_DELAY_COMP_MS * AncUiConstants.SAMPLES_PER_MS" step="1" :value="delaySamples()"
+            @input="nodeState.delayComp = parseInt(($event.target as HTMLInputElement).value) / AncUiConstants.SAMPLES_PER_MS">
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
