@@ -19,6 +19,7 @@ import { popupRecordLabel, recording, toggleRecord } from '../workstation/abReco
 import RaAppDialog from './RaAppDialog.vue';
 import RaEqPresetBar from './RaEqPresetBar.vue';
 import RaEqSpectrumSwitches from './RaEqSpectrumSwitches.vue';
+import RaNodeDelayLine from './RaNodeDelayLine.vue';
 import RaNodePresetBar from './RaNodePresetBar.vue';
 import RaTabRow, { type TabItem } from './RaTabRow.vue';
 import RaPanelAec from './panels/RaPanelAec.vue';
@@ -110,6 +111,7 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
     </div>
 
     <div class="ra-modal__footer">
+      <RaNodeDelayLine :type="popup.nodeType" :adv="isAdv" />
       <button type="button" class="ra-btn ra-btn--secondary" @click="cancelNodePopup()">Cancel</button>
       <button type="button" class="ra-btn ra-btn--primary" :disabled="entry?.isBusy?.()" @click="applyNodePopup()">OK</button>
     </div>

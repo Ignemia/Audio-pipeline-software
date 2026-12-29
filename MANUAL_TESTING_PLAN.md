@@ -24,8 +24,8 @@ This document provides step-by-step manual testing verification procedures cover
 - **Graph view**: click a node card to open its settings. The headphones button at the top left of a card adds or removes that node from the monitor. The round buttons are **+** (add a node, bottom left), **Monitor** (headphones) and **Record** (circle, bottom right).
 - **Remove a node**: right-click its card and choose **Remove**. Mic Input and Virtual Output cannot be removed.
 - **Node settings**: **Basic** and **Advanced** are tabs at the top. Many nodes have a second row of tabs (for example *Input* and *Signal*). Where the window has no room, the live meters are the tab **Live**.
-- **Settings**: changes are saved with **OK**, which returns to the graph. In a window smaller than 1100 x 800 the page has the tabs **Preset**, **Devices**, **Buffer** and **Storage**.
-- **Test environment** (`--test-env` only): a bar above the window with window sizes, simulated PCs and preset and mode labels.
+- **Settings**: changes are saved with **OK**, which returns to the graph. In a window smaller than 1100 x 800 the page has the tabs **Preset**, **Devices**, **Buffer**, **Storage** and **Your PC**. In a larger window **Your PC** is a button beside the detail level.
+- **Test environment** (`--test-env` only): a bar above the window with window sizes and preset and mode labels.
 
 ---
 
@@ -89,7 +89,7 @@ This document provides step-by-step manual testing verification procedures cover
 ### Expected Results:
 - The full Simply Voice dark DAW workbench renders smoothly:
   - The tabs **Graph view**, **Stats**, **Settings** and **Compare**, with a status bar at the bottom.
-  - Only with `--test-env`: a bar above the window with window sizes (`720 × 480`, `1200 × 800`, `1600 × 900`) and simulated PC buttons (`Budget PC`, `Mid-Tier PC`, `High-Tier Rig`). This start command shows no such bar.
+  - Only with `--test-env`: a bar above the window with window sizes (`720 × 480`, `1200 × 800`, `1600 × 900`). This start command shows no such bar.
   - Interactive connected audio nodes (`Mic Input` $\rightarrow$ `Noise Gate` $\rightarrow$ `Echo Cancelling` $\rightarrow$ `High-Pass Filter` $\rightarrow$ `Speech Gate (VAD)` $\rightarrow$ `AI Denoise` $\rightarrow$ `Graphic EQ` $\rightarrow$ `Peak Limiter` $\rightarrow$ `Compressor` $\rightarrow$ `Virtual Output`).
   - Smooth Bezier cables connecting the geometric sockets ($\square$ Square Inputs, $\bigcirc$ Circle Outputs).
 4. Click on any node (e.g. `Graphic EQ` or `Compressor`):

@@ -2,7 +2,7 @@
 import { profileStore } from './profilesStore';
 import { ui } from './wsState';
 
-/** True while the profiles dialog, the import report or a help popover is open. */
+/** True while the profiles dialog, the import report, the list of delays or a help popover is open. */
 export function isDialogOpen(): boolean {
-  return profileStore.open || ui.importReportOpen || Boolean(ui.help);
+  return profileStore.open || ui.importReportOpen || ui.delayListOpen || Boolean(ui.help);
 }

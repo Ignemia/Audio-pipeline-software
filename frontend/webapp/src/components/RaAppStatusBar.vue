@@ -5,16 +5,19 @@ import { connection } from '../workstation/connection';
 import { healthPillView } from '../workstation/dspHealthSummary';
 import { engineHealth } from '../workstation/statePoll';
 import { delayHelp } from '../workstation/statsView';
-import { filterTimeText, outputPeakText, voiceDelayText } from '../workstation/statusBarTexts';
+import { filterTimeText, outputPeakText, totalDelayText } from '../workstation/statusBarTexts';
 import { liveTelemetry } from '../workstation/telemetryAge';
 import { liveValues } from '../workstation/telemetryFeed';
 import { auditionPillText, resetAuditionToMaster } from '../workstation/wsAudition';
 import { outputRouting } from '../workstation/wsOutputRouting';
+import { ui } from '../workstation/wsState';
 
 const health = computed(() => healthPillView(engineHealth.dspHealth, engineHealth.hasFailed));
 const outputHelp = 'Peak level of the sound you are monitoring';
 const filterHelp = 'How long your PC needs to calculate the filters for one block of audio. This is not the delay of your voice.';
 const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'streaming'));
+const totalDelay = computed(() => totalDelayText(engineHealth.voiceDelayMs, engineHealth.nodeDelays));
+const hasDelayList = computed(() => engineHealth.nodeDelays.length > 0);
 </script>
 
 <template>
@@ -26,7 +29,10 @@ const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'stre
         <template v-else>
           <span tabindex="0" :title="outputHelp" :aria-description="outputHelp">Output <b>{{ outputPeakText(liveTelemetry ? liveValues.outputPeakDb : null) }}</b></span>
           <span tabindex="0" :title="filterHelp" :aria-description="filterHelp">Filter time <b class="is-time">{{ filterTimeText(liveTelemetry ? liveValues.dspTimeUs : null) }}</b></span>
-          <span id="ra-voice-delay" tabindex="0" :title="totalHelp" :aria-description="totalHelp">Total delay <b class="is-time">{{ voiceDelayText(engineHealth.voiceDelayMs) }}</b></span>
+          <button v-if="hasDelayList" id="ra-voice-delay" type="button" class="ra-app-status__more" aria-haspopup="dialog"
+            :title="`${totalHelp} Click to see where it comes from.`" :aria-description="totalHelp" @click="ui.delayListOpen = true"
+          >Total delay <b class="is-time">{{ totalDelay }}</b></button>
+          <span v-else id="ra-voice-delay" tabindex="0" :title="totalHelp" :aria-description="totalHelp">Total delay <b class="is-time">{{ totalDelay }}</b></span>
         </template>
       </span>
     </div>

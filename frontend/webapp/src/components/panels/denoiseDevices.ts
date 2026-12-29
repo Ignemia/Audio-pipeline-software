@@ -41,9 +41,21 @@ export function findDevice(status: DenoiseStatus | null, key: string): DenoiseDe
  * Inworld is installed.
  */
 export function modelsFor(status: DenoiseStatus | null, key: string): string[] {
-  if (key !== 'auto') return findDevice(status, key)?.models ?? DENOISE_PROCESSOR_MODELS;
+  return deviceInUse(status, key)?.models ?? DENOISE_PROCESSOR_MODELS;
+}
+
+/** The device noise removal runs on with this choice; null while the status is unknown. */
+export function deviceInUse(status: DenoiseStatus | null, key: string): DenoiseDevice | null {
+  if (key !== 'auto') return findDevice(status, key);
   const apple = findDevice(status, 'apple');
-  return apple && status?.inworld.installed ? apple.models : findDevice(status, 'cpu')?.models ?? DENOISE_PROCESSOR_MODELS;
+  return apple && status?.inworld.installed ? apple : findDevice(status, 'cpu');
+}
+
+/** The model that runs with this choice; empty while Automatic has not reported one for the device. */
+export function engineInUse(status: DenoiseStatus | null, device: string, model: string): string {
+  if (model !== 'auto') return model;
+  const node = status?.node;
+  return node?.engine && (device === 'auto' || findDevice(status, device)?.key === node.device) ? node.engine : '';
 }
 
 /** True when the model can run without a download or install; also true while the status is unknown. */

@@ -262,7 +262,7 @@ The application provides two operational tiers: **Basic Mode** (safe, constraine
 
 ### 4.2 Hardware Report (`src/hardware`): Prototype (Task 21-007)
 
-`HardwareReportService` reads processor, memory and graphics cards once per start on a thread of its own; neither the start nor the audio waits for it, and nothing leaves the computer. `GET /api/hardware` returns the parts, their classes, the tier and the warnings. Plan: [`m21_hardware_tier_plan.md`](./docs/plans/m21_hardware_tier_plan.md).
+`HardwareReportService` reads processor, memory and graphics cards once per start on a thread of its own; neither the start nor the audio waits for it, and nothing leaves the computer. `GET /api/hardware` returns the parts, their classes, the tier and the warnings. The page shows them as **Your PC** and as the warning line in AI Denoise (`GUI_SPECIFICATION.md` section 6). Plan: [`m21_hardware_tier_plan.md`](./docs/plans/m21_hardware_tier_plan.md).
 
 - **Tiers** (`PcTierJudge`): `budget` when processor, graphics and memory are all low, `high` when all three are high, else `mid`. A label only; it decides nothing. The class of a part comes from its name and the limits in `ChipLimitConstants`; graphics cards are ranked by AI inference.
 - **Model fits** (`ModelFitJudge`): the speed AI Denoise measured when it loaded a model, else a guess from fast cores or card memory. Above 7 of 10 ms the model gets the warning `model_tight`, above 10 ms `model_too_slow`. Under 8 GB of memory the warning is `low_ram`. No warning changes or blocks a choice.

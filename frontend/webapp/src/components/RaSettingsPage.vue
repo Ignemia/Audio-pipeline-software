@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { HARDWARE_POLL_MS } from '../constants/pollingConstants';
 import { SETTINGS_ONE_PAGE, SETTINGS_SECTIONS, type SettingsSection } from '../constants/settingsLayout';
 import type { ConfigMode } from '../types/pipeline';
+import { hardwareStore, refreshHardware } from '../workstation/hardwareStore';
+import { usePolling } from '../workstation/polling';
 import { discardSettings, saveSettings } from '../workstation/settingsSession';
 import { settingsDraft, selectGlobalMode } from '../workstation/settingsEdit';
 import { tabPanelAttrs } from '../workstation/tabStep';
 import { ui, windowSize } from '../workstation/wsState';
 import RaChoiceRow from './RaChoiceRow.vue';
 import RaSettingsBuffer from './RaSettingsBuffer.vue';
+import RaSettingsComputer from './RaSettingsComputer.vue';
 import RaSettingsDevices from './RaSettingsDevices.vue';
 import RaSettingsPresets from './RaSettingsPresets.vue';
 import RaSettingsStorageCard from './RaSettingsStorageCard.vue';
@@ -21,18 +25,24 @@ const section = ref<SettingsSection>('preset');
 const isAdvanced = computed(() => settingsDraft.mode === 'adv');
 /** A small window shows one section at a time, so nothing needs scrolling. */
 const hasTabs = computed(() => windowSize.width < SETTINGS_ONE_PAGE.minWidth || windowSize.height < SETTINGS_ONE_PAGE.minHeight);
+/** A large window shows "Your PC" instead of the other sections, which have no room left for it. */
+const isComputerOpen = ref(false);
 /** True while the section is on the page. */
-const isShown = (id: SettingsSection): boolean => !hasTabs.value || section.value === id;
+const isShown = (id: SettingsSection): boolean => (hasTabs.value ? section.value === id : isComputerOpen.value === (id === 'computer'));
 /** What each section consists of, for screen readers. */
 const SECTION_PANELS: Record<SettingsSection, string> = {
   preset: 'ra-settings-panel-preset',
   devices: 'ra-settings-panel-devices',
   buffer: 'ra-settings-panel-buffer',
   storage: 'ra-settings-panel-note ra-settings-panel-storage',
+  computer: 'ra-settings-panel-computer',
 };
-const sectionTabs = SETTINGS_SECTIONS.map((entry) => ({ ...entry, elementId: `ra-settings-tab-${entry.id}`, controls: SECTION_PANELS[entry.id] }));
+const sectionTabs = computed(() => SETTINGS_SECTIONS
+  .filter((entry) => entry.id !== 'computer' || hardwareStore.report) // an older app knows nothing about the computer
+  .map((entry) => ({ ...entry, elementId: `ra-settings-tab-${entry.id}`, controls: SECTION_PANELS[entry.id] })));
 /** The attributes of a section that is shown as a tab panel. */
 const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(hasTabs.value, `ra-settings-tab-${id}`);
+usePolling(refreshHardware, HARDWARE_POLL_MS);
 </script>
 
 <template>
@@ -41,6 +51,8 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
       <span>Detail level</span>
       <RaChoiceRow id="ra-settings-mode-toggle" class="ra-choice-row ra-choice-row--track" aria-label="Detail level" :options="MODE_CHOICES"
         :value="settingsDraft.mode" @change="selectGlobalMode" />
+      <button v-if="hardwareStore.report && !hasTabs" id="ra-btn-your-pc" type="button" class="ra-choice-row__btn" :class="{ 'is-active': isComputerOpen }"
+        :aria-pressed="isComputerOpen" title="Shows the parts of this PC; click again for the settings" @click="isComputerOpen = !isComputerOpen">Your PC</button>
       <div class="ra-settings__top-save">
         <span id="ra-settings-save-hint" class="ra-settings__top-hint">OK saves your settings changes. Cancel discards them.</span>
         <button type="button" class="ra-btn ra-btn--secondary" @click="discardSettings()">Cancel</button>
@@ -70,6 +82,9 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
           <RaSettingsDevices />
         </div>
         <RaSettingsBuffer v-show="isShown('buffer')" id="ra-settings-panel-buffer" v-bind="panelOf('buffer')" />
+      </div>
+      <div v-show="isShown('computer')" class="ra-settings__column">
+        <RaSettingsComputer v-if="hardwareStore.report" id="ra-settings-panel-computer" v-bind="panelOf('computer')" />
       </div>
     </div>
     <RaSettingsStorageCard v-show="isShown('storage')" id="ra-settings-panel-storage" v-bind="panelOf('storage')" />

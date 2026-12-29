@@ -57,6 +57,7 @@ export const ui = reactive({
   dropupOpen: false,
   hasSettingsDraft: false,
   importReportOpen: false,
+  delayListOpen: false,
   importReport: null as ImportReport | null,
   help: null as { key: HelpKey; anchor: { left: number; top: number; bottom: number } } | null,
   toast: { visible: false, message: '', variant: 'plain' as ToastVariant, link: null as ToastLink | null },

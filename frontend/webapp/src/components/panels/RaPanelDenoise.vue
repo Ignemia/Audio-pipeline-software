@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PERFORMANCE_TAB } from '../../constants/nodeSubTabs';
-import { DENOISE_POLL_MS } from '../../constants/pollingConstants';
+import { DENOISE_POLL_MS, HARDWARE_POLL_MS } from '../../constants/pollingConstants';
 import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import {
@@ -8,11 +8,12 @@ import {
   DENOISE_FALLBACK_ENGINE, denoisePresetFor, denoisePresetValues, denoiseStrengthText, type DenoisePresetId,
 } from '../../constants/denoiseConstants';
 import { denoiseStore, refreshDenoiseStatus } from '../../workstation/denoiseStore';
+import { refreshHardware } from '../../workstation/hardwareStore';
 import { usePolling } from '../../workstation/polling';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import { priorityEffect, priorityWhy } from './denoiseCopy';
-import { findDevice, modelsFor } from './denoiseDevices';
+import { engineInUse, findDevice, modelsFor } from './denoiseDevices';
 import RaChoiceRow from '../RaChoiceRow.vue';
 import RaDenoiseDeviceCard from './RaDenoiseDeviceCard.vue';
 import RaDenoiseLiveCard from './RaDenoiseLiveCard.vue';
@@ -30,17 +31,14 @@ const limit = computed(() => settings.value.limit);
 const stability = computed(() => settings.value.stabilityMs);
 const device = computed(() => settings.value.device);
 // Automatic may have fallen back to another model, so the running one counts when it is on this device.
-const engine = computed(() => {
-  if (settings.value.model !== 'auto') return settings.value.model;
-  const node = denoiseStore.status?.node;
-  if (node?.engine && (device.value === 'auto' || findDevice(denoiseStore.status, device.value)?.key === node.device)) return node.engine;
-  return modelsFor(denoiseStore.status, device.value)[0] ?? DENOISE_FALLBACK_ENGINE;
-});
+const engine = computed(() => engineInUse(denoiseStore.status, device.value, settings.value.model)
+  || (modelsFor(denoiseStore.status, device.value)[0] ?? DENOISE_FALLBACK_ENGINE));
 const onGameCard = computed(() => Boolean(findDevice(denoiseStore.status, device.value)?.used_by_games));
 const demanding = computed(() => DENOISE_DEMANDING.includes(engine.value));
 const priorityOn = computed(() => settings.value.gpuPriority === 'on' || (settings.value.gpuPriority !== 'off' && demanding.value));
 const priorityRefused = computed(() => (priorityOn.value ? denoiseStore.status?.node.gpu_priority_message ?? '' : ''));
 usePolling(refreshDenoiseStatus, DENOISE_POLL_MS);
+usePolling(refreshHardware, HARDWARE_POLL_MS);
 
 /** Store the strength and name the preset it matches. */
 function setLimit(value: number): void {

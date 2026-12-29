@@ -9,8 +9,11 @@ import pytest
 
 from src.api import ApiRouter, DenoiseController, HttpMethod
 from src.app.denoise_api_wiring import DenoiseApiWiring
+from src.dsp_core import ModelSpeedResult
 from src.dsp_graph import AudioGraphService
-from src.dsp_inference import InworldRuntimeState
+from src.dsp_inference import GpuVendor, InworldRuntimeState
+from src.hardware import HardwareFactReader, HardwareReportService
+from src.win32 import ComputerFacts
 from tests.support.api_harness import ApiHarness
 from tests.support.gui_contract_constants import GuiContractConstants
 from tests.support.live_topology_payloads import LiveTopologyPayloads
@@ -22,6 +25,8 @@ SAMPLES: dict[str, dict[str, Any]] = json.loads(
 )
 # The API harness leaves this route out: it looks for the real graphics card.
 DENOISE_STATUS = "GET /api/denoise/status"
+# It rates the real computer, so a test of its own scripts the parts.
+HARDWARE = "GET /api/hardware"
 IMPORT = "POST /api/settings/import"
 # The server imports only a document of the current kind with something to take over.
 IMPORT_BODY = {
@@ -98,7 +103,9 @@ class TestWebappSamples:
         finally:
             server.m_model_gate.set()
 
-    @pytest.mark.parametrize("key", [key for key in SAMPLES if key != DENOISE_STATUS])
+    @pytest.mark.parametrize(
+        "key", [key for key in SAMPLES if key not in (DENOISE_STATUS, HARDWARE)]
+    )
     def test_the_server_takes_the_request_and_answers_like_the_sample(
         self, Sample_Server: ApiHarness, key: str
     ) -> None:
@@ -168,6 +175,27 @@ class TestWebappSamples:
             status, answer = router.m_dispatch(HttpMethod.GET, DENOISE_STATUS.split(" ")[1])
             assert status == 200
             assert self.c_Differences(SAMPLES[DENOISE_STATUS]["data"], answer["data"], "data") == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_hardware_report_has_the_fields_of_the_sample(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A scripted PC on which one model is close to the limit, so there is a warning."""
+        try:
+            monkeypatch.setattr(ComputerFacts, "s_GetCoreClasses", lambda: (0,) * 12)
+            monkeypatch.setattr(ComputerFacts, "s_GetMemoryMb", lambda: 32000)
+            monkeypatch.setattr(ComputerFacts, "s_GetProcessorName", lambda: "Ryzen 9 9900X")
+            card = StubDeviceCatalog.s_Card(0, "NVIDIA GeForce RTX 3060", GpuVendor.NVIDIA, 12288)
+            reader = HardwareFactReader(StubDeviceCatalog((card,)), is_windows=True)
+            speeds = (ModelSpeedResult("dpdfnet8", "cpu", 8.2),)
+            service = HardwareReportService(reader, lambda: speeds)
+            assert service.m_check()
+            report = service.m_get_report()
+            assert report["warnings"] and report["graphics"]
+            assert self.c_Differences(SAMPLES[HARDWARE]["data"], report, "data") == []
         except Exception:
             raise
         finally:

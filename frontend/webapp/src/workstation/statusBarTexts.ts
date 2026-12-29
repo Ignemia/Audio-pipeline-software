@@ -1,10 +1,17 @@
 // The three readings of the status bar as text.
 import { withMinusSign } from './minusSign.ts';
+import { type NodeDelay, sumOfDelays } from './nodeDelays.ts';
 import { NO_VALUE } from './statsView.ts';
 
 /** The total delay of the voice; the app sends 0 while no sound runs. */
 export function voiceDelayText(delayMs: number): string {
   return delayMs > 0 ? `${Math.round(delayMs)} ms` : NO_VALUE;
+}
+
+/** The total delay; while no sound runs, what the filters will add up to, when the app knows it. */
+export function totalDelayText(delayMs: number, rows: readonly NodeDelay[]): string {
+  if (delayMs > 0 || rows.length === 0) return voiceDelayText(delayMs);
+  return `about ${voiceDelayText(sumOfDelays(rows))}`;
 }
 
 /** The peak level of what is monitored; a dash without live values. */

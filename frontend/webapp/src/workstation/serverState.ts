@@ -5,6 +5,7 @@ import type { AuditionState, EnvironmentState } from '../types/pipeline';
 import { num, numOrNull, record, recordOrNull, text } from './apiValues';
 import { readAudition } from './auditionAnswer';
 import { summarizeDspHealth, type DspHealthSummary } from './dspHealthSummary';
+import { readNodeDelays, type NodeDelay } from './nodeDelays';
 import { readSettingsDocument, type SettingsDocument } from './settingsDocument';
 
 /** What the app is and does now. */
@@ -17,6 +18,8 @@ export interface ServerState {
   recordedSec: number;
   isMonitorOn: boolean;
   voiceDelayMs: number;
+  /** The delay of each filter in the sound path; empty when the app does not say. */
+  nodeDelays: NodeDelay[];
   /** How often sound was lost before the filters got it; null when the app does not say. */
   microphoneLosses: number | null;
   /** The block size the engine runs with. */
@@ -43,6 +46,7 @@ export function readServerState(data: Record<string, unknown>): ServerState {
     recordedSec: num(data.recording_sec),
     isMonitorOn: Boolean(engine.monitor_enabled),
     voiceDelayMs: num(data.voice_delay_ms),
+    nodeDelays: readNodeDelays(data.node_delays),
     microphoneLosses: numOrNull(data.microphone_losses),
     bufferSize: numOrNull(engine.buffer_size) || null,
     micIndex: numOrNull(engine.input_device_index),

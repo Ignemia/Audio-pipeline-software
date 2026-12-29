@@ -1,0 +1,72 @@
+// How much each filter delays the voice: the line in its dialog and the list behind "Total delay".
+
+.ra-delay-line {
+  margin-right: auto;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--size-base);
+  white-space: nowrap;
+  cursor: help;
+}
+
+.ra-delay-line b {
+  color: var(--text-primary);
+}
+
+.ra-delay-line__parts {
+  margin-left: 8px;
+  color: var(--text-dim);
+}
+
+.ra-modal__window--list {
+  width: unquote("min(520px, calc(100% - 24px))");
+}
+
+.ra-delay-list {
+  gap: 0;
+}
+
+.ra-delay-list__row {
+  ra-flex-row(12px)
+  flex: none;
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: var(--size-medium);
+}
+
+.ra-delay-list__row b {
+  margin-left: auto;
+  color: var(--text-primary);
+}
+
+.ra-delay-list__parts {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: var(--size-small);
+}
+
+.ra-delay-list__parts + b {
+  min-width: 84px;
+  margin-left: 0;
+  text-align: right;
+}
+
+.ra-delay-list__row--total {
+  border-bottom: 0;
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.ra-delay-list .ra-hint {
+  margin-top: 8px;
+}
+
+.is-compact .ra-delay-list {
+  padding: 4px 18px 10px;
+}
+
+.is-compact .ra-delay-list__row {
+  padding: 1px 4px;
+  font-size: var(--size-base);
+}

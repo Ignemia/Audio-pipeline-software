@@ -10,6 +10,7 @@ import RaGraphActions from './components/RaGraphActions.vue';
 import RaComparePage from './components/RaComparePage.vue';
 import RaHelpPopover from './components/RaHelpPopover.vue';
 import RaImportReportModal from './components/RaImportReportModal.vue';
+import RaNodeDelayList from './components/RaNodeDelayList.vue';
 import RaNodeModal from './components/RaNodeModal.vue';
 import RaPipelineCanvas from './components/RaPipelineCanvas.vue';
 import RaProfilePicker from './components/RaProfilePicker.vue';
@@ -42,6 +43,7 @@ let isUnmounted = false;
 
 const ESCAPE_ACTIONS: Record<EscapeTarget, () => unknown> = {
   help: closeHelp,
+  delayList: () => { ui.delayListOpen = false; },
   profiles: skipProfiles,
   addVirtualInput: () => { outputRouting.addOpen = false; },
   importReport: () => { ui.importReportOpen = false; },
@@ -56,6 +58,7 @@ function onKeydown(ev: KeyboardEvent): void {
   const target = escapeTarget({
     tab: activeTab.value,
     hasHelp: Boolean(ui.help),
+    hasDelayList: ui.delayListOpen,
     hasProfiles: profileStore.open,
     hasAddVirtualInput: outputRouting.addOpen,
     hasImportReport: ui.importReportOpen,
@@ -124,6 +127,7 @@ onBeforeUnmount(() => {
           <RaComparePage v-if="activeTab === 'compare'" />
           <RaAppStatusBar />
           <RaNodeModal />
+          <RaNodeDelayList />
           <RaImportReportModal />
           <RaAddVirtualInputDialog />
           <RaProfilePicker />

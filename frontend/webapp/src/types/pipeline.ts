@@ -7,9 +7,6 @@ export const AUDITION_MODES = ['output', 'input', 'solo', 'multi'] as const;
 export type AuditionMode = (typeof AUDITION_MODES)[number];
 /** The inputs of a node a wire can end at; mirrors InputPortRole of the app. */
 export type InputPortRole = 'main' | 'anc';
-export const HARDWARE_TIERS = ['budget', 'mid', 'high'] as const;
-/** How much a computer can do; mirrors HardwareTier of the app. */
-export type HardwareTier = (typeof HARDWARE_TIERS)[number];
 /** What the speech gate hears now. */
 export type VoiceActivityState = 'SILENT' | 'ONSET_DEBOUNCE' | 'ACTIVE' | 'HANGOVER';
 

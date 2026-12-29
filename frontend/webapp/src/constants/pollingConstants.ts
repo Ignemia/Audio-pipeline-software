@@ -4,6 +4,8 @@ export const READ_TIMEOUT_MS = 15_000;
 /** For a change; Windows can take over ten seconds to open a wireless speaker. */
 export const CHANGE_TIMEOUT_MS = 30_000;
 export const DENOISE_POLL_MS = 2000;
+/** The app may still look at the computer, and a new measurement can change a hint. */
+export const HARDWARE_POLL_MS = 3000;
 export const OUTPUT_ROUTING_POLL_MS = 2000;
 export const MODEL_POLL_MS = 1000;
 export const HOOK_POLL_MS = 3000;

@@ -8,6 +8,15 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 ---
 
+## Finish the hardware check and the node delays (M21 Task 21-007)
+
+- **Tag:** `Manual testing pending`
+- **State:** first version. The page is tested with sample answers only.
+- **Left out for now:** the button **Check again**, the short processor test, simulated PCs in the test bar, the other warnings of the plan, and labels in the model list of AI Denoise. See `docs/plans/m21_hardware_tier_plan.md`.
+- **Covers:** the class and the names on a laptop with fast and slow cores, a PC without a separate graphics card, Linux and macOS; the warning line in AI Denoise on a slow PC; **Total delay** and the list against a delay measured with a recording
+- **Manual tests:** none written yet; compare **Settings → Your PC** with the system's own information page
+- **Issues:** none
+
 ## Listen to a call with the longer output buffers (KD-070, KD-071, KD-074)
 
 - **Tag:** `Manual testing pending`

@@ -2,13 +2,16 @@
 import { computed } from 'vue';
 import type { NodeBaseState } from '../../types/pipeline';
 import { DENOISE_ENGINES } from '../../constants/denoiseConstants';
+import { modelWarningText } from '../../constants/hardwareTexts';
 import { denoiseStore } from '../../workstation/denoiseStore';
+import { hardwareStore } from '../../workstation/hardwareStore';
 import type { ReadOutcome } from '../../workstation/deviceOptions';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { isTightDialog } from '../../workstation/windowLayout';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import { NPU_HINT_ON_MODELS_TAB, NPU_HINT_RUN_COMMAND, recommendation, restartHint } from './denoiseCopy';
-import { deviceLabel, findDevice, isInstalled, missingDeviceLabel, modelsFor, needsNpuInstall } from './denoiseDevices';
+import { deviceInUse, deviceLabel, engineInUse, findDevice, isInstalled, missingDeviceLabel, modelsFor, needsNpuInstall } from './denoiseDevices';
+import RaHardwareHint from '../RaHardwareHint.vue';
 import RaHelpBtn from './RaHelpBtn.vue';
 
 // Where noise removal runs, and with which model. Only pairs that the server lists are offered.
@@ -31,6 +34,16 @@ const suggested = computed(() => (device.value === 'auto' ? findDevice(status.va
 const npuNeedsInstall = computed(() => needsNpuInstall(status.value, device.value));
 const restartNeeded = computed(() => Boolean(status.value?.node.restart_required));
 const restartProblem = computed(() => status.value?.node.restart_problem ?? '');
+/** Says when the model is too heavy for the device; empty when it fits or nobody knows. */
+const heavyText = computed(() => {
+  const used = deviceInUse(status.value, device.value);
+  const model = engineInUse(status.value, device.value, settings.value.model);
+  const warning = hardwareStore.report?.warnings.find((entry) =>
+    (entry.id === 'model_too_slow' || entry.id === 'model_tight') && entry.model === model && entry.device === used?.key);
+  return used && warning ? modelWarningText(warning, used.kind, used.models) : '';
+});
+/** The hint takes the place of the usual line where the dialog has no room for both. */
+const hasRestartLine = computed(() => !(heavyText.value && isTightDialog.value) || restartNeeded.value || restartProblem.value !== '');
 /** The value of the list that raised the event. */
 const selectedValue = (ev: Event): string => (ev.target as HTMLSelectElement).value;
 
@@ -70,6 +83,7 @@ function setDevice(key: string): void {
         {{ engine.label }}{{ engine.value === 'auto' || isInstalled(status, engine.value) ? '' : ' · not installed' }}
       </option>
     </select>
-    <div id="ra-denoise-restart-hint" class="ra-hint" :class="{ 'is-warning': restartNeeded || restartProblem }">{{ restartHint(restartNeeded, restartProblem) }}</div>
+    <RaHardwareHint v-if="heavyText" id="ra-denoise-heavy" :text="heavyText" />
+    <div v-if="hasRestartLine" id="ra-denoise-restart-hint" class="ra-hint" :class="{ 'is-warning': restartNeeded || restartProblem }">{{ restartHint(restartNeeded, restartProblem) }}</div>
   </div>
 </template>

@@ -8,6 +8,18 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## Your PC and the delay of each filter, first version (2026-12-29)
+
+- **Settings → Your PC** shows the processor, the graphics card, the memory and a rough class of your computer
+  (Budget, Mid-range or High-end PC). The class changes nothing by itself. With little memory a line says so.
+- **AI Denoise** says in one line when the model is close to the limit of your PC or too slow for it, and names a
+  lighter one.
+- Every filter dialog shows its **Estimated node delay**, in Advanced also its parts. A click on **Total delay** in the
+  status bar lists all nodes, the longest first. While no sound runs the numbers are estimates ("about").
+- The class of the computer is no longer a saved setting (settings schema 11). Older settings files and exports still
+  load; the old value is left out.
+- The buttons for simulated PCs are gone from the test bar.
+
 ## Clicks on calls (2026-12-29)
 
 - The app now runs at high priority (Task Manager shows "High"), so a game that fills the processor no longer stops its

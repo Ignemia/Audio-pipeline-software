@@ -8,6 +8,7 @@ export const API_PATHS = {
   eqPresets: '/api/eq/presets',
   global: '/api/global',
   graphEdges: '/api/graph/edges',
+  hardware: '/api/hardware',
   health: '/api/health',
   hookStatus: '/api/hooks/vad/status',
   hookStream: '/api/hooks/vad/stream',

@@ -326,6 +326,19 @@
   "GET /api/hooks/vad/status": {
     "data": {"nodes": [{"node_id": "speech_gate", "backend": "", "model_loaded": false, "vad_fault": false}]}
   },
+  "GET /api/hardware": {
+    "data": {
+      "state": "ready",
+      "tier": "high",
+      "basis": "measured",
+      "processor": {"name": "AMD Ryzen 9 9900X 12-Core Processor", "cores": 12},
+      "graphics": [{"key": "gpu-1", "name": "NVIDIA GeForce RTX 4070 Ti", "memory_mb": 11994}],
+      "memory_mb": 95924,
+      "warnings": [
+        {"id": "model_tight", "node_id": "denoise", "model": "dpdfnet8", "device": "cpu", "basis": "measured", "numbers": {"p95_ms": 8.2}}
+      ]
+    }
+  },
   "GET /api/telemetry/snapshot": {"data": {"timestamp_ns": 123456789, "total_dsp_us": 0.0, "output_peak_dbfs": -120.0, "node_metrics": {}}},
   "PUT /api/global": {
     "needs": [],

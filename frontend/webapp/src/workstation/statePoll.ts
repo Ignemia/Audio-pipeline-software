@@ -8,6 +8,7 @@ import type { EngineStatus } from '../types/engineStatus';
 import { adoptRecordingState, recordingMark } from './abRecording';
 import { connection, setHydrating, setOffline } from './connection';
 import { refreshDenoiseStatus } from './denoiseStore';
+import type { NodeDelay } from './nodeDelays';
 import { createPoller } from './polling';
 import { readServerState, type ServerState } from './serverState';
 import { applyEnvironmentState, applyHydratedSettings } from './settingsHydration';
@@ -25,6 +26,7 @@ import { adoptBufferSize, adoptMonitorState } from './wsTransport';
 /** How the engine is doing. Only this module changes it. */
 export const engineHealth = reactive({
   voiceDelayMs: 0, // total delay; 0 while it is not known
+  nodeDelays: [] as NodeDelay[], // the share of each filter
   microphoneLosses: null as number | null,
   dspHealth: null as DspHealthSummary | null,
   hasFailed: false, // the sound could not start: no microphone, or it could not be opened
@@ -59,6 +61,7 @@ export async function loadInitialState(): Promise<boolean> {
     applyEnvironmentState(state.environment);
     adoptRecordingState(state, mark);
     engineHealth.voiceDelayMs = state.voiceDelayMs;
+    engineHealth.nodeDelays = state.nodeDelays;
     engineHealth.microphoneLosses = state.microphoneLosses;
     engineHealth.dspHealth = state.health;
     engineHealth.hasFailed = state.engineStatus === ENGINE_FAILED;
@@ -114,6 +117,7 @@ async function applyPolledState(state: ServerState, mark: number): Promise<boole
   // "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it.
   globalState.gameWarning = state.settings?.globals.gameWarning ?? globalState.gameWarning;
   engineHealth.voiceDelayMs = state.voiceDelayMs;
+  engineHealth.nodeDelays = state.nodeDelays;
   engineHealth.microphoneLosses = state.microphoneLosses;
   const isRead = !noteServerInstance(state.instance) || (await reloadAfterRestart());
   engineHealth.dspHealth = state.health;
@@ -129,6 +133,7 @@ async function applyPolledState(state: ServerState, mark: number): Promise<boole
 export function noteServerGone(): boolean {
   setOffline(true);
   engineHealth.voiceDelayMs = 0; // it is typed into OBS
+  engineHealth.nodeDelays = [];
   engineHealth.microphoneLosses = null;
   engineHealth.dspHealth = null;
   engineHealth.hasFailed = false;
