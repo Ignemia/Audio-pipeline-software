@@ -150,6 +150,11 @@ class TestPhase3EnvAndRecordingApi:
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_request_json("PUT", "/api/global", {"input_device_index": 2})[0] == 200
+            # only the output gain may change the level, so that it shows what the take holds
+            voice_path = ("gate", "aec", "hpf", "speech_gate", "denoise", "eq", "comp", "limiter")
+            for node_id in voice_path:
+                off: dict[str, object] = {"bypassed": True}
+                assert h.m_request_json("PUT", f"/api/nodes/{node_id}", off)[0] == 200
             assert (
                 h.m_request_json("PUT", "/api/nodes/output", {"params": {"gain": -6.0}})[0] == 200
             )
@@ -159,7 +164,7 @@ class TestPhase3EnvAndRecordingApi:
             )
             assert h.m_request_json("POST", "/api/recordings/start", {})[0] == 200
 
-            # Longer than the filters hold the voice back: before that a take has no sound.
+            # Longer than the chain holds the voice back: before that a take has no sound.
             t = np.arange(12 * 1024, dtype=np.float32) / 48000.0
             sound = (0.4 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(-1, 1)
             for part in np.split(sound, 12):
@@ -173,7 +178,7 @@ class TestPhase3EnvAndRecordingApi:
             assert manifest["raw_audio_url"] == f"{audio_base}raw"
             assert manifest["processed_audio_url"] == f"{audio_base}processed"
             assert manifest["frame_count"] > 0
-            assert manifest["rms_delta_db"] < -5.0
+            assert abs(manifest["rms_delta_db"] - (-6.0)) < 0.15
             assert manifest["input_device_name"] == "Legacy Headset Mic"
             assert manifest["input_device_index"] == 2
             assert (

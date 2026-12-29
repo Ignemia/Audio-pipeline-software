@@ -1,8 +1,9 @@
 """End-to-end live HTTP integration tests for Phase 2 REST API, PCM stream, and A/B Review."""
 
 import http.client
-import time
+import io
 import urllib.request
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -162,10 +163,7 @@ class TestPhase2LiveHttpApi:
             for blk in range(16):
                 t = (np.arange(128, dtype=np.float32) + blk * 128) / 48000.0
                 tone = (0.6 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
-                h.m_stream_factory.m_last_stream.m_inject_samples(tone)
-            deadline = time.monotonic() + 2.0
-            while h.m_engine.m_get_blocks_processed() < 16 and time.monotonic() < deadline:
-                time.sleep(0.005)
+                assert h.m_feed(tone)
 
             code, stop = h.m_request_json("POST", "/api/recordings/stop", {})
             assert code == 200
@@ -177,6 +175,7 @@ class TestPhase2LiveHttpApi:
             code, listed = h.m_request_json("GET", "/api/recordings")
             assert code == 200 and listed["data"]["count"] == 1
 
+            tracks: dict[str, np.ndarray] = {}
             for track in ("raw", "processed"):
                 url = f"http://127.0.0.1:{h.m_port}/api/recordings/{rec_id}/audio/{track}"
                 with urllib.request.urlopen(url, timeout=5) as resp:
@@ -184,6 +183,14 @@ class TestPhase2LiveHttpApi:
                     assert resp.headers.get("Content-Type") == "audio/wav"
                     wav_data = resp.read()
                     assert wav_data[:4] == b"RIFF"
+                    with wave.open(io.BytesIO(wav_data), "rb") as wav_file:
+                        frames = wav_file.readframes(wav_file.getnframes())
+                    tracks[track] = np.frombuffer(frames, dtype="<i2").astype(np.float64)
+            assert len(tracks["raw"]) == len(tracks["processed"]) == 2048
+            levels = {name: float(np.sqrt(np.mean(data**2))) for name, data in tracks.items()}
+            sine_rms = 0.6 * 32767.0 / np.sqrt(2.0)  # the fed tone as a 16 bit take
+            assert abs(levels["raw"] - sine_rms) < 0.01 * sine_rms
+            assert abs(20.0 * np.log10(levels["processed"] / levels["raw"]) - (-6.02)) < 0.15
 
             code, _ = h.m_request_json("GET", f"/api/recordings/{rec_id}/audio/evil")
             assert code == 404
