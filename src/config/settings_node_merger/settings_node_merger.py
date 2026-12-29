@@ -2,9 +2,12 @@
 
 from src.common import NodeIdNormalizer
 from src.config.eq_curve_import_rules import EqCurveImportRules
+from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.import_value_classifier import ImportValueClassifier
 from src.config.node_settings_model import NodeSettingsModel
+from src.config.report_value_formatter import ReportValueFormatter
+from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -116,9 +119,18 @@ class SettingsNodeMerger:
             if params is None:
                 return cleaned
             accepted: dict[str, object] = {}
+            local_keys = SettingsExportConstants.LOCAL_PARAMS.get(node_id, frozenset())
             for raw_key, raw_value in params.items():
                 key = str(raw_key)
                 field_path = ImportReportPaths.s_Join(params_path, key)
+                if key in local_keys:
+                    report.m_record(
+                        field_path,
+                        ImportAction.SKIPPED,
+                        ReportValueFormatter.s_DescribeValue(raw_value),
+                        reason=SettingsImportConstants.MSG_SKIPPED_LOCAL_PARAM,
+                    )
+                    continue
                 domain = self.__m_domains.m_resolve_node_field(node_id, key)
                 if domain is None:
                     report.m_reject(field_path, raw_value, SettingsImportConstants.MSG_UNKNOWN_KEY)

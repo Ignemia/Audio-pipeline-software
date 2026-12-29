@@ -89,7 +89,7 @@ class TestSettingsExportService:
             pass
 
     def test_exported_nodes_match_the_document_models(self) -> None:
-        """Verify exported node configs match document NodeSettingsModel dicts."""
+        """Every node as it is stored, but for the parameters that stay on this computer."""
         try:
             document = self.__m_document()
             payload = self.m_service.m_build_export_document(document).m_get_data()
@@ -97,7 +97,13 @@ class TestSettingsExportService:
             exported_nodes = payload[SettingsJsonKeys.NODES]
             assert isinstance(exported_nodes, dict)
             for node_id, model in document.m_get_nodes().items():
-                assert exported_nodes[node_id] == model.m_to_dict()
+                stored = model.m_to_dict()
+                local_keys = SettingsExportConstants.LOCAL_PARAMS.get(node_id, frozenset())
+                params = model.m_get_params()
+                stored[SettingsJsonKeys.PARAMS] = {
+                    key: value for key, value in params.items() if key not in local_keys
+                }
+                assert exported_nodes[node_id] == stored
         except Exception:
             raise
         finally:

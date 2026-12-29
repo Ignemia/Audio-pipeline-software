@@ -111,6 +111,9 @@ class SettingsImportConstants:
     )
     MSG_SKIPPED_UI_SECTION: str = "Exports are audio-only; window state is never imported"
     MSG_SKIPPED_AUDITION: str = "Monitor routing is transient session state and is never imported"
+    MSG_SKIPPED_LOCAL_PARAM: str = (
+        "Names a file on the computer the settings come from; this computer keeps its own"
+    )
     MSG_SKIPPED_METADATA: str = "Document envelope metadata is informational and is not imported"
     MSG_ROOT_NOT_OBJECT: str = SettingsSchemaConstants.MSG_INVALID_ROOT
     MSG_LIVE_REJECTED: str = "Live audio runtime refused the imported settings; nothing persisted"

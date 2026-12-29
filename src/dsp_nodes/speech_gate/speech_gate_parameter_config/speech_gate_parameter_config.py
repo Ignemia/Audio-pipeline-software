@@ -2,6 +2,7 @@
 
 from src.common import JsonNumber
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import ModelAssetLocator
 from src.dsp_math import DspValueValidator
 from src.dsp_nodes.speech_gate.enums import (
     FailPolicy,
@@ -158,7 +159,11 @@ class SpeechGateParameterConfig:
                 if not isinstance(value, str):
                     message = SpeechGateConstants.MSG_INVALID_PATH
                     return ServiceResult.s_Err(message, StatusCode.INVALID_PARAMETER)
-                return ServiceResult.s_Ok(value.strip())
+                path = value.strip()
+                if path and not ModelAssetLocator.s_InModelDir(path):
+                    message = SpeechGateConstants.MSG_PATH_OUTSIDE
+                    return ServiceResult.s_Err(message, StatusCode.INVALID_PARAMETER)
+                return ServiceResult.s_Ok(path)
             parsers = {
                 SpeechGateParamKeys.PRESET: SpeechGatePresetId.s_TryFromStr,
                 SpeechGateParamKeys.GATE_MODE: GateOutputMode.s_TryFromStr,

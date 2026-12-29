@@ -604,7 +604,7 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 | `smoothMs` | ms | `[0, 100]` | `20` | Smoothing of the speech probability |
 | `floorDb` | dB | `[-120, 0]` | `-120` | Level of a closed gate |
 | `minLevelDb` | dBFS | `[-80, -10]` | `-50` | Minimum voice level; `-80` switches it off |
-| `modelPath` | string | file path | empty | Empty uses the model of the backend |
+| `modelPath` | string | file in `assets/models` | empty | Empty uses the model of the backend; a path outside that folder is refused; never exported or imported |
 
 ## 14. Cross-Reference Documentation
 

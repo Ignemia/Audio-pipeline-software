@@ -54,7 +54,12 @@ class SileroVadRunner(VadModelRunner):
                 return ServiceResult.s_Err(
                     SpeechGateConstants.MSG_MODEL_UNKNOWN, StatusCode.ERROR, False
                 )
-            resolved = ModelAssetLocator().m_resolve(spec, model_path)
+            chosen = ModelAssetLocator.s_InModelDir(model_path) if model_path else ""
+            if model_path and not chosen:
+                return ServiceResult.s_Err(
+                    SpeechGateConstants.MSG_PATH_OUTSIDE, StatusCode.INVALID_PARAMETER, False
+                )
+            resolved = ModelAssetLocator().m_resolve(spec, chosen)
             path = resolved.m_get_data()
             if resolved.m_is_err() or not path:
                 return resolved.m_as_error(False)

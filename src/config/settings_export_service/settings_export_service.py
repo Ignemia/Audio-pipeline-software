@@ -21,7 +21,12 @@ class SettingsExportService:
             full = document.m_to_dict()
             graph = full[SettingsJsonKeys.GRAPH]
             layout = full[SettingsJsonKeys.LAYOUT]
-            if not isinstance(graph, dict) or not isinstance(layout, dict):
+            nodes = full[SettingsJsonKeys.NODES]
+            if (
+                not isinstance(graph, dict)
+                or not isinstance(layout, dict)
+                or not isinstance(nodes, dict)
+            ):
                 return ServiceResult.s_Err(
                     SettingsExportConstants.MSG_MISSING_SECTION, code=StatusCode.ERROR
                 )
@@ -34,7 +39,7 @@ class SettingsExportService:
                 SettingsExportConstants.EXPORTED_AT_ISO: UtcClock.s_NowIso(),
                 SettingsExportConstants.SECTIONS: list(SettingsExportConstants.SECTION_NAMES),
                 SettingsJsonKeys.GLOBAL: full[SettingsJsonKeys.GLOBAL],
-                SettingsJsonKeys.NODES: full[SettingsJsonKeys.NODES],
+                SettingsJsonKeys.NODES: self.c_DropLocalParams(nodes),
                 SettingsJsonKeys.GRAPH: {
                     key: graph[key]
                     for key in (SettingsJsonKeys.ACTIVE_NODES, SettingsJsonKeys.EDGES)
@@ -50,6 +55,24 @@ class SettingsExportService:
                 f"{SettingsExportConstants.MSG_MISSING_SECTION}: {exc}",
                 code=StatusCode.ERROR,
             )
+        finally:
+            pass
+
+    @staticmethod
+    def c_DropLocalParams(nodes: dict[str, object]) -> dict[str, object]:
+        """Return the nodes without the parameters that mean nothing on another computer."""
+        try:
+            shared = dict(nodes)
+            for node_id, local_keys in SettingsExportConstants.LOCAL_PARAMS.items():
+                entry = shared.get(node_id)
+                params = entry.get(SettingsJsonKeys.PARAMS) if isinstance(entry, dict) else None
+                if not isinstance(entry, dict) or not isinstance(params, dict):
+                    continue
+                kept = {key: value for key, value in params.items() if key not in local_keys}
+                shared[node_id] = {**entry, SettingsJsonKeys.PARAMS: kept}
+            return shared
+        except Exception as exc:
+            raise RuntimeError(f"Leaving out local parameters failed: {exc}") from exc
         finally:
             pass
 

@@ -110,6 +110,7 @@ class SpeechGateConstants:
         f"[{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}]"
     )
     MSG_INVALID_PATH: str = "modelPath must be a string"
+    MSG_PATH_OUTSIDE: str = "modelPath must name a file in the app's folder assets/models"
     MSG_MODEL_UNKNOWN: str = "The Silero model is missing from the catalog"
     MSG_ONNX_IO: str = "ONNX model inputs do not match the Silero v5 contract"
     MSG_BACKEND_UNKNOWN: str = "Unknown VAD backend"
