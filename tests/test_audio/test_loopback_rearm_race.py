@@ -13,11 +13,13 @@ import numpy as np
 import pytest
 
 from src.audio import (
+    ILoopbackStream,
     LoopbackClockSynchronizer,
     LoopbackDeviceInfo,
     LoopbackReferenceService,
     WasapiLoopbackConstants,
 )
+from src.audio.enums import LoopbackCaptureState
 from src.dsp_core import ServiceResult
 from tests.support.reconfigure_race_constants import ReconfigureRaceConstants as C
 from tests.support.tone_loopback_factory import ToneLoopbackFactory
@@ -147,6 +149,68 @@ class TestLoopbackRearmRace:
             held.join(timeout=30.0)
             assert not held.is_alive()
             assert not svc.m_is_enabled()
+        except Exception:
+            raise
+        finally:
+            may_answer.set()
+            svc.m_stop()
+
+    def test_the_next_capture_waits_for_a_thread_that_windows_holds(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """QUALITY-AUDIO-08: never two at once, and the old one cannot end the new one."""
+        is_held, may_answer = threading.Event(), threading.Event()
+        factory = ToneLoopbackFactory()
+        open_stream = factory.m_open_loopback
+        opened: list[str] = []
+
+        def note_opening(endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+            """Remember which speaker is opened."""
+            try:
+                opened.append(endpoint_id)
+                return open_stream(endpoint_id)
+            except Exception:
+                raise
+            finally:
+                pass
+
+        def answer_late() -> str:
+            """Hold the capture thread while it asks for the default speaker."""
+            try:
+                is_held.set()
+                assert may_answer.wait(30.0)
+                return ToneLoopbackFactory.ENDPOINT_B
+            except Exception:
+                raise
+            finally:
+                pass
+
+        svc = LoopbackReferenceService(factory, C.SAMPLE_RATE, C.BLOCK)
+        try:
+            monkeypatch.setattr(WasapiLoopbackConstants, "STOP_JOIN_TIMEOUT_S", 0.05)
+            monkeypatch.setattr(WasapiLoopbackConstants, "DEFAULT_CHECK_INTERVAL_S", 0.0)
+            monkeypatch.setattr(WasapiLoopbackConstants, "REOPEN_WAIT_FIRST_S", 0.01)
+            monkeypatch.setattr(factory, "m_open_loopback", note_opening)
+            assert svc.m_start_capture().m_is_ok()
+            held = svc.m_get_thread()
+            assert held is not None
+            monkeypatch.setattr(factory, "m_get_default_endpoint_id", answer_late)
+            assert is_held.wait(30.0)
+            waiting = svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_A)
+            assert waiting.m_get_message() == WasapiLoopbackConstants.MSG_OPEN_SLOW
+            assert svc.m_get_status_dict()["state"] == LoopbackCaptureState.LOST.value
+            assert opened == [WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID]
+
+            may_answer.set()
+            held.join(timeout=30.0)
+            assert not held.is_alive()
+            deadline = time.monotonic() + 30.0
+            while not svc.m_is_enabled() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert svc.m_get_status_dict()["state"] == LoopbackCaptureState.RUNNING.value
+            assert opened[1:] == [ToneLoopbackFactory.ENDPOINT_A]
+            assert svc.m_stop()
+            assert svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_B).m_is_ok()
         except Exception:
             raise
         finally:
