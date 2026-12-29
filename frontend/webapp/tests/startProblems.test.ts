@@ -104,7 +104,7 @@ test('the status bar says that the page connects, and later that the app does no
   noteServerGone();
   await nextTick();
   assert.equal(live.textContent, 'The app does not answer');
-  assert.match(live.find('span').attr('title') ?? '', /start it again/);
+  assert.match(live.find('#ra-no-answer').attr('title') ?? '', /start it again/);
   setOffline(false);
   await nextTick();
   assert.match(live.textContent, /^Output/);
