@@ -5,6 +5,7 @@ from collections.abc import Callable
 from src.config.eq_own_preset import EqOwnPreset
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.eq_preset_library_model import EqPresetLibraryModel
+from src.config.import_report_paths import ImportReportPaths
 from src.config.settings_json_keys import SettingsJsonKeys
 
 
@@ -78,7 +79,9 @@ class EqPresetSectionReader:
                     EqPresetLibraryConstants.KEY_HIDDEN,
                 ):
                     self.__m_report_refused(
-                        f"{self.SECTION}.{key}", value, EqPresetLibraryConstants.MSG_UNKNOWN_KEY
+                        ImportReportPaths.s_Join(self.SECTION, str(key)),
+                        value,
+                        EqPresetLibraryConstants.MSG_UNKNOWN_KEY,
                     )
             library = base
             if EqPresetLibraryConstants.KEY_OWN in section:
@@ -112,13 +115,13 @@ class EqPresetSectionReader:
     def __m_add_own(self, entries: object, library: EqPresetLibraryModel) -> EqPresetLibraryModel:
         """Return library with every usable own preset of the list."""
         try:
-            path = f"{self.SECTION}.{EqPresetLibraryConstants.KEY_OWN}"
+            path = ImportReportPaths.s_Join(self.SECTION, EqPresetLibraryConstants.KEY_OWN)
             if not isinstance(entries, list):
                 self.__m_report_refused(path, entries, EqPresetLibraryConstants.MSG_LIST)
                 return library
             seen_ids: set[str] = set()
             for index, entry in enumerate(entries):
-                entry_path = f"{path}[{index}]"
+                entry_path = ImportReportPaths.s_Index(path, index)
                 parsed = EqOwnPreset.s_FromDict(entry)
                 preset = parsed.m_get_data()
                 if parsed.m_is_err() or preset is None:
@@ -154,7 +157,7 @@ class EqPresetSectionReader:
     ) -> EqPresetLibraryModel:
         """Return library with this list of hidden built-in presets instead of its own."""
         try:
-            path = f"{self.SECTION}.{EqPresetLibraryConstants.KEY_HIDDEN}"
+            path = ImportReportPaths.s_Join(self.SECTION, EqPresetLibraryConstants.KEY_HIDDEN)
             if not isinstance(preset_ids, list):
                 self.__m_report_refused(path, preset_ids, EqPresetLibraryConstants.MSG_LIST)
                 return library
@@ -164,7 +167,9 @@ class EqPresetSectionReader:
                 grown = changed.m_get_data()
                 if changed.m_is_err() or grown is None:
                     self.__m_report_refused(
-                        f"{path}[{index}]", preset_id, EqPresetLibraryConstants.MSG_UNKNOWN_HIDDEN
+                        ImportReportPaths.s_Index(path, index),
+                        preset_id,
+                        EqPresetLibraryConstants.MSG_UNKNOWN_HIDDEN,
                     )
                     continue
                 chosen = grown

@@ -13,6 +13,7 @@ from src.config import (
     UserSettingsDocument,
 )
 from src.config.canvas_layout_constants import CanvasLayoutConstants
+from src.config.import_report_paths import ImportReportPaths
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.compressor import CompressorConstants
@@ -53,7 +54,7 @@ class TestTolerantImportMergeMatrix:
     def m_path_of(self, *segments: str) -> str:
         """Join report path segments with the catalog separator."""
         try:
-            return SettingsImportConstants.PATH_SEPARATOR.join(segments)
+            return ImportReportPaths.SEPARATOR.join(segments)
         except Exception:
             raise
         finally:
@@ -63,7 +64,7 @@ class TestTolerantImportMergeMatrix:
         """Build dotted report path for a NoiseGate parameter key."""
         try:
             return self.m_path_of(
-                SettingsImportConstants.PATH_NODES,
+                ImportReportPaths.NODES,
                 NodeIds.GATE,
                 SettingsJsonKeys.PARAMS,
                 key,
@@ -161,7 +162,7 @@ class TestTolerantImportMergeMatrix:
             assert document is not None
             assert ImportLoaderConstants.UNKNOWN_NODE_ID not in document.m_get_nodes()
             rejected_path = result.m_path(
-                SettingsImportConstants.PATH_NODES, ImportLoaderConstants.UNKNOWN_NODE_ID
+                ImportReportPaths.NODES, ImportLoaderConstants.UNKNOWN_NODE_ID
             )
             assert result.m_get_paths(ImportAction.REJECTED) == [rejected_path]
             reason = result.m_get_actions(ImportAction.REJECTED)[0][ImportReportJsonKeys.REASON]

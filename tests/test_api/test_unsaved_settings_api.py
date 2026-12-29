@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from src.config import SettingsImportConstants
+from src.config.import_report_paths import ImportReportPaths
 from tests.support.api_harness import ApiHarness
 from tests.support.refusing_settings_repository import RefusingSettingsRepository
 
@@ -117,7 +118,7 @@ class TestUnsavedSettingsApi:
             assert reply["message"] == SettingsImportConstants.MSG_PERSIST_FAILED
             refused = [e for e in reply["data"]["report"]["entries"] if e["action"] == "rejected"]
             assert [(entry["path"], entry["reason"]) for entry in refused] == [
-                (SettingsImportConstants.PATH_PERSIST, RefusingSettingsRepository.REFUSAL)
+                (ImportReportPaths.PERSIST, RefusingSettingsRepository.REFUSAL)
             ]
             assert reply["data"]["live_applied"] is True
             assert reply["data"]["persisted"] is False

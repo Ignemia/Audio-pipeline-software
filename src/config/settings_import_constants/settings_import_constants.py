@@ -1,4 +1,4 @@
-"""Response keys, dotted path prefixes, and the import reason catalog."""
+"""Response keys, key lists, and the import reason catalog."""
 
 from typing import ClassVar
 
@@ -12,7 +12,7 @@ from src.dsp_nodes.eq import EqParamKeys
 
 
 class SettingsImportConstants:
-    """Response keys, dotted path prefixes, and the import reason catalog."""
+    """Response keys, key lists, and the import reason catalog."""
 
     REPORT: str = "report"
     LIVE_APPLIED: str = "live_applied"
@@ -22,18 +22,7 @@ class SettingsImportConstants:
     REFUSAL: str = "refusal"
     REFUSAL_NEWER_SCHEMA: str = "newer_schema"
 
-    PATH_SEPARATOR: str = "."
-    INDEX_OPEN: str = "["
-    INDEX_CLOSE: str = "]"
     EDGE_ARROW: str = " -> "
-    PATH_GLOBAL: str = SettingsJsonKeys.GLOBAL
-    PATH_NODES: str = SettingsJsonKeys.NODES
-    PATH_GRAPH: str = SettingsJsonKeys.GRAPH
-    PATH_LAYOUT: str = SettingsJsonKeys.LAYOUT
-    PATH_UI: str = SettingsJsonKeys.UI
-    PATH_EQ_PRESETS: str = SettingsJsonKeys.EQ_PRESETS
-    PATH_LIVE: str = "live"
-    PATH_PERSIST: str = "persist"
 
     KNOWN_ROOT_KEYS: ClassVar[frozenset[str]] = frozenset(
         {

@@ -12,6 +12,7 @@ from src.config import (
     SettingsImportReport,
     SettingsJsonKeys,
 )
+from src.config.import_report_paths import ImportReportPaths
 from src.dsp_core import NodeIds
 from src.dsp_nodes.gate import GateConstants
 from tests.support.api_harness import ApiHarness
@@ -130,16 +131,16 @@ class TestSettingsTransferGuardsApi:
             assert sum(summary.values()) == len(entries)
             assert json.loads(json.dumps(body)) == body
             rejected = TransferApiProbe.s_EntryPaths(report, ImportAction.REJECTED)
-            assert f"{SettingsImportConstants.PATH_NODES}.phones" in rejected
-            buffer_path = f"{SettingsImportConstants.PATH_GLOBAL}.{SettingsJsonKeys.BUFFER_SIZE}"
+            assert f"{ImportReportPaths.NODES}.phones" in rejected
+            buffer_path = f"{ImportReportPaths.GLOBAL}.{SettingsJsonKeys.BUFFER_SIZE}"
             assert buffer_path in rejected
             assert (
-                f"{SettingsImportConstants.PATH_NODES}.{NodeIds.GATE}"
+                f"{ImportReportPaths.NODES}.{NodeIds.GATE}"
                 f".{SettingsJsonKeys.PARAMS}.{TransferApiConstants.UNKNOWN_PARAM}"
             ) in rejected
             skipped = TransferApiProbe.s_EntryPaths(report, ImportAction.SKIPPED)
-            assert SettingsImportConstants.PATH_UI in skipped
-            assert f"{SettingsImportConstants.PATH_GRAPH}.{SettingsJsonKeys.AUDITION}" in skipped
+            assert ImportReportPaths.UI in skipped
+            assert f"{ImportReportPaths.GRAPH}.{SettingsJsonKeys.AUDITION}" in skipped
         except Exception:
             raise
         finally:
@@ -278,7 +279,7 @@ class TestSettingsTransferGuardsApi:
             assert body["data"][ApiResponseKeys.PERSISTED] is False
             report = body["data"][ApiResponseKeys.REPORT]
             assert TransferApiProbe.s_Count(report, ImportAction.APPLIED) == 1
-            assert SettingsImportConstants.PATH_LIVE in TransferApiProbe.s_EntryPaths(
+            assert ImportReportPaths.LIVE in TransferApiProbe.s_EntryPaths(
                 report, ImportAction.REJECTED
             )
             after_status = harness.m_state_store.m_get_sync_status()

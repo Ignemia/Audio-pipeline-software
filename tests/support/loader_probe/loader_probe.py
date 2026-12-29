@@ -3,11 +3,11 @@
 from src.config import (
     ImportAction,
     ImportReportJsonKeys,
-    SettingsImportConstants,
     SettingsImportReport,
     TolerantSettingsLoader,
     UserSettingsDocument,
 )
+from src.config.import_report_paths import ImportReportPaths
 from src.dsp_core import ServiceResult
 
 
@@ -83,7 +83,7 @@ class LoaderProbe:
     def m_path(self, *segments: str) -> str:
         """Join report path segments with the catalog separator."""
         try:
-            return SettingsImportConstants.PATH_SEPARATOR.join(segments)
+            return ImportReportPaths.SEPARATOR.join(segments)
         except Exception:
             raise
         finally:

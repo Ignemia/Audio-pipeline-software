@@ -12,7 +12,6 @@ from src.audio import DeviceDiscoveryService
 from src.config import (
     EqPresetLibraryConstants,
     SettingsExportConstants,
-    SettingsImportConstants,
     SettingsSchemaConstants,
 )
 from src.config.import_report_paths import ImportReportPaths
@@ -183,13 +182,14 @@ class TestGuiBackendContract:
             table = re.search(GuiContractConstants.SECTION_LABELS_PATTERN, source, re.DOTALL)
             assert table is not None
             named = set(re.findall(GuiContractConstants.OBJECT_KEY_PATTERN, table.group(1)))
+            path_syntax = ("SEPARATOR", "INDEX_OPEN", "INDEX_CLOSE")
             paths = [
                 value
                 for name, value in vars(ImportReportPaths).items()
-                if name.isupper() and isinstance(value, str)
+                if name.isupper() and name not in path_syntax and isinstance(value, str)
             ]
-            paths += [SettingsImportConstants.PATH_LIVE, SettingsImportConstants.PATH_PERSIST]
-            sections = {path.split(SettingsImportConstants.PATH_SEPARATOR)[0] for path in paths}
+            assert ImportReportPaths.LIVE in paths and ImportReportPaths.PERSIST in paths
+            sections = {path.split(ImportReportPaths.SEPARATOR)[0] for path in paths}
             assert sections <= named
         except Exception:
             raise

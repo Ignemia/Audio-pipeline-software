@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 from src.config.import_report_constants.enums import ImportAction
+from src.config.import_report_paths import ImportReportPaths
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.state_store_constants import StateStoreConstants
@@ -69,9 +70,9 @@ class SettingsImportService:
                     reason = self.__m_describe_hydration(callback_data)
                 report.m_record(
                     (
-                        SettingsImportConstants.PATH_PERSIST
+                        ImportReportPaths.PERSIST
                         if is_live
-                        else SettingsImportConstants.PATH_LIVE
+                        else ImportReportPaths.LIVE
                     ),
                     ImportAction.REJECTED,
                     None,

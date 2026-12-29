@@ -17,6 +17,7 @@ from src.config import (
     SettingsSchemaConstants,
     UserSettingsDocument,
 )
+from src.config.import_report_paths import ImportReportPaths
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import GraphConstants
 from tests.support.damaged_import_cases import DamagedImportCases
@@ -56,7 +57,7 @@ class TestTolerantImportEdgeAndReportMatrix:
     def m_path_of(self, *segments: str) -> str:
         """Join report path segments with the catalog separator."""
         try:
-            return SettingsImportConstants.PATH_SEPARATOR.join(segments)
+            return ImportReportPaths.SEPARATOR.join(segments)
         except Exception:
             raise
         finally:
@@ -195,9 +196,9 @@ class TestTolerantImportEdgeAndReportMatrix:
                 == self.m_current.m_get_audition().m_to_dict()
             )
             skipped = result.m_get_paths(ImportAction.SKIPPED)
-            assert SettingsImportConstants.PATH_UI in skipped
+            assert ImportReportPaths.UI in skipped
             assert (
-                result.m_path(SettingsImportConstants.PATH_GRAPH, SettingsJsonKeys.AUDITION)
+                result.m_path(ImportReportPaths.GRAPH, SettingsJsonKeys.AUDITION)
                 in skipped
             )
             for key in SettingsImportConstants.ENVELOPE_KEYS:
@@ -211,7 +212,7 @@ class TestTolerantImportEdgeAndReportMatrix:
         """Verify self-loops, unknown endpoints, and cycle-causing edges reject cleanly."""
         try:
             edges_path = self.m_path_of(
-                SettingsImportConstants.PATH_GRAPH, SettingsJsonKeys.EDGES
+                ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES
             )
             result = self.__m_merge(
                 {
@@ -256,7 +257,7 @@ class TestTolerantImportEdgeAndReportMatrix:
             result = self.__m_merge(
                 {SettingsJsonKeys.GRAPH: {SettingsJsonKeys.EDGES: [edge, dict(edge)]}}
             )
-            repeat = self.m_path_of(SettingsImportConstants.PATH_GRAPH, SettingsJsonKeys.EDGES)
+            repeat = self.m_path_of(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES)
             assert result.m_get_paths(ImportAction.REJECTED) == [f"{repeat}[1]"]
             reason = result.m_get_actions(ImportAction.REJECTED)[0][ImportReportJsonKeys.REASON]
             assert reason == SettingsImportConstants.MSG_EDGE_DUPLICATE
@@ -311,7 +312,7 @@ class TestTolerantImportEdgeAndReportMatrix:
             trunc = SettingsImportReport(max_entries=ImportLoaderConstants.TRUNCATION_PROBE_LIMIT)
             for index in range(ImportLoaderConstants.TRUNCATION_PROBE_RECORDS):
                 trunc.m_record(
-                    f"{SettingsImportConstants.PATH_NODES}.{NodeIds.GATE}.{index}",
+                    f"{ImportReportPaths.NODES}.{NodeIds.GATE}.{index}",
                     ImportAction.APPLIED,
                     1,
                     1,
