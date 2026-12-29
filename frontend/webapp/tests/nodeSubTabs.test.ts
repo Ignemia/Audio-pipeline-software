@@ -6,7 +6,7 @@ import { SPLIT_TABS, LIVE_TAB, MAIN_TAB, NODE_SUB_TABS } from '../src/constants/
 import type { ConfigMode, NodeId } from '../src/types/pipeline.ts';
 
 const PANELS: Partial<Record<NodeId, string>> = {
-  input: 'PanelIo', output: 'PanelIo', gate: 'PanelGate', aec: 'PanelAec', speech_gate: 'PanelSpeechGate', denoise: 'PanelDenoise',
+  input: 'PanelInput', output: 'PanelOutput', gate: 'PanelGate', aec: 'PanelAec', speech_gate: 'PanelSpeechGate', denoise: 'PanelDenoise',
   comp: 'PanelComp', limiter: 'PanelLimiter', anc_input: 'PanelAncInput', anc_filter: 'PanelAncFilter',
 };
 
@@ -27,7 +27,7 @@ for (const [node, modes] of Object.entries(NODE_SUB_TABS) as [NodeId, Partial<Re
   });
 
   test(`${node}: no card is in a tab that is never shown`, () => {
-    const known = Object.values(node === 'input' || node === 'output' ? { ...NODE_SUB_TABS.input, out: NODE_SUB_TABS.output?.adv } : modes)
+    const known = Object.values(modes)
       .flatMap((tabs) => (tabs ?? []).map((tab) => tab.id)).concat(LIVE_TAB.id, MAIN_TAB.id, SPLIT_TABS[node]?.tab.id ?? []);
     for (const id of slotsOf(PANELS[node] ?? '').flat()) assert.ok(known.includes(id), `${node}: ${id}`);
   });

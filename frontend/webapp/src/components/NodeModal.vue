@@ -22,7 +22,8 @@ import PanelDenoise from './panels/PanelDenoise.vue';
 import PanelEq from './panels/PanelEq.vue';
 import PanelGate from './panels/PanelGate.vue';
 import PanelHpf from './panels/PanelHpf.vue';
-import PanelIo from './panels/PanelIo.vue';
+import PanelInput from './panels/PanelInput.vue';
+import PanelOutput from './panels/PanelOutput.vue';
 import PanelLimiter from './panels/PanelLimiter.vue';
 import PanelSpeechGate from './panels/PanelSpeechGate.vue';
 
@@ -40,8 +41,8 @@ interface NodeDialog {
 }
 
 const PANELS: Record<NodeId, NodeDialog> = {
-  input: { panel: PanelIo },
-  output: { panel: PanelIo },
+  input: { panel: PanelInput },
+  output: { panel: PanelOutput },
   anc_input: { panel: PanelAncInput },
   anc_filter: { panel: PanelAncFilter },
   aec: { panel: PanelAec },

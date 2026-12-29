@@ -3,18 +3,18 @@
 import { computed } from 'vue';
 import { LevelMeterUiConstants } from '../../constants/dspUiConstants';
 import { IO_TELEMETRY } from '../../constants/telemetryKeys';
-import { ioReadings, levelPercent, nodeCustomMetrics, peakDbfs, rmsDbfs } from '../../workstation/liveTelemetry';
+import { ioReadings, levelPercent, nodeCustomMetrics, peakDbfs, rmsDbfs, type LevelSide } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';
 
-const props = defineProps<{ isOut: boolean }>();
+const props = defineProps<{ nodeId: LevelSide }>();
+const isOut = computed(() => props.nodeId === 'output');
 
 const view = computed(() => {
   const telem = bridge.latestTelemetry;
   const noLevel = `${LevelMeterUiConstants.NO_LEVEL_DBFS.toFixed(1)} dBFS`;
   if (!telem) return { peak: noLevel, rms: noLevel, width: '', led: 'SAFE', cls: 'is-active', ...ioReadings({}) };
-  const key = props.isOut ? 'output' : 'input';
-  const custom = nodeCustomMetrics(telem, key) ?? {};
-  const peakDb = peakDbfs(telem, key);
+  const custom = nodeCustomMetrics(telem, props.nodeId) ?? {};
+  const peakDb = peakDbfs(telem, props.nodeId);
   const clipCount = Number(custom[IO_TELEMETRY.clippedSamples] || 0);
   let led = 'SAFE';
   let cls = 'is-active';
@@ -27,7 +27,7 @@ const view = computed(() => {
   }
   return {
     peak: `${peakDb.toFixed(1)} dBFS`,
-    rms: `${rmsDbfs(telem, key).toFixed(1)} dBFS`,
+    rms: `${rmsDbfs(telem, props.nodeId).toFixed(1)} dBFS`,
     width: `${levelPercent(peakDb).toFixed(1)}%`,
     led,
     cls,
