@@ -2,7 +2,7 @@
 
 from src.audio import BufferSizePreset
 from src.config.enums import HardwareTier, OverarchingPresetId, UsageProfile
-from src.config.numeric_clamp_helper import NumericClampHelper
+from src.config.global_settings_patch import GlobalSettingsPatch
 from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
@@ -182,13 +182,7 @@ class GlobalSettingsModel:
     def s_TryParseMode(raw: object) -> NodeConfigMode | None:
         """Parse 'basic' or 'adv' strictly, returning None if unrecognized."""
         try:
-            if isinstance(raw, str):
-                norm = raw.strip().lower()
-                if norm == NodeConfigMode.ADVANCED.value:
-                    return NodeConfigMode.ADVANCED
-                if norm == NodeConfigMode.BASIC.value:
-                    return NodeConfigMode.BASIC
-            return None
+            return GlobalSettingsPatch.s_TryParseMode(raw)
         except Exception:
             return None
         finally:
@@ -197,130 +191,12 @@ class GlobalSettingsModel:
     def m_with_updates(self, patch: dict[str, object]) -> ServiceResult["GlobalSettingsModel"]:
         """Return a new strictly validated GlobalSettingsModel with patch fields applied."""
         try:
-            next_mode = self.__m_app_mode
-            if SettingsJsonKeys.APP_MODE in patch:
-                parsed_mode = self.s_TryParseMode(patch[SettingsJsonKeys.APP_MODE])
-                if parsed_mode is None:
-                    return ServiceResult.s_Err(
-                        SettingsSchemaConstants.MSG_INVALID_APP_MODE,
-                        code=StatusCode.INVALID_PARAMETER,
-                    )
-                next_mode = parsed_mode
-
-            next_preset = self.__m_active_overarching
-            if SettingsJsonKeys.ACTIVE_OVERARCHING in patch:
-                parsed_preset = OverarchingPresetId.s_TryFromStr(
-                    patch[SettingsJsonKeys.ACTIVE_OVERARCHING]
-                )
-                if parsed_preset is None:
-                    return ServiceResult.s_Err(
-                        SettingsSchemaConstants.MSG_INVALID_OVERARCHING,
-                        code=StatusCode.INVALID_PARAMETER,
-                    )
-                next_preset = parsed_preset
-
-            next_tier = self.__m_hardware_tier
-            if SettingsJsonKeys.HARDWARE_TIER in patch:
-                parsed_tier = HardwareTier.s_TryFromStr(patch[SettingsJsonKeys.HARDWARE_TIER])
-                if parsed_tier is None:
-                    return ServiceResult.s_Err(
-                        SettingsSchemaConstants.MSG_INVALID_HARDWARE_TIER,
-                        code=StatusCode.INVALID_PARAMETER,
-                    )
-                next_tier = parsed_tier
-
-            next_warning = patch.get(SettingsJsonKeys.GAME_WARNING, self.__m_game_warning)
-            if not isinstance(next_warning, bool):
+            read_res = GlobalSettingsPatch.s_Read(patch)
+            read = read_res.m_get_data()
+            if read_res.m_is_err() or read is None:
                 return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_GAME_WARNING,
-                    code=StatusCode.INVALID_PARAMETER,
+                    read_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
                 )
-
-            next_profile = UsageProfile.s_TryFromStr(
-                patch.get(SettingsJsonKeys.USAGE_PROFILE, self.__m_usage_profile.value)
-            )
-            if next_profile is None:
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_PROFILE,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-
-            next_dev_name = self.__m_input_device_name
-            if SettingsJsonKeys.INPUT_DEVICE_NAME in patch and isinstance(
-                patch[SettingsJsonKeys.INPUT_DEVICE_NAME], str
-            ):
-                next_dev_name = str(patch[SettingsJsonKeys.INPUT_DEVICE_NAME]).strip()
-            elif SettingsJsonKeys.MIC_ALIAS in patch and isinstance(
-                patch[SettingsJsonKeys.MIC_ALIAS], str
-            ):
-                next_dev_name = str(patch[SettingsJsonKeys.MIC_ALIAS]).strip()
-
-            next_host_api = self.__m_input_device_host_api
-            if SettingsJsonKeys.INPUT_DEVICE_HOST_API in patch and isinstance(
-                patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API], str
-            ):
-                raw_api = str(patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API]).strip()
-                if raw_api:
-                    next_host_api = raw_api
-
-            next_dev_idx = self.__m_input_device_index
-            if SettingsJsonKeys.INPUT_DEVICE_INDEX in patch:
-                raw_idx = patch[SettingsJsonKeys.INPUT_DEVICE_INDEX]
-                if raw_idx is None:
-                    next_dev_idx = None
-                else:
-                    parsed_idx = NumericClampHelper.s_ParseInt(raw_idx)
-                    if parsed_idx is None:
-                        return ServiceResult.s_Err(
-                            SettingsSchemaConstants.MSG_INVALID_DEVICE_INDEX,
-                            code=StatusCode.INVALID_PARAMETER,
-                        )
-                    next_dev_idx = parsed_idx
-
-            next_monitor = self.__m_monitor_device_name
-            if SettingsJsonKeys.MONITOR_DEVICE_NAME in patch and isinstance(
-                patch[SettingsJsonKeys.MONITOR_DEVICE_NAME], str
-            ):
-                next_monitor = str(patch[SettingsJsonKeys.MONITOR_DEVICE_NAME]).strip()
-            elif SettingsJsonKeys.PHONES_ALIAS in patch and isinstance(
-                patch[SettingsJsonKeys.PHONES_ALIAS], str
-            ):
-                next_monitor = str(patch[SettingsJsonKeys.PHONES_ALIAS]).strip()
-
-            next_buf = self.__m_buffer_size
-            has_buf_key = (
-                SettingsJsonKeys.BUFFER_SIZE in patch or SettingsJsonKeys.BUFFER_ALIAS in patch
-            )
-            if has_buf_key:
-                raw_buf = (
-                    patch[SettingsJsonKeys.BUFFER_SIZE]
-                    if SettingsJsonKeys.BUFFER_SIZE in patch
-                    else patch[SettingsJsonKeys.BUFFER_ALIAS]
-                )
-                parsed_buf = NumericClampHelper.s_ParseInt(raw_buf)
-                preset_buf = (
-                    BufferSizePreset.s_FromInt(parsed_buf) if parsed_buf is not None else None
-                )
-                if preset_buf is None:
-                    return ServiceResult.s_Err(
-                        SettingsSchemaConstants.MSG_INVALID_BUFFER,
-                        code=StatusCode.INVALID_PARAMETER,
-                    )
-                next_buf = preset_buf
-
-            next_rate = self.__m_sample_rate
-            if SettingsJsonKeys.SAMPLE_RATE in patch:
-                parsed_rate = NumericClampHelper.s_ParseInt(patch[SettingsJsonKeys.SAMPLE_RATE])
-                if (
-                    parsed_rate is None
-                    or parsed_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                    or parsed_rate > DspBaseConstants.MAX_SAMPLE_RATE
-                ):
-                    return ServiceResult.s_Err(
-                        SettingsSchemaConstants.MSG_INVALID_SAMPLE_RATE,
-                        code=StatusCode.INVALID_PARAMETER,
-                    )
-                next_rate = parsed_rate
 
             routing_res = self.__m_routing.m_with_updates(patch)
             next_routing = routing_res.m_get_data()
@@ -329,20 +205,25 @@ class GlobalSettingsModel:
                     routing_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
                 )
 
+            keys, pick = SettingsJsonKeys, read.m_pick
             return ServiceResult.s_Ok(
                 GlobalSettingsModel(
-                    app_mode=next_mode,
-                    active_overarching=next_preset,
-                    hardware_tier=next_tier,
-                    input_device_name=next_dev_name,
-                    input_device_host_api=next_host_api,
-                    input_device_index=next_dev_idx,
-                    monitor_device_name=next_monitor,
-                    buffer_size=next_buf,
-                    sample_rate=next_rate,
+                    app_mode=pick(keys.APP_MODE, self.__m_app_mode),
+                    active_overarching=pick(keys.ACTIVE_OVERARCHING, self.__m_active_overarching),
+                    hardware_tier=pick(keys.HARDWARE_TIER, self.__m_hardware_tier),
+                    input_device_name=pick(keys.INPUT_DEVICE_NAME, self.__m_input_device_name),
+                    input_device_host_api=pick(
+                        keys.INPUT_DEVICE_HOST_API, self.__m_input_device_host_api
+                    ),
+                    input_device_index=pick(keys.INPUT_DEVICE_INDEX, self.__m_input_device_index),
+                    monitor_device_name=pick(
+                        keys.MONITOR_DEVICE_NAME, self.__m_monitor_device_name
+                    ),
+                    buffer_size=pick(keys.BUFFER_SIZE, self.__m_buffer_size),
+                    sample_rate=pick(keys.SAMPLE_RATE, self.__m_sample_rate),
                     output_routing=next_routing,
-                    game_warning=next_warning,
-                    usage_profile=next_profile,
+                    game_warning=pick(keys.GAME_WARNING, self.__m_game_warning),
+                    usage_profile=pick(keys.USAGE_PROFILE, self.__m_usage_profile),
                 )
             )
         except Exception as exc:

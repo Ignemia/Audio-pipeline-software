@@ -682,11 +682,11 @@ simply-voice/
     │   game_warning_window, global_hotkey_listener, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   running_game_detector, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   voice_delay_reporter
-    ├── config/                 # one class per directory (61):
+    ├── config/                 # one class per directory (62):
     │   canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,
     │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
     │   eq_preset_rules, eq_preset_section_reader,
-    │   global_settings_model, i_settings_repository, import_classification, import_domain_messages,
+    │   global_settings_model, global_settings_patch, i_settings_repository, import_classification, import_domain_messages,
     │   import_field_domain, import_report_constants, import_report_json_keys, import_report_paths,
     │   in_memory_settings_repository, local_json_settings_repository, node_position2_d, node_settings_model,
     │   numeric_clamp_helper, output_routing_settings, pipeline_state_store_service, report_value_formatter,

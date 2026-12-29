@@ -19,6 +19,7 @@ from src.config.eq_preset_library_service import EqPresetLibraryService
 from src.config.eq_preset_rules import EqPresetRules
 from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.global_settings_model import GlobalSettingsModel
+from src.config.global_settings_patch import GlobalSettingsPatch
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.import_classification import ImportClassification
 from src.config.import_domain_messages import ImportDomainMessages
@@ -98,6 +99,7 @@ __all__ = [
     "NodePosition2D",
     "UiWindowSettings",
     "GlobalSettingsModel",
+    "GlobalSettingsPatch",
     "OutputRoutingSettings",
     "NodeSettingsModel",
     "UserSettingsDocument",
