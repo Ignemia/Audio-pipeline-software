@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { GATE_FLOOR_CHOICES } from '../../constants/basicChoices';
 import { GateUiConstants } from '../../constants/gateUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { GATE_THRESH_MARKS } from '../../workstation/sliderScales';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import AecSoloGuardBanner from './AecSoloGuardBanner.vue';
 import GateLiveCard from './GateLiveCard.vue';
@@ -10,6 +11,7 @@ import ChipLabel from './ChipLabel.vue';
 import HelpBtn from './HelpBtn.vue';
 import ParamSlider from './ParamSlider.vue';
 import { nodeSlider } from './sliderSpec';
+import SliderScale from './SliderScale.vue';
 import SubTabs from './SubTabs.vue';
 import { inputValue } from '../../workstation/inputEvents';
 import { numberOr } from '../../workstation/apiValues';
@@ -51,11 +53,7 @@ function onBasicThresh(ev: Event): void {
             <span id="val-thresh" class="ra-param-val">{{ numberOr(nodeState.thresh).toFixed(1) }} dB</span>
           </div>
           <input id="slider-gate-thresh" type="range" class="ra-param-slider" v-bind="GateUiConstants.BASIC_THRESH_SLIDER" :value="nodeState.thresh" @input="onBasicThresh">
-          <div class="ra-param-scale">
-            <span>Quiet Room (-54 dB)</span>
-            <span>Normal (-48 dB)</span>
-            <span>Noisy Room (-30 dB)</span>
-          </div>
+          <SliderScale :marks="GATE_THRESH_MARKS" />
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">

@@ -5,11 +5,14 @@ import { CompressorUiConstants } from '../../constants/compressorUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { CompressorMacroUiMapper } from '../../workstation/compressorMacroUiMapper';
+import { whisperWord, yellWord } from '../../workstation/compressorWords';
+import { WHISPER_MARKS, YELL_MARKS } from '../../workstation/sliderScales';
 import { applyPopupToggle, deriveCompSimpleFromDsp, handleCompMacro } from '../../workstation/wsPopup';
 import CompLiveCard from './CompLiveCard.vue';
 import CompNormalizerCard from './CompNormalizerCard.vue';
 import ChipLabel from './ChipLabel.vue';
 import HelpBtn from './HelpBtn.vue';
+import SliderScale from './SliderScale.vue';
 import SubTabs from './SubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
 import { inputValue } from '../../workstation/inputEvents';
@@ -23,18 +26,6 @@ const targetVolume = computed(() => num(props.nodeState.targetVol, CompressorUiC
 /** The ratio in use; a preset stores another one for Advanced. */
 const runningRatio = computed(() => num(CompressorMacroUiMapper.running(props.nodeState).ratio));
 const detMode = computed(() => (props.nodeState.detectMode === CompressorUiConstants.DETECT_MODE_PEAK ? CompressorUiConstants.DETECT_MODE_PEAK : CompressorUiConstants.DETECT_MODE_RMS));
-
-/** A whisper boost in one word. */
-function whisperWord(boostDb: number): string {
-  if (boostDb >= CompressorUiConstants.HEAVY_WHISPER_BOOST_DB) return 'Heavy';
-  return boostDb >= CompressorUiConstants.MODERATE_WHISPER_BOOST_DB ? 'Moderate' : 'Gentle';
-}
-
-/** A yell clamp in one word. */
-function yellWord(amountPct: number): string {
-  if (amountPct >= CompressorUiConstants.IRON_CLAMP_YELL_TAME_PCT) return 'Iron Clamp';
-  return amountPct >= CompressorUiConstants.HEAVY_YELL_TAME_PCT ? 'Heavy' : 'Balanced';
-}
 </script>
 
 <template>
@@ -50,9 +41,7 @@ function yellWord(amountPct: number): string {
             <span id="val-comp-wb" class="ra-param-val ra-param-val--below">+{{ whisperBoost.toFixed(1) }} dB ({{ whisperWord(whisperBoost) }})</span>
           </div>
           <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_WHISPER_BOOST_DB" :max="CompressorUiConstants.MAX_WHISPER_BOOST_DB" step="0.5" :value="whisperBoost" @input="handleCompMacro('whisperBoost', inputValue($event))">
-          <div class="ra-param-scale">
-            <span>Natural (0 dB)</span><span>Gentle (+4 dB)</span><span>Max (+12 dB)</span>
-          </div>
+          <SliderScale :marks="WHISPER_MARKS" />
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -60,9 +49,7 @@ function yellWord(amountPct: number): string {
             <span id="val-comp-yt" class="ra-param-val ra-param-val--below">{{ runningRatio.toFixed(1) }}:1 ({{ yellWord(yellTame) }})</span>
           </div>
           <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_YELL_TAME_PCT" :max="CompressorUiConstants.MAX_YELL_TAME_PCT" step="5" :value="yellTame" @input="handleCompMacro('yellTame', inputValue($event))">
-          <div class="ra-param-scale">
-            <span>Gentle (2:1)</span><span>Balanced (4:1)</span><span>Iron Clamp (8:1)</span>
-          </div>
+          <SliderScale :marks="YELL_MARKS" />
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">

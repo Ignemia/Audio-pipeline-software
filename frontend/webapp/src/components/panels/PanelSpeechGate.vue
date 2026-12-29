@@ -10,7 +10,11 @@ import {
   closeThresholdLimit, durationText, lookaheadToPlace, LOG_SLIDER_STEPS, LOOKAHEAD_DEFAULT_MS, onsetToPlace,
   placeToLookahead, placeToOnset, sensitivityOf, sensitivityThresholds,
 } from '../../workstation/speechGateParams';
+import {
+  CLOSE_DELAY_MARKS, LOOKAHEAD_MARKS, LOOKAHEAD_SHORT_MARKS, MIN_LEVEL_MARKS, MIN_SPEECH_MARKS, SENSITIVITY_MARKS,
+} from '../../workstation/sliderScales';
 import HelpBtn from './HelpBtn.vue';
+import SliderScale from './SliderScale.vue';
 import SubTabs from './SubTabs.vue';
 import SpeechGateLiveCard from './SpeechGateLiveCard.vue';
 import SpeechGateModelCard from './SpeechGateModelCard.vue';
@@ -93,9 +97,7 @@ function setOpenThreshold(ev: Event): void {
             <span id="val-sgate-sens" class="ra-param-val">{{ sensitivity }}</span>
           </div>
           <input id="slider-sgate-sens" type="range" class="ra-param-slider" v-bind="SpeechGateUiConstants.SENSITIVITY_SLIDER" :value="sensitivity" @input="onSensitivity">
-          <div class="ra-param-scale">
-            <span>Clear Speech Only</span><span>Balanced</span><span>Whispers Too</span>
-          </div>
+          <SliderScale :marks="SENSITIVITY_MARKS" />
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -103,9 +105,7 @@ function setOpenThreshold(ev: Event): void {
             <span id="val-sgate-min-level" class="ra-param-val">{{ numberOr(nodeState.minLevelDb, -50) <= -80 ? 'Off' : `${Math.round(numberOr(nodeState.minLevelDb, -50))} dBFS` }}</span>
           </div>
           <input id="slider-sgate-min-level" type="range" class="ra-param-slider" v-bind="SpeechGateUiConstants.MIN_LEVEL_SLIDER" :value="numberOr(nodeState.minLevelDb, -50)" @input="nodeState.minLevelDb = inputNumber($event)">
-          <div class="ra-param-scale">
-            <span>Off (-80)</span><span>Far Voices (-50)</span><span>Close Mic (-10)</span>
-          </div>
+          <SliderScale :marks="MIN_LEVEL_MARKS" />
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -124,9 +124,7 @@ function setOpenThreshold(ev: Event): void {
             <span id="val-sgate-min-speech" class="ra-param-val">{{ durationText(numberOr(nodeState.onsetMs, 40)) }}</span>
           </div>
           <input id="slider-sgate-min-speech" type="range" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="onsetToPlace(numberOr(nodeState.onsetMs, 40))" @input="setMinimumSpeech">
-          <div class="ra-param-scale">
-            <span>20 ms</span><span>Ignore Clicks (40–80 ms)</span><span>3 s</span>
-          </div>
+          <SliderScale :marks="MIN_SPEECH_MARKS" />
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -134,9 +132,7 @@ function setOpenThreshold(ev: Event): void {
             <span id="val-sgate-close-delay" class="ra-param-val">{{ Math.round(numberOr(nodeState.hangoverMs, 300)) }} ms</span>
           </div>
           <input id="slider-sgate-close-delay" type="range" class="ra-param-slider" v-bind="SpeechGateUiConstants.BASIC_CLOSE_DELAY_SLIDER" :value="numberOr(nodeState.hangoverMs, 300)" @input="setOwned('hangoverMs', inputNumber($event))">
-          <div class="ra-param-scale">
-            <span>Snappy (100 ms)</span><span>Natural Pauses</span><span>Smooth (1.5 s)</span>
-          </div>
+          <SliderScale :marks="CLOSE_DELAY_MARKS" />
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
@@ -144,9 +140,7 @@ function setOpenThreshold(ev: Event): void {
             <span id="val-sgate-lookahead" class="ra-param-val">{{ durationText(lookahead.value) }}</span>
           </div>
           <input id="slider-sgate-lookahead" type="range" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="lookahead.place" @input="lookahead.drag(inputNumber($event))" @change="onLookahead">
-          <div class="ra-param-scale">
-            <span>Fast (20 ms)</span><span>Safe Onsets (120 ms)</span><span>Max (4 s)</span>
-          </div>
+          <SliderScale :marks="LOOKAHEAD_MARKS" />
         </div>
       </template>
     </SubTabs>
@@ -200,9 +194,7 @@ function setOpenThreshold(ev: Event): void {
             <span id="val-sgate-lookahead-adv" class="ra-param-val">{{ durationText(lookahead.value) }}</span>
           </div>
           <input id="slider-sgate-lookahead-adv" type="range" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="lookahead.place" @input="lookahead.drag(inputNumber($event))" @change="onLookahead">
-          <div class="ra-param-scale">
-            <span>Fast (20 ms)</span><span>Safe Onsets (120 ms)</span><span>Max (4 s)</span>
-          </div>
+          <SliderScale :marks="LOOKAHEAD_SHORT_MARKS" />
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
