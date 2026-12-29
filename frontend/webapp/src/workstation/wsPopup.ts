@@ -96,13 +96,18 @@ export function popupTitle(): string {
   return popup.nodeType ? `${NODE_CATALOG_META[popup.nodeType].title} Settings` : 'Node Settings';
 }
 
-/** Close the dialog and go back to the general monitor. */
-function closeNodeModal(): void {
+/** Close the dialog; what is heard stays as it is. */
+function dropNodeModal(): void {
   if (burstPlayer.isPlaying()) void burstPlayer.stop();
   ui.selectedNodeId = null;
   popup.nodeType = null;
   popup.tempState = null;
   popup.snapshot = null;
+}
+
+/** Close the dialog and go back to the general monitor. */
+function closeNodeModal(): void {
+  dropNodeModal();
   restoreGeneralMonitor();
 }
 
@@ -118,11 +123,15 @@ function dropWaitingSends(): void {
   if (popup.nodeType) dialogHooks(popup.nodeType).onDropped?.();
 }
 
-/** Settings replaced every node's values: a dialog that holds the old ones closes and sends nothing. */
-export function closeReplacedNodePopup(): boolean {
+/**
+ * Settings replaced every node's values: a dialog that holds the old ones closes and sends none of
+ * them. With keepsHeard it also leaves what is heard to whoever replaced the settings.
+ */
+export function closeReplacedNodePopup(keepsHeard = false): boolean {
   if (!popup.nodeType) return false;
   dropWaitingSends();
-  closeNodeModal();
+  if (keepsHeard) dropNodeModal();
+  else closeNodeModal();
   return true;
 }
 

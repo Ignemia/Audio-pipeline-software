@@ -73,7 +73,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     if (!isSuccess(res)) {
       const reason = messageOf(res, 'the settings file was refused');
       if (data.live_applied === true) {
-        await applyReplacedSettings(data);
+        await applyReplacedSettings(data, true);
         showToast(SettingsTransferConstants.TOASTS.importNotSaved.replace('{reason}', reason), 'error', TOAST_LONG_MS);
         return false;
       }
@@ -84,7 +84,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
       );
       return false;
     }
-    await applyReplacedSettings(data);
+    await applyReplacedSettings(data, true);
     showToast(
       SettingsTransferConstants.TOASTS.imported
         .replace('{applied}', String(report.counts.applied))

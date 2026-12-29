@@ -237,6 +237,20 @@ export function restoreGeneralMonitor(): boolean {
   return true;
 }
 
+/** The own selection outside the dialogs; null for the whole chain. */
+export function ownSelection(): string[] | null {
+  return listening.generalMonitorCustom ? [...listening.generalMonitorIds] : null;
+}
+
+/** Go back to an own selection noted before. */
+export function returnToSelection(ids: string[] | null): boolean {
+  listening.generalMonitorCustom = ids !== null;
+  listening.generalMonitorIds.clear();
+  for (const id of ids ?? []) listening.generalMonitorIds.add(id);
+  ui.selectedNodeId = null;
+  return restoreGeneralMonitor();
+}
+
 /** Forget the own selection and hear the whole chain. */
 export function resetAuditionToMaster(): boolean {
   listening.generalMonitorCustom = false;

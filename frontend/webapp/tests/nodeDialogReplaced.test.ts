@@ -2,11 +2,12 @@
 // neither its OK nor its Cancel may write the old values back.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, holdPageTimers, requests, resetPage, settle, writes, type SentRequest } from './appHarness.ts';
+import { answers, holdPageTimers, requests, resetPage, sentTo, settle, writes, type SentRequest } from './appHarness.ts';
 
 const { audioDevices } = await import('../src/workstation/audioDevices.ts');
 const { connection } = await import('../src/workstation/connection.ts');
-const { globalState, nodeStates, popup } = await import('../src/workstation/wsState.ts');
+const { globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
+const { listening, syncAuditionStateFromServer } = await import('../src/workstation/wsAudition.ts');
 const { loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
@@ -237,4 +238,42 @@ test('refillNodePopup reloads the EQ library after a restart so curve edits stil
   (popup.tempState!.gains as number[])[0] = 6;
   await settle();
   assert.equal(popup.tempState?._activePreset, null);
+});
+
+/** What the answer of the app says is heard. */
+const heardByApp = (mode: string, ids: string[]) => ({ ...REPLACED, graph: { audition: { mode, selected_node_ids: ids } } });
+
+/** Own selection, then a dialog that waits behind Settings; returns what was asked to be heard since. */
+async function replaceWithOwnSelection(replace: () => unknown): Promise<unknown[]> {
+  syncAuditionStateFromServer({ mode: 'multi', selected_node_ids: ['input', 'hpf'] });
+  leaveGateDialogWaiting();
+  await settle();
+  requests.length = 0;
+  await replace();
+  await settle();
+  return sentTo('POST /api/audition').map((body) => body.selected_node_ids);
+}
+
+test('Reset and a profile keep what the app says is heard, not the selection from before a dialog', async () => {
+  const ways = [
+    ['POST /api/settings/reset', () => resetAllSettings()],
+    ['POST /api/profiles/apply', () => applyProfile('streaming', false)],
+  ] as const;
+  for (const [address, replace] of ways) {
+    answers[address] = { data: { settings: heardByApp('output', ['output']) } };
+    assert.deepEqual(await replaceWithOwnSelection(replace), [], address);
+    assert.equal(listening.activeAudition.mode, 'output', address);
+    assert.equal(listening.generalMonitorCustom, false, address);
+  }
+});
+
+test('an import goes back from the closed dialog to the own selection', async () => {
+  const asked = await replaceWithOwnSelection(() => {
+    const sent = REPLACEMENTS['an import']();
+    answers['POST /api/settings/import'] = { data: { report: {}, settings: heardByApp('solo', ['gate']) } };
+    return sent;
+  });
+  assert.deepEqual(asked, [['input', 'hpf']]);
+  assert.equal(listening.generalMonitorCustom, true);
+  assert.equal(ui.selectedNodeId, null, 'no card stays marked');
 });
