@@ -9,6 +9,7 @@ class LayoutRules:
             {
                 "AecDelayMode",
                 "AecOperatingState",
+                "AecPresetId",
                 "AecConstants",
                 "AecParamKeys",
                 "AecTelemetryKeys",
@@ -110,6 +111,7 @@ class LayoutRules:
             {
                 "GateState",
                 "GateDetectMode",
+                "GatePresetId",
                 "GateConstants",
                 "GateParamKeys",
                 "GateTelemetryKeys",

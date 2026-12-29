@@ -29,7 +29,7 @@ from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
 from src.dsp_nodes.aec.closed_loop_howl_suppressor import ClosedLoopHowlSuppressor
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
 from src.dsp_nodes.aec.echo_cancellation_node import EchoCancellationNode
-from src.dsp_nodes.aec.enums import AecDelayMode, AecOperatingState
+from src.dsp_nodes.aec.enums import AecDelayMode, AecOperatingState, AecPresetId
 from src.dsp_nodes.aec.pbfdaf_echo_canceller import PbfdafEchoCanceller
 from src.dsp_nodes.aec.spectral_post_filter_service import SpectralPostFilterService
 from src.dsp_nodes.aec.stationary_psd_tracker import StationaryPsdTracker
@@ -37,6 +37,7 @@ from src.dsp_nodes.aec.stationary_psd_tracker import StationaryPsdTracker
 __all__ = [
     "AecDelayMode",
     "AecOperatingState",
+    "AecPresetId",
     "AecConstants",
     "AecParamKeys",
     "AecTelemetryKeys",
