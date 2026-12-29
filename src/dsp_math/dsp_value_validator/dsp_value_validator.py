@@ -28,6 +28,8 @@ class DspValueValidator:
             if not math.isfinite(numeric) or numeric < lo or numeric > hi:
                 return ServiceResult.s_Err(err_msg, code=StatusCode.INVALID_PARAMETER)
             return ServiceResult.s_Ok(numeric)
+        except OverflowError:  # a whole number too large for a float is out of range too
+            return ServiceResult.s_Err(err_msg, code=StatusCode.INVALID_PARAMETER)
         except Exception as exc:
             return ServiceResult.s_Err(f"{err_msg}: {exc}", code=StatusCode.ERROR)
         finally:

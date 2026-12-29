@@ -61,6 +61,8 @@ class TestDspPrimitives:
                 == StatusCode.INVALID_PARAMETER
             )
             assert DspValueValidator.s_ParseFiniteFloat(float("nan"), -10.0, 10.0).m_is_err()
+            huge = DspValueValidator.s_ParseFiniteFloat(10**400, -10.0, 10.0)
+            assert huge.m_get_code() == StatusCode.INVALID_PARAMETER
             assert DspValueValidator.s_ParseFiniteFloat(float("inf"), -10.0, 10.0).m_is_err()
             assert DspValueValidator.s_ParseFiniteFloat(12.0, -10.0, 10.0).m_is_err()
             ok = DspValueValidator.s_ParseFiniteFloat(-3.5, -10.0, 10.0)
