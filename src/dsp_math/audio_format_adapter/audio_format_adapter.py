@@ -53,16 +53,21 @@ class AudioFormatAdapter:
 
     @staticmethod
     def s_Float32ToPcm(samples: np.ndarray, sample_type: InputSampleType) -> np.ndarray:
-        """Clip to [-1, 1] and round to int16, or to 24-bit values held in int32."""
+        """Round to int16, or to 24-bit values held in int32, with the scale used for reading.
+
+        Samples read from PCM come back unchanged; +1.0 and above give the largest value.
+        """
         try:
             if sample_type == InputSampleType.INT16:
-                scale, pcm_type = ResamplerConstants.INT16_MAX_SCALE, "<i2"
+                scale, pcm_type = ResamplerConstants.INT16_SCALE, "<i2"
+                highest = ResamplerConstants.INT16_MAX_SCALE
             elif sample_type == InputSampleType.INT24:
-                scale, pcm_type = ResamplerConstants.INT24_MAX_SCALE, "<i4"
+                scale, pcm_type = ResamplerConstants.INT24_SCALE, "<i4"
+                highest = ResamplerConstants.INT24_MAX_SCALE
             else:
                 raise ValueError(f"Not a PCM sample type: {sample_type}")
             clipped = np.clip(samples, ResamplerConstants.MIN_CLIP, ResamplerConstants.MAX_CLIP)
-            return np.rint(clipped * scale).astype(pcm_type)
+            return np.minimum(np.rint(clipped * scale), highest).astype(pcm_type)
         except ValueError:
             raise
         except Exception as exc:

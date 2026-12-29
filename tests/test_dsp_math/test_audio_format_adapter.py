@@ -54,20 +54,25 @@ class TestAudioFormatAdapter:
             pass
 
     def test_pcm_read_and_write_use_one_pair_of_scales(self) -> None:
-        """Reading divides by the negative range, writing multiplies by the positive maximum."""
+        """Reading and writing use one scale, so PCM samples pass through bit-exact."""
         try:
             floats = np.array([-2.0, -1.0, 0.0, 0.5, 1.0], dtype=np.float32)
             pcm16 = AudioFormatAdapter.s_Float32ToPcm(floats, InputSampleType.INT16)
             assert pcm16.dtype == np.int16
-            assert pcm16.tolist() == [-32767, -32767, 0, 16384, 32767]
+            assert pcm16.tolist() == [-32768, -32768, 0, 16384, 32767]
             pcm24 = AudioFormatAdapter.s_Float32ToPcm(floats, InputSampleType.INT24)
-            assert pcm24.tolist() == [-8388607, -8388607, 0, 4194304, 8388607]
+            assert pcm24.tolist() == [-8388608, -8388608, 0, 4194304, 8388607]
             back = AudioFormatAdapter.s_PcmToFloat32(np.array([-32768, 16384], dtype=np.int16))
             assert back.tolist() == [-1.0, 0.5]
             wide = AudioFormatAdapter.s_PcmToFloat32(np.array([-(2**31), 2**30], dtype=np.int32))
             assert wide.tolist() == [-1.0, 0.5]
             bytes8 = AudioFormatAdapter.s_PcmToFloat32(np.array([0, 128, 192], dtype=np.uint8))
             assert bytes8.tolist() == [-1.0, 0.0, 0.5]
+            every = np.arange(-32768, 32768, dtype=np.int16)
+            again = AudioFormatAdapter.s_Float32ToPcm(
+                AudioFormatAdapter.s_PcmToFloat32(every), InputSampleType.INT16
+            )
+            np.testing.assert_array_equal(again, every)
             with pytest.raises(ValueError):
                 AudioFormatAdapter.s_PcmToFloat32(np.zeros(2, dtype=np.int64))
             with pytest.raises(ValueError):
