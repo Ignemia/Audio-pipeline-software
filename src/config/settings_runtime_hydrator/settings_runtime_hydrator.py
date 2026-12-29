@@ -9,7 +9,7 @@ from src.audio import (
     INodeCommandExecutor,
     LoopbackTargetResolver,
 )
-from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.default_document_source import DefaultDocumentSource
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.saved_input_device_resolver import SavedInputDeviceResolver
@@ -52,6 +52,7 @@ class SettingsRuntimeHydrator:
             self.__m_pipeline: AudioPipelineService = pipeline
             self.__m_engine: AudioEngineService = engine
             self.__m_env_policy: RuntimeEnvironmentPolicy | None = env_policy
+            self.__m_defaults: DefaultDocumentSource = DefaultDocumentSource(env_policy, graph)
             self.__m_devices: SavedInputDeviceResolver = SavedInputDeviceResolver(discovery)
             self.__m_nodes: SavedNodeSettingsApplier = SavedNodeSettingsApplier(graph)
             self.__m_cleaner: SavedParameterCleaner = SavedParameterCleaner(graph)
@@ -163,22 +164,7 @@ class SettingsRuntimeHydrator:
                     f"({edge_res.m_get_message()}); "
                     f"{StateStoreConstants.MSG_SAVED_GRAPH_RESTORED_SUFFIX}"
                 )
-                if (
-                    self.__m_env_policy is not None
-                    and self.__m_env_policy.m_is_implemented_only()
-                ):
-                    usable_ids = tuple(
-                        node.m_get_node_id()
-                        for node in self.__m_graph.m_get_all_nodes()
-                        if self.__m_env_policy.m_is_node_usable(node)
-                    )
-                    fallback_edges = self.__m_env_policy.m_build_default_edges(
-                        usable_ids,
-                        GraphConstants.INPUT_NODE_ID,
-                        GraphConstants.OUTPUT_NODE_ID,
-                    )
-                else:
-                    fallback_edges = DefaultSettingsFactory.s_CreateDefaultEdges()
+                fallback_edges = self.__m_defaults.m_create_edges()
                 edge_res = self.__m_executor.m_execute(
                     lambda: self.__m_graph.m_replace_edges(fallback_edges),
                     timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,

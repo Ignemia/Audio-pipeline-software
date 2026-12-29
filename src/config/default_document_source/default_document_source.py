@@ -4,7 +4,7 @@ from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.environment_constants import EnvironmentConstants
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_graph import AuditionSelection, GraphConstants, INodeGraphView
+from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge, INodeGraphView
 
 
 class DefaultDocumentSource:
@@ -32,24 +32,58 @@ class DefaultDocumentSource:
             if env_policy is None or not env_policy.m_is_implemented_only() or graph is None:
                 return base_doc
 
-            usable_ids = tuple(
-                node.m_get_node_id()
-                for node in graph.m_get_all_nodes()
-                if env_policy.m_is_node_usable(node)
-                and node.m_get_node_id() in DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS
-                and node.m_get_node_id() not in EnvironmentConstants.OPT_IN_NODES
-            )
-            edges = env_policy.m_build_default_edges(
-                usable_ids,
-                GraphConstants.INPUT_NODE_ID,
-                GraphConstants.OUTPUT_NODE_ID,
-            )
+            usable_ids = self.__m_list_usable_ids(env_policy, graph)
+            edges = self.__m_wire(env_policy, usable_ids)
             return base_doc.m_with_updates(
                 active_nodes=UserSettingsDocument.s_NormalizeActiveNodes(list(usable_ids)),
                 edges=edges,
             )
         except Exception:
             return DefaultSettingsFactory.s_CreateDefaultDocument()
+        finally:
+            pass
+
+    def m_create_edges(self) -> list[GraphEdge]:
+        """Return the wiring of a new setup, for a saved wiring that the graph refused."""
+        try:
+            env_policy, graph = self.__m_env_policy, self.__m_graph
+            if env_policy is None or not env_policy.m_is_implemented_only() or graph is None:
+                return DefaultSettingsFactory.s_CreateDefaultEdges()
+            return self.__m_wire(env_policy, self.__m_list_usable_ids(env_policy, graph))
+        except Exception:
+            return DefaultSettingsFactory.s_CreateDefaultEdges()
+        finally:
+            pass
+
+    def __m_list_usable_ids(
+        self, env_policy: RuntimeEnvironmentPolicy, graph: INodeGraphView
+    ) -> tuple[str, ...]:
+        """Return the nodes of the default chain that this run may use."""
+        try:
+            return tuple(
+                node.m_get_node_id()
+                for node in graph.m_get_all_nodes()
+                if env_policy.m_is_node_usable(node)
+                and node.m_get_node_id() in DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS
+                and node.m_get_node_id() not in EnvironmentConstants.OPT_IN_NODES
+            )
+        except Exception as exc:
+            raise RuntimeError("Failed to list the usable default nodes") from exc
+        finally:
+            pass
+
+    def __m_wire(
+        self, env_policy: RuntimeEnvironmentPolicy, usable_ids: tuple[str, ...]
+    ) -> list[GraphEdge]:
+        """Wire the usable nodes from the microphone to the output."""
+        try:
+            return env_policy.m_build_default_edges(
+                usable_ids,
+                GraphConstants.INPUT_NODE_ID,
+                GraphConstants.OUTPUT_NODE_ID,
+            )
+        except Exception as exc:
+            raise RuntimeError("Failed to wire the usable default nodes") from exc
         finally:
             pass
 
