@@ -74,6 +74,7 @@ class ApiHarness:
     HOST: str = "127.0.0.1"
     REQUEST_TIMEOUT_S: float = 20.0
     FEED_TIMEOUT_S: float = 20.0
+    MODEL_GATE_TIMEOUT_S: float = 20.0
     MIC_INDEX: int = 1
 
     def __init__(
@@ -265,7 +266,8 @@ class ApiHarness:
     def m_fake_fetch(self, dest: Path) -> ServiceResult[str]:
         """Test fetcher: wait for the gate, then write a stand-in model file (no network)."""
         try:
-            self.m_model_gate.wait(3.0)
+            if not self.m_model_gate.wait(self.MODEL_GATE_TIMEOUT_S):
+                return ServiceResult.s_Err("the test did not open m_model_gate in time")
             dest.mkdir(parents=True, exist_ok=True)
             target = dest / "silero_vad.onnx"
             target.write_bytes(b"fake-model")
