@@ -3,7 +3,14 @@
 import json
 from pathlib import Path
 
-from src.dsp_cli import AudioClip, CliReportWriter, LevelSummary, NodeSettings, RenderResult
+from src.dsp_cli import (
+    AudioClip,
+    CliConstants,
+    CliReportWriter,
+    LevelSummary,
+    NodeSettings,
+    RenderResult,
+)
 from tests.support import SampleAudio, SampleAudioConstants
 from tests.support.cli_unit_constants import CliUnitConstants
 
@@ -55,7 +62,9 @@ class TestReportWriter:
                 and data["settings"]["mode"] == "adv"
             )
             assert {"input", "output", "telemetry", "frames", "channels"} <= set(data)
-            assert CliReportWriter.s_WriteJson(tmp_path, "gate", clip, result, settings).m_is_err()
+            failed = CliReportWriter.s_WriteJson(tmp_path, "gate", clip, result, settings)
+            assert failed.m_is_err()
+            assert failed.m_get_message().startswith(CliConstants.MSG_REPORT_WRITE)
         except Exception:
             raise
         finally:

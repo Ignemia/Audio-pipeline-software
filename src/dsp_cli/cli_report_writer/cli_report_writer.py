@@ -94,7 +94,7 @@ class CliReportWriter:
                 )
             except OSError as exc:
                 return ServiceResult.s_Err(
-                    f"{CliConstants.MSG_WAV_WRITE}: {path} ({exc})",
+                    f"{CliConstants.MSG_REPORT_WRITE}: {path} ({exc})",
                     code=StatusCode.ERROR,
                     data=False,
                 )

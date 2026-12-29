@@ -59,6 +59,7 @@ class CliConstants:
     MSG_WAV_UNREADABLE: str = "Cannot read WAV file"
     MSG_WAV_UNSUPPORTED: str = "Unsupported WAV encoding"
     MSG_WAV_WRITE: str = "Cannot write WAV file"
+    MSG_REPORT_WRITE: str = "Cannot write report file"
     MSG_RATE_UNSUPPORTED: str = "Sample rate is outside the node-supported range"
     MSG_REF_RATE_MISMATCH: str = "Reference sample rate differs from input"
     MSG_NON_FINITE: str = "Node produced non-finite samples"
