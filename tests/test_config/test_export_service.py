@@ -120,22 +120,12 @@ class TestSettingsExportService:
         finally:
             pass
 
-    def test_filename_and_content_disposition_follow_the_templates(self) -> None:
-        """Verify deterministic export filename and Content-Disposition header format."""
+    def test_filename_follows_the_template(self) -> None:
+        """Verify the deterministic export filename."""
         try:
             filename = self.m_service.m_build_filename(ExportProbeConstants.FIXED_INSTANT)
             assert filename == ExportProbeConstants.EXPECTED_FILENAME
             assert re.match(ExportProbeConstants.FILENAME_PATTERN, filename)
-            header = self.m_service.m_build_content_disposition(
-                ExportProbeConstants.FIXED_INSTANT
-            )
-            assert header == SettingsExportConstants.CONTENT_DISPOSITION_TEMPLATE.format(
-                filename=filename
-            )
-            assert filename in header
-            assert header.startswith(
-                SettingsExportConstants.CONTENT_DISPOSITION_TEMPLATE.split("{")[0]
-            )
         except Exception:
             raise
         finally:

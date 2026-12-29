@@ -39,7 +39,7 @@ class TestProfilesApi:
                 lambda: True,
                 shared_lock,
             )
-            profile = UsageProfileCatalog.s_List()[0]["id"]
+            profile = next(iter(UsageProfileCatalog.s_Profiles())).value
             statuses: list[int] = []
 
             def apply_profile() -> bool:

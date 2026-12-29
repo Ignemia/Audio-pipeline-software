@@ -5,7 +5,6 @@ from typing import ClassVar
 
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import UsageProfile
-from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.usage_profile_entry import UsageProfileEntry
 from src.dsp_core import NodeIds
 from src.dsp_nodes.aec import AecParamKeys
@@ -177,23 +176,5 @@ class UsageProfileCatalog:
             return entry is not None and entry.m_asks_for_earbuds
         except Exception:
             return False
-        finally:
-            pass
-
-    @staticmethod
-    def s_List() -> list[dict[str, object]]:
-        """Return the choices for the first-start question."""
-        try:
-            return [
-                {
-                    SettingsJsonKeys.PROFILE_ID: profile.value,
-                    SettingsJsonKeys.PROFILE_TITLE: entry.m_title,
-                    SettingsJsonKeys.PROFILE_TEXT: entry.m_text,
-                    SettingsJsonKeys.PROFILE_ASKS_EARBUDS: entry.m_asks_for_earbuds,
-                }
-                for profile, entry in UsageProfileCatalog.s_Profiles().items()
-            ]
-        except Exception:
-            return []
         finally:
             pass

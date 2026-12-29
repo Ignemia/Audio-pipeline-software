@@ -6,6 +6,8 @@ from src.config import SettingsSchemaConstants
 class ControllerConstants:
     """Encapsulated controller error messages and status labels."""
 
+    HEADER_CONTENT_DISPOSITION: str = "Content-Disposition"
+    CONTENT_DISPOSITION_TEMPLATE: str = 'attachment; filename="{filename}"'
     MSG_HEALTHY: str = "Healthy"
     MSG_DEVICES_LISTED: str = "Devices listed"
     MSG_DEVICES_REFRESHED: str = "Devices refreshed"

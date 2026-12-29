@@ -64,14 +64,3 @@ class SettingsExportService:
             return SettingsExportConstants.FALLBACK_FILENAME
         finally:
             pass
-
-    def m_build_content_disposition(self, now_utc: datetime) -> str:
-        """Render the Content-Disposition header value for the export filename."""
-        try:
-            return SettingsExportConstants.CONTENT_DISPOSITION_TEMPLATE.format(
-                filename=self.m_build_filename(now_utc)
-            )
-        except Exception:
-            return ""
-        finally:
-            pass

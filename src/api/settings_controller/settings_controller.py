@@ -334,15 +334,14 @@ class SettingsController(BaseApiController):
                 return ServiceResult.s_Err(
                     build_res.m_get_message(), code=build_res.m_get_code()
                 )
-            exported_at = datetime.now(timezone.utc)
+            filename = self.__m_exporter.m_build_filename(datetime.now(timezone.utc))
+            disposition = ControllerConstants.CONTENT_DISPOSITION_TEMPLATE.format(filename=filename)
             return ServiceResult.s_Ok(
                 {
                     ApiResponseKeys.DOCUMENT: document,
-                    ApiResponseKeys.FILENAME: self.__m_exporter.m_build_filename(exported_at),
+                    ApiResponseKeys.FILENAME: filename,
                     ApiResponseKeys.DOWNLOAD_HEADERS: {
-                        SettingsExportConstants.HEADER_CONTENT_DISPOSITION: (
-                            self.__m_exporter.m_build_content_disposition(exported_at)
-                        ),
+                        ControllerConstants.HEADER_CONTENT_DISPOSITION: disposition
                     },
                     ApiResponseKeys.SECTIONS: list(SettingsExportConstants.SECTION_NAMES),
                     ApiResponseKeys.SCHEMA_VERSION: SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,

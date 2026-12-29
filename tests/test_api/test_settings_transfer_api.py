@@ -4,6 +4,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 from src.api import ApiResponseKeys, ApiRouteConstants
+from src.api.controller_constants import ControllerConstants
 from src.config import (
     ImportAction,
     ImportReportJsonKeys,
@@ -48,8 +49,8 @@ class TestSettingsTransferApi:
             filename = data[ApiResponseKeys.FILENAME]
             assert filename.startswith(TransferApiConstants.FILENAME_PREFIX)
             assert data[ApiResponseKeys.DOWNLOAD_HEADERS] == {
-                SettingsExportConstants.HEADER_CONTENT_DISPOSITION: (
-                    SettingsExportConstants.CONTENT_DISPOSITION_TEMPLATE.format(filename=filename)
+                ControllerConstants.HEADER_CONTENT_DISPOSITION: (
+                    ControllerConstants.CONTENT_DISPOSITION_TEMPLATE.format(filename=filename)
                 )
             }
         except Exception:

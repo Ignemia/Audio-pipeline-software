@@ -77,9 +77,18 @@ class ProfileController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return the choices and the saved answer."""
         try:
+            choices = [
+                {
+                    ApiResponseKeys.PROFILE_ID: profile.value,
+                    ApiResponseKeys.PROFILE_TITLE: entry.m_title,
+                    ApiResponseKeys.PROFILE_TEXT: entry.m_text,
+                    ApiResponseKeys.PROFILE_ASKS_EARBUDS: entry.m_asks_for_earbuds,
+                }
+                for profile, entry in UsageProfileCatalog.s_Profiles().items()
+            ]
             return ServiceResult.s_Ok(
                 {
-                    ApiResponseKeys.PROFILES: UsageProfileCatalog.s_List(),
+                    ApiResponseKeys.PROFILES: choices,
                     ApiResponseKeys.PROFILE_CURRENT: self.__m_service.m_get_current(),
                 },
                 "",

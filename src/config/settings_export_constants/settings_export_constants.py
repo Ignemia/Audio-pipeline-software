@@ -12,8 +12,6 @@ class SettingsExportConstants:
     FILENAME_TEMPLATE: str = FILE_STEM + "-v{version}-{date}.json"
     FALLBACK_FILENAME: str = f"{FILE_STEM}.json"  # when no dated name can be built
     EXPORT_DATE_FORMAT: str = "%Y%m%d"
-    HEADER_CONTENT_DISPOSITION: str = "Content-Disposition"
-    CONTENT_DISPOSITION_TEMPLATE: str = 'attachment; filename="{filename}"'
     # What an export holds, as the key `sections` of the file and of the answer lists it.
     SECTION_NAMES: tuple[str, ...] = ("global", "nodes", "edges", "positions", "eq_presets")
 
