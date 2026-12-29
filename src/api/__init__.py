@@ -44,7 +44,6 @@ from src.api.profile_controller import ProfileController
 from src.api.recording_audio_responder import RecordingAudioResponder
 from src.api.recording_controller import RecordingController
 from src.api.request_body_reader import RequestBodyReader
-from src.api.settings_answer_builder import SettingsAnswerBuilder
 from src.api.settings_controller import SettingsController
 from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHandler
 from src.api.socket_peer_probe import SocketPeerProbe
@@ -112,7 +111,6 @@ __all__ = [
     "RecordingController",
     "SimplyVoiceHttpRequestHandler",
     "ProfileController",
-    "SettingsAnswerBuilder",
     "SettingsController",
     "SpeakerCaptureSwitch",
     "SpectrumStreamConstants",

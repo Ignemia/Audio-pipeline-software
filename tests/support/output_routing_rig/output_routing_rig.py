@@ -22,6 +22,7 @@ from src.config import (
     InMemorySettingsRepository,
     OutputRoutingService,
     PipelineStateStoreService,
+    SettingsApplyService,
     SettingsRuntimeHydrator,
 )
 from src.dsp_graph import AudioGraphService, AudioPipelineService
@@ -91,13 +92,14 @@ class OutputRoutingRig:
             self.m_hydrator: SettingsRuntimeHydrator = SettingsRuntimeHydrator(
                 self.m_discovery, self.m_graph, pipeline, self.m_engine
             )
-            self.m_settings: SettingsController = SettingsController(
+            self.m_apply: SettingsApplyService = SettingsApplyService(
                 self.m_store,
                 self.m_hydrator,
                 graph=self.m_graph,
                 on_hydrated=self.m_routing.m_apply_saved,
                 write_lock=self.m_lock,
             )
+            self.m_settings: SettingsController = SettingsController(self.m_store, self.m_apply)
             self.m_devices: DeviceController = DeviceController(
                 self.m_discovery,
                 virtual_classifier=self.m_routing.m_classify,

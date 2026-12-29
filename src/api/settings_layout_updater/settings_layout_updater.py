@@ -3,8 +3,7 @@
 from typing import ClassVar
 
 from src.api.controller_constants import ControllerConstants
-from src.api.settings_answer_builder import SettingsAnswerBuilder
-from src.config import PipelineStateStoreService, SettingsJsonKeys
+from src.config import PipelineStateStoreService, SettingsAnswerBuilder, SettingsJsonKeys
 from src.dsp_core import ServiceResult, StatusCode
 
 

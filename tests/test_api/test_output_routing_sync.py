@@ -190,7 +190,7 @@ class TestOutputRoutingSync:
                 raw[SettingsJsonKeys.GLOBAL] = glob
                 document = SettingsDocumentReader.s_ReadComplete(raw).m_get_data()
                 assert document is not None
-                assert rig.m_settings.m_apply_imported_document(document).m_is_ok()
+                assert rig.m_apply.m_apply_imported_document(document).m_is_ok()
                 master = self.s_Sink(rig, OutputSinkJsonKeys.MASTER)
                 assert master[OutputSinkJsonKeys.STATE] == OutputSinkState.STREAMING.value
                 assert master[OutputSinkJsonKeys.DEVICE] == CABLE

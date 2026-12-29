@@ -103,7 +103,7 @@ The threads that carry audio (DSP worker, speaker capture, speech detector and d
 | `FillLevelDriftController` | `src/dsp_math/fill_level_drift_controller/` | PI loop on the smoothed ring fill → resampling step ratio, ±0.5 % clamp; `m_get_hold_ratio` / `m_reseed_fill` for the start-up and stall guards |
 | `OutputRoutingSettings` | `src/config/output_routing_settings/` | Persisted `master_output_device`, `monitor_output_target`, `user_virtual_outputs` inside `GlobalSettingsModel` |
 | `OutputRoutingController` | `src/api/output_routing_controller/` | `GET/PUT /api/output-routing`: checks the body and builds the answer; the work is done by `OutputRoutingService` |
-| `OutputRoutingService` | `src/config/output_routing_service/` | Resolves names to device indices and opens/closes sinks (idempotent; a recording device reports `error`). Applied at startup, after a buffer size change (`PUT /api/global`), after settings replace/reset/import (`SettingsController` `on_hydrated`) and around `POST /api/devices/refresh` (`DeviceController` `refresh_guard` → `m_run_refresh`: close → scan → re-open, re-opening even if the scan raises). Shares the launcher's write gate (`threading.RLock`) with `SettingsController` (replace/reset/import), so routing writes, refresh and reconnect never interleave across request threads. `m_retry_failed` is the reconnect pass. `m_shutdown` (launcher `m_stop`) closes both sinks under the gate and turns every later apply/retry into a no-op, so nothing re-opens during teardown. Supplies the virtual classifier to `DeviceController` (AEC list filtering) |
+| `OutputRoutingService` | `src/config/output_routing_service/` | Resolves names to device indices and opens/closes sinks (idempotent; a recording device reports `error`). Applied at startup, after a buffer size change (`PUT /api/global`), after settings replace/reset/import (`SettingsApplyService` `on_hydrated`) and around `POST /api/devices/refresh` (`DeviceController` `refresh_guard` → `m_run_refresh`: close → scan → re-open, re-opening even if the scan raises). Shares the launcher's write gate (`threading.RLock`) with `SettingsApplyService` (replace/reset/import), so routing writes, refresh and reconnect never interleave across request threads. `m_retry_failed` is the reconnect pass. `m_shutdown` (launcher `m_stop`) closes both sinks under the gate and turns every later apply/retry into a no-op, so nothing re-opens during teardown. Supplies the virtual classifier to `DeviceController` (AEC list filtering) |
 | `ReconnectSupervisor` | `src/audio/reconnect_supervisor/` | Daemon thread (`output-reconnect`) started after the saved routing is applied: runs `OutputRoutingService.m_retry_failed` every 2 s; the wait doubles up to 30 s after any pass that attempted a reconnect (a flapping device backs off) and resets after a quiet pass. Re-opens sinks whose open failed or whose device stopped the stream; never retries recording devices or missing devices. Keeps its thread reference until the thread exits, so `m_start` never runs a second thread beside one that is still finishing |
 | `InputReconnectPass` | `src/audio/input_reconnect_pass/` | Microphone watchdog and reconnect (`KD-017`), run by a second `ReconnectSupervisor` thread (`input-reconnect`). Two passes without a new processed block stop the engine with `AudioEngineStatus.INPUT_LOST`; while lost, each pass refreshes PortAudio through `OutputRoutingService.m_run_refresh`, finds the mic by name and restarts the engine on its new index. Constants in `InputReconnectConstants` (`src/audio/input_reconnect_constants/`). PortAudio is re-initialised only while no stream is open (`PortAudioLibrary.LOCK`, `SoundDeviceManagedStream.s_HasOpenStream`); otherwise the refresh is refused. An engine start fails when the microphone stream does not start, and a failed change of the engine whose old microphone does not start again either ends in `INPUT_LOST`, so this pass keeps trying |
 
@@ -152,10 +152,10 @@ modules, one responsibility each:
 | `TolerantSettingsLoader`, `SettingsImportService`, `SettingsImportConstants`, `ImportReportPaths`, `ImportClassification` | `src/config/settings_import_service/`, `tolerant_settings_loader/`, `settings_import_constants/`, `import_report_paths/`, `import_classification/` | Migrate (`SettingsSchemaMigrator`) → deep-merge onto the **current** document → per-field clamp / reject → report → hand the merged document to an injected callback. The loader is side-effect-free; the service never imports the repository, the graph or the worker. |
 
 **The apply-then-persist boundary is a seam, not a dependency.** `SettingsImportService.m_import_payload(payload,
-current_doc, apply_and_persist)` receives `SettingsController.m_apply_imported_document` as its callback, so
-`m_hydrate_runtime()` runs first and `PipelineStateStoreService.m_replace_document()` second *inside the API layer* —
-`src/config` keeps zero knowledge of the DSP worker (DIP). The controller's handler chain is
-`m_export_settings` / `m_import_settings` / `m_apply_imported_document`, registered as
+current_doc, apply_and_persist)` receives `SettingsApplyService.m_apply_imported_document` as its callback, so
+`m_hydrate_runtime()` runs first and `PipelineStateStoreService.m_store_document()` second. `SettingsApplyService`
+also replaces and resets the settings, after `SettingsGraphChecker` has compared a document with the live nodes.
+`SettingsController` only translates HTTP; its `m_export_settings` and `m_import_settings` are registered as
 `ApiRouteConstants.ROUTE_SETTINGS_EXPORT` and `ROUTE_SETTINGS_IMPORT` (`src/api/api_route_constants/`).
 
 **404 comes from the code, not the wording.** `HttpStatusMapper.s_MapStatus` answers 404 for `StatusCode.NOT_FOUND`
@@ -527,7 +527,7 @@ simply-voice/
     ├── app_metadata/           # AppMetadata: name and version of the application
     ├── package_info_base/      # PackageInfoBase: base of the package descriptors
     ├── version_constants/      # VersionConstants: the release version
-    ├── api/                    # one class per directory (70): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory (69): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, audition_controller,
     │   base_api_controller, base_sse_stream_service, calibration_saver, controller_constants, deadline_socket_reader, debug_controller,
     │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, eq_preset_controller, event_stream_responder, graph_controller,
@@ -535,7 +535,7 @@ simply-voice/
     │   http_control_server_service, http_handler_dependencies, http_server_constants, http_status_mapper, i_recording_file_resolver,
     │   i_sse_stream_service, mime_type_catalog, model_controller,
     │   model_download_constants, model_download_record, model_download_service, model_download_source, monitor_stream_responder, node_controller, node_update_request, output_routing_constants, output_routing_controller,
-    │   profile_controller, recording_audio_responder, recording_controller, request_body_reader, request_gate, resolved_input_device, simply_voice_http_request_handler, settings_answer_builder, settings_controller,
+    │   profile_controller, recording_audio_responder, recording_controller, request_body_reader, request_gate, resolved_input_device, simply_voice_http_request_handler, settings_controller,
     │   settings_layout_updater, socket_peer_probe, speaker_capture_switch, spectrum_stream_constants, spectrum_stream_service,
     │   sse_client_channel, sse_client_registry, sse_packet_serializer, sse_stream_constants, static_asset_service, telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,
@@ -685,7 +685,7 @@ simply-voice/
     │   game_warning_window, graph_api_wiring, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   model_change_restarter, running_game_detector, saved_settings_applier, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   voice_delay_reporter
-    ├── config/                 # one class per directory (78):
+    ├── config/                 # one class per directory (80):
     │   canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,
     │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
     │   eq_preset_rules, eq_preset_section_reader,
@@ -693,7 +693,7 @@ simply-voice/
     │   import_field_domain, import_report_constants, import_report_json_keys, import_report_paths,
     │   in_memory_settings_repository, local_json_settings_repository, node_position2_d, node_settings_model,
     │   numeric_clamp_helper, output_routing_service, output_routing_settings, parsed_settings, pipeline_state_store_service, report_value_formatter,
-    │   runtime_environment_policy, settings_document_reader, settings_export_constants, settings_export_service, settings_file_content, settings_file_probe, settings_file_reader, settings_folder_migrator, settings_graph_merger,
+    │   runtime_environment_policy, settings_answer_builder, settings_apply_service, settings_document_reader, settings_export_constants, settings_export_service, settings_file_content, settings_file_probe, settings_file_reader, settings_folder_migrator, settings_graph_checker, settings_graph_merger,
     │   settings_import_constants, settings_import_entry, settings_import_report, settings_import_service,
     │   settings_json_keys, settings_load_outcome, settings_path_resolver, settings_runtime_hydrator,
     │   settings_schema_constants, settings_schema_migrator, settings_sync_status, settings_upgrade_helper, settings_upgrade_v0, settings_upgrade_v1, settings_upgrade_v2, settings_upgrade_v3, settings_upgrade_v4, settings_upgrade_v5, settings_upgrade_v6, settings_upgrade_v7, settings_value_domain_constants,

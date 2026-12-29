@@ -1,7 +1,8 @@
 """The fields every answer about saved settings has in common."""
 
-from src.api.api_response_keys import ApiResponseKeys
-from src.config import PipelineStateStoreService, UserSettingsDocument
+from src.config.pipeline_state_store_service import PipelineStateStoreService
+from src.config.state_store_json_keys import StateStoreJsonKeys
+from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult
 
 
@@ -15,7 +16,7 @@ class SettingsAnswerBuilder:
         """Return the fields and the persistence status of the settings."""
         try:
             status = state_store.m_get_sync_status().m_to_dict()
-            return {**fields, ApiResponseKeys.SETTINGS_STATUS: status}
+            return {**fields, StateStoreJsonKeys.SETTINGS_STATUS: status}
         except Exception:
             raise
         finally:
@@ -33,8 +34,8 @@ class SettingsAnswerBuilder:
             data = SettingsAnswerBuilder.s_WithStatus(
                 state_store,
                 {
-                    ApiResponseKeys.SETTINGS: document.m_to_dict(),
-                    ApiResponseKeys.HYDRATION: hydration.m_get_data(),
+                    StateStoreJsonKeys.SETTINGS: document.m_to_dict(),
+                    StateStoreJsonKeys.HYDRATION: hydration.m_get_data(),
                 },
             )
             if hydration.m_is_err():

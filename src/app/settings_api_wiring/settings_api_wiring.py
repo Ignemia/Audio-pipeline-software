@@ -8,6 +8,7 @@ from src.config import (
     EqPresetLibraryService,
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
+    SettingsApplyService,
     SettingsRuntimeHydrator,
     UsageProfileService,
 )
@@ -29,7 +30,7 @@ class SettingsApiWiring:
     ) -> bool:
         """Register the settings, profile and EQ preset controllers."""
         try:
-            settings = SettingsController(
+            apply_service = SettingsApplyService(
                 state_store=state_store,
                 hydrator=hydrator,
                 graph=graph,
@@ -37,8 +38,9 @@ class SettingsApiWiring:
                 on_hydrated=on_hydrated,
                 write_lock=write_lock,
             )
+            settings = SettingsController(state_store, apply_service)
             profiles = ProfileController(
-                UsageProfileService(state_store, settings.m_apply_built_document),
+                UsageProfileService(state_store, apply_service.m_apply_built_document),
                 write_lock,
             )
             presets = EqPresetController(EqPresetLibraryService(state_store), write_lock)

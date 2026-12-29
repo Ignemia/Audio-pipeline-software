@@ -1,6 +1,6 @@
 """Canonical REST payload keys across all controllers."""
 
-from src.config import SettingsImportConstants
+from src.config import SettingsImportConstants, StateStoreJsonKeys
 
 
 class ApiResponseKeys:
@@ -35,7 +35,7 @@ class ApiResponseKeys:
     CURVE_LOW_HZ: str = "low_hz"
     CURVE_HIGH_HZ: str = "high_hz"
     GRAPH: str = "graph"
-    SETTINGS: str = "settings"
+    SETTINGS: str = StateStoreJsonKeys.SETTINGS
     PROFILES: str = "profiles"
     PROFILE: str = "profile"
     EARBUDS: str = "earbuds"
@@ -44,7 +44,7 @@ class ApiResponseKeys:
     PROFILE_TITLE: str = "title"
     PROFILE_TEXT: str = "text"
     PROFILE_ASKS_EARBUDS: str = "asks_for_earbuds"
-    SETTINGS_STATUS: str = "settings_status"
+    SETTINGS_STATUS: str = StateStoreJsonKeys.SETTINGS_STATUS
     ENVIRONMENT: str = "environment"
     PREVIEW: str = "preview"
     GLOBAL_SETTINGS: str = "global_settings"

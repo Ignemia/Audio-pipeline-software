@@ -15,7 +15,6 @@ from src.api.engine_control_controller.utils import (
     Api_Resolve_Input_Device,
 )
 from src.api.enums import HttpMethod
-from src.api.settings_answer_builder import SettingsAnswerBuilder
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -32,6 +31,7 @@ from src.config import (
     NumericClampHelper,
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
+    SettingsAnswerBuilder,
     SettingsJsonKeys,
     SettingsSchemaConstants,
 )
