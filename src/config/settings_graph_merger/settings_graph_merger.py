@@ -81,10 +81,11 @@ class SettingsGraphMerger:
                 )
             refused_before = report.m_get_count(ImportAction.REJECTED)
             if SettingsJsonKeys.EDGES in fields:
+                policy = self.__m_env_policy or RuntimeEnvironmentPolicy()
                 edges = self.__m_merge_edges(
                     fields.get(SettingsJsonKeys.EDGES),
                     active_nodes,
-                    known_ids,
+                    {nid: policy.m_get_filter_name(nid, self.__m_graph) for nid in known_ids},
                     edges,
                     report,
                 )
@@ -224,7 +225,7 @@ class SettingsGraphMerger:
         self,
         raw_edges: object,
         active_nodes: list[str],
-        known_ids: set[str],
+        names: dict[str, str],
         fallback: list[GraphEdge],
         report: SettingsImportReport,
     ) -> list[GraphEdge]:
@@ -256,7 +257,7 @@ class SettingsGraphMerger:
                 requested.append(edge)
                 label = Config_Describe_Edge(edge)
                 rejection = Config_Describe_Edge_Rejection(
-                    edge, active_ids, known_ids, seen, kept, self.m_is_node_usable
+                    edge, active_ids, names, seen, kept, self.m_is_node_usable
                 )
                 if rejection is not None:
                     report.m_reject(entry_path, label, rejection)
@@ -269,13 +270,13 @@ class SettingsGraphMerger:
                 for edge in self.__m_env_policy.m_drop_locked_edges(requested):
                     if (
                         Config_Describe_Edge_Rejection(
-                            edge, active_ids, known_ids, seen, kept, self.m_is_node_usable
+                            edge, active_ids, names, seen, kept, self.m_is_node_usable
                         )
                         is None
                     ):
                         seen.add(edge)
                         kept.append(edge)
-            return Config_Drop_Unfed_Wires(kept, known_ids, places, path, report)
+            return Config_Drop_Unfed_Wires(kept, names, places, path, report)
         except Exception as exc:
             report.m_reject(
                 ImportReportPaths.s_Join(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES),

@@ -11,6 +11,7 @@ from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.dsp_package_info import DspPackageInfo
 from src.dsp_graph.enums import AuditionMode, InputPortRole
 from src.dsp_graph.execution_plan_compiler import ExecutionPlanCompiler
+from src.dsp_graph.filter_message import FilterMessage
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.graph_edge import GraphEdge
 from src.dsp_graph.graph_json_keys import GraphJsonKeys
@@ -22,6 +23,7 @@ __all__ = [
     "INodeGraphView",
     "DspPackageInfo",
     "InputPortRole",
+    "FilterMessage",
     "GraphConstants",
     "GraphJsonKeys",
     "GraphEdge",

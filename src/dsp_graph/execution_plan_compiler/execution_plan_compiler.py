@@ -1,10 +1,11 @@
 """Turns the nodes and wires of the audio graph into a frozen execution order."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 
 from src.dsp_core import AudioNode, DspLog, ServiceResult, StatusCode
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.enums import InputPortRole
+from src.dsp_graph.filter_message import FilterMessage
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.graph_edge import GraphEdge
 
@@ -133,11 +134,12 @@ class ExecutionPlanCompiler:
             pass
 
     @staticmethod
-    def s_FindWireProblem(node_ids: Collection[str], edges: list[GraphEdge]) -> str:
+    def s_FindWireProblem(names: Mapping[str, str], edges: list[GraphEdge]) -> str:
         """Return the rule these wires break that no further wire can mend, or "".
 
         Too many wires, a node wired to itself, a wire into an input the node does not have,
-        a second wire into an input, a loop. Every end must be one of node_ids. The active
+        a second wire into an input, a loop. names has the display name of every node id, "" when
+        there is none; every end must be one of the ids. The active
         nodes run one after another, so a second wire into an input would not mix two sounds
         but put both nodes in series on the voice.
         """
@@ -147,15 +149,19 @@ class ExecutionPlanCompiler:
             taken: set[tuple[str, InputPortRole]] = set()
             for edge in edges:
                 if edge.m_source_id == edge.m_target_id:
-                    return f"{GraphConstants.MSG_SELF_LOOP}: '{edge.m_source_id}'"
+                    return FilterMessage.s_Name(
+                        GraphConstants.MSG_SELF_LOOP, names[edge.m_source_id]
+                    )
                 is_reference = edge.m_target_port == InputPortRole.ANC_REF
                 if is_reference and edge.m_target_id not in GraphConstants.REFERENCE_INPUT_NODE_IDS:
-                    return f"{GraphConstants.MSG_NO_REFERENCE_INPUT} '{edge.m_target_id}'"
+                    return FilterMessage.s_Name(
+                        GraphConstants.MSG_NO_REFERENCE_INPUT, names[edge.m_target_id]
+                    )
                 port = (edge.m_target_id, edge.m_target_port)
                 if port in taken:
-                    return f"{GraphConstants.MSG_INPUT_TAKEN} '{port[0]}'"
+                    return FilterMessage.s_Name(GraphConstants.MSG_INPUT_TAKEN, names[port[0]])
                 taken.add(port)
-            if ExecutionPlanCompiler.s_Sort(node_ids, edges) is None:
+            if ExecutionPlanCompiler.s_Sort(names, edges) is None:
                 return GraphConstants.MSG_CYCLE_DETECTED
             return ""
         except Exception as exc:
@@ -185,14 +191,16 @@ class ExecutionPlanCompiler:
             pass
 
     @staticmethod
-    def s_FindWiringProblem(node_ids: Collection[str], edges: list[GraphEdge]) -> str:
+    def s_FindWiringProblem(names: Mapping[str, str], edges: list[GraphEdge]) -> str:
         """Return why these wires cannot run as one chain, or "" when they can."""
         try:
-            problem = ExecutionPlanCompiler.s_FindWireProblem(node_ids, edges)
+            problem = ExecutionPlanCompiler.s_FindWireProblem(names, edges)
             if problem:
                 return problem
-            unfed = ExecutionPlanCompiler.s_FindUnfedSource(node_ids, edges)
-            return f"{GraphConstants.MSG_NODE_WITHOUT_INPUT}: '{unfed}'" if unfed else ""
+            unfed = ExecutionPlanCompiler.s_FindUnfedSource(names, edges)
+            if not unfed:
+                return ""
+            return FilterMessage.s_Name(GraphConstants.MSG_NODE_WITHOUT_INPUT, names[unfed])
         except Exception as exc:
             raise RuntimeError("ExecutionPlanCompiler.s_FindWiringProblem failed") from exc
         finally:

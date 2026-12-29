@@ -68,8 +68,7 @@ class AudioGraphService(INodeGraphView):
                 node = self.__m_nodes.get(node_id)
                 if node is None:
                     return ServiceResult.s_Err(
-                        f"{GraphConstants.MSG_NODE_NOT_FOUND}: '{node_id}'",
-                        code=StatusCode.NOT_FOUND,
+                        GraphConstants.MSG_NODE_NOT_FOUND, code=StatusCode.NOT_FOUND
                     )
                 return ServiceResult.s_Ok(node)
         except Exception as exc:
@@ -133,10 +132,9 @@ class AudioGraphService(INodeGraphView):
                     dst = edge.m_target_id
                     if src not in self.__m_nodes or dst not in self.__m_nodes:
                         return ServiceResult.s_Err(
-                            f"{GraphConstants.MSG_NODE_NOT_FOUND}: '{src}' -> '{dst}'",
-                            code=StatusCode.NOT_FOUND,
+                            GraphConstants.MSG_NODE_NOT_FOUND, code=StatusCode.NOT_FOUND
                         )
-                problem = ExecutionPlanCompiler.s_FindWiringProblem(self.__m_nodes, unique_edges)
+                problem = self.__m_check_locked(unique_edges)
                 if problem:
                     return ServiceResult.s_Err(problem, code=StatusCode.INVALID_PARAMETER)
                 compile_res = self.__m_compile_locked(unique_edges)
@@ -156,11 +154,19 @@ class AudioGraphService(INodeGraphView):
             if len(candidate_edges) > GraphConstants.MAX_EDGES:
                 return GraphConstants.MSG_MAX_EDGES
             with self.__m_lock:
-                return ExecutionPlanCompiler.s_FindWiringProblem(
-                    self.__m_nodes, list(dict.fromkeys(candidate_edges))
-                )
+                return self.__m_check_locked(list(dict.fromkeys(candidate_edges)))
         except Exception as exc:
             raise RuntimeError("Failed to check the wires") from exc
+        finally:
+            pass
+
+    def __m_check_locked(self, edges: list[GraphEdge]) -> str:
+        """Return the wiring rule these edges break, with the filter's display name, or ""."""
+        try:
+            names = {node_id: node.m_get_name() for node_id, node in self.__m_nodes.items()}
+            return ExecutionPlanCompiler.s_FindWiringProblem(names, edges)
+        except Exception:
+            raise
         finally:
             pass
 

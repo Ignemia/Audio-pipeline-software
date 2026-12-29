@@ -10,7 +10,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_graph import GraphEdge, INodeGraphView, InputPortRole
+from src.dsp_graph import FilterMessage, GraphEdge, INodeGraphView, InputPortRole
 
 
 class RuntimeEnvironmentPolicy:
@@ -25,6 +25,9 @@ class RuntimeEnvironmentPolicy:
         try:
             self.__m_mode: RuntimeEnvironmentMode = mode
             self.__m_catalog_ids: tuple[str, ...] = tuple(meta.m_node_id for meta in catalog)
+            self.__m_names: dict[str, str] = {
+                meta.m_node_id: meta.m_display_name for meta in catalog
+            }
             self.__m_locked_ids: tuple[str, ...] = tuple(
                 meta.m_node_id
                 for meta in catalog
@@ -71,6 +74,18 @@ class RuntimeEnvironmentPolicy:
         finally:
             pass
 
+    def m_get_filter_name(self, node_id: str, graph: INodeGraphView | None) -> str:
+        """Return the display name of a filter from the catalog or the graph, else ""."""
+        try:
+            if node_id in self.__m_names:
+                return self.__m_names[node_id]
+            node = graph.m_get_node(node_id).m_get_data() if graph is not None else None
+            return node.m_get_name() if node is not None else ""
+        except Exception:
+            return ""
+        finally:
+            pass
+
     def m_is_node_usable(self, node: AudioNode) -> bool:
         """Return True if node is implemented and therefore permitted to operate."""
         try:
@@ -101,10 +116,14 @@ class RuntimeEnvironmentPolicy:
         try:
             if self.m_is_node_id_usable(node_id, graph):
                 return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
-            message = f"{EnvironmentConstants.MSG_NODE_LOCKED_PREFIX}: '{node_id}'"
             if node_id not in self.__m_locked_ids and graph.m_get_node(node_id).m_is_err():
-                unknown = EnvironmentConstants.MSG_NODE_UNKNOWN.format(node_id=node_id)
-                return ServiceResult.s_Err(unknown, code=StatusCode.NOT_FOUND, data=False)
+                return ServiceResult.s_Err(
+                    EnvironmentConstants.MSG_NODE_UNKNOWN, code=StatusCode.NOT_FOUND, data=False
+                )
+            message = FilterMessage.s_Name(
+                EnvironmentConstants.MSG_NODE_LOCKED_PREFIX,
+                self.m_get_filter_name(node_id, graph),
+            )
             return ServiceResult.s_Err(message, code=StatusCode.INVALID_PARAMETER, data=False)
         except Exception as exc:
             return LoggedFailure.s_Answer(
@@ -125,16 +144,16 @@ class RuntimeEnvironmentPolicy:
         """Refuse edges that reach a locked node."""
         try:
             for edge in edges:
-                src = edge.m_source_id
-                dst = edge.m_target_id
-                if not self.m_is_node_id_usable(src, graph) or not self.m_is_node_id_usable(
-                    dst, graph
-                ):
-                    return ServiceResult.s_Err(
-                        f"{EnvironmentConstants.MSG_EDGE_LOCKED}: '{src}' -> '{dst}'",
-                        code=StatusCode.INVALID_PARAMETER,
-                        data=False,
-                    )
+                for node_id in (edge.m_source_id, edge.m_target_id):
+                    if not self.m_is_node_id_usable(node_id, graph):
+                        return ServiceResult.s_Err(
+                            FilterMessage.s_Name(
+                                EnvironmentConstants.MSG_EDGE_LOCKED,
+                                self.m_get_filter_name(node_id, graph),
+                            ),
+                            code=StatusCode.INVALID_PARAMETER,
+                            data=False,
+                        )
             return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
         except Exception as exc:
             return LoggedFailure.s_Answer(
@@ -157,7 +176,10 @@ class RuntimeEnvironmentPolicy:
             for nid in node_ids:
                 if not self.m_is_node_id_usable(nid, graph):
                     return ServiceResult.s_Err(
-                        f"{EnvironmentConstants.MSG_AUDITION_LOCKED}: '{nid}'",
+                        FilterMessage.s_Name(
+                            EnvironmentConstants.MSG_AUDITION_LOCKED,
+                            self.m_get_filter_name(nid, graph),
+                        ),
                         code=StatusCode.INVALID_PARAMETER,
                         data=False,
                     )

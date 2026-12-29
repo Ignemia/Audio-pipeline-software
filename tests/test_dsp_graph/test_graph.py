@@ -155,7 +155,7 @@ class TestAudioGraphService:
             pass
 
     @pytest.mark.parametrize(
-        ("wires", "message"),
+        ("wires", "message", "name"),
         [
             (
                 [
@@ -165,6 +165,7 @@ class TestAudioGraphService:
                     GraphEdge("eq", "output"),
                 ],
                 GraphConstants.MSG_INPUT_TAKEN,
+                "OUTPUT",
             ),
             (
                 [
@@ -173,6 +174,7 @@ class TestAudioGraphService:
                     GraphEdge("anc_filter", "output"),
                 ],
                 GraphConstants.MSG_NODE_WITHOUT_INPUT,
+                "EQ",
             ),
             (
                 [
@@ -182,20 +184,21 @@ class TestAudioGraphService:
                     GraphEdge("gate", "output", InputPortRole.ANC_REF),
                 ],
                 GraphConstants.MSG_NO_REFERENCE_INPUT,
+                "OUTPUT",
             ),
         ],
         ids=["two_wires_into_one_input", "node_without_input", "no_reference_input"],
     )
     def test_wires_that_are_no_chain_are_refused(
-        self, wires: list[GraphEdge], message: str
+        self, wires: list[GraphEdge], message: str, name: str
     ) -> None:
-        """Nodes run one after another, so both kinds would put eq in series on the voice."""
+        """Nodes run one after another; the refusal has the filter's display name (NEW-74)."""
         try:
             graph = self.s_BuildGraphWithNodes(("input", "gate", "eq", "anc_filter", "output"))
             before = graph.m_get_active_plan()
             refused = graph.m_replace_edges(wires)
             assert refused.m_get_code() == StatusCode.INVALID_PARAMETER
-            assert refused.m_get_message().startswith(message)
+            assert refused.m_get_message() == f"{message}: '{name}'"
             assert graph.m_get_active_plan() is before and graph.m_get_edges() == []
             assert graph.m_find_wiring_problem(wires) == refused.m_get_message()
             loose = [GraphEdge("input", "output"), GraphEdge("eq", "gate")]

@@ -105,9 +105,7 @@ class TestRuntimeEnvironmentPolicy:
 
             # An unknown id is reported as unknown, not as a node that is still to be built.
             ghost = policy.m_validate_node_id("ghost", graph)
-            assert ghost.m_get_message() == EnvironmentConstants.MSG_NODE_UNKNOWN.format(
-                node_id="ghost"
-            )
+            assert ghost.m_get_message() == EnvironmentConstants.MSG_NODE_UNKNOWN
             assert gate_res.m_get_message().startswith(EnvironmentConstants.MSG_NODE_LOCKED_PREFIX)
         except Exception:
             raise

@@ -114,7 +114,7 @@ class TestLockedStubsInNormalMode:
             )
             for answer in answers:
                 assert answer.m_is_err()
-                assert "not available yet" in answer.m_get_message()
+                assert "not available yet: 'ANC " in answer.m_get_message()  # its display name
                 assert "test" not in answer.m_get_message().lower()
         except Exception:
             raise

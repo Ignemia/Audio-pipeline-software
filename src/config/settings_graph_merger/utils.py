@@ -5,7 +5,13 @@ from collections.abc import Callable
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.diagnostics import LoggedFailure, RuntimeEventCategory
-from src.dsp_graph import ExecutionPlanCompiler, GraphConstants, GraphEdge, InputPortRole
+from src.dsp_graph import (
+    ExecutionPlanCompiler,
+    FilterMessage,
+    GraphConstants,
+    GraphEdge,
+    InputPortRole,
+)
 
 
 def Config_Describe_Edge(edge: GraphEdge) -> str:
@@ -24,24 +30,29 @@ def Config_Describe_Edge(edge: GraphEdge) -> str:
 def Config_Describe_Edge_Rejection(
     edge: GraphEdge,
     active_ids: set[str],
-    known_ids: set[str],
+    names: dict[str, str],
     seen: set[GraphEdge],
     kept: list[GraphEdge],
     is_node_usable: Callable[[str], bool],
 ) -> str | None:
-    """Return why one parsed edge cannot enter the merged graph, or None to keep it."""
+    """Return why one parsed edge cannot enter the merged graph, or None to keep it.
+
+    names has the display name of every node id the app knows.
+    """
     try:
         for nid in (edge.m_source_id, edge.m_target_id):
-            if nid not in known_ids:
-                return f"{SettingsImportConstants.MSG_EDGE_NODE_UNKNOWN}: '{nid}'"
+            if nid not in names:
+                return SettingsImportConstants.MSG_EDGE_NODE_UNKNOWN
             if not is_node_usable(nid):
-                return f"{SettingsImportConstants.MSG_NODE_LOCKED}: '{nid}'"
+                return FilterMessage.s_Name(SettingsImportConstants.MSG_NODE_LOCKED, names[nid])
         for nid in (edge.m_source_id, edge.m_target_id):
             if nid not in active_ids:
-                return f"{SettingsImportConstants.MSG_EDGE_NODE_INACTIVE}: '{nid}'"
+                return FilterMessage.s_Name(
+                    SettingsImportConstants.MSG_EDGE_NODE_INACTIVE, names[nid]
+                )
         if edge in seen:
             return SettingsImportConstants.MSG_EDGE_DUPLICATE
-        return ExecutionPlanCompiler.s_FindWireProblem(known_ids, [*kept, edge]) or None
+        return ExecutionPlanCompiler.s_FindWireProblem(names, [*kept, edge]) or None
     except Exception as exc:
         return LoggedFailure.s_Answer(
             SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
@@ -52,7 +63,7 @@ def Config_Describe_Edge_Rejection(
 
 def Config_Drop_Unfed_Wires(
     kept: list[GraphEdge],
-    known_ids: set[str],
+    names: dict[str, str],
     paths: dict[GraphEdge, str],
     list_path: str,
     report: SettingsImportReport,
@@ -63,8 +74,8 @@ def Config_Drop_Unfed_Wires(
     """
     try:
         remaining = list(kept)
-        while unfed := ExecutionPlanCompiler.s_FindUnfedSource(known_ids, remaining):
-            reason = f"{GraphConstants.MSG_NODE_WITHOUT_INPUT}: '{unfed}'"
+        while unfed := ExecutionPlanCompiler.s_FindUnfedSource(names, remaining):
+            reason = FilterMessage.s_Name(GraphConstants.MSG_NODE_WITHOUT_INPUT, names[unfed])
             for edge in list(remaining):
                 if edge.m_source_id == unfed and edge.m_target_port == InputPortRole.MAIN:
                     remaining.remove(edge)
