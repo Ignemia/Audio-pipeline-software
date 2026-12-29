@@ -24,7 +24,6 @@ class AudioGraphService(INodeGraphView):
                 m_version=0,
                 m_ordered_nodes=(),
                 m_ordered_ids=(),
-                m_inputs_by_node={},
                 m_has_complete_path=False,
                 m_nodes_by_id={},
             )

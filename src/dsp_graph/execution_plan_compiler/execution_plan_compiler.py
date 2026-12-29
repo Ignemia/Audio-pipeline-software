@@ -23,15 +23,10 @@ class ExecutionPlanCompiler:
                 )
             reachable, has_complete = ExecutionPlanCompiler.s_FindActiveNodes(nodes, edges)
             active_ids = tuple(nid for nid in ordered_all if nid in reachable)
-            inputs_by_node: dict[str, list[GraphEdge]] = {}
-            for edge in edges:
-                if edge.m_source_id in reachable and edge.m_target_id in reachable:
-                    inputs_by_node.setdefault(edge.m_target_id, []).append(edge)
             plan = CompiledExecutionPlan(
                 m_version=version,
                 m_ordered_nodes=tuple(nodes[nid] for nid in active_ids),
                 m_ordered_ids=active_ids,
-                m_inputs_by_node={nid: tuple(inputs) for nid, inputs in inputs_by_node.items()},
                 m_has_complete_path=has_complete,
                 m_nodes_by_id=dict(nodes),
             )

@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 
 from src.dsp_core import AudioNode
-from src.dsp_graph.graph_edge import GraphEdge
 from src.dsp_graph.graph_json_keys import GraphJsonKeys
 
 
@@ -14,7 +13,6 @@ class CompiledExecutionPlan:
     m_version: int
     m_ordered_nodes: tuple[AudioNode, ...]
     m_ordered_ids: tuple[str, ...]
-    m_inputs_by_node: dict[str, tuple[GraphEdge, ...]]
     m_has_complete_path: bool
     m_nodes_by_id: dict[str, AudioNode]
 
@@ -31,15 +29,6 @@ class CompiledExecutionPlan:
         """Return every node of the graph, wired or not, without the graph's lock."""
         try:
             return tuple(self.m_nodes_by_id.values())
-        except Exception:
-            return ()
-        finally:
-            pass
-
-    def m_get_inputs_for_node(self, node_id: str) -> tuple[GraphEdge, ...]:
-        """Return incoming edges targeting node_id."""
-        try:
-            return self.m_inputs_by_node.get(node_id, ())
         except Exception:
             return ()
         finally:

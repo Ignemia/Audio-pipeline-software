@@ -16,7 +16,6 @@ from src.dsp_graph.graph_json_keys import GraphJsonKeys
 from src.dsp_graph.i_node_graph_view import INodeGraphView
 from src.dsp_graph.pipeline_block_output import PipelineBlockOutput
 from src.dsp_graph.pipeline_fault_summary import PipelineFaultSummary
-from src.dsp_graph.shadow_slot import ShadowSlot
 
 __all__ = [
     "INodeGraphView",
@@ -30,7 +29,6 @@ __all__ = [
     "AuditionMode",
     "AuditionConstants",
     "AuditionSelection",
-    "ShadowSlot",
     "AuditionShadowPool",
     "PipelineBlockOutput",
     "PipelineFaultSummary",
