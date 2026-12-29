@@ -181,16 +181,12 @@ class SettingsController(BaseApiController):
                     self.__m_graph, self.__m_env_policy, raw_doc
                 )
                 if validation.m_is_err():
-                    return ServiceResult.s_Err(
-                        validation.m_get_message(), code=validation.m_get_code()
-                    )
+                    return validation.m_as_error()
 
                 replacement = self.__m_state_store.m_replace_document(raw_doc, strict=True)
                 doc = replacement.m_get_data()
                 if replacement.m_is_err() or doc is None:
-                    return ServiceResult.s_Err(
-                        replacement.m_get_message(), code=replacement.m_get_code()
-                    )
+                    return replacement.m_as_error()
 
                 hydration = self.__m_hydrator.m_hydrate_runtime(doc, preserve_monitor=True)
                 message = self.m_add_warnings(
@@ -213,9 +209,7 @@ class SettingsController(BaseApiController):
         try:
             flush_res = self.__m_state_store.m_flush_now()
             if flush_res.m_is_err():
-                return ServiceResult.s_Err(
-                    flush_res.m_get_message(), code=flush_res.m_get_code()
-                )
+                return flush_res.m_as_error()
             return ServiceResult.s_Ok(
                 SettingsAnswerBuilder.s_WithStatus(self.__m_state_store, {}),
                 flush_res.m_get_message(),
@@ -236,9 +230,7 @@ class SettingsController(BaseApiController):
                 reset_res = self.__m_state_store.m_reset_to_defaults()
                 fresh_doc = reset_res.m_get_data()
                 if reset_res.m_is_err() or fresh_doc is None:
-                    return ServiceResult.s_Err(
-                        reset_res.m_get_message(), code=reset_res.m_get_code()
-                    )
+                    return reset_res.m_as_error()
 
                 hydration = self.__m_hydrator.m_hydrate_runtime(fresh_doc, preserve_monitor=False)
                 message = self.m_add_warnings(
@@ -264,9 +256,7 @@ class SettingsController(BaseApiController):
             )
             document = build_res.m_get_data()
             if build_res.m_is_err() or document is None:
-                return ServiceResult.s_Err(
-                    build_res.m_get_message(), code=build_res.m_get_code()
-                )
+                return build_res.m_as_error()
             filename = self.__m_exporter.m_build_filename(datetime.now(timezone.utc))
             disposition = ControllerConstants.CONTENT_DISPOSITION_TEMPLATE.format(filename=filename)
             return ServiceResult.s_Ok(
@@ -314,9 +304,7 @@ class SettingsController(BaseApiController):
                     self.__m_graph, self.__m_env_policy, document.m_to_dict()
                 )
                 if checked.m_is_err():
-                    return ServiceResult.s_Err(
-                        checked.m_get_message(), code=checked.m_get_code()
-                    )
+                    return checked.m_as_error()
                 return self.m_apply_imported_document(document)
         except Exception as exc:
             return ServiceResult.s_Err(f"Settings apply failed: {exc}")
@@ -332,29 +320,21 @@ class SettingsController(BaseApiController):
             hydration_res = self.__m_hydrator.m_hydrate_runtime(document, preserve_monitor=True)
             hydration = hydration_res.m_get_data()
             if hydration_res.m_is_err():
-                return ServiceResult.s_Err(
-                    hydration_res.m_get_message(),
-                    code=hydration_res.m_get_code(),
-                    data={
-                        ApiResponseKeys.HYDRATION: hydration,
-                        ApiResponseKeys.LIVE_APPLIED: False,
-                        ApiResponseKeys.PERSISTED: False,
-                    },
-                )
+                return hydration_res.m_as_error({
+                    ApiResponseKeys.HYDRATION: hydration,
+                    ApiResponseKeys.LIVE_APPLIED: False,
+                    ApiResponseKeys.PERSISTED: False,
+                })
             document, _removed_count = self.__m_hydrator.m_strip_invalid_params(document)
             replace_res = self.__m_state_store.m_store_document(document)
             stored = replace_res.m_get_data()
             if replace_res.m_is_err() or stored is None:
-                return ServiceResult.s_Err(
-                    replace_res.m_get_message(),
-                    code=replace_res.m_get_code(),
-                    data={
-                        ApiResponseKeys.SETTINGS: document.m_to_dict(),
-                        ApiResponseKeys.HYDRATION: hydration,
-                        ApiResponseKeys.LIVE_APPLIED: True,
-                        ApiResponseKeys.PERSISTED: False,
-                    },
-                )
+                return replace_res.m_as_error({
+                    ApiResponseKeys.SETTINGS: document.m_to_dict(),
+                    ApiResponseKeys.HYDRATION: hydration,
+                    ApiResponseKeys.LIVE_APPLIED: True,
+                    ApiResponseKeys.PERSISTED: False,
+                })
             message = self.m_add_warnings(
                 replace_res.m_get_message(), self.__m_notify_hydrated()
             )

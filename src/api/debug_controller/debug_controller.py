@@ -182,7 +182,7 @@ class DebugController(BaseApiController):
             res = RuntimeLogTailReader.s_ReadTail(path, lines)
             entries = res.m_get_data()
             if res.m_is_err() or entries is None:
-                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+                return res.m_as_error()
             found: dict[str, object] = {
                 ApiResponseKeys.ENTRIES: entries,
                 ApiResponseKeys.PATH: str(path),
@@ -248,7 +248,7 @@ class DebugController(BaseApiController):
             )
             manifest = res.m_get_data()
             if res.m_is_err() or manifest is None:
-                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+                return res.m_as_error()
             RuntimeLog.s_Info(
                 f"capture armed: {manifest.m_get_capture_id()}",
                 RuntimeEventCategory.PROBE,
@@ -290,7 +290,7 @@ class DebugController(BaseApiController):
             res = self.__m_capture.m_get_capture(capture_id)
             manifest = res.m_get_data()
             if res.m_is_err() or manifest is None:
-                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+                return res.m_as_error()
             return ServiceResult.s_Ok(manifest.m_to_dict(), DebugRouteConstants.MSG_CAPTURE)
         except Exception as exc:
             return ServiceResult.s_Err(f"Capture lookup failed: {exc}")

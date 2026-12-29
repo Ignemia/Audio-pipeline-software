@@ -146,7 +146,7 @@ class HighPassFilterNode(AudioNode):
         try:
             parsed = self.__m_config.m_parse(param_name, value)
             if parsed.m_is_err():
-                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                return parsed.m_as_error(False)
             return super().m_validate_parameter(param_name, value)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -177,7 +177,7 @@ class HighPassFilterNode(AudioNode):
             parsed = self.__m_config.m_parse(param_name, value)
             canonical = parsed.m_get_data()
             if parsed.m_is_err():
-                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                return parsed.m_as_error(False)
             before = self.__m_config.m_snapshot_params()
             if self.__m_config.m_store(param_name, canonical) and not self.__m_apply(param_name):
                 self.__m_config.m_store(param_name, before[param_name])

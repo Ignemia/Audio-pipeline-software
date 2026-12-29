@@ -38,9 +38,7 @@ class SettingsAnswerBuilder:
                 },
             )
             if hydration.m_is_err():
-                return ServiceResult.s_Err(
-                    hydration.m_get_message(), code=hydration.m_get_code(), data=data
-                )
+                return hydration.m_as_error(data)
             return ServiceResult.s_Ok(data, message)
         except Exception:
             raise

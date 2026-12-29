@@ -105,7 +105,7 @@ class AuditionController(BaseApiController):
             normalized = [NodeIdNormalizer.s_Normalize(str(nid)) for nid in raw_ids]
             env_res = self.__m_env_policy.m_validate_audition_ids(normalized, self.__m_graph)
             if env_res.m_is_err():
-                return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
+                return env_res.m_as_error()
             for nid in normalized:
                 if self.__m_graph.m_get_node(nid).m_is_err():
                     return ServiceResult.s_Err(
@@ -134,9 +134,7 @@ class AuditionController(BaseApiController):
                 selection, self.__m_executor.m_execute
             )
             if select_res.m_is_err():
-                return ServiceResult.s_Err(
-                    select_res.m_get_message(), code=select_res.m_get_code()
-                )
+                return select_res.m_as_error()
             captured = self.__m_speaker_capture.m_sync()
             if self.__m_state_store is not None:
                 store_res = self.__m_state_store.m_update_audition_selection(selection)

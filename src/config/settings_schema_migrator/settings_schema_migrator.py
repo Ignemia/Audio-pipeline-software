@@ -383,7 +383,7 @@ class SettingsSchemaMigrator:
             version = SettingsSchemaMigrator.s_ParseSchemaVersion(raw_ver)
             parsed_ver = version.m_get_data()
             if version.m_is_err() or parsed_ver is None:
-                return ServiceResult.s_Err(version.m_get_message(), code=version.m_get_code())
+                return version.m_as_error()
 
             upgraded = deepcopy(raw)
             for run_upgrade in SettingsSchemaMigrator.s_UpgradeSteps()[parsed_ver:]:

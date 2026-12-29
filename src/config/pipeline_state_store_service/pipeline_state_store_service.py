@@ -71,9 +71,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 load_res = self.__m_repository.m_load()
                 outcome = load_res.m_get_data()
                 if load_res.m_is_err() or outcome is None:
-                    return ServiceResult.s_Err(
-                        load_res.m_get_message(), code=load_res.m_get_code()
-                    )
+                    return load_res.m_as_error()
 
                 if (
                     outcome.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
@@ -208,7 +206,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 if flushed.m_is_err():
                     self.__m_document = previous
                     self.__m_dirty, self.__m_revision = prev_dirty, prev_revision
-                    return ServiceResult.s_Err(flushed.m_get_message(), code=flushed.m_get_code())
+                    return flushed.m_as_error()
                 return ServiceResult.s_Ok(self.__m_document, changed.m_get_message())
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_UPDATE_FAILED, exc)
@@ -224,16 +222,12 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 apply_res = Config_Apply_Global_Patch(self.__m_document, patch)
                 apply_data = apply_res.m_get_data()
                 if apply_res.m_is_err() or apply_data is None:
-                    return ServiceResult.s_Err(
-                        apply_res.m_get_message(), code=apply_res.m_get_code()
-                    )
+                    return apply_res.m_as_error()
                 next_doc, next_global = apply_data
                 self.__m_replace_internal_locked(next_doc)
                 flush_res = self.m_flush_now()
                 if flush_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        flush_res.m_get_message(), code=flush_res.m_get_code()
-                    )
+                    return flush_res.m_as_error()
                 return ServiceResult.s_Ok(
                     next_global, StateStoreConstants.MSG_GLOBAL_UPDATED
                 )
@@ -274,9 +268,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 self.__m_replace_internal_locked(next_doc)
                 flush_res = self.m_flush_now()
                 if flush_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        flush_res.m_get_message(), code=flush_res.m_get_code()
-                    )
+                    return flush_res.m_as_error()
                 return ServiceResult.s_Ok(updated, StateStoreConstants.MSG_NODE_UPDATED)
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_NODE_FAILED, exc)
@@ -302,11 +294,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 self.__m_replace_internal_locked(next_doc)
                 flush_res = self.m_flush_now()
                 if flush_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        flush_res.m_get_message(),
-                        code=flush_res.m_get_code(),
-                        data=False,
-                    )
+                    return flush_res.m_as_error(False)
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_GRAPH_UPDATED)
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_GRAPH_FAILED, exc, data=False)
@@ -369,11 +357,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 self.__m_replace_internal_locked(next_doc)
                 flush_res = self.m_flush_now()
                 if flush_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        flush_res.m_get_message(),
-                        code=flush_res.m_get_code(),
-                        data=False,
-                    )
+                    return flush_res.m_as_error(False)
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_AUDITION_UPDATED)
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_AUDITION_FAILED, exc, data=False)
@@ -404,9 +388,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             parse_res = Config_Migrate_And_Parse_Document(raw_data, strict)
             parsed_doc = parse_res.m_get_data()
             if parse_res.m_is_err() or parsed_doc is None:
-                return ServiceResult.s_Err(
-                    parse_res.m_get_message(), code=parse_res.m_get_code()
-                )
+                return parse_res.m_as_error()
 
             return self.m_store_document(parsed_doc)
         except Exception as exc:
@@ -423,9 +405,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 self.__m_replace_internal_locked(document)
                 flush_res = self.m_flush_now()
                 if flush_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        flush_res.m_get_message(), code=flush_res.m_get_code()
-                    )
+                    return flush_res.m_as_error()
                 return ServiceResult.s_Ok(
                     self.__m_document, StateStoreConstants.MSG_REPLACED
                 )
@@ -446,9 +426,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 self.__m_warnings.clear()
                 flush_res = self.m_flush_now()
                 if flush_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        flush_res.m_get_message(), code=flush_res.m_get_code()
-                    )
+                    return flush_res.m_as_error()
                 return ServiceResult.s_Ok(
                     self.__m_document, StateStoreConstants.MSG_RESET_OK
                 )
@@ -466,11 +444,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 stamped = self.__m_document.m_with_saved_timestamp(now_iso)
                 save_res = self.__m_repository.m_save(stamped)
                 if save_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        save_res.m_get_message(),
-                        code=save_res.m_get_code(),
-                        data=False,
-                    )
+                    return save_res.m_as_error(False)
                 self.__m_document = stamped
                 self.__m_dirty = False
                 self.__m_save_count += 1

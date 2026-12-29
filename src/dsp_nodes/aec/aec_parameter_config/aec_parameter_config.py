@@ -136,12 +136,12 @@ class AecParameterConfig:
                     value, spec.m_minimum, spec.m_maximum, spec.m_message
                 )
                 if number.m_is_err():
-                    return ServiceResult.s_Err(number.m_get_message(), code=number.m_get_code())
+                    return number.m_as_error()
                 return ServiceResult.s_Ok(number.m_get_data())
             if key in self.SWITCHES:
                 switch = DspValueValidator.s_ParseBool(value, AecConstants.MSG_INVALID_BOOL)
                 if switch.m_is_err():
-                    return ServiceResult.s_Err(switch.m_get_message(), code=switch.m_get_code())
+                    return switch.m_as_error()
                 return ServiceResult.s_Ok(switch.m_get_data())
             if key == AecParamKeys.REF_DEVICE:
                 if not isinstance(value, str):

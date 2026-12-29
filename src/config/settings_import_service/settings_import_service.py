@@ -41,11 +41,7 @@ class SettingsImportService:
                     refused[SettingsImportConstants.REFUSAL] = (
                         SettingsImportConstants.REFUSAL_NEWER_SCHEMA
                     )
-                return ServiceResult.s_Err(
-                    load_res.m_get_message(),
-                    code=load_res.m_get_code(),
-                    data=refused,
-                )
+                return load_res.m_as_error(refused)
             if report.m_is_empty():
                 report.m_add_note(SettingsImportConstants.MSG_IMPORT_EMPTY)
 

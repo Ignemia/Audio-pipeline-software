@@ -105,7 +105,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
         try:
             parsed = EqParameterRules.c_Parse(param_name, value)
             if parsed.m_is_err():
-                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                return parsed.m_as_error(False)
             return super().m_validate_parameter(param_name, value)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -132,7 +132,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
         try:
             parsed = EqParameterRules.c_Parse(param_name, value)
             if parsed.m_is_err():
-                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                return parsed.m_as_error(False)
             canonical = parsed.m_get_data()
             stored = list(canonical) if isinstance(canonical, list) else canonical
             known = param_name in EqParamKeys.ALL_KEYS  # other keys are kept by the base only
@@ -162,7 +162,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
         try:
             consistent = self.__m_config.m_check_consistency({})
             if consistent.m_is_err():
-                return ServiceResult.s_Err(consistent.m_get_message(), consistent.m_get_code())
+                return consistent.m_as_error()
             return self.__m_reporter.m_get_report(
                 self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate
             )

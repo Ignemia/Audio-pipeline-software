@@ -155,7 +155,7 @@ class SafetyLimiter(ILevelStage):
             parsed = self.s_ParseCeilingDb(value)
             ceiling_db = parsed.m_get_data()
             if parsed.m_is_err() or ceiling_db is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
+                return parsed.m_as_error()
             self.__m_ceiling_db = ceiling_db
             if not self.__m_ceiling_level.m_set_target(ceiling_db):
                 return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
@@ -171,7 +171,7 @@ class SafetyLimiter(ILevelStage):
             parsed = self.s_ParseReleaseMs(value)
             release_ms = parsed.m_get_data()
             if parsed.m_is_err() or release_ms is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
+                return parsed.m_as_error()
             self.__m_release_ms = release_ms
             if not self.__m_update_release_coeffs():
                 return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
@@ -187,7 +187,7 @@ class SafetyLimiter(ILevelStage):
             parsed = self.s_ParseLookaheadMs(value)
             lookahead_ms = parsed.m_get_data()
             if parsed.m_is_err() or lookahead_ms is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
+                return parsed.m_as_error()
             if not self.__m_geom.m_stage_lookahead_ms(lookahead_ms):
                 return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(lookahead_ms)
@@ -202,7 +202,7 @@ class SafetyLimiter(ILevelStage):
             parsed = self.s_ParseHoldMs(value)
             hold_ms = parsed.m_get_data()
             if parsed.m_is_err() or hold_ms is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
+                return parsed.m_as_error()
             if not self.__m_geom.m_stage_hold_ms(hold_ms):
                 return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(hold_ms)
@@ -219,7 +219,7 @@ class SafetyLimiter(ILevelStage):
             )
             enabled = parsed.m_get_data()
             if parsed.m_is_err() or enabled is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
+                return parsed.m_as_error()
             if not self.__m_geom.m_stage_true_peak(enabled):
                 return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(enabled)
@@ -236,7 +236,7 @@ class SafetyLimiter(ILevelStage):
             )
             enabled = parsed.m_get_data()
             if parsed.m_is_err() or enabled is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
+                return parsed.m_as_error()
             self.__m_auto_release = enabled
             return ServiceResult.s_Ok(enabled)
         except Exception as exc:

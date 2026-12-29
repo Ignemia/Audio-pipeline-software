@@ -61,9 +61,7 @@ class AudioGraphService(INodeGraphView):
                 compiled = self.__m_compile_locked(self.__m_edges)
                 if compiled.m_is_err():
                     del self.__m_nodes[node_id]
-                    return ServiceResult.s_Err(
-                        compiled.m_get_message(), code=compiled.m_get_code(), data=False
-                    )
+                    return compiled.m_as_error(False)
                 return ServiceResult.s_Ok(True, GraphConstants.MSG_NODE_REGISTERED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
@@ -90,9 +88,7 @@ class AudioGraphService(INodeGraphView):
                 compiled = self.__m_compile_locked(self.__m_edges)
                 if compiled.m_is_err():  # the plan still runs the node: keep the tables alike
                     self.__m_nodes, self.__m_edges = previous_nodes, previous_edges
-                    return ServiceResult.s_Err(
-                        compiled.m_get_message(), code=compiled.m_get_code(), data=False
-                    )
+                    return compiled.m_as_error(False)
                 return ServiceResult.s_Ok(True, GraphConstants.MSG_NODE_REMOVED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)

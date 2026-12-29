@@ -156,7 +156,7 @@ class EqParameterRules:
             for key, value in params.items():
                 parsed = cls.c_Parse(key, value)
                 if parsed.m_is_err():
-                    return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                    return parsed.m_as_error(False)
                 merged[key] = parsed.m_get_data()
             count = merged[EqParamKeys.BAND_COUNT]
             lists = (

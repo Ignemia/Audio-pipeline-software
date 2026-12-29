@@ -191,7 +191,7 @@ class SpectrumStreamService(BaseSseStreamService):
                 if publishing.m_is_err():
                     self.__m_registry.m_unregister(channel)
                     RuntimeLog.s_Error(publishing.m_get_message(), RuntimeEventCategory.API)
-                    return ServiceResult.s_Err(publishing.m_get_message(), StatusCode.ERROR)
+                    return publishing.m_as_error()
             return registered
         except Exception as exc:
             return ServiceResult.s_Err(f"Spectrum stream open failed: {exc}", StatusCode.ERROR)

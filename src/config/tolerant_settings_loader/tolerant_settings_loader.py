@@ -72,7 +72,7 @@ class TolerantSettingsLoader:
             resolved = Config_Resolve_Version(document, report)
             work = resolved.m_get_data()
             if resolved.m_is_err() or work is None:
-                return ServiceResult.s_Err(resolved.m_get_message(), code=resolved.m_get_code())
+                return resolved.m_as_error()
 
             merged_nodes = self.m_merge_nodes(
                 work.get(SettingsJsonKeys.NODES),

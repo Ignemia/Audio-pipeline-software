@@ -61,7 +61,7 @@ class UsageProfileService:
             chosen = UsageProfileCatalog.s_Get(profile)
             nodes = chosen.m_get_data()
             if chosen.m_is_err() or nodes is None:
-                return ServiceResult.s_Err(chosen.m_get_message(), chosen.m_get_code())
+                return chosen.m_as_error()
             if has_earbuds and UsageProfileCatalog.s_AsksForEarbuds(profile):
                 nodes.pop(NodeIds.AEC, None)
             document = self.__m_store.m_get_document_snapshot()
@@ -73,7 +73,7 @@ class UsageProfileService:
             )
             shared = changed.m_get_data()
             if changed.m_is_err() or shared is None:
-                return ServiceResult.s_Err(changed.m_get_message(), changed.m_get_code())
+                return changed.m_as_error()
             chain = [GraphConstants.INPUT_NODE_ID, *nodes, GraphConstants.OUTPUT_NODE_ID]
             places = {
                 dom_id: NodePosition2D(spot[SettingsJsonKeys.X], spot[SettingsJsonKeys.Y])
@@ -129,7 +129,7 @@ class UsageProfileService:
             built = self.m_build(profile, has_earbuds)
             document = built.m_get_data()
             if built.m_is_err() or document is None:
-                return ServiceResult.s_Err(built.m_get_message(), built.m_get_code())
+                return built.m_as_error()
             return self.__m_apply(document)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
@@ -143,7 +143,7 @@ class UsageProfileService:
                 {SettingsJsonKeys.USAGE_PROFILE: UsageProfile.SKIPPED.value}
             )
             if saved.m_is_err():
-                return ServiceResult.s_Err(saved.m_get_message(), saved.m_get_code())
+                return saved.m_as_error()
             return ServiceResult.s_Ok({}, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)

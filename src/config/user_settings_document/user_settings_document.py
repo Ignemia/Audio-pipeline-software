@@ -270,7 +270,7 @@ class UserSettingsDocument:
             version = SettingsSchemaMigrator.s_ParseSchemaVersion(raw_ver)
             parsed_ver = version.m_get_data()
             if version.m_is_err() or parsed_ver is None:
-                return ServiceResult.s_Err(version.m_get_message(), code=version.m_get_code())
+                return version.m_as_error()
 
             app_ver = str(raw.get(SettingsJsonKeys.APP_VERSION, AppMetadata.VERSION))
             saved_iso = str(

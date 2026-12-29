@@ -50,11 +50,11 @@ class EqPresetRules:
             for key in keys:
                 parsed = EqParameterRules.c_Parse(key, raw[key])
                 if parsed.m_is_err():
-                    return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code())
+                    return parsed.m_as_error()
                 curve[key] = parsed.m_get_data()
             consistent = EqParameterRules.c_CheckConsistency(curve)
             if consistent.m_is_err():
-                return ServiceResult.s_Err(consistent.m_get_message(), consistent.m_get_code())
+                return consistent.m_as_error()
             return ServiceResult.s_Ok(curve)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)

@@ -6,6 +6,7 @@ from src.dsp_core.enums import StatusCode
 from src.dsp_core.service_result_keys import ServiceResultKeys
 
 T = TypeVar("T")
+U = TypeVar("U")
 
 
 class ServiceResult(Generic[T]):
@@ -119,6 +120,16 @@ class ServiceResult(Generic[T]):
             return code
         except Exception:
             return StatusCode.ERROR
+        finally:
+            pass
+
+    def m_as_error(self, data: U | None = None) -> "ServiceResult[U]":
+        """Hand this failure on with its message and code; data is what the caller returns."""
+        try:
+            code = StatusCode.ERROR if self.__m_success else self.__m_code
+            return ServiceResult.s_Err(self.__m_message, code, data)
+        except Exception as exc:
+            raise RuntimeError("Failed to hand on a ServiceResult") from exc
         finally:
             pass
 

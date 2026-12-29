@@ -44,7 +44,7 @@ class LimiterParameterConfig:
             else:
                 return ServiceResult.s_Ok(value)
             if parsed.m_is_err() or parsed.m_get_data() is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
+                return parsed.m_as_error()
             return ServiceResult.s_Ok(parsed.m_get_data())
         except Exception as exc:
             return ServiceResult.s_Err(

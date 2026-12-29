@@ -57,7 +57,7 @@ class VadRunnerFactory(IVadRunnerFactory):
             runner = runner_class()
             loaded = runner.m_load(model_path)
             if loaded.m_is_err():
-                return ServiceResult.s_Err(loaded.m_get_message(), loaded.m_get_code())
+                return loaded.m_as_error()
             return ServiceResult.s_Ok(runner, SpeechGateConstants.MSG_RUNNER_OK)
         except Exception as exc:
             failed = f"{SpeechGateConstants.MSG_RUNNER_FAILED}: {exc}"

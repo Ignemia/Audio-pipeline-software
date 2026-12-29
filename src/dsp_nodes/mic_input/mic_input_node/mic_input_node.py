@@ -117,7 +117,7 @@ class MicInputNode(IoLevelNode):
                 return super().m_validate_parameter(param_name, value)
             parsed = self.c_ParseFlag(param_name, value)
             if parsed.m_is_err() or parsed.m_get_data() is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                return parsed.m_as_error(False)
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.INVALID_PARAMETER, False)
@@ -132,7 +132,7 @@ class MicInputNode(IoLevelNode):
             parsed = self.c_ParseFlag(param_name, value)
             flag = parsed.m_get_data()
             if parsed.m_is_err() or flag is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                return parsed.m_as_error(False)
             if param_name == IoNodeParamKeys.DC_BLOCK:
                 self.__m_dc_block = flag
             elif not self.m_gain.m_set_invert(flag):

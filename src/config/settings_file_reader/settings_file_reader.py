@@ -52,12 +52,12 @@ class SettingsFileReader:
             mig_res = SettingsSchemaMigrator.s_Migrate(decoded)
             mig_data = mig_res.m_get_data()
             if mig_res.m_is_err() or mig_data is None:
-                return ServiceResult.s_Err(mig_res.m_get_message(), code=mig_res.m_get_code())
+                return mig_res.m_as_error()
 
             doc_res = UserSettingsDocument.s_FromDict(mig_data, strict=False)
             doc = doc_res.m_get_data()
             if doc_res.m_is_err() or doc is None:
-                return ServiceResult.s_Err(doc_res.m_get_message(), code=doc_res.m_get_code())
+                return doc_res.m_as_error()
 
             return ServiceResult.s_Ok(SettingsFileContent(doc, migrated, raw_text))
         except Exception as exc:

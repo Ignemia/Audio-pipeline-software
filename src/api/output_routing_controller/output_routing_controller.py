@@ -382,9 +382,7 @@ class OutputRoutingController(BaseApiController):
                 if self.__m_store is not None:
                     store_res = self.__m_store.m_update_global_settings(patch)
                     if store_res.m_is_err():
-                        return ServiceResult.s_Err(
-                            store_res.m_get_message(), code=store_res.m_get_code()
-                        )
+                        return store_res.m_as_error()
                 self.__m_routing = routing
                 self.__m_monitor_name = raw_mon.strip()
                 is_applied = True

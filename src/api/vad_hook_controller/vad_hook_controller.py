@@ -91,7 +91,7 @@ class VadHookController(BaseApiController):
                 )
             res = self.__m_broadcaster.m_inject_test_event(active, hold)
             if res.m_is_err():
-                return ServiceResult.s_Err(res.m_get_message(), StatusCode.ERROR)
+                return res.m_as_error()
             return ServiceResult.s_Ok(
                 {ApiResponseKeys.ACTIVE: active, VadHookConstants.KEY_HOLD_MS: hold},
                 VadHookConstants.MSG_TEST_SENT,

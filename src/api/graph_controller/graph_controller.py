@@ -95,16 +95,14 @@ class GraphController(BaseApiController):
 
             env_res = self.__m_env_policy.m_validate_edges(parsed, self.__m_graph)
             if env_res.m_is_err():
-                return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
+                return env_res.m_as_error()
 
             replace_res = self.__m_executor.m_execute(
                 lambda: self.__m_graph.m_replace_edges(parsed)
             )
             plan = replace_res.m_get_data()
             if replace_res.m_is_err() or plan is None:
-                return ServiceResult.s_Err(
-                    replace_res.m_get_message(), code=replace_res.m_get_code()
-                )
+                return replace_res.m_as_error()
 
             # Before saving: a change that is not saved stays live.
             captured = self.__m_speaker_capture.m_sync()

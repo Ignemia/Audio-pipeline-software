@@ -104,7 +104,7 @@ def Config_Apply_Global_Patch(
         upd_res = cur_global.m_with_updates(patch)
         next_global = upd_res.m_get_data()
         if upd_res.m_is_err() or next_global is None:
-            return ServiceResult.s_Err(upd_res.m_get_message(), code=upd_res.m_get_code())
+            return upd_res.m_as_error()
 
         nodes = document.m_get_nodes()
         if SettingsJsonKeys.APP_MODE in patch:
@@ -160,12 +160,12 @@ def Config_Migrate_And_Parse_Document(
         mig_res = SettingsSchemaMigrator.s_Migrate(raw_data)
         mig_data = mig_res.m_get_data()
         if mig_res.m_is_err() or mig_data is None:
-            return ServiceResult.s_Err(mig_res.m_get_message(), code=mig_res.m_get_code())
+            return mig_res.m_as_error()
 
         doc_res = UserSettingsDocument.s_FromDict(mig_data, strict=strict)
         parsed_doc = doc_res.m_get_data()
         if doc_res.m_is_err() or parsed_doc is None:
-            return ServiceResult.s_Err(doc_res.m_get_message(), code=doc_res.m_get_code())
+            return doc_res.m_as_error()
         return ServiceResult.s_Ok(parsed_doc)
     except Exception as exc:
         return Config_Failed(

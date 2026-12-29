@@ -75,7 +75,7 @@ class EqPresetLibraryService:
             saved = self.__m_store.m_update_document(change)
             document = saved.m_get_data()
             if saved.m_is_err() or document is None:
-                return ServiceResult.s_Err(saved.m_get_message(), saved.m_get_code())
+                return saved.m_as_error()
             view = self.c_View(document.m_get_eq_presets())
             return ServiceResult.s_Ok(view, saved.m_get_message())
         except Exception as exc:
@@ -108,7 +108,7 @@ class EqPresetLibraryService:
                     added = document.m_get_eq_presets().m_with_own(preset)
                     library = added.m_get_data()
                     if added.m_is_err() or library is None:
-                        return ServiceResult.s_Err(added.m_get_message(), added.m_get_code())
+                        return added.m_as_error()
                     return ServiceResult.s_Ok(
                         document.m_with_updates(eq_presets=library),
                         EqPresetLibraryConstants.MSG_SAVED,
@@ -172,7 +172,7 @@ class EqPresetLibraryService:
                         changed = library.m_with_builtin_hidden(preset_id, bool(hidden))
                     next_library = changed.m_get_data()
                     if changed.m_is_err() or next_library is None:
-                        return ServiceResult.s_Err(changed.m_get_message(), changed.m_get_code())
+                        return changed.m_as_error()
                     return ServiceResult.s_Ok(
                         document.m_with_updates(eq_presets=next_library),
                         EqPresetLibraryConstants.MSG_CHANGED

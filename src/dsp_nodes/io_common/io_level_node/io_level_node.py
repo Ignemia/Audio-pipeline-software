@@ -145,7 +145,7 @@ class IoLevelNode(AudioNode):
             else:
                 return super().m_validate_parameter(param_name, value)
             if parsed.m_is_err() or parsed.m_get_data() is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                return parsed.m_as_error(False)
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.INVALID_PARAMETER, False)
@@ -165,7 +165,7 @@ class IoLevelNode(AudioNode):
                 return super().m_set_parameter(param_name, value)
             number = applied.m_get_data()
             if applied.m_is_err() or number is None:
-                return ServiceResult.s_Err(applied.m_get_message(), applied.m_get_code(), False)
+                return applied.m_as_error(False)
             if param_name in self.__m_gain_keys:
                 for other_name in self.__m_gain_keys[1:]:
                     self.m_parameters.pop(other_name, None)

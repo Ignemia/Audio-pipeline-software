@@ -207,9 +207,7 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
         try:
             check = LimiterParameterConfig.s_Parse(param_name, value)
             if check.m_is_err():
-                return ServiceResult.s_Err(
-                    check.m_get_message(), code=check.m_get_code(), data=False
-                )
+                return check.m_as_error(False)
             return super().m_validate_parameter(param_name, value)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -223,9 +221,7 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
         try:
             parsed = LimiterParameterConfig.s_Parse(param_name, value)
             if parsed.m_is_err():
-                return ServiceResult.s_Err(
-                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
-                )
+                return parsed.m_as_error(False)
             scalar_map = {
                 LimiterParamKeys.CEILING: self.__m_safety_limiter.m_set_ceiling_db,
                 LimiterParamKeys.RELEASE: self.__m_safety_limiter.m_set_release_ms,
@@ -238,9 +234,7 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
                 res = scalar_map[param_name](parsed.m_get_data())
                 val = res.m_get_data()
                 if res.m_is_err() or val is None:
-                    return ServiceResult.s_Err(
-                        res.m_get_message(), code=res.m_get_code(), data=False
-                    )
+                    return res.m_as_error(False)
                 return super().m_set_parameter(param_name, val)
 
             if param_name == LimiterParamKeys.REACTION_MODE:

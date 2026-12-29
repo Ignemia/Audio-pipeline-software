@@ -108,7 +108,7 @@ class NodeCliRunner:
                 return loaded
             keys_res = NodeSettingsLoader.s_ValidateKeys(settings, param_keys)
             if keys_res.m_is_err():
-                return ServiceResult.s_Err(keys_res.m_get_message(), code=keys_res.m_get_code())
+                return keys_res.m_as_error()
             return loaded
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
@@ -122,7 +122,7 @@ class NodeCliRunner:
             clip_res = WavFileIo.s_Read(request.m_input_path)
             clip = clip_res.m_get_data()
             if clip_res.m_is_err() or clip is None:
-                return ServiceResult.s_Err(clip_res.m_get_message(), code=clip_res.m_get_code())
+                return clip_res.m_as_error()
             if not SampleRateRange.s_Contains(clip.m_sample_rate):
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_RATE_UNSUPPORTED}: {clip.m_sample_rate} Hz",
@@ -132,7 +132,7 @@ class NodeCliRunner:
                 return ServiceResult.s_Ok((clip, None))
             ref_res = WavFileIo.s_Read(request.m_reference_path)
             if ref_res.m_is_err():
-                return ServiceResult.s_Err(ref_res.m_get_message(), code=ref_res.m_get_code())
+                return ref_res.m_as_error()
             return ServiceResult.s_Ok((clip, ref_res.m_get_data()))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)

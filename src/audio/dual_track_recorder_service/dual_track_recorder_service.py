@@ -136,7 +136,7 @@ class DualTrackRecorderService:
                 )
                 if open_res.m_is_err():
                     self.__m_status = RecorderStatus.ERROR
-                    return ServiceResult.s_Err(open_res.m_get_message(), code=StatusCode.ERROR)
+                    return open_res.m_as_error()
 
                 self.__m_raw_ring.m_reset()
                 self.__m_proc_ring.m_reset()

@@ -141,7 +141,7 @@ class SpeechGateNode(
         try:
             check = self.__m_cfg.m_validate(param_name, value)
             if check.m_is_err():
-                return ServiceResult.s_Err(check.m_get_message(), check.m_get_code(), False)
+                return check.m_as_error(False)
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
@@ -165,7 +165,7 @@ class SpeechGateNode(
         try:
             check = self.__m_cfg.m_validate(param_name, value)
             if check.m_is_err():
-                return ServiceResult.s_Err(check.m_get_message(), check.m_get_code(), False)
+                return check.m_as_error(False)
             normalized = check.m_get_data()
             switched = Sgate_Switch_Detector(  # does nothing for the other keys
                 self.__m_engine, self.__m_cfg, self.m_parameters, {param_name: normalized}

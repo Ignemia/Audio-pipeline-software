@@ -269,9 +269,7 @@ class EchoCancellationNode(
         try:
             parsed = self.__m_cfg.m_parse(param_name, value)
             if parsed.m_is_err():
-                return ServiceResult.s_Err(
-                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
-                )
+                return parsed.m_as_error(False)
             return super().m_validate_parameter(param_name, value)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.INVALID_PARAMETER, data=False)
@@ -284,9 +282,7 @@ class EchoCancellationNode(
             parsed = self.__m_cfg.m_parse(param_name, value)
             canonical = parsed.m_get_data()
             if parsed.m_is_err():
-                return ServiceResult.s_Err(
-                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
-                )
+                return parsed.m_as_error(False)
             before = self.__m_cfg.m_get_settings()
             changed = self.__m_cfg.m_store(param_name, canonical, self.m_config_mode)
             if changed and not self.__m_apply_settings():

@@ -106,7 +106,7 @@ class SmoothedLevelTarget:
             parsed = self.m_validate_smooth_ms(value)
             smooth_ms = parsed.m_get_data()
             if parsed.m_is_err() or smooth_ms is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
+                return parsed.m_as_error()
             self.__m_smooth_ms = smooth_ms
             self.__m_smoother.m_configure(sample_rate=self.__m_sample_rate, smooth_ms=smooth_ms)
             return ServiceResult.s_Ok(smooth_ms)

@@ -89,9 +89,7 @@ class PassthroughAudioNode(AudioNode):
             else:
                 return super().m_validate_parameter(param_name, value)
             if parsed.m_is_err() or parsed.m_get_data() is None:
-                return ServiceResult.s_Err(
-                    parsed.m_get_message(), code=StatusCode.INVALID_PARAMETER, data=False
-                )
+                return parsed.m_as_error(False)
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.INVALID_PARAMETER, False)
@@ -105,11 +103,7 @@ class PassthroughAudioNode(AudioNode):
                 gain_res = self.__m_gain.m_set_gain_db(value)
                 numeric = gain_res.m_get_data()
                 if gain_res.m_is_err() or numeric is None:
-                    return ServiceResult.s_Err(
-                        gain_res.m_get_message(),
-                        code=StatusCode.INVALID_PARAMETER,
-                        data=False,
-                    )
+                    return gain_res.m_as_error(False)
                 for alias in IoNodeParamKeys.INPUT_GAIN_ALIASES:
                     if alias != param_name:
                         self.m_parameters.pop(alias, None)
@@ -119,11 +113,7 @@ class PassthroughAudioNode(AudioNode):
                 cap_res = self.__m_cap.m_set_cap_db(value)
                 cap_db = cap_res.m_get_data()
                 if cap_res.m_is_err() or cap_db is None:
-                    return ServiceResult.s_Err(
-                        cap_res.m_get_message(),
-                        code=StatusCode.INVALID_PARAMETER,
-                        data=False,
-                    )
+                    return cap_res.m_as_error(False)
                 self.__m_cap_enabled = True
                 return super().m_set_parameter(param_name, cap_db)
 
@@ -133,11 +123,7 @@ class PassthroughAudioNode(AudioNode):
                 )
                 flag = parsed.m_get_data()
                 if parsed.m_is_err() or flag is None:
-                    return ServiceResult.s_Err(
-                        parsed.m_get_message(),
-                        code=StatusCode.INVALID_PARAMETER,
-                        data=False,
-                    )
+                    return parsed.m_as_error(False)
                 if not self.__m_gain.m_set_invert(flag):
                     return ServiceResult.s_Err(
                         "Polarity was not applied", code=StatusCode.ERROR, data=False

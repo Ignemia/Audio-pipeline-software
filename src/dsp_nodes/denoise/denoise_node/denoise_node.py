@@ -108,7 +108,7 @@ class DenoiseNode(
         try:
             check = self.__m_config.m_validate(param_name, value)
             if check.m_is_err():
-                return ServiceResult.s_Err(check.m_get_message(), check.m_get_code(), False)
+                return check.m_as_error(False)
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)

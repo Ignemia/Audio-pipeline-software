@@ -37,9 +37,7 @@ class SettingsLayoutUpdater:
                     )
                 pos_res = self.__m_state_store.m_update_node_positions(raw_pos)
                 if pos_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        pos_res.m_get_message(), code=pos_res.m_get_code()
-                    )
+                    return pos_res.m_as_error()
                 updated_fields[SettingsJsonKeys.NODE_POSITIONS] = pos_res.m_get_data()
 
             if SettingsJsonKeys.ACTIVE_NODES in payload:
@@ -53,9 +51,7 @@ class SettingsLayoutUpdater:
                     [str(nid) for nid in raw_active]
                 )
                 if act_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        act_res.m_get_message(), code=act_res.m_get_code()
-                    )
+                    return act_res.m_as_error()
                 updated_fields[SettingsJsonKeys.ACTIVE_NODES] = act_res.m_get_data()
 
             if SettingsJsonKeys.UI in payload:

@@ -129,9 +129,7 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         try:
             parsed = CompressorParameterConfig.s_Parse(param_name, value)
             if parsed.m_is_err():
-                return ServiceResult.s_Err(
-                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
-                )
+                return parsed.m_as_error(False)
             return super().m_validate_parameter(param_name, value)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -145,9 +143,7 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         try:
             parsed = CompressorParameterConfig.s_Parse(param_name, value)
             if parsed.m_is_err():
-                return ServiceResult.s_Err(
-                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
-                )
+                return parsed.m_as_error(False)
             shown = parsed.m_get_data()
             previous = self.__m_cfg.m_snapshot_params().get(param_name)
             is_known = self.__m_cfg.m_store(param_name, shown)

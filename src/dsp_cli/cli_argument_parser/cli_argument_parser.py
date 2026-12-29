@@ -122,7 +122,7 @@ class CliArgumentParser:
                     report_path, (input_path, output_path, params_path, ref_path), ns.overwrite
                 )
                 if checked.m_is_err():
-                    return ServiceResult.s_Err(checked.m_get_message(), code=checked.m_get_code())
+                    return checked.m_as_error()
             request = CliRequest(
                 input_path=input_path,
                 output_path=output_path,

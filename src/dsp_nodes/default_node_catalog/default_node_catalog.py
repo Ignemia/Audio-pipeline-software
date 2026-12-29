@@ -125,9 +125,7 @@ class DefaultNodeCatalog:
             for entry in DefaultNodeCatalog.s_Entries():
                 res = registry.m_register(entry.m_meta, ClassNodeFactory(entry.m_node_class))
                 if res.m_is_err():
-                    return ServiceResult.s_Err(
-                        res.m_get_message(), code=res.m_get_code(), data=count
-                    )
+                    return res.m_as_error(count)
                 count += 1
             return ServiceResult.s_Ok(count, DefaultNodeCatalog.MSG_REGISTERED_ALL)
         except Exception as exc:

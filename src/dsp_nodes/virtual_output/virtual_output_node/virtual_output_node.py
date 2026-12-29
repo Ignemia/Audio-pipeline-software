@@ -115,7 +115,7 @@ class VirtualOutputNode(IoLevelNode):
                 return super().m_validate_parameter(param_name, value)
             parsed = self.__m_cap.m_validate_cap_db(value)
             if parsed.m_is_err() or parsed.m_get_data() is None:
-                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                return parsed.m_as_error(False)
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.INVALID_PARAMETER, False)
@@ -130,7 +130,7 @@ class VirtualOutputNode(IoLevelNode):
             cap_res = self.__m_cap.m_set_cap_db(value)
             cap_db = cap_res.m_get_data()
             if cap_res.m_is_err() or cap_db is None:
-                return ServiceResult.s_Err(cap_res.m_get_message(), cap_res.m_get_code(), False)
+                return cap_res.m_as_error(False)
             return super().m_set_parameter(param_name, cap_db)
         except Exception as exc:
             return ServiceResult.s_Err(

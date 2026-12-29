@@ -292,9 +292,7 @@ class EngineControlController(BaseApiController):
             if not new_cfg.m_equals_engine_settings(cur):
                 reconf_res = self.__m_reconfigure_engine(new_cfg)
                 if reconf_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        reconf_res.m_get_message(), code=reconf_res.m_get_code()
-                    )
+                    return reconf_res.m_as_error()
                 message = reconf_res.m_get_message()
                 reconfigured = True
 
@@ -321,7 +319,7 @@ class EngineControlController(BaseApiController):
                 return ServiceResult.s_Ok(False)
             store_res = self.__m_state_store.m_update_global_settings(store_patch)
             if store_res.m_is_err():
-                return ServiceResult.s_Err(store_res.m_get_message(), code=store_res.m_get_code())
+                return store_res.m_as_error()
             return ServiceResult.s_Ok(True)
         except Exception:
             raise
@@ -360,10 +358,10 @@ class EngineControlController(BaseApiController):
             cur = self.__m_engine.m_get_config()
             buffer_res = self.__m_parse_buffer_preset(payload)
             if buffer_res.m_is_err():
-                return ServiceResult.s_Err(buffer_res.m_get_message(), buffer_res.m_get_code())
+                return buffer_res.m_as_error()
             mode_res = self.__m_parse_app_mode(payload)
             if mode_res.m_is_err():
-                return ServiceResult.s_Err(mode_res.m_get_message(), mode_res.m_get_code())
+                return mode_res.m_as_error()
             raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED, cur.m_is_monitor_enabled())
             if not isinstance(raw_monitor, bool):
                 return ServiceResult.s_Err(
@@ -381,7 +379,7 @@ class EngineControlController(BaseApiController):
             device_res = Api_Resolve_Input_Device(self.__m_discovery, cur, payload, mic_names)
             device = device_res.m_get_data()
             if device is None:
-                return ServiceResult.s_Err(device_res.m_get_message(), device_res.m_get_code())
+                return device_res.m_as_error()
             buffer_preset = sent_preset or cur.m_get_buffer_size_preset()
             device_changed = device.m_device_index != cur.m_get_input_device_index()
             recommended_buf = device.m_recommended_buffer
@@ -396,7 +394,7 @@ class EngineControlController(BaseApiController):
 
             applied = self.__m_apply_config(cur, new_cfg, device.m_name, target_mode)
             if applied.m_is_err():
-                return ServiceResult.s_Err(applied.m_get_message(), applied.m_get_code())
+                return applied.m_as_error()
 
             store_patch: dict[str, object] = dict(payload)
             store_patch[SettingsJsonKeys.BUFFER_SIZE] = buffer_preset.value
@@ -407,7 +405,7 @@ class EngineControlController(BaseApiController):
                 store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = device.m_host_api
             saved = self.__m_save_global(store_patch)
             if saved.m_is_err():
-                return ServiceResult.s_Err(saved.m_get_message(), saved.m_get_code())
+                return saved.m_as_error()
 
             return ServiceResult.s_Ok(self.__m_describe_global(), applied.m_get_data() or "")
         except Exception as exc:
@@ -432,7 +430,7 @@ class EngineControlController(BaseApiController):
             enabled = bool(payload[SettingsJsonKeys.ENABLED])
             switched = self.__m_engine.m_set_monitoring_enabled(enabled)
             if switched.m_is_err():
-                return ServiceResult.s_Err(switched.m_get_message(), code=switched.m_get_code())
+                return switched.m_as_error()
 
             if enabled and not self.__m_engine.m_is_running():
                 start_res = self.__m_engine.m_start()
@@ -481,7 +479,7 @@ class EngineControlController(BaseApiController):
                 )
             res = self.__m_engine.m_set_loopback_target(raw_dev, raw_enabled)
             if res.m_is_err():
-                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+                return res.m_as_error()
             return ServiceResult.s_Ok(
                 self.__m_engine.m_get_loopback_service().m_get_status_dict(),
                 res.m_get_message(),

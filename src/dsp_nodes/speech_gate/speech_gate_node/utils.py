@@ -56,7 +56,7 @@ def Sgate_Switch_Detector(
                 continue
             check = cfg.m_validate(key, wanted[key])
             if check.m_is_err():
-                return ServiceResult.s_Err(check.m_get_message(), check.m_get_code(), False)
+                return check.m_as_error(False)
             changes[key] = check.m_get_data()
         if not is_restored:
             switched = engine.m_switch_backend(changes, cfg)

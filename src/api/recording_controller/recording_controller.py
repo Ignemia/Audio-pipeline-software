@@ -154,9 +154,7 @@ class RecordingController(BaseApiController):
             if not self.__m_engine.m_is_running():
                 start_eng = self.__m_engine.m_start()
                 if start_eng.m_is_err():
-                    return ServiceResult.s_Err(
-                        start_eng.m_get_message(), code=start_eng.m_get_code()
-                    )
+                    return start_eng.m_as_error()
 
             mic_name, mic_idx = self.__m_resolve_active_input_device()
             params_snapshot = self.__m_build_params_snapshot(mic_name)
@@ -172,7 +170,7 @@ class RecordingController(BaseApiController):
             )
             rec_id = res.m_get_data()
             if res.m_is_err() or rec_id is None:
-                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+                return res.m_as_error()
 
             return ServiceResult.s_Ok(
                 {
@@ -214,7 +212,7 @@ class RecordingController(BaseApiController):
             )
             manifest = res.m_get_data()
             if res.m_is_err() or manifest is None:
-                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+                return res.m_as_error()
             return ServiceResult.s_Ok(self.__m_to_payload(manifest), res.m_get_message())
         except Exception as exc:
             return ServiceResult.s_Err(f"Failed to stop recording: {exc}")
@@ -252,7 +250,7 @@ class RecordingController(BaseApiController):
             rec_id = params.get(ApiRouteConstants.PARAM_REC_ID, "")
             res = self.__m_recorder.m_delete_recording(rec_id)
             if res.m_is_err():
-                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+                return res.m_as_error()
             return ServiceResult.s_Ok({ApiResponseKeys.DELETED_ID: rec_id}, res.m_get_message())
         except Exception as exc:
             return ServiceResult.s_Err(f"Failed to delete recording: {exc}")

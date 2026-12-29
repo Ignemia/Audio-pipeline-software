@@ -52,13 +52,13 @@ class OfflineBlockRenderer:
                 if isinstance(node, IFixedModelNode) and node.m_is_enabled():
                     loaded = node.m_load_engine()
                     if loaded.m_is_err():
-                        return ServiceResult.s_Err(loaded.m_get_message(), loaded.m_get_code())
+                        return loaded.m_as_error()
                 if index == 0:
                     warnings = OfflineBlockRenderer.c_CollectWarnings(node, ref_mono is not None)
                 res = OfflineBlockRenderer.c_RenderChannel(node, channel, ref_mono, block)
                 data = res.m_get_data()
                 if res.m_is_err() or data is None:
-                    return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+                    return res.m_as_error()
                 fault = node.m_get_fault_state()
                 if fault.m_get_total_failures() > 0:  # m_process gave those blocks back dry
                     return ServiceResult.s_Err(

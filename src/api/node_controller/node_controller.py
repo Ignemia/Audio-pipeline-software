@@ -106,7 +106,7 @@ class NodeController(BaseApiController):
             node_id = NodeIdNormalizer.s_Normalize(params.get(ApiResponseKeys.NODE_ID, ""))
             env_res = self.__m_env_policy.m_validate_node_id(node_id, self.__m_graph)
             if env_res.m_is_err():
-                return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
+                return env_res.m_as_error()
 
             res = self.__m_graph.m_get_node(node_id)
             node = res.m_get_data()
@@ -118,18 +118,14 @@ class NodeController(BaseApiController):
             request_res = NodeUpdateRequest.s_Parse(payload)
             request = request_res.m_get_data()
             if request_res.m_is_err() or request is None:
-                return ServiceResult.s_Err(
-                    request_res.m_get_message(), code=request_res.m_get_code()
-                )
+                return request_res.m_as_error()
 
             apply_res = self.__m_executor.m_execute(
                 lambda: self.m_apply_node_update(node, request)
             )
             param_updates = apply_res.m_get_data()
             if apply_res.m_is_err() or param_updates is None:
-                return ServiceResult.s_Err(
-                    apply_res.m_get_message(), code=apply_res.m_get_code()
-                )
+                return apply_res.m_as_error()
 
             captured: ServiceResult[bool] = ServiceResult.s_Ok(False)
             if node_id == NodeIds.AEC:  # before saving: a change that is not saved stays live
@@ -201,7 +197,7 @@ class NodeController(BaseApiController):
         try:
             env_res = self.__m_env_policy.m_validate_node_id(NodeIds.GATE, self.__m_graph)
             if env_res.m_is_err():
-                return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
+                return env_res.m_as_error()
 
             node_res = self.__m_graph.m_get_node(NodeIds.GATE)
             node = node_res.m_get_data()
@@ -229,13 +225,11 @@ class NodeController(BaseApiController):
                 lambda: calibratable.m_start_calibration(duration_ms=duration)
             )
             if start_res.m_is_err():
-                return ServiceResult.s_Err(
-                    start_res.m_get_message(), code=start_res.m_get_code()
-                )
+                return start_res.m_as_error()
             if self.__m_calibration_saver is not None:
                 watched = self.__m_calibration_saver.m_watch(NodeIds.GATE, calibratable)
                 if watched.m_is_err():
-                    return ServiceResult.s_Err(watched.m_get_message(), code=watched.m_get_code())
+                    return watched.m_as_error()
 
             return ServiceResult.s_Ok(
                 {

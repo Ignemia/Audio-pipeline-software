@@ -32,7 +32,7 @@ class EqResponseReporter:
             result = EqDesigner.s_Design(settings, sample_rate)
             design = result.m_get_data()
             if result.m_is_err() or design is None:
-                return ServiceResult.s_Err(result.m_get_message(), result.m_get_code())
+                return result.m_as_error()
             report = self.c_MakeReport(design)
             self.__m_cached = (request, report)
             return ServiceResult.s_Ok(report)

@@ -93,9 +93,7 @@ class GainStage(ILevelStage):
             parsed = self.m_validate_gain_db(value)
             numeric = parsed.m_get_data()
             if parsed.m_is_err() or numeric is None:
-                return ServiceResult.s_Err(
-                    parsed.m_get_message(), code=parsed.m_get_code()
-                )
+                return parsed.m_as_error()
             self.__m_gain_db = numeric
             if not self.__m_level.m_set_target(self.__m_effective_target()):
                 return ServiceResult.s_Err(LevelStageConstants.MSG_APPLY_FAILED)

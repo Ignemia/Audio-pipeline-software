@@ -75,7 +75,7 @@ class ModelController(BaseApiController):
             model_id = params.get(ApiRouteConstants.PARAM_MODEL_ID, "")
             found = ModelAssetCatalog.s_Get(model_id)
             if found.m_is_err():
-                return ServiceResult.s_Err(found.m_get_message(), found.m_get_code())
+                return found.m_as_error()
             return ServiceResult.s_Ok(
                 self.__m_downloads.m_get_status_dict(model_id), ModelDownloadConstants.MSG_STATUS
             )
@@ -92,7 +92,7 @@ class ModelController(BaseApiController):
             model_id = params.get(ApiRouteConstants.PARAM_MODEL_ID, "")
             res = self.__m_downloads.m_start(model_id)
             if res.m_is_err():
-                return ServiceResult.s_Err(res.m_get_message(), res.m_get_code())
+                return res.m_as_error()
             return ServiceResult.s_Ok(
                 self.__m_downloads.m_get_status_dict(model_id), ModelDownloadConstants.MSG_STARTED
             )

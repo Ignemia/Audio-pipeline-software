@@ -60,7 +60,7 @@ class HpfParameterConfig:
     def c_Err(res: ServiceResult[float]) -> ServiceResult[object]:
         """Re-wrap a failed float parse as an object-typed error."""
         try:
-            return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+            return res.m_as_error()
         except Exception:
             return ServiceResult.s_Err("HPF validation error", StatusCode.INVALID_PARAMETER)
         finally:
