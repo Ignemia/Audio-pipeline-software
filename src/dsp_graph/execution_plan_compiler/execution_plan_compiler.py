@@ -135,9 +135,10 @@ class ExecutionPlanCompiler:
     def s_FindWireProblem(node_ids: Collection[str], edges: list[GraphEdge]) -> str:
         """Return the rule these wires break that no further wire can mend, or "".
 
-        Too many wires, a node wired to itself, a second wire into an input, a loop. Every end
-        must be one of node_ids. The active nodes run one after another, so a second wire into
-        an input would not mix two sounds but put both nodes in series on the voice.
+        Too many wires, a node wired to itself, a wire into an input the node does not have,
+        a second wire into an input, a loop. Every end must be one of node_ids. The active
+        nodes run one after another, so a second wire into an input would not mix two sounds
+        but put both nodes in series on the voice.
         """
         try:
             if len(edges) > GraphConstants.MAX_EDGES:
@@ -146,6 +147,9 @@ class ExecutionPlanCompiler:
             for edge in edges:
                 if edge.m_source_id == edge.m_target_id:
                     return f"{GraphConstants.MSG_SELF_LOOP}: '{edge.m_source_id}'"
+                is_reference = edge.m_target_port == InputPortRole.ANC_REF
+                if is_reference and edge.m_target_id not in GraphConstants.REFERENCE_INPUT_NODE_IDS:
+                    return f"{GraphConstants.MSG_NO_REFERENCE_INPUT} '{edge.m_target_id}'"
                 port = (edge.m_target_id, edge.m_target_port)
                 if port in taken:
                     return f"{GraphConstants.MSG_INPUT_TAKEN} '{port[0]}'"

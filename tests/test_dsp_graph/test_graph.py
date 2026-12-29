@@ -168,21 +168,30 @@ class TestAudioGraphService:
             ),
             (
                 [
-                    GraphEdge("eq", "gate"),
-                    GraphEdge("input", "gate", InputPortRole.ANC_REF),
-                    GraphEdge("gate", "output"),
+                    GraphEdge("eq", "anc_filter"),
+                    GraphEdge("input", "anc_filter", InputPortRole.ANC_REF),
+                    GraphEdge("anc_filter", "output"),
                 ],
                 GraphConstants.MSG_NODE_WITHOUT_INPUT,
             ),
+            (
+                [
+                    GraphEdge("input", "eq"),
+                    GraphEdge("eq", "output"),
+                    GraphEdge("input", "gate"),
+                    GraphEdge("gate", "output", InputPortRole.ANC_REF),
+                ],
+                GraphConstants.MSG_NO_REFERENCE_INPUT,
+            ),
         ],
-        ids=["two_wires_into_one_input", "node_without_input"],
+        ids=["two_wires_into_one_input", "node_without_input", "no_reference_input"],
     )
     def test_wires_that_are_no_chain_are_refused(
         self, wires: list[GraphEdge], message: str
     ) -> None:
         """Nodes run one after another, so both kinds would put eq in series on the voice."""
         try:
-            graph = self.s_BuildGraphWithNodes(("input", "gate", "eq", "output"))
+            graph = self.s_BuildGraphWithNodes(("input", "gate", "eq", "anc_filter", "output"))
             before = graph.m_get_active_plan()
             refused = graph.m_replace_edges(wires)
             assert refused.m_get_code() == StatusCode.INVALID_PARAMETER

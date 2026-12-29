@@ -10,6 +10,8 @@ class GraphConstants:
     OUTPUT_NODE_ID: str = NodeIds.OUTPUT
     MAX_NODES: int = 64
     MAX_EDGES: int = 128
+    # the only nodes with a second input for a noise reference (InputPortRole.ANC_REF)
+    REFERENCE_INPUT_NODE_IDS: frozenset[str] = frozenset({NodeIds.ANC_FILTER})
     LOG_SLOT: int = DspLog.s_RegisterComponent("audio_graph")  # real-time failure events
     MSG_NODE_REGISTERED: str = "Node registered in audio graph"
     MSG_NODE_EXISTS: str = "Node ID already exists in audio graph"
@@ -18,6 +20,7 @@ class GraphConstants:
     MSG_MAX_EDGES: str = "Maximum graph edge capacity reached"
     MSG_SELF_LOOP: str = "Self-loop edge is forbidden in DAG"
     MSG_INPUT_TAKEN: str = "Each input takes one wire; a second one goes into"
+    MSG_NO_REFERENCE_INPUT: str = "There is no noise reference input on"
     MSG_NODE_WITHOUT_INPUT: str = "This node feeds the voice chain but gets no sound itself"
     MSG_CYCLE_DETECTED: str = "The wires would make a loop"
     MSG_PLAN_COMPILED: str = "Audio DAG compiled cleanly"

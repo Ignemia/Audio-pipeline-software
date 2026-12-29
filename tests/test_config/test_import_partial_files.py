@@ -262,15 +262,15 @@ class TestImportPartialFiles:
         """The graph refuses such a wiring as a whole, so the default chain took its place."""
         try:
             edges = [
-                {"source_id": "input", "target_id": "eq", "target_port": "anc"},
-                {"source_id": "gate", "target_id": "eq"},
-                {"source_id": "eq", "target_id": "output"},
+                {"source_id": "input", "target_id": "anc_filter", "target_port": "anc"},
+                {"source_id": "gate", "target_id": "anc_filter"},
+                {"source_id": "anc_filter", "target_id": "output"},
             ]
             result = LoaderProbe(
                 DefaultSettingsFactory.s_CreateDefaultDocument(),
                 {
                     SettingsJsonKeys.GRAPH: {
-                        "active_nodes": ["input", "gate", "eq", "output"],
+                        "active_nodes": ["input", "gate", "anc_filter", "output"],
                         "edges": edges,
                     }
                 }
@@ -278,7 +278,7 @@ class TestImportPartialFiles:
             document = result.m_get_document()
             assert document is not None
             kept = [(e.m_source_id, e.m_target_id) for e in document.m_get_edges()]
-            assert kept == [("input", "eq"), ("eq", "output")]
+            assert kept == [("input", "anc_filter"), ("anc_filter", "output")]
             (rejected,) = result.m_get_actions(ImportAction.REJECTED)
             reason = str(rejected[ImportReportJsonKeys.REASON])
             assert reason.startswith(GraphConstants.MSG_NODE_WITHOUT_INPUT)
