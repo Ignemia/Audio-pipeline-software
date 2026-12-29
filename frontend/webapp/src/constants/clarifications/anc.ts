@@ -1,6 +1,9 @@
 // The help texts of the two noise cancelling nodes.
 import type { ParamClarification } from '../clarifications.ts';
 
+/** Stands where a tip would be, for the settings that only the planned node has. */
+const PLANNED_NODE_TEXT = 'Planned node: it does not process sound yet.';
+
 export const ANC_CLARIFICATIONS = {
   anc_input_dev: {
     title: 'ANC Reference Microphone',
@@ -53,7 +56,7 @@ export const ANC_CLARIFICATIONS = {
     higher: 'For hardware that already delivers the signal reversed.',
     lowerTag: 'Normal',
     lower: 'The usual choice.',
-    suggestions: 'Planned node: it does not process sound yet.'
+    suggestions: PLANNED_NODE_TEXT
   },
   anc_device: {
     title: 'Hardware Sensor Device',
@@ -62,28 +65,28 @@ export const ANC_CLARIFICATIONS = {
     higher: 'A microphone of its own, far from your mouth.',
     lowerTag: 'Avoid',
     lower: 'A capsule close to your mouth would take your voice away too.',
-    suggestions: 'Planned node: it does not process sound yet.'
+    suggestions: PLANNED_NODE_TEXT
   },
   anc_buffer: {
     title: 'Ring Buffer Length',
     desc: 'How much sound of the room microphone is held so that both microphones stay in step.',
     higher: 'Safer against dropouts, with more delay.',
     lower: 'Less delay, but dropouts are more likely.',
-    suggestions: 'Planned node: it does not process sound yet.'
+    suggestions: PLANNED_NODE_TEXT
   },
   anc_prefilter: {
     title: 'Ambient Rumble Cut',
     desc: 'Removes deep rumble from the room microphone before it is used.',
     higher: '80 Hz also takes away handling thumps.',
     lower: '40 Hz or no cut keeps more of the low noise to subtract.',
-    suggestions: 'Planned node: it does not process sound yet.'
+    suggestions: PLANNED_NODE_TEXT
   },
   anc_fine_delay: {
     title: 'Exact Fine Delay',
     desc: 'The distance delay between the two microphones, counted in single samples.',
     higher: 'For a room microphone further from the noise path.',
     lower: 'For two microphones close together.',
-    suggestions: 'Planned node: it does not process sound yet.'
+    suggestions: PLANNED_NODE_TEXT
   },
   anc_band: {
     title: 'Cancellation Frequency Range',
@@ -92,7 +95,7 @@ export const ANC_CLARIFICATIONS = {
     higher: 'Full band treats everything.',
     lowerTag: 'Narrow',
     lower: 'A narrower band aims at one noise: fans (low) or keyboard clicks (high).',
-    suggestions: 'Planned node: it does not process sound yet.'
+    suggestions: PLANNED_NODE_TEXT
   },
   anc_algorithm: {
     title: 'Adaptive Algorithm',
@@ -101,20 +104,20 @@ export const ANC_CLARIFICATIONS = {
     higher: 'APF and RLS learn faster and need more computing power.',
     lowerTag: 'Lighter',
     lower: 'NLMS is simple and light.',
-    suggestions: 'Planned node: it does not process sound yet.'
+    suggestions: PLANNED_NODE_TEXT
   },
   anc_order: {
     title: 'Filter Length',
     desc: 'How much of the path of the noise the filter can remember.',
     higher: 'Longer handles rooms with more echo, with more work.',
     lower: 'Shorter is lighter and reacts faster.',
-    suggestions: 'Planned node: it does not process sound yet.'
+    suggestions: PLANNED_NODE_TEXT
   },
   anc_step: {
     title: 'Learning Step Size',
     desc: 'How quickly the filter follows changing noise.',
     higher: 'Follows changes faster, but can become restless.',
     lower: 'Steadier, but slow to adapt.',
-    suggestions: 'Planned node: it does not process sound yet.'
+    suggestions: PLANNED_NODE_TEXT
   }
 } satisfies Record<string, ParamClarification>;

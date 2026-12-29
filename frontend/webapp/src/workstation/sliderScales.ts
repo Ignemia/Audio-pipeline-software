@@ -73,7 +73,9 @@ export const MIN_SPEECH_MARKS: readonly SliderMark[] = [
   { place: 1, text: `${ONSET_MAX_MS / 1000} s` },
 ];
 export const CLOSE_DELAY_MARKS: readonly SliderMark[] = [
-  { place: 0, text: 'Snappy (100 ms)' }, { place: MIDDLE, text: 'Natural' }, { place: 1, text: 'Smooth (1.5 s)' },
+  { place: 0, text: `Snappy (${SpeechGateUiConstants.BASIC_CLOSE_DELAY_SLIDER.min} ms)` },
+  { place: MIDDLE, text: 'Natural' },
+  { place: 1, text: `Smooth (${SpeechGateUiConstants.BASIC_CLOSE_DELAY_SLIDER.max / 1000} s)` },
 ];
 export const LOOKAHEAD_MARKS: readonly SliderMark[] = [
   { place: 0, text: `Fast (${LOOKAHEAD_MIN_MS} ms)` }, SAFE_ONSETS, { place: 1, text: `Max (${LOOKAHEAD_MAX_MS / 1000} s)` },
