@@ -130,6 +130,30 @@ class NodeSettingsModel:
             pass
 
     @staticmethod
+    def s_NameAsToday(node_id: str, entry: dict[str, object]) -> dict[str, object]:
+        """Return the saved entry of a node with the present names in place of old ones.
+
+        Old files keep the preset among the parameters; there it wins over the field.
+        """
+        try:
+            raw_params = entry.get(SettingsJsonKeys.PARAMS)
+            if not isinstance(raw_params, dict):
+                return entry
+            params: dict[str, object] = {str(key): value for key, value in raw_params.items()}
+            renamed = SettingsSchemaConstants.LEGACY_PARAM_NAMES.get(node_id, {})
+            for old_name in [name for name in params if name in renamed]:
+                params[renamed[old_name]] = params.pop(old_name)
+            named = {**entry, SettingsJsonKeys.PARAMS: params}
+            if SettingsJsonKeys.ACTIVE_PRESET_LEGACY in params:
+                preset = params.pop(SettingsJsonKeys.ACTIVE_PRESET_LEGACY)
+                named[SettingsJsonKeys.ACTIVE_PRESET] = preset
+            return named
+        except Exception as exc:
+            raise ValueError(f"Failed to rename the old keys of node '{node_id}'") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_FromDict(
         node_id: str,
         data: object,
@@ -142,6 +166,7 @@ class NodeSettingsModel:
                     f"{SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY}: '{node_id}'",
                     code=StatusCode.INVALID_PARAMETER,
                 )
+            data = NodeSettingsModel.s_NameAsToday(node_id, data)
             seed = base if base is not None else NodeSettingsModel(node_id=node_id)
 
             next_enabled: bool | None = None
@@ -160,21 +185,11 @@ class NodeSettingsModel:
 
             raw_params = data.get(SettingsJsonKeys.PARAMS)
             parsed_params: dict[str, object] | None = (
-                {str(key): value for key, value in raw_params.items()}
-                if isinstance(raw_params, dict)
-                else None
+                dict(raw_params) if isinstance(raw_params, dict) else None
             )
-            renamed = SettingsSchemaConstants.LEGACY_PARAM_NAMES.get(node_id, {})
             if parsed_params is not None:
-                for old_name in [name for name in parsed_params if name in renamed]:
-                    parsed_params[renamed[old_name]] = parsed_params.pop(old_name)
                 for old_name in RemovedSettingsConstants.REMOVED_PARAMS.get(node_id, ()):
                     parsed_params.pop(old_name, None)
-            legacy_key = SettingsJsonKeys.ACTIVE_PRESET_LEGACY
-            if parsed_params is not None and legacy_key in parsed_params:
-                # Old files keep the preset among the parameters; it wins over the field.
-                legacy = parsed_params[legacy_key]
-                next_preset = legacy if isinstance(legacy, str) and legacy.strip() else None
             return ServiceResult.s_Ok(
                 seed.m_with_updates(
                     enabled=next_enabled,

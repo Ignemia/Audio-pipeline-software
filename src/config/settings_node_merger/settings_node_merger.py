@@ -58,6 +58,7 @@ class SettingsNodeMerger:
                 )
                 if entry is None:
                     continue
+                entry = NodeSettingsModel.s_NameAsToday(nid, entry)
                 refusals = self.__m_eq_curve_rules.m_find_refusals(nid, entry, anchor)
                 lines: list[tuple[str, object, ImportClassification]] = []
                 cleaned = self.__m_clean_node_entry(nid, entry, path, report, refusals, lines)
