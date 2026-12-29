@@ -1,5 +1,6 @@
 // The two remembered choices of the live spectrum behind the equalizer (M-15). Both start on.
 import { reactive } from 'vue';
+import { localStore, readStored, writeStored, type TextStorage } from './safeStorage.ts';
 
 export const SHOW_KEY = 'ra.eqSpectrum.show';
 export const VIEW_AB_KEY = 'ra.eqSpectrum.viewAb';
@@ -7,28 +8,16 @@ const OFF = 'off';
 const ON = 'on';
 
 /** Where a choice is kept; the browser's storage or a test's. */
-export type ChoiceStorage = Pick<Storage, 'getItem' | 'setItem'>;
-
-/** The storage of this browser; reading it may throw when it is blocked. */
-const browserStorage = (): ChoiceStorage => window.localStorage;
+export type ChoiceStorage = Pick<TextStorage, 'getItem' | 'setItem'>;
 
 /** A stored choice; on unless it was switched off, also when storage is missing or blocked. */
-export function readChoice(key: string, storage: () => ChoiceStorage = browserStorage): boolean {
-  try {
-    return storage().getItem(key) !== OFF;
-  } catch {
-    return true;
-  }
+export function readChoice(key: string, storage: () => ChoiceStorage = localStore): boolean {
+  return readStored(key, storage) !== OFF;
 }
 
 /** Remember a choice; false when storage is missing or blocked, and the choice then lasts for this page. */
-export function writeChoice(key: string, on: boolean, storage: () => ChoiceStorage = browserStorage): boolean {
-  try {
-    storage().setItem(key, on ? ON : OFF);
-    return true;
-  } catch {
-    return false;
-  }
+export function writeChoice(key: string, on: boolean, storage: () => ChoiceStorage = localStore): boolean {
+  return writeStored(key, on ? ON : OFF, storage);
 }
 
 export const spectrumPrefs = reactive({

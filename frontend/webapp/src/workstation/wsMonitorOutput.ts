@@ -3,6 +3,7 @@ import { TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
 import type { MonitorOutputDevice } from '../types/monitorOutput';
+import { readStored, removeStored, sessionStore, writeStored } from './safeStorage';
 import { showToast } from './wsBridge';
 import { isServerMonitor } from './wsOutputRouting';
 import { globalState } from './wsState';
@@ -11,24 +12,14 @@ import { player } from './wsTransport';
 const catalog = new MonitorOutputDeviceCatalog();
 const MISSING_KEY = 'ra.monitorOutput.missingLabel'; // per-tab: a reload must not repeat the same missing-device toast
 
-/** The missing monitor device already reported in this tab. */
+/** The missing monitor device already reported in this tab; with storage blocked the in-memory flag counts. */
 function readReportedMissing(): string {
-  try {
-    return window.sessionStorage.getItem(MISSING_KEY) ?? '';
-  } catch {
-    return ''; // storage blocked: fall back to the in-memory flag
-  }
+  return readStored(MISSING_KEY, sessionStore) ?? '';
 }
 
 /** Remember which missing device was reported. */
 function writeReportedMissing(label: string): boolean {
-  try {
-    if (label) window.sessionStorage.setItem(MISSING_KEY, label);
-    else window.sessionStorage.removeItem(MISSING_KEY);
-    return true;
-  } catch {
-    return false;
-  }
+  return label ? writeStored(MISSING_KEY, label, sessionStore) : removeStored(MISSING_KEY, sessionStore);
 }
 
 export const monitorOutput = reactive({

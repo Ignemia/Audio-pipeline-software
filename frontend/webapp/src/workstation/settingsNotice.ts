@@ -1,19 +1,16 @@
 // Tells the user once that their settings were updated, or came from a newer version of the app.
 import { TOAST_NOTICE_MS } from '../constants/toastConstants';
+import { readStored, writeStored } from './safeStorage';
 import { showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 
 const SEEN_KEY = 'ra.settings.notice';
 
-/** Marks the notice as seen; true for the first claim only. */
+/** Marks the notice as seen; true for the first claim only. With storage blocked: rather twice than never. */
 function claimNotice(notice: string): boolean {
-  try {
-    if (window.localStorage.getItem(SEEN_KEY) === notice) return false;
-    window.localStorage.setItem(SEEN_KEY, notice);
-    return true;
-  } catch {
-    return true; // storage blocked: rather twice than never
-  }
+  if (readStored(SEEN_KEY) === notice) return false;
+  writeStored(SEEN_KEY, notice);
+  return true;
 }
 
 /** Show the server's settings notice once; true when it was shown. */
