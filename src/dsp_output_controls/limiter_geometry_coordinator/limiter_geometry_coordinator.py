@@ -1,5 +1,7 @@
 """Manages lookahead/hold/true-peak windows, delay line, and KD-005 fade transitions."""
 
+import numpy as np
+
 from src.dsp_math import (
     CascadedBoxSmoother,
     CircularDelayLine,
@@ -14,7 +16,10 @@ from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConsta
 
 
 class LimiterGeometryCoordinator:
-    """Owns window sizing, delay alignment, and fade-out/refill/fade-in transitions."""
+    """Owns windows, delay line, peak detectors, and the fade that hides a change of them.
+
+    A staged value takes effect at once before the first block, and through the fade after it.
+    """
 
     def __init__(
         self,
@@ -41,9 +46,53 @@ class LimiterGeometryCoordinator:
             self.m_delay: CircularDelayLine = CircularDelayLine(
                 SafetyLimiterConstants.MAX_DELAY_SAMPLES
             )
+            self.m_in_tp: TruePeakOversampler = TruePeakOversampler(capacity)
+            self.m_out_tp: TruePeakOversampler = TruePeakOversampler(capacity)
             self.m_fade: GeometryFadeSequencer = GeometryFadeSequencer(sample_rate)
+            self.__m_has_run: bool = False
         except Exception as exc:
             raise RuntimeError("Failed to initialize LimiterGeometryCoordinator") from exc
+        finally:
+            pass
+
+    def m_stage_lookahead_ms(self, lookahead_ms: float) -> bool:
+        """Change the look-ahead; False when the change could not be started."""
+        try:
+            self.m_lookahead_ms = lookahead_ms
+            return self.__m_request_change()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_stage_hold_ms(self, hold_ms: float) -> bool:
+        """Change the hold time; False when the change could not be started."""
+        try:
+            self.m_hold_ms = hold_ms
+            return self.__m_request_change()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_stage_true_peak(self, is_true_peak: bool) -> bool:
+        """Switch true-peak detection; False when the change could not be started."""
+        try:
+            if is_true_peak == self.m_true_peak:
+                return True
+            self.m_true_peak = is_true_peak
+            return self.__m_request_change()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_request_change(self) -> bool:
+        """Take over the staged values: at once while silent, else through the fade."""
+        try:
+            return self.__m_arm_change() if self.__m_has_run else self.__m_rebuild_now()
+        except Exception:
+            return False
         finally:
             pass
 
@@ -119,18 +168,17 @@ class LimiterGeometryCoordinator:
         finally:
             pass
 
-    def m_rebuild_now(self, in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool:
+    def __m_rebuild_now(self) -> bool:
         """Clear the detectors and rebuild the windows at once; only before sound has run."""
         try:
-            in_tp.m_reset()
-            out_tp.m_reset()
-            return self.m_reconfigure_windows()
+            cleared = self.m_in_tp.m_reset() and self.m_out_tp.m_reset()
+            return self.m_reconfigure_windows() and cleared
         except Exception:
             return False
         finally:
             pass
 
-    def m_arm_change(self) -> bool:
+    def __m_arm_change(self) -> bool:
         """Start the fade-out for a staged change; the audio thread rebuilds at the null."""
         try:
             staged = (
@@ -147,9 +195,51 @@ class LimiterGeometryCoordinator:
         finally:
             pass
 
-    def m_advance_phase(
-        self, in_tp: TruePeakOversampler, out_tp: TruePeakOversampler
-    ) -> bool:
+    def m_get_block_length(self, wanted: int) -> int:
+        """Return how many of wanted samples one block may have: a fade phase must end it."""
+        try:
+            if self.m_fade.m_is_idle():
+                return wanted
+            return min(wanted, self.m_fade.m_get_samples_remaining())
+        except Exception as exc:
+            raise RuntimeError("The length of the block is unknown") from exc
+        finally:
+            pass
+
+    def m_apply_fade_into(self, audio_buffer: np.ndarray, sample_count: int) -> bool:
+        """Fade a limited block while a change is under way; from now on changes need a fade."""
+        try:
+            self.__m_has_run = True
+            if self.m_fade.m_is_idle():
+                return True
+            return self.m_fade.m_apply_ramp_into(audio_buffer, sample_count)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_phase_complete(self) -> bool:
+        """Return True when m_advance_phase must be called before the next block."""
+        try:
+            return self.m_fade.m_is_phase_complete()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_faded_out(self) -> bool:
+        """Return True at the silent point of a change, where all history may be dropped."""
+        try:
+            return (
+                self.m_fade.m_get_phase() is GeometryFadePhase.FADE_OUT
+                and self.m_fade.m_is_phase_complete()
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_advance_phase(self) -> bool:
         """Advance fade-out -> refill -> fade-in -> idle; False when a part of it failed."""
         try:
             phase = self.m_fade.m_get_phase()
@@ -157,8 +247,8 @@ class LimiterGeometryCoordinator:
                 self.m_geometry_pending = False
                 results = (
                     self.m_reconfigure_windows(),
-                    in_tp.m_reset(),
-                    out_tp.m_reset(),
+                    self.m_in_tp.m_reset(),
+                    self.m_out_tp.m_reset(),
                     self.m_min_win.m_reset(),
                     self.m_box_smooth.m_reset(initial_value=DspConstants.ZERO),
                     self.m_delay.m_reset(),
@@ -185,10 +275,13 @@ class LimiterGeometryCoordinator:
             pass
 
     def m_reset(self) -> bool:
-        """Reset fade, windows, and delay line."""
+        """Reset fade, windows, detectors, and delay line."""
         try:
+            self.__m_has_run = False
             self.m_geometry_pending = False
             results = (
+                self.m_in_tp.m_reset(),
+                self.m_out_tp.m_reset(),
                 self.m_fade.m_reset(),
                 self.m_reconfigure_windows(),
                 self.m_min_win.m_reset(),

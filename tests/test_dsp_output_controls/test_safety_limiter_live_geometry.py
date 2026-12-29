@@ -404,7 +404,7 @@ class TestSafetyLimiterLiveGeometry:
             monkeypatch.setattr(
                 geometry,
                 "m_advance_phase",
-                lambda *parts: refusals.pop() if refusals else advance(*parts),
+                lambda: refusals.pop() if refusals else advance(),
             )
             assert limiter.m_process_inplace(sig[:4096].copy(), 4096) is False
         except Exception:

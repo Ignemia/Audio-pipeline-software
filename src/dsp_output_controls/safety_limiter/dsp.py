@@ -4,16 +4,12 @@ import numpy as np
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_math import (
-    CascadedBoxSmoother,
-    CircularDelayLine,
     DspConstants,
     DspPrimitiveConstants,
     DspUnitConverter,
     SampleSanitizer,
-    SlidingWindowMin,
-    TruePeakOversampler,
 )
-from src.dsp_output_controls.geometry_fade_sequencer import GeometryFadeSequencer
+from src.dsp_output_controls.limiter_geometry_coordinator import LimiterGeometryCoordinator
 from src.dsp_output_controls.limiter_scratch_bank import LimiterScratchBank
 from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
 from src.dsp_output_controls.smoothed_level_target import SmoothedLevelTarget
@@ -69,28 +65,21 @@ def Limiter_Run_Block(
     audio_buf: np.ndarray,
     num_samples: int,
     bank: LimiterScratchBank,
-    in_tp: TruePeakOversampler,
-    out_tp: TruePeakOversampler,
     ceiling_level: SmoothedLevelTarget,
-    min_win: SlidingWindowMin,
-    box_smooth: CascadedBoxSmoother,
-    delay: CircularDelayLine,
-    fade: GeometryFadeSequencer,
-    active_true_peak: bool,
+    geometry: LimiterGeometryCoordinator,
     auto_release: bool,
     fast_env_db: float,
     slow_env_db: float,
     fast_coeff: float,
     slow_decay_coeff: float,
     slow_charge_coeff: float,
-    latency: int,
 ) -> tuple[bool, float, float, float, float, float]:
     """Execute 4-stage brickwall limiting on audio_buf[:num_samples] and return state/metrics."""
     try:
         sanitized = bank.m_sanitized_buf[:num_samples]
         SampleSanitizer.s_SanitizeInto(audio_buf[:num_samples], sanitized)
-        if active_true_peak:
-            in_peak = in_tp.m_detect_peaks_into(sanitized, bank.m_peak_buf, num_samples)
+        if geometry.m_active_true_peak:
+            in_peak = geometry.m_in_tp.m_detect_peaks_into(sanitized, bank.m_peak_buf, num_samples)
         else:
             np.abs(sanitized, out=bank.m_peak_buf[:num_samples])
             in_peak = float(np.max(bank.m_peak_buf[:num_samples]))
@@ -112,7 +101,9 @@ def Limiter_Run_Block(
             DspConstants.ZERO,
             out=bank.m_req_db_buf[:num_samples],
         )
-        min_win.m_process_block_into(bank.m_req_db_buf, bank.m_min_db_buf, num_samples)
+        geometry.m_min_win.m_process_block_into(
+            bank.m_req_db_buf, bank.m_min_db_buf, num_samples
+        )
         fast_env_db, slow_env_db = Limiter_Apply_Release(
             bank.m_min_db_buf,
             bank.m_rel_db_buf,
@@ -124,18 +115,22 @@ def Limiter_Run_Block(
             slow_decay_coeff,
             slow_charge_coeff,
         )
-        box_smooth.m_process_block_into(bank.m_rel_db_buf, bank.m_gain_db_buf, num_samples)
+        geometry.m_box_smooth.m_process_block_into(
+            bank.m_rel_db_buf, bank.m_gain_db_buf, num_samples
+        )
         DspUnitConverter.s_DbToLinearInto(
             bank.m_gain_db_buf[:num_samples], bank.m_gain_lin_buf[:num_samples]
         )
-        delay.m_write_and_read(sanitized, bank.m_delayed_buf[:num_samples], latency)
+        geometry.m_delay.m_write_and_read(
+            sanitized, bank.m_delayed_buf[:num_samples], geometry.m_get_latency_samples()
+        )
         np.multiply(
             bank.m_delayed_buf[:num_samples],
             bank.m_gain_lin_buf[:num_samples],
             out=audio_buf[:num_samples],
             casting="unsafe",
         )
-        if not fade.m_is_idle() and not fade.m_apply_ramp_into(audio_buf, num_samples):
+        if not geometry.m_apply_fade_into(audio_buf, num_samples):
             return (
                 False,
                 fast_env_db,
@@ -144,8 +139,10 @@ def Limiter_Run_Block(
                 DspBaseConstants.SILENCE_DBFS,
                 DspBaseConstants.SILENCE_DBFS,
             )
-        if active_true_peak:
-            out_peak = out_tp.m_detect_peaks_into(audio_buf, bank.m_out_peak_buf, num_samples)
+        if geometry.m_active_true_peak:
+            out_peak = geometry.m_out_tp.m_detect_peaks_into(
+                audio_buf, bank.m_out_peak_buf, num_samples
+            )
         else:
             np.abs(audio_buf[:num_samples], out=bank.m_out_peak_buf[:num_samples])
             out_peak = float(np.max(bank.m_out_peak_buf[:num_samples]))

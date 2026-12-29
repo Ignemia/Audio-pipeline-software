@@ -3,8 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants, SampleRateRange, ServiceResult
-from src.dsp_math import DspConstants, DspValueValidator, TruePeakOversampler
-from src.dsp_output_controls.enums import GeometryFadePhase
+from src.dsp_math import DspConstants, DspValueValidator
 from src.dsp_output_controls.i_level_stage import ILevelStage
 from src.dsp_output_controls.level_stage_constants import LevelStageConstants
 from src.dsp_output_controls.limiter_geometry_coordinator import LimiterGeometryCoordinator
@@ -34,7 +33,6 @@ class SafetyLimiter(ILevelStage):
             self.__m_ceiling_db: float = SafetyLimiterConstants.DEFAULT_CEILING_DB
             self.__m_release_ms: float = SafetyLimiterConstants.DEFAULT_RELEASE_MS
             self.__m_auto_release: bool = auto_release
-            self.__m_has_processed: bool = False
             self.__m_fast_coeff: float = DspConstants.ZERO
             self.__m_slow_decay_coeff: float = DspConstants.ZERO
             self.__m_slow_charge_coeff: float = DspConstants.ZERO
@@ -49,8 +47,6 @@ class SafetyLimiter(ILevelStage):
                 SafetyLimiterConstants.DEFAULT_SMOOTH_MS,
             )
             capacity = LevelStageConstants.INITIAL_RAMP_CAPACITY
-            self.__m_in_tp: TruePeakOversampler = TruePeakOversampler(capacity)
-            self.__m_out_tp: TruePeakOversampler = TruePeakOversampler(capacity)
             self.__m_geom: LimiterGeometryCoordinator = LimiterGeometryCoordinator(
                 self.__m_sample_rate,
                 SafetyLimiterConstants.DEFAULT_LOOKAHEAD_MS,
@@ -149,17 +145,6 @@ class SafetyLimiter(ILevelStage):
         finally:
             pass
 
-    def __m_apply_geometry(self) -> bool:
-        """Take over staged geometry: at once while silent, else through the fade."""
-        try:
-            if self.__m_has_processed:
-                return self.__m_geom.m_arm_change()
-            return self.__m_geom.m_rebuild_now(self.__m_in_tp, self.__m_out_tp)
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_set_ceiling_db(self, value: object) -> ServiceResult[float]:
         """Validate and set ceiling target in dB within the allowed range."""
         try:
@@ -199,8 +184,7 @@ class SafetyLimiter(ILevelStage):
             lookahead_ms = parsed.m_get_data()
             if parsed.m_is_err() or lookahead_ms is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
-            self.__m_geom.m_lookahead_ms = lookahead_ms
-            if not self.__m_apply_geometry():
+            if not self.__m_geom.m_stage_lookahead_ms(lookahead_ms):
                 return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(lookahead_ms)
         except Exception as exc:
@@ -215,8 +199,7 @@ class SafetyLimiter(ILevelStage):
             hold_ms = parsed.m_get_data()
             if parsed.m_is_err() or hold_ms is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
-            self.__m_geom.m_hold_ms = hold_ms
-            if not self.__m_apply_geometry():
+            if not self.__m_geom.m_stage_hold_ms(hold_ms):
                 return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(hold_ms)
         except Exception as exc:
@@ -233,10 +216,8 @@ class SafetyLimiter(ILevelStage):
             enabled = parsed.m_get_data()
             if parsed.m_is_err() or enabled is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
-            if enabled != self.__m_geom.m_true_peak:
-                self.__m_geom.m_true_peak = enabled
-                if not self.__m_apply_geometry():
-                    return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
+            if not self.__m_geom.m_stage_true_peak(enabled):
+                return ServiceResult.s_Err(SafetyLimiterConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(enabled)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
@@ -287,24 +268,18 @@ class SafetyLimiter(ILevelStage):
             self.__m_bank.m_ensure(sample_count)
             offset = 0
             while offset < sample_count:
-                if self.__m_geom.m_fade.m_is_idle():
-                    return self.__m_process_block(
-                        audio_buffer[offset:sample_count], sample_count - offset
-                    )
-                count = min(
-                    sample_count - offset, self.__m_geom.m_fade.m_get_samples_remaining()
-                )
+                count = self.__m_geom.m_get_block_length(sample_count - offset)
                 if count > 0 and not self.__m_process_block(
                     audio_buffer[offset : offset + count], count
                 ):
                     return False
                 offset += count
-                if self.__m_geom.m_fade.m_is_phase_complete():
-                    if self.__m_geom.m_fade.m_get_phase() is GeometryFadePhase.FADE_OUT:
+                if self.__m_geom.m_is_phase_complete():
+                    if self.__m_geom.m_is_faded_out():
                         self.__m_fast_env_db = DspConstants.ZERO
                         self.__m_slow_env_db = DspConstants.ZERO
                     # Without a new phase count stays 0 and this loop would never end.
-                    if not self.__m_geom.m_advance_phase(self.__m_in_tp, self.__m_out_tp):
+                    if not self.__m_geom.m_advance_phase():
                         return False
             return True
         except Exception as exc:
@@ -326,21 +301,14 @@ class SafetyLimiter(ILevelStage):
                 audio_buffer,
                 sample_count,
                 self.__m_bank,
-                self.__m_in_tp,
-                self.__m_out_tp,
                 self.__m_ceiling_level,
-                self.__m_geom.m_min_win,
-                self.__m_geom.m_box_smooth,
-                self.__m_geom.m_delay,
-                self.__m_geom.m_fade,
-                self.__m_geom.m_active_true_peak,
+                self.__m_geom,
                 self.__m_auto_release,
                 self.__m_fast_env_db,
                 self.__m_slow_env_db,
                 self.__m_fast_coeff,
                 self.__m_slow_decay_coeff,
                 self.__m_slow_charge_coeff,
-                self.__m_geom.m_get_latency_samples(),
             )
             if not block_ok:
                 return False
@@ -348,7 +316,6 @@ class SafetyLimiter(ILevelStage):
             self.__m_last_gain_reduction_db = gain_reduction_db
             self.__m_last_input_tp_dbtp = input_tp_dbtp
             self.__m_last_output_tp_dbtp = output_tp_dbtp
-            self.__m_has_processed = True
             return True
         except Exception as exc:
             raise RuntimeError("A limiting step failed") from exc
@@ -442,7 +409,6 @@ class SafetyLimiter(ILevelStage):
     def m_reset(self) -> bool:
         """Clear all detector, delay, release, smoother, transition, and telemetry states."""
         try:
-            self.__m_has_processed = False
             self.__m_fast_env_db = DspConstants.ZERO
             self.__m_slow_env_db = DspConstants.ZERO
             self.__m_last_gain_reduction_db = DspConstants.ZERO
@@ -450,8 +416,6 @@ class SafetyLimiter(ILevelStage):
             self.__m_last_output_tp_dbtp = DspBaseConstants.SILENCE_DBFS
             results = (
                 self.__m_ceiling_level.m_reset(self.__m_ceiling_db),
-                self.__m_in_tp.m_reset(),
-                self.__m_out_tp.m_reset(),
                 self.__m_geom.m_reset(),
             )
             return all(results)
