@@ -67,7 +67,7 @@
       "methods": [
         {
           "name": "s_ComputeUpwardBoostInto",
-          "signature": "(rms_db: np.ndarray, out_up: np.ndarray, block_length: int, max_boost_db: float, ratio_up: float, thresh_up_db: float, floor_db: float=CompressorConstants.UPWARD_FLOOR_DB, cutoff_db: float=CompressorConstants.UPWARD_CUTOFF_DB, *, scratch: np.ndarray, mask: np.ndarray) -> int",
+          "signature": "(rms_db: np.ndarray, out_up: np.ndarray, block_length: int, max_boost_db: float, ratio_up: float, thresh_up_db: float, floor_db: float=CompressorConstants.UPWARD_FLOOR_DB, cutoff_db: float=CompressorConstants.UPWARD_CUTOFF_DB, *, scratch: np.ndarray) -> int",
           "doc": "Compute 3-zone noise-safe raised-cosine upward boost (>= 0 dB) into out_up[:n]."
         }
       ]

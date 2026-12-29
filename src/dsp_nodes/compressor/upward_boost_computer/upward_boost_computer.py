@@ -23,11 +23,10 @@ class UpwardBoostComputer:
         cutoff_db: float = CompressorConstants.UPWARD_CUTOFF_DB,
         *,
         scratch: np.ndarray,
-        mask: np.ndarray,
     ) -> int:
         """Compute 3-zone raised-cosine upward boost (>= 0 dB) into out_up[:block_length].
 
-        Nothing is allocated. out_up must not alias rms_db; scratch and mask are as in
+        Nothing is allocated. out_up must not alias rms_db; scratch is as in
         SoftKneeCurve.s_ReductionInto.
         """
         try:
@@ -38,7 +37,6 @@ class UpwardBoostComputer:
                 return block_length
             slope_up = DspConstants.UNITY - (DspConstants.UNITY / float(ratio_up))
             work, taper = out_up[:block_length], scratch[:block_length]
-            selected = mask[:block_length]
             x_view = rms_db[:block_length]
             np.subtract(float(thresh_up_db), x_view, out=work)
             np.maximum(DspConstants.ZERO, work, out=work)
@@ -55,9 +53,6 @@ class UpwardBoostComputer:
             np.subtract(DspConstants.UNITY, taper, out=taper)
             np.multiply(DspConstants.HALF, taper, out=taper)
             np.multiply(taper, work, out=work)
-            np.greater_equal(x_view, float(thresh_up_db), out=selected)
-            np.copyto(work, DspConstants.ZERO, where=selected)
-            np.maximum(work, DspConstants.ZERO, out=work)
             return block_length
         except Exception as exc:
             raise RuntimeError(f"Upward boost calculation failed: {exc}") from exc

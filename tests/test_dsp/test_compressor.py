@@ -172,7 +172,6 @@ class TestCompressorNode:
                     CompressorConstants.UPWARD_FLOOR_DB,
                     CompressorConstants.UPWARD_CUTOFF_DB,
                     scratch=scratch,
-                    mask=mask,
                 )
                 out = lv - gr + up + profile.m_makeup_db
                 assert bool(np.all(np.diff(out) > 0.0)), f"Non-monotonic curve for preset {pid}"

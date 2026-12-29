@@ -70,10 +70,10 @@ class TestSoftKneeScratch:
                     ReviewFixConstants.GC_UP_THRESH_DB,
                 )
                 UpwardBoostComputer.s_ComputeUpwardBoostInto(
-                    x, hot, n, *args, scratch=rng.uniform(size=n), mask=rng.uniform(size=n) > 0.5
+                    x, hot, n, *args, scratch=rng.uniform(size=n)
                 )
                 UpwardBoostComputer.s_ComputeUpwardBoostInto(
-                    x, cold, n, *args, scratch=np.zeros(n), mask=np.zeros(n, dtype=np.bool_)
+                    x, cold, n, *args, scratch=np.zeros(n)
                 )
                 assert np.array_equal(hot, cold)
                 assert float(np.max(hot)) <= ReviewFixConstants.GC_UP_MAX_DB

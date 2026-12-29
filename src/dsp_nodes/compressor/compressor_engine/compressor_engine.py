@@ -222,7 +222,7 @@ class CompressorEngine:
                     profile.m_upward_max_db, profile.m_upward_ratio,
                     CompressorConstants.UPWARD_THRESH_DB, CompressorConstants.UPWARD_FLOOR_DB,
                     CompressorConstants.UPWARD_CUTOFF_DB,
-                    scratch=bank.m_gc_tmp_buf, mask=bank.m_gc_mask,
+                    scratch=bank.m_gc_tmp_buf,
                 )
             else:
                 bank.m_up_target_buf[:block_length].fill(DspConstants.ZERO)

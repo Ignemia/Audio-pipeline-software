@@ -275,7 +275,7 @@ The dynamic range compressor controls vocal consistency using a **Log-Domain Fee
    x_G + \dfrac{\left(\frac{1}{R} - 1\right)\left(x_G - T + \frac{W}{2}\right)^2}{2W}, & 2|x_G - T| \le W \\
    T + \dfrac{x_G - T}{R}, & 2(x_G - T) > W
    \end{cases}$$
-   with non-negative demand $x_L[n] = \max(0.0, \, x_G[n] - y_G(x_G[n]))$ and explicit $W = 0$ hard-knee / $R = 1$ bypass guards. Both the knee curve and the upward booster (`UpwardBoostComputer`) write into the caller's output and take an optional caller-owned `scratch` (input dtype) and boolean `mask`; `CompressorNode` passes preallocated `m_gc_tmp_buf` / `m_gc_mask`, so the per-block path allocates nothing. Results are bit-identical to the former `np.where` form (`tests/test_dsp/test_soft_knee_scratch.py`).
+   with non-negative demand $x_L[n] = \max(0.0, \, x_G[n] - y_G(x_G[n]))$ and explicit $W = 0$ hard-knee / $R = 1$ bypass guards. Both the knee curve and the upward booster (`UpwardBoostComputer`) write into the caller's output and take a caller-owned `scratch` (input dtype), the knee curve also a boolean `mask`; `CompressorNode` passes preallocated `m_gc_tmp_buf` / `m_gc_mask`, so the per-block path allocates nothing. Results are bit-identical to the former `np.where` form (`tests/test_dsp/test_soft_knee_scratch.py`).
 4. **Noise-Safe Three-Zone Upward Compression (`UpwardBoostComputer`, Basic Mode)**:
    Acts *below* $T_{\text{up}}$ (e.g. `-24 dBFS`) in Basic Mode (turned off `0.0 dB` in Advanced Mode):
    - $G_{\text{up,raw}}(L_{\text{rms}}) = \min\!\left(G_{\text{up,max}}, \; \left(1 - \frac{1}{R_{\text{up}}}\right)\max(0, \, T_{\text{up}} - L_{\text{rms}})\right)$ for $L_{\text{rms}} < T_{\text{up}}$,
