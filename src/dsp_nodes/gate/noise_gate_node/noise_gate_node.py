@@ -200,17 +200,17 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         finally:
             pass
 
-    def m_apply_parameter_batch(
+    def m_apply_batch_changes(
         self,
         params: dict[str, object],
-        enabled: bool | None = None,
-        mode: NodeConfigMode | None = None,
+        enabled: bool | None,
+        mode: NodeConfigMode | None,
     ) -> ServiceResult[bool]:
         """Apply a batch with thresh first, so its closeThresh wins over the Basic hysteresis."""
         try:
             if GateParamKeys.THRESH in params:
                 params = {GateParamKeys.THRESH: params[GateParamKeys.THRESH], **params}
-            return super().m_apply_parameter_batch(params=params, enabled=enabled, mode=mode)
+            return super().m_apply_batch_changes(params, enabled, mode)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"Gate batch update failed: {exc}", code=StatusCode.ERROR, data=False

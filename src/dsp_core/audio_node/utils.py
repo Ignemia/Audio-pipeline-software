@@ -12,6 +12,37 @@ if TYPE_CHECKING:
     from src.dsp_core.audio_node.audio_node import AudioNode
 
 
+def Params_Apply_Batch(
+    node: "AudioNode",
+    store: NodeParameterStore,
+    params: dict[str, object],
+    enabled: bool | None,
+    mode: NodeConfigMode | None,
+) -> ServiceResult[bool]:
+    """Apply a checked batch as one change; the outermost batch takes back a failed one."""
+    is_open: bool = False
+    try:
+        old = (store.m_copy_values(), node.m_is_enabled(), node.m_get_config_mode())
+        is_outermost = store.m_begin_batch()
+        is_open = True
+        result = node.m_apply_batch_changes(params, enabled, mode)
+        if result.m_is_ok() or not is_outermost:
+            return result
+        restored = Params_Restore_Snapshot(node, store, *old)
+        if restored.m_is_err():
+            DspLog.s_Warning(
+                AudioNodeConstants.MSG_ROLLBACK_FAILED,
+                node.m_get_node_id(),
+                reason=restored.m_get_message(),
+            )
+        return result
+    except Exception as exc:
+        raise RuntimeError(f"Applying a batch of settings failed: {exc}") from exc
+    finally:
+        if is_open and store.m_end_batch():
+            node.m_bump_param_version()
+
+
 def Params_Apply_Each(
     node: "AudioNode",
     params: dict[str, object],
@@ -101,6 +132,8 @@ def Params_Restore_Snapshot(
         res = node.m_apply_parameter_batch(changed, enabled=enabled_delta, mode=mode_delta)
         if res.m_is_ok() and store.m_values != params:
             res = node.m_apply_parameter_batch(params)
+        if res.m_is_ok():  # a batch may derive values from others: set those that differ singly
+            res = Params_Apply_Each(node, store.m_find_changes(params), None, None)
         if res.m_is_err():
             return res
         return ServiceResult.s_Ok(True, AudioNodeConstants.MSG_SNAPSHOT_RESTORED)

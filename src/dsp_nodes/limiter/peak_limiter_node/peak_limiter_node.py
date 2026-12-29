@@ -166,16 +166,16 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
         finally:
             pass
 
-    def m_apply_parameter_batch(
+    def m_apply_batch_changes(
         self,
         params: dict[str, object],
-        enabled: bool | None = None,
-        mode: NodeConfigMode | None = None,
+        enabled: bool | None,
+        mode: NodeConfigMode | None,
     ) -> ServiceResult[bool]:
         """Apply a parameter batch treating reactionMode as a macro preset."""
         try:
             if LimiterParamKeys.REACTION_MODE not in params:
-                return super().m_apply_parameter_batch(params, enabled=enabled, mode=mode)
+                return super().m_apply_batch_changes(params, enabled, mode)
             parsed_mode = LimiterReactionMode.s_TryFromStr(params[LimiterParamKeys.REACTION_MODE])
             if parsed_mode is None:
                 return ServiceResult.s_Err(
@@ -183,9 +183,6 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
-            validation = self.m_validate_parameter_batch(params)
-            if validation.m_is_err():
-                return validation
             forwarded = params
             if parsed_mode != self.__m_reaction_mode and self.__m_is_timing_echo(params):
                 forwarded = {
@@ -197,7 +194,7 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
                 return ServiceResult.s_Err(
                     LimiterConstants.MSG_REACTION_MODE_NOT_SET, code=StatusCode.ERROR, data=False
                 )
-            return super().m_apply_parameter_batch(forwarded, enabled=enabled, mode=mode)
+            return super().m_apply_batch_changes(forwarded, enabled, mode)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"Batch update failed: {exc}", code=StatusCode.ERROR, data=False

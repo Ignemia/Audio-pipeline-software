@@ -7,6 +7,7 @@ from typing import Final
 import numpy as np
 
 from src.dsp_core.audio_node.utils import (
+    Params_Apply_Batch,
     Params_Apply_Each,
     Params_Apply_Exact,
     Params_Copy_From,
@@ -132,21 +133,32 @@ class AudioNode(ABC):
         enabled: bool | None = None,
         mode: NodeConfigMode | None = None,
     ) -> ServiceResult[bool]:
-        """Atomically apply enabled, mode, and params with a single final version bump."""
-        entered_batch: bool = False
+        """Apply enabled, mode and params as one change; an error leaves the old settings."""
         try:
             validation = self.m_validate_parameter_batch(params)
             if validation.m_is_err():
                 return validation
-            self.__m_store.m_begin_batch()
-            entered_batch = True
+            return Params_Apply_Batch(self, self.__m_store, params, enabled, mode)
+        except Exception as exc:
+            message = AudioNodeConstants.MSG_BATCH_FAILED.format(error=exc)
+            return ServiceResult.s_Err(message, StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_apply_batch_changes(
+        self,
+        params: dict[str, object],
+        enabled: bool | None,
+        mode: NodeConfigMode | None,
+    ) -> ServiceResult[bool]:
+        """Hook: make the changes of a checked batch; an error takes all of them back."""
+        try:
             return Params_Apply_Each(self, params, enabled, mode)
         except Exception as exc:
             message = AudioNodeConstants.MSG_BATCH_FAILED.format(error=exc)
             return ServiceResult.s_Err(message, StatusCode.ERROR, False)
         finally:
-            if entered_batch and self.__m_store.m_end_batch():
-                self.m_bump_param_version()
+            pass
 
     def m_apply_saved_batch(
         self, params: dict[str, object], enabled: bool, mode: NodeConfigMode
@@ -363,16 +375,7 @@ class AudioNode(ABC):
             pass
 
     def m_create_audition_clone(self) -> "AudioNode":
-        """Create an isolated shadow copy of this node for stateful Solo/Multi audition."""
-        try:
-            return self.m_clone_by_construction()
-        except Exception as exc:
-            raise RuntimeError(f"Failed to clone node '{self.m_node_id}'") from exc
-        finally:
-            pass
-
-    def m_clone_by_construction(self) -> "AudioNode":
-        """Build a fresh instance of this class and copy configuration from self."""
+        """Build a fresh instance with the settings of this node, for Solo and Multi audition."""
         try:
             clone = type(self)(
                 node_id=self.m_node_id,
@@ -383,7 +386,7 @@ class AudioNode(ABC):
             clone.m_sync_from(self)
             return clone
         except Exception as exc:
-            raise RuntimeError(f"Failed to construct clone for '{self.m_node_id}'") from exc
+            raise RuntimeError(f"Failed to clone node '{self.m_node_id}'") from exc
         finally:
             pass
 

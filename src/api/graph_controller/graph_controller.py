@@ -85,21 +85,6 @@ class GraphController(BaseApiController):
         finally:
             pass
 
-    @staticmethod
-    def s_RestoreNodeSnapshot(
-        node: AudioNode,
-        enabled: bool,
-        mode: NodeConfigMode,
-        params: dict[str, object],
-    ) -> bool:
-        """Restore prior parameter values after a rejected mutation without resetting DSP state."""
-        try:
-            return node.m_restore_parameter_snapshot(params, enabled=enabled, mode=mode).m_is_ok()
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register graph topology, audition, and node parameter endpoints."""
         try:
@@ -319,16 +304,12 @@ class GraphController(BaseApiController):
         mode: NodeConfigMode | None,
         filtered_params: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Snapshot, apply, and on failure roll back one node update (runs on DSP worker)."""
+        """Apply one node update; the node takes a refused one back (runs on DSP worker)."""
         try:
-            prev_enabled = node.m_is_enabled()
-            prev_mode = node.m_get_config_mode()
-            prev_params = node.m_get_all_parameters()
             batch_res = node.m_apply_parameter_batch(
                 filtered_params, enabled=enabled, mode=mode
             )
             if batch_res.m_is_err():
-                self.s_RestoreNodeSnapshot(node, prev_enabled, prev_mode, prev_params)
                 return ServiceResult.s_Err(
                     batch_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
                 )

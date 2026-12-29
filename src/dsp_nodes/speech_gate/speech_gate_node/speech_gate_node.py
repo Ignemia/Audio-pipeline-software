@@ -11,6 +11,7 @@ from src.dsp_core import (
     IGateStateSource,
     ILatencyReportingNode,
     IVoiceActivitySource,
+    NodeConfigMode,
     NodeIds,
     NodeImplementationStatus,
     ServiceResult,
@@ -147,16 +148,13 @@ class SpeechGateNode(
         finally:
             pass
 
-    def m_apply_parameter_batch(
-        self, params: dict[str, object], enabled: bool | None = None, mode: Any = None
+    def m_apply_batch_changes(
+        self, params: dict[str, object], enabled: bool | None, mode: NodeConfigMode | None
     ) -> ServiceResult[bool]:
         """Change backend and modelPath of a valid batch together, then apply the batch."""
         try:
-            res = self.m_validate_parameter_batch(params)
-            if res.m_is_err():
-                return res
             res = Sgate_Switch_Detector(self.__m_engine, self.__m_cfg, self.m_parameters, params)
-            return res if res.m_is_err() else super().m_apply_parameter_batch(params, enabled, mode)
+            return res if res.m_is_err() else super().m_apply_batch_changes(params, enabled, mode)
         except Exception as exc:
             return ServiceResult.s_Err(f"{C.MSG_PARAM_FAILED}: {exc}", StatusCode.ERROR, False)
         finally:
@@ -283,7 +281,7 @@ class SpeechGateNode(
     def m_create_audition_clone(self) -> AudioNode:
         """Shadow clone: own runner, never broadcasts, lazy worker when the primary is async."""
         try:
-            clone = self.m_clone_by_construction()
+            clone = super().m_create_audition_clone()
             if isinstance(clone, SpeechGateNode):
                 clone.m_configure_as_shadow(self.m_is_async_worker_running())
             return clone

@@ -12,7 +12,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.api import GraphController
 from src.dsp_core import AudioNode, NodeConfigMode
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.gate import (
@@ -148,9 +147,9 @@ class TestAtomicParameterUpdates:
                     assert node.m_apply_parameter_batch(
                         AtomicUpdateTestConstants.LIMITER_REJECTED
                     ).m_is_err()
-                    assert GraphController.s_RestoreNodeSnapshot(
-                        node, True, node.m_get_config_mode(), node.m_get_all_parameters()
-                    )
+                    assert node.m_restore_parameter_snapshot(
+                        node.m_get_all_parameters(), True, node.m_get_config_mode()
+                    ).m_is_ok()
                     return True
                 except Exception:
                     raise
@@ -224,9 +223,9 @@ class TestAtomicParameterUpdates:
                     assert node.m_apply_parameter_batch(
                         AtomicUpdateTestConstants.COMPRESSOR_REJECTED
                     ).m_is_err()
-                    assert GraphController.s_RestoreNodeSnapshot(
-                        node, True, node.m_get_config_mode(), node.m_get_all_parameters()
-                    )
+                    assert node.m_restore_parameter_snapshot(
+                        node.m_get_all_parameters(), True, node.m_get_config_mode()
+                    ).m_is_ok()
                     return True
                 except Exception:
                     raise
@@ -282,7 +281,8 @@ class TestAtomicParameterUpdates:
 
             res = node.m_apply_parameter_batch(AtomicUpdateTestConstants.GATE_REJECTED)
             assert res.m_is_err()
-            assert GraphController.s_RestoreNodeSnapshot(node, prev_enabled, prev_mode, prev_params)
+            restored = node.m_restore_parameter_snapshot(prev_params, prev_enabled, prev_mode)
+            assert restored.m_is_ok()
 
             assert node.m_get_all_parameters() == prev_params
             assert node.m_is_enabled() == prev_enabled
@@ -305,7 +305,8 @@ class TestAtomicParameterUpdates:
                     assert node.m_apply_parameter_batch(
                         AtomicUpdateTestConstants.GATE_REJECTED
                     ).m_is_err()
-                    assert GraphController.s_RestoreNodeSnapshot(node, True, prev_mode, prev_params)
+                    restored = node.m_restore_parameter_snapshot(prev_params, True, prev_mode)
+                    assert restored.m_is_ok()
                     return True
                 except Exception:
                     raise

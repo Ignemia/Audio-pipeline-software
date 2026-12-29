@@ -18,6 +18,7 @@ class AudioNodeConstants:
     MSG_PARAMETER_NOT_FOUND: str = "Parameter '{name}' not found on node '{node_id}'"
     MSG_PARAMETER_UPDATED: str = "Parameter '{name}' updated"
     MSG_PARAMETER_NOT_TAKEN: str = "A part of the node refused '{name}'; the old value stays"
+    MSG_ROLLBACK_FAILED: str = "A refused change of the settings could not be taken back"
     MSG_SAMPLE_RATE_NOT_TAKEN: str = "Sample rate changed, but a part of the node refused it"
     MSG_SAMPLE_RATE_OUT_OF_RANGE: str = (
         "Sample rate {rate} Hz is outside supported range "

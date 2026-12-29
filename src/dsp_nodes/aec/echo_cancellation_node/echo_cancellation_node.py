@@ -224,15 +224,15 @@ class EchoCancellationNode(
         finally:
             pass
 
-    def m_apply_parameter_batch(
+    def m_apply_batch_changes(
         self,
         params: dict[str, object],
-        enabled: bool | None = None,
-        mode: NodeConfigMode | None = None,
+        enabled: bool | None,
+        mode: NodeConfigMode | None,
     ) -> ServiceResult[bool]:
-        """Atomically apply batch updates, letting Basic aecStrength derive Advanced keys."""
+        """Apply batch updates, letting Basic aecStrength derive Advanced keys."""
         try:
-            res = super().m_apply_parameter_batch(params, enabled=enabled, mode=mode)
+            res = super().m_apply_batch_changes(params, enabled, mode)
             should_derive = bool(params) or mode is not None
             derives = self.m_config_mode == NodeConfigMode.BASIC and should_derive
             if res.m_is_ok() and derives:

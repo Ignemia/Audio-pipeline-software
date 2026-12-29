@@ -16,10 +16,12 @@ from src.dsp_core import (
     NodeConfigMode,
     NodeImplementationStatus,
     NodeRegistry,
+    ServiceResult,
 )
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+from src.dsp_nodes.limiter import LimiterParamKeys, LimiterReactionMode, PeakLimiterNode
 from tests.support.batch_contract_constants import BatchContractConstants
 from tests.support.reset_counter import ResetCounter
 
@@ -122,6 +124,30 @@ class TestParameterBatchAtomicityContract:
         finally:
             pass
 
+    @staticmethod
+    def c_RefuseKey(node: AudioNode, refused_key: str, monkeypatch: pytest.MonkeyPatch) -> bool:
+        """Let the setter of ``node`` refuse ``refused_key`` and take every other key."""
+        try:
+            take = node.m_set_parameter
+
+            def set_parameter(name: str, value: object) -> ServiceResult[bool]:
+                """Refuse the one key."""
+                try:
+                    if name == refused_key:
+                        return ServiceResult.s_Err("refused", data=False)
+                    return take(name, value)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(node, "m_set_parameter", set_parameter)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
     @classmethod
     def c_Batch(cls, node_id: str) -> dict[str, object]:
         """Return the rejected batch (valid key first, invalid key last) for ``node_id``."""
@@ -203,6 +229,45 @@ class TestParameterBatchAtomicityContract:
             version = node.m_get_param_version()
             assert node.m_apply_parameter_batch({good_key: good_val}).m_is_ok()
             assert node.m_get_param_version() > version
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("node_id", c_ImplementedIds())
+    def test_a_refusal_in_the_middle_takes_back_the_whole_batch(
+        self, node_id: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A setter that refuses a value the check let through leaves the old settings."""
+        try:
+            good_key, good_val, _bad_key, _bad_val = BatchContractConstants.CASES[node_id]
+            node = self.c_CreateNode(node_id)
+            old = (node.m_get_all_parameters(), node.m_is_enabled(), node.m_get_config_mode())
+            self.c_RefuseKey(node, "refused", monkeypatch)
+            assert self.c_ApplyChangingAll(node, {good_key: good_val, "refused": 1})
+            now = (node.m_get_all_parameters(), node.m_is_enabled(), node.m_get_config_mode())
+            assert now == old
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_refusal_takes_back_the_reaction_mode_of_the_limiter(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """What a node switches before the single values is taken back as well."""
+        try:
+            node = PeakLimiterNode()
+            old = node.m_get_all_parameters()
+            self.c_RefuseKey(node, "refused", monkeypatch)
+            other = next(
+                mode.value
+                for mode in LimiterReactionMode
+                if mode.value != old[LimiterParamKeys.REACTION_MODE]
+            )
+            batch: dict[str, object] = {LimiterParamKeys.REACTION_MODE: other, "refused": 1}
+            assert node.m_apply_parameter_batch(batch).m_is_err()
+            assert node.m_get_all_parameters() == old
         except Exception:
             raise
         finally:
