@@ -1,6 +1,6 @@
 # PLAN: hardware tier, warnings and estimated node delay (Task 21-007)
 
-> **Status: approved 2026-12-29 with the maintainer's own tiers. Section 5.4 was rewritten; where another section differs from 5.4, 5.4 wins.** Written 2026-12-29 against `fixes` at `5818613c7`; class and file names may have changed since.
+> **Status: prototype built 2026-12-29. Sections 1 to 16 are the approved plan, not the code; section 17 lists what is built and what is not.** Approved 2026-12-29 with the maintainer's own tiers. Section 5.4 was rewritten; where another section differs from 5.4, 5.4 wins. Written 2026-12-29 against `fixes` at `5818613c7`; class and file names may have changed since.
 > Closes `XCONTRACT-12` and `SIMPLE-SETTINGS-A-10`. Builds what `ARCHITECTURE.md` 4.2 calls planned.
 > On approval the class list goes into `docs/deck_data/plans/m21_t21007.json` before any code (AGENTS.md, plan gate).
 
@@ -432,7 +432,7 @@ One commit each, each with its tests; all gates green before the next.
 
 ## 14. Documents
 
-`ARCHITECTURE.md` 4.2 (from "planned" to as built) and section 10; `DSP_SPECIFICATION.md` 4 (fits, kept speed results) and 13 (delay formula); `GUI_SPECIFICATION.md` section 6 and the status bar; `KNOWN_DEFECTS.md` `KD-067` (points to the list); `MANUAL_TESTING_PLAN.md`; `docs/plans/m03_settings_store_asbuilt.md` (removed setting); `RUST_MIGRATION_GUIDE.md` (new classes); `POC_DEVELOPMENT_PLAN.md`; `CHANGELOG.md`; deck data (`milestones.json`, `m21_t21007.json`) and regenerated bundles.
+`ARCHITECTURE.md` 4.2 (from "planned" to as built) and section 10; `DSP_SPECIFICATION.md` 4 (fits, kept speed results) and 13 (delay formula); `GUI_SPECIFICATION.md` section 6 and the status bar; `KNOWN_DEFECTS.md` `KD-067` (points to the list); `MANUAL_TESTING_PLAN.md`; `docs/plans/m03_settings_store_asbuilt.md` (removed setting); `RUST_MIGRATION_GUIDE.md` (new classes; that file was removed since); `POC_DEVELOPMENT_PLAN.md`; `CHANGELOG.md`; deck data (`milestones.json`, `m21_t21007.json`) and regenerated bundles.
 
 ## 15. Not part of this
 
@@ -446,6 +446,16 @@ One commit each, each with its tests; all gates green before the next.
 ## 17. Prototype of 2026-12-29 and what waits
 
 The maintainer cut the work to a prototype; the review loop comes first. Later: processor test, saved profile, speed history, `FilterCostTable`, Linux and Mac readers, simulated tiers, the other warnings, a delay formula per node in `DSP_SPECIFICATION.md`.
+
+**Built** (see [`ARCHITECTURE.md`](../../ARCHITECTURE.md) section 4.2):
+
+- `HardwareFactReader` with `ComputerFacts` (Windows; other systems tell only the number of threads).
+- `PcTierJudge` with `ChipLimit` and `ChipLimitConstants`; `ModelFitJudge` on the speeds AI Denoise measured.
+- `HardwareReportBuilder` and `HardwareReportService` with the warnings `model_failed`, `model_too_slow`, `model_tight` and `low_ram`; `GET /api/hardware` (`HardwareController`, `HardwareApiWiring`).
+- `NodeDelayEstimator` and `node_delays` in `GET /api/state`; `ChainDelayReporter` is gone. The setting `hardware_tier` is gone too.
+- On the page: Your PC (`RaSettingsComputer.vue`), the warning line (`RaHardwareHint.vue`), `RaNodeDelayLine.vue` and `RaNodeDelayList.vue`.
+
+**Not built**, so these names of the plan do not exist: `HardwareProfileService` and `IHardwareReportSource`, `HardwareWarningAdvisor` and the other warnings, `DenoiseYardstick` and the processor test, `ModelSpeedHistory`, `FilterCost` and `FilterCostTable`, `HardwareProfileStore` and `hardware_profile.json`, `IHardwareFactReader` with the Linux and Mac readers, `POST /api/hardware/check`, simulated tiers. The open work is in [`BACKLOG.md`](../../BACKLOG.md) ("Finish the hardware check and the node delays").
 
 Step 0 was measured before the cut (whole chain at real pace with speech, speaker sound and an EQ curve; median / p95 in ms; one run at lowest priority with a processor cap on a PC about 25 % busy, so on the slow side):
 
