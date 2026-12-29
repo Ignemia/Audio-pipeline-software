@@ -43,8 +43,11 @@ class ControllerConstants:
     MSG_INVALID_ACTIVE_NODES: str = SettingsSchemaConstants.MSG_INVALID_ACTIVE_NODES
     MSG_INVALID_UI_OBJ: str = "The look of the page could not be saved. Reload the page"
     MSG_CAL_DURATION_NOT_NUMBER: str = "The measuring time must be a number"
-    MSG_CAL_ENGINE_STOPPED: str = "The audio is stopped. Start it, then calibrate the room."
-    MSG_CAL_GATE_UNWIRED: str = (
-        "The noise gate is not connected. Connect it, then calibrate the room."
+    MSG_CAL_ENGINE_STOPPED: str = (
+        "The sound is not running. Connect your microphone or choose another one in Settings, "
+        "then measure again."
     )
-    MSG_GATE_CAL_NOT_FOUND: str = "There is no noise gate that could be calibrated"
+    MSG_CAL_GATE_UNWIRED: str = (
+        "The noise gate is not connected. Connect it, then measure again."
+    )
+    MSG_GATE_CAL_NOT_FOUND: str = "There is no noise gate to measure the room for"

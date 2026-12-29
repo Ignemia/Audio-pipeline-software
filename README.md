@@ -76,7 +76,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ **Mic Input / Virtual Output conditioning** (M09): 5 Hz DC blocker, smoothed ±24 dB trim/gain, polarity invert, `outputCap` safety ceiling with clip/cap LEDs.
 - ✅ **Speaker echo cancellation and room dereverb** (M09, M11.2): `ctypes` WASAPI loopback reference, GCC-PHAT delay search, dual-filter PBFDAF echo canceller, shared-STFT Wiener post-filter and late-reverb suppressor (Windows). A lost speaker capture is reopened by itself.
 - ✅ **High-pass filter** (M10): 6/12/18/24 dB/oct Butterworth and variable-Q RBJ, click-free coefficient ramp and slope crossfade.
-- ✅ **Noise gate** (M11): Basic macro and Advanced 5-state hysteresis/hold gate, idle-room calibration, 0–50 ms lookahead.
+- ✅ **Noise gate** (M11): Basic macro and Advanced 5-state hysteresis/hold gate, room noise measurement, 0–50 ms lookahead.
 - ✅ **Peak limiter and compressor** (M12): "boost whispers, limit yells" leveler, soft-knee compressor, lookahead true-peak limiter.
 - ✅ **Neural speech gate** (M13): Silero v5 ONNX (heuristic fallback) on an async worker, minimum voice level, close delay, onset protection, 20–4000 ms lookahead. The model is downloaded by setup or on request from the panel (hash-verified), never bundled.
 - ✅ **Push-to-talk hook** (M13): multi-client SSE stream `GET /api/hooks/vad/stream` with a fail-safe release, plus `/api/hooks/vad/status` and a test endpoint.

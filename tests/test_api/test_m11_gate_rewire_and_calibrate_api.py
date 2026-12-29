@@ -124,7 +124,7 @@ class TestM11GateRewireAndCalibrateApi:
             path = "/api/nodes/gate/calibrate"
             code, answer = h.m_request_json("POST", path, {})
             assert code == 409
-            assert "audio is stopped" in answer["message"]
+            assert "choose another one in Settings" in answer["message"]
 
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.m_request_json("POST", path, {})[0] == 200
