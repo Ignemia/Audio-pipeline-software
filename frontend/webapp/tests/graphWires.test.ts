@@ -76,6 +76,18 @@ test('the noise cancelling pair is wired together and leaves together', () => {
   assert.deepEqual(wires(), ['comp output pin-in', 'gate comp pin-in', 'input gate pin-in']);
 });
 
+test('without gate and echo canceller the noise cancelling feeds the first filter that is there', () => {
+  chain('input', 'hpf', 'comp', 'output');
+  const before = wires();
+  addNode('anc_input');
+  addNode('anc_filter');
+  assert.deepEqual(wires(), [
+    'anc_filter hpf pin-in', 'anc_input anc_filter pin-in-anc', 'comp output pin-in', 'hpf comp pin-in', 'input anc_filter pin-in-main',
+  ]);
+  removeNode('anc_input');
+  assert.deepEqual(wires(), before);
+});
+
 test('the noise cancelling filter needs its microphone first', () => {
   const before = wires();
   addNode('anc_filter');

@@ -74,35 +74,37 @@ export function autoArrangeNodes(): void {
   if (!bridge.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
 }
 
+/** True for a node on the canvas that is not locked. */
+function isUsable(nid: NodeId): boolean {
+  return isNodeActive(nid) && !isNodeLocked(nid);
+}
+
+/** The usable node that follows this one in the usual order; the output at the latest. */
+function nextUsableInChain(after: NodeId): NodeId | undefined {
+  return CANONICAL_MAIN_CHAIN.slice(CANONICAL_MAIN_CHAIN.indexOf(after) + 1).find(isUsable);
+}
+
 /** Wire the nodes on the canvas in the usual order. */
 export function resetDefaultWiring(): void {
   const previousEdges = cloneEdges();
   const previousActiveNodes = Array.from(activeNodes);
-  /** True for a node on the canvas that is not locked. */
-  const isAvailable = (nid: NodeId): boolean => isNodeActive(nid) && !isNodeLocked(nid);
-  const chain = CANONICAL_MAIN_CHAIN.filter(isAvailable);
+  const chain = CANONICAL_MAIN_CHAIN.filter(isUsable);
   const rebuilt: GraphEdge[] = [];
   for (let i = 0; i < chain.length - 1; i++) {
     const successor = chain[i + 1];
     rebuilt.push(edge(`e_${i + 1}`, chain[i], successor, successor === 'anc_filter' ? 'pin-in-main' : 'pin-in'));
   }
-  if (isAvailable('anc_input') && isAvailable('anc_filter')) {
+  if (isUsable('anc_input') && isUsable('anc_filter')) {
     rebuilt.push(edge('e-anc-ref', 'anc_input', 'anc_filter', 'pin-in-anc'));
   }
   graphEdges.value = rebuilt;
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
-/** Where the voice goes after the noise cancelling: the gate, else the echo canceller, else the output. */
-function nodeAfterAnc(): NodeId {
-  if (isNodeActive('gate')) return 'gate';
-  return isNodeActive('aec') ? 'aec' : 'output';
-}
-
 /** Wires of a newly added ANC filter. */
 function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
   let next = edges;
-  const firstDownstream = nodeAfterAnc();
+  const firstDownstream = nextUsableInChain('anc_filter');
   if (!next.some((graphEdge) => graphEdge.toNode === 'anc_filter' && graphEdge.toPin === 'pin-in-main')) {
     next = next.filter((graphEdge) => !(graphEdge.fromNode === 'input' && graphEdge.toNode === firstDownstream));
     next.push(edge(`e_${Date.now()}_1`, 'input', 'anc_filter', 'pin-in-main'));
@@ -110,7 +112,7 @@ function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
   if (isNodeActive('anc_input') && !next.some((graphEdge) => graphEdge.toNode === 'anc_filter' && graphEdge.toPin === 'pin-in-anc')) {
     next.push(edge(`e_${Date.now()}_2`, 'anc_input', 'anc_filter', 'pin-in-anc'));
   }
-  if (!next.some((graphEdge) => graphEdge.fromNode === 'anc_filter')) {
+  if (firstDownstream && !next.some((graphEdge) => graphEdge.fromNode === 'anc_filter')) {
     next.push(edge(`e_${Date.now()}_3`, 'anc_filter', firstDownstream, 'pin-in'));
   }
   return next;
@@ -125,11 +127,8 @@ function isLinked(edges: GraphEdge[], from: NodeId, to: NodeId): boolean {
 function addChainNodeWiring(type: NodeId, edges: GraphEdge[]): GraphEdge[] {
   let next = edges;
   const chain = CANONICAL_MAIN_CHAIN;
-  const idx = chain.indexOf(type);
-  /** True for a node on the canvas that is not locked. */
-  const usable = (nid: NodeId): boolean => isNodeActive(nid) && !isNodeLocked(nid);
-  const pred = chain.slice(0, Math.max(0, idx)).reverse().find(usable);
-  const succ = chain.slice(idx + 1).find(usable);
+  const pred = chain.slice(0, Math.max(0, chain.indexOf(type))).reverse().find(isUsable);
+  const succ = nextUsableInChain(type);
   if (!pred) return next;
   const outEdge = next.find((graphEdge) => graphEdge.fromNode === pred && graphEdge.toNode !== type);
   if (outEdge) {
@@ -204,9 +203,9 @@ export function removeNode(type: NodeId): void {
   if (type === 'anc_input' && isNodeActive('anc_filter')) {
     activeNodes.delete('anc_filter');
     next = next.filter((graphEdge) => graphEdge.fromNode !== 'anc_filter' && graphEdge.toNode !== 'anc_filter');
-    const target = nodeAfterAnc();
+    const target = nextUsableInChain('anc_filter');
     const isInputWired = next.some((graphEdge) => graphEdge.fromNode === 'input');
-    if (isNodeActive('input') && !isInputWired) next.push(edge(`e_${Date.now()}_br`, 'input', target, 'pin-in'));
+    if (target && isNodeActive('input') && !isInputWired) next.push(edge(`e_${Date.now()}_br`, 'input', target, 'pin-in'));
   }
   graphEdges.value = next;
   void syncGraphEdges(previousEdges, previousActiveNodes);
