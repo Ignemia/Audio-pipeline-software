@@ -11,11 +11,11 @@ from src.config import (
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
     SettingsImportReport,
-    SettingsJsonKeys,
     SettingsSchemaConstants,
     TolerantSettingsLoader,
 )
 from src.config.import_report_constants.enums import ImportAction
+from tests.support.old_settings_file import OldSettingsFile
 
 TIER = SettingsSchemaConstants.REMOVED_HARDWARE_TIER
 OLD_VERSIONS = range(SettingsSchemaConstants.CURRENT_SCHEMA_VERSION)
@@ -24,26 +24,60 @@ OLD_VERSIONS = range(SettingsSchemaConstants.CURRENT_SCHEMA_VERSION)
 class TestSchemaV11Migration:
     """Files that still name the class load as before and are saved without it."""
 
+    @staticmethod
+    def c_SavedFrom(folder: Path, content: dict[str, Any]) -> Any:
+        """Start the store on this file, stop it and return what it has saved."""
+        try:
+            path = folder / "settings.json"
+            path.write_text(json.dumps(content), encoding="utf-8")
+            store = PipelineStateStoreService(LocalJsonSettingsRepository(config_dir=folder))
+            assert store.m_initialize().m_is_ok()
+            assert store.m_shutdown().m_is_ok()
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("version", OLD_VERSIONS)
     def test_a_file_of_every_older_version_loads_and_loses_only_the_class(
         self, tmp_path: Path, version: int
     ) -> None:
-        """The other global values stay; version 0 has them outside the global section."""
+        """Everything was changed; OldSettingsFile names what an upgrade changes on purpose."""
         try:
-            values: dict[str, object] = {TIER: "budget", "app_mode": "adv", "buffer_size": 256}
-            is_flat = version == SettingsSchemaConstants.SCHEMA_V0
-            raw = values if is_flat else {"schema_version": version, "global": values}
-            path = tmp_path / "settings.json"
-            path.write_text(json.dumps(raw), encoding="utf-8")
-            store = PipelineStateStoreService(LocalJsonSettingsRepository(config_dir=tmp_path))
-            assert store.m_initialize().m_is_ok()
-            assert store.m_shutdown().m_is_ok()
-
-            saved: Any = json.loads(path.read_text(encoding="utf-8"))
+            old = OldSettingsFile(version)
+            assert TIER in (old.m_content if version == 0 else old.m_content["global"])
+            saved = self.c_SavedFrom(tmp_path, old.m_content)
             assert saved["schema_version"] == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
-            assert TIER not in saved and TIER not in saved[SettingsJsonKeys.GLOBAL]
-            assert saved[SettingsJsonKeys.GLOBAL]["app_mode"] == "adv"
-            assert saved[SettingsJsonKeys.GLOBAL]["buffer_size"] == 256
+            assert set(saved) == set(old.m_expected)  # no flat key and no other section is left
+            for section in ("global", "nodes", "graph", "layout", "ui", "eq_presets"):
+                assert saved[section] == old.m_expected[section], section
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("flat_key", "value", "saved_key"),
+        [
+            ("app_mode", "adv", "app_mode"),
+            ("active_overarching", "far_noisy", "active_overarching"),
+            ("buffer_size", 256, "buffer_size"),
+            ("buffer", 256, "buffer_size"),
+            ("mic", "My mic", "input_device_name"),
+            ("input_device_name", "My mic", "input_device_name"),
+        ],
+    )
+    def test_every_flat_key_of_the_first_files_is_read(
+        self, tmp_path: Path, flat_key: str, value: object, saved_key: str
+    ) -> None:
+        """Those files had no global section."""
+        try:
+            saved = self.c_SavedFrom(tmp_path, {flat_key: value})
+            usual: Any = DefaultSettingsFactory.s_CreateDefaultDocument().m_to_dict()["global"]
+            assert usual[saved_key] != value
+            expected = {**usual, "usage_profile": "skipped", saved_key: value}
+            assert saved["global"] == expected
         except Exception:
             raise
         finally:

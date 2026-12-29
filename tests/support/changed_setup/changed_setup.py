@@ -1,6 +1,8 @@
 """The setup of somebody who changed everything."""
 
+from collections.abc import Sequence
 from copy import deepcopy
+from itertools import pairwise
 from typing import Any
 
 from src.config import DefaultSettingsFactory, SettingsJsonKeys
@@ -19,7 +21,7 @@ class ChangedSetup:
     """
 
     # The curve of the equalizer has to fit together, so it is given as a whole.
-    EQ_PARAMS: dict[str, object] = {
+    EQ_PARAMS: dict[str, Any] = {
         "bandCount": 5,
         "frequencies": [50.0, 200.0, 900.0, 3500.0, 12000.0],
         "gains": [-3.0, 1.5, 2.0, -1.0, 4.5],
@@ -83,6 +85,19 @@ class ChangedSetup:
             pass
 
     @staticmethod
+    def s_Wires(chain: Sequence[str]) -> list[dict[str, str]]:
+        """Return the wires that connect these nodes one after the other."""
+        try:
+            return [
+                {"source_id": source, "target_id": target, "target_port": "main"}
+                for source, target in pairwise(chain)
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
     def s_Document() -> dict[str, Any]:
         """Return the settings as they are saved."""
         try:
@@ -111,12 +126,7 @@ class ChangedSetup:
             equalizer[SettingsJsonKeys.PARAMS] = deepcopy(ChangedSetup.EQ_PARAMS)
             document[SettingsJsonKeys.GRAPH] = {
                 SettingsJsonKeys.ACTIVE_NODES: list(ChangedSetup.CHAIN),
-                SettingsJsonKeys.EDGES: [
-                    {"source_id": source, "target_id": target, "target_port": "main"}
-                    for source, target in zip(
-                        ChangedSetup.CHAIN, ChangedSetup.CHAIN[1:], strict=False
-                    )
-                ],
+                SettingsJsonKeys.EDGES: ChangedSetup.s_Wires(ChangedSetup.CHAIN),
                 SettingsJsonKeys.AUDITION: AuditionSelection.s_FromNodeIds(
                     [NodeIds.GATE]
                 ).m_to_dict(),
