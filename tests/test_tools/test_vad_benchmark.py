@@ -14,6 +14,7 @@ from tools.vad_training.teacher_labeler import TeacherLabeler
 from tools.vad_training.vad_benchmark import VadBenchmark, vad_benchmark
 from tools.vad_training.vad_dataset import VadDataset
 from tools.vad_training.vad_dataset.utils import Vad_Load_Audio16k
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class TestVadBenchmark:
@@ -116,6 +117,68 @@ class TestVadBenchmark:
         finally:
             pass
 
+    @pytest.mark.parametrize("missing", [0, 1, 4])
+    def test_missing_clips_are_counted_and_too_many_fail(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, missing: int
+    ) -> None:
+        """A part of the test set is never reported as the whole."""
+        try:
+            manifest, _ = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
+            entries = manifest.m_iter_shippable()
+            labeler = TeacherLabeler(SyntheticEnergyRunner())
+            test_set = VadDataset(entries, "test", labeler)
+            size = test_set.m_size()
+            is_failure = missing > VadTrainingConstants.MAX_SKIPPED_FRACTION * size
+            assert is_failure == (missing == 4)
+            for index in range(missing):
+                Path(test_set.m_get_entry(index).m_path).unlink()
+            monkeypatch.setattr(vad_benchmark, "ResonantCnnRunner", self.c_LoadedRunner)
+            res = VadBenchmark().m_run(Path("x"), test_set)
+            report = res.m_get_data()
+            if is_failure:
+                assert res.m_is_err() and f"{missing} of {size}" in res.m_get_message()
+            else:
+                assert report is not None
+                assert report["items"] == size - missing and report["skipped"] == missing
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_rendering_error_reaches_the_result(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The reason of a failed pass is not replaced by an empty test set."""
+        try:
+
+            def fail(_test_set: VadDataset, _index: int) -> ServiceResult:
+                """Fail outside the item's own error answer."""
+                raise MemoryError("out of memory")
+
+            manifest, _ = SyntheticVadCorpus().m_write(tmp_path, per_split=1)
+            labeler = TeacherLabeler(SyntheticEnergyRunner())
+            monkeypatch.setattr(vad_benchmark, "ResonantCnnRunner", self.c_LoadedRunner)
+            monkeypatch.setattr(VadDataset, "m_get_audio_item", fail)
+            test_set = VadDataset(manifest.m_iter_all(), "test", labeler)
+            res = VadBenchmark().m_run(Path("x"), test_set)
+            assert res.m_is_err() and "out of memory" in res.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_LoadedRunner() -> SyntheticEnergyRunner:
+        """Stand-in for the trained model."""
+        try:
+            runner = SyntheticEnergyRunner()
+            vars(runner)["m_load"] = lambda _path: ServiceResult.s_Ok(True)
+            return runner
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("noise", ["none", "unreadable", "silent", "usable"])
     def test_snr_rows_need_real_noise(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, noise: str
@@ -132,19 +195,12 @@ class TestVadBenchmark:
 
             def load(path: str) -> np.ndarray:
                 """Synthetic clip, or a broken or silent noise file."""
-                clip = Vad_Load_Audio16k(path)
                 if path in noise_paths and noise == "unreadable":
                     raise OSError("broken file")
+                clip = Vad_Load_Audio16k(path)
                 return np.zeros_like(clip) if path in noise_paths and noise == "silent" else clip
 
-            def make_runner() -> SyntheticEnergyRunner:
-                """Stand-in for the trained model."""
-                runner = SyntheticEnergyRunner()
-                loaded = ServiceResult.s_Ok(True)
-                monkeypatch.setattr(runner, "m_load", lambda _path: loaded, raising=False)
-                return runner
-
-            monkeypatch.setattr(vad_benchmark, "ResonantCnnRunner", make_runner)
+            monkeypatch.setattr(vad_benchmark, "ResonantCnnRunner", self.c_LoadedRunner)
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             res = VadBenchmark().m_run(Path("x"), VadDataset(entries, "test", labeler, loader=load))
             report = res.m_get_data()

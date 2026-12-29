@@ -32,7 +32,8 @@ class VadBenchmark:
     def m_run(self, model: Path, test_set: VadDataset) -> ServiceResult[dict[str, float]]:
         """Score every available runner; ERROR when the requested model cannot be loaded.
 
-        SNR rows appear only when speech was really mixed with noise at that SNR (KD-053).
+        SNR rows appear only when speech was really mixed with noise at that SNR (KD-053). Every
+        pass reports its scored and skipped items; too many skipped ones are an ERROR.
         """
         try:
             cnn = ResonantCnnRunner()
@@ -45,21 +46,29 @@ class VadBenchmark:
                 runners[self.REFERENCE_KEY] = silero
             if webrtc.m_load().m_is_ok():
                 runners["webrtc"] = webrtc
-            report: dict[str, float] = {"items": float(test_set.m_size())}
+            report: dict[str, float] = {}
             message = "benchmark done"
             for snr in (None, *K.BENCHMARK_SNR_DB):
-                items = self.m_collect_items(test_set, snr)
+                items, last_error = self.m_collect_items(test_set, snr)
+                skipped = test_set.m_size() - len(items)
                 speech_frames = float(sum(item[1].sum() for item in items))
+                suffix = "" if snr is None else f"snr_{snr:g}db."
+                if snr is not None and speech_frames == 0.0:
+                    message = "done without SNR rows: no usable noise clip in the test set"
+                    continue
+                if not items:
+                    return ServiceResult.s_Err(
+                        f"no readable test item: {last_error}", StatusCode.ERROR
+                    )
+                if skipped > K.MAX_SKIPPED_FRACTION * test_set.m_size():
+                    unusable = f"{skipped} of {test_set.m_size()} {suffix}items were not usable"
+                    return ServiceResult.s_Err(f"{unusable}: {last_error}", StatusCode.ERROR)
                 if snr is None:
-                    if not items:
-                        return ServiceResult.s_Err("no readable test item", StatusCode.ERROR)
                     if speech_frames == 0.0:
                         return ServiceResult.s_Err("test set has no speech label", StatusCode.ERROR)
                     report["speech_frames"] = speech_frames
-                elif speech_frames == 0.0:
-                    message = "done without SNR rows: no usable noise clip in the test set"
-                    continue
-                suffix = "" if snr is None else f"snr_{snr:g}db."
+                report[f"{suffix}items"] = float(len(items))
+                report[f"{suffix}skipped"] = float(skipped)
                 for name, runner in runners.items():
                     self.__m_report(report, f"{name}.{suffix}", runner, items, snr is None)
             return ServiceResult.s_Ok(report, message)
@@ -96,18 +105,25 @@ class VadBenchmark:
 
     def m_collect_items(
         self, test_set: VadDataset, snr_db: float | None
-    ) -> list[tuple[np.ndarray, np.ndarray, VocalStyle]]:
-        """Render (audio, speech labels, style) once per pass so every runner hears the same."""
+    ) -> tuple[list[tuple[np.ndarray, np.ndarray, VocalStyle]], str]:
+        """Render (audio, speech labels, style) once per pass so every runner hears the same.
+
+        Items that cannot be used are left out; the text is the error of the last of them.
+        """
         try:
             test_set.m_set_snr(snr_db)
             items: list[tuple[np.ndarray, np.ndarray, VocalStyle]] = []
+            last_error = ""
             for i in range(test_set.m_size()):
-                data = test_set.m_get_audio_item(i).m_get_data()
-                if data is not None:
-                    items.append((data[0], data[1][:, 0], test_set.m_get_entry(i).m_style))
-            return items
-        except Exception:
-            return []
+                rendered = test_set.m_get_audio_item(i)
+                data = rendered.m_get_data()
+                if data is None:
+                    last_error = rendered.m_get_message()
+                    continue
+                items.append((data[0], data[1][:, 0], test_set.m_get_entry(i).m_style))
+            return items, last_error
+        except Exception as exc:
+            raise RuntimeError(f"Rendering the test items failed: {exc}") from exc
         finally:
             test_set.m_set_snr(None)
 
