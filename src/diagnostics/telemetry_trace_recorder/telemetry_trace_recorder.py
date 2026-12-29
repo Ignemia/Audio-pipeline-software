@@ -5,11 +5,10 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from src.common import PeriodicWorker
+from src.common import PeriodicWorker, UtcClock
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.first_error_log import FirstErrorLog
@@ -68,7 +67,7 @@ class TelemetryTraceRecorder:
                 return False
             self.__m_last_stamp = stamp
             record: dict[str, Any] = {
-                "t": datetime.now(UTC).isoformat(timespec="milliseconds"),
+                "t": UtcClock.s_NowIso("milliseconds"),
                 "mono_ns": now_ns,
                 "data": packet.m_to_dict(),
             }

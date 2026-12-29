@@ -3,13 +3,12 @@
 import threading
 import time
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from src.common import PeriodicWorker
+from src.common import PeriodicWorker, UtcClock
 from src.diagnostics.debug_sample_manifest import DebugSampleManifest
 from src.diagnostics.debug_sample_store import DebugSampleStore, WavWriter
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
@@ -162,7 +161,7 @@ class DebugSampleCaptureService(IAudioTapSink):
                 manifest = DebugSampleManifest(
                     self.__m_store.m_make_id(label),
                     label,
-                    datetime.now(UTC).isoformat(timespec="seconds"),
+                    UtcClock.s_NowIso("seconds"),
                     seconds,
                     sample_rate,
                     unique,

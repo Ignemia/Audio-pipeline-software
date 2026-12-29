@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import FrameType
 
+from src.common import UtcClock
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log_buffer import RuntimeLogBuffer
@@ -319,7 +320,7 @@ class RuntimeLog:
                         fields={"dropped": drops},
                         location=RuntimeLog.LOCATION_UNKNOWN,
                     )
-                RuntimeLog.__c_last_flush_utc = datetime.now(UTC).isoformat(timespec="seconds")
+                RuntimeLog.__c_last_flush_utc = UtcClock.s_NowIso("seconds")
                 return ServiceResult.s_Ok(len(batch))
         except Exception as exc:
             return ServiceResult.s_Err(f"Runtime log flush failed: {exc}")

@@ -2,7 +2,6 @@
 
 import threading
 import time
-from datetime import datetime, timezone
 
 import numpy as np
 
@@ -12,7 +11,7 @@ from src.audio.recording_library import RecordingLibrary
 from src.audio.recording_manifest import RecordingManifest
 from src.audio.track_level_accumulator import TrackLevelAccumulator
 from src.audio.wav_track_writer import WavTrackWriter
-from src.common import RuntimeEnvironmentMode
+from src.common import RuntimeEnvironmentMode, UtcClock
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, TimeUnitConstants
 from src.dsp_graph import AuditionSelection
@@ -38,7 +37,7 @@ class RunningTake:
         """Name the take and prepare its rings; ring_frames is what may wait for the disk."""
         try:
             self.__m_id: str = RecordingLibrary.s_MakeRecordingId(audition)
-            self.__m_created_iso: str = datetime.now(timezone.utc).isoformat()
+            self.__m_created_iso: str = UtcClock.s_NowIso()
             self.__m_audition: AuditionSelection = audition
             self.__m_sample_rate: int = sample_rate  # of both files
             self.__m_node_params: dict[str, object] = dict(node_params) if node_params else {}
