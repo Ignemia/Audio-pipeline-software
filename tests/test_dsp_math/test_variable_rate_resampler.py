@@ -145,6 +145,56 @@ class TestVariableRateResampler:
         finally:
             pass
 
+    # Passband tones must stay clean; tones above the new Nyquist are attenuated as far as
+    # today's 16-tap filter does it.
+    @pytest.mark.parametrize(
+        ("dst_rate", "freq_hz", "lowest_db", "highest_db", "least_snr_db"),
+        [
+            (44100, 1000.0, -0.1, 0.1, 85.0),
+            (44100, 16000.0, -1.0, 0.1, 80.0),
+            (44100, 23500.0, -200.0, -18.0, None),
+            (16000, 1000.0, -0.1, 0.1, 90.0),
+            (16000, 3000.0, -0.7, 0.1, 90.0),
+            (16000, 12000.0, -200.0, -25.0, None),
+            (16000, 16000.0, -200.0, -70.0, None),
+        ],
+    )
+    def test_downsampling_from_48k_keeps_the_passband_clean(
+        self,
+        dst_rate: int,
+        freq_hz: float,
+        lowest_db: float,
+        highest_db: float,
+        least_snr_db: float | None,
+    ) -> None:
+        """The cutoff follows the lower output rate."""
+        try:
+            resampler = VariableRateResampler(src_rate=48000, dst_rate=dst_rate)
+            turns = 2.0 * math.pi * freq_hz * np.arange(48000) / 48000
+            tone = (0.5 * np.sin(turns)).astype(np.float32)
+            out = np.zeros(256, dtype=np.float32)
+            chunks: list[np.ndarray] = []
+            position = 0
+            while position + resampler.m_needed_source_samples(256) <= tone.shape[0]:
+                need = resampler.m_needed_source_samples(256)
+                assert resampler.m_synthesize_into(tone[position : position + need], out, 256)
+                chunks.append(out.copy())
+                position += need
+            steady = np.concatenate(chunks)[2000:].astype(np.float64)
+            level_db = 20.0 * math.log10(float(np.sqrt(2.0 * np.mean(steady**2))) / 0.5 + 1e-12)
+            assert lowest_db <= level_db <= highest_db
+            if least_snr_db is None:
+                return
+            phases = 2.0 * math.pi * freq_hz * np.arange(steady.shape[0]) / dst_rate
+            basis = np.stack([np.sin(phases), np.cos(phases)], axis=1)
+            fitted = basis @ np.linalg.lstsq(basis, steady, rcond=None)[0]
+            noise_power = max(1e-20, float(np.mean((steady - fitted) ** 2)))
+            assert 10.0 * math.log10(float(np.mean(fitted**2)) / noise_power) > least_snr_db
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize(
         ("src_rate", "dst_rate"), [(384000, 48000), (48000, 384000), (0, 48000)]
     )
