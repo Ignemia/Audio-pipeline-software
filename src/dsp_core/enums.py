@@ -98,3 +98,4 @@ class DspEventCode(IntEnum):
     SPEECH_GATE_OPENED = 6
     SPEECH_GATE_CLOSED = 7
     MODEL_RESET_FAILED = 8
+    SLOPE_CHANGE_FAILED = 9

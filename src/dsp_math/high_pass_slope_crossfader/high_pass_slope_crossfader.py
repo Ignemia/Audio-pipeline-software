@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.dsp_core import DspEventCode, DspLog
 from src.dsp_math.parametric_crossfader import ParametricCrossfader
 from src.dsp_math.scratch_buffer import ScratchBuffer
 from src.dsp_math.smoothed_high_pass_cascade import SmoothedHighPassCascade
@@ -16,6 +17,7 @@ class HighPassSlopeCrossfader:
     """
 
     NO_PENDING: int = 0
+    LOG_SLOT: int = DspLog.s_RegisterComponent("high_pass_slope")  # real-time failure events
 
     def __init__(
         self,
@@ -133,6 +135,7 @@ class HighPassSlopeCrossfader:
             if self.__m_fader.m_is_active():
                 self.__m_pending = order
                 return True
+            self.__m_pending = self.NO_PENDING  # this request replaces a latched one
             if order == active.m_get_order():
                 return True
             standby = self.__m_engines[1 - self.__m_active]
@@ -150,6 +153,19 @@ class HighPassSlopeCrossfader:
         finally:
             pass
 
+    def __m_start_pending(self) -> bool:
+        """Fade to the latched order; it stays latched until that fade has started."""
+        try:
+            wanted = self.__m_pending
+            if self.m_fade_to_order(wanted):
+                return True
+            self.__m_pending = wanted
+            return False
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_process_into(self, src: np.ndarray, dst: np.ndarray, count: int) -> int:
         """Filter src[:count] into dst[:count], blending the outgoing cascade while fading.
 
@@ -158,6 +174,8 @@ class HighPassSlopeCrossfader:
         try:
             if count <= 0:
                 return 0
+            if self.__m_pending != self.NO_PENDING and not self.__m_fader.m_is_active():
+                self.__m_start_pending()  # a fade that could not start: try again
             active = self.__m_engines[self.__m_active]
             if not self.__m_fader.m_is_active():
                 active.m_process_into(src, dst, count)
@@ -169,9 +187,9 @@ class HighPassSlopeCrossfader:
             active.m_process_into(src, dst, count)
             remaining = self.__m_fader.m_blend_into(old, dst, dst, count)
             if remaining == 0 and self.__m_pending != self.NO_PENDING:
-                pending = self.__m_pending
-                self.__m_pending = self.NO_PENDING
-                self.m_fade_to_order(pending)
+                wanted = self.__m_pending
+                if not self.__m_start_pending():  # reported once, not for every new try
+                    DspLog.s_RtEvent(DspEventCode.SLOPE_CHANGE_FAILED, self.LOG_SLOT, float(wanted))
             return count
         except Exception as exc:
             raise RuntimeError("HighPassSlopeCrossfader.m_process_into failed") from exc

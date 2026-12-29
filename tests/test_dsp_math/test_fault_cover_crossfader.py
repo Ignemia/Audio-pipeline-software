@@ -1,8 +1,9 @@
 """FaultCoverCrossfader: like BypassCrossfader until a block fails (KD-077)."""
 
 import numpy as np
+import pytest
 
-from src.dsp_core import BypassAction
+from src.dsp_core import BypassAction, DspEventCode, DspLog
 from src.dsp_math import BypassCrossfader, FaultCoverCrossfader
 from tests.support.allocation_meter import AllocationMeter
 
@@ -75,6 +76,25 @@ class TestFaultCoverCrossfader:
             cover.m_finish_block(damaged, damaged)
             cover.m_begin_block(True)
             assert np.all(np.isfinite(cover.m_cover_fault(damaged, 100, lambda block: block)))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failure_of_the_cover_itself_is_reported(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Both paths still give sound, and each leaves a real-time event."""
+        try:
+            covering = FaultCoverCrossfader(RATE)
+            dry = np.full(512, 0.25, dtype=np.float32)
+            ring = DspLog.s_GetEventRing()
+            ring.m_drain(ring.DEFAULT_CAPACITY)
+            monkeypatch.setattr(covering, "_FaultCoverCrossfader__m_delay_dry", None)
+            assert covering.m_pass(dry) is dry
+            assert covering.m_cover_fault(dry, 0, np.copy) is not None
+            codes = [event[0] for event in ring.m_drain(ring.DEFAULT_CAPACITY)]
+            assert codes == [DspEventCode.NODE_EXCEPTION] * 2
         except Exception:
             raise
         finally:

@@ -5,6 +5,7 @@ from collections.abc import Callable
 
 import numpy as np
 
+from src.dsp_core import DspLog
 from src.dsp_math.bypass_crossfader import BypassCrossfader
 from src.dsp_math.circular_delay_line import CircularDelayLine
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
@@ -22,6 +23,7 @@ class FaultCoverCrossfader(BypassCrossfader):
     """
 
     JOIN_MS: float = 10.0
+    LOG_SLOT: int = DspLog.s_RegisterComponent("fault_cover")  # real-time failure events
     # The longest delay of a node: twice the largest block, and the look-ahead of a model.
     LONGEST_DELAY_BLOCKS: int = 2
     LONGEST_LOOKAHEAD_MS: float = 120.0
@@ -137,7 +139,8 @@ class FaultCoverCrossfader(BypassCrossfader):
                 self.__m_start_join()
             block = self.__m_delay_dry(dry)
             return self.__m_join(block) if self.__m_join_left > 0 else self.__m_remember(dry)
-        except Exception:
+        except Exception as exc:
+            DspLog.s_RtException(self.LOG_SLOT, exc)
             return dry
         finally:
             pass
@@ -178,7 +181,8 @@ class FaultCoverCrossfader(BypassCrossfader):
                 self.__m_start_join()
             super().m_force_resume()
             return self.__m_join(fallback(self.__m_delay_dry(dry)))
-        except Exception:
+        except Exception as exc:
+            DspLog.s_RtException(self.LOG_SLOT, exc)
             return fallback(dry)
         finally:
             pass

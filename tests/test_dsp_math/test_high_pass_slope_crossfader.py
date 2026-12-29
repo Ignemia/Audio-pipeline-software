@@ -3,7 +3,8 @@
 import numpy as np
 import pytest
 
-from src.dsp_math import HighPassSlopeCrossfader
+from src.dsp_core import DspEventCode, DspLog
+from src.dsp_math import HighPassSlopeCrossfader, SmoothedHighPassCascade
 from tests.support.hpf_response_probe import HpfResponseProbe
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
 from tests.support.m10_review_constants import M10ReviewConstants as R
@@ -91,6 +92,30 @@ class TestHighPassSlopeCrossfader:
             assert fader.m_get_active_engine().m_get_order() == 4
             self.c_Run(fader, x)
             assert not fader.m_is_transitioning()
+            assert fader.m_get_active_engine().m_get_order() == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_latched_order_that_cannot_start_is_reported_and_kept(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The wanted slope is not lost: it fades in as soon as it can."""
+        try:
+            ring = DspLog.s_GetEventRing()
+            fader = self.c_Make(3)
+            x = np.zeros(K.SLOPE_XFADE_SAMPLES_48K * 2, dtype=np.float32)
+            self.c_Run(fader, x[: R.SMALL_BLOCK])
+            assert fader.m_fade_to_order(4) and fader.m_fade_to_order(1)
+            ring.m_drain(ring.DEFAULT_CAPACITY)
+            with monkeypatch.context() as patch:
+                patch.setattr(SmoothedHighPassCascade, "m_set_order", lambda *_args: False)
+                self.c_Run(fader, x)
+            codes = [event[0] for event in ring.m_drain(ring.DEFAULT_CAPACITY)]
+            assert codes.count(DspEventCode.SLOPE_CHANGE_FAILED) == 1
+            assert fader.m_get_active_engine().m_get_order() == 4
+            self.c_Run(fader, x)
             assert fader.m_get_active_engine().m_get_order() == 1
         except Exception:
             raise

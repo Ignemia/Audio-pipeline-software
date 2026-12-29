@@ -48,6 +48,10 @@ class DspEventCatalog:
             DspLogSeverity.WARNING,
             "the noise removal model kept its old state",
         ),
+        int(DspEventCode.SLOPE_CHANGE_FAILED): (
+            DspLogSeverity.WARNING,
+            "the change to filter order {first_value:.0f} could not start; it is tried again",
+        ),
     }
     UNKNOWN_TEMPLATE: str = "unknown DSP event {code}"
 
