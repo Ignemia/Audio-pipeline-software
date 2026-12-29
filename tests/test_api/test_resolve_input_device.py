@@ -39,7 +39,7 @@ class TestResolveInputDevice:
         try:
             backend = MockAudioBackendProvider()
             backend.m_devices = [
-                {"name": "Headset", "hostapi": 1, "max_input_channels": 0},
+                {"name": "Headset", "hostapi": 1, "max_output_channels": 2},
                 {"name": "Headset", "hostapi": 1, "max_input_channels": 1},
             ]
             discovery = DeviceDiscoveryService(backend=backend)
