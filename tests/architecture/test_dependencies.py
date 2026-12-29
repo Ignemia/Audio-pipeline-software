@@ -74,6 +74,46 @@ class TestArchitectureDependencies:
         finally:
             pass
 
+    def test_the_app_imports_no_tools_and_no_tests(self) -> None:
+        """Nothing under src needs a folder that is not part of the app."""
+        try:
+            offenders = [
+                f"{edge.m_file} imports {edge.m_module}"
+                for edge in ImportGraphScanner.s_Scan(REPO, "src", "src")
+                if edge.m_module.split(".")[0] in DependencyRules.OUTSIDE_THE_APP
+            ]
+            assert offenders == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_scanner_reports_the_full_name_of_every_import(self, tmp_path: Path) -> None:
+        """Packages imported from src, relative imports and our other folders are all seen."""
+        try:
+            own = tmp_path / "src" / "dsp_nodes" / "gate"
+            own.mkdir(parents=True)
+            (own / "bad.py").write_text(
+                "import os\nimport numpy as np\nfrom src import dsp_cli\nfrom .. import eq\n"
+                "from ..limiter import LimiterNode\nfrom .utils import Gate_Help\n"
+                "import tools.bench\nfrom tests.support import Fake\nimport main\n",
+                encoding="utf-8",
+            )
+            edges = ImportGraphScanner.s_Scan(tmp_path, "src.dsp_nodes", "src/dsp_nodes")
+            assert [edge.m_module for edge in edges] == [
+                "src.dsp_cli",
+                "src.dsp_nodes.eq",
+                "src.dsp_nodes.limiter.LimiterNode",
+                "src.dsp_nodes.gate.utils.Gate_Help",
+                "tools.bench",
+                "tests.support.Fake",
+                "main",
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_scanner_reports_offenders_and_skips_main_guard(self, tmp_path: Path) -> None:
         """Verify AST scanner reports top-level imports and ignores __main__ guards."""
         try:

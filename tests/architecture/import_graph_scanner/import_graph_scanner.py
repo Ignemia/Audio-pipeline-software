@@ -11,7 +11,8 @@ class ImportGraphScanner:
 
     MAIN_NAME: str = "__main__"
     DUNDER_NAME: str = "__name__"
-    SRC_PREFIX: str = "src."
+    # The packages of this repository; an import of anything else is a library's or Python's own.
+    OWN_PACKAGES: frozenset[str] = frozenset({"src", "tools", "tests", "installer", "main"})
 
     @staticmethod
     def c_IsMainGuard(node: ast.AST) -> bool:
@@ -34,17 +35,18 @@ class ImportGraphScanner:
             pass
 
     @staticmethod
-    def c_Walk(node: ast.AST, out: list[str]) -> list[str]:
-        """Recursively collect imported module names excluding __main__ guards."""
+    def c_Walk(node: ast.AST, out: list[str], package: str = "") -> list[str]:
+        """Recursively collect imported names, `from X import Y` as X.Y, without __main__ guards."""
         try:
             for child in ast.iter_child_nodes(node):
                 if ImportGraphScanner.c_IsMainGuard(child):
                     continue
-                if isinstance(child, ast.ImportFrom) and child.level == 0 and child.module:
-                    out.append(child.module)
+                if isinstance(child, ast.ImportFrom):
+                    source = ImportGraphScanner.c_Source(child, package)
+                    out.extend(f"{source}.{alias.name}" for alias in child.names)
                 elif isinstance(child, ast.Import):
                     out.extend(alias.name for alias in child.names)
-                ImportGraphScanner.c_Walk(child, out)
+                ImportGraphScanner.c_Walk(child, out, package)
             return out
         except Exception:
             return out
@@ -52,14 +54,30 @@ class ImportGraphScanner:
             pass
 
     @staticmethod
+    def c_Source(node: ast.ImportFrom, package: str) -> str:
+        """Return the full name of the module that is imported from; dots start at package."""
+        try:
+            if node.level == 0:
+                return node.module or ""
+            parts = package.split(".")
+            base = parts[: len(parts) - node.level + 1]
+            return ".".join([*base, node.module] if node.module else base)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
     def s_Scan(repo: Path, importer: str, rel_dir: str) -> list[ImportEdge]:
-        """Return ImportEdge objects for every src.* import under rel_dir."""
+        """Return ImportEdge objects for every import of our own code in this folder or file."""
         try:
             edges: list[ImportEdge] = []
-            for path in sorted((repo / rel_dir).rglob("*.py")):
+            root = repo / rel_dir
+            for path in [root] if root.is_file() else sorted(root.rglob("*.py")):
                 tree = ast.parse(path.read_text(encoding="utf-8"))
-                for module in ImportGraphScanner.c_Walk(tree, []):
-                    if module.startswith(ImportGraphScanner.SRC_PREFIX):
+                package = ".".join(path.relative_to(repo).parent.parts)
+                for module in ImportGraphScanner.c_Walk(tree, [], package):
+                    if module.split(".")[0] in ImportGraphScanner.OWN_PACKAGES:
                         edges.append(
                             ImportEdge(str(path.relative_to(repo)), importer, module)
                         )
