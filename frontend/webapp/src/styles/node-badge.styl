@@ -59,8 +59,6 @@
 
 // Filled: this node is heard in the monitor
 .ra-monitor-btn {
-  top: -10px;
-  left: -10px;
   border-radius: var(--radius-pill);
   z-index: var(--z-monitor-button);
   display: flex;
@@ -77,10 +75,9 @@
   color: var(--text-on-tile);
 }
 
-.ra-monitor-btn.is-locked, .ra-node.is-locked .ra-monitor-btn {
+.ra-monitor-btn.is-locked {
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
-  pointer-events: auto;
 }
 
 .ra-monitor-btn.is-monitored {
@@ -88,10 +85,7 @@
 }
 
 .ra-monitor-btn:hover:not(.is-locked) {
-  border-color: var(--text-on-tile);
   background: token-mix('text-primary', 45%);
-  color: var(--text-on-tile);
-  transform: none;
 }
 
 .ra-monitor-btn.is-monitored .ra-monitor-btn__cups {
