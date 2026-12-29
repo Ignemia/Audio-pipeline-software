@@ -61,8 +61,8 @@ def Config_Upgrade_V0_Flat_Keys(upgraded: dict[str, object]) -> bool:
         upgraded.setdefault(SettingsJsonKeys.LAYOUT, {})
         upgraded.setdefault(SettingsJsonKeys.UI, {})
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to move the flat keys") from exc
     finally:
         pass
 
@@ -90,8 +90,8 @@ def Config_Upgrade_V7_Eq_Preset(raw_nodes: dict[str, object]) -> bool:
             if name is not None:
                 entry[SettingsJsonKeys.ACTIVE_PRESET] = name if still_flat else None
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to rename the equalizer preset") from exc
     finally:
         pass
 
@@ -112,8 +112,8 @@ def Config_Matches_Topology(
             and len(edge_pairs) == len(expected_edges)
             and frozenset(edge_pairs) == frozenset(expected_edges)
         )
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to compare a saved chain") from exc
     finally:
         pass
 
@@ -168,8 +168,8 @@ def Config_Extract_Edge_Pairs(raw_edges: object) -> tuple[tuple[str, str], ...] 
                 return None
             pairs.append((edge_obj.m_get_source_id(), edge_obj.m_get_target_id()))
         return tuple(pairs)
-    except Exception:
-        return None
+    except Exception as exc:
+        raise RuntimeError("Failed to read the saved wires") from exc
     finally:
         pass
 
@@ -186,8 +186,8 @@ def Config_Is_Card_At(saved: object, place: tuple[float, float]) -> bool:
         place_x, place_y = place
         limit = SettingsSchemaConstants.COORD_MATCH_TOLERANCE
         return abs(saved_x - place_x) <= limit and abs(saved_y - place_y) <= limit
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to compare a card place") from exc
     finally:
         pass
 
@@ -206,8 +206,8 @@ def Config_Matches_Legacy_V1_Positions(
             if expected is None or not Config_Is_Card_At(pos_val, expected):
                 return False
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to compare the card places") from exc
     finally:
         pass
 
@@ -226,8 +226,8 @@ def Config_Matches_V2_Gate_Aec_Coords(
             Config_Is_Card_At(raw_positions.get(dom_id), v2_positions[dom_id])
             for dom_id in dom_ids
         )
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to compare the card places") from exc
     finally:
         pass
 
@@ -244,8 +244,8 @@ def Config_Param_Value_Matches(current: object, legacy: object) -> bool:
         if legacy_num is None or current_num is None:
             return False
         return abs(current_num - legacy_num) <= SettingsSchemaConstants.PARAM_MATCH_TOLERANCE
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to compare a parameter") from exc
     finally:
         pass
 
@@ -261,8 +261,8 @@ def Config_Find_Node_Params(
             if isinstance(params, dict):
                 return params
         return None
-    except Exception:
-        return None
+    except Exception as exc:
+        raise RuntimeError("Failed to find the node parameters") from exc
     finally:
         pass
 
@@ -272,11 +272,14 @@ def Config_Upgrade_V3_Node_Params(
     node_id: str,
     legacy: Mapping[str, object],
 ) -> bool:
-    """Refresh untouched V3 factory params to V4 defaults and backfill new keys."""
+    """Refresh untouched V3 factory params to V4 defaults and backfill new keys.
+
+    True also when the node has no saved parameters, so there is nothing to do.
+    """
     try:
         params = Config_Find_Node_Params(raw_nodes, node_id)
         if params is None:
-            return False
+            return True
         current_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[node_id]
         matches = all(
             key in params and Config_Param_Value_Matches(params[key], legacy_val)
@@ -288,8 +291,8 @@ def Config_Upgrade_V3_Node_Params(
         for key, default_val in current_defaults.items():
             params.setdefault(key, deepcopy(default_val))
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to upgrade the node parameters") from exc
     finally:
         pass
 
@@ -309,11 +312,12 @@ def Config_Upgrade_V4_Denoise(raw_nodes: dict[str, object]) -> bool:
                 clamped = NumericClampHelper.s_ClampFloat(
                     limit, DenoiseConstants.MIN_LIMIT_DB, DenoiseConstants.MAX_LIMIT_DB
                 )
-                config.m_commit(DenoiseParamKeys.LIMIT, clamped, params)
+                if not config.m_commit(DenoiseParamKeys.LIMIT, clamped, params):
+                    return False
             entry[SettingsJsonKeys.PARAMS] = params
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to upgrade the denoise parameters") from exc
     finally:
         pass
 
@@ -333,8 +337,8 @@ def Config_Upgrade_V5_Denoise(raw_nodes: dict[str, object]) -> bool:
             device = InferenceDeviceKey.ANY_CARD.value if on_card else InferenceDeviceKey.AUTO.value
             params.setdefault(DenoiseParamKeys.DEVICE, device)
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to upgrade the denoise device") from exc
     finally:
         pass
 
@@ -362,8 +366,8 @@ def Config_Spread_Eq_Frequencies(saved: object) -> list[object] | None:
         if bands[0] < floor_hz:
             return None
         return list(bands)
-    except Exception:
-        return None
+    except Exception as exc:
+        raise RuntimeError("Failed to spread the equalizer bands") from exc
     finally:
         pass
 
@@ -395,8 +399,8 @@ def Config_Flatten_Old_Eq_Default(
         params[EqParamKeys.GAINS] = [0.0] * len(gains)
         params[EqParamKeys.CURVE_TYPE] = CurveType.PCHIP.value
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to flatten the old equalizer curve") from exc
     finally:
         pass
 
@@ -407,8 +411,8 @@ def Config_Add_Eq_Slope_Lists(params: dict[str, object], band_count: int) -> boo
         params.setdefault(EqParamKeys.SLOPES, [0.0] * band_count)
         params.setdefault(EqParamKeys.SLOPE_MANUAL, [0] * band_count)
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to add the slope lists") from exc
     finally:
         pass
 
@@ -424,16 +428,16 @@ def Config_Upgrade_V6_Eq(
     try:
         params = Config_Find_Node_Params(raw_nodes, NodeIds.EQ)
         if params is None:
-            return False
+            return True
         gains = params.get(EqParamKeys.GAINS)
         if not isinstance(gains, list):
-            return False
+            return True
         Config_Flatten_Old_Eq_Default(raw_nodes, params, legacy_gains)
         spread = Config_Spread_Eq_Frequencies(params.get(EqParamKeys.FREQUENCIES))
         if spread is not None:
             params[EqParamKeys.FREQUENCIES] = spread
         return Config_Add_Eq_Slope_Lists(params, len(gains))
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError("Failed to upgrade the equalizer") from exc
     finally:
         pass

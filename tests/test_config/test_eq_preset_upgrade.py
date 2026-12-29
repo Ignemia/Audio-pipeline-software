@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from src.common import NodeIdNormalizer
 from src.config import (
     DefaultSettingsFactory,
     SettingsJsonKeys,
@@ -142,6 +143,28 @@ class TestSchema8Upgrade:
             )
             result = SettingsSchemaMigrator.s_Migrate({"schema_version": 7, "nodes": {}})
             assert result.m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("version", [2, 3, 4, 5, 6, 7])
+    def test_a_step_that_breaks_off_refuses_the_upgrade(
+        self, version: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A half upgraded document must not get the new version number: no step would run again."""
+        try:
+            document = DefaultSettingsFactory.s_CreateDefaultDocument().m_to_dict()
+            document[SettingsJsonKeys.SCHEMA_VERSION] = version
+            document.pop(SettingsJsonKeys.GRAPH)  # its helper always reported failures
+
+            def Run_Out_Of_Memory(_raw_id: str) -> str:
+                """Fail in the middle of a step."""
+                raise MemoryError("no room")
+
+            monkeypatch.setattr(NodeIdNormalizer, "s_Normalize", Run_Out_Of_Memory)
+            result = SettingsSchemaMigrator.s_Migrate(document)
+            assert result.m_get_message() == SettingsSchemaConstants.MSG_MIGRATION_FAILED
         except Exception:
             raise
         finally:

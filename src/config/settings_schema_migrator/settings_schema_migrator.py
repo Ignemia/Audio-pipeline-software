@@ -160,8 +160,7 @@ class SettingsSchemaMigrator:
     def c_UpgradeV0ToV1(cls, upgraded: dict[str, object]) -> bool:
         """Move legacy v0 flat keys into global; add nodes, graph, layout and ui empty."""
         try:
-            Config_Upgrade_V0_Flat_Keys(upgraded)
-            return True
+            return Config_Upgrade_V0_Flat_Keys(upgraded)
         except Exception:
             return False
         finally:
@@ -237,11 +236,9 @@ class SettingsSchemaMigrator:
                         raw_positions[dom_id] = NodePosition2D(*place).m_to_dict()
 
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            if isinstance(raw_nodes, dict):
-                Config_Upgrade_V3_Node_Params(
-                    raw_nodes, NodeIds.GATE, cls.V2_LEGACY_GATE_PARAMS
-                )
-            return True
+            return not isinstance(raw_nodes, dict) or Config_Upgrade_V3_Node_Params(
+                raw_nodes, NodeIds.GATE, cls.V2_LEGACY_GATE_PARAMS
+            )
         except Exception:
             return False
         finally:
@@ -260,18 +257,12 @@ class SettingsSchemaMigrator:
             )
 
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            if isinstance(raw_nodes, dict):
-                Config_Upgrade_V3_Node_Params(
-                    raw_nodes,
-                    NodeIds.COMP,
-                    cls.V3_LEGACY_COMP_PARAMS,
+            return not isinstance(raw_nodes, dict) or (
+                Config_Upgrade_V3_Node_Params(raw_nodes, NodeIds.COMP, cls.V3_LEGACY_COMP_PARAMS)
+                and Config_Upgrade_V3_Node_Params(
+                    raw_nodes, NodeIds.LIMITER, cls.V3_LEGACY_LIMITER_PARAMS
                 )
-                Config_Upgrade_V3_Node_Params(
-                    raw_nodes,
-                    NodeIds.LIMITER,
-                    cls.V3_LEGACY_LIMITER_PARAMS,
-                )
-            return True
+            )
         except Exception:
             return False
         finally:
@@ -282,9 +273,7 @@ class SettingsSchemaMigrator:
         """Replace the RNNoise / DeepFilterNet denoise parameters with the M16 set."""
         try:
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            if isinstance(raw_nodes, dict):
-                Config_Upgrade_V4_Denoise(raw_nodes)
-            return True
+            return not isinstance(raw_nodes, dict) or Config_Upgrade_V4_Denoise(raw_nodes)
         except Exception:
             return False
         finally:
@@ -295,8 +284,8 @@ class SettingsSchemaMigrator:
         """Turn "adapter" into "device"; existing users are not asked the first-start question."""
         try:
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            if isinstance(raw_nodes, dict):
-                Config_Upgrade_V5_Denoise(raw_nodes)
+            if isinstance(raw_nodes, dict) and not Config_Upgrade_V5_Denoise(raw_nodes):
+                return False
             raw_global = upgraded.get(SettingsJsonKeys.GLOBAL)
             if isinstance(raw_global, dict):
                 raw_global.setdefault(SettingsJsonKeys.USAGE_PROFILE, UsageProfile.SKIPPED.value)
@@ -311,9 +300,9 @@ class SettingsSchemaMigrator:
         """Flatten the untouched old EQ curve, spread crowded bands and add slope lists."""
         try:
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            if isinstance(raw_nodes, dict):
-                Config_Upgrade_V6_Eq(raw_nodes, cls.V6_LEGACY_EQ_GAINS)
-            return True
+            return not isinstance(raw_nodes, dict) or Config_Upgrade_V6_Eq(
+                raw_nodes, cls.V6_LEGACY_EQ_GAINS
+            )
         except Exception:
             return False
         finally:
@@ -324,9 +313,7 @@ class SettingsSchemaMigrator:
         """Turn a chosen old EQ preset into Custom; the curve stays."""
         try:
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            if isinstance(raw_nodes, dict):
-                Config_Upgrade_V7_Eq_Preset(raw_nodes)
-            return True
+            return not isinstance(raw_nodes, dict) or Config_Upgrade_V7_Eq_Preset(raw_nodes)
         except Exception:
             return False
         finally:

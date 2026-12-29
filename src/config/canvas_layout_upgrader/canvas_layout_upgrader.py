@@ -53,8 +53,8 @@ class CanvasLayoutUpgrader:
             for key in stale_keys:
                 target.pop(key, None)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("Failed to drop the doubled card places") from exc
         finally:
             pass
 
@@ -85,8 +85,8 @@ class CanvasLayoutUpgrader:
                 order.append(node)
                 node = targets.get(node)
             return [*order, *(other for other in active if other not in order)]
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError("Failed to read the signal order") from exc
         finally:
             pass
 
@@ -115,8 +115,8 @@ class CanvasLayoutUpgrader:
                     ),
                 }
             return places
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to spread the card places") from exc
         finally:
             pass
 
@@ -150,7 +150,7 @@ class CanvasLayoutUpgrader:
                 and abs(first_y - second_y) < CanvasLayoutConstants.CARD_HEIGHT
                 for (first_x, first_y), (second_x, second_y) in combinations(used, 2)
             )
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("Failed to check the card places") from exc
         finally:
             pass

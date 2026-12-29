@@ -25,7 +25,7 @@ class CanvasLayoutArranger:
                     [*used, *unused], CanvasLayoutConstants.GRID_PLACES, strict=False
                 )
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to arrange the cards") from exc
         finally:
             pass
