@@ -74,7 +74,7 @@ class TestSettingsCopyFailures:
         ],
         ids=["settings", "presets", "curve", "upgrade", "outside"],
     )
-    def test_the_user_is_told_and_the_backup_holds_the_old_text_for_one_save(
+    def test_the_user_is_told_and_the_backup_holds_the_old_text(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
@@ -82,7 +82,7 @@ class TestSettingsCopyFailures:
         message: str,
         place: str,
     ) -> None:
-        """The second save replaces the .bak file: from then on the old text is gone."""
+        """The second save replaces the .bak file, but not one of an earlier version."""
         try:
             repo = LocalJsonSettingsRepository(config_dir=tmp_path)
             path, backup = repo.m_get_settings_path(), repo.m_get_backup_path()
@@ -110,8 +110,38 @@ class TestSettingsCopyFailures:
 
             second = repo.m_save(loaded.m_get_document()).m_get_data()
             assert second is not None and second.m_get_notice() == ""
-            assert backup.read_text(encoding="utf-8") == saved
+            is_upgrade = message == StorageConstants.MSG_UPGRADED_NO_COPY
+            assert backup.read_text(encoding="utf-8") == (old_text if is_upgrade else saved)
             assert {item.name for item in tmp_path.iterdir()} == {path.name, backup.name}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("is_restarted", [False, True], ids=["same run", "next start"])
+    def test_the_copy_of_an_old_file_is_tried_again_before_the_backup_is_replaced(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, is_restarted: bool
+    ) -> None:
+        """As soon as a copy can be made it is, and the .bak file rotates again."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            path, backup = repo.m_get_settings_path(), repo.m_get_backup_path()
+            old_text = json.dumps({"schema_version": CURRENT - 1, "global": {"buffer_size": 256}})
+            path.write_text(old_text, encoding="utf-8")
+            with monkeypatch.context() as refusing:
+                self.c_RefuseCopies(refusing, repo)
+                loaded = repo.m_load().m_get_data()
+                assert loaded is not None
+                assert repo.m_save(loaded.m_get_document()).m_is_ok()
+            if is_restarted:
+                repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+                loaded = repo.m_load().m_get_data()
+                assert loaded is not None
+            saved = path.read_text(encoding="utf-8")
+            assert repo.m_save(loaded.m_get_document()).m_is_ok()
+            copy = tmp_path / f"settings.v{CURRENT - 1}.json"
+            assert copy.read_text(encoding="utf-8") == old_text
+            assert backup.read_text(encoding="utf-8") == saved
         except Exception:
             raise
         finally:

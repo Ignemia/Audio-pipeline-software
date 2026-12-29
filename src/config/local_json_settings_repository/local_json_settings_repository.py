@@ -38,6 +38,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             )
             self.__m_known_text: str | None = None  # what this app last read or wrote
             self.__m_is_outside_kept: bool = False
+            self.__m_may_backup_be_old: bool = True  # the only place of an old text without copy
             self.__m_archive: SettingsVersionArchive = SettingsVersionArchive(resolved)
             self.__m_loader: SettingsFileLoader = SettingsFileLoader(
                 resolved,
@@ -163,20 +164,43 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             if content is None:
                 return self.__m_move_unusable()
             raw = content.m_get_raw_text()
+            is_from_outside = raw != self.__m_known_text
             message = ""
             # Once per run: two running copies would else leave a file at every save.
-            if raw != self.__m_known_text and not self.__m_is_outside_kept:
+            if is_from_outside and not self.__m_is_outside_kept:
                 copy = self.__m_archive.m_keep_changed_outside(raw)
                 self.__m_is_outside_kept = copy.m_is_ok()
                 message = SettingsVersionArchive.s_DescribeCopy(
                     copy, StorageConstants.MSG_OUTSIDE_KEPT, StorageConstants.MSG_OUTSIDE_NOT_KEPT
                 )
-            Config_Write_Atomic_Text(self.__m_backup_path, raw)
+            if self.__m_keep_old_backup():
+                Config_Write_Atomic_Text(self.__m_backup_path, raw)
+                # One from outside is not looked at again, for the same reason as above.
+                self.__m_may_backup_be_old = content.m_was_migrated() and not is_from_outside
             return ServiceResult.s_Ok(True, message)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_SAVE_FAILED}: {exc}", code=StatusCode.ERROR
             )
+        finally:
+            pass
+
+    def __m_keep_old_backup(self) -> bool:
+        """Copy a .bak file of an earlier version, if the copy at the load failed.
+
+        False: it still has no copy, so it must not be replaced.
+        """
+        try:
+            if not self.__m_may_backup_be_old or not SettingsFileProbe.s_IsFile(
+                self.__m_backup_path
+            ):
+                return True
+            content = SettingsFileReader.s_Read(self.__m_backup_path).m_get_data()
+            if content is None or not content.m_was_migrated():
+                return True
+            return self.__m_archive.m_keep_before_upgrade(content.m_get_raw_text()).m_is_ok()
+        except Exception:
+            return False
         finally:
             pass
 
