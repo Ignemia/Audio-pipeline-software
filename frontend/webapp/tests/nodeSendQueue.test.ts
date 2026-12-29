@@ -157,3 +157,18 @@ test('a save that never gets an answer does not stop the next one', async () => 
   delete answers[GATE];
   assert.deepEqual([await first, await syncNodeParams('gate', nodeStates.gate)], [false, true]);
 });
+
+test('a refused limiter reaction takes all its times back with it', async () => {
+  const { setLimiterReaction } = await import('../src/workstation/limiterDialog.ts');
+  cancelNodePopup();
+  Object.assign(nodeStates.limiter, { mode: 'basic', reactionMode: 'smooth', release: 75, lookahead: 3, holdMs: 1 });
+  openNodePopup('limiter');
+  await settle();
+  const answer = holdNext('PUT /api/nodes/limiter');
+  setLimiterReaction('fast');
+  await settle();
+  answer({ isRefused: true });
+  await settle();
+  const shown = popup.tempState;
+  assert.deepEqual([shown?.reactionMode, shown?.release, shown?.lookahead, shown?.holdMs], ['smooth', 75, 3, 1]);
+});

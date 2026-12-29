@@ -29,12 +29,17 @@ export function setNodeConfigMode(mode: ConfigMode): void {
 
 /** A choice made in the dialog. */
 export function applyPopupToggle(key: string, value: unknown): boolean {
+  return applyPopupChoice({ [key]: value });
+}
+
+/** A choice that sets several values: the app takes or refuses all of them. */
+export function applyPopupChoice(changes: Record<string, unknown>): boolean {
   const nodeState = popup.tempState;
   if (!nodeState) return false;
   if (popup.nodeType) {
-    queueToggle(popup.nodeType, nodeState, key, value);
+    queueToggle(popup.nodeType, nodeState, changes);
     dropChangedPreset(popup.nodeType, nodeState);
-  } else nodeState[key] = value;
+  } else Object.assign(nodeState, changes);
   setNodeConfigMode(popup.configMode); // draws the dialog again
   if (popup.nodeType) cancelNodePreview();
   return true;
