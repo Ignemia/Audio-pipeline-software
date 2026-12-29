@@ -8,6 +8,7 @@ from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import StorageOrigin
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.local_json_settings_repository.utils import (
+    Config_Describe_Copy,
     Config_Is_Eq_Usable,
     Config_Write_Atomic_Text,
 )
@@ -108,7 +109,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         origin=StorageOrigin.DISK_PRIMARY,
                         migrated=migrated,
                         warnings=tuple(warnings),
-                        notice=self.__m_upgrade_notice(raw, migrated),
+                        notice=self.__m_keep_before_upgrade(raw, migrated),
                     ),
                     StorageConstants.MSG_LOADED_PRIMARY,
                 )
@@ -164,7 +165,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     origin=StorageOrigin.DISK_BACKUP,
                     migrated=migrated,
                     warnings=tuple(warnings),
-                    notice=self.__m_upgrade_notice(raw, migrated),
+                    notice=self.__m_keep_before_upgrade(raw, migrated),
                 ),
                 recovery_msg,
             )
@@ -197,10 +198,16 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def __m_upgrade_notice(self, raw_text: str, migrated: bool) -> str:
+    def __m_keep_before_upgrade(self, raw_text: str, migrated: bool) -> str:
         """Keep a copy of a file that was upgraded; return the note for the user."""
         try:
-            return self.__m_archive.m_keep_before_upgrade(raw_text) if migrated else ""
+            if not migrated:
+                return ""
+            return Config_Describe_Copy(
+                self.__m_archive.m_keep_before_upgrade(raw_text),
+                StorageConstants.MSG_UPGRADED,
+                StorageConstants.MSG_UPGRADED_NO_COPY,
+            )
         except Exception:
             return StorageConstants.MSG_UPGRADED_NO_COPY
         finally:
@@ -216,10 +223,22 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         try:
             refused = False
             if document.m_get_eq_presets().m_get_problems():
-                warnings.append(self.__m_archive.m_keep_damaged_presets(raw_text))
+                warnings.append(
+                    Config_Describe_Copy(
+                        self.__m_archive.m_keep_damaged_presets(raw_text),
+                        StorageConstants.MSG_PRESETS_KEPT,
+                        StorageConstants.MSG_PRESETS_NOT_KEPT,
+                    )
+                )
                 refused = True
             if not Config_Is_Eq_Usable(document):
-                warnings.append(self.__m_archive.m_keep_damaged_curve(raw_text))
+                warnings.append(
+                    Config_Describe_Copy(
+                        self.__m_archive.m_keep_damaged_curve(raw_text),
+                        StorageConstants.MSG_CURVE_KEPT,
+                        StorageConstants.MSG_CURVE_NOT_KEPT,
+                    )
+                )
                 refused = True
             return refused
         except Exception:

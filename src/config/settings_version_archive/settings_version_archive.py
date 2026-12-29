@@ -42,8 +42,8 @@ class SettingsVersionArchive:
         finally:
             pass
 
-    def m_keep_before_upgrade(self, raw_text: str) -> str:
-        """Copy the file as it was before the upgrade and return what to tell the user.
+    def m_keep_before_upgrade(self, raw_text: str) -> ServiceResult[str]:
+        """Copy the file as it was before the upgrade; data is the name of the copy.
 
         The rotating backup is upgraded too from the second save on; this copy is never touched.
         """
@@ -53,29 +53,29 @@ class SettingsVersionArchive:
             temp = Path(f"{target}{StorageConstants.TEMP_SUFFIX}")
             payload = raw_text.encode(StorageConstants.UTF8_ENCODING)
             AtomicFileWriter.s_Write(target, payload, temp)
-            return StorageConstants.MSG_UPGRADED.format(name=target.name)
-        except Exception:
-            return StorageConstants.MSG_UPGRADED_NO_COPY
+            return ServiceResult.s_Ok(target.name, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:
             pass
 
-    def m_keep_damaged_presets(self, raw_text: str) -> str:
-        """Copy a file whose presets were refused and return what to tell the user."""
+    def m_keep_damaged_presets(self, raw_text: str) -> ServiceResult[str]:
+        """Copy a file whose presets were refused; data is the name of the copy."""
         try:
             name = self.__m_copy_once(raw_text, StorageConstants.DAMAGED_PRESETS_MARK)
-            return StorageConstants.MSG_PRESETS_KEPT.format(name=name)
-        except Exception:
-            return StorageConstants.MSG_PRESETS_NOT_KEPT
+            return ServiceResult.s_Ok(name, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:
             pass
 
-    def m_keep_damaged_curve(self, raw_text: str) -> str:
-        """Copy a file whose equalizer was refused and return what to tell the user."""
+    def m_keep_damaged_curve(self, raw_text: str) -> ServiceResult[str]:
+        """Copy a file whose equalizer was refused; data is the name of the copy."""
         try:
             name = self.__m_copy_once(raw_text, StorageConstants.DAMAGED_CURVE_MARK)
-            return StorageConstants.MSG_CURVE_KEPT.format(name=name)
-        except Exception:
-            return StorageConstants.MSG_CURVE_NOT_KEPT
+            return ServiceResult.s_Ok(name, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:
             pass
 

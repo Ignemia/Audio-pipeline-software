@@ -1,12 +1,25 @@
-"""Atomic text write and equalizer check for LocalJsonSettingsRepository."""
+"""Atomic text write, copy notes and equalizer check for LocalJsonSettingsRepository."""
 
 from pathlib import Path
 
 from src.common import AtomicFileWriter
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import NodeIds
+from src.dsp_core import NodeIds, ServiceResult
 from src.dsp_nodes.eq import EqParameterRules
+
+
+def Config_Describe_Copy(kept: ServiceResult[str], made: str, failed: str) -> str:
+    """Return the sentence for the user about a copy of the settings file."""
+    try:
+        name = kept.m_get_data()
+        if kept.m_is_err() or name is None:
+            return failed
+        return made.format(name=name)
+    except Exception:
+        return failed
+    finally:
+        pass
 
 
 def Config_Is_Eq_Usable(document: UserSettingsDocument) -> bool:
