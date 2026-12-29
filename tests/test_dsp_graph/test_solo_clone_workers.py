@@ -91,7 +91,7 @@ class TestSoloCloneWorkers:
         try:
             assert pipe.m_start_async_workers() == 1
             solo = AuditionSelection.s_FromNodeIds([NodeIds.SPEECH_GATE])
-            assert pipe.m_set_audition_selection(solo).m_is_ok()
+            assert pipe.m_switch_audition(solo, lambda select: select()).m_is_ok()
             clone = self.c_Play(pipe, detector_runs)
             assert clone.m_is_async_worker_running()
 
