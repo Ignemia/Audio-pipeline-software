@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { HPF_CUTOFF_CHOICES } from '../../constants/basicChoices';
 import { HpfUiConstants, type HpfSlope } from '../../constants/hpfUiConstants';
@@ -27,13 +27,26 @@ function setQ(raw: string): void {
 
 /** Draw the response curve, which only Advanced shows. */
 function redraw(): void {
-  if (props.adv) drawHpfCurve(canvas.value, Number(props.nodeState.cutoff));
+  const { cutoff, slope, qFactor } = props.nodeState;
+  drawHpfCurve(canvas.value, Number(cutoff), String(slope), Number(qFactor ?? HpfUiConstants.NEUTRAL_Q));
+}
+
+// Reports the first size as well, so it also draws the curve when Advanced opens.
+let observer: ResizeObserver | null = null;
+
+/** Follow the size of the curve that is on the page now. */
+function observeCurve(): void {
+  observer?.disconnect();
+  if (canvas.value?.parentElement) observer?.observe(canvas.value.parentElement);
 }
 
 onMounted(() => {
-  window.setTimeout(redraw, 10);
+  observer = new ResizeObserver(redraw);
+  observeCurve();
 });
-watch(() => props.nodeState.cutoff, redraw);
+onBeforeUnmount(() => observer?.disconnect());
+watch(canvas, observeCurve);
+watch(() => [props.nodeState.cutoff, props.nodeState.slope, props.nodeState.qFactor], redraw);
 </script>
 
 <template>

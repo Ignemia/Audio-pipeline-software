@@ -1,7 +1,7 @@
 /** Mirrors HpfSlopeOrder in src/dsp_nodes/highpass/enums.py. */
 export type HpfSlope = '6 dB/oct' | '12 dB/oct' | '18 dB/oct' | '24 dB/oct';
 
-/** High-pass popup: the cutoff slider and the curve sketch (pixel values) share these. */
+/** High-pass popup: the ranges of the sliders and the axes of the curve. */
 export class HpfUiConstants {
   // HpfSlopeOrder members
   static SLOPE_ORDER_1: HpfSlope = '6 dB/oct';
@@ -15,12 +15,10 @@ export class HpfUiConstants {
   /** Butterworth response: maximally flat, the neutral resonance. */
   static NEUTRAL_Q = 0.707;
 
-  static CURVE_WIDTH_SHARE = 0.7;
-  static CURVE_LEFT_PX = 20;
+  static PLOT_MIN_HZ = 10;
+  static PLOT_MAX_HZ = 1000;
+  static PLOT_TOP_DB = 12;
+  static PLOT_BOTTOM_DB = -36;
   static CURVE_LINE_PX = 2.5;
-  static STOP_BAND_BOTTOM_PX = 8;
-  static KNEE_BOTTOM_PX = 10;
-  static KNEE_WIDTH_PX = 20;
-  static PASS_BAND_TOP_PX = 30;
   static CUTOFF_DASH_PX = 3;
 }

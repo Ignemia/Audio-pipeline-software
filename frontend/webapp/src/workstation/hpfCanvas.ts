@@ -1,9 +1,12 @@
-// High-pass popup curve sketch.
+// High-pass popup curve: the response of the filter with the current settings.
 import { HpfUiConstants } from '../constants/hpfUiConstants.ts';
 import { HPF_THEME } from '../constants/eqTheme.ts';
+import { hpfGainDb } from './hpfResponse.ts';
 
-/** Draw the sketch of the high-pass for this cutoff. */
-export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff = HpfUiConstants.DEFAULT_CUTOFF_HZ): void {
+const PLOT_DECADES = Math.log10(HpfUiConstants.PLOT_MAX_HZ / HpfUiConstants.PLOT_MIN_HZ);
+
+/** Draw the response of the high-pass over a logarithmic frequency axis. */
+export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff: number, slope: string, q: number): void {
   const parent = canvas ? canvas.parentElement : null;
   const ctx = canvas ? canvas.getContext('2d') : null;
   if (!canvas || !parent || !ctx) return;
@@ -13,19 +16,21 @@ export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff = HpfUiCon
   canvas.height = h;
   ctx.fillStyle = HPF_THEME.background;
   ctx.fillRect(0, 0, w, h);
-  const cx = (cutoff / HpfUiConstants.MAX_CUTOFF_HZ) * (w * HpfUiConstants.CURVE_WIDTH_SHARE) + HpfUiConstants.CURVE_LEFT_PX;
-  const top = HpfUiConstants.PASS_BAND_TOP_PX;
   ctx.strokeStyle = HPF_THEME.curve;
   ctx.lineWidth = HpfUiConstants.CURVE_LINE_PX;
   ctx.beginPath();
-  ctx.moveTo(0, h - HpfUiConstants.STOP_BAND_BOTTOM_PX);
-  ctx.quadraticCurveTo(cx - HpfUiConstants.KNEE_WIDTH_PX, h - HpfUiConstants.KNEE_BOTTOM_PX, cx, top);
-  ctx.lineTo(w, top);
+  for (let x = 0; x <= w; x++) {
+    const frequency = HpfUiConstants.PLOT_MIN_HZ * 10 ** ((x / w) * PLOT_DECADES);
+    const gain = hpfGainDb(frequency, cutoff, slope, q);
+    const y = ((HpfUiConstants.PLOT_TOP_DB - gain) / (HpfUiConstants.PLOT_TOP_DB - HpfUiConstants.PLOT_BOTTOM_DB)) * h;
+    ctx.lineTo(x, y);
+  }
   ctx.stroke();
+  const cutoffX = (Math.log10(cutoff / HpfUiConstants.PLOT_MIN_HZ) / PLOT_DECADES) * w;
   ctx.strokeStyle = HPF_THEME.cutoffLine;
   ctx.setLineDash([HpfUiConstants.CUTOFF_DASH_PX, HpfUiConstants.CUTOFF_DASH_PX]);
   ctx.beginPath();
-  ctx.moveTo(cx, 0);
-  ctx.lineTo(cx, h);
+  ctx.moveTo(cutoffX, 0);
+  ctx.lineTo(cutoffX, h);
   ctx.stroke();
 }
