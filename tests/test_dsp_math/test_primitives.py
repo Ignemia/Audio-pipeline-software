@@ -238,6 +238,19 @@ class TestDspPrimitives:
         finally:
             pass
 
+    def test_rms_follower_reaches_63_percent_after_its_window(self) -> None:
+        """After a step to a constant 0.5 the power is 1 - 1/e of 0.25 at window_ms."""
+        try:
+            follower = OnePoleRmsFollower(14400)
+            assert follower.m_configure(15.0, 48000)
+            power = follower.m_follow(np.full(14400, 0.5, dtype=np.float32))
+            assert power[719] == pytest.approx(0.25 * (1.0 - math.exp(-1.0)), rel=1e-6)
+            assert power[-1] == pytest.approx(0.25, rel=1e-6)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_one_pole_blend_picks_alpha_by_direction(self) -> None:
         """A rising value uses one coefficient, a falling one the other; ties are chosen."""
         try:

@@ -38,6 +38,21 @@ class TestGateLevelDetector:
         finally:
             pass
 
+    def test_rms_window_is_the_time_to_63_percent_of_the_power(self) -> None:
+        """A step to 0.5 reads 1 - 1/e of its power after the default 15 ms, then -6.02 dBFS."""
+        try:
+            detector = GateLevelDetector(sample_rate=48000, mode=LevelDetectMode.RMS)
+            step = np.full(14400, 0.5, dtype=np.float32)
+            out = np.zeros(step.shape[0], dtype=np.float32)
+            detector.m_detect_dbfs_into(step, out, step.shape[0])
+            at_window = 10.0 * np.log10(0.25 * (1.0 - np.exp(-1.0)))
+            assert abs(out[719] - at_window) < 0.01
+            assert abs(out[-1] - (-6.02)) < 0.01
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_peak_vs_rms_impulse_response(self) -> None:
         """Peak mode reacts immediately to a single-sample impulse; 5 ms RMS attenuates it."""
         try:
