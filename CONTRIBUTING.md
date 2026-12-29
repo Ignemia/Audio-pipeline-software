@@ -82,7 +82,7 @@ CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck check (`to
 
 ### Writing Tests
 - Tests that need a graphics card are opt-in. Inworld's 60 s live test: run `.\run.ps1 install-inworld`, close games, then set `RA_LIVE_GPU=1` and run `pytest tests/validation/test_m16_inworld_live.py -s`. Model files come from setup, or from `py tools/model_fetcher/__init__.py --all` (`--check` only reports what is missing). On a Mac, `python tools/inworld_runtime/__init__.py install` gets Inworld.
-- Put unit tests next to the library they cover: `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_inference/`, `tests/test_dsp_graph/`, `tests/test_dsp_cli/`, `tests/test_common/`, `tests/test_win32/`, `tests/test_diagnostics/`, `tests/test_api/`, `tests/test_app/`, `tests/test_audio/`, `tests/test_config/`, `tests/test_visualizer/` and `tests/test_tools/`; node tests go in `tests/test_dsp/`.
+- Put unit tests next to the library they cover: `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_inference/`, `tests/test_dsp_graph/`, `tests/test_dsp_cli/`, `tests/test_common/`, `tests/test_win32/`, `tests/test_diagnostics/`, `tests/test_api/`, `tests/test_app/`, `tests/test_audio/`, `tests/test_config/`, `tests/test_hardware/`, `tests/test_visualizer/` and `tests/test_tools/`; node tests go in `tests/test_dsp/`.
 - Every new node also needs: golden-vector cases in `tests/golden/golden_vector_suite/golden_vector_suite.py` (record them with `python -m tests.golden.golden_recorder_cli --append` before refactoring existing behaviour), a smoke test in `tests/smoke/`, coverage in an integration test when it joins the default chain, and a row in `tests/support/batch_contract_constants/` (valid key, invalid key) with a side-effect-free `m_validate_parameter` so `tests/test_dsp/test_parameter_batch_atomicity_contract.py` passes (standing gate, Task 12-003).
 - Do not re-record golden vectors to make a failing test pass; re-record only after an intentional, reviewed behaviour change.
 - Use `SampleAudio` from `tests/support/sample_audio/` for the real recording instead of reading the WAV directly.
@@ -179,7 +179,7 @@ Background: [`docs/plans/m10_002_click_free_bypass_plan.md`](./docs/plans/m10_00
 
 | Code | Use |
 | :--- | :--- |
-| Host layer (`src/api`, `src/audio`, `src/config`, `src/app`, `main.py`) | `RuntimeLog.s_Debug / s_Info / s_Warning / s_Error / s_Critical(message, RuntimeEventCategory.X, **fields)`; pass `exc=` to errors. Never `print` or the stdlib `logging` module for diagnostics. |
+| Host layer (`src/api`, `src/audio`, `src/config`, `src/app`, `src/hardware`, `main.py`) | `RuntimeLog.s_Debug / s_Info / s_Warning / s_Error / s_Critical(message, RuntimeEventCategory.X, **fields)`; pass `exc=` to errors. Never `print` or the stdlib `logging` module for diagnostics. |
 | DSP libraries, control paths (parameter changes, reset, design maths, workers) | `DspLog.s_*` from `src.dsp_core` (silent unless the host installed a sink). |
 | DSP libraries, audio path (`m_process`, `m_process_core`, the callbacks of the audio engine and everything they call) | **Only** `DspLog.s_RtEvent(DspEventCode.X, slot, first_value, second_value)` / `s_RtException(...)`. Blocking calls fail `tests/architecture/test_rt_logging_rule.py`. Add a code to `DspEventCode` and `DspEventCatalog` (append-only). |
 
