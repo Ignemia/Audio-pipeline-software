@@ -1,0 +1,207 @@
+{
+  "Attribute 'self._config_path' must use m_snake_case or __m_snake_case": {
+    "tests/test_toolchain.py": 1
+  },
+  "Attribute 'self._parsed' must use m_snake_case or __m_snake_case": {
+    "tests/test_toolchain.py": 1
+  },
+  "Attribute 'self._project_root' must use m_snake_case or __m_snake_case": {
+    "tests/test_toolchain.py": 1
+  },
+  "Attribute 'self.blocksize' must use m_snake_case or __m_snake_case": {
+    "tests/support/fake_input_stream/fake_input_stream.py": 1
+  },
+  "Attribute 'self.close' must use m_snake_case or __m_snake_case": {
+    "tests/support/fake_input_stream/fake_input_stream.py": 1
+  },
+  "Attribute 'self.daemon' must use m_snake_case or __m_snake_case": {
+    "tests/support/manual_timer/manual_timer.py": 1
+  },
+  "Attribute 'self.name' must use m_snake_case or __m_snake_case": {
+    "tests/support/manual_timer/manual_timer.py": 1
+  },
+  "Attribute 'self.samplerate' must use m_snake_case or __m_snake_case": {
+    "tests/support/fake_input_stream/fake_input_stream.py": 1
+  },
+  "Attribute 'self.start' must use m_snake_case or __m_snake_case": {
+    "tests/support/fake_input_stream/fake_input_stream.py": 1
+  },
+  "Attribute 'self.stop' must use m_snake_case or __m_snake_case": {
+    "tests/support/fake_input_stream/fake_input_stream.py": 1
+  },
+  "Attribute 'self.telemetry' must use m_snake_case or __m_snake_case": {
+    "tests/test_dsp_core/test_node_telemetry.py": 1
+  },
+  "Import alias 'B' must be a readable name": {
+    "tests/integration/test_bypass_integration.py": 1,
+    "tests/test_dsp/test_aec_switch_fade.py": 1,
+    "tests/test_dsp/test_bypass_click_contract.py": 1,
+    "tests/test_dsp/test_compressor_lookahead_change.py": 1,
+    "tests/test_dsp/test_mic_input_dc_switch.py": 1,
+    "tests/test_dsp_core/test_bypass_transition_contract.py": 1,
+    "tests/test_dsp_graph/test_resume_after_gap.py": 1,
+    "tests/test_dsp_math/test_bypass_crossfader.py": 1
+  },
+  "Import alias 'C' must be a readable name": {
+    "src/dsp_nodes/speech_gate/gate_fade_envelope/gate_fade_envelope.py": 1,
+    "src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py": 1,
+    "src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py": 1,
+    "src/dsp_nodes/speech_gate/speech_gate_node/utils.py": 1,
+    "src/dsp_nodes/speech_gate/speech_gate_parameter_config/speech_gate_parameter_config.py": 1,
+    "src/dsp_nodes/speech_gate/speech_gate_preset_catalog/speech_gate_preset_catalog.py": 1,
+    "src/dsp_nodes/speech_gate/speech_gate_state_machine/speech_gate_state_machine.py": 1,
+    "src/dsp_nodes/speech_gate/speech_level_gate/speech_level_gate.py": 1,
+    "tests/test_api/test_live_engine_reconfigure_race_api.py": 1,
+    "tests/test_api/test_settings_param_validation_api.py": 1,
+    "tests/test_audio/test_command_executor_lifecycle_lock.py": 1,
+    "tests/test_audio/test_loopback_rearm_race.py": 1,
+    "tests/test_dsp/test_highpass_transients.py": 1,
+    "tests/test_dsp/test_output_fail_safe.py": 1,
+    "tests/test_dsp/test_speech_gate_latency.py": 1,
+    "tests/test_dsp/test_speech_gate_level.py": 1,
+    "tests/test_dsp/test_speech_level_gate.py": 1
+  },
+  "Import alias 'F' must be a readable name": {
+    "tests/test_dsp/test_heuristic_vad_runner.py": 1,
+    "tests/test_dsp/test_silero_onset_latency.py": 1,
+    "tests/test_dsp/test_silero_vad_runner.py": 1,
+    "tests/test_dsp/test_vad_runner_contract.py": 1
+  },
+  "Import alias 'H' must be a readable name": {
+    "tests/integration/test_vad_hook_topology_integration.py": 1,
+    "tests/smoke/test_smoke_speech_gate.py": 1,
+    "tests/test_api/test_vad_hook_broadcaster_service.py": 1,
+    "tests/test_dsp/test_resonant_cnn_runner.py": 1,
+    "tests/test_dsp/test_speech_gate_async_hops.py": 1,
+    "tests/test_dsp/test_speech_gate_edge_events.py": 1,
+    "tests/test_dsp/test_speech_gate_fault.py": 1,
+    "tests/test_dsp/test_speech_gate_hook_state.py": 1,
+    "tests/test_dsp/test_speech_gate_latency.py": 1,
+    "tests/test_dsp/test_speech_gate_level.py": 1,
+    "tests/test_dsp/test_speech_gate_lifecycle.py": 1,
+    "tests/test_dsp/test_speech_gate_node.py": 1,
+    "tests/test_dsp/test_speech_gate_params.py": 1,
+    "tests/test_dsp/test_speech_gate_realtime.py": 1,
+    "tests/test_dsp/test_speech_gate_reload.py": 1,
+    "tests/test_dsp/test_speech_gate_shadow.py": 1,
+    "tests/test_dsp/test_speech_gate_singing.py": 1,
+    "tests/test_golden/test_speech_gate_determinism.py": 1,
+    "tests/validation/test_gate_labeled_corpus.py": 1,
+    "tests/validation/test_gate_oracle_validation.py": 1
+  },
+  "Import alias 'K' must be a readable name": {
+    "tests/integration/test_highpass_integration.py": 1,
+    "tests/integration/test_vad_hook_topology_integration.py": 1,
+    "tests/smoke/test_smoke_speech_gate.py": 1,
+    "tests/test_api/test_m10_hpf_api.py": 1,
+    "tests/test_api/test_m13_vad_hook_api.py": 1,
+    "tests/test_api/test_solo_switch_api.py": 1,
+    "tests/test_api/test_vad_hook_broadcaster_service.py": 1,
+    "tests/test_dsp/test_aec_switch_fade.py": 1,
+    "tests/test_dsp/test_gate_fade_envelope.py": 1,
+    "tests/test_dsp/test_heuristic_vad_runner.py": 1,
+    "tests/test_dsp/test_highpass.py": 1,
+    "tests/test_dsp/test_highpass_review.py": 1,
+    "tests/test_dsp/test_highpass_transients.py": 1,
+    "tests/test_dsp/test_model_asset_locator.py": 1,
+    "tests/test_dsp/test_resonant_cnn_runner.py": 1,
+    "tests/test_dsp/test_silero_onset_latency.py": 1,
+    "tests/test_dsp/test_silero_vad_runner.py": 1,
+    "tests/test_dsp/test_speech_gate_async_hops.py": 1,
+    "tests/test_dsp/test_speech_gate_edge_events.py": 1,
+    "tests/test_dsp/test_speech_gate_fault.py": 1,
+    "tests/test_dsp/test_speech_gate_hook_state.py": 1,
+    "tests/test_dsp/test_speech_gate_latency.py": 1,
+    "tests/test_dsp/test_speech_gate_level.py": 1,
+    "tests/test_dsp/test_speech_gate_lifecycle.py": 1,
+    "tests/test_dsp/test_speech_gate_node.py": 1,
+    "tests/test_dsp/test_speech_gate_params.py": 1,
+    "tests/test_dsp/test_speech_gate_realtime.py": 1,
+    "tests/test_dsp/test_speech_gate_reload.py": 1,
+    "tests/test_dsp/test_speech_gate_shadow.py": 1,
+    "tests/test_dsp/test_speech_gate_singing.py": 1,
+    "tests/test_dsp/test_speech_level_gate.py": 1,
+    "tests/test_dsp/test_vad_runner_contract.py": 1,
+    "tests/test_dsp_cli/test_speech_gate_cli.py": 1,
+    "tests/test_dsp_math/test_biquad_sos_cascade_inplace.py": 1,
+    "tests/test_dsp_math/test_high_pass_slope_crossfader.py": 1,
+    "tests/test_dsp_math/test_high_pass_sos_designer.py": 1,
+    "tests/test_dsp_math/test_parameter_smoother_advance.py": 1,
+    "tests/test_dsp_math/test_parametric_crossfader.py": 1,
+    "tests/test_dsp_math/test_smoothed_high_pass_cascade.py": 1,
+    "tests/test_golden/test_speech_gate_determinism.py": 1,
+    "tests/test_tools/test_onnx_exporter_parity.py": 1,
+    "tests/test_tools/test_resonant_vad_cnn_size.py": 1,
+    "tests/test_tools/test_silero_model_fetcher.py": 1,
+    "tests/test_tools/test_vad_dataset.py": 1,
+    "tests/test_tools/test_vad_training_cli.py": 1,
+    "tests/validation/test_gate_labeled_corpus.py": 1,
+    "tests/validation/test_gate_oracle_validation.py": 1,
+    "tests/validation/test_gate_segment_validator.py": 1,
+    "tools/vad_training/dataset_manifest/dataset_manifest.py": 1,
+    "tools/vad_training/manifest_entry/manifest_entry.py": 1,
+    "tools/vad_training/onnx_exporter/onnx_exporter.py": 1,
+    "tools/vad_training/resonant_vad_cnn/resonant_vad_cnn.py": 1,
+    "tools/vad_training/synthetic_energy_runner/synthetic_energy_runner.py": 1,
+    "tools/vad_training/synthetic_vad_corpus/synthetic_vad_corpus.py": 1,
+    "tools/vad_training/teacher_labeler/teacher_labeler.py": 1,
+    "tools/vad_training/vad_augmenter/vad_augmenter.py": 1,
+    "tools/vad_training/vad_benchmark/vad_benchmark.py": 1,
+    "tools/vad_training/vad_dataset/utils.py": 1,
+    "tools/vad_training/vad_dataset/vad_dataset.py": 1,
+    "tools/vad_training/vad_trainer/vad_trainer.py": 1,
+    "tools/vad_training/vad_training_cli/vad_training_cli.py": 1,
+    "tools/vad_training/webrtc_vad_runner/webrtc_vad_runner.py": 1
+  },
+  "Import alias 'L' must be a readable name": {
+    "tests/integration/test_bypass_integration.py": 1,
+    "tests/integration/test_highpass_integration.py": 1
+  },
+  "Import alias 'P' must be a readable name": {
+    "src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py": 1,
+    "src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py": 1,
+    "src/dsp_nodes/speech_gate/speech_gate_node/utils.py": 1,
+    "src/dsp_nodes/speech_gate/speech_gate_parameter_config/speech_gate_parameter_config.py": 1,
+    "src/dsp_nodes/speech_gate/speech_gate_preset_catalog/speech_gate_preset_catalog.py": 1
+  },
+  "Import alias 'R' must be a readable name": {
+    "tests/integration/test_highpass_integration.py": 1,
+    "tests/test_dsp/test_highpass_review.py": 1,
+    "tests/test_dsp_math/test_high_pass_slope_crossfader.py": 1,
+    "tests/test_dsp_math/test_smoothed_high_pass_cascade.py": 1,
+    "tools/vad_training/onnx_exporter/onnx_exporter.py": 1
+  },
+  "Import alias 'T' must be a readable name": {
+    "src/dsp_nodes/speech_gate/speech_gate_node/utils.py": 1
+  },
+  "Import alias 'V' must be a readable name": {
+    "tests/integration/test_vad_hook_topology_integration.py": 1
+  },
+  "Internal helper 'AecOperatingState.c_FromRuntimeFlags' is used from another class": {
+    "src/dsp_nodes/aec/echo_cancellation_node/utils.py": 1
+  },
+  "Internal helper 'DenoisePresetCatalog.c_GetPreset' is used from another class": {
+    "src/config/usage_profile_catalog/usage_profile_catalog.py": 1,
+    "src/dsp_nodes/denoise/denoise_parameter_config/denoise_parameter_config.py": 1
+  },
+  "Internal helper 'EqParameterRules.c_CheckConsistency' is used from another class": {
+    "src/config/eq_curve_import_rules/eq_curve_import_rules.py": 1,
+    "src/config/eq_preset_rules/eq_preset_rules.py": 1,
+    "src/config/local_json_settings_repository/utils.py": 1,
+    "src/dsp_nodes/eq/eq_parameter_config/eq_parameter_config.py": 1
+  },
+  "Internal helper 'EqParameterRules.c_Parse' is used from another class": {
+    "src/config/eq_preset_rules/eq_preset_rules.py": 1,
+    "src/dsp_nodes/eq/eq_node/eq_node.py": 2
+  },
+  "Internal helper 'HpfPresetCatalog.c_GetPreset' is used from another class": {
+    "src/dsp_nodes/highpass/high_pass_filter_node/high_pass_filter_node.py": 1
+  },
+  "Internal helper 'HpfSlopeOrder.c_TryFromInput' is used from another class": {
+    "src/dsp_nodes/highpass/hpf_parameter_config/hpf_parameter_config.py": 2
+  },
+  "Internal helper 'SpeechGatePresetCatalog.c_GetPreset' is used from another class": {
+    "src/config/usage_profile_catalog/usage_profile_catalog.py": 1,
+    "src/dsp_nodes/speech_gate/speech_gate_parameter_config/speech_gate_parameter_config.py": 1
+  }
+}

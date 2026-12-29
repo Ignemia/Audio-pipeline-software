@@ -1,0 +1,140 @@
+"""The Python scanner reports every rule it carries, and leaves allowed forms alone."""
+
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+from tests.architecture.standards_validator import (
+    KnownBreaks,
+    PythonStandardsScanner,
+    StandardsRuleId,
+    StandardsViolation,
+    ViolationSeverity,
+)
+
+SHELL = '    """Doc."""\n    try:\n        return True\n    except Exception:\n        raise\n' + (
+    "    finally:\n        pass\n"
+)
+METHOD_SHELL = "".join(f"    {line}\n" for line in SHELL.splitlines())
+
+
+class TestPythonStandardsScanner:
+    """One bad sample per rule, written into a temporary repository."""
+
+    @staticmethod
+    def c_Messages(tmp_path: Path, rel_path: str, source: str) -> list[str]:
+        """Return the error messages for one file with this source."""
+        try:
+            target = tmp_path / rel_path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(source, encoding="utf-8")
+            found = PythonStandardsScanner(tmp_path).m_scan_file(target)
+            return [one.m_message for one in found if one.m_is_error()]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_ClassFile(body: str, base: str = "", imports: str = "") -> str:
+        """Return a valid module with the class Probe around one method body."""
+        try:
+            head = f'"""Doc."""\n\n{imports}\n\nclass Probe{base}:\n    """Doc."""\n\n'
+            return head + body
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("statement", "named"),
+        [
+            ("self.badName = 1", "self.badName"),
+            ("self._hidden = 1", "self._hidden"),
+            ("fetch_fn = print", "fetch_fn"),
+            ("self.m_wait_fn = print", "m_wait_fn"),
+            ("Other.c_Internal()", "Other.c_Internal"),
+        ],
+    )
+    def test_reports_names_inside_a_method(
+        self, tmp_path: Path, statement: str, named: str
+    ) -> None:
+        """A wrong attribute, an fn name and a foreign helper are each reported once."""
+        try:
+            method = METHOD_SHELL.replace("return True", f"{statement}\n            return True")
+            source = self.c_ClassFile(f"    def m_run(self) -> bool:\n{method}")
+            found = self.c_Messages(tmp_path, "src/probe/probe.py", source)
+            assert len(found) == 1
+            assert f"'{named}'" in found[0]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_reports_a_one_letter_import_and_an_fn_parameter(self, tmp_path: Path) -> None:
+        """The alias at the top of the file and the parameter of a method are seen."""
+        try:
+            method = f"    def m_run(self, wait_fn: object) -> bool:\n{METHOD_SHELL}"
+            source = self.c_ClassFile(method, imports="import json as J\nimport ast as tree")
+            found = self.c_Messages(tmp_path, "src/probe/probe.py", source)
+            assert [one.split("'")[1] for one in found] == ["J", "wait_fn"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_allows_good_names_and_own_helpers(self, tmp_path: Path) -> None:
+        """m_ and __m_ attributes and the helpers of the class and its base pass."""
+        try:
+            allowed = (
+                "self.m_value = self.__m_other = 1\n"
+                "            Probe.c_Own()\n            Base.c_Inherited()\n"
+                "            ctypes.c_int()\n            return True"
+            )
+            method = METHOD_SHELL.replace("return True", allowed)
+            source = self.c_ClassFile(f"    def m_run(self) -> bool:\n{method}", "(Base)")
+            assert self.c_Messages(tmp_path, "src/probe/probe.py", source) == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("base", "name", "is_allowed"),
+        [
+            ("(http.server.BaseHTTPRequestHandler)", "do_GET", True),
+            ("(socket.SocketIO)", "readinto", True),
+            ("", "do_GET", False),
+            ("(socket.SocketIO)", "do_GET", False),
+            ("(threading.Thread)", "tearDown", False),
+        ],
+    )
+    def test_library_names_need_the_library_base(
+        self, tmp_path: Path, base: str, name: str, is_allowed: bool
+    ) -> None:
+        """An override name is free only in a class that derives from its library class."""
+        try:
+            source = self.c_ClassFile(f"    def {name}(self) -> bool:\n{METHOD_SHELL}", base)
+            found = self.c_Messages(tmp_path, "src/probe/probe.py", source)
+            assert (found == []) is is_allowed
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_known_breaks_only_shrink(self) -> None:
+        """A new break and one more of a listed break fail, and so does a repaired entry."""
+        try:
+            break_found = StandardsViolation(
+                StandardsRuleId.NAMING_CONVENTION, ViolationSeverity.ERROR, "a.py", 3, "bad"
+            )
+            listed = Counter({("a.py", "bad"): 1})
+            assert KnownBreaks.s_FindProblems([break_found], listed) == []
+            assert len(KnownBreaks.s_FindProblems([break_found] * 2, listed)) == 2
+            assert len(KnownBreaks.s_FindProblems([break_found], Counter())) == 1
+            assert "0 times, not 1" in KnownBreaks.s_FindProblems([], listed)[0]
+        except Exception:
+            raise
+        finally:
+            pass

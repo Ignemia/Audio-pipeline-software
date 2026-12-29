@@ -4,6 +4,7 @@ import ast
 import re
 from pathlib import Path
 
+from tests.architecture.standards_validator.python_naming_scanner import PythonNamingScanner
 from tests.architecture.standards_validator.python_standards_scanner.utils import (
     Ast_Check_Try_Except_Finally,
     Ast_Has_Decorator,
@@ -31,6 +32,7 @@ class PythonStandardsScanner:
     def __init__(self, repo_root: Path | None = None) -> None:
         """Initialize scanner anchored at repository root."""
         try:
+            self.__m_naming_scanner: PythonNamingScanner = PythonNamingScanner()
             self.__m_repo_root: Path = (
                 repo_root.resolve()
                 if repo_root is not None
@@ -95,6 +97,7 @@ class PythonStandardsScanner:
             tree = ast.parse(text, filename=rel_str)
             self.__m_check_layout(py_path, rel_str, tree, violations)
             self.__m_check_functions(rel_str, tree, violations)
+            violations.extend(self.__m_naming_scanner.m_scan(rel_str, tree))
             return violations
         except SyntaxError as exc:
             rel_str = py_path.as_posix()
@@ -217,12 +220,12 @@ class PythonStandardsScanner:
         try:
             for node in tree.body:
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    if not self.__m_validate_fn(rel_str, node, None, violations):
+                    if not self.__m_validate_function(rel_str, node, None, violations):
                         ok = False
                 elif isinstance(node, ast.ClassDef) and not Ast_Is_Enum_Class(node):
                     for item in node.body:
                         if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and not (
-                            self.__m_validate_fn(rel_str, item, node, violations)
+                            self.__m_validate_function(rel_str, item, node, violations)
                         ):
                             ok = False
             return ok
@@ -231,7 +234,7 @@ class PythonStandardsScanner:
         finally:
             pass
 
-    def __m_validate_fn(
+    def __m_validate_function(
         self,
         rel_str: str,
         func_node: ast.FunctionDef | ast.AsyncFunctionDef,
@@ -243,7 +246,9 @@ class PythonStandardsScanner:
         try:
             name = func_node.name
             is_dunder = name.startswith("__") and name.endswith("__")
-            is_exempt = is_dunder or name in StandardsConfig.EXEMPT_STDLIB_OVERRIDES
+            is_exempt = is_dunder or (
+                cls_node is not None and name in StandardsConfig.s_GetLibraryNames(cls_node)
+            )
             if cls_node is None:
                 if not name.startswith("test_") and not self.__RE_UTIL_FN.match(name):
                     violations.append(

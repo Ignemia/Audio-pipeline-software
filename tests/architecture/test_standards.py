@@ -2,6 +2,7 @@
 
 from tests.architecture.standards_validator import (
     FrontendStandardsScanner,
+    KnownBreaks,
     PythonStandardsScanner,
     StandardsConfig,
 )
@@ -15,8 +16,8 @@ class TestCodeStandards:
         try:
             scanner = PythonStandardsScanner()
             violations = scanner.m_scan_roots(StandardsConfig.s_GetStrictPythonRoots())
-            errors = [v.m_format() for v in violations if v.m_is_error()]
-            assert errors == [], "\n".join(errors)
+            problems = KnownBreaks.s_FindProblems(violations, KnownBreaks.s_Read())
+            assert problems == [], "\n".join(problems)
         except Exception:
             raise
         finally:

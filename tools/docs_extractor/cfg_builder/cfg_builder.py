@@ -25,24 +25,26 @@ class CfgBuilder:
         finally:
             pass
 
-    def m_build_cfg(self, fn_node: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[str, object]:
+    def m_build_cfg(
+        self, function_node: ast.FunctionDef | ast.AsyncFunctionDef
+    ) -> dict[str, object]:
         """Build CFG dict with nodes [id, kind, label] and edges [src, dst, label]."""
         try:
             self.__m_next_id = 0
             self.__m_nodes = []
             self.__m_edges = []
             self.__m_raised = []
-            entry = self.__m_add_node(CfgNodeKind.ENTRY, f"enter {fn_node.name}()")
-            exits = self.__m_walk_block(fn_node.body, [(entry, _NEXT)])
+            entry = self.__m_add_node(CfgNodeKind.ENTRY, f"enter {function_node.name}()")
+            exits = self.__m_walk_block(function_node.body, [(entry, _NEXT)])
             end_node = self.__m_add_node(CfgNodeKind.EXIT, "end")
             self.__m_connect_all(exits, end_node, "then")
             return {
-                "fn": fn_node.name,
+                "fn": function_node.name,
                 "nodes": self.__m_nodes,
                 "edges": self.__m_edges,
             }
         except Exception as exc:
-            raise RuntimeError(f"CFG extraction failed for {fn_node.name}: {exc}") from exc
+            raise RuntimeError(f"CFG extraction failed for {function_node.name}: {exc}") from exc
         finally:
             pass
 

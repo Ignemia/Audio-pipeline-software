@@ -1,5 +1,6 @@
 """Central configuration for Python and frontend coding standards."""
 
+import ast
 from pathlib import Path
 
 
@@ -24,28 +25,28 @@ class StandardsConfig:
         }
     )
 
-    EXEMPT_STDLIB_OVERRIDES: frozenset[str] = frozenset(
-        {
-            "do_GET",
-            "do_POST",
-            "do_PUT",
-            "do_DELETE",
-            "do_HEAD",
-            "do_OPTIONS",
-            "handle_one_request",
-            "setup",
-            "readinto",
-            "log_message",
-            "format_message",
-            "run",
-            "exit",
-            "error",
-            "setUp",
-            "tearDown",
-            "setup_method",
-            "teardown_method",
-        }
-    )
+    # Names a class must take over from a library base; no other class may use them.
+    LIBRARY_NAMES: dict[str, frozenset[str]] = {
+        "BaseHTTPRequestHandler": frozenset(
+            {
+                "do_GET",
+                "do_POST",
+                "do_PUT",
+                "do_DELETE",
+                "do_HEAD",
+                "do_OPTIONS",
+                "handle_one_request",
+                "setup",
+                "log_message",
+                "rfile",
+                "close_connection",
+            }
+        ),
+        "SocketIO": frozenset({"readinto"}),
+    }
+    # A pytest class has no base: pytest finds these by the name of the class.
+    PYTEST_CLASS_PREFIX: str = "Test"
+    PYTEST_NAMES: frozenset[str] = frozenset({"setup_method"})
 
     ALLOWED_JS_RUNTIME_DEPS: frozenset[str] = frozenset(
         {
@@ -73,7 +74,6 @@ class StandardsConfig:
     LOCAL_JS_IMPORTS: tuple[str, ...] = ("@shared/", "@simply-voice/shared")
 
     STRICT_PYTHON_ROOTS: tuple[str, ...] = (
-        "tests/architecture/standards_validator",
         "src/package_info_base",
         "src/app_metadata",
         "src/dsp_core",
@@ -111,6 +111,22 @@ class StandardsConfig:
             return result.parents[4]
         except OSError:
             return Path.cwd()
+        finally:
+            pass
+
+    @staticmethod
+    def s_GetLibraryNames(class_node: ast.ClassDef) -> frozenset[str]:
+        """Return the names a class may use because its library base (or pytest) asks for them."""
+        names: frozenset[str] = frozenset()
+        try:
+            for base in class_node.bases:
+                base_name = ast.unparse(base).rsplit(".", 1)[-1]
+                names |= StandardsConfig.LIBRARY_NAMES.get(base_name, frozenset())
+            if class_node.name.startswith(StandardsConfig.PYTEST_CLASS_PREFIX):
+                names |= StandardsConfig.PYTEST_NAMES
+            return names
+        except Exception:
+            raise
         finally:
             pass
 
