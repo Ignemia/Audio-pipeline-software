@@ -40,8 +40,8 @@
 - **Hysteresis Gap**: $T_{\text{open}} - T_{\text{close}} \in [3.0, 8.0]\text{ dB}$ (typical vocal sweet spot: **`6.0 dB`**; **[NG-7, NG-8]**) with strict invariant $T_{\text{close,eff}} = \min(T_{\text{open}}, T_{\text{close}})$.
 - **Specialist Ballistics Ranges for Vocals**:
   - **Attack**: `1.0 – 3.0 ms` (default **`2.0 ms`**) — fast enough for initial consonants, slow enough to avoid `0 ms` zero-crossing clicks (**[NG-8]**).
-  - **Hold**: `25 – 80 ms` (default **`50 – 60 ms`**) — bridges inter-syllable dips without latching (**[NG-2, NG-7]**).
-  - **Release**: `100 – 250 ms` (default **`120 – 150 ms`**) — smooth natural decay without abrupt word-tail chopping (**[NG-7, NG-8]**).
+  - **Hold**: `25 – 80 ms` (research proposal `50 – 60 ms`; shipped default **`150 ms`**, range `0 – 500 ms`) — bridges inter-syllable dips without latching (**[NG-2, NG-7]**).
+  - **Release**: `100 – 250 ms` (research proposal `120 – 150 ms`; shipped default **`200 ms`**, range `10 – 1000 ms`) — smooth natural decay without abrupt word-tail chopping (**[NG-7, NG-8]**).
 
 ### 2.4 Attenuation Range / Floor (`floor` dB) vs. "Noise Pumping" — **[NG-3, NG-7, NG-8]**
 - **Critical Specialist Finding**: FabFilter Pro-G **[NG-7]**, *Sound On Sound*, and iZotope **[NG-8]** explicitly warn against defaulting vocal gates to `-80 dB` ("Total Silence") in rooms with audible ambient noise (`-45` to `-55 dBFS`). Dropping to `-inf dBFS` between words creates jarring **"noise pumping / gating modulation"** whenever the gate opens and the room floor rushes back in behind speech.
@@ -66,9 +66,11 @@
 
 ## 3. Specialist-Recommended Default Settings Matrix
 
+The factory row is what `GateConstants` and `DefaultSettingsFactory` ship; the default chain also sets `20 ms` of look-ahead (addendum below). This dossier first proposed `-42 / -48 dB`, `60 ms` hold, `140 ms` release and a `-18 dB` floor; the shipped values came in with the M11.1 idle-room fix, and no measurement is recorded for choosing them. The five named presets are those of `GatePresetCatalog`.
+
 | Scenario / Preset | `thresh` (Open) | `closeThresh` (Close) | `attack` | `hold` | `release` | `floor` (Range) | `sidechainHpfHz` | `sidechainLpfHz` | `rmsWindowMs` | `autoFloorMargin` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Factory Default (Untreated Desk)** | `-42.0 dB` | `-48.0 dB` | `2.0 ms` | `60 ms` | `140 ms` | `-18.0 dB` *(or `-40 dB`)* | `250 Hz` | `4500 Hz` | `15.0 ms` | `True` |
+| **Factory Default (as shipped)** | `-48.0 dB` | `-54.0 dB` | `2.0 ms` | `150 ms` | `200 ms` | `-40.0 dB` | `250 Hz` | `4500 Hz` | `15.0 ms` | `True` |
 | **`close_quiet` (Close Mic · Studio)** | `-42.0 dB` | `-48.0 dB` | `2.0 ms` | `60 ms` | `140 ms` | `-18.0 dB` | `120 Hz` | `6000 Hz` | `15.0 ms` | `True` |
 | **`close_noisy` (Keyboard & PC Fans)** | `-36.0 dB` | `-44.0 dB` | `1.5 ms` | `40 ms` | `110 ms` | `-40.0 dB` | `280 Hz` | `4500 Hz` | `15.0 ms` | `True` |
 | **`close_construction` (Heavy Noise)** | `-32.0 dB` | `-40.0 dB` | `1.5 ms` | `35 ms` | `90 ms` | `-80.0 dB` | `300 Hz` | `4200 Hz` | `15.0 ms` | `True` |
