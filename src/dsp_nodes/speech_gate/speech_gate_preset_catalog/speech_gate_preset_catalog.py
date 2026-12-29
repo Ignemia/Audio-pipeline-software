@@ -21,13 +21,13 @@ class SpeechGatePresetCatalog(PresetCatalog):
 
     PRESETS: ClassVar[dict[str, dict[str, object]]] = {
         SpeechGatePresetId.CONVERSATION.value: {
-            P.SENSITIVITY: 50.0,
-            P.ON_THRESH: 0.50,
-            P.OFF_THRESH: 0.35,
-            P.HANGOVER_MS: 300.0,
-            P.MIN_HOLD_MS: 150.0,
-            P.LOOKAHEAD_MS: 120,
-            P.RELEASE_MS: 40.0,
+            P.SENSITIVITY: C.DEFAULT_SENSITIVITY,
+            P.ON_THRESH: C.DEFAULT_ON_THRESH,
+            P.OFF_THRESH: C.DEFAULT_OFF_THRESH,
+            P.HANGOVER_MS: C.DEFAULT_HANGOVER_MS,
+            P.MIN_HOLD_MS: C.DEFAULT_HOLD_MS,
+            P.LOOKAHEAD_MS: C.DEFAULT_LOOKAHEAD_MS,
+            P.RELEASE_MS: C.DEFAULT_RELEASE_MS,
         },
         SpeechGatePresetId.NOISY_DESK.value: {
             P.SENSITIVITY: 25.0,

@@ -133,6 +133,19 @@ class TestSpeechGateParams:
         finally:
             pass
 
+    def test_the_default_thresholds_are_those_of_the_default_sensitivity(self) -> None:
+        """A new default sensitivity or threshold may not leave a fresh gate showing "custom"."""
+        try:
+            config = SpeechGateParameterConfig()
+            params: dict[str, object] = {}
+            assert config.m_apply_sensitivity(SpeechGateConstants.DEFAULT_SENSITIVITY, params)
+            assert params["onThresh"] == SpeechGateConstants.DEFAULT_ON_THRESH
+            assert params["offThresh"] == SpeechGateConstants.DEFAULT_OFF_THRESH
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_effective_off_threshold_keeps_minimum_gap(self) -> None:
         """Advanced mode: effective off = clamp(off, 0.01, on - 0.05) so on/off never collapse."""
         try:
