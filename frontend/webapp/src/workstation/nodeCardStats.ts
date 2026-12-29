@@ -6,6 +6,7 @@ import type { NodeBaseState, NodeId } from '../types/pipeline';
 import { num, numOrNull, record, text } from './apiValues';
 import { denoiseStore, type DenoiseHealth } from './denoiseApi';
 import { eqPresetName } from './eqPresets';
+import { isEchoIdle } from './liveTelemetry';
 import { withMinusSign } from './minusSign';
 import { outputRouting } from './wsOutputRouting';
 
@@ -236,10 +237,9 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, nodeState: No
   const metrics = record(telem.node_metrics);
   if (type === 'aec') {
     const custom = record(record(metrics.aec).custom_metrics);
-    const idle = !custom[AecUiConstants.TELEM_LOOPBACK_ACTIVE] || custom[AecUiConstants.TELEM_STATE] === AecUiConstants.STATE_IDLE;
     const erle = view.rows.find((r) => r.id === 'stat-aec-erle');
     if (erle) {
-      if (idle) erle.value = 'Idle';
+      if (isEchoIdle(custom)) erle.value = 'Idle';
       else {
         const erleDb = numOrNull(custom[AecUiConstants.TELEM_ERLE_DB]);
         if (erleDb !== null) erle.value = `${fixed(erleDb)} dB`;

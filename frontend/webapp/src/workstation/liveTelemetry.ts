@@ -1,5 +1,5 @@
 // Shared formatting helpers for the live readouts of the node popups.
-import { CompressorUiConstants, SILENCE_TEXT } from '../constants/dspUiConstants.ts';
+import { AecUiConstants, CompressorUiConstants, SILENCE_TEXT } from '../constants/dspUiConstants.ts';
 import { withMinusSign } from './minusSign.ts';
 
 /** The values one node reports. */
@@ -11,6 +11,11 @@ export function nodeCustomMetrics(telem: Record<string, unknown> | null, nodeId:
   const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
   const node = map[nodeId];
   return node && node.custom_metrics ? (node.custom_metrics as Metrics) : null;
+}
+
+/** True while the echo canceller has no speaker sound to work against. */
+export function isEchoIdle(metrics: Metrics): boolean {
+  return !metrics[AecUiConstants.TELEM_LOOPBACK_ACTIVE] || metrics[AecUiConstants.TELEM_STATE] === AecUiConstants.STATE_IDLE;
 }
 
 /** True when the node was skipped in this packet; its metrics are those of its last block. */

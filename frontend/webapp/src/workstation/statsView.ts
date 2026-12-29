@@ -4,7 +4,7 @@ import { STATS_HELP } from '../constants/statsHelp.ts';
 import type { SinkStatus } from '../types/outputRouting.ts';
 import type { NodeId } from '../types/pipeline.ts';
 import { num, numOrNull, record } from './apiValues.ts';
-import { lufsText, nodeCustomMetrics } from './liveTelemetry.ts';
+import { isEchoIdle, lufsText, nodeCustomMetrics } from './liveTelemetry.ts';
 import { withMinusSign } from './minusSign.ts';
 
 export const NO_VALUE = '—';
@@ -83,7 +83,7 @@ function howlText(metrics: Values): string {
 /** The tile of the echo canceller. */
 function echoTile(metrics: Values): StatsTile {
   const measured = numOrNull(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS]) !== null;
-  const isIdle = measured && (!metrics[AecUiConstants.TELEM_LOOPBACK_ACTIVE] || metrics[AecUiConstants.TELEM_STATE] === AecUiConstants.STATE_IDLE);
+  const isIdle = measured && isEchoIdle(metrics);
   return {
     id: 'aec', title: 'Echo cancellation', colour: '--category-echo', label: 'ERLE',
     help: STATS_HELP.ECHO_TILE,

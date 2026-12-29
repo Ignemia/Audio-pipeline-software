@@ -3,6 +3,7 @@
 import { computed } from 'vue';
 import { AecUiConstants } from '../../constants/dspUiConstants';
 import { num } from '../../workstation/apiValues';
+import { isEchoIdle } from '../../workstation/liveTelemetry';
 import { burstPlayer } from '../../workstation/wsTransport';
 import { bridge } from '../../workstation/wsState';
 
@@ -18,7 +19,7 @@ const view = computed(() => {
   }
   const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
   const c = ((map.aec || {}).custom_metrics as Record<string, unknown>) || {};
-  const idle = !c[AecUiConstants.TELEM_LOOPBACK_ACTIVE] || c[AecUiConstants.TELEM_STATE] === AecUiConstants.STATE_IDLE;
+  const idle = isEchoIdle(c);
   const loopActive = Boolean(c[AecUiConstants.TELEM_LOOPBACK_ACTIVE]);
   const dtdOn = Boolean(c.dtd_active);
   const howlBins = num(c[AecUiConstants.TELEM_HOWL_BINS], 0);
