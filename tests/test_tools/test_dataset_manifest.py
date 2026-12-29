@@ -2,6 +2,9 @@
 
 from pathlib import Path
 
+import pytest
+
+from src.common import AtomicFileWriter
 from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
@@ -71,6 +74,31 @@ class TestDatasetManifest:
             assert m.m_load(bad).m_is_err()
             assert len(m.m_iter_all()) == 1
             assert m.m_load(tmp_path / "missing.json").m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_write_that_does_not_finish_keeps_the_old_file(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Manifest and attribution are replaced as a whole or not at all."""
+        try:
+
+            def refuse(_source: Path, _target: Path) -> bool:
+                """Stand for a write that is stopped before the new file is in place."""
+                raise OSError("stopped")
+
+            manifest_file, credits_file = tmp_path / "m.json", tmp_path / "ATTRIBUTION.md"
+            manifest_file.write_text("old", encoding="utf-8")
+            credits_file.write_text("old", encoding="utf-8")
+            monkeypatch.setattr(AtomicFileWriter, "s_Replace", refuse)
+            manifest = DatasetManifest()
+            assert not manifest.m_save(manifest_file)
+            assert not manifest.m_write_attribution(credits_file)
+            assert manifest_file.read_text(encoding="utf-8") == "old"
+            assert credits_file.read_text(encoding="utf-8") == "old"
+            assert sorted(e.name for e in tmp_path.iterdir()) == ["ATTRIBUTION.md", "m.json"]
         except Exception:
             raise
         finally:

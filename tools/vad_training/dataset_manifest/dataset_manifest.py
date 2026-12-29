@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from src.common import AtomicFileWriter
 from src.dsp_core import ServiceResult, StatusCode
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
@@ -81,8 +82,7 @@ class DatasetManifest:
         """Write the manifest JSON file."""
         try:
             body = {VadTrainingConstants.MANIFEST_KEY: [e.m_to_dict() for e in self.__m_entries]}
-            Path(path).write_text(json.dumps(body, indent=2), encoding="utf-8")
-            return True
+            return AtomicFileWriter.s_Write(path, json.dumps(body, indent=2).encode("utf-8"))
         except Exception:
             return False
         finally:
@@ -120,8 +120,7 @@ class DatasetManifest:
             for (source, licence), count in sorted(counts.items()):
                 lines.append(f"- {source}: {count} clips, licence {licence}")
                 lines.extend(f"  - {text}" for text in sorted(authors.get((source, licence), ())))
-            Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
-            return True
+            return AtomicFileWriter.s_Write(path, ("\n".join(lines) + "\n").encode("utf-8"))
         except Exception:
             return False
         finally:
