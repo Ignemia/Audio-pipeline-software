@@ -8,6 +8,8 @@ export class AncUiConstants {
   static SAMPLES_PER_MS = APP_SAMPLE_RATE / 1000;
   /** The longest delay compensation the sliders offer. */
   static MAX_DELAY_COMP_MS = 15;
+  /** How much deeper the filter cuts for each percent of strength. */
+  static DEPTH_DB_PER_PCT = 0.25;
 
   // The sliders of the dialog.
   static readonly TRIM_SLIDER: SliderRange = { min: -24, max: 18, step: 0.5 };

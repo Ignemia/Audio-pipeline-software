@@ -1,5 +1,6 @@
 // The marks under the sliders of the dialogs. A mark that names a value stands at the place that value has
 // on its slider; one without a value only describes a direction.
+import { AncUiConstants } from '../constants/ancUiConstants.ts';
 import { CompressorUiConstants } from '../constants/compressorUiConstants.ts';
 import { GateUiConstants } from '../constants/gateUiConstants.ts';
 import type { SliderRange } from '../constants/sliderRange.ts';
@@ -24,6 +25,8 @@ const CLICK_LENGTH_MS = 80;
 const NORMAL_GATE_THRESH_DB = -48;
 const FAR_VOICE_LEVEL_DB = -50;
 const HALF_YELL_TAME_PCT = 50;
+const SUBTLE_ANC_DEPTH_DB = -6;
+const BALANCED_ANC_DEPTH_DB = -18;
 
 /** A mark at a value of a linear slider. */
 function mark(range: Pick<SliderRange, 'min' | 'max'>, value: number, name: string, unit = ''): SliderMark {
@@ -43,6 +46,12 @@ function yellMark(amountPct: number): SliderMark {
   const { ratio } = CompressorMacroUiMapper.resolveBasic(amountPct, 0, CompressorUiConstants.DEFAULT_KNEE_DB);
   const { place } = mark(range, amountPct, '');
   return { place, text: `${yellWord(amountPct)} (${ratio}:1)` };
+}
+
+/** A mark at the noise cancelling strength that cuts this deep. */
+function ancDepthMark(depthDb: number, name: string): SliderMark {
+  const { place } = mark(AncUiConstants.STRENGTH_SLIDER, -depthDb / AncUiConstants.DEPTH_DB_PER_PCT, '');
+  return { place, text: `${name} (${depthDb} dB)` };
 }
 
 const SAFE_ONSETS: SliderMark = {
@@ -85,3 +94,7 @@ export const WHISPER_MARKS: readonly SliderMark[] = [
 export const YELL_MARKS: readonly SliderMark[] = [
   CompressorUiConstants.MIN_YELL_TAME_PCT, HALF_YELL_TAME_PCT, CompressorUiConstants.MAX_YELL_TAME_PCT,
 ].map(yellMark);
+export const ANC_DEPTH_MARKS: readonly SliderMark[] = [
+  ancDepthMark(SUBTLE_ANC_DEPTH_DB, 'Subtle'), ancDepthMark(BALANCED_ANC_DEPTH_DB, 'Balanced'),
+  ancDepthMark(-AncUiConstants.STRENGTH_SLIDER.max * AncUiConstants.DEPTH_DB_PER_PCT, 'Maximum'),
+];

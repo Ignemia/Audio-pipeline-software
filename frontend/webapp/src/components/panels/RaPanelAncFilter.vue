@@ -6,9 +6,11 @@ import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
 import RaHelpBtn from './RaHelpBtn.vue';
 import RaParamSlider from './RaParamSlider.vue';
+import RaSliderScale from './RaSliderScale.vue';
 import RaSubTabs from './RaSubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
 import { inputValue } from '../../workstation/inputEvents';
+import { ANC_DEPTH_MARKS } from '../../workstation/sliderScales';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
@@ -20,7 +22,7 @@ const chosenOrder = computed(() => ancChoiceCode(ANC_FILTER_ORDERS, settings.val
 /** The strength also sets how deep the filter cuts. */
 function onStrength(strength: number): void {
   props.nodeState.strength = strength;
-  props.nodeState.depthDb = -(strength * 0.25).toFixed(1);
+  props.nodeState.depthDb = -(strength * AncUiConstants.DEPTH_DB_PER_PCT).toFixed(1);
 }
 </script>
 
@@ -55,11 +57,7 @@ function onStrength(strength: number): void {
           value: settings.strength, ...AncUiConstants.STRENGTH_SLIDER,
           text: `${settings.strength}% (${settings.depthDb.toFixed(1)} dB)`
         }" @change="onStrength($event)">
-          <div class="ra-param-scale">
-            <span>Subtle (-6 dB)</span>
-            <span>Balanced (-18 dB)</span>
-            <span>Maximum (-25 dB)</span>
-          </div>
+          <RaSliderScale :marks="ANC_DEPTH_MARKS" />
         </RaParamSlider>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-card__head">

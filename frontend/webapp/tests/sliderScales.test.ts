@@ -5,12 +5,15 @@ import { test } from 'node:test';
 import { whisperWord, yellWord } from '../src/workstation/compressorWords.ts';
 import * as scales from '../src/workstation/sliderScales.ts';
 import { LOG_SLIDER_STEPS, placeToLookahead, placeToOnset } from '../src/workstation/speechGateParams.ts';
+import './appHarness.ts';
+import { mountComponent } from './mountComponent.ts';
+import { openPanels, panelPart } from './nodePanels.ts';
 
 // The text of the mono font at 9.5 px, and the width a scale has in the smallest window.
 const CHARACTER_PX = 5.71;
 const HALF_CARD_PX = 268;
 const WIDE_CARD_PX = 560;
-const WIDE = new Set<readonly scales.SliderMark[]>([scales.LOOKAHEAD_MARKS, scales.GATE_THRESH_MARKS]);
+const WIDE = new Set<readonly scales.SliderMark[]>([scales.LOOKAHEAD_MARKS, scales.GATE_THRESH_MARKS, scales.ANC_DEPTH_MARKS]);
 const ALL = Object.entries(scales) as [string, readonly scales.SliderMark[]][];
 
 const placeOf = (marks: readonly scales.SliderMark[], text: string): number | undefined => marks.find((mark) => mark.text === text)?.place;
@@ -22,6 +25,7 @@ test('a mark stands at the place of its value', () => {
   }
   assert.equal(placeOf(scales.GATE_THRESH_MARKS, 'Normal (-48 dB)'), 6 / 24);
   assert.equal(placeOf(scales.MIN_LEVEL_MARKS, 'Far Voices (-50)'), 30 / 70);
+  assert.equal(placeOf(scales.ANC_DEPTH_MARKS, 'Balanced (-18 dB)'), 52 / 80);
   assert.deepEqual(scales.WHISPER_MARKS, [
     { place: 0, text: 'Off (0)' }, { place: 4 / 12, text: 'Moderate (+4)' }, { place: 1, text: 'Heavy (+12)' },
   ]);
@@ -36,7 +40,7 @@ test('the words of the compressor change at their limits', () => {
 });
 
 test('no mark runs into the next one', () => {
-  assert.equal(ALL.length, 9);
+  assert.equal(ALL.length, 10);
   for (const [name, marks] of ALL) {
     const room = WIDE.has(marks) ? WIDE_CARD_PX : HALF_CARD_PX;
     let end = -CHARACTER_PX;
@@ -49,11 +53,20 @@ test('no mark runs into the next one', () => {
   }
 });
 
-// node --test cannot load a component, so the use of the marks is checked in the sources.
-test('the dialogs of the gates and the compressor place their marks', () => {
-  const read = (name: string): string => readFileSync(new URL(`../src/components/panels/${name}.vue`, import.meta.url), 'utf8');
-  for (const panel of ['RaPanelSpeechGate', 'RaPanelGate', 'RaPanelComp']) assert.doesNotMatch(read(panel), /class="ra-param-scale/);
-  assert.match(read('RaSliderScale'), /left: share, transform: `translateX\(-\$\{share\}\)`/);
+test('each mark is moved to its share of the slider and back by the same share of itself', async () => {
+  const marks = [{ place: 0, text: 'Left' }, { place: 0.25, text: 'Quarter' }, { place: 1, text: 'Right' }];
+  const { page } = mountComponent(await panelPart('RaSliderScale'), { marks });
+  assert.deepEqual(page.findAll('span').map((mark) => [mark.textContent, mark.attrs.style]), [
+    ['Left', { left: '0.0%', transform: 'translateX(-0.0%)' }],
+    ['Quarter', { left: '25.0%', transform: 'translateX(-25.0%)' }],
+    ['Right', { left: '100.0%', transform: 'translateX(-100.0%)' }],
+  ]);
+});
+
+test('no dialog has words under a slider that are not placed', async () => {
+  const drawn = (await openPanels()).flatMap(({ type, page }) => page.findAll('.ra-param-scale').map((scale) => ({ type, scale })));
+  assert.deepEqual([...new Set(drawn.map(({ type }) => type))].sort(), ['anc_filter', 'comp', 'gate', 'speech_gate']);
+  assert.deepEqual(drawn.filter(({ scale }) => !scale.matches('.ra-param-scale--placed')).map(({ type }) => type), []);
 });
 
 test('the cell of the marks is as wide as the slider, so their shares count from there', () => {
