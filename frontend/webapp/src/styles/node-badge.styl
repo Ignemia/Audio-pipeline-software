@@ -17,14 +17,14 @@
   border-radius: var(--radius-pill);
   background: var(--bg-window);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--size-base);
   font-weight: 700;
   white-space: nowrap;
 }
 
 .ra-badge.is-wide, .ra-badge--fault.is-wide {
   padding: 0 6px;
-  font-size: 9.5px;
+  font-size: var(--size-small);
   letter-spacing: var(--tracking-label);
 }
 
@@ -101,7 +101,12 @@
 .is-compact .ra-badge, .is-compact .ra-badge--locked, .is-compact .ra-badge--fault {
   height: 14px;
   padding: 0 2px;
-  font-size: 8px;
+  font-size: var(--size-tiny);
+}
+
+// Closer letters, so that a long badge leaves the name of the node on one line
+.is-compact .ra-badge.is-wide, .is-compact .ra-badge--fault.is-wide {
+  letter-spacing: -0.7px;
 }
 
 .is-compact .ra-monitor-btn {

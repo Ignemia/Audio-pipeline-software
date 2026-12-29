@@ -11,7 +11,7 @@
   background: token-mix('category-echo', 20%);
   border: 1px solid token-mix('category-echo', $tint-edge);
   color: var(--status-success);
-  font-size: 11px;
+  font-size: var(--size-base);
   font-weight: 700;
   padding: 6px 12px;
   cursor: pointer;
@@ -44,7 +44,7 @@
 
 .ra-aec-diag__hint {
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: var(--size-small);
 }
 
 .ra-aec-solo-guard {
@@ -56,7 +56,7 @@
   color: var(--accent-cyan);
   border-radius: var(--radius-frame);
   padding: 7px 11px;
-  font-size: 11px;
+  font-size: var(--size-base);
 }
 
 .ra-aec-solo-guard label {
@@ -68,7 +68,7 @@
 }
 
 .ra-aec-solo-guard__note {
-  font-size: 10px;
+  font-size: var(--size-small);
   opacity: 0.85;
 }
 
@@ -87,7 +87,7 @@
   ra-flex-row(8px)
   justify-content: space-between;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--size-medium);
 }
 
 // The title already keeps its distance to the first model.
@@ -123,7 +123,7 @@
 
 .ra-sgate-model__done {
   margin-top: 4px;
-  font-size: 9.5px;
+  font-size: var(--size-small);
   color: var(--text-dim);
 }
 
@@ -174,7 +174,7 @@
   margin-bottom: 1px;
   border-radius: var(--radius-pill);
   background: var(--text-on-tile);
-  font-size: 8.5px;
+  font-size: var(--size-tiny);
   font-weight: 700;
   line-height: 1;
   color: var(--flow);
@@ -187,19 +187,19 @@
 }
 
 .ra-anc-flow__title {
-  font-size: 11px;
+  font-size: var(--size-base);
   font-weight: 700;
   color: var(--text-on-tile);
 }
 
 .ra-anc-flow__desc {
-  font-size: 9.5px;
+  font-size: var(--size-small);
   font-weight: 500;
   color: var(--text-on-tile);
 }
 
 .ra-anc-flow__math {
-  font-size: 18px;
+  font-size: var(--size-headline);
   font-weight: 700;
   color: var(--text-muted);
 }
@@ -208,7 +208,7 @@
 .is-compact .ra-modal__window--node .ra-aec-solo-guard {
   height: 19px;
   padding: 0 10px;
-  font-size: 10px;
+  font-size: var(--size-small);
   white-space: nowrap;
 }
 

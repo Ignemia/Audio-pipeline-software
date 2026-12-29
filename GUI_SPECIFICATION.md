@@ -9,6 +9,7 @@ This document defines the comprehensive user interface architecture, visual gram
 Simply Voice adheres to a modern, dark, distraction-free Digital Audio Workstation (DAW) visual language inspired by Ableton Live, FL Studio Patcher, Blender Geometry Nodes, and DaVinci Resolve:
 
 - **Colours**: a dark violet background with pastel accents. Every colour, font and corner radius is a variable in `frontend/webapp/src/styles/tokens.styl`; other style files use only these. Text on a pastel fill is dark (`--text-on-tile`).
+- **Text sizes**: texts have one of six sizes, `--size-tiny` (9 px) to `--size-title` (16 px); the headline and the large figures on Stats have three of their own. A style file never writes a size in pixels.
 - **Font**: Roboto Mono everywhere, also on buttons and in lists. It ships with the app, so it works offline. In a small window the letters stand closer together, because each is equally wide. The game warning window is drawn by Windows and uses Segoe UI.
 - **Shapes**: single-line controls are pills (`--radius-pill`), setting cards and dialogs have large round corners.
 - **Dialogs**: title and a small close button on top, then Basic and Advanced as two tabs over the full width, the settings, and Cancel and OK at the bottom. A setting card shows its name on top and its value at the bottom right.

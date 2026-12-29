@@ -7,7 +7,7 @@
 }
 
 .ra-buffer__badge {
-  font-size: 11px;
+  font-size: var(--size-base);
   font-weight: 700;
   color: var(--accent-cyan);
   background: token-mix('accent-cyan', 12%);
@@ -41,7 +41,7 @@
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: var(--size-small);
   padding: 2px 0;
   text-align: center;
   cursor: pointer;
@@ -65,7 +65,7 @@
   flex-direction: column;
   gap: 4px;
   border: 1px solid transparent;
-  font-size: 11px;
+  font-size: var(--size-base);
   line-height: 1.4;
   color: var(--text-soft);
   border-radius: var(--radius-box);
@@ -80,7 +80,7 @@
 }
 
 .ra-buffer__desc-tag {
-  font-size: 10px;
+  font-size: var(--size-small);
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
@@ -96,7 +96,7 @@
 
 .ra-buffer__auto-note {
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: var(--size-small);
   color: var(--status-success);
   font-weight: 600;
 }

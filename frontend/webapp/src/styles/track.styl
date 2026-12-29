@@ -17,7 +17,7 @@
 
 .ra-track__badge {
   border-radius: var(--radius-pill);
-  font-size: 11px;
+  font-size: var(--size-base);
   font-weight: 700;
   padding: 2px 8px;
   flex: none;
@@ -31,7 +31,7 @@
 
 .ra-track__download {
   border-radius: var(--radius-pill);
-  font-size: 11px;
+  font-size: var(--size-base);
   color: var(--text-muted);
   text-decoration: none;
   border: 1px solid var(--border);
@@ -73,7 +73,7 @@
 }
 
 .ra-track__name {
-  font-size: 14px;
+  font-size: var(--size-large);
   font-weight: 700;
   color: var(--text-on-accent);
   ra-ellipsis()
@@ -102,7 +102,7 @@
   justify-content: center;
   padding: 0 12px;
   color: var(--status-danger);
-  font-size: 12px;
+  font-size: var(--size-medium);
   text-align: center;
 }
 
@@ -111,7 +111,7 @@
   height: 18px;
   padding: 0 8px;
   border-radius: var(--radius-pill);
-  font: 700 11px/18px var(--font-ui);
+  font: 700 var(--size-base)/18px var(--font-ui);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -138,7 +138,7 @@
   border-top: 1px solid var(--border);
   ra-flex-row(8px)
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--size-medium);
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -152,7 +152,7 @@
 }
 
 .is-compact .ra-track__name {
-  font-size: 12px;
+  font-size: var(--size-medium);
 }
 
 .is-split .ra-track__wave, .is-compact .ra-track__wave {
@@ -163,5 +163,5 @@
 
 .is-compact .ra-track__footer {
   padding: 7px 10px;
-  font-size: 10px;
+  font-size: var(--size-small);
 }

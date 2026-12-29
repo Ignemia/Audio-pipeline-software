@@ -8,7 +8,7 @@
 
 .ra-compare__key {
   border-radius: var(--radius-pill);
-  font-size: 10px;
+  font-size: var(--size-small);
   background: var(--bg-control);
   color: var(--text-on-accent);
   padding: 2px 6px;
@@ -26,7 +26,7 @@
 }
 
 .ra-compare__tag {
-  font-size: 11px;
+  font-size: var(--size-base);
   font-weight: 700;
   color: var(--status-success);
   background: token-mix('status-success', 12%);
@@ -38,7 +38,7 @@
 }
 
 .ra-compare__shortcuts {
-  font-size: 11px;
+  font-size: var(--size-base);
   color: var(--text-muted);
   ra-flex-row(10px)
 }
@@ -74,13 +74,13 @@
 }
 
 .ra-compare__empty h2 {
-  font-size: 18px;
+  font-size: var(--size-headline);
   margin-bottom: 10px;
   color: var(--text-on-accent);
 }
 
 .ra-compare__empty p {
-  font-size: 13px;
+  font-size: var(--size-large);
   color: var(--text-muted);
   line-height: 1.6;
   margin-bottom: 20px;
@@ -102,7 +102,7 @@
 
 .ra-compare__notice {
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: var(--size-medium);
   color: var(--status-warning);
 }
 

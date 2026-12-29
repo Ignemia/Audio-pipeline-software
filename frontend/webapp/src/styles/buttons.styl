@@ -3,7 +3,7 @@
 .ra-btn--secondary {
   border: 1px solid transparent;
   padding: 7px 16px;
-  font-size: 12px;
+  font-size: var(--size-medium);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s;
@@ -22,7 +22,7 @@
   margin-top: 6px;
   height: 22px;
   padding: 0 12px;
-  font-size: 11px;
+  font-size: var(--size-base);
 }
 
 .ra-voice-cut__note .ra-btn--secondary {
@@ -30,7 +30,7 @@
 }
 
 .ra-settings__top-save .ra-btn--secondary {
-  font: 700 11px var(--font-ui);
+  font: 700 var(--size-base) var(--font-ui);
 }
 
 // Anything filled with a pastel carries dark text.
@@ -38,7 +38,7 @@
   background: var(--accent);
   border: 1px solid var(--accent);
   padding: 7px 24px;
-  font-size: 12px;
+  font-size: var(--size-medium);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s;
@@ -96,12 +96,12 @@
 
 .ra-pill-btn--record {
   padding: 3px 9px;
-  font-size: 11px;
+  font-size: var(--size-base);
 }
 
 .ra-pill-btn--review {
   padding: 3px 9px;
-  font-size: 11px;
+  font-size: var(--size-base);
 }
 
 .ra-nav-btn {
@@ -110,7 +110,7 @@
   border: 0;
   color: var(--text-main);
   padding: 6px 14px;
-  font-size: 12px;
+  font-size: var(--size-medium);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -125,7 +125,7 @@
 
 .ra-takes__header .ra-nav-btn {
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: var(--size-base);
 }
 
 .ra-compare__empty .ra-nav-btn {
@@ -150,7 +150,7 @@
   background: transparent;
   border: none;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--size-base);
   font-weight: 600;
   padding: 3px 10px;
   cursor: pointer;
@@ -177,13 +177,13 @@
 
 .is-compact .ra-voice-cut__note .ra-btn--secondary {
   padding: 5px 10px;
-  font-size: 10.5px;
+  font-size: var(--size-small);
 }
 
 .ra-app-window.is-compact .ra-modal__header.has-spectrum-switch .ra-pill-btn {
   padding-left: 6px;
   padding-right: 6px;
-  font-size: 10.5px;
+  font-size: var(--size-small);
 }
 
 .is-compact .ra-takes__header .ra-nav-btn {
@@ -194,5 +194,5 @@
 .ra-app-window.is-compact .ra-modal__header.has-spectrum-switch .ra-mode-switch__btn {
   padding-left: 6px;
   padding-right: 6px;
-  font-size: 10.5px;
+  font-size: var(--size-small);
 }

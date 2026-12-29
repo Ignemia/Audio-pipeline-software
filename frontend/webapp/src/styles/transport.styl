@@ -21,7 +21,7 @@
   border: 1px solid transparent;
   background: var(--bg-control);
   color: var(--text-main);
-  font: 700 11px/1 var(--font-ui);
+  font: 700 var(--size-base)/1 var(--font-ui);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -61,7 +61,7 @@
   border: 0;
   background: transparent;
   color: var(--text-muted);
-  font: 700 11px/1 var(--font-ui);
+  font: 700 var(--size-base)/1 var(--font-ui);
   ra-ellipsis()
   cursor: pointer;
 }
@@ -80,7 +80,7 @@
   ra-flex-row(8px)
   flex: 1 1 120px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--size-medium);
 }
 
 .ra-transport__volume input {
@@ -106,7 +106,7 @@
 .is-compact .ra-transport__ab-btn {
   flex: 1 1 0;
   padding: 0 5px;
-  font-size: 10.5px;
+  font-size: var(--size-small);
 }
 
 .is-compact .ra-transport__volume {

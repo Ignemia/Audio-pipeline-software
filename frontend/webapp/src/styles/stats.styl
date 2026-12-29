@@ -28,7 +28,7 @@
   border-radius: var(--radius-pill);
   background: var(--text-on-tile);
   color: var(--tile-colour);
-  font-size: 11.5px;
+  font-size: var(--size-base);
   font-weight: 700;
   line-height: 24px;
 }
@@ -42,20 +42,20 @@
 }
 
 .ra-stat-tile__value {
-  font-size: 54px;
+  font-size: var(--size-figure);
   font-weight: 600;
   letter-spacing: -1.5px;
   line-height: 58px;
 }
 
 .ra-stat-tile__unit {
-  font-size: 15px;
+  font-size: var(--size-title);
   font-weight: 600;
 }
 
 // Dotted line: resting the mouse here explains the word.
 .ra-stat-tile__label {
-  font-size: 12px;
+  font-size: var(--size-medium);
   font-weight: 600;
   text-decoration: underline dotted token-mix('text-on-tile', 45%);
   text-underline-offset: 3px;
@@ -74,7 +74,7 @@
   justify-content: space-between;
   height: 35px; // 34 and the line above it
   border-top: 1px solid token-mix('text-on-tile', 20%);
-  font-size: 11.5px;
+  font-size: var(--size-base);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -109,7 +109,7 @@
 }
 
 .ra-app-window.is-compact .ra-stat-tile__title {
-  font-size: 10.5px;
+  font-size: var(--size-small);
 }
 
 .ra-stats.is-tight .ra-stat-tile__main {
@@ -117,7 +117,7 @@
 }
 
 .ra-app-window.is-compact .ra-stat-tile__value {
-  font-size: 28px;
+  font-size: var(--size-figure-small);
   letter-spacing: -0.5px;
   line-height: 30px;
 }
@@ -127,5 +127,5 @@
 }
 
 .ra-app-window.is-compact .ra-stat-tile__row {
-  font-size: 10.5px;
+  font-size: var(--size-small);
 }

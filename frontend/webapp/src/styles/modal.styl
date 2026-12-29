@@ -65,14 +65,14 @@
 .ra-modal__title {
   font-weight: 700;
   color: var(--text-on-accent);
-  font-size: 16px;
+  font-size: var(--size-title);
 }
 
 .ra-modal__bypass {
   background: var(--bg-input);
   border: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--size-base);
   padding: 3px 8px;
   cursor: pointer;
   border-radius: var(--radius-pill);
@@ -161,7 +161,7 @@
 
 .ra-preset-bar__label {
   ra-flex-row(6px)
-  font-size: 11px;
+  font-size: var(--size-base);
   font-weight: 700;
   color: var(--text-muted);
   white-space: nowrap;
@@ -183,7 +183,7 @@
 .ra-preset-bar .ra-preset-bar__select {
   height: 26px;
   color: var(--text-on-accent);
-  font-size: 11.5px;
+  font-size: var(--size-base);
 }
 
 .ra-voice-presets .ra-preset-bar__select {
@@ -213,13 +213,13 @@
 }
 
 .ra-app-window.is-compact .ra-modal__header.has-spectrum-switch .ra-modal__title {
-  font-size: 12px;
+  font-size: var(--size-medium);
 }
 
 .ra-app-window.is-compact .ra-modal__header.has-spectrum-switch .ra-modal__bypass {
   padding-left: 6px;
   padding-right: 6px;
-  font-size: 10.5px;
+  font-size: var(--size-small);
 }
 
 .is-compact .ra-modal__window--node .ra-modal__body {

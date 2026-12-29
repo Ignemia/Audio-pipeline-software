@@ -22,7 +22,7 @@
 .ra-param-card__head {
   align-items: center;
   margin-bottom: 6px;
-  font-size: 11px;
+  font-size: var(--size-base);
 }
 
 .ra-param-card__head.ra-check-row {
@@ -56,7 +56,7 @@
 // A name in a card: of a setting, or of a model in the model list
 .ra-param-card > .ra-param-card__head > .ra-param-card__name, .ra-denoise-model > .ra-param-card__name {
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--size-large);
   font-weight: 700;
   line-height: 17px;
 }
@@ -76,7 +76,7 @@
   align-self: flex-end;
   margin-top: auto;
   padding-top: 5px;
-  font-size: 11px;
+  font-size: var(--size-base);
   font-weight: 600;
   line-height: 13px;
   white-space: nowrap;
@@ -120,7 +120,7 @@
   justify-content: space-between;
   margin-top: 4px;
   color: var(--text-dim);
-  font-size: 9.5px;
+  font-size: var(--size-small);
 }
 
 // Every mark in the same cell; RaSliderScale.vue moves each to its value.
@@ -144,7 +144,7 @@
   margin-top: 4px;
   line-height: 1.2;
   color: var(--text-dim);
-  font-size: 9.5px;
+  font-size: var(--size-small);
 }
 
 // Noise Gate detection: the sidechain's three sliders in one row
@@ -183,7 +183,7 @@
 
 .is-compact .ra-modal__window--node .ra-param-card > .ra-param-card__head > .ra-param-card__name {
   margin-bottom: 4px;
-  font-size: 12px;
+  font-size: var(--size-medium);
   line-height: 15px;
 }
 
@@ -192,7 +192,7 @@
 }
 
 .is-compact .ra-denoise-model > .ra-param-card__name {
-  font-size: 12px;
+  font-size: var(--size-medium);
   line-height: 15px;
 }
 
@@ -202,7 +202,7 @@
   right: 12px;
   margin: 0;
   padding: 0;
-  font-size: 10.5px;
+  font-size: var(--size-small);
   line-height: 15px;
 }
 
