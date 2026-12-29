@@ -4,9 +4,9 @@ import { reactive } from 'vue';
 import { applyReplacedSettings } from './applyReplacedSettings';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { postProfileChoice, requestProfiles, type UsageProfile } from './profilesApi';
+import { pollServerState } from './statePoll';
 import { showToast } from './toast';
 import { openAppTab } from './useAppTab';
-import { pollServerState } from './wsBridge';
 import { dataOf, isSuccess, messageOf } from './wsHttp';
 
 export const PROFILE_SKIPPED = 'skipped';

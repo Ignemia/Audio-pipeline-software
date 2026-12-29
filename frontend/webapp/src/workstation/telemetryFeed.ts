@@ -1,0 +1,81 @@
+// The live values of the app: by stream, or by asking where that does not work.
+import { API_PATHS } from '../constants/apiPaths';
+import { LevelMeterUiConstants } from '../constants/levelMeterUiConstants.ts';
+import { TELEMETRY_POLL_MS } from '../constants/pollingConstants';
+import { num } from './apiValues';
+import { createPoller } from './polling';
+import { TelemetryStreamClient } from './telemetryStreamClient';
+import { fetchData } from './wsHttp';
+import { bridge } from './wsState';
+
+const telemetryStream = new TelemetryStreamClient();
+let isPolling = false;
+let pendingPacket: Record<string, unknown> | null = null;
+let packetFrameId: number | null = null;
+
+/** Show one packet of live values. */
+function applyTelemetryPacket(packet: Record<string, unknown>): boolean {
+  bridge.latestTelemetry = packet;
+  bridge.telemetryAtMs = performance.now();
+  bridge.isOffline = false;
+  bridge.outputPeakDb = num(packet.output_peak_dbfs, LevelMeterUiConstants.NO_LEVEL_DBFS);
+  bridge.dspTimeUs = num(packet.total_dsp_us);
+  return true;
+}
+
+/** Ask once for the live values. */
+async function pollTelemetry(): Promise<boolean> {
+  const packet = await fetchData(API_PATHS.telemetrySnapshot);
+  return packet ? applyTelemetryPacket(packet) : false;
+}
+
+const telemetryPoller = createPoller(pollTelemetry, TELEMETRY_POLL_MS);
+
+/** Ask for the live values regularly. */
+function startTelemetryPolling(): boolean {
+  if (isPolling) return true;
+  isPolling = true;
+  telemetryPoller.start();
+  void pollTelemetry();
+  return true;
+}
+
+/** Stop asking. */
+function stopTelemetryPolling(): boolean {
+  isPolling = false;
+  telemetryPoller.stop();
+  return true;
+}
+
+/**
+ * Stream packets arrive at 30 Hz; render at most once per animation frame so Vue never queues stale
+ * frames.
+ */
+function onStreamPacket(packet: Record<string, unknown>): boolean {
+  stopTelemetryPolling();
+  pendingPacket = packet;
+  if (packetFrameId !== null) return true;
+  packetFrameId = window.requestAnimationFrame(() => {
+    packetFrameId = null;
+    if (pendingPacket !== null) applyTelemetryPacket(pendingPacket);
+    pendingPacket = null;
+  });
+  return true;
+}
+
+/** Receive live values by stream, or by asking where that does not work. */
+export function startTelemetryTransport(): boolean {
+  stopTelemetryPolling();
+  if (!telemetryStream.start(onStreamPacket, () => void startTelemetryPolling())) return startTelemetryPolling();
+  return true;
+}
+
+/** Stop listening and asking. */
+export function stopTelemetryTransport(): boolean {
+  telemetryStream.stop();
+  stopTelemetryPolling();
+  if (packetFrameId !== null) window.cancelAnimationFrame(packetFrameId);
+  packetFrameId = null;
+  pendingPacket = null;
+  return true;
+}

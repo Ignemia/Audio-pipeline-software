@@ -6,7 +6,8 @@ import { playerCalls } from './fakePlayers.ts';
 
 const state = await import('../src/workstation/wsState.ts');
 const { activeNodes, bridge, globalState, graphEdges, nodePositions, nodeStates, ui, windowSize } = state;
-const { applyHydratedSettings, loadDevices, loadInitialState } = await import('../src/workstation/wsBridge.ts');
+const { applyHydratedSettings, loadDevices } = await import('../src/workstation/settingsHydration.ts');
+const { loadInitialState } = await import('../src/workstation/statePoll.ts');
 const defaults = await import('../src/constants/pipelineDefaults.ts');
 
 const STATE = 'GET /api/state';

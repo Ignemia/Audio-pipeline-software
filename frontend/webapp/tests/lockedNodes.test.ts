@@ -8,7 +8,7 @@ import './appHarness.ts';
 
 const { activeNodes, bridge, graphEdges, isNodeLocked } = await import('../src/workstation/wsState.ts');
 const { addNode, connectNodes } = await import('../src/workstation/wsGraph.ts');
-const { applyEnvironmentState } = await import('../src/workstation/wsBridge.ts');
+const { applyEnvironmentState } = await import('../src/workstation/settingsHydration.ts');
 
 test('a locked filter cannot be added, wired or monitored without the test environment', () => {
   const originalEnvironment = bridge.environment;

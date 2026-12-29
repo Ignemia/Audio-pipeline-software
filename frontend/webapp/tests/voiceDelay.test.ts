@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 const { bridge } = await import('../src/workstation/wsState.ts');
-const { pollServerState } = await import('../src/workstation/wsBridge.ts');
+const { pollServerState } = await import('../src/workstation/statePoll.ts');
 const { delayHelp, NO_VALUE } = await import('../src/workstation/statsView.ts');
 const { voiceDelayText } = await import('../src/workstation/statusBarTexts.ts');
 

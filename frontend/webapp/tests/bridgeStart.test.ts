@@ -22,7 +22,8 @@ Object.assign(window, {
 
 const { bridge, globalState, ui } = await import('../src/workstation/wsState.ts');
 const { STREAM_RETRY_MS } = await import('../src/workstation/telemetryStreamClient.ts');
-const { disposeBridge, initBridge, pollServerState } = await import('../src/workstation/wsBridge.ts');
+const { pollServerState } = await import('../src/workstation/statePoll.ts');
+const { disposeBridge, initBridge } = await import('../src/workstation/wsBridge.ts');
 
 const START_READS = ['health', 'devices', 'output-routing', 'state', 'recordings'].map((name) => `GET /api/${name}`);
 const SNAPSHOT = 'GET /api/telemetry/snapshot';

@@ -1,7 +1,7 @@
 // What the page does when the app has replaced the settings, for example by a profile or a file.
 import { numOrNull, record, recordOrNull } from './apiValues';
+import { applyHydratedSettings } from './settingsHydration';
 import { refillSettings } from './settingsSession';
-import { applyHydratedSettings } from './wsBridge';
 import { refreshOutputRouting } from './wsOutputRouting';
 import { closeReplacedNodePopup } from './wsPopup';
 import { adoptBufferSize } from './wsTransport';
