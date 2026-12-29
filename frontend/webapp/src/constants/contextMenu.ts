@@ -2,7 +2,9 @@
 import type { NodeId } from '../types/pipeline.ts';
 
 export type MenuTarget = { kind: 'node'; id: NodeId } | { kind: 'canvas' };
-export type MenuAction = 'open' | 'power' | 'monitor' | 'disconnect' | 'remove' | 'add' | 'arrange' | 'resetWiring';
+export type NodeMenuAction = 'open' | 'power' | 'monitor' | 'disconnect' | 'remove';
+export type CanvasMenuAction = 'add' | 'arrange' | 'resetWiring';
+export type MenuAction = NodeMenuAction | CanvasMenuAction;
 
 export interface MenuItem {
   action: MenuAction;
