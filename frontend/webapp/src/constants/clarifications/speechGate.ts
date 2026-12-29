@@ -18,10 +18,10 @@ export const SPEECH_GATE_CLARIFICATIONS = {
   },
   sgate_min_level: {
     title: 'Minimum Voice Level',
-    desc: 'The input must be at least this loud (dBFS, watch the Live Input Level meter) before detected speech can open the gate. Rejects quiet voices from another room, a call on speakers or a TV, even though they are real speech. Once open, the gate tolerates dips 6 dB below this level.',
+    desc: 'Your voice must be at least this loud before others hear it; watch the level bar in this window. Rejects quiet voices from another room, a call on speakers or a TV, even though they are real speech. Once open, the gate tolerates dips 6 dB below this level.',
     higher: 'Only close, loud speech opens the gate; soft talkers or low mic gain may be cut.',
     lower: 'Quieter and more distant speech opens the gate too. -80 turns the level check off.',
-    suggestions: 'Set it a few dB below your own speaking level on the meter | Default: -50 dBFS'
+    suggestions: 'Set it a few dB below your own speaking level on that bar | Default: -50 dBFS'
   },
   sgate_min_speech: {
     title: 'Minimum Speech Time',
