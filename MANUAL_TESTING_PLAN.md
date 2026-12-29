@@ -70,7 +70,7 @@ This document provides step-by-step manual testing verification procedures cover
 
 ## 🧪 Test Case 3: Live HTTP Server Launch & Browser Verification
 
-**Objective**: Launch the server in headless daemon mode and verify that the interactive mockup workstation loads and functions in the browser.
+**Objective**: Launch the server and verify that the workstation loads and works in the browser (`-hl` is accepted and has no effect).
 
 ### Steps:
 1. Open PowerShell and run:
@@ -406,14 +406,14 @@ Run the DSP contract test suite:
    { "nodes": { "gate": { "params": { "thresh": -46.5 } } } }
    ```
    (no `schema_version`, no other section). Save it.
-5. **Import**: click **↑ Import Settings**, pick the file. Read the **Settings Import Report** dialog: `Applied / Clamped / Rejected / Skipped` chips, the notes list, and rows grouped by path (`nodes.gate` group with the single `nodes.gate.params.thresh` row → `applied`). Confirm the toast reads `↑ Imported 1 applied · 0 clamped · 0 rejected · 0 skipped`.
+5. **Import**: click **↑ Import Settings**, pick the file. Read the **Settings Import Report** dialog: `Applied / Clamped / Rejected / Skipped` chips, the notes list, and the rows grouped by node (a **Noise Gate** group with one row for the threshold → `applied`; the path `nodes.gate.params.thresh` is the tooltip of the setting's name). Confirm the toast reads `↑ Imported 1 applied · 0 clamped · 0 rejected · 0 skipped`.
 6. **Verify only the gate changed**: open the **Settings** tab and the `Noise Gate` popup → `Threshold` is the file's value; reopen the other node popups and look at the **Settings** tab → **every other value is unchanged** from step 1 (this is the merge-onto-current guarantee, not a reset to defaults). Confirm the **live** audio behaves at the new threshold and that `GET /api/settings` (or `curl -s http://127.0.0.1:8765/api/settings`) reports the same merged document, i.e. it was persisted too.
 7. **Out-of-range and unknown fields**: edit the file to
    ```json
    { "nodes": { "gate": { "params": { "thresh": -121.5, "bass": 3 } },
                 "eq":   { "params": { "gain": 2 } } } }
    ```
-   and import again. Expect `nodes.gate.params.thresh` → **clamped** to `-80.0` with the bound quoted in the reason, `nodes.gate.params.bass` → **rejected** (unrecognised key), `nodes.eq.params.gain` → **rejected** (unrecognised key), and the gate's *other* parameters untouched.
+   and import again. Expect (paths from the name tooltips) `nodes.gate.params.thresh` → **clamped** to `-80.0` with the bound quoted in the reason, `nodes.gate.params.bass` → **rejected** (unrecognised key), `nodes.eq.params.gain` → **rejected** (unrecognised key), and the gate's *other* parameters untouched.
 8. **Out-of-scope content is skipped, not applied**: import a copy of the raw `settings.json` (or re-add `"ui": { "window_width": 3000 }` and `"graph": { "audition": { "selected_ids": ["gate"] } }` to the file). Expect **skipped** rows for `ui` and `graph.audition` — and verify the browser window is *not* resized and your monitor/audition selection did **not** change.
 9. **Future schema refusal**: set `"schema_version": 99` in a file and import it. Expect an error toast (`↑ Import refused: this file was written by a newer settings version.`), HTTP `400`, the report showing a single `rejected` `schema_version` row, and — critically — **nothing else changed**: re-read `GET /api/settings` and confirm the document and the store revision (`revision` / `save_count`) are exactly what they were before the attempt.
 10. **Offline state**: close the server and open the **Settings** tab. Both new buttons are **disabled** with the tooltip `The app is not running. Start it to export or import settings.`; clicking does nothing, no exception, no fake download.
@@ -642,7 +642,7 @@ Run the DSP contract test suite:
 13. Set **Mic Input → Microphone Input Gain** back to your normal value and click **OK**.
 
 ### Expected Results:
-- **A**: on Track B the loud sentence is clearly quieter than on Track A and the whisper is a little louder, so the three sentences sound more even. **Peak Δ** is negative. No pumping or clicks.
+- **A**: on Track B the loud sentence is clearly quieter than on Track A and the whisper is a little louder, so the three sentences sound more even. **Loudest Moment** is negative. No pumping or clicks.
 - **B**: Track B's **Peak dBFS** is at or below **-1.0** (at most about -0.9 because of rounding) while Track A is much higher. Zoomed in, the Track B waveform has no flat, squared-off tops (no hard clipping), and it sounds like a level cap, not distortion.
 - **C**: quiet speech shows **● Ceiling Protected**. Each shout lights **🛡️ Scream Blocked (-X dB)** with the gain reduction in dB and returns to Ceiling Protected afterwards. With the -3.0 chip the badge lights more easily and the ceiling marker moves left. The live card LED shows **LIMITING** during shouts.
 - **D**: **Output True Peak** never reads above the ceiling (-1.0 or -3.0 dBTP). Each timing change can cause a very short dip (about 1 ms fade out and in, at most a tiny tick), but no loud crack or burst. The status bar stays **DSP Healthy** and audio never stops. In the optional recording, Track B's Peak stays at or below the ceiling.
