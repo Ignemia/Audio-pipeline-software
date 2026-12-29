@@ -24,7 +24,6 @@ class LockRenewer:
         ("requirements-dev.lock", "requirements-dev.txt", "requirements.lock"),
         ("requirements-npu.lock", "requirements-npu.txt", "requirements.lock"),
         ("requirements-mlx.lock", "requirements-mlx.txt", "requirements.lock"),
-        ("requirements-torch.lock", "requirements-torch.txt", "requirements.lock"),
         (InferenceConstants.INWORLD_LOCK_FILE, "requirements-inworld.txt", ""),
     )
     # torch with CUDA exists only in PyTorch's own index; the other packages come from PyPI.

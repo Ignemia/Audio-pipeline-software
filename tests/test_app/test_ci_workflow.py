@@ -34,20 +34,6 @@ class TestCiWorkflow:
         finally:
             pass
 
-    def test_the_pytorch_job_runs_only_for_merges_into_main(self) -> None:
-        """A large download on every push would slow all other branches down."""
-        try:
-            workflow = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
-            start, end = workflow.index("\n  torch-and-models:\n"), workflow.index("\n  test:\n")
-            job = workflow[start:end]
-            assert "    if: github.base_ref == 'main' || github.ref == 'refs/heads/main'\n" in job
-            fetch = job.index("python tools/model_fetcher/__init__.py --all\n")
-            assert job.index("-r requirements-torch.lock") < fetch < job.index("-m pytest")
-        except Exception:
-            raise
-        finally:
-            pass
-
     def test_both_pages_are_built_and_stay_out_of_git(self) -> None:
         """Nobody commits a build, so CI makes one as setup does, then looks for changed files."""
         try:

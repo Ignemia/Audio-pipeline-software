@@ -1,2 +1,0 @@
-# PyTorch (the CPU build) for the CI job that runs before a merge into main; no setup installs it.
-torch==2.11.0; sys_platform == "win32"
