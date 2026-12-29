@@ -82,6 +82,8 @@ A filled monitor button means the node is heard in the monitor. `LOCKED` or a fa
 
 ### 2.4 Node Settings Dialog and Its Tabs
 
+In every dialog and in the help box Tab goes around inside, and closing it gives the focus back to what opened it (`workstation/dialogFocus.ts`).
+
 `NodeModal.vue` shows the title, the **Basic** and **Advanced** tabs, the preset, the node's panel, and **Cancel** and **OK**. Every tab row of the app (`TabRow.vue`) moves with the arrow keys.
 Many panels group their cards in a second row of tabs (`SubTabs.vue`; the tabs are listed in `constants/nodeSubTabs.ts`):
 

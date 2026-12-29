@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue';
+import { ref } from 'vue';
+import { useDialogFocus } from '../workstation/dialogFocus';
 import DialogCloseButton from './DialogCloseButton.vue';
 
 const props = defineProps<{
@@ -17,9 +18,7 @@ const emit = defineEmits<{ close: [] }>();
 
 const dialog = ref<HTMLElement | null>(null);
 
-watch(() => props.open, (open) => {
-  if (open) void nextTick(() => dialog.value?.focus()); // keyboard users start inside the dialog
-});
+useDialogFocus(dialog, () => props.open);
 </script>
 
 <template>

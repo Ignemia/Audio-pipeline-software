@@ -1,0 +1,87 @@
+// With an open dialog the Tab key stays in it, and closing it puts the keyboard back where it was.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { nextTick } from 'vue';
+import './appHarness.ts';
+import { body, firePage, mountComponent, PageNode } from './mountComponent.ts';
+
+const { default: ContextMenu } = await import('../src/components/ContextMenu.vue');
+const { default: HelpPopover } = await import('../src/components/HelpPopover.vue');
+const { default: ImportReportModal } = await import('../src/components/ImportReportModal.vue');
+const { ui } = await import('../src/workstation/wsState.ts');
+
+const hasFocus = (node?: PageNode): boolean => (document as unknown as { activeElement: PageNode }).activeElement === node;
+/** Press Tab; true when the page moved the focus itself. */
+const tab = (shiftKey = false): boolean => !firePage(document, 'keydown', { key: 'Tab', shiftKey });
+/** Let the page draw and move the focus. */
+const drawn = async (): Promise<void> => {
+  for (let turn = 0; turn < 3; turn++) await nextTick();
+};
+
+Object.assign(window, { matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }) });
+const opener = new PageNode('button');
+const { page } = mountComponent(ImportReportModal);
+mountComponent(HelpPopover);
+
+test('Tab goes around in the dialog, and closing it gives the focus back', async () => {
+  opener.focus();
+  ui.importReportOpen = true;
+  await drawn();
+  assert.ok(hasFocus(page.find('[role="dialog"]')));
+  const [first, last] = page.findAll('button');
+  assert.equal(tab(), true);
+  assert.ok(hasFocus(first));
+  assert.equal(tab(), false, 'the browser goes on to the next one');
+  tab(true);
+  assert.ok(hasFocus(last));
+  tab();
+  assert.ok(hasFocus(first));
+  body.focus(); // a press beside the controls
+  tab();
+  assert.ok(hasFocus(first));
+  ui.importReportOpen = false;
+  await drawn();
+  assert.ok(hasFocus(opener));
+  assert.equal(tab(), false, 'the page has the key again');
+});
+
+test('a help box over a dialog takes the keys and gives them back to the dialog', async () => {
+  opener.focus();
+  ui.importReportOpen = true;
+  await drawn();
+  const [first] = page.findAll('button');
+  first.focus();
+  ui.help = { key: 'comp_ratio', anchor: { left: 0, top: 0, bottom: 0 } };
+  await drawn();
+  tab();
+  assert.ok(hasFocus(body.find('.ra-help-popover').find('button')));
+  ui.help = null;
+  await drawn();
+  assert.ok(hasFocus(first));
+  tab(true);
+  assert.ok(hasFocus(page.findAll('button').at(-1)));
+  ui.importReportOpen = false;
+  await drawn();
+});
+
+test('a focus that the user moved elsewhere stays there', async () => {
+  opener.focus();
+  ui.help = { key: 'comp_ratio', anchor: { left: 0, top: 0, bottom: 0 } };
+  await drawn();
+  const other = new PageNode('input');
+  other.focus();
+  ui.help = null;
+  await drawn();
+  assert.ok(hasFocus(other));
+});
+
+test('the right-click menu gives the focus back before it does what was chosen', () => {
+  opener.focus();
+  let wasBack = false;
+  const { page: menu } = mountComponent(ContextMenu, {
+    items: [{ action: 'open', label: 'Open settings' }], x: 0, y: 0, onChoose: () => (wasBack = hasFocus(opener)),
+  });
+  menu.find('button').focus();
+  menu.find('button').fire('click');
+  assert.equal(wasBack, true);
+});

@@ -4,6 +4,7 @@ import { PARAM_CLARIFICATIONS, type ParamClarification } from '../constants/clar
 import { COMPACT_BELOW } from '../constants/windowLayout';
 import { useListener } from '../workstation/listener';
 import { placeBeside } from '../workstation/placement';
+import { useDialogFocus } from '../workstation/dialogFocus';
 import { closeHelp } from '../workstation/helpBox';
 import { ui } from '../workstation/wsState';
 import DialogCloseButton from './DialogCloseButton.vue';
@@ -28,13 +29,14 @@ async function place(): Promise<void> {
 }
 
 watch(() => ui.help, place);
+useDialogFocus(boxRef, () => ui.help !== null);
 </script>
 
 <template>
   <Teleport to="body">
-    <div v-if="ui.help && data" ref="boxRef" class="ra-help-popover" :class="{ 'is-compact': isLow }" :style="style">
+    <div v-if="ui.help && data" ref="boxRef" class="ra-help-popover" role="dialog" aria-labelledby="ra-help-title" tabindex="-1" :class="{ 'is-compact': isLow }" :style="style">
       <div class="ra-help-popover-header">
-        <div class="ra-help-popover-title">💡 {{ data.title }}</div>
+        <div id="ra-help-title" class="ra-help-popover-title">💡 {{ data.title }}</div>
         <DialogCloseButton title="Close" @click="closeHelp()" />
       </div>
       <div class="ra-help-popover-desc">{{ data.desc }}</div>

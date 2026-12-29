@@ -34,6 +34,9 @@ export class PageNode {
   clientWidth = 0;
   clientHeight = 0;
 
+  /** Not a plain object, so that Vue keeps the node itself in a ref, as it does with an element. */
+  readonly [Symbol.toStringTag] = 'PageNode';
+
   constructor(tag: string, text = '') {
     this.tag = tag;
     this.text = text;
@@ -44,6 +47,20 @@ export class PageNode {
   }
 
   removeEventListener(): void {}
+
+  /** Everything on this page is visible. */
+  getClientRects(): object[] {
+    return [{}];
+  }
+
+  get tabIndex(): number {
+    const own = this.attr('tabindex');
+    return own === null ? (/^(a|button|input|select|textarea)$/.test(this.tag) ? 0 : -1) : Number(own);
+  }
+
+  get disabled(): boolean {
+    return this.attr('disabled') !== null;
+  }
 
   focus(): void {
     (document as unknown as { activeElement: PageNode }).activeElement = this;
@@ -88,8 +105,12 @@ export class PageNode {
     return other !== null && (other === this || this.contains(other.parent));
   }
 
+  /** Several selectors, in the order of the page. */
   querySelectorAll(selectors: string): PageNode[] {
-    return this.findAll(selectors);
+    const wanted = selectors.split(', ');
+    return this.children.flatMap((child) => [
+      ...(wanted.some((selector) => child.matches(selector)) ? [child] : []), ...child.querySelectorAll(selectors),
+    ]);
   }
 
   querySelector(selectors: string): PageNode | null {
