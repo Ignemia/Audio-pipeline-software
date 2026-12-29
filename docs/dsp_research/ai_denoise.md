@@ -205,13 +205,13 @@ Two quantities are kept apart here:
 | Failure | Guard in the node |
 |---|---|
 | Quiet or whispered speech removed | attenuation limit (mix a fraction of the input back); test with whisper clips |
-| Inference slower than the hop (CPU load from a game) | run inference off the audio thread (`IAsyncWorkerNode`), count late hops, fall back to dry signal or a lighter model |
+| Inference slower than the hop (CPU load from a game) | run inference off the audio thread (`IAsyncWorkerNode`), count late hops, play the dry signal or mute (`DenoiseFailPolicy`); the model never switches while audio runs. A model too slow at start-up is replaced there, before audio runs |
 | Model missing or `onnxruntime` unavailable (Python 3.15, KD-012) | passthrough with a health status, as `speech_gate` does |
 | NaN or Inf in output or recurrent state | check each frame, reset state, output dry signal. Inworld reports NaN with fp16 ([issue 11](https://github.com/inworld-ai/voice-isolator/issues/11)) |
 | Stale state after bypass, device change or sample-rate change | reset state; fade with `BypassCrossfader` |
 | Engine rate other than the model rate | resample at the node boundary; 16 kHz models lose everything above 8 kHz |
 | A second talker stays in the output | expected: these are denoisers, not speaker separators |
-| GPU model competing with a game | keep GPU inference opt-in; fall back to the CPU, then to dry signal |
+| GPU model competing with a game | keep GPU inference opt-in; while audio runs, the dry signal or silence plays. A device that is missing or too slow at start-up is replaced by the processor for that session |
 
 ## 7. Default settings (proposed, to be tuned in the plan)
 
