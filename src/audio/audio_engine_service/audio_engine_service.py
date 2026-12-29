@@ -66,32 +66,24 @@ class AudioEngineService:
             )
             self.__m_config: AudioEngineConfig = config or AudioEngineConfig()
             self.m_output_bus: HardwareOutputBus = HardwareOutputBus(self.__m_stream_factory)
+            block_size = self.__m_config.m_get_buffer_size_samples()
             self.__m_loopback: LoopbackReferenceService = (
                 loopback_service
-                if loopback_service is not None
-                else LoopbackReferenceService(
-                    sample_rate=self.__m_config.m_get_sample_rate(),
-                    block_size=self.__m_config.m_get_buffer_size_samples(),
-                )
+                or LoopbackReferenceService(None, self.__m_config.m_get_sample_rate(), block_size)
             )
             self.__m_loopback_target: LoopbackTarget = LoopbackTarget(
                 self.__m_loopback.m_get_active_endpoint_id(), self.__m_loopback.m_is_enabled()
             )
             self.__m_status: AudioEngineStatus = AudioEngineStatus.NOT_INITIATED
             self.__m_lifecycle_lock: threading.RLock = threading.RLock()
-            self.__m_in_ring: SpscRingBuffer = Audio_Ensure_Input_Ring(
-                None, self.__m_config.m_get_buffer_size_samples()
-            )
+            self.__m_in_ring: SpscRingBuffer = Audio_Ensure_Input_Ring(None, block_size)
+            self.__m_input_overflows: int = 0
             self.__m_resampler: StreamingResampler = StreamingResampler(
                 src_rate=self.__m_config.m_get_input_sample_rate(),
                 dst_rate=self.__m_config.m_get_sample_rate(),
             )
-            self.__m_scratch_in: np.ndarray = np.zeros(
-                self.__m_config.m_get_buffer_size_samples(), dtype=np.float32
-            )
-            self.__m_scratch_ref: np.ndarray = np.zeros(
-                self.__m_config.m_get_buffer_size_samples() * 2, dtype=np.float32
-            )
+            self.__m_scratch_in: np.ndarray = np.zeros(block_size, dtype=np.float32)
+            self.__m_scratch_ref: np.ndarray = np.zeros(block_size * 2, dtype=np.float32)
             self.__m_input_stream: IManagedAudioStream | None = None
             self.m_worker_thread: threading.Thread | None = None
             self.__m_stop_event: threading.Event = threading.Event()
@@ -236,9 +228,12 @@ class AudioEngineService:
             pass
 
     def m_get_ring_metrics(self) -> dict[str, RingBufferMetrics]:
-        """Return input and browser monitor ring buffer diagnostics."""
+        """Return the counters of both rings, and what Windows lost before the input ring."""
         try:
             return {
+                AudioEngineConstants.KEY_MICROPHONE: RingBufferMetrics(
+                    0, 0, overrun_count=self.__m_input_overflows, underrun_count=0
+                ),
                 AudioEngineConstants.KEY_INPUT_RING: self.__m_in_ring.m_get_metrics(),
                 AudioEngineConstants.KEY_BROWSER_RING: self.m_browser_stream.m_get_ring_metrics(),
             }
@@ -263,10 +258,12 @@ class AudioEngineService:
             pass
 
     def __m_on_input_callback(
-        self, indata: np.ndarray, _frames: int, _time_info: object, _status: object
+        self, indata: np.ndarray, _frames: int, _time_info: object, status: object
     ) -> bool:
         """Hard real-time audio callback: converts to mono float32 lock-free."""
         try:
+            if getattr(status, "input_overflow", False):  # sound lost before it came here
+                self.__m_input_overflows += 1
             mono = AudioFormatAdapter.s_ToFloat32Mono(indata, InputSampleType.FLOAT32)
             self.__m_in_ring.m_write(mono)
             return True
@@ -297,21 +294,21 @@ class AudioEngineService:
             with self.__m_lifecycle_lock:
                 if self.__m_status == AudioEngineStatus.RUNNING:
                     return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_ALREADY_RUNNING)
-                val_res = self.__m_config.m_validate()
-                if val_res.m_is_err():
-                    return val_res
+                config = self.__m_config
+                if (valid := config.m_validate()).m_is_err():
+                    return valid
                 if Audio_Is_Worker_Alive(self.m_worker_thread):
                     return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
 
                 self.__m_status = AudioEngineStatus.STARTING
-                prepared = self.__m_reallocate_buffers(self.__m_config)
+                prepared = self.__m_reallocate_buffers(config)
                 if prepared.m_is_err():
                     self.__m_status = AudioEngineStatus.ERROR
                     return prepared
                 open_res = self.__m_stream_factory.m_open_input_stream(
-                    device_index=self.__m_config.m_get_input_device_index(),
-                    sample_rate=self.__m_config.m_get_input_sample_rate(),
-                    block_size=self.__m_config.m_get_buffer_size_samples(),
+                    device_index=config.m_get_input_device_index(),
+                    sample_rate=config.m_get_input_sample_rate(),
+                    block_size=config.m_get_buffer_size_samples(),
                     callback=self.__m_on_input_callback,
                 )
                 stream_handle = open_res.m_get_data()

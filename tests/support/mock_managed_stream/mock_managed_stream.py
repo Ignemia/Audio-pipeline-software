@@ -71,10 +71,10 @@ class MockManagedStream(IManagedAudioStream):
         finally:
             pass
 
-    def m_inject_samples(self, samples: np.ndarray) -> bool:
-        """Invoke the stream callback with synthetic input samples."""
+    def m_inject_samples(self, samples: np.ndarray, status: object = None) -> bool:
+        """Invoke the stream callback with synthetic input samples and PortAudio's flags."""
         try:
-            return self.__m_callback(samples, int(samples.shape[0]), None, None)
+            return self.__m_callback(samples, int(samples.shape[0]), None, status)
         except Exception:
             raise
         finally:

@@ -18,6 +18,7 @@ class AudioEngineConstants:
     KEY_BYPASSED_NODES: str = "bypassed_nodes"
     KEY_FAILING_NODES: str = "failing_nodes"
     KEY_FAULTED_NODES: str = "faulted_nodes"
+    KEY_MICROPHONE: str = "microphone"  # not a ring: what the sound system lost itself
     KEY_INPUT_RING: str = "input_ring"
     KEY_BROWSER_RING: str = "browser_monitor_ring"
     MSG_STARTED: str = "Real-time audio engine started"

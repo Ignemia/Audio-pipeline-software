@@ -2,12 +2,14 @@
 
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from src.audio import (
     AudioEngineConfig,
+    AudioEngineConstants,
     AudioEngineService,
     AudioEngineStatus,
     BrowserAudioStreamService,
@@ -17,6 +19,7 @@ from src.audio import (
     RecordingManifestKeys,
     SoundDeviceStreamFactory,
 )
+from src.diagnostics import RingWatcher, RuntimeLog
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
@@ -152,6 +155,37 @@ class TestAudioEngineService:
                 assert preset == BufferSizePreset.ULTRA_LOW
 
                 assert engine.m_stop().m_is_ok()
+            finally:
+                engine.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_sound_the_microphone_driver_lost_is_counted_and_logged(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """QUALITY-AUDIO-21: PortAudio's "input overflow" is seen though our own ring is fine."""
+        try:
+            engine, factory, _, _, _ = self.s_CreateStack(tmp_path)
+            lines: list[str] = []
+            monkeypatch.setattr(
+                RuntimeLog, "s_Warning", lambda message, *_args, **_fields: lines.append(message)
+            )
+            watcher = RingWatcher(engine)
+            watcher.m_poll()
+            try:
+                assert engine.m_start().m_is_ok()
+                stream = factory.m_last_stream
+                assert stream is not None
+                block = np.zeros((128, 1), dtype=np.float32)
+                for is_lost in (True, False, True):
+                    stream.m_inject_samples(block, SimpleNamespace(input_overflow=is_lost))
+                metrics = engine.m_get_ring_metrics()
+                assert metrics[AudioEngineConstants.KEY_MICROPHONE].m_get_overrun_count() == 2
+                assert metrics[AudioEngineConstants.KEY_INPUT_RING].m_get_overrun_count() == 0
+                watcher.m_poll()
+                assert lines == ["ring microphone overrun +2"]
             finally:
                 engine.m_stop()
         except Exception:
