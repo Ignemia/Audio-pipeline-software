@@ -49,6 +49,7 @@ class CliConstants:
     PCM32_BYTES: int = 4  # a 24-bit value is held in an int32
     JSON_INDENT: int = 2
     ENCODING: str = "utf-8"
+    SETTINGS_ENCODING: str = "utf-8-sig"  # Windows PowerShell 5.1 writes a byte order mark
     MSG_INPUT_MISSING: str = "Input file not found"
     MSG_OUTPUT_EXISTS: str = "Output file already exists (use --overwrite)"
     MSG_REPORT_CLASH: str = "Report path is also a file this run reads or writes"
@@ -60,6 +61,7 @@ class CliConstants:
     MSG_SETTINGS_SHAPE: str = "Settings JSON must be an object"
     MSG_SETTINGS_NODE_MISSING: str = "App settings file has no entry for node"
     MSG_SETTINGS_INVALID_PARAM: str = "Parameter rejected by node"
+    MSG_SETTINGS_INVALID_FLAG: str = "'enabled' and 'bypassed' must be true or false"
     MSG_SETTINGS_UNKNOWN_KEY: str = "Unknown parameter(s)"
     MSG_SETTINGS_VALID_KEYS: str = "Valid parameters"
     MSG_SETTINGS_INVALID_MODE: str = "Mode must be " + " or ".join(

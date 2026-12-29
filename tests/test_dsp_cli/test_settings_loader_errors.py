@@ -49,3 +49,18 @@ class TestSettingsLoaderErrors:
             raise
         finally:
             pass
+
+    def test_byte_order_mark_is_read_and_odd_switches_are_refused(self, tmp_path: Path) -> None:
+        """A BOM file loads; a switch that is not true or false is an error, not ignored."""
+        try:
+            path = tmp_path / "bom.json"
+            path.write_text(json.dumps({"enabled": False}), encoding="utf-8-sig")
+            loaded = NodeSettingsLoader.s_Load(path, "gate").m_get_data()
+            assert loaded is not None and loaded.m_enabled is False
+            for flags in ({"enabled": 0}, {"enabled": "false"}, {"bypassed": 1}):
+                path.write_text(json.dumps(flags))
+                assert NodeSettingsLoader.s_Load(path, "gate").m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass

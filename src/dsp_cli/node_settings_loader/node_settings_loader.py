@@ -18,7 +18,7 @@ class NodeSettingsLoader:
             if path is None:
                 return ServiceResult.s_Ok(NodeSettings(enabled=True, mode=None, params={}))
             try:
-                raw = json.loads(path.read_text(encoding=CliConstants.ENCODING))
+                raw = json.loads(path.read_text(encoding=CliConstants.SETTINGS_ENCODING))
             except (OSError, ValueError) as exc:
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_SETTINGS_UNREADABLE}: {exc}",
@@ -58,11 +58,18 @@ class NodeSettingsLoader:
     def c_ParseNodeObject(obj: dict) -> ServiceResult[NodeSettings]:
         """Split meta keys from parameters."""
         try:
+            switched = obj.get(CliConstants.SETTINGS_ENABLED_KEY)
+            bypassed = obj.get(CliConstants.SETTINGS_BYPASSED_KEY)
+            flags = (switched, bypassed)
+            if any(flag is not None and not isinstance(flag, bool) for flag in flags):
+                return ServiceResult.s_Err(  # 0 or "false" must not leave the node running
+                    CliConstants.MSG_SETTINGS_INVALID_FLAG, code=StatusCode.INVALID_PARAMETER
+                )
             enabled = True
-            if isinstance(obj.get(CliConstants.SETTINGS_ENABLED_KEY), bool):
-                enabled = bool(obj[CliConstants.SETTINGS_ENABLED_KEY])
-            elif isinstance(obj.get(CliConstants.SETTINGS_BYPASSED_KEY), bool):
-                enabled = not bool(obj[CliConstants.SETTINGS_BYPASSED_KEY])
+            if switched is not None:
+                enabled = switched
+            elif bypassed is not None:
+                enabled = not bypassed
             mode_text = obj.get(CliConstants.SETTINGS_MODE_KEY)
             try:
                 mode = NodeConfigMode(mode_text) if mode_text is not None else None
