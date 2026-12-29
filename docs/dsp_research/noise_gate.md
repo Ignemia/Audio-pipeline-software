@@ -51,16 +51,21 @@
   - **Total Silence (`-80.0 dB` / `-96 dB` snap)**: Explicit zero-bleed option for broadcast mute or breaking open-speaker feedback loops (`KD-001`).
 
 ### 2.5 Stationarity-Gated Minimum Statistics Noise Floor Tracking — **[NG-4, NG-5]**
-- **Principle (Martin 2001, [NG-4]) & Empirical Continuous-Speech Guard**: Track smoothed sidechain energy across $D = 12$ sub-windows of $200\text{ ms}$ (`2.4 s` total span).
-  - *Empirical Finding*: During continuous non-stop vocal delivery longer than `1.2 s` without pauses, naive sub-window Minimum Statistics drifts upward toward speech valleys (e.g. `-11 dBFS`), choking active speech.
-  - *Verified Solution (`AmbientNoiseFloorTracker`)*:
-    1. **Startup Ramp Guard (`STARTUP_PRIME_MS = 30.0 ms`)**: Ignore initial IIR/RMS zero-state ramp-up blocks (`mean <= -95 dBFS` during the first `30 ms`) so cold-start filter zeros never seed the floor falsely low.
-    2. **Fast Downward Relaxation**: Whenever non-silent block mean drops below $\hat{F}_{\text{amb}}$, pull $\hat{F}_{\text{amb}}$ down smoothly (`tau_dn = 120 ms`).
-    3. **Stationarity-Gated Upward Updates**: Push `sub_mean` into the `12 × 200 ms` circular ring and raise $\hat{F}_{\text{amb}}$ toward the stationary median **only** when the 200 ms window has low dynamic spread (`sub_max - sub_min < 9.0 dB`, `STATIONARY_SPREAD_MAX_DB`) **and** sits at plausible ambient noise levels (`sub_mean <= -30.0 dBFS`, `STATIONARY_CEILING_DBFS`). Result on `real_vocal_raw_48k.wav`: `amb_floor = -50.4 dBFS`, zero drift during 7 s of speech (`r = 0.99996`). That recording was removed from the repository on 2026-12-21, so this result cannot be reproduced as measured.
+- **Principle and empirical continuous-speech guard**: the idea of tracking the floor from minima is Martin's (2001, **[NG-4]**); the tracker is the project's own and every constant is a project choice (**[NG-4, NG-5]** have no stored copy, review round 7).
+  - *Empirical Finding*: during continuous vocal delivery longer than `1.2 s` without pauses, naive sub-window Minimum Statistics drifts upward toward speech valleys (e.g. `-11 dBFS`), choking active speech.
+  - *As built (`AmbientNoiseFloorTracker`)*: it reads the short-term RMS level of the sidechain in dBFS (with the Peak detector a separate RMS detector), block by block. $\hat{F}_{\text{amb}}$ starts at `-65 dBFS`.
+    1. **Silence is ignored**: a block whose mean level is `-95 dBFS` or lower (`FLOOR_ACTIVE_SIGNAL_DBFS`) never changes anything, at any time.
+    2. **Start (`FLOOR_STARTUP_PRIME_MS = 30 ms` of active signal)**: until then $\hat{F}_{\text{amb}}$ follows the maximum of the block; at `30 ms` it takes the mean of that block, which also fills the ring. Both are capped at `-30 dBFS`.
+    3. **Windows of `200 ms`**: after the start the floor moves only at the end of a window (blocks are not split), from its mean $\mu$ and its spread (maximum minus minimum).
+       - **Steady window** (spread `< 9.0 dB` and $\mu \le$ `-30 dBFS`): $\mu$ enters a ring of the last `12` steady windows; the floor moves towards the median of the ring (capped at `-30 dBFS`), `45 %` of the way up or `75 %` of the way down.
+       - **Not steady, but $\mu < \hat{F}_{\text{amb}}$**: the floor moves `60 %` of the way down to $\mu$.
+       - **Otherwise** it stays.
+    - Measured on `real_vocal_raw_48k.wav` with an earlier form of the tracker: `amb_floor = -50.4 dBFS`, no drift during 7 s of speech (`r = 0.99996`). That recording was removed from the repository on 2026-12-21, so this cannot be reproduced.
 - **Anti-Latch Effective Threshold Guard (`autoFloorMargin`)**:
-  $$T_{\text{open,eff}} = \max\!\left(T_{\text{open}}, \; \hat{F}_{\text{amb}} + 6.5\text{ dB}\right)$$
-  $$T_{\text{close,eff}} = \min\!\left(T_{\text{open,eff}} - 3.0\text{ dB}, \; \max\!\left(T_{\text{close}}, \; \hat{F}_{\text{amb}} + 2.5\text{ dB}\right)\right)$$
-  Guarantees $T_{\text{close,eff}} > \hat{F}_{\text{amb}} + 2.5\text{ dB}$ at all times with a minimum `3.0 dB` hysteresis gap, making hysteresis latch-up mathematically impossible even if a user drags the Basic slider to `-54 dB`.
+  $$N = \hat{F}_{\text{amb}} + c, \qquad c = 5\text{ dB with the Peak detector, else } 0$$
+  $$T_{\text{open,eff}} = \max\!\left(T_{\text{open}}, \; N + 6.5\text{ dB}\right)$$
+  $$T_{\text{close,eff}} = \min\!\left(T_{\text{open,eff}} - 3.0\text{ dB}, \; \max\!\left(T_{\text{close}}, \; N + 2.5\text{ dB}\right)\right)$$
+  $T_{\text{open,eff}}$ stays in the range of the threshold setting (`-80` to `0 dBFS`). Before any active block, and with `autoFloorMargin` off, the set thresholds apply unchanged. With the guard on, $T_{\text{close,eff}} \ge N + 2.5\text{ dB}$ with a minimum `3.0 dB` hysteresis gap (less only at the bottom of the range), making hysteresis latch-up mathematically impossible even if a user drags the Basic slider to `-54 dB`.
 
 ---
 
@@ -83,7 +88,7 @@ The factory row is what `GateConstants` and `DefaultSettingsFactory` ship; the d
 
 - `GateSidechainFilter`: Implements **[NG-2, NG-6, NG-7]** 4th-order Butterworth HPF (`250 Hz`) + 2nd-order Butterworth LPF (`4500 Hz`) via `BiquadSosCascade` (`3` SOS sections) strictly on the sidechain scratch buffer.
 - `GateLevelDetector`: Implements **[NG-1, NG-3]** `15.0 ms` causal IIR RMS via `scipy.signal.lfilter` (`float64` `zi`).
-- `AmbientNoiseFloorTracker` and `RoomNoiseCalibrator`: Implement **[NG-4, NG-5]** stationarity-gated sub-window Minimum Statistics (`12 × 200 ms = 2.4 s`, spread `< 9.0 dB`, `<= -30 dBFS`) + startup ramp guard + anti-latch margin guard + 1.5 s P95 room calibration.
+- `AmbientNoiseFloorTracker` and `RoomNoiseCalibrator`: Implement **[NG-4, NG-5]** stationarity-gated windowed floor tracker (the last `12` steady windows of `200 ms`, spread `< 9.0 dB`, `<= -30 dBFS`) + start guard + anti-latch margin guard + 1.5 s P95 room calibration.
 - `NoiseGateStateMachine` & `NoiseGateNode`: Implement **[NG-1, NG-2, NG-7, NG-8]** 5-state hysteresis FSM and the project's Muting Styles (`-18 / -40 / -80 dB`).
 
 ---
