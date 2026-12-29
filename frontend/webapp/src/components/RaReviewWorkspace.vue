@@ -54,7 +54,8 @@ const panelOf = (id: ReviewPart): Record<string, string> =>
       <template v-else>
         <h2>No Recordings Yet</h2>
         <p>
-          In the graph, select any filter (or Master Output) and press the round <b>Record</b> button. The
+          In the graph, press the headphones on a filter's card to take that filter out of what you hear, or to add
+          it again. Then press the round <b>Record</b> button. The
           <b>Raw Microphone Input</b> and your <b>Selected Monitor Output</b> are recorded at the same time, and you can
           compare them side by side here.
         </p>
