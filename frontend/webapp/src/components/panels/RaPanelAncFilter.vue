@@ -26,7 +26,7 @@ function onStrength(strength: number): void {
   <div class="ra-param-grid">
     <div class="ra-anc-flow">
       <div class="ra-anc-flow__row">
-        <div class="ra-anc-flow__in ra-anc-flow__in--main">
+        <div class="ra-anc-flow__in">
           <span class="ra-anc-flow__badge">{{ adv ? 'CH 1' : 'INPUT 1' }}</span>
           <span class="ra-anc-flow__title">{{ adv ? 'Primary Vocal' : 'Main Mic' }}</span>
           <span class="ra-anc-flow__desc">{{ adv ? 'x(t) Signal' : 'Voice + Room Noise' }}</span>

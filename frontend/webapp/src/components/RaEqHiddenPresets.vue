@@ -24,7 +24,7 @@ function showChosen(select: HTMLSelectElement): void {
   <div v-else class="ra-voice-preset-hidden">
     <span class="ra-voice-preset-hidden__label">Hidden presets:</span>
     <span v-for="item in items" :key="item.id" class="ra-voice-preset-hidden__item">
-      <span class="ra-voice-preset-hidden__title">{{ item.title }}</span>
+      <span>{{ item.title }}</span>
       <button type="button" class="ra-eq__chip" :disabled="busy" @click="emit('show', item.id)">Show again</button>
     </span>
   </div>

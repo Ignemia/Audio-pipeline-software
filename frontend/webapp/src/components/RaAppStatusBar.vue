@@ -45,6 +45,6 @@ const hasDelayList = computed(() => engineHealth.nodeDelays.length > 0);
       class="ra-app-status__monitoring"
       :title="`Monitoring: ${auditionPillText}. Click to return to Master Output. Shift-Click any unlocked nodes (including Mic Input & Virtual Output) to monitor only those nodes in connection order.`"
       @click="resetAuditionToMaster()"
-    ><span class="ra-app-status__prefix">Monitoring: </span>{{ auditionPillText }}</button>
+    ><span>Monitoring: </span>{{ auditionPillText }}</button>
   </footer>
 </template>

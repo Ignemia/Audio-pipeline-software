@@ -106,7 +106,7 @@ async function submitName(title: string): Promise<void> {
         :disabled="eqPresetState.busy" @click="openField('save')">Save as preset</button>
       <template v-if="active?.own">
         <button type="button" class="ra-eq__chip" :disabled="eqPresetState.busy" @click="openField('rename')">Rename</button>
-        <RaConfirmButton :key="active.id" class="ra-eq__chip ra-voice-presets__delete" label="Delete" question="Really delete?"
+        <RaConfirmButton :key="active.id" class="ra-eq__chip" label="Delete" question="Really delete?"
           :disabled="eqPresetState.busy" @confirm="deletePreset(active.id)" />
       </template>
       <button v-if="active && canHide" type="button" class="ra-eq__chip" :disabled="eqPresetState.busy"

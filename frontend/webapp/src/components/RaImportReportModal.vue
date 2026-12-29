@@ -25,9 +25,9 @@ function close(): void {
         </span>
       </div>
       <div id="ra-import-report-notes" class="ra-import__notes">
-        <div v-for="(n, i) in notes" :key="i" class="ra-import__note">• {{ n }}</div>
+        <div v-for="(n, i) in notes" :key="i">• {{ n }}</div>
       </div>
-      <div id="ra-import-report-groups" class="ra-import__groups">
+      <div id="ra-import-report-groups">
         <template v-if="groups.length > 0">
           <div class="ra-import__row ra-import__row--head">
             <span>Setting</span><span>Result</span><span>In the file</span><span>Now used</span><span>Why</span>
@@ -45,7 +45,7 @@ function close(): void {
             </div>
           </div>
         </template>
-        <div v-else class="ra-import__note">{{ SettingsTransferConstants.TOASTS.reportEmpty }}</div>
+        <div v-else>{{ SettingsTransferConstants.TOASTS.reportEmpty }}</div>
       </div>
     </div>
     <div class="ra-modal__footer">

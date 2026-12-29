@@ -15,10 +15,10 @@ import { useCardDrag } from '../workstation/useCardDrag';
 import { useWireConnect } from '../workstation/useWireConnect';
 import { useWireDrawing } from '../workstation/useWireDrawing';
 import { canvasScale } from '../workstation/windowLayout';
-import { getAppliedMonitorNodeIds, listening, toggleGeneralMonitorNode } from '../workstation/wsAudition';
+import { getAppliedMonitorNodeIds, toggleGeneralMonitorNode } from '../workstation/wsAudition';
 import { removeEdge } from '../workstation/wsGraph';
 import { openNodePopup } from '../workstation/wsPopup';
-import { activeNodes, ALL_CANVAS_NODES, nodePositions, nodeStates, popup, ui } from '../workstation/wsState';
+import { activeNodes, ALL_CANVAS_NODES, nodePositions, nodeStates, ui } from '../workstation/wsState';
 import RaGraphContextMenu from './RaGraphContextMenu.vue';
 import RaNodeCard from './RaNodeCard.vue';
 
@@ -96,7 +96,6 @@ onBeforeUnmount(drag.stop);
         :locked="isNodeLocked(c.id)"
         :monitored="appliedMonitor.has(c.id)"
         :selected="ui.selectedNodeId === c.id"
-        :multi-selected="listening.generalMonitorCustom && !popup.nodeType && listening.generalMonitorIds.has(c.id)"
         :bypassed="Boolean(nodeStates[c.id].bypassed)"
         :dragging="draggingId === c.id"
         :fault-state="c.fault"

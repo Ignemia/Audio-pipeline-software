@@ -17,7 +17,6 @@ const props = defineProps<{
   locked: boolean;
   monitored: boolean;
   selected: boolean;
-  multiSelected: boolean;
   bypassed: boolean;
   dragging: boolean;
   faultState: NodeFaultState;
@@ -111,12 +110,10 @@ function onCardOpen(ev: MouseEvent | KeyboardEvent): void {
       'is-hidden': hidden,
       'is-locked': locked,
       'is-selected': selected,
-      'ra-multi-selected': multiSelected,
       'is-bypassed': bypassed,
       'is-dragging': dragging,
       'is-faulted': faultState !== 'ok',
       'is-fault-bypassed': faultState === 'bypassed',
-      'has-meter': Boolean(view.meter),
     }"
     :data-name="meta.title"
     :data-node-id="meta.id"
