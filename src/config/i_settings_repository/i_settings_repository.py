@@ -22,17 +22,6 @@ class ISettingsRepository(ABC):
         ...
 
     @abstractmethod
-    def m_exists(self) -> bool:
-        """Return True if a persisted settings payload currently exists."""
-        ...
-
-    @abstractmethod
-    def m_delete(self) -> ServiceResult[bool]:
-        """Delete persisted settings payload from storage."""
-        ...
-
-    @abstractmethod
     def m_get_location_descriptor(self) -> str:
         """Return human-readable storage path or URI."""
         ...
-

@@ -42,14 +42,14 @@ class TestLocalSettingsStorage:
         finally:
             pass
 
-    def test_first_boot_defaults_atomic_backup_rotation_and_delete(
+    def test_first_boot_defaults_and_atomic_backup_rotation(
         self,
         tmp_path: Path,
     ) -> None:
-        """Verify factory fallback on first boot, .bak rotation, primary reload, and delete."""
+        """Verify factory fallback on first boot, .bak rotation and primary reload."""
         try:
             repo = LocalJsonSettingsRepository(config_dir=tmp_path)
-            assert repo.m_exists() is False
+            assert repo.m_get_settings_path().exists() is False
 
             first_load = repo.m_load()
             assert first_load.m_is_ok()
@@ -77,10 +77,6 @@ class TestLocalSettingsStorage:
             assert (
                 loaded2.m_get_document().m_get_global_settings().m_get_buffer_size().value == 64
             )
-
-            assert repo.m_delete().m_is_ok()
-            assert repo.m_get_settings_path().exists() is False
-            assert repo.m_get_backup_path().exists() is False
         except Exception:
             raise
         finally:
@@ -174,19 +170,15 @@ class TestLocalSettingsStorage:
         """Verify InMemorySettingsRepository API and atomic disk saves across threads."""
         try:
             mem = InMemorySettingsRepository()
-            assert mem.m_exists() is False
             first = mem.m_load().m_get_data()
             assert first is not None
             assert first.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
 
             doc = DefaultSettingsFactory.s_CreateDefaultDocument()
             assert mem.m_save(doc).m_is_ok()
-            assert mem.m_exists() is True
             second = mem.m_load().m_get_data()
             assert second is not None
             assert second.m_get_origin() == StorageOrigin.MEMORY
-            assert mem.m_delete().m_is_ok()
-            assert mem.m_exists() is False
 
             repo = LocalJsonSettingsRepository(config_dir=tmp_path)
 

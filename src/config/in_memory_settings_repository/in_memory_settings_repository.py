@@ -71,31 +71,6 @@ class InMemorySettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def m_exists(self) -> bool:
-        """Return True if an in-memory settings snapshot has been saved."""
-        try:
-            with self.__m_lock:
-                return self.__m_document is not None
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_delete(self) -> ServiceResult[bool]:
-        """Clear saved in-memory snapshot."""
-        try:
-            with self.__m_lock:
-                self.__m_document = None
-                return ServiceResult.s_Ok(True, StorageConstants.MSG_DELETED_OK)
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_DELETE_ERR}: {exc}",
-                code=StatusCode.ERROR,
-                data=False,
-            )
-        finally:
-            pass
-
     def m_get_location_descriptor(self) -> str:
         """Return memory URI descriptor."""
         try:
@@ -104,4 +79,3 @@ class InMemorySettingsRepository(ISettingsRepository):
             return ""
         finally:
             pass
-

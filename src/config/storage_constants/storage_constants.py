@@ -88,8 +88,6 @@ class StorageConstants:
         "This version starts with the default settings."
     )
     MSG_SAVED_OK: str = "Settings saved atomically to local storage"
-    MSG_DELETED_OK: str = "Settings files deleted"
-    MSG_DELETE_ERR: str = "Failed deleting settings files"
     MSG_FILE_TOO_LARGE: str = (
         f"Settings file exceeds {MAX_SETTINGS_FILE_MIB} MiB size limit"
     )

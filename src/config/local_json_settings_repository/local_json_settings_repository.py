@@ -89,16 +89,6 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def m_exists(self) -> bool:
-        """Return True if primary settings.json exists on disk."""
-        try:
-            with self.__m_io_lock:
-                return self.__m_settings_path.is_file()
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_load(self) -> ServiceResult[SettingsLoadOutcome]:
         """Load primary settings.json, quarantining corruption and recovering from .bak."""
         try:
@@ -323,26 +313,3 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             )
         finally:
             pass
-
-    def m_delete(self) -> ServiceResult[bool]:
-        """Remove primary, backup, and temporary settings files from disk."""
-        try:
-            with self.__m_io_lock:
-                for target in (
-                    self.__m_settings_path,
-                    self.__m_backup_path,
-                    self.__m_temp_path,
-                    self.__m_backup_temp_path,
-                ):
-                    if target.exists():
-                        target.unlink()
-                return ServiceResult.s_Ok(True, StorageConstants.MSG_DELETED_OK)
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_DELETE_ERR}: {exc}",
-                code=StatusCode.ERROR,
-                data=False,
-            )
-        finally:
-            pass
-
