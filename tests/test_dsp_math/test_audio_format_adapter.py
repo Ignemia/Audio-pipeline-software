@@ -24,6 +24,25 @@ class TestAudioFormatAdapter:
         finally:
             pass
 
+    @pytest.mark.parametrize("channels", [1, 2, 4])
+    def test_float32_driver_blocks_downmix_to_the_channel_mean(self, channels: int) -> None:
+        """What the engine passes in: (frames, channels) float32 that it does not own."""
+        try:
+            block = np.random.default_rng(4).uniform(-0.9, 0.9, (64, channels))
+            driver = block.astype(np.float32)
+            driver[3, 0] = np.nan
+            before = driver.copy()
+            mono = AudioFormatAdapter.s_ToFloat32Mono(driver)
+            assert mono.dtype == np.float32 and mono.shape == (64,)
+            expected = before.mean(axis=1)
+            expected[3] = 0.0
+            np.testing.assert_allclose(mono, expected, atol=1e-6)
+            np.testing.assert_array_equal(driver, before)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_int24_little_endian_decoding(self) -> None:
         """Verify packed 24-bit little-endian samples decode to normalized float32."""
         try:
