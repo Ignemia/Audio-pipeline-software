@@ -6,7 +6,7 @@ import { resetPage } from './appHarness.ts';
 const { connection } = await import('../src/workstation/connection.ts');
 const { nodeStates, ui } = await import('../src/workstation/wsState.ts');
 const { exportSettings, importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
-const { buildReportChips, buildReportGroups, buildReportNotes } = await import('../src/workstation/importReportView.ts');
+const { buildReportChips, buildReportGroups, readImportReport } = await import('../src/workstation/importReportView.ts');
 const realDocument = globalThis.document;
 
 /** A chosen file with this content; size is its length unless a test says otherwise. */
@@ -63,7 +63,7 @@ test('a file of a newer app is refused with its report', async () => {
   assert.equal(await importSettingsFile(chosen('{}')), false);
   assert.deepEqual(toast(), ['↑ Import refused: this file was written by a newer settings version.', 'error']);
   assert.equal(ui.importReportOpen, true);
-  assert.deepEqual({ ...ui.importReport }, report);
+  assert.equal(ui.importReport?.counts.rejected, 1);
 });
 
 test('a refused import shows the reason of the server', async () => {
@@ -134,21 +134,21 @@ test('an export that the browser does not save is told', async () => {
 });
 
 test('the report counts each action and groups the rows by section', () => {
-  const report = {
-    summary: { applied: 2, rejected: '1' },
+  const report = readImportReport({
+    summary: { applied: 2, rejected: 1, clamped: 'many' },
     notes: ['upgraded', null],
     entries: [
       { path: 'nodes.gate.thresh', action: 'clamped', from: -200, to: -90, reason: 'below range' },
       { path: 'nodes.gate.release', action: 'applied', to: [1] },
       { path: 'mystery', from: {} },
     ],
-  };
+  });
   assert.deepEqual(buildReportChips(report).map((chip) => `${chip.label} ${chip.count}`), ['Applied 2', 'Clamped 0', 'Rejected 1', 'Skipped 0']);
-  assert.deepEqual(buildReportNotes(report), ['upgraded', '']);
+  assert.deepEqual(report.notes, ['upgraded', '']);
   const groups = buildReportGroups(report);
   assert.deepEqual(groups.map((group) => [group.section, group.title, group.rows.length]), [['Node parameters', 'Noise Gate', 2], ['mystery', 'Mystery', 1]]);
   assert.deepEqual(groups[0].rows[0], { path: 'nodes.gate.thresh', name: 'Threshold', action: 'clamped', from: '-200', to: '-90', reason: 'below range' });
   assert.deepEqual([groups[0].rows[1].from, groups[0].rows[1].to], ['—', 'array']);
   assert.deepEqual([groups[1].rows[0].action, groups[1].rows[0].from], ['skipped', 'object']);
-  assert.deepEqual([buildReportGroups(null), buildReportNotes({ notes: 'x' })], [[], []]);
+  assert.deepEqual([buildReportGroups(null), readImportReport({ notes: 'x' }).notes], [[], []]);
 });

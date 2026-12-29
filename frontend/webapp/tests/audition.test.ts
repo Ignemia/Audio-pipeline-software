@@ -8,6 +8,7 @@ const { connection } = await import('../src/workstation/connection.ts');
 const { listening } = await import('../src/workstation/wsAudition.ts');
 const { liveMonitor } = await import('../src/workstation/wsTransport.ts');
 const { activeNodes, graphEdges, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
+const { readAudition } = await import('../src/workstation/auditionAnswer.ts');
 const audition = await import('../src/workstation/wsAudition.ts');
 const { cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { DEFAULT_CHAIN } = await import('../src/constants/pipelineDefaults.ts');
@@ -213,8 +214,8 @@ test('the state of the app is taken over: a selection, one node, and nonsense', 
   assert.equal(listening.generalMonitorCustom, true);
   audition.syncAuditionStateFromServer({ mode: 'solo', selected_node_ids: ['gate'] });
   assert.deepEqual([heard(), ui.selectedNodeId, listening.generalMonitorCustom], [{ mode: 'solo', selected_node_ids: ['gate'] }, 'gate', false]);
-  assert.equal(audition.syncAuditionStateFromServer({ mode: 'solo' }), false);
-  audition.syncAuditionStateFromServer({ mode: 'everything', selected_node_ids: ['output'] });
+  assert.equal(audition.syncAuditionStateFromServer(readAudition({ mode: 'solo' })), false);
+  audition.syncAuditionStateFromServer(readAudition({ mode: 'everything', selected_node_ids: ['output'] }));
   assert.equal(listening.activeAudition.mode, 'output');
 });
 

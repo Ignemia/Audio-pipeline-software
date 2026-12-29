@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { SettingsTransferConstants } from '../constants/settingsTransfer';
-import { buildReportChips, buildReportGroups, buildReportNotes } from '../workstation/importReportView';
+import { buildReportChips, buildReportGroups } from '../workstation/importReportView';
 import { ui } from '../workstation/wsState';
 import AppDialog from './AppDialog.vue';
 
 const chips = computed(() => buildReportChips(ui.importReport));
-const notes = computed(() => buildReportNotes(ui.importReport));
+const notes = computed(() => ui.importReport?.notes ?? []);
 const groups = computed(() => buildReportGroups(ui.importReport));
 
 /** Close the report. */

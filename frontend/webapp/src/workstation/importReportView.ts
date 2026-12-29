@@ -1,7 +1,38 @@
 // The import report as ImportReportModal.vue shows it.
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { IMPORT_ACTIONS, SettingsTransferConstants, type ImportAction } from '../constants/settingsTransfer';
-import { list, record } from './apiValues';
+import { list, num, record, text } from './apiValues';
+
+/** What became of one imported field. */
+interface ImportEntry {
+  path: string;
+  action: string;
+  /** The value of the file and the one taken over; any kind. */
+  from: unknown;
+  to: unknown;
+  reason: string;
+}
+
+/** What the app did with an imported settings file. */
+export interface ImportReport {
+  /** How many fields had each result. */
+  counts: Record<ImportAction, number>;
+  notes: string[];
+  entries: ImportEntry[];
+}
+
+/** Read the report of an import; an empty one when the answer carries none. */
+export function readImportReport(raw: unknown): ImportReport {
+  const report = record(raw);
+  const summary = record(report.summary);
+  return {
+    counts: Object.fromEntries(IMPORT_ACTIONS.map((action) => [action, num(summary[action])])) as Record<ImportAction, number>,
+    notes: Array.isArray(report.notes) ? report.notes.map((note) => text(note)) : [],
+    entries: list(report.entries).map((entry) => ({
+      path: text(entry.path), action: text(entry.action) || 'skipped', from: entry.from, to: entry.to, reason: text(entry.reason),
+    })),
+  };
+}
 
 /** One field of the import report. */
 export interface ImportReportRow {
@@ -42,28 +73,20 @@ function partName(key: string): string {
 }
 
 /** How many fields had each result. */
-export function buildReportChips(report: Record<string, unknown> | null): Array<{ action: ImportAction; label: string; count: number }> {
-  const counts = record(report?.summary);
+export function buildReportChips(report: ImportReport | null): Array<{ action: ImportAction; label: string; count: number }> {
   return IMPORT_ACTIONS.map((action) => ({
     action,
     label: SettingsTransferConstants.ACTION_LABELS[action],
-    count: Number(counts[action] || 0),
+    count: report?.counts[action] ?? 0,
   }));
 }
 
-/** The remarks of the report. */
-export function buildReportNotes(report: Record<string, unknown> | null): string[] {
-  const notes = report ? report.notes : null;
-  return Array.isArray(notes) ? notes.map((n) => String(n ?? '')) : [];
-}
-
 /** The report's fields grouped by part of the settings. */
-export function buildReportGroups(report: Record<string, unknown> | null): ImportReportGroup[] {
-  const entries = list(report?.entries);
+export function buildReportGroups(report: ImportReport | null): ImportReportGroup[] {
   const order: string[] = [];
   const grouped = new Map<string, ImportReportGroup>();
-  for (const entry of entries) {
-    const path = String(entry.path ?? '');
+  for (const entry of report?.entries ?? []) {
+    const { path } = entry;
     const parts = path.split('.');
     const head = parts[0];
     const section = SettingsTransferConstants.SECTION_LABELS[head] || head || 'Settings file';
@@ -76,10 +99,10 @@ export function buildReportGroups(report: Record<string, unknown> | null): Impor
     grouped.get(groupKey)!.rows.push({
       path,
       name: parts.length > 2 ? settingName(parts.slice(2).join(' ')) : partName(parts[1] ?? head),
-      action: String(entry.action ? entry.action : 'skipped'),
+      action: entry.action,
       from: formatValue(entry.from),
       to: formatValue(entry.to),
-      reason: String(entry.reason ?? ''),
+      reason: entry.reason,
     });
   }
   return order.map((k) => grouped.get(k)!);

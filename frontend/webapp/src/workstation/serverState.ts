@@ -1,8 +1,9 @@
 // The answer of GET /api/state, read once at the border: a wrong or missing value becomes a fallback.
 import { DspHealthUiConstants } from '../constants/dspHealthUiConstants.ts';
 import type { EngineStatus } from '../types/engineStatus';
-import type { EnvironmentState } from '../types/pipeline';
+import type { AuditionState, EnvironmentState } from '../types/pipeline';
 import { num, numOrNull, record, recordOrNull, text } from './apiValues';
+import { readAudition } from './auditionAnswer';
 import { summarizeDspHealth, type DspHealthSummary } from './dspHealthSummary';
 import { readSettingsDocument, type SettingsDocument } from './settingsDocument';
 
@@ -25,7 +26,7 @@ export interface ServerState {
   settings: SettingsDocument | null;
   storagePath: string | null;
   /** What is heard now; null when the app does not say. */
-  audition: Record<string, unknown> | null;
+  audition: AuditionState | null;
   environment: EnvironmentState | null;
   health: DspHealthSummary | null;
 }
@@ -33,7 +34,6 @@ export interface ServerState {
 /** Read the state of the app. */
 export function readServerState(data: Record<string, unknown>): ServerState {
   const engine = record(data.engine_config);
-  const heard = record(data.audition);
   return {
     instance: numOrNull(data.instance),
     engineStatus: text(data.engine_status) as EngineStatus | '',
@@ -46,7 +46,7 @@ export function readServerState(data: Record<string, unknown>): ServerState {
     micIndex: numOrNull(engine.input_device_index),
     settings: readSettingsDocument(data.settings),
     storagePath: readStoragePath(data.settings_status),
-    audition: Array.isArray(heard.selected_node_ids) ? heard : null,
+    audition: readAudition(data.audition),
     environment: recordOrNull(data.environment) as EnvironmentState | null,
     health: summarizeDspHealth(recordOrNull(data[DspHealthUiConstants.HEALTH_KEY]), recordOrNull(data[DspHealthUiConstants.ERRORS_KEY])),
   };

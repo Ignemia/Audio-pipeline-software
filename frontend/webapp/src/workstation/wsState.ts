@@ -3,6 +3,7 @@
 import { reactive, ref } from 'vue';
 import { compareHash } from '../constants/appTabs';
 import type { HelpKey } from '../constants/clarifications';
+import type { ImportReport } from './importReportView';
 import {
   DEFAULT_CHAIN,
   WIN_BOUNDS,
@@ -56,7 +57,7 @@ export const ui = reactive({
   dropupOpen: false,
   hasSettingsDraft: false,
   importReportOpen: false,
-  importReport: null as Record<string, unknown> | null,
+  importReport: null as ImportReport | null,
   help: null as { key: HelpKey; anchor: { left: number; top: number; bottom: number } } | null,
   toast: { visible: false, message: '', variant: 'plain' as ToastVariant, link: null as ToastLink | null },
   storagePath: 'Not connected',

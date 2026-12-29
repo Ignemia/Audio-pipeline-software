@@ -2,8 +2,9 @@
 import { isOverarchingPresetId, type OverarchingPresetId } from '../constants/overarchingPresets';
 import type { MonitorTarget } from '../types/outputRouting';
 import { HARDWARE_TIERS } from '../types/pipeline';
-import type { ConfigMode, HardwareTier, InputPortRole, NodePosition } from '../types/pipeline';
+import type { AuditionState, ConfigMode, HardwareTier, InputPortRole, NodePosition } from '../types/pipeline';
 import { list, numOrNull, record, recordOrNull, text } from './apiValues';
+import { readAudition } from './auditionAnswer';
 
 /** The saved values that belong to no node; null for one that is not saved. */
 export interface SavedGlobals {
@@ -40,7 +41,8 @@ export interface SettingsDocument {
   nodes: Record<string, SavedNode>;
   activeNodes: string[];
   edges: SavedEdge[] | null;
-  audition: Record<string, unknown>;
+  /** What was heard; null when that is not saved. */
+  audition: AuditionState | null;
   positions: Record<string, NodePosition>;
   windowSize: { width: number; height: number } | null;
 }
@@ -112,7 +114,7 @@ export function readSettingsDocument(raw: unknown): SettingsDocument | null {
     nodes: readNodes(record(saved.nodes)),
     activeNodes: Array.isArray(graph.active_nodes) ? graph.active_nodes.map(String) : [],
     edges: readEdges(graph.edges),
-    audition: record(graph.audition),
+    audition: readAudition(graph.audition),
     positions: readPositions(record(record(saved.layout).node_positions)),
     windowSize: width !== null && height !== null ? { width, height } : null,
   };

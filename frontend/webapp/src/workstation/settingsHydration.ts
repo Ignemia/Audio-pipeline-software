@@ -1,5 +1,5 @@
 // Filling the page with the settings the app has saved.
-import type { AudioDeviceItem, EnvironmentState, GraphEdge, NodeId } from '../types/pipeline';
+import type { AudioDeviceItem, AuditionState, EnvironmentState, GraphEdge, NodeId } from '../types/pipeline';
 import { takeEnvironment, takeSchemaVersion } from './appFacts';
 import { audioDevices } from './audioDevices';
 import { setHydrating } from './connection';
@@ -99,7 +99,7 @@ export interface HydrationExtras {
   storagePath?: string | null;
   engineMicIndex?: number | null;
   /** What is heard now; without it the saved selection counts. */
-  audition?: Record<string, unknown> | null;
+  audition?: AuditionState | null;
 }
 
 /**

@@ -6,7 +6,8 @@ import { TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toa
 import { triggerBrowserDownload } from './browserDownload';
 import { connection } from './connection';
 import { showToast } from './toast';
-import { record, text } from './apiValues';
+import { text } from './apiValues';
+import { readImportReport } from './importReportView';
 import { apiCall, dataOf, failureText, isSuccess, messageOf } from './wsHttp';
 import { ui } from './wsState';
 
@@ -66,7 +67,8 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
       showToast(SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', messageOf(res, 'no report returned')), 'error', TOAST_LONG_MS);
       return false;
     }
-    ui.importReport = record(data.report);
+    const report = readImportReport(data.report);
+    ui.importReport = report;
     ui.importReportOpen = true;
     if (!isSuccess(res)) {
       const reason = messageOf(res, 'the settings file was refused');
@@ -83,13 +85,12 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
       return false;
     }
     await applyReplacedSettings(data);
-    const summary = record(record(data.report).summary);
     showToast(
       SettingsTransferConstants.TOASTS.imported
-        .replace('{applied}', String(Number(summary.applied || 0)))
-        .replace('{clamped}', String(Number(summary.clamped || 0)))
-        .replace('{rejected}', String(Number(summary.rejected || 0)))
-        .replace('{skipped}', String(Number(summary.skipped || 0))),
+        .replace('{applied}', String(report.counts.applied))
+        .replace('{clamped}', String(report.counts.clamped))
+        .replace('{rejected}', String(report.counts.rejected))
+        .replace('{skipped}', String(report.counts.skipped)),
       'success',
       TOAST_NORMAL_MS
     );

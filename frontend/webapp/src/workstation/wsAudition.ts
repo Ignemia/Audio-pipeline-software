@@ -3,10 +3,10 @@ import { API_PATHS } from '../constants/apiPaths';
 import { computed, reactive } from 'vue';
 import { MASTER_AUDITION } from '../constants/auditionConstants';
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
-import { AUDITION_MODES } from '../types/pipeline';
 import type { AuditionMode, AuditionState, NodeId } from '../types/pipeline';
 import { isNodeLocked } from './appFacts';
 import { formatAuditionSelectionLabel } from './auditionLabel';
+import { auditionModeOf } from './auditionAnswer';
 import { connection } from './connection';
 import { signalOrder, wiredChain } from './graphOrder';
 import { showToast } from './toast';
@@ -70,11 +70,6 @@ export const auditionPillText = computed((): string => {
 function select(selection: AuditionState, guarded = false): void {
   listening.activeAudition = selection;
   listening.auditionGuarded = guarded;
-}
-
-/** The mode an answer names, else the fallback. */
-function auditionModeOf(value: unknown, fallback: AuditionMode): AuditionMode {
-  return AUDITION_MODES.find((mode) => mode === value) ?? fallback;
 }
 
 /** What is heard, and the own selection it goes back to when a dialog closes. */
@@ -266,9 +261,9 @@ export function onGraphTopologyChanged(): boolean {
 }
 
 /** Take over what the app says is monitored. */
-export function syncAuditionStateFromServer(aud: Record<string, unknown>): boolean {
-  if (!aud || !Array.isArray(aud.selected_node_ids)) return false;
-  const ids = aud.selected_node_ids as string[];
+export function syncAuditionStateFromServer(aud: AuditionState | null): boolean {
+  if (!aud) return false;
+  const ids = aud.selected_node_ids;
   ui.selectedNodeId = null;
   listening.generalMonitorIds.clear();
   if (aud.mode === 'multi') {
@@ -277,7 +272,7 @@ export function syncAuditionStateFromServer(aud: Record<string, unknown>): boole
     select({ mode: 'multi', selected_node_ids: [...ids] });
   } else {
     listening.generalMonitorCustom = false;
-    select({ mode: auditionModeOf(aud.mode, 'output'), selected_node_ids: [...ids] });
+    select({ mode: aud.mode, selected_node_ids: [...ids] });
     if (aud.mode === 'solo' && ids.length === 1) ui.selectedNodeId = ids[0];
   }
   accepted = shownState();
