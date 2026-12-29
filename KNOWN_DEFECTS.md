@@ -103,7 +103,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `Critical` (likely cause of the reported clicks; several bursts per minute under full load)
-- **Component**: process start (`src/app/application_launcher/`), `src/win32/`, every Python thread without a raised priority: `src/api/http_control_server_service/http_control_server_service.py:143`, `src/api/telemetry_stream_service/`, `src/api/spectrum_stream_service/`
+- **Component**: process start (`src/app/application_launcher/`), `src/win32/`, every Python thread without a raised priority: `src/api/http_control_server_service/http_control_server_service.py` (the server thread), `src/api/telemetry_stream_service/`, `src/api/spectrum_stream_service/`
 - **Reported During**: call with a listener; diagnosis 2026-12-28
 
 #### Observed Behavior
@@ -128,7 +128,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `Critical` (needs no load; the most frequent click source measured, also without any echo)
-- **Component**: `src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py:373-376,403,412`, `src/dsp_nodes/aec/pbfdaf_echo_canceller/dsp.py:9-39`
+- **Component**: `src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py` (`__m_promote_shadow`, `__m_guard_foreground`), `src/dsp_nodes/aec/pbfdaf_echo_canceller/dsp.py` (`Aec_Project_Non_Amplifying`)
 - **Reported During**: sweep for `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -137,8 +137,8 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Measured offline with the user's settings, 20 s of speech each: the canceller turns `4` – `6` click-like events of its input into `26` – `82`, about 95 % of them exactly on a 128-sample edge. After the whole chain `6` – `34` remain (`2` – `6` with the canceller off). Without AI Denoise: `26` – `86` instead of `3` – `8`. Same result on `ff49f735`.
 
 #### Technical Root Cause
-- The echo estimate changes abruptly from one 128-sample block to the next, without a transition. The learned filter is copied over the used one (`:410`), a diverged filter is cut to a quarter (`:376`), and `Aec_Project_Non_Amplifying` scales the estimate anew in a third to a half of all blocks. The last one causes about 80 % of the steps above `-50 dBFS`.
-- With a headset there is nothing to learn, so the filter never settles and this goes on all the time. A delay jump (`echo_cancellation_node.py:364`) or a missing reference block after a stall (`KD-068`) starts it again.
+- The echo estimate changes abruptly from one 128-sample block to the next, without a transition. The learned filter is copied over the used one, a diverged filter is cut to a quarter, and `Aec_Project_Non_Amplifying` scales the estimate anew in a third to a half of all blocks. The last one causes about 80 % of the steps above `-50 dBFS`.
+- With a headset there is nothing to learn, so the filter never settles and this goes on all the time. A delay jump (`EchoHopProcessor`, the adaptive filter then starts over) or a missing reference block after a stall (`KD-068`) starts it again.
 
 #### Workaround
 - With a headset, set the echo canceller to "OFF — Headphones Only".
@@ -154,7 +154,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28; the 20 ms target was deferred with `KD-009`, the clicks are a reason to decide it now)
 - **Severity**: `Critical` (seen in real logs of this machine)
-- **Component**: `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:148,408-447`, `src/audio/master_output_constants/master_output_constants.py:11`
+- **Component**: `src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py` (`m_audio_callback`, `s_TargetFill`), `src/audio/master_output_constants/master_output_constants.py`
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -164,7 +164,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Measured, simulation at buffer `1024`: a block 15 ms late empties the ring in `9 %` of cases, 20 ms in `42 %`, 25 ms in `93 %`. With 20 ms more fill: 30 ms late `0 %`, 40 ms `48 %`. Bench: a 20 ms Python job every 200 ms gives `17` empty rings in 45 s on an otherwise idle machine.
 
 #### Technical Root Cause
-- `TARGET_FILL_MS` is 20 ms and `c_TargetFill` returns the larger of that and one block, so about one block is in reserve.
+- `TARGET_FILL_MS` is 20 ms and `s_TargetFill` returns the larger of that and one block, so about one block is in reserve.
 - On a short read the callback plays what is left and fills up with zeros, then stays silent until the ring is full to the start level again. The sound stops and starts in the middle of the waveform, without a fade.
 
 #### Workaround
@@ -180,11 +180,11 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `Critical` (most holes measured after today's fixes are of this kind, and the app shows none of them)
-- **Component**: `src/audio/sound_device_stream_factory/sound_device_stream_factory.py:153`, `src/audio/master_output_constants/master_output_constants.py:21`, `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:419`
+- **Component**: `src/audio/sound_device_stream_factory/sound_device_stream_factory.py`, `src/audio/master_output_constants/master_output_constants.py` (`LATENCY_HINT`), `src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py` (`m_audio_callback`)
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
-- Heard: clicks with 10 ms holes, while "dropouts" in the app stays at 0.
+- Heard: clicks with 10 ms holes, while "dropouts" in the app stays at 0. Since 2026-12-29 that number also counts blocks and device callbacks that failed with an exception; these holes are still not in it.
 - Trigger: the Python output callback comes more than about 15 ms late.
 - Measured, simulation of PortAudio's shared-mode loop: no hole up to 15 ms late, `30 %` at 18 ms, always at 25 ms. Bench, new build under load: `171` device holes against `3` counted empty rings. With a device buffer of 50 ms and 40 ms more ring fill: `0` holes although the callback was more than 15 ms late `43` times.
 
@@ -205,7 +205,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `High`
-- **Component**: `src/audio/audio_engine_service/audio_engine_service.py:275-292`, `src/dsp_math` `SpscRingBuffer.m_write` (`spsc_ring_buffer.py:84-103`)
+- **Component**: `src/audio/audio_engine_service/audio_engine_service.py` (`__m_on_input_callback`), `src/dsp_math/spsc_ring_buffer/spsc_ring_buffer.py` (`m_write`)
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -214,7 +214,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Measured in the bench under load: up to about `100` microphone callbacks per minute late enough to lose samples. It is reasoned from PortAudio's code that Windows drops them; the bench has no real capture buffer.
 
 #### Technical Root Cause
-- Windows overwrites unread capture packets and PortAudio joins the rest. The callback ignores `_status`, so neither the loss nor its length is known.
+- Windows overwrites unread capture packets and PortAudio joins the rest. Since 2026-12-29 the callback counts the blocks PortAudio marks with `input_overflow` (ring counter `microphone`, logged as an overrun); how much was lost is still not known, and nothing is faded.
 - When the input ring is full, `m_write` drops the newest samples. The overrun counter moves, but the two ends are joined without a fade.
 
 #### Workaround
@@ -230,7 +230,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `High`
-- **Component**: `src/dsp_nodes/denoise/denoise_inference_worker/denoise_inference_worker.py:245-265`, `src/dsp_math/dry_wet_mixer/dry_wet_mixer.py:161-173`, `src/dsp_nodes/denoise/denoise_constants/denoise_constants.py:21,78`
+- **Component**: `src/dsp_nodes/denoise/denoise_inference_worker/denoise_inference_worker.py` (`m_pull`), `src/dsp_math/dry_wet_mixer/dry_wet_mixer.py` (`m_mix_into`), `src/dsp_nodes/denoise/denoise_constants/denoise_constants.py` (`DEFAULT_STABILITY_MS`, `SPEED_LIMIT_P95_MS`)
 - **Reported During**: denoise fixes, 2026-12-28
 
 #### Observed Behavior
@@ -256,7 +256,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `High`
-- **Component**: `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:386-406,431-436`; the same for the echo reference in `src/audio/loopback_reference_service/utils.py:153-157`
+- **Component**: `src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py` (`m_audio_callback`); the same for the echo reference in `src/audio/loopback_clock_synchronizer/loopback_clock_synchronizer.py`
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -280,7 +280,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28; the effect is measured, whether Windows does it to this app is not confirmed)
 - **Severity**: `High`
-- **Component**: process start (`src/app/application_launcher/`), `src/win32/`, `run.ps1:163`
+- **Component**: process start (`src/app/application_launcher/`), `src/win32/`, `run.ps1` (`Start-Process` of the server)
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -304,7 +304,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `High` (only on loud speech)
-- **Component**: default order of `limiter` (7) and `comp` (8) in `src/dsp_nodes/default_node_catalog/default_node_catalog.py`, `src/dsp_output_controls/ceiling_cap/ceiling_cap.py:193`, `src/dsp_nodes/compressor/compressor_node/compressor_node.py:147`
+- **Component**: default order of `limiter` (7) and `comp` (8) in `src/dsp_nodes/default_node_catalog/default_node_catalog.py`, `src/dsp_output_controls/ceiling_cap/ceiling_cap.py` (`m_process_inplace`), `src/dsp_nodes/compressor/compressor_engine/compressor_engine.py` (`__m_apply_gain`)
 - **Reported During**: sweep for `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -330,7 +330,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28; no failure seen in the logs that exist, so this is a possible cause only)
 - **Severity**: `Medium`
-- **Component**: `src/dsp_core/audio_node/audio_node.py:438-479`, `src/audio/audio_engine_service/audio_engine_service.py:485-488`
+- **Component**: `src/dsp_core/audio_node/audio_node.py` (`m_process`, `m_fault_fallback`), `src/audio/audio_engine_service/audio_engine_service.py` (`__m_dsp_worker_loop`)
 - **Reported During**: sweep for `KD-068`, 2026-12-28
 
 #### Observed Behavior
