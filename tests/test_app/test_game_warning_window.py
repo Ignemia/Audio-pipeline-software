@@ -103,7 +103,8 @@ class TestGameWarningWindow:
                 user = ctypes.WinDLL("user32")
                 handle = ctypes.c_void_p(self.s_Find())
                 scale = user.GetDpiForWindow(handle) / 96.0
-                left, top, width, height = GameWarningThemeConstants.BUTTON_BOXES[1]
+                boxes = GameWarningThemeConstants.BUTTON_BOXES
+                left, top, width, height = boxes[GameWarningAction.SMALLER_MODEL]
                 for x, y in ((5, 5), (left + width // 2, top + height // 2)):
                     place = round(y * scale) << 16 | round(x * scale)
                     user.PostMessageW(handle, self.MESSAGE_MOUSE_UP, 0, place)
@@ -131,20 +132,21 @@ class TestGameWarningWindow:
         """Dismiss and switch share a line above the long button, at any screen scaling."""
         try:
             painter = GameWarningPainter(scale)
-            dismiss, switch, never = GameWarningThemeConstants.BUTTON_BOXES
+            dismiss, switch, never = GameWarningThemeConstants.BUTTON_BOXES.values()
             assert dismiss[1] == switch[1] < never[1]
             assert never[2] == switch[0] + switch[2] - dismiss[0]
             assert painter.m_get_size() == (round(440 * scale), round(240 * scale))
-            for index, (left, top, _, _) in enumerate(GameWarningThemeConstants.BUTTON_BOXES):
+            for action, (left, top, _, _) in GameWarningThemeConstants.BUTTON_BOXES.items():
                 place = (round((left + 4) * scale), round((top + 4) * scale))
-                assert painter.m_find_button(*place) == index
+                assert painter.m_find_button(*place) == action
             assert painter.m_find_button(1, 1) is None
-            assert "30" in painter.s_Label(0, 30) and "30" not in painter.s_Label(1, 30)
+            first, second, _ = GameWarningConstants.BUTTONS
+            assert "30" in painter.s_Label(first, 30) and "30" not in painter.s_Label(second, 30)
             if sys.platform == "win32":
                 graphics = ctypes.WinDLL("gdi32")
                 graphics.CreateCompatibleDC.restype = ctypes.c_void_p
                 canvas = graphics.CreateCompatibleDC(None)
-                assert painter.m_paint(canvas, 30, 1)
+                assert painter.m_paint(canvas, 30, GameWarningAction.SMALLER_MODEL)
                 graphics.DeleteDC(ctypes.c_void_p(canvas))
             assert painter.m_close() and not painter.m_close()
         except Exception:

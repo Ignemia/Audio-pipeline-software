@@ -1,5 +1,7 @@
 """Layout, colours and fonts of the game-start warning."""
 
+from src.app.enums import GameWarningAction
+
 
 class GameWarningThemeConstants:
     """Colours come from sv-0-tokens.styl; sizes are for 96 dpi."""
@@ -12,11 +14,11 @@ class GameWarningThemeConstants:
     HEADING_BOX: tuple[int, int, int, int] = (32, 8, 392, 20)
     MESSAGE_BOX: tuple[int, int, int, int] = (13, 47, 414, 42)
     NOTE_BOX: tuple[int, int, int, int] = (13, 93, 414, 20)
-    BUTTON_BOXES: tuple[tuple[int, int, int, int], ...] = (
-        (16, 122, 150, 46),
-        (174, 122, 250, 46),
-        (16, 176, 408, 46),
-    )
+    BUTTON_BOXES: dict[GameWarningAction, tuple[int, int, int, int]] = {
+        GameWarningAction.DISMISS: (16, 122, 150, 46),
+        GameWarningAction.SMALLER_MODEL: (174, 122, 250, 46),
+        GameWarningAction.NEVER_AGAIN: (16, 176, 408, 46),
+    }
     LABEL_TOP: int = 5
     HOTKEY_TOP: int = 25
     LABEL_ROW_HEIGHT: int = 20
@@ -37,11 +39,11 @@ class GameWarningThemeConstants:
     TEXT_MUTED: int = 0xFFB7B2CC
     TEXT_ON_COLOR: int = 0xFF221F31
     # Per button: fill, fill under the mouse, label, hotkey. The design's buttons have no outline.
-    BUTTON_COLORS: tuple[tuple[int, int, int, int], ...] = (
-        (0xFF37344B, 0xFF403D56, TEXT, TEXT_MUTED),
-        (0xFFC3B8FF, 0xFFD5CEFF, TEXT_ON_COLOR, 0xFF403D56),
-        (0xFFFFADB8, 0xFFFFC6D9, TEXT_ON_COLOR, 0xFF403D56),
-    )
+    BUTTON_COLORS: dict[GameWarningAction, tuple[int, int, int, int]] = {
+        GameWarningAction.DISMISS: (0xFF37344B, 0xFF403D56, TEXT, TEXT_MUTED),
+        GameWarningAction.SMALLER_MODEL: (0xFFC3B8FF, 0xFFD5CEFF, TEXT_ON_COLOR, 0xFF403D56),
+        GameWarningAction.NEVER_AGAIN: (0xFFFFADB8, 0xFFFFC6D9, TEXT_ON_COLOR, 0xFF403D56),
+    }
     FONT_NAME: str = "Segoe UI"
     BOLD_FONT_NAME: str = "Segoe UI Semibold"
     # The window frame as 0x00BBGGRR: --border-strong.

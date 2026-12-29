@@ -39,7 +39,7 @@ class GameWarningMessageHandler:
             self.__m_painter: GameWarningPainter = painter
             self.__m_ends_at: float = time.monotonic() + auto_dismiss_s
             self.__m_seconds_left: int = math.ceil(auto_dismiss_s)
-            self.__m_hovered: int | None = None
+            self.__m_hovered: GameWarningAction | None = None
             self.__m_choice: GameWarningAction | None = None
             self.__m_standard: object = None
             self.__m_procedure: object = None  # Windows calls it: it must stay alive
@@ -103,12 +103,12 @@ class GameWarningMessageHandler:
         finally:
             pass
 
-    def m_choose(self, index: int | None) -> int:
+    def m_choose(self, action: GameWarningAction | None) -> int:
         """Remember the first choice and close; a place beside the buttons does nothing."""
         try:
-            if index is not None and 0 <= index < len(GameWarningConstants.BUTTONS):
+            if action is not None:
                 if self.__m_choice is None:
-                    self.__m_choice = GameWarningConstants.BUTTONS[index].m_action
+                    self.__m_choice = action
                 self.__m_user.DestroyWindow(ctypes.c_void_p(self.__m_window))
             return 0
         except Exception:
@@ -116,7 +116,19 @@ class GameWarningMessageHandler:
         finally:
             pass
 
-    def __m_find_hovered(self) -> int | None:
+    def __m_find_command(self, button_id: int) -> GameWarningAction | None:
+        """Return the action of a command a hotkey sent; None for an unknown id."""
+        try:
+            place = button_id - self.FIRST_BUTTON_ID
+            if not 0 <= place < len(GameWarningConstants.BUTTONS):
+                return None
+            return GameWarningConstants.BUTTONS[place].m_action
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def __m_find_hovered(self) -> GameWarningAction | None:
         """The button under the mouse."""
         try:
             place = wintypes.POINT()
@@ -133,7 +145,7 @@ class GameWarningMessageHandler:
         try:
             seconds_left = math.ceil(self.__m_ends_at - time.monotonic())
             if seconds_left <= 0:
-                return self.m_choose(0)
+                return self.m_choose(GameWarningAction.DISMISS)
             hovered = self.__m_find_hovered()
             if (seconds_left, hovered) != (self.__m_seconds_left, self.__m_hovered):
                 self.__m_seconds_left, self.__m_hovered = seconds_left, hovered
@@ -188,7 +200,7 @@ class GameWarningMessageHandler:
                 x, y = extra & 0xFFFF, extra >> 16 & 0xFFFF
                 return self.m_choose(self.__m_painter.m_find_button(x, y))
             if message == self.MESSAGE_COMMAND:
-                return self.m_choose((value & 0xFFFF) - self.FIRST_BUTTON_ID)
+                return self.m_choose(self.__m_find_command(value & 0xFFFF))
             user, pointer = self.__m_user, ctypes.c_void_p
             if message == self.MESSAGE_CLOSE:
                 user.DestroyWindow(pointer(target))
