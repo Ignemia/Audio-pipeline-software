@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { recording } from '../workstation/abRecording';
+import { connection } from '../workstation/connection';
+import { healthPillView } from '../workstation/dspHealthSummary';
+import { engineHealth } from '../workstation/statePoll';
+import { delayHelp } from '../workstation/statsView';
+import { filterTimeText, outputPeakText, voiceDelayText } from '../workstation/statusBarTexts';
+import { liveTelemetry } from '../workstation/telemetryAge';
+import { liveValues } from '../workstation/telemetryFeed';
+import { auditionPillText, resetAuditionToMaster } from '../workstation/wsAudition';
+import { outputRouting } from '../workstation/wsOutputRouting';
+
+const health = computed(() => healthPillView(engineHealth.dspHealth, engineHealth.hasFailed));
+const outputHelp = 'Peak level of the sound you are monitoring';
+const filterHelp = 'How long your PC needs to calculate the filters for one block of audio. This is not the delay of your voice.';
+const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'streaming'));
+</script>
+
+<template>
+  <footer class="ra-app-status">
+    <div id="ra-live-telemetry-pill" class="ra-app-status__live">
+      <span v-if="connection.isOffline || recording.isRecording" id="ra-live-backend-dot" class="ra-app-status__dot" :class="connection.isOffline ? 'ra-app-status__dot--offline' : 'ra-app-status__dot--recording'"></span>
+      <span id="ra-live-telemetry-text" class="ra-app-status__values">
+        <template v-if="connection.isOffline">Offline</template>
+        <template v-else>
+          <span tabindex="0" :title="outputHelp" :aria-description="outputHelp">Output <b>{{ outputPeakText(liveTelemetry ? liveValues.outputPeakDb : null) }}</b></span>
+          <span tabindex="0" :title="filterHelp" :aria-description="filterHelp">Filter time <b class="is-time">{{ filterTimeText(liveTelemetry ? liveValues.dspTimeUs : null) }}</b></span>
+          <span id="ra-voice-delay" tabindex="0" :title="totalHelp" :aria-description="totalHelp">Total delay <b class="is-time">{{ voiceDelayText(engineHealth.voiceDelayMs) }}</b></span>
+        </template>
+      </span>
+    </div>
+    <div v-show="health.visible" id="ra-dsp-health-pill" class="ra-app-status__health" :class="health.stateClass" tabindex="0" :title="health.title" :aria-description="health.title">
+      <span id="ra-dsp-health-label">{{ health.label }}</span>
+    </div>
+    <button
+      id="ra-audition-status"
+      type="button"
+      class="ra-app-status__monitoring"
+      :title="`Monitoring: ${auditionPillText}. Click to return to Master Output. Shift-Click any unlocked nodes (including Mic Input & Virtual Output) to monitor only those nodes in connection order.`"
+      @click="resetAuditionToMaster()"
+    ><span class="ra-app-status__prefix">Monitoring: </span>{{ auditionPillText }}</button>
+  </footer>
+</template>

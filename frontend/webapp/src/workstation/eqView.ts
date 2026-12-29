@@ -1,14 +1,16 @@
 // Plot mapping, backend response and handle slopes of the equalizer popup. No curve is computed here.
 import { EQ_MAX_DB, EQ_MAX_HZ, EQ_MIN_HZ } from '../constants/eqLimits.ts';
+import { clampNumber } from '../../../shared/src/types/common.ts';
+import { logRatio, logValue } from './logScale.ts';
 
 export const MAX_SLOPE_DB_PER_OCT = 96;
 
-const HZ_SPAN = EQ_MAX_HZ / EQ_MIN_HZ;
 const HALF_HEIGHT_USED = 0.42;
 /** Decibels from the plot's top edge to its bottom edge; the curve and the spectrum share this scale. */
 export const PLOT_SPAN_DB = EQ_MAX_DB / HALF_HEIGHT_USED;
 export const PLOT_MARGIN = 12;
 
+/** The drawn and the actual curve of the equalizer, as the app answers. */
 export interface EqResponse {
   freqs: number[];
   target: number[];
@@ -18,12 +20,12 @@ export interface EqResponse {
 
 /** Place of a frequency on the log axis: 0 at the lowest, 1 at the highest. */
 export function hzToRatio(hz: number): number {
-  return Math.log(hz / EQ_MIN_HZ) / Math.log(HZ_SPAN);
+  return logRatio(hz, EQ_MIN_HZ, EQ_MAX_HZ);
 }
 
 /** The frequency at a place of the log axis. */
 export function ratioToHz(ratio: number): number {
-  return EQ_MIN_HZ * Math.pow(HZ_SPAN, ratio);
+  return logValue(ratio, EQ_MIN_HZ, EQ_MAX_HZ);
 }
 
 /** Horizontal position on the plot's log axis; the curve and the spectrum share it. */
@@ -75,7 +77,7 @@ function lineAt(freqs: number[], values: number[], hz: number): number {
   const denom = Math.log(freqs[i] / freqs[i - 1]);
   if (!Number.isFinite(denom) || denom === 0) return values[i - 1] ?? 0;
   const position = Math.log(hz / freqs[i - 1]) / denom;
-  return values[i - 1] + Math.max(0, Math.min(1, position)) * (values[i] - values[i - 1]);
+  return values[i - 1] + clampNumber(position, 0, 1) * (values[i] - values[i - 1]);
 }
 
 /** Slope of the drawn line at a point, in dB per octave. */
@@ -92,7 +94,7 @@ export function slopeFromPointer(hz: number, db: number, pointerHz: number, poin
   const minOctaves = 0.05;
   let octaves = Math.log2(pointerHz / hz);
   if (Math.abs(octaves) < minOctaves) octaves = octaves < 0 ? -minOctaves : minOctaves;
-  return Math.max(-MAX_SLOPE_DB_PER_OCT, Math.min(MAX_SLOPE_DB_PER_OCT, (pointerDb - db) / octaves));
+  return clampNumber((pointerDb - db) / octaves, -MAX_SLOPE_DB_PER_OCT, MAX_SLOPE_DB_PER_OCT);
 }
 
 const HANDLE_OCTAVES = 0.3;

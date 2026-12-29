@@ -10,6 +10,7 @@ export const PLOT_NOTICE = {
 /** The spectrum must be empty this long before the plot says so: pauses between words are normal. */
 export const SPECTRUM_QUIET_MS = 2000;
 
+/** What decides which notice the equalizer plot shows. */
 export interface PlotState {
   online: boolean;
   curveFailed: boolean;

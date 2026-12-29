@@ -1,0 +1,147 @@
+// Where the voice goes: the output picker and the dialog that adds a virtual input.
+
+.ra-vout__status {
+  color: var(--text-muted);
+}
+
+.ra-vout__status.is-ok {
+  color: var(--text-primary);
+}
+
+.ra-vout__status.is-warn {
+  color: var(--status-yellow);
+}
+
+.ra-vout__status.is-err {
+  color: var(--status-danger);
+}
+
+// The message of an output that failed is a sentence or two: it takes the lines it needs.
+.ra-param-card > .ra-param-card__head > .ra-vout__status {
+  white-space: normal;
+  text-align: right;
+}
+
+.ra-vout__row {
+  ra-flex-row(8px)
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.ra-vout__add {
+  padding: 3px 10px;
+  font-size: var(--size-base);
+}
+
+.ra-vout__hint {
+  font-size: var(--size-small);
+  color: var(--text-dim);
+}
+
+.ra-vout__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.ra-vout__flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--size-small);
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-muted);
+}
+
+.ra-vout__flag-close {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: var(--size-small);
+}
+
+.ra-vout__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+  min-height: 86px;
+}
+
+.ra-vout__item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  background: token-mix('text-on-accent', 3%);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  font-size: var(--size-medium);
+  text-align: left;
+  cursor: pointer;
+  flex: none;
+  align-items: stretch;
+  min-height: 32px;
+  padding: 0 0 0 14px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.ra-vout__item.is-recording {
+  opacity: 0.7;
+}
+
+.ra-vout__item > span:first-child {
+  align-self: center;
+}
+
+.ra-vout__item-tag {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 18px 0 16px;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  background: var(--accent);
+  color: var(--text-on-tile);
+  font-size: var(--size-base);
+  font-weight: 700;
+}
+
+.ra-vout__item.is-recording .ra-vout__item-tag {
+  background: none;
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
+.ra-vout__confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ra-vout__notice b, .ra-vout__confirm b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-primary);
+  font-size: var(--size-large);
+}
+
+.ra-vout__confirm::before {
+  background: var(--status-danger);
+}
+
+.is-compact .ra-modal__window--node .ra-vout__row {
+  margin-top: 6px;
+}
+
+// One scroll area instead of three
+.is-compact .ra-vout__list {
+  flex: none;
+  min-height: 0;
+  max-height: none;
+}

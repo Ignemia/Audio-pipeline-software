@@ -1,87 +1,109 @@
 // Server-side output routing (Task 21-002A): virtual-input destination, user flags, server monitor.
-import { TOAST_LONG_MS } from '../constants/toastConstants';
+import { API_PATHS } from '../constants/apiPaths';
+import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
-import { showToast } from './wsBridge';
-import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
-import { bridge } from './wsState';
-
-const ROUTE = '/api/output-routing';
+import { unreadText, type ReadOutcome } from './deviceOptions';
+import { takeAudioDevices } from './audioDevices';
+import { showToast } from './toast';
+import { record, recordOrNull, text } from './apiValues';
+import { acceptedData, apiCall, failureText, fetchData, messageOf, REFUSED_TEXT } from './wsHttp';
 
 export const outputRouting = reactive({
-  loaded: false,
   masterDevice: '', // '' = None (default, D5)
   monitorTarget: 'browser' as MonitorTarget,
   monitorDevice: '',
   userFlags: [] as string[],
   virtualOutputs: [] as ServerAudioDevice[],
   serverOutputs: [] as ServerAudioDevice[],
-  serverInputs: [] as ServerAudioDevice[],
+  devicesRead: null as ReadOutcome,
+  routingRead: null as ReadOutcome,
   master: null as SinkStatus | null,
   monitor: null as SinkStatus | null,
   addOpen: false,
 });
 
+let routingChanges = 0; // counts changes when sent and when answered, so that older reads are dropped
+
+/** A device list of an answer; empty when it is none. */
 function asDevices(raw: unknown): ServerAudioDevice[] {
   return Array.isArray(raw) ? (raw as ServerAudioDevice[]) : [];
 }
 
-function asSink(raw: unknown): SinkStatus | null {
-  return raw && typeof raw === 'object' ? (raw as SinkStatus) : null;
+/** Take the device lists of an answer over; a list the answer does not carry stays. */
+function applyDevices(data: Record<string, unknown>): void {
+  takeAudioDevices(data);
+  if (Array.isArray(data.outputs)) outputRouting.serverOutputs = data.outputs as ServerAudioDevice[];
 }
 
+/** The state of a stream in an answer; null without one. */
+function asSink(raw: unknown): SinkStatus | null {
+  return recordOrNull(raw) as SinkStatus | null;
+}
+
+/** Take the routing of an answer over. */
 function applyRouting(data: Record<string, unknown>): boolean {
-  outputRouting.masterDevice = typeof data.master_output_device === 'string' ? data.master_output_device : '';
+  outputRouting.masterDevice = text(data.master_output_device);
   outputRouting.monitorTarget = data.monitor_output_target === 'hardware' ? 'hardware' : 'browser';
-  outputRouting.monitorDevice = typeof data.monitor_device_name === 'string' ? data.monitor_device_name : '';
+  outputRouting.monitorDevice = text(data.monitor_device_name);
   outputRouting.userFlags = Array.isArray(data.user_virtual_outputs) ? (data.user_virtual_outputs as string[]) : [];
   outputRouting.virtualOutputs = asDevices(data.virtual_outputs);
-  const status = (data.status as Record<string, unknown> | undefined) || {};
+  const status = record(data.status);
   outputRouting.master = asSink(status.master);
   outputRouting.monitor = asSink(status.monitor);
-  outputRouting.loaded = true;
   return true;
 }
 
+/** Read the output routing. */
 export async function loadOutputRouting(): Promise<boolean> {
-  try {
-    const res = await apiCall('GET', ROUTE);
-    const data = dataOf(res);
-    return isSuccess(res) && data ? applyRouting(data) : false;
-  } catch {
-    return false;
-  }
+  const sentAt = routingChanges;
+  const data = await fetchData(API_PATHS.outputRouting);
+  outputRouting.routingRead = data !== null;
+  if (!data) return false;
+  return sentAt === routingChanges ? applyRouting(data) : true;
 }
 
+/** Read the devices of the app's computer. */
 export async function loadServerDevices(): Promise<boolean> {
-  try {
-    const res = await apiCall('GET', '/api/devices');
-    const data = dataOf(res);
-    if (!isSuccess(res) || !data) return false;
-    outputRouting.serverOutputs = asDevices(data.outputs);
-    outputRouting.serverInputs = asDevices(data.inputs);
-    return true;
-  } catch {
-    return false;
-  }
+  const data = await fetchData(API_PATHS.devices);
+  if (data) applyDevices(data);
+  outputRouting.devicesRead = data !== null;
+  return data !== null;
 }
 
+/** What the output dialog says while it lists no virtual input. */
+export function noCableText(): string {
+  return unreadText(outputRouting.routingRead)
+    || 'No virtual cable found. Install one, for example VB-Cable, then press “↻ Refresh devices”.';
+}
+
+/** What the add dialog says when it has no playback device to offer. */
+export function noPlaybackText(): string {
+  if (outputRouting.devicesRead === false) return 'The devices could not be read. Check that the app is running, then open this again.';
+  return unreadText(outputRouting.devicesRead) || 'Every playback device is already listed as a virtual input.';
+}
+
+/** Change the output routing. */
 export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boolean> {
+  routingChanges += 1;
   try {
-    const res = await apiCall('PUT', ROUTE, patch);
-    const data = dataOf(res);
-    if (!res.ok || !isSuccess(res) || !data) {
-      showToast(`Output routing error: ${messageOf(res, 'Unable to update output routing')}`, 'error', TOAST_LONG_MS);
+    const res = await apiCall('PUT', API_PATHS.outputRouting, patch);
+    const data = acceptedData(res);
+    if (!data) {
+      showToast(`The output was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
       return false;
     }
     applyRouting(data);
     return true;
   } catch (err) {
-    showToast(`Output routing failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_LONG_MS);
+    showToast(`The output was not changed. ${failureText(err)}`, 'error', TOAST_LONG_MS);
     return false;
+  } finally {
+    routingChanges += 1;
   }
 }
 
+/** Choose the virtual input the voice goes to, and say how it went. */
 export async function setMasterDestination(name: string): Promise<boolean> {
   const ok = await putOutputRouting({ master_output_device: name });
   if (!ok) return false;
@@ -92,6 +114,7 @@ export async function setMasterDestination(name: string): Promise<boolean> {
   return state === 'streaming' || !name;
 }
 
+/** Mark a device as a virtual input, and choose it if asked. */
 export async function flagVirtualInput(name: string, select: boolean): Promise<boolean> {
   const flags = outputRouting.userFlags.includes(name) ? outputRouting.userFlags : [...outputRouting.userFlags, name];
   const ok = await putOutputRouting({ user_virtual_outputs: flags });
@@ -100,6 +123,7 @@ export async function flagVirtualInput(name: string, select: boolean): Promise<b
   return select ? setMasterDestination(name) : true;
 }
 
+/** Take that mark away again. */
 export async function unflagVirtualInput(name: string): Promise<boolean> {
   const flags = outputRouting.userFlags.filter((n) => n !== name);
   const patch: OutputRoutingPayload = { user_virtual_outputs: flags };
@@ -109,23 +133,27 @@ export async function unflagVirtualInput(name: string): Promise<boolean> {
   return ok;
 }
 
+/** Choose where the monitor plays. */
 export async function setMonitorRoute(target: MonitorTarget, deviceName: string): Promise<boolean> {
   const patch: OutputRoutingPayload = { monitor_output_target: target };
   if (target === 'hardware') patch.monitor_device_name = deviceName;
   return putOutputRouting(patch);
 }
 
+/** True when the app plays the monitor itself. */
 export function isServerMonitor(): boolean {
   return outputRouting.monitorTarget === 'hardware';
 }
 
+/** The name of the device the app monitors on. */
 export function monitorTargetLabel(): string {
-  return outputRouting.monitor?.device || outputRouting.monitorDevice || 'server default output';
+  return outputRouting.monitor?.device || outputRouting.monitorDevice || 'the default output';
 }
 
+/** Read the routing and the devices. */
 export async function refreshOutputRouting(): Promise<boolean> {
-  const [a, b] = await Promise.all([loadOutputRouting(), loadServerDevices()]);
-  return a && b;
+  const [routingLoaded, devicesLoaded] = await Promise.all([loadOutputRouting(), loadServerDevices()]);
+  return routingLoaded && devicesLoaded;
 }
 
 /**
@@ -134,19 +162,21 @@ export async function refreshOutputRouting(): Promise<boolean> {
  */
 export async function refreshDevices(): Promise<boolean> {
   try {
-    const res = await apiCall('POST', '/api/devices/refresh', {});
-    const data = dataOf(res);
-    if (!res.ok || !isSuccess(res) || !data) {
-      showToast(`Device refresh failed: ${messageOf(res, 'Unable to refresh the device list')}`, 'error', TOAST_LONG_MS);
+    const res = await apiCall('POST', API_PATHS.devicesRefresh, {});
+    const data = acceptedData(res);
+    if (!data) {
+      showToast(`The device list was not refreshed. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
       return false;
     }
-    bridge.playbackOutputs = Array.isArray(data.playback_outputs) ? (data.playback_outputs as typeof bridge.playbackOutputs) : [];
-    if (Array.isArray(data.inputs)) bridge.inputDevices = data.inputs as typeof bridge.inputDevices;
-    await refreshOutputRouting();
-    showToast('Device list refreshed', 'success', 2400);
+    applyDevices(data);
+    if (!(await refreshOutputRouting())) {
+      showToast('The device list was refreshed only in part. Try it again.', 'error', TOAST_LONG_MS);
+      return false;
+    }
+    showToast('Device list refreshed', 'success', TOAST_BRIEF_MS);
     return true;
   } catch (err) {
-    showToast(`Device refresh failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_LONG_MS);
+    showToast(`The device list was not refreshed. ${failureText(err)}`, 'error', TOAST_LONG_MS);
     return false;
   }
 }

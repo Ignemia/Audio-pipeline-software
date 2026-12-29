@@ -23,7 +23,7 @@ test('Escape takes what is on top first', () => {
   assert.equal(escapeTarget(FACTS), 'graph');
 });
 
-test('Escape closes AddVirtualInputDialog only on the graph tab', () => {
+test('Escape closes RaAddVirtualInputDialog only on the graph tab', () => {
   assert.equal(escapeTarget({ ...FACTS, tab: 'graph', hasAddVirtualInput: true }), 'addVirtualInput');
   assert.equal(escapeTarget({ ...FACTS, tab: 'settings', hasAddVirtualInput: true }), 'settings');
   assert.equal(escapeTarget({ ...FACTS, tab: 'stats', hasAddVirtualInput: true }), 'nothing');

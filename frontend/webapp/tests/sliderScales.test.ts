@@ -1,0 +1,62 @@
+// The words under a slider stand where their value is, and fit beside each other.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { whisperWord, yellWord } from '../src/workstation/compressorWords.ts';
+import * as scales from '../src/workstation/sliderScales.ts';
+import { LOG_SLIDER_STEPS, placeToLookahead, placeToOnset } from '../src/workstation/speechGateParams.ts';
+
+// The text of the mono font at 9.5 px, and the width a scale has in the smallest window.
+const CHARACTER_PX = 5.71;
+const HALF_CARD_PX = 268;
+const WIDE_CARD_PX = 560;
+const WIDE = new Set<readonly scales.SliderMark[]>([scales.LOOKAHEAD_MARKS, scales.GATE_THRESH_MARKS]);
+const ALL = Object.entries(scales) as [string, readonly scales.SliderMark[]][];
+
+const placeOf = (marks: readonly scales.SliderMark[], text: string): number | undefined => marks.find((mark) => mark.text === text)?.place;
+
+test('a mark stands at the place of its value', () => {
+  assert.equal(placeToOnset((placeOf(scales.MIN_SPEECH_MARKS, 'Ignore Clicks (80 ms)') ?? 1) * LOG_SLIDER_STEPS), 80);
+  for (const marks of [scales.LOOKAHEAD_MARKS, scales.LOOKAHEAD_SHORT_MARKS]) {
+    assert.equal(placeToLookahead((placeOf(marks, 'Safe Onsets (120 ms)') ?? 1) * LOG_SLIDER_STEPS), 120);
+  }
+  assert.equal(placeOf(scales.GATE_THRESH_MARKS, 'Normal (-48 dB)'), 6 / 24);
+  assert.equal(placeOf(scales.MIN_LEVEL_MARKS, 'Far Voices (-50)'), 30 / 70);
+  assert.deepEqual(scales.WHISPER_MARKS, [
+    { place: 0, text: 'Off (0)' }, { place: 4 / 12, text: 'Moderate (+4)' }, { place: 1, text: 'Heavy (+12)' },
+  ]);
+  assert.deepEqual(scales.YELL_MARKS, [
+    { place: 0, text: 'Balanced (2:1)' }, { place: 0.5, text: 'Heavy (4:1)' }, { place: 1, text: 'Iron Clamp (8:1)' },
+  ]);
+});
+
+test('the words of the compressor change at their limits', () => {
+  assert.deepEqual([0, 0.5, 3.5, 4, 7.5, 8, 12].map(whisperWord), ['Off', 'Gentle', 'Gentle', 'Moderate', 'Moderate', 'Heavy', 'Heavy']);
+  assert.deepEqual([0, 40, 45, 70, 75, 100].map(yellWord), ['Balanced', 'Balanced', 'Heavy', 'Heavy', 'Iron Clamp', 'Iron Clamp']);
+});
+
+test('no mark runs into the next one', () => {
+  assert.equal(ALL.length, 9);
+  for (const [name, marks] of ALL) {
+    const room = WIDE.has(marks) ? WIDE_CARD_PX : HALF_CARD_PX;
+    let end = -CHARACTER_PX;
+    for (const { place, text } of marks) {
+      const width = text.length * CHARACTER_PX;
+      const start = place * (room - width);
+      assert.ok(start >= end + CHARACTER_PX, `${name}: ${text}`);
+      end = start + width;
+    }
+  }
+});
+
+// node --test cannot load a component, so the use of the marks is checked in the sources.
+test('the dialogs of the gates and the compressor place their marks', () => {
+  const read = (name: string): string => readFileSync(new URL(`../src/components/panels/${name}.vue`, import.meta.url), 'utf8');
+  for (const panel of ['RaPanelSpeechGate', 'RaPanelGate', 'RaPanelComp']) assert.doesNotMatch(read(panel), /class="ra-param-scale/);
+  assert.match(read('RaSliderScale'), /left: share, transform: `translateX\(-\$\{share\}\)`/);
+});
+
+test('the cell of the marks is as wide as the slider, so their shares count from there', () => {
+  const style = readFileSync(new URL('../src/styles/param-card.styl', import.meta.url), 'utf8');
+  assert.match(style, /\.ra-param-scale--placed \{\s+display: grid;\s+grid-template-columns: minmax\(0, 1fr\);/);
+});

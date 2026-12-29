@@ -3,8 +3,13 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import './appHarness.ts';
 
-const { bridge, graphEdges, nodeStates, ui } = await import('../src/workstation/wsState.ts');
-const sync = await import('../src/workstation/wsSync.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { graphEdges, nodeStates, ui } = await import('../src/workstation/wsState.ts');
+const sync = {
+  ...await import('../src/workstation/graphSave.ts'),
+  ...await import('../src/workstation/nodeParamQueue.ts'),
+  ...await import('../src/workstation/settingsSave.ts'),
+};
 const realFetch = globalThis.fetch;
 
 afterEach(() => {
@@ -16,14 +21,13 @@ const changes: Array<[string, () => Promise<boolean>]> = [
   ['a wire', () => sync.syncGraphEdges([...graphEdges.value])],
   ['a node switched off', () => sync.syncNodeParams('gate', { ...nodeStates.gate, bypassed: true })],
   ['an audio setting', () => sync.syncGlobalSettings({ buffer: '256' })],
-  ['a saved preset', () => sync.syncFullSettingsSnapshot()],
-  ['the echo reference', () => sync.syncLoopbackDevice('default')],
+  ['a saved preset', async () => (await sync.sendFullSettings()) !== false],
 ];
 
 for (const [name, change] of changes) {
   test(`${name} that gets no answer shows an error`, async () => {
     globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
-    bridge.online = true;
+    connection.online = true;
     assert.equal(await change(), false);
     assert.equal(ui.toast.visible, true);
     assert.equal(ui.toast.message, 'The app does not answer. Your change was not saved.');
@@ -34,7 +38,7 @@ for (const [name, change] of changes) {
 /** Make every request from here on fail. */
 function loseServer(): void {
   globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
-  bridge.online = true;
+  connection.online = true;
 }
 
 test('a preview that gets no answer does not claim a lost change', async () => {

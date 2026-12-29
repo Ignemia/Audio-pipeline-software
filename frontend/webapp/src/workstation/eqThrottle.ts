@@ -1,4 +1,5 @@
 // Rate limit for updates sent while dragging (GUI_SPECIFICATION EQ-U3).
+/** The time and the timer of the throttle; a test gives its own. */
 export interface ThrottleClock {
   now(): number;
   schedule(callback: () => void, delayMs: number): void;
@@ -35,12 +36,14 @@ export function createThrottle<T>(send: (value: T) => void, intervalMs: number, 
     }, Math.max(0, lastSent + intervalMs - clock.now()));
   };
   return {
+    /** Send the value now or after the wait; a newer one takes its place. */
     push: (value: T): void => {
       pending = { value };
       if (clock.now() - lastSent >= intervalMs) emit();
       else arm();
     },
     flush: emit,
+    /** Forget the waiting value. */
     cancel: (): void => {
       pending = null;
     },

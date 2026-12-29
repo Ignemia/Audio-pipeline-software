@@ -1,0 +1,208 @@
+// The card of a node's live readouts: its frame, its head line and its values.
+
+.ra-live-card {
+  grid-column: span 2;
+  border: 1px solid transparent;
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border-radius: var(--radius-card);
+}
+
+// Small window and sub-tabs: a live card is a card of the panel, not darker than it
+.ra-subtabs__panel :is(.ra-live-card, .ra-loudness, .ra-scream-guard, .ra-anc-flow) {
+  background: var(--bg-chip);
+}
+
+.ra-live-card__head {
+  ra-flex-row(8px)
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: var(--size-base);
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+// A gate's head joins two values into one pill, so no gap comes between its parts.
+.ra-live-card__head--gate {
+  gap: 0;
+}
+
+.ra-live-card__head--gate > span:first-child {
+  margin-right: auto;
+}
+
+.ra-live-card__head--gate > :last-child {
+  margin-left: 8px;
+}
+
+.ra-live-card__tile {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-box);
+  background: var(--bg-control);
+  gap: 5px;
+}
+
+// The live values have no edge at all; the echo values keep an invisible one.
+.ra-live-card--aec .ra-live-card__tile {
+  border: 1px solid transparent;
+}
+
+.ra-modal__window--node:has(.ra-live-card--aec) .ra-live-card--aec .ra-live-card__tile {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.ra-subtabs__panel :is(.ra-live-card__tile, .ra-live-card__pill, .ra-io-meter__metrics) {
+  background: token-mix('text-primary', 8%, 'bg-chip');
+}
+
+.ra-live-card__label {
+  font-size: var(--size-tiny);
+  color: var(--text-muted);
+  ra-flex-row(4px)
+  justify-content: space-between;
+}
+
+.ra-live-card__value {
+  font-size: var(--size-base);
+  font-weight: 700;
+  color: var(--accent-sky);
+}
+
+.ra-live-card__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 7px;
+}
+
+.ra-live-card__head--next {
+  margin-top: 10px;
+}
+
+.ra-live-card__pill, .ra-io-meter__metrics {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-control);
+  font-size: var(--size-small);
+  white-space: nowrap;
+}
+
+.ra-live-card__pill {
+  color: var(--text-primary);
+}
+
+.ra-live-card__pill:has(+ .ra-live-card__pill) {
+  padding-right: 8px;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+}
+
+.ra-live-card__pill + .ra-live-card__pill {
+  padding-left: 8px;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+}
+
+.ra-led {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--size-small);
+  font-weight: 700;
+  padding: 2px 7px;
+  background: token-mix('text-muted-soft', 14%);
+  border: 1px solid token-mix('text-muted-soft', 35%);
+  color: var(--text-muted-soft);
+  text-transform: uppercase;
+  border-radius: var(--radius-pill);
+}
+
+.ra-led.is-active {
+  state-tint('status-success')
+}
+
+.ra-led.is-warn {
+  state-tint('status-amber', 'status-yellow')
+}
+
+.ra-led.is-clip {
+  state-tint('status-danger')
+  box-shadow: 0 0 8px token-mix('status-danger', $tint-glow);
+}
+
+.ra-live-card__tile .ra-led {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: var(--size-base);
+}
+
+.ra-io-meter__track {
+  meter-track(11px)
+  margin-bottom: 6px;
+  border-radius: var(--radius-pill);
+}
+
+.ra-io-meter__fill {
+  meter-fill()
+}
+
+.ra-io-meter__foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--size-small);
+  color: var(--text-dim);
+}
+
+.ra-io-meter__metrics {
+  gap: 16px;
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+
+.ra-io-meter__metrics strong {
+  color: var(--text-primary);
+}
+
+.ra-level-row {
+  ra-flex-row(10px)
+  color: var(--text-secondary);
+  font-size: var(--size-small);
+  white-space: nowrap;
+}
+
+.ra-level-row__track {
+  flex: 1;
+  height: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+
+.ra-level-row__fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--status-success);
+}
+
+.ra-level-row__value {
+  min-width: 58px;
+  text-align: right;
+}
+
+.is-compact .ra-live-card--gate {
+  padding: 8px 12px;
+  gap: 6px;
+}
+
+.is-compact .ra-live-card--dsp {
+  padding: 8px 12px;
+  gap: 6px;
+}

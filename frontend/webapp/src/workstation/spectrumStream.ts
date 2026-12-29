@@ -1,8 +1,9 @@
 // Live spectrum stream (M-15): one EventSource outside the components, since the equalizer panel is
 // rebuilt on every preset change. No application state is read here; see spectrumFeed.ts.
+import { API_PATHS } from '../constants/apiPaths.ts';
+import { ReconnectingEventSource, type EventStreamDeps } from './reconnectingEventSource.ts';
 import { SPECTRUM_SILENCE_DB } from './spectrumLayer.ts';
 
-export const SPECTRUM_STREAM_URL = '/api/spectrum/stream';
 export const SPECTRUM_EVENT_NAME = 'spectrum';
 export const SPECTRUM_RETRY_MS = 5000;
 export const SPECTRUM_STALE_MS = 500;
@@ -12,8 +13,8 @@ export const SPECTRUM_RATE_HZ = 30;
 export const SPECTRUM_FALL_DB_PER_S = 35;
 export const SPECTRUM_FALL_STEP_MS = Math.round(1000 / SPECTRUM_RATE_HZ);
 export const SPECTRUM_FALL_STEP_DB = SPECTRUM_FALL_DB_PER_S / SPECTRUM_RATE_HZ;
-const SOURCE_CLOSED = 2; // EventSource.CLOSED: the browser will not retry by itself
 
+/** One measurement of the spectrum. */
 export interface SpectrumFrame {
   seq: number;
   active: boolean;
@@ -22,25 +23,14 @@ export interface SpectrumFrame {
   after: number[];
 }
 
+/** What has to hold for the spectrum to be streamed. */
 export interface SpectrumConditions {
   eqPopupOpen: boolean;
+  /** The dialog is only on screen while the graph is. */
+  graphShown: boolean;
   showSpectrum: boolean;
   online: boolean;
   hidden: boolean;
-}
-
-export interface SpectrumSource {
-  readonly readyState: number;
-  onopen: ((ev: Event) => unknown) | null;
-  onerror: ((ev: Event) => unknown) | null;
-  addEventListener(type: string, listener: (ev: Event) => void): void;
-  close(): void;
-}
-
-export interface SpectrumStreamDeps {
-  openSource(url: string): SpectrumSource | null;
-  setTimer(run: () => void, delayMs: number): number;
-  clearTimer(id: number): void;
 }
 
 /** Gets every picture, and whether the connection is refused or lost. */
@@ -65,7 +55,7 @@ export function parseSpectrumMessage(raw: string): SpectrumFrame | null {
 
 /** Open only while somebody can see the picture and the application answers. */
 export function wantsSpectrumStream(now: SpectrumConditions): boolean {
-  return now.eqPopupOpen && now.showSpectrum && now.online && !now.hidden;
+  return now.eqPopupOpen && now.graphShown && now.showSpectrum && now.online && !now.hidden;
 }
 
 /** True when the backend says that no audio reaches the equalizer; unknown without a frame. */
@@ -85,18 +75,35 @@ export function fallFrame(frame: SpectrumFrame, stepDb: number): SpectrumFrame |
 
 /** Keeps one connection open while wanted and hands every picture to its listeners. */
 export class SpectrumStream {
-  private readonly deps: SpectrumStreamDeps;
+  private readonly deps: EventStreamDeps;
+  private readonly connection: ReconnectingEventSource;
   private readonly listeners = new Set<SpectrumListener>();
-  private source: SpectrumSource | null = null;
   private frame: SpectrumFrame | null = null;
   private wanted = false;
   private failed = false;
   private staleTimer: number | null = null;
-  private retryTimer: number | null = null;
 
   /** The connection and the timers come from outside, so that tests can replace them. */
-  public constructor(deps: SpectrumStreamDeps) {
+  public constructor(deps: EventStreamDeps) {
     this.deps = deps;
+    this.connection = new ReconnectingEventSource(
+      { url: API_PATHS.spectrumStream, eventName: SPECTRUM_EVENT_NAME, retryMs: SPECTRUM_RETRY_MS },
+      deps,
+      {
+        /** A working connection again. */
+        opened: () => this.setFailed(false),
+        received: (raw) => this.take(raw),
+        /** Anything but closed is retried by the browser; the stale timer empties the picture meanwhile. */
+        failed: (isClosedForGood) => {
+          this.setFailed(true);
+          return isClosedForGood;
+        },
+        /** Connect again if the picture is still wanted. */
+        retry: () => {
+          if (this.wanted) this.open();
+        },
+      },
+    );
   }
 
   /** The listener gets the latest frame at once, so a rebuilt panel does not start empty. */
@@ -113,8 +120,8 @@ export class SpectrumStream {
     if (wanted === this.wanted) return false;
     this.wanted = wanted;
     if (wanted) return this.open();
-    this.close();
-    this.stopTimers();
+    this.connection.stop();
+    this.stopStale();
     this.failed = false;
     return this.publish(null);
   }
@@ -135,37 +142,22 @@ export class SpectrumStream {
 
   /** Connect; a refused connection is tried again after SPECTRUM_RETRY_MS. */
   private open(): boolean {
-    const source = this.deps.openSource(SPECTRUM_STREAM_URL);
-    if (!source) {
-      this.setFailed(true);
-      return false;
-    }
-    this.source = source;
-    source.onopen = () => {
-      if (source === this.source) this.setFailed(false);
-    };
-    source.addEventListener(SPECTRUM_EVENT_NAME, (ev: Event) => {
-      const frame = source === this.source ? parseSpectrumMessage((ev as MessageEvent<string>).data) : null;
-      if (!frame) return;
-      this.failed = false;
-      this.publish(frame);
-      this.armStale(SPECTRUM_STALE_MS);
-    });
-    source.onerror = () => {
-      if (source !== this.source) return;
-      this.setFailed(true);
-      // Anything but CLOSED is retried by the browser; the stale timer empties the picture meanwhile.
-      if (source.readyState !== SOURCE_CLOSED) return;
-      this.close();
-      this.retryTimer = this.deps.setTimer(() => {
-        this.retryTimer = null;
-        if (this.wanted) this.open();
-      }, SPECTRUM_RETRY_MS);
-    };
+    if (this.connection.open()) return true;
+    this.setFailed(true);
+    return false;
+  }
+
+  /** Take one message over when it is a picture. */
+  private take(raw: string): boolean {
+    const frame = parseSpectrumMessage(raw);
+    if (!frame) return false;
+    this.failed = false;
+    this.publish(frame);
+    this.armStale(SPECTRUM_STALE_MS);
     return true;
   }
 
-  // Without messages the picture falls to nothing instead of freezing (RTA-R10).
+  /** Without messages the picture falls to nothing instead of freezing (RTA-R10). */
   private armStale(delayMs: number): void {
     if (this.staleTimer !== null) this.deps.clearTimer(this.staleTimer);
     this.staleTimer = this.deps.setTimer(() => {
@@ -177,17 +169,9 @@ export class SpectrumStream {
     }, delayMs);
   }
 
-  /** Drop the connection; late messages of it are ignored. */
-  private close(): void {
-    this.source?.close();
-    this.source = null;
-  }
-
-  /** Forget the waiting fall step and the waiting retry. */
-  private stopTimers(): void {
+  /** Forget the waiting fall step. */
+  private stopStale(): void {
     if (this.staleTimer !== null) this.deps.clearTimer(this.staleTimer);
-    if (this.retryTimer !== null) this.deps.clearTimer(this.retryTimer);
     this.staleTimer = null;
-    this.retryTimer = null;
   }
 }

@@ -1,14 +1,15 @@
 // The values on the Settings page before OK, and what survives looking at another view.
+import type { OverarchingPresetId } from '../constants/overarchingPresets.ts';
+import type { MonitorChoice } from '../types/outputRouting.ts';
 import type { ConfigMode } from '../types/pipeline.ts';
 
+/** The values of the Settings page before OK. */
 export interface SettingsDraft {
   mode: ConfigMode;
-  overarching: string;
+  overarching: OverarchingPresetId;
   presetChanged: boolean;
   mic: string;
-  phones: string;
-  /** 'browser|<label>' or 'server|<device name>' (Task 21-002A). */
-  monitorChoice: string;
+  monitorChoice: MonitorChoice;
   buffer: string;
   bufferAutoMatched: boolean;
   bufferAutoNote: string;
@@ -26,7 +27,8 @@ const SINGLE_FIELDS = ['mode', 'mic', 'monitorChoice', 'gameWarning'] as const;
 export function keepEdits(edited: SettingsDraft, base: SettingsDraft, fresh: SettingsDraft): SettingsDraft {
   const merged: SettingsDraft = { ...fresh };
   for (const field of SINGLE_FIELDS) {
-    if (edited[field] !== base[field]) Object.assign(merged, { [field]: edited[field] });
+    // Compared by content: the monitor choice is an object.
+    if (JSON.stringify(edited[field]) !== JSON.stringify(base[field])) Object.assign(merged, { [field]: edited[field] });
   }
   if (edited.presetChanged) Object.assign(merged, { overarching: edited.overarching, presetChanged: true });
   // A buffer matched to a chosen microphone is part of that choice, even when the number is the old one.

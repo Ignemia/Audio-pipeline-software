@@ -1,7 +1,11 @@
 // Which models a device may run, as the server reports it, and the names shown in the AI Denoise popup.
-import type { DenoiseDevice, DenoiseStatus } from '../../workstation/denoiseApi';
+import { DENOISE_PROCESSOR_MODELS } from '../../constants/denoiseConstants';
+import { unreadText, type ReadOutcome } from '../../workstation/deviceOptions';
+import type { DenoiseDevice, DenoiseStatus, DeviceKind, InferenceDeviceKey } from '../../workstation/denoiseApi';
 
-const PROCESSOR_MODELS: string[] = ['dpdfnet8', 'dpdfnet2'];
+const ANY_CARD: InferenceDeviceKey = 'gpu';
+// As in InferenceDeviceInfo.m_is_graphics: a Mac's graphics part counts as a graphics card.
+const GRAPHICS: DeviceKind[] = ['directml', 'apple_gpu'];
 
 /** Words in front of a device name; the processor needs none. */
 function kindPrefix(kind: DenoiseDevice['kind']): string {
@@ -16,23 +20,30 @@ export function deviceLabel(device: DenoiseDevice): string {
   return `${kind}${device.name}${notes.length ? ` (${notes.join(', ')})` : ''}`;
 }
 
-// A saved device that is not in this computer. "gpu" comes from the settings of an older version.
-export function missingDeviceLabel(key: string): string {
-  return key === 'gpu' ? 'The strongest graphics card' : 'A device that is not connected';
+/**
+ * A saved device that is not in the list, which says nothing before it was read. "gpu" comes from the
+ * settings of an older version.
+ */
+export function missingDeviceLabel(key: string, read: ReadOutcome): string {
+  if (key === ANY_CARD) return 'The strongest graphics card';
+  return unreadText(read) || 'A device that is not connected';
 }
 
 /** The device saved under this key; the old key "gpu" means the graphics card with the most memory. */
 export function findDevice(status: DenoiseStatus | null, key: string): DenoiseDevice | null {
   const devices = status?.devices ?? [];
-  if (key === 'gpu') return devices.filter((item) => item.kind === 'directml').sort((first, second) => second.memory_mb - first.memory_mb)[0] ?? null;
+  if (key === ANY_CARD) return devices.filter((item) => GRAPHICS.includes(item.kind)).sort((first, second) => second.memory_mb - first.memory_mb)[0] ?? null;
   return devices.find((item) => item.key === key) ?? null;
 }
 
-// Automatic is the processor; on a Mac it is the graphics part once Inworld is installed.
+/**
+ * The models a device offers. Automatic is the processor; on a Mac it is the graphics part once
+ * Inworld is installed.
+ */
 export function modelsFor(status: DenoiseStatus | null, key: string): string[] {
-  if (key !== 'auto') return findDevice(status, key)?.models ?? PROCESSOR_MODELS;
+  if (key !== 'auto') return findDevice(status, key)?.models ?? DENOISE_PROCESSOR_MODELS;
   const apple = findDevice(status, 'apple');
-  return apple && status?.inworld.installed ? apple.models : findDevice(status, 'cpu')?.models ?? PROCESSOR_MODELS;
+  return apple && status?.inworld.installed ? apple.models : findDevice(status, 'cpu')?.models ?? DENOISE_PROCESSOR_MODELS;
 }
 
 /** True when the model can run without a download or install; also true while the status is unknown. */

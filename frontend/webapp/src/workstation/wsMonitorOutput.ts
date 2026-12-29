@@ -3,30 +3,23 @@ import { TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
 import type { MonitorOutputDevice } from '../types/monitorOutput';
-import { showToast } from './wsBridge';
+import { readStored, removeStored, sessionStore, writeStored } from './safeStorage';
+import { showToast } from './toast';
 import { isServerMonitor } from './wsOutputRouting';
 import { globalState } from './wsState';
-import { player } from './wsTransport';
+import { player, stopPlayingInPage } from './wsTransport';
 
 const catalog = new MonitorOutputDeviceCatalog();
 const MISSING_KEY = 'ra.monitorOutput.missingLabel'; // per-tab: a reload must not repeat the same missing-device toast
 
+/** The missing monitor device already reported in this tab; with storage blocked the in-memory flag counts. */
 function readReportedMissing(): string {
-  try {
-    return window.sessionStorage.getItem(MISSING_KEY) ?? '';
-  } catch {
-    return ''; // storage blocked: fall back to the in-memory flag
-  }
+  return readStored(MISSING_KEY, sessionStore) ?? '';
 }
 
+/** Remember which missing device was reported. */
 function writeReportedMissing(label: string): boolean {
-  try {
-    if (label) window.sessionStorage.setItem(MISSING_KEY, label);
-    else window.sessionStorage.removeItem(MISSING_KEY);
-    return true;
-  } catch {
-    return false;
-  }
+  return label ? writeStored(MISSING_KEY, label, sessionStore) : removeStored(MISSING_KEY, sessionStore);
 }
 
 export const monitorOutput = reactive({
@@ -36,6 +29,7 @@ export const monitorOutput = reactive({
   missingLabel: readReportedMissing(), // label already reported as missing; suppresses repeat toasts across reloads
 });
 
+/** Read the outputs of the browser. */
 export async function refreshMonitorOutputs(): Promise<boolean> {
   const listing = await catalog.listOutputs();
   monitorOutput.devices = listing.devices;
@@ -43,6 +37,7 @@ export async function refreshMonitorOutputs(): Promise<boolean> {
   return true;
 }
 
+/** Ask for access so that the device names show. */
 export async function grantMonitorOutputLabels(): Promise<boolean> {
   await catalog.requestLabels();
   await refreshMonitorOutputs();
@@ -54,11 +49,16 @@ export async function grantMonitorOutputLabels(): Promise<boolean> {
   return true;
 }
 
+/** Play the monitor on the output with this name; when the app plays it itself, this page plays nothing. */
 export async function applyMonitorOutput(label: string): Promise<boolean> {
-  if (!monitorOutput.routingSupported || isServerMonitor()) return false; // server monitor: no browser sink
+  if (isServerMonitor()) {
+    await stopPlayingInPage();
+    return false;
+  }
+  if (!monitorOutput.routingSupported) return false;
   await refreshMonitorOutputs();
   const sinkId = catalog.resolveSinkId(label, monitorOutput.devices);
-  const found = catalog.isDefaultLabel(label) || sinkId !== MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
+  const found = !label || sinkId !== MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
   if (!found && monitorOutput.missingLabel !== label) {
     const msg = monitorOutput.labelsHidden
       ? `Monitor plays on the OS default. If "${label}" is connected, open Settings → Show device names to route to it.`
@@ -70,6 +70,7 @@ export async function applyMonitorOutput(label: string): Promise<boolean> {
   return player.setOutputDevice(sinkId);
 }
 
+/** Follow outputs that come and go; returns the function that stops it. */
 export function initMonitorOutputWatcher(): () => void {
   player.setSinkFallbackHandler(() => {
     showToast('Could not open the selected monitor device; playing on the OS default.', 'error', TOAST_LONG_MS);

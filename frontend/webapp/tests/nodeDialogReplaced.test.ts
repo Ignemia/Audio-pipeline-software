@@ -2,20 +2,21 @@
 // neither its OK nor its Cancel may write the old values back.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, requests, settle, writes, type SentRequest } from './appHarness.ts';
+import { answers, requests, resetPage, settle, writes, type SentRequest } from './appHarness.ts';
 
-const { bridge, globalState, nodeStates, popup } = await import('../src/workstation/wsState.ts');
-const { loadInitialState, refreshDspHealth } = await import('../src/workstation/wsBridge.ts');
+const { audioDevices } = await import('../src/workstation/audioDevices.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { globalState, nodeStates, popup } = await import('../src/workstation/wsState.ts');
+const { loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
-const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/wsGlobalPopup.ts');
-const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import(
-  '../src/workstation/wsPopup.ts'
-);
-const { PREVIEW_DEBOUNCE_MS, resetAllSettings, syncNodeParams } = await import('../src/workstation/wsSync.ts');
+const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
+const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import('../src/workstation/wsPopup.ts');
+const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
+const { PREVIEW_DEBOUNCE_MS, syncNodeParams } = await import('../src/workstation/nodeParamQueue.ts');
 const { eqPresetState } = await import('../src/workstation/eqPresetStore.ts');
-const { EQ_PRESETS_PATH } = await import('../src/constants/eqPresetConstants.ts');
+const { API_PATHS } = await import('../src/constants/apiPaths.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
-const { applyProfile } = await import('../src/workstation/profilesApi.ts');
+const { applyProfile } = await import('../src/workstation/profilesStore.ts');
 
 const MICS = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
 const OLD_THRESH = -40;
@@ -77,8 +78,9 @@ beforeEach(async () => {
   cancelNodePopup();
   discardSettings();
   await settle();
-  bridge.online = true;
-  bridge.inputDevices = MICS;
+  resetPage();
+  connection.online = true;
+  audioDevices.inputDevices = MICS;
   globalState.mic = 'Old mic';
   globalState.appMode = 'basic';
   answers['GET /api/devices'] = { data: { inputs: MICS } };
@@ -135,13 +137,12 @@ for (const [name, button] of BUTTONS) {
   });
 
   test(`${name} after the app restarted sends the new values, and the dialog keeps its tab`, async () => {
-    const instance = name === 'OK' ? 10 : 20;
-    answers['GET /api/state'] = { data: { instance } };
+    answers['GET /api/state'] = { data: { instance: 1 } };
     await loadInitialState();
     leaveGateDialogWaiting();
     setNodeConfigMode('adv');
-    answers['GET /api/state'] = { data: { instance: instance + 1, settings: REPLACED } };
-    await refreshDspHealth();
+    answers['GET /api/state'] = { data: { instance: 2, settings: REPLACED } };
+    await pollServerState();
     await settle();
     delete answers['GET /api/state'];
     assert.equal(popup.nodeType, 'gate');
@@ -186,7 +187,7 @@ test('refillNodePopup reloads the EQ library after a restart so curve edits stil
     presets: [{ id: 'flat', title: 'Flat', note: '', hidden: false, curves: { general: [0, 0, 0] } }],
     own: [],
   };
-  answers[`GET ${EQ_PRESETS_PATH}`] = { data: eqLibrary };
+  answers[`GET ${API_PATHS.eqPresets}`] = { data: eqLibrary };
   answers['GET /api/state'] = { data: { instance: 30 } };
   await loadInitialState();
   nodeStates.eq = {
@@ -225,10 +226,10 @@ test('refillNodePopup reloads the EQ library after a restart so curve edits stil
       },
     },
   };
-  await refreshDspHealth();
+  await pollServerState();
   await settle();
   delete answers['GET /api/state'];
-  assert.equal(requests.some((request) => request.method === 'GET' && request.path === EQ_PRESETS_PATH), true);
+  assert.equal(requests.some((request) => request.method === 'GET' && request.path === API_PATHS.eqPresets), true);
   assert.ok(eqPresetState.library);
   assert.equal(popup.tempState?._activePreset, 'flat');
   (popup.tempState!.gains as number[])[0] = 6;

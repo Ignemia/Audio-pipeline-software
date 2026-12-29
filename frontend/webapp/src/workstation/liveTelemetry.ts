@@ -1,35 +1,53 @@
-// Shared helpers for popup live readouts (legacy NodeTelemetryReadoutPresenter formatting).
-import { CompressorUiConstants as CU, SILENCE_TEXT } from '../constants/dspUiConstants.ts';
+// Shared readers and formatting helpers for the live readouts of the cards and node popups.
+import { clampNumber } from '../../../shared/src/types/common.ts';
+import { CompressorUiConstants } from '../constants/compressorUiConstants.ts';
+import { LevelMeterUiConstants, SILENCE_TEXT } from '../constants/levelMeterUiConstants.ts';
+import { num } from './apiValues.ts';
 import { withMinusSign } from './minusSign.ts';
+import type { Metrics, TelemetryPacket } from './telemetryPacket.ts';
 
-export type Metrics = Record<string, unknown>;
-
-export function nodeCustomMetrics(telem: Record<string, unknown> | null, nodeId: string): Metrics | null {
-  if (!telem) return null;
-  const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
-  const node = map[nodeId];
-  return node && node.custom_metrics ? (node.custom_metrics as Metrics) : null;
+/** The own values of a node in this packet; null without them. */
+export function nodeCustomMetrics(telem: TelemetryPacket | null, nodeId: string): Metrics | null {
+  return telem?.node_metrics?.[nodeId]?.custom_metrics ?? null;
 }
 
-// Legacy updateComp ran on every poll once telemetry existed, using {} when the node had no metrics.
-export function compMetrics(telem: Record<string, unknown> | null): Metrics | null {
-  if (!telem) return null;
-  return nodeCustomMetrics(telem, 'comp') ?? {};
+/** The ends of the pipeline, which have level meters. */
+export type LevelSide = 'input' | 'output';
+
+/** One level of an end: the node's own value, else the packet's, else the floor for none. */
+function sideDbfs(telem: TelemetryPacket | null, side: LevelSide, kind: 'peak' | 'rms'): number {
+  const overallDb = num(telem?.[`${side}_${kind}_dbfs`], LevelMeterUiConstants.NO_LEVEL_DBFS);
+  return num(telem?.node_metrics?.[side]?.[`${kind}_dbfs`], overallDb);
 }
 
-export function dbText(value: unknown, suffix: string): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return `-- ${suffix}`;
-  return `${value.toFixed(1)} ${suffix}`;
+/** The peak level of the input or output. */
+export function peakDbfs(telem: TelemetryPacket | null, side: LevelSide): number {
+  return sideDbfs(telem, side, 'peak');
 }
 
-export function lufsText(value: unknown): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return CU.LUFS_NO_READING_TEXT;
-  if (value <= CU.LUFS_SILENCE_GATE) return SILENCE_TEXT;
+/** The average (RMS) level of the input or output. */
+export function rmsDbfs(telem: TelemetryPacket | null, side: LevelSide): number {
+  return sideDbfs(telem, side, 'rms');
+}
+
+/** How much of a level bar that starts at `floorDb` a level fills, from 0 to 100. */
+export function levelPercent(db: number, floorDb = LevelMeterUiConstants.FLOOR_DBFS): number {
+  return clampNumber(((db - floorDb) / -floorDb) * 100, 0, 100);
+}
+
+/** DC offset and headroom of an input or output; dashes when the node reports none. */
+export function ioTexts(dcOffset: number | null, headroomDb: number | null): { dc: string; headroom: string } {
+  return { dc: dcOffset === null ? '--' : dcOffset.toFixed(6), headroom: dbText(headroomDb, 'dB') };
+}
+
+/** A level with its unit, or dashes without a number. */
+export function dbText(value: number | null, suffix: string): string {
+  return value === null ? `-- ${suffix}` : `${value.toFixed(1)} ${suffix}`;
+}
+
+/** A loudness as text; silence and no reading have their own words. */
+export function lufsText(value: number | null): string {
+  if (value === null) return CompressorUiConstants.LUFS_NO_READING_TEXT;
+  if (value <= CompressorUiConstants.LUFS_SILENCE_GATE) return SILENCE_TEXT;
   return withMinusSign(`${value.toFixed(1)} LUFS`);
-}
-
-// Legacy updateLimiter likewise ran with {} when the limiter reported no custom metrics.
-export function limiterMetrics(telem: Record<string, unknown> | null): Metrics | null {
-  if (!telem) return null;
-  return nodeCustomMetrics(telem, 'limiter') ?? {};
 }

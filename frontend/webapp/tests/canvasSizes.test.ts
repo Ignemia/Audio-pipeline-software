@@ -2,12 +2,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import './appHarness.ts';
+
+const { createDefaultNodePositions } = await import('../src/constants/pipelineDefaults.ts');
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const python = read('../../../src/config/canvas_layout_constants/canvas_layout_constants.py');
-const cardStyle = read('../src/styles/sv-4-nodes.styl').match(/^\.ra-audio-node \{\n([^}]*)\}/m)?.[1] ?? '';
-// Read as text: the module's own imports are written for Vite, not for Node.
-const page = read('../src/constants/pipelineDefaults.ts').match(/createDefaultNodePositions\(\)[^{]*\{([\s\S]*?)\n\}/)?.[1] ?? '';
+const cardStyle = read('../src/styles/node-card.styl').match(/^\.ra-node \{\n([^}]*)\}/m)?.[1] ?? '';
+const page = createDefaultNodePositions();
 
 test('the card has the size the server arranges with', () => {
   for (const [side, name] of [['width', 'CARD_WIDTH'], ['height', 'CARD_HEIGHT']]) {
@@ -19,13 +21,24 @@ test('the card has the size the server arranges with', () => {
 
 test('the default places are the same on both sides', () => {
   const places = [...(python.match(/GRID_PLACES[^=]*= \(\n([\s\S]*?)\n    \)/)?.[1] ?? '').matchAll(/\(([\d.]+), ([\d.]+)\)/g)];
+  // The server keys its places by the names of NodeIds; the ids themselves are declared there.
+  const nodeIds = read('../../../src/dsp_core/node_ids/node_ids.py');
   const server = Object.fromEntries(
-    [...python.matchAll(/"node-([a-z-]+)": GRID_PLACES\[(\d+)\]/g)].map(([, id, index]) => {
+    [...python.matchAll(/NodeIds\.([A-Z_]+): GRID_PLACES\[(\d+)\]/g)].map(([, name, index]) => {
+      const id = nodeIds.match(new RegExp(`^    ${name}: str = "([a-z_]+)"`, 'm'))?.[1];
+      assert.ok(id, name);
       const place = places[Number(index)];
-      return [id.replaceAll('-', '_'), { x: Number(place[1]), y: Number(place[2]) }];
+      return [id, { x: Number(place[1]), y: Number(place[2]) }];
     })
   );
   assert.equal(places.length, 12);
-  const shown = [...page.matchAll(/^ {4}([a-z_]+): \{ x: ([\d.]+), y: ([\d.]+) \},$/gm)];
-  assert.deepEqual(Object.fromEntries(shown.map(([, id, x, y]) => [id, { x: Number(x), y: Number(y) }])), server);
+  assert.deepEqual(page, server);
+});
+
+test('the canvas is as wide as the last column of the default places and a card', () => {
+  const columns = Object.values(page).map((place) => place.x);
+  const card = Number(cardStyle.match(/^  width: (\d+)px;/m)?.[1]);
+  const sheet = read('../src/styles/wires.styl');
+  const canvas = sheet.match(/\.ra-wires \{[^}]*?\n  min-width: (\d+)px;/)?.[1];
+  assert.equal(Number(canvas), Math.max(...columns) + card);
 });

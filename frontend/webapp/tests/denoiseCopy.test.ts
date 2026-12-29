@@ -2,17 +2,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DenoiseModel, DenoiseStatus } from '../src/workstation/denoiseApi.ts';
-import './appHarness.ts';
+import { answers } from './appHarness.ts';
 
 const { failedDownloads } = await import('../src/components/panels/denoiseCopy.ts');
-const { needsNpuInstall } = await import('../src/components/panels/denoiseDevices.ts');
+const { denoiseStore, refreshDenoiseStatus } = await import('../src/workstation/denoiseStore.ts');
+const { findDevice, needsNpuInstall } = await import('../src/components/panels/denoiseDevices.ts');
 
 const model = (title: string, error: string, state = 'failed'): DenoiseModel => ({ title, error, state }) as DenoiseModel;
 
+/** The state the page builds from a server answer. */
+async function statusFrom(data: Record<string, unknown>): Promise<DenoiseStatus> {
+  answers['GET /api/denoise/status'] = { data };
+  assert.equal(await refreshDenoiseStatus(), true);
+  return denoiseStore.status as DenoiseStatus;
+}
+
 /** A computer with a processor and an AI processor; suggested is the key of the device the server suggests. */
-function computer(suggested: string, npu = { present: true, installed: false }): DenoiseStatus {
+function computer(suggested: string, npu = { present: true, installed: false }): Promise<DenoiseStatus> {
   const devices = [{ key: 'cpu', kind: 'cpu' }, { key: 'npu', kind: 'npu' }];
-  return { devices, recommended_device: suggested, npu } as unknown as DenoiseStatus;
+  return statusFrom({ devices, recommended_device: suggested, npu });
 }
 
 test('failed downloads give one line per reason', () => {
@@ -21,12 +29,17 @@ test('failed downloads give one line per reason', () => {
   assert.deepEqual(failedDownloads([...sameReason, model('D', 'Disk full')]), ['A, B: No network', 'D: Disk full']);
 });
 
-test('the install command is needed while the AI processor is chosen or suggested', () => {
-  assert.equal(needsNpuInstall(computer('cpu'), 'npu'), true);
-  assert.equal(needsNpuInstall(computer('npu'), 'auto'), true);
-  assert.equal(needsNpuInstall(computer('cpu'), 'auto'), false);
-  assert.equal(needsNpuInstall(computer('npu'), 'cpu'), false);
-  assert.equal(needsNpuInstall(computer('npu', { present: true, installed: true }), 'npu'), false);
-  assert.equal(needsNpuInstall(computer('npu', { present: false, installed: false }), 'npu'), false);
+test('the old key "gpu" means any graphics, a Mac\'s included', async () => {
+  const mac = await statusFrom({ devices: [{ key: 'cpu', kind: 'cpu' }, { key: 'apple', kind: 'apple_gpu' }] });
+  assert.equal(findDevice(mac, 'gpu')?.key, 'apple');
+});
+
+test('the install command is needed while the AI processor is chosen or suggested', async () => {
+  assert.equal(needsNpuInstall(await computer('cpu'), 'npu'), true);
+  assert.equal(needsNpuInstall(await computer('npu'), 'auto'), true);
+  assert.equal(needsNpuInstall(await computer('cpu'), 'auto'), false);
+  assert.equal(needsNpuInstall(await computer('npu'), 'cpu'), false);
+  assert.equal(needsNpuInstall(await computer('npu', { present: true, installed: true }), 'npu'), false);
+  assert.equal(needsNpuInstall(await computer('npu', { present: false, installed: false }), 'npu'), false);
   assert.equal(needsNpuInstall(null, 'npu'), false);
 });

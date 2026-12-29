@@ -1,0 +1,29 @@
+// The parts every level meter is made of: its track, its fill and the lines that mark a level.
+meter-track(height, back = token-mix('bg-inset', 85%), edge = token-mix('text-muted-soft', 25%)) {
+  position: relative;
+  height: height;
+  background: back;
+  border: 1px solid edge;
+  overflow: hidden;
+}
+
+meter-fill() {
+  height: 100%;
+  width: 0%;
+  background: var(--status-success);
+  transition: width 0.06s linear;
+}
+
+// Where a line stands: over the whole height, and never in the pointer's way
+meter-line() {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+meter-marker(token) {
+  meter-line()
+  width: 2px;
+  background: unquote('var(--' + token + ')');
+}

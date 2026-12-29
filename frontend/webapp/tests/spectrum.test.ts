@@ -1,5 +1,6 @@
 // M15: the live spectrum behind the equalizer curve (plan RTA-R10, U1 to U3).
 import assert from 'node:assert/strict';
+import { API_PATHS } from '../src/constants/apiPaths.ts';
 import { test } from 'node:test';
 import { EQ_MAX_DB } from '../src/constants/eqLimits.ts';
 import { dbToY, PLOT_MARGIN, xOfHz } from '../src/workstation/eqView.ts';
@@ -10,10 +11,10 @@ import {
 import { readChoice, SHOW_KEY, spectrumPrefs, toggleViewAb, VIEW_AB_KEY, writeChoice } from '../src/workstation/spectrumPrefs.ts';
 import {
   fallFrame, isWithoutAudio, parseSpectrumMessage, SpectrumStream, SPECTRUM_FALL_DB_PER_S, SPECTRUM_FALL_STEP_DB, SPECTRUM_FALL_STEP_MS,
-  SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS, SPECTRUM_STREAM_URL,
-  wantsSpectrumStream,
+  SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS, wantsSpectrumStream,
 } from '../src/workstation/spectrumStream.ts';
-import type { SpectrumFrame, SpectrumSource } from '../src/workstation/spectrumStream.ts';
+import type { EventStreamSource } from '../src/workstation/reconnectingEventSource.ts';
+import type { SpectrumFrame } from '../src/workstation/spectrumStream.ts';
 
 const frame: SpectrumFrame = { seq: 1, active: true, freqs: [100, 1000], before: [-40, -50], after: [-30, -60] };
 /** One valid message of the stream, with some fields replaced. */
@@ -155,15 +156,18 @@ test('broken or missing storage leaves the choices usable', () => {
 });
 
 test('the stream is wanted only for a visible equalizer popup with Spectrum on and a backend', () => {
-  const open = { eqPopupOpen: true, showSpectrum: true, online: true, hidden: false };
+  const open = { eqPopupOpen: true, graphShown: true, showSpectrum: true, online: true, hidden: false };
   assert.equal(wantsSpectrumStream(open), true);
-  for (const change of [{ eqPopupOpen: false }, { showSpectrum: false }, { online: false }, { hidden: true }]) {
+  const changes = [
+    { eqPopupOpen: false }, { graphShown: false }, { showSpectrum: false }, { online: false }, { hidden: true },
+  ];
+  for (const change of changes) {
     assert.equal(wantsSpectrumStream({ ...open, ...change }), false, JSON.stringify(change));
   }
 });
 
 /** An EventSource whose messages and failures the test sends. */
-class FakeSource implements SpectrumSource {
+class FakeSource implements EventStreamSource {
   readyState = 1;
   closed = false;
   onopen: ((ev: Event) => unknown) | null = null;
@@ -188,7 +192,7 @@ function harness() {
   let nextId = 0;
   const stream = new SpectrumStream({
     openSource: (url) => {
-      assert.equal(url, SPECTRUM_STREAM_URL);
+      assert.equal(url, API_PATHS.spectrumStream);
       sources.push(new FakeSource());
       return sources[sources.length - 1];
     },

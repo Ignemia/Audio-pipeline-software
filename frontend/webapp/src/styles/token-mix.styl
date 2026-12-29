@@ -1,4 +1,22 @@
 // A design token mixed with another colour. Stylus reads the "in" of color-mix() as an operator.
-token-mix(name, share, base = 'transparent')
+token-mix(name, share, base = 'transparent') {
   under = base == 'transparent' ? base : 'var(--' + base + ')'
   unquote('color-mix(in srgb, var(--' + name + ') ' + share + ', ' + under + ')')
+}
+
+// The three shares a status colour is mixed with: behind the text, on the edge and as the glow around it.
+$tint-fill = 18%
+$tint-edge = 55%
+$tint-glow = 40%
+
+// One state looks the same everywhere: edge and text in the colour of the state, ...
+state-edge(token, text = token) {
+  border-color: token-mix(token, $tint-edge)
+  color: unquote('var(--' + text + ')')
+}
+
+// ... and behind them its faint fill, where the element has one.
+state-tint(token, text = token) {
+  background: token-mix(token, $tint-fill)
+  state-edge(token, text)
+}

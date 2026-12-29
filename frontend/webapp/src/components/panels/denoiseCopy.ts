@@ -2,6 +2,10 @@
 import type { DenoiseDevice, DenoiseModel, DenoiseStatus } from '../../workstation/denoiseApi';
 import { denoiseEngineName } from '../../constants/denoiseConstants';
 
+const NPU_NEEDS_DOWNLOAD = 'The AI processor needs an extra download first.';
+export const NPU_HINT_ON_MODELS_TAB = `${NPU_NEEDS_DOWNLOAD} The command is on the Models tab.`;
+export const NPU_HINT_RUN_COMMAND = `${NPU_NEEDS_DOWNLOAD} Run this command in the app folder:`;
+
 /** The text with exactly one full stop at its end. */
 const sentence = (text: string): string => `${text.replace(/\.$/, '')}.`;
 

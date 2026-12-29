@@ -1,0 +1,232 @@
+// A setting in a node's dialog: its card, name, value, slider and scale.
+
+// A setting: its name on top, the control, and the value at the bottom right
+.ra-param-card {
+  border: 1px solid transparent;
+  position: relative;
+  background: var(--bg-surface);
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px 7px;
+}
+
+.ra-subtabs__panel .ra-param-card {
+  background: var(--bg-chip);
+}
+
+.ra-subtabs__panel > .ra-param-card:only-child {
+  grid-column: 1 / -1;
+}
+
+.ra-param-card__head {
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: var(--size-base);
+}
+
+.ra-param-card__head.ra-check-row {
+  ra-flex-row(8px)
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.ra-param-card > .ra-param-card__head {
+  display: contents;
+}
+
+// A checkbox stays on the line of its text
+.ra-param-card > .ra-param-card__head.ra-check-row {
+  display: flex;
+}
+
+.ra-param-card__name {
+  ra-flex-row(8px)
+}
+
+.ra-param-card__head--spaced > .ra-param-card__name {
+  margin-top: 10px;
+}
+
+.ra-param-card > .ra-param-card__head > .ra-param-card__name {
+  align-self: flex-start;
+  margin-bottom: 8px;
+}
+
+// A name in a card: of a setting, or of a model in the model list
+.ra-param-card > .ra-param-card__head > .ra-param-card__name, .ra-denoise-model > .ra-param-card__name {
+  color: var(--text-primary);
+  font-size: var(--size-large);
+  font-weight: 700;
+  line-height: 17px;
+}
+
+// The name alone needs less room above its control than a name with a value below the control
+.ra-modal__window--node .ra-param-card:not(:has(.ra-param-card__value)) > .ra-param-card__head > .ra-param-card__name {
+  margin-bottom: 4px;
+}
+
+.ra-param-card__value {
+  color: var(--accent-light);
+  font-weight: 600;
+}
+
+.ra-param-card > .ra-param-card__head > .ra-param-card__value {
+  order: 1;
+  align-self: flex-end;
+  margin-top: auto;
+  padding-top: 5px;
+  font-size: var(--size-base);
+  font-weight: 600;
+  line-height: 13px;
+  white-space: nowrap;
+}
+
+.ra-param-card > .ra-param-card__head > .ra-param-card__value:not(.ra-vout__status) {
+  color: var(--text-secondary);
+}
+
+.ra-param-card__slider {
+  width: 100%;
+}
+
+.ra-segments + .ra-param-card__slider {
+  margin-top: 18px;
+}
+
+.ra-param-card--wide {
+  grid-column: 1 / -1;
+}
+
+// The grid the cards stand in
+.ra-param-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.ra-modal__window--node:has(.ra-live-card--aec) .ra-param-grid {
+  gap: 10px;
+}
+
+.ra-param-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ra-param-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--text-dim);
+  font-size: var(--size-small);
+}
+
+// Every mark in the same cell, which is as wide as the slider; RaSliderScale.vue moves each to its value.
+.ra-param-scale--placed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ra-param-scale--placed > span {
+  position: relative;
+  grid-area: 1 / 1;
+  justify-self: start;
+  white-space: nowrap;
+}
+
+// Yell clamp and microphone spacing: a small note under the control
+.ra-param-note__value {
+  color: var(--status-amber);
+}
+
+.ra-hint.ra-param-note {
+  margin-top: 4px;
+  line-height: 1.2;
+  color: var(--text-dim);
+  font-size: var(--size-small);
+}
+
+// Noise Gate detection: the sidechain's three sliders in one row
+.ra-gate-sidechain {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 14px;
+}
+
+.ra-hpf-curve {
+  aspect-ratio: 358 / 138;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+
+.ra-hpf-curve canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.is-compact .ra-modal__window--node .ra-param-card {
+  padding: 6px 12px;
+}
+
+.is-compact .ra-modal__window--node .ra-denoise-device > .ra-param-card__head {
+  grid-column: 1;
+}
+
+.is-compact .ra-modal__window--node .ra-denoise-device > .ra-param-card__head:first-child {
+  grid-row: 1;
+}
+
+.is-compact .ra-modal__window--node .ra-param-card > .ra-param-card__head > .ra-param-card__name {
+  margin-bottom: 4px;
+  font-size: var(--size-medium);
+  line-height: 15px;
+}
+
+.is-compact .ra-modal__window--node .ra-denoise-device > .ra-param-card__head--spaced > .ra-param-card__name {
+  margin-top: 0;
+}
+
+.is-compact .ra-denoise-model > .ra-param-card__name {
+  font-size: var(--size-medium);
+  line-height: 15px;
+}
+
+.is-compact .ra-modal__window--node .ra-param-card > .ra-param-card__head > .ra-param-card__value:not(.ra-vout__status):not(.ra-param-card__value--below) {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+  margin: 0;
+  padding: 0;
+  font-size: var(--size-small);
+  line-height: 15px;
+}
+
+.is-compact .ra-modal__window--node .ra-param-card__select {
+  height: 28px;
+}
+
+.is-compact .ra-modal__window--node .ra-denoise-device > .ra-param-card__head--spaced {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.is-compact .ra-modal__window--node .ra-param-grid {
+  gap: 6px;
+}
+
+// The value is beside the name here: each of the three cards gets the width its own name and longest value need.
+.is-compact .ra-gate-sidechain {
+  grid-template-columns: 1.11fr 0.98fr 1fr;
+  gap: 6px;
+}
+
+.is-compact .ra-hpf-curve {
+  aspect-ratio: auto;
+  height: 110px;
+}
