@@ -8,6 +8,7 @@ class SpeechGateConstants:
     """Bounds, defaults, model pins and messages for SpeechGateNode."""
 
     DEFAULT_NAME: str = "Speech Gate"
+    LOG_COMPONENT: str = "speech_gate"
     MODEL_SAMPLE_RATE: int = 16000
 
     # Silero VAD v5 (MIT), fetched by the user, never redistributed.
@@ -128,6 +129,8 @@ class SpeechGateConstants:
     MSG_WORKER_CONFIGURE_FAILED: str = "VAD worker configure failed"
     MSG_WORKER_START_FAILED: str = "VAD worker start failed"
     MSG_WORKER_STOP_FAILED: str = "VAD worker stop failed"
+    MSG_DETECTOR_FAILED: str = "Speech detection failed"
+    MSG_DETECTOR_REPLACED: str = "The chosen speech detector could not load, another one runs"
     MSG_RUNNER_FAILED: str = "VAD runner creation failed"
     MSG_SILERO_LOAD_FAILED: str = "Silero load failed"
     MSG_BACKEND_SWITCH_FAILED: str = "Backend switch failed"

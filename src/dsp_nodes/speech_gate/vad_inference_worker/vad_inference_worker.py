@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from src.common import WorkerThread
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, DspLog, ServiceResult, StatusCode
 from src.dsp_math import (
     DspUnitConverter,
     MonoHopFramer,
@@ -25,8 +25,8 @@ class VadInferenceWorker:
     The DSP thread only calls m_push (ring write, drop-newest when full) and m_drain_hops.
     Both modes queue the effective probability (speech, or max(speech, singing) when singing
     opens the gate) of every hop in a hop queue, so the DSP thread steps the decision once per
-    hop (KD-018 C1). Any runner exception latches a fault until m_reset so the node can apply
-    its fail policy.
+    hop (KD-018 C1). Any exception on the way to a decision latches a fault until m_reset, so
+    the node can apply its fail policy, and is logged once.
     """
 
     def __init__(self, ring_capacity: int = SpeechGateConstants.SAMPLE_RING_CAPACITY) -> None:
@@ -53,7 +53,8 @@ class VadInferenceWorker:
             self.__m_dropped_hops: int = 0
             self.__m_runner: Any = None
             self.__m_fault: bool = False
-            self.__m_fault_message: str = ""
+            self.__m_is_inline: bool = True  # detection runs on the audio thread
+            self.__m_log_slot: int = DspLog.s_RegisterComponent(SpeechGateConstants.LOG_COMPONENT)
             self.__m_singing_opens: bool = False
             self.__m_last_inference_us: float = 0.0
             self.__m_dropped: int = 0
@@ -139,6 +140,7 @@ class VadInferenceWorker:
         MAX_BLOCK_SAMPLES at a time so that it cannot overflow.
         """
         try:
+            self.__m_is_inline = True
             self.__m_hop_queue.m_skip(self.__m_hop_queue.m_available_read())
             return self.__m_consume(audio_buffer[:sample_count])
         except Exception:
@@ -159,7 +161,7 @@ class VadInferenceWorker:
             pass
 
     def __m_consume(self, samples: np.ndarray) -> int:
-        """Resample, frame and infer; returns hops processed."""
+        """Resample, frame and infer; returns hops processed. A failure latches the fault."""
         try:
             hops = 0
             for _ in self.__m_source.m_hops(samples, self.__m_hop):
@@ -168,29 +170,41 @@ class VadInferenceWorker:
                     self.__m_queue_hop(probability)
                 hops += 1
             return hops
-        except Exception:
+        except Exception as exc:
+            self.__m_latch_fault(exc)
             return 0
         finally:
             pass
 
+    def __m_latch_fault(self, exc: Exception) -> bool:
+        """Remember the failure and log it once; the audio thread may only push an event."""
+        try:
+            if self.__m_fault:
+                return False
+            self.__m_fault = True
+            if self.__m_is_inline:
+                return DspLog.s_RtException(self.__m_log_slot, exc)
+            return DspLog.s_Error(
+                SpeechGateConstants.MSG_DETECTOR_FAILED, SpeechGateConstants.LOG_COMPONENT, exc=exc
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_infer_hop(self) -> float | None:
-        """Return p_eff of the framed hop, or None; a runner exception latches the fault."""
+        """Return p_eff of the framed hop, or None while no detector can answer."""
         try:
             runner = self.__m_runner
             if runner is None or self.__m_fault or not runner.m_is_ready():
                 return None
             started_ns = time.perf_counter_ns()
-            try:
-                runner.m_infer_into(self.__m_hop, self.__m_out)
-            except Exception as exc:
-                self.__m_fault = True
-                self.__m_fault_message = str(exc)
-                return None
+            runner.m_infer_into(self.__m_hop, self.__m_out)
             spent_ns = time.perf_counter_ns() - started_ns
             self.__m_last_inference_us = spent_ns / DspBaseConstants.NS_PER_US
             return self.__m_effective_probability(runner)
-        except Exception:
-            return None
+        except Exception as exc:
+            raise RuntimeError(f"Detector failed: {exc}") from exc
         finally:
             pass
 
@@ -227,6 +241,7 @@ class VadInferenceWorker:
         priority = AudioThreadPriority()
         try:
             priority.m_raise()
+            self.__m_is_inline = False
             idle_s = SpeechGateConstants.WORKER_IDLE_SLEEP_MS / DspBaseConstants.MS_PER_SEC
             while self.__m_thread.m_begin_round():
                 avail = min(self.__m_ring.m_available_read(), self.__m_drain.shape[0])
@@ -237,8 +252,7 @@ class VadInferenceWorker:
                 self.__m_consume(self.__m_drain[:avail])
             return 0
         except Exception as exc:
-            self.__m_fault = True
-            self.__m_fault_message = f"VAD worker crashed: {exc}"
+            self.__m_latch_fault(exc)
             return 1
         finally:
             priority.m_restore()
@@ -301,7 +315,6 @@ class VadInferenceWorker:
             if self.__m_runner is not None:
                 self.__m_runner.m_reset()
             self.__m_fault = False
-            self.__m_fault_message = ""
             self.__m_last_inference_us = 0.0
             return True
         except Exception:
@@ -310,20 +323,11 @@ class VadInferenceWorker:
             pass
 
     def m_has_fault(self) -> bool:
-        """Return True after a runner exception (latched until m_reset)."""
+        """Return True after a failed detection (latched until m_reset)."""
         try:
             return self.__m_fault
         except Exception:
             return True
-        finally:
-            pass
-
-    def m_get_fault_message(self) -> str:
-        """Return the latched fault text."""
-        try:
-            return self.__m_fault_message
-        except Exception:
-            return ""
         finally:
             pass
 

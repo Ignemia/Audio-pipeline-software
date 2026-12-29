@@ -2,7 +2,7 @@
 
 from typing import ClassVar
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspLog, ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.heuristic_vad_runner import HeuristicVadRunner
 from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
@@ -73,6 +73,12 @@ class VadRunnerFactory(IVadRunnerFactory):
             runner = res.m_get_data()
             if res.m_is_ok() and runner is not None:
                 return runner
+            DspLog.s_Warning(
+                SpeechGateConstants.MSG_DETECTOR_REPLACED,
+                SpeechGateConstants.LOG_COMPONENT,
+                backend=str(backend),
+                reason=res.m_get_message(),
+            )
             if backend == VadBackendId.RESONANT_CNN:
                 silero = VadRunnerFactory.s_Create(VadBackendId.SILERO_ONNX, "")
                 fallback = silero.m_get_data()
