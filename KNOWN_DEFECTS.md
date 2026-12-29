@@ -410,6 +410,7 @@ Found on 2026-12-29. The check itself is right: the learning (shadow) filter rea
 - **Why the filter is wrong**: in this loop the speakers play the user's own voice, 95 ms late. A held vowel looks like its own echo, so the filter takes part of the voice for echo. Before the resets of speaker 1 the voice is 7 to 13 dB above the echo. The leakage estimate of the learning step counts the voice as echo that is left over and rises to as much as `0.9`, so the filter learns fast from it. While the voice is loud this does not show. When the voice falls, the wrong estimate is louder than the whole microphone.
 - **Proof**: the recorded loop played again into a fresh canceller, four windows. As it was: one reset each, echo reduced by 3.3 to 4.9 dB. With the voice taken out: no reset, 17 to 21 dB. With another person's voice, equally loud: no reset, 6.1 to 7.3 dB.
 - The same cause keeps the `+5 dB` case above from passing: while the user speaks, only 5.7 dB of the echo is removed (mean of 30 windows).
+- **A headset with the own voice on the monitor is hit harder**, also without any echo, because the speaker signal is the user's own voice there too. Measured on the filter alone, monitor 95 ms late, three speakers, 20 s each: `19` to `35` resets; the voice loses 0.2 to 0.6 dB on average and 1.0 to 4.5 dB in the worst second. Without the reset check the loss is the same within 0.2 dB, so the learning costs the voice, not the reset.
 - **What a reset does**: it copies the filter in use into the learning one. It is not heard directly. The other guard (`FG_DIV_DECAY`) has often just shrunk the filter in use at these moments, so part of what was learned is lost. In the second after a reset the echo left over is about the same as without the reset in seven of nine windows, and 6 and 8 dB louder in the other two. Two resets while the echo reduction is below 5 dB make `DelayLockSupervisor` look for the delay again.
 
 #### Resolution
@@ -423,7 +424,6 @@ Found on 2026-12-29. The check itself is right: the learning (shadow) filter rea
 | Leakage from how error and echo move together (Valin 2007) | 8 | 5.8 dB | the same; speech at `+5 dB` much worse (correlation 0.43 to 0.73) |
 
 - Fewer resets would only hide the cause. A real fix must stop the filter from learning the user's own voice, for example by removing the shape of the voice before learning (PEM-AFROW, **[AEC-14]** in `docs/dsp_research/acoustic_echo_cancellation.md`, section 2.5, left out there on purpose). That changes the golden vectors of the canceller and needs a plan and the maintainer's approval.
-- With a headset little of the user's own voice should get back into the microphone, so this should matter mostly with open speakers (not measured).
 - The strict `xfail` on the `+5 dB` case stays: that case still fails (correlation `0.867`, limit `0.88`).
 
 ---
