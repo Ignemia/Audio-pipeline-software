@@ -266,7 +266,7 @@ class TestDeviceDiscoveryService:
 
             assert [d.m_get_index() for d in svc.m_get_cached_devices()] == [0, 1, 2, 3, 4]
             payload = svc.m_build_api_payload()
-            assert payload[DeviceJsonKeys.HOST_API] == names[0]
+            assert payload[DeviceJsonKeys.HOST_API] == ", ".join(names)  # the list holds both
             assert payload[DeviceJsonKeys.DEFAULT_INPUT_INDEX] == 4
             assert payload[DeviceJsonKeys.DEFAULT_OUTPUT_INDEX] == 3
         except Exception:
