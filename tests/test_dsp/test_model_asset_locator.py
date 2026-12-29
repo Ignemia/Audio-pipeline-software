@@ -62,7 +62,7 @@ class TestModelAssetLocator:
     def test_pinned_constants_match_the_audited_model(self) -> None:
         """Locator pins the audited SHA-256 and size from the research dossier."""
         try:
-            assert SpeechGateConstants.SILERO_SHA256.upper() == K.SILERO_SHA256
+            assert InferenceConstants.SILERO_SHA256.upper() == K.SILERO_SHA256
             assert SpeechGateConstants.SILERO_HOP_SAMPLES == K.HOP_SILERO
             assert SpeechGateConstants.SILERO_CONTEXT_SAMPLES == K.SILERO_CONTEXT
             assert tuple(SpeechGateConstants.SILERO_STATE_SHAPE) == K.SILERO_STATE_SHAPE

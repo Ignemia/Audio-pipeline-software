@@ -1,7 +1,6 @@
 """Bounds, defaults, model pins and messages for SpeechGateNode."""
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_math import DspUnitConverter
 
 
@@ -16,14 +15,7 @@ class SpeechGateConstants:
     SILERO_HOP_SAMPLES: int = 512
     SILERO_CONTEXT_SAMPLES: int = 64
     SILERO_STATE_SHAPE: tuple[int, int, int] = (2, 1, 128)
-    SILERO_SHA256: str = InferenceConstants.SILERO_SHA256
-    SILERO_SIZE_BYTES: int = InferenceConstants.SILERO_SIZE_BYTES
-    SILERO_UPSTREAM_COMMIT: str = InferenceConstants.SILERO_UPSTREAM_COMMIT
-    SILERO_UPSTREAM_URL: str = InferenceConstants.SILERO_UPSTREAM_URL
     SILERO_INPUT_NAMES: tuple[str, str, str] = ("input", "state", "sr")
-    SILERO_FILE_NAME: str = InferenceConstants.SILERO_FILE_NAME
-    MODEL_DIR_REL: str = InferenceConstants.MODEL_DIR_REL
-    ONNX_MODULE: str = InferenceConstants.ONNX_MODULE
 
     # Heuristic fallback (voice_activity_hook.md heritage).
     HEURISTIC_HOP_SAMPLES: int = 320
@@ -57,8 +49,6 @@ class SpeechGateConstants:
     ONSET_RISK_HOPS: int = 2
     THRESH_GAP_MIN: float = 0.05
     OFF_THRESH_FLOOR: float = 0.01
-    GEOMETRY_CLOSED_GAIN: float = 1e-6
-    FADE_HALF: float = 0.5
 
     # Parameter domains and defaults.
     MIN_SENSITIVITY: float = 0.0
@@ -121,7 +111,6 @@ class SpeechGateConstants:
         f"[{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}]"
     )
     MSG_INVALID_PATH: str = "modelPath must be a string"
-    MSG_UNKNOWN_PARAM: str = "Unknown speech gate parameter"
     MSG_MODEL_UNKNOWN: str = "The Silero model is missing from the catalog"
     MSG_ONNX_IO: str = "ONNX model inputs do not match the Silero v5 contract"
     MSG_BACKEND_UNKNOWN: str = "Unknown VAD backend"

@@ -12,8 +12,12 @@ from src.api import (
 )
 from src.api.model_download_constants import ModelDownloadConstants
 from src.dsp_core import ServiceResult
-from src.dsp_inference import ModelAssetCatalog, ModelAssetId, PinnedModelFetcher
-from src.dsp_nodes.speech_gate import SpeechGateConstants
+from src.dsp_inference import (
+    InferenceConstants,
+    ModelAssetCatalog,
+    ModelAssetId,
+    PinnedModelFetcher,
+)
 from tests.support.stand_in_model_spec import StandInModelSpec
 
 
@@ -42,7 +46,7 @@ class TestModelDownloadService:
             spec = StandInModelSpec.s_Make(
                 ModelAssetId.SILERO.value,
                 payload,
-                SpeechGateConstants.SILERO_FILE_NAME,
+                InferenceConstants.SILERO_FILE_NAME,
                 sha or "",
             )
 
@@ -51,7 +55,7 @@ class TestModelDownloadService:
                 return PinnedModelFetcher(lambda _u: payload).m_fetch(spec, dest)
 
             return TestModelDownloadService.c_Silero(
-                fetch, str(tmp_path / "models" / SpeechGateConstants.SILERO_FILE_NAME)
+                fetch, str(tmp_path / "models" / InferenceConstants.SILERO_FILE_NAME)
             )
         except Exception:
             raise

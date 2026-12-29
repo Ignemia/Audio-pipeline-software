@@ -7,11 +7,10 @@ from typing import ClassVar
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import ModelAssetLocator, OnnxSessionHost
+from src.dsp_inference import InferenceConstants, ModelAssetLocator, OnnxSessionHost
 from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate.enums import VadBackendId, VadOutputColumn
 from src.dsp_nodes.speech_gate.resonant_cnn_constants import ResonantCnnConstants
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.streaming_cmvn import StreamingCmvn
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
@@ -95,7 +94,7 @@ class ResonantCnnRunner(VadModelRunner):
         """Open the model ('' = default path), validate the streaming contract, size the state."""
         try:
             path = model_path.strip() if model_path else ""
-            if not path or Path(path).name == SpeechGateConstants.SILERO_FILE_NAME:
+            if not path or Path(path).name == InferenceConstants.SILERO_FILE_NAME:
                 path = ResonantCnnRunner.s_DefaultModelPath()
             if not Path(path).is_file():
                 missing = f"{ResonantCnnConstants.MSG_MODEL_MISSING}: {path}"
