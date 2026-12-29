@@ -1,4 +1,71 @@
 // A design token mixed with another colour. Stylus reads the "in" of color-mix() as an operator.
-token-mix(name, share, base = 'transparent')
+token-mix(name, share, base = 'transparent') {
   under = base == 'transparent' ? base : 'var(--' + base + ')'
   unquote('color-mix(in srgb, var(--' + name + ') ' + share + ', ' + under + ')')
+}
+
+// The frame of a card: its edge shows only once a rule colours it, and in a sub-tab the card is not
+// darker than its panel.
+card-frame(is-wide = false) {
+  if is-wide {
+    grid-column: span 2
+  }
+  border: 1px solid transparent
+  background: var(--bg-surface)
+  border-radius: var(--radius-card)
+
+  .ra-subtabs__panel & {
+    background: var(--bg-chip)
+  }
+}
+
+// The round button on the graph, also the one that opens the add-node menu.
+round-button() {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--bg-control);
+  box-shadow: var(--shadow-button);
+  color: var(--icon-default);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-chip);
+  }
+}
+
+// One pill button for the tester's bar and for every row of choices (RaChoiceRow.vue).
+pill-button() {
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg-control);
+  color: var(--text-secondary);
+  font: 600 var(--size-base) var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+// The three shares a status colour is mixed with: behind the text, on the edge and as the glow around it.
+$tint-fill = 18%
+$tint-edge = 55%
+$tint-glow = 40%
+
+// One state looks the same everywhere: edge and text in the colour of the state, ...
+state-edge(token, text = token) {
+  border-color: token-mix(token, $tint-edge)
+  color: unquote('var(--' + text + ')')
+}
+
+// ... and behind them its faint fill, where the element has one.
+state-tint(token, text = token) {
+  background: token-mix(token, $tint-fill)
+  state-edge(token, text)
+}

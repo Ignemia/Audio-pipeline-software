@@ -11,6 +11,6 @@ test('the arrows move on and go around the ends', () => {
 });
 
 test('what a tab shows names its tab only while there are tabs', () => {
-  assert.deepEqual(tabPanelAttrs(true, 'review-tab-sound'), { role: 'tabpanel', 'aria-labelledby': 'review-tab-sound' });
-  assert.deepEqual(tabPanelAttrs(false, 'review-tab-sound'), {});
+  assert.deepEqual(tabPanelAttrs(true, 'ra-review-tab-sound'), { role: 'tabpanel', 'aria-labelledby': 'ra-review-tab-sound' });
+  assert.deepEqual(tabPanelAttrs(false, 'ra-review-tab-sound'), {});
 });

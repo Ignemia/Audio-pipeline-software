@@ -4,7 +4,7 @@
 // and whether the list is wider than the box, and then on which side it sticks out.
 import type { Directive } from 'vue';
 
-const FACE_CLASS = 'ra-select-face';
+const FACE_CLASS = 'ra-select__face';
 const OPENS_UP_CLASS = 'is-open-up';
 const WIDER_CLASS = 'is-list-wider';
 const LEFT_CLASS = 'is-list-left';
@@ -44,6 +44,7 @@ export function noteListShape(select: HTMLSelectElement): boolean {
 
 /** `v-select-face` on a `<select>`. Browsers that draw their own list keep their own face too. */
 export const selectFace: Directive<HTMLSelectElement> = {
+  /** Give the list a face that shows its choice. */
   mounted(select) {
     if (!CSS.supports('appearance', 'base-select')) return;
     const face = document.createElement('button');
@@ -55,6 +56,7 @@ export const selectFace: Directive<HTMLSelectElement> = {
     select.addEventListener('keydown', () => noteListShape(select));
     showChoice(select);
   },
+  /** Show the choice again after the list changed. */
   updated(select) {
     showChoice(select);
   },

@@ -1,4 +1,6 @@
 // Discrete power-of-two buffer size presets matching backend BufferSizePreset (src/audio/enums.py).
+import { APP_SAMPLE_RATE } from './audioConstants.ts';
+import { clampNumber } from '../../../shared/src/types/common.ts';
 
 export interface BufferSizeOption {
   samples: number;
@@ -8,83 +10,81 @@ export interface BufferSizeOption {
   avoidWhen: string;
 }
 
-export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = [
+const BUFFER_SIZES: readonly Omit<BufferSizeOption, 'latencyMs'>[] = [
   {
     samples: 64,
-    latencyMs: '1.33 ms',
     tier: 'Ultra Low',
     chooseWhen:
-      'You have a very fast CPU, a minimal filter chain, and need the absolute tightest live monitoring latency.',
+      'You want the shortest delay, have a very fast computer and use only a few filters.',
     avoidWhen:
-      'Running full Python DSP chains (AEC, True-Peak limiter, compressor) — the 1.33 ms deadline easily overruns and causes static/crackles.',
+      'Your voice crackles or drops out. Take a larger size.',
   },
   {
     samples: 128,
-    latencyMs: '2.67 ms',
-    tier: 'Low Latency',
+    tier: 'Default',
     chooseWhen:
-      'You want snappy real-time response on a fast desktop CPU with plenty of single-thread headroom.',
+      'Start here. You hear yourself with very little delay.',
     avoidWhen:
-      'DSP load approaches or exceeds 2.67 ms on mid-range CPUs, which drops input packets and introduces buzz or chopped speech.',
+      'You hear crackling, buzzing or chopped words. Take a larger size.',
   },
   {
     samples: 256,
-    latencyMs: '5.33 ms',
     tier: 'Balanced',
     chooseWhen:
-      'You want low latency with roughly double the CPU deadline while keeping live headphone monitoring tight.',
+      'The default crackles. The delay is still too short for most people to notice.',
     avoidWhen:
-      'Heavy chains (AEC + dereverb + True-Peak limiter) still spike over 5.33 ms under background load.',
+      'It still crackles, for example with echo cancelling while other programs are busy.',
   },
   {
     samples: 512,
-    latencyMs: '10.67 ms',
     tier: 'Stable',
     chooseWhen:
-      'Running the full Python DSP chain on typical desktops or laptops — aligns closely with Windows WASAPI 10 ms periods for clean, dropout-free audio.',
+      'Smaller sizes crackle, for example with many filters on a laptop.',
     avoidWhen:
-      'You monitor your own voice live in closed-back headphones and are sensitive to ~11 ms of extra block delay.',
+      'You listen to yourself in headphones and the short delay bothers you.',
   },
   {
     samples: 1024,
-    latencyMs: '21.33 ms',
     tier: 'High Stability',
     chooseWhen:
-      'You want generous CPU headroom for full processing on older, power-saving, or multitasking systems during calls, streaming, or recording.',
+      'An older or power-saving computer, or many programs open during calls, streaming or recording.',
     avoidWhen:
-      'You rely on real-time self-monitoring (21 ms block delay starts feeling noticeably detached in headphones).',
+      'You listen to yourself while you speak: your voice sounds detached.',
   },
   {
     samples: 2048,
-    latencyMs: '42.67 ms',
     tier: 'Heavy Load',
     chooseWhen:
-      'Your PC is heavily loaded (gaming, encoding, compiling) or struggling to keep smaller buffers glitch-free.',
+      'The computer is very busy (a game, video encoding) and smaller sizes crackle.',
     avoidWhen:
-      'Live self-monitoring or rapid meter/RTA feedback matters — 43 ms block delay feels echo-like in headphones.',
+      'You listen to yourself or watch the meters: the delay sounds like an echo.',
   },
   {
     samples: 4096,
-    latencyMs: '85.33 ms',
     tier: 'Max Stability',
     chooseWhen:
-      'Running on very slow hardware, VMs, or testing to rule out CPU starvation and buffer-overrun static completely.',
+      'A very slow or virtual computer, or to find out whether crackling comes from too much load.',
     avoidWhen:
-      'In fast two-way voice calls or live monitoring — 85 ms of block latency creates noticeable conversational lag.',
+      'Calls or listening to yourself: the delay is easy to hear.',
   },
   {
     samples: 8192,
-    latencyMs: '170.67 ms',
-    tier: 'Extreme / Diagnostic',
+    tier: 'Troubleshooting',
     chooseWhen:
-      'Recording non-interactive voiceovers under extreme CPU contention or diagnosing whether static comes from hardware vs. DSP overruns.',
+      'Recording a voice-over where nothing has to answer quickly, or as a last test for crackling.',
     avoidWhen:
-      'Using live calls, streaming with lip-sync, or live monitoring — 171 ms block latency causes obvious delay.',
+      'Calls and live streams: picture and voice no longer match.',
   },
-] as const;
+];
+
+export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = BUFFER_SIZES.map((size) => ({
+  ...size,
+  latencyMs: `${(size.samples * 1000 / APP_SAMPLE_RATE).toFixed(2)} ms`,
+}));
 
 export const DEFAULT_BUFFER_INDEX = 1; // 128 samples
 
+/** The place of a size on the slider; the nearest one for any other number. */
 export function bufferSizeToIndex(value: string | number): number {
   const num = typeof value === 'number' ? value : parseInt(String(value), 10);
   if (!Number.isFinite(num)) return DEFAULT_BUFFER_INDEX;
@@ -102,11 +102,13 @@ export function bufferSizeToIndex(value: string | number): number {
   return nearestIdx;
 }
 
+/** The size at a place of the slider. */
 export function indexToBufferSize(index: number): string {
-  const clamped = Math.max(0, Math.min(BUFFER_SIZE_OPTIONS.length - 1, Math.round(index)));
+  const clamped = clampNumber(Math.round(index), 0, BUFFER_SIZE_OPTIONS.length - 1);
   return String(BUFFER_SIZE_OPTIONS[clamped].samples);
 }
 
+/** The listed option of a buffer size. */
 export function bufferOptionFor(value: string | number): BufferSizeOption {
   return BUFFER_SIZE_OPTIONS[bufferSizeToIndex(value)];
 }

@@ -1,0 +1,128 @@
+// One band of the equalizer: frequency, slider and gain.
+
+.ra-fader {
+  ra-flex-row(3px)
+  flex-direction: column;
+  flex: 1;
+  min-width: 38px;
+  position: relative;
+}
+
+// A band pushed to the bottom removes its range: the whole column turns red.
+.ra-fader.is-extreme {
+  border-radius: var(--radius-panel);
+  background: token-mix('status-danger', 13%);
+  box-shadow: 0 0 0 3px token-mix('status-danger', 13%);
+}
+
+.ra-fader.is-extreme .ra-fader__freq, .ra-fader.is-extreme .ra-fader__label, .ra-fader.is-extreme .ra-fader__gain {
+  color: token-mix('status-danger', 80%, 'text-dim');
+}
+
+// The frequency; in Advanced it can be typed.
+.ra-fader__freq {
+  font-size: var(--size-small);
+  font-weight: 700;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-bar);
+  width: 38px;
+  text-align: center;
+  padding: 1px 0;
+  cursor: text;
+  transition: all 0.15s;
+}
+
+.ra-fader__freq:hover {
+  color: var(--text-on-accent);
+  background: token-mix('text-on-accent', 6%);
+  border-color: token-mix('text-on-accent', 25%);
+}
+
+.ra-fader__freq:focus {
+  color: var(--text-on-accent);
+  background: var(--bg-surface);
+  border-color: var(--warning);
+  box-shadow: 0 0 0 1px var(--warning);
+}
+
+// The word on a band at the end of its range
+.ra-fader__filter {
+  height: 14px;
+  font-size: var(--size-tiny);
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: var(--radius-bar);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.15s ease;
+}
+
+.ra-fader__filter.ra-fader__filter--shown {
+  visibility: visible;
+  opacity: 1;
+  background: token-mix('status-danger', 24%);
+  color: var(--text-danger);
+  border: 1px solid transparent;
+}
+
+.ra-fader__gain {
+  font-size: var(--size-tiny);
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-bar);
+  width: 36px;
+  text-align: center;
+  padding: 1px 0;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ra-fader__gain:hover {
+  color: var(--text-on-accent);
+  border-color: token-mix('text-on-accent', 25%);
+  background: token-mix('text-on-accent', 6%);
+}
+
+.ra-fader__gain:focus {
+  color: var(--text-on-accent);
+  background: var(--bg-surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  cursor: text;
+}
+
+.ra-fader.is-extreme .ra-fader__gain:focus {
+  border-color: var(--status-danger);
+  box-shadow: 0 0 0 1px var(--status-danger);
+}
+
+.ra-fader__label {
+  font-size: var(--size-small);
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: color 0.15s;
+}
+
+.ra-fader__slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  height: 92px;
+}
+
+.ra-fader.is-extreme .ra-fader__slider {
+  accent-color: token-mix('status-danger', 70%, 'text-dim');
+}
+
+.is-compact .ra-fader {
+  gap: 1px;
+}
+
+.is-compact .ra-fader__slider {
+  height: 40px;
+}

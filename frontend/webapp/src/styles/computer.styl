@@ -1,0 +1,56 @@
+// "Your PC" in the settings: the parts of this computer.
+
+.ra-computer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--size-medium);
+}
+
+.ra-computer__row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ra-computer__row b {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.ra-computer__card {
+  display: block;
+}
+
+// One line of text is still as high as the round sign.
+.ra-settings .ra-hardware-hint {
+  min-height: 60px;
+}
+
+// The smallest window: every part still fits without scrolling.
+.ra-app-window.is-compact .ra-computer {
+  gap: 5px;
+  padding: 10px 16px;
+}
+
+.ra-app-window.is-compact .ra-settings .ra-hardware-hint {
+  min-height: 48px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.ra-app-window.is-compact .ra-settings .ra-hardware-hint::before {
+  top: 8px;
+}
+
+.ra-modal__window--node .ra-param-card > .ra-hardware-hint {
+  margin-top: 8px;
+}
+
+.ra-hardware-hint b {
+  color: var(--text-primary);
+}

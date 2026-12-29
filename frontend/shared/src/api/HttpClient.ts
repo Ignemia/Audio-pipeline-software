@@ -1,9 +1,11 @@
 import axios, { AxiosInstance } from 'axios';
 import type { ApiEnvelope } from '../types/common';
 
+/** Reads from the server of the page; used where a failed request may simply throw. */
 export class HttpClient {
   private readonly client: AxiosInstance;
 
+  /** A client for one server address; empty means the page's own. */
   constructor(baseURL = '') {
     this.client = axios.create({
       baseURL,
@@ -14,30 +16,12 @@ export class HttpClient {
     });
   }
 
+  /** The body of a GET; rejects on a failed request. */
   public async get<T = ApiEnvelope>(url: string): Promise<T> {
     const resp = await this.client.get<T>(url);
     return resp.data;
   }
-
-  public async post<T = ApiEnvelope>(url: string, body?: unknown): Promise<T> {
-    const resp = await this.client.post<T>(url, body ?? {});
-    return resp.data;
-  }
-
-  public async put<T = ApiEnvelope>(url: string, body?: unknown): Promise<T> {
-    const resp = await this.client.put<T>(url, body ?? {});
-    return resp.data;
-  }
-
-  public async del<T = ApiEnvelope>(url: string): Promise<T> {
-    const resp = await this.client.delete<T>(url);
-    return resp.data;
-  }
-
-  public async getBlob(url: string): Promise<Blob> {
-    const resp = await this.client.get<Blob>(url, { responseType: 'blob' });
-    return resp.data;
-  }
 }
 
+/** The one client for the page's own server. */
 export const sharedHttpClient = new HttpClient('');

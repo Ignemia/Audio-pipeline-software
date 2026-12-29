@@ -1,0 +1,139 @@
+// The question mark and the box it opens.
+
+// The question mark
+.ra-help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bg-control);
+  color: var(--accent-light);
+  font-size: var(--size-tiny);
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border-hover);
+  transition: all 0.15s;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.ra-help-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent-light);
+  transform: scale(1.15);
+  color: var(--text-on-tile);
+}
+
+// The box
+.ra-help-popover {
+  z-index: var(--z-help);
+  background: var(--bg-tooltip);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-help);
+  color: var(--text-main);
+  animation: popIn 0.15s ease-out;
+  pointer-events: auto;
+  position: fixed;
+  width: 360px;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  font-size: var(--size-medium);
+  line-height: 1.55;
+}
+
+// A low window (the box gets `is-compact` below COMPACT_BELOW.height): the same shape, tighter
+.ra-help-popover.is-compact {
+  max-height: calc(100vh - 16px);
+  padding: 14px;
+  overflow-y: auto;
+  font-size: var(--size-base);
+  line-height: 1.45;
+}
+
+.ra-help-popover__header {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+}
+
+.ra-help-popover__title {
+  font-weight: 700;
+  color: var(--text-on-accent);
+  font-size: var(--size-large);
+}
+
+.ra-help-popover__text {
+  color: var(--text-soft);
+  margin-bottom: 16px;
+}
+
+.ra-help-popover__impact {
+  background: var(--shade-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-panel);
+  font-size: var(--size-medium);
+}
+
+.ra-help-popover__impact-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ra-help-popover__impact-tag {
+  font-weight: 700;
+}
+
+.ra-help-popover__impact-tag--high {
+  color: var(--status-warning);
+}
+
+.ra-help-popover__impact-tag--low {
+  color: var(--accent-cyan);
+}
+
+.ra-help-popover__suggestions {
+  color: var(--text-muted);
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 14px;
+  font-size: var(--size-medium);
+}
+
+.ra-help-popover__suggestion {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.ra-help-popover.is-compact .ra-help-popover__header {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+}
+
+.ra-help-popover.is-compact .ra-help-popover__text {
+  margin-bottom: 10px;
+}
+
+.ra-help-popover.is-compact .ra-help-popover__impact {
+  margin-bottom: 10px;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: var(--size-base);
+}
+
+.ra-help-popover.is-compact .ra-help-popover__suggestions {
+  padding-top: 10px;
+  font-size: var(--size-base);
+}

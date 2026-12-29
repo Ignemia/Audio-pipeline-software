@@ -1,7 +1,8 @@
 // The texts of the Compare view.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatCreated, formatSampleRate, formatTime, micNameOf } from '../src/review/reviewFormat.ts';
+import { formatCreated, formatTime, micNameOf } from '../src/review/reviewFormat.ts';
+import { deviceText, formatSampleRate } from '../src/workstation/deviceText.ts';
 
 test('a time never shows 60 seconds', () => {
   assert.equal(formatTime(4.84), '0:04.84');
@@ -25,6 +26,11 @@ test('the microphone comes from the take, else from its saved settings', () => {
   assert.equal(micNameOf({ recording_id: 'a', input_device_name: 'USB mic' }), 'USB mic');
   assert.equal(micNameOf({ recording_id: 'a', node_params_snapshot: { input: { params: { dev: 'Line' } } } }), 'Line');
   assert.equal(micNameOf({ recording_id: 'a' }), '');
+});
+
+test('a device is shown with its rate only when that is known', () => {
+  assert.equal(deviceText('Headset', 44100, true), 'Headset (44.1 kHz) ★');
+  assert.equal(deviceText('Headset', 0, false), 'Headset');
 });
 
 test('a sample rate is shown in kHz', () => {

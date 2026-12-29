@@ -1,31 +1,65 @@
-// Port of the bridge transport: live browser monitor, dual-track A/B recording, AEC echo burst.
-import { computed } from 'vue';
-import { AecEchoTestBurstPlayer, type AecBurstMonitorHost } from '../audio/AecEchoBurstPlayer';
-import { BrowserAudioMonitorPlayer } from '../audio/MonitorRingWorklet';
-import { compareHash } from '../constants/appTabs';
-import { createSpeakerShare } from './speakerShare';
-import { refreshRecordingCount, showToast } from './wsBridge';
+// The live monitor and the echo test sound.
+import { API_PATHS } from '../constants/apiPaths';
+import { computed, reactive } from 'vue';
+import { AecEchoTestBurstPlayer } from '../audio/AecEchoTestBurstPlayer';
+import { BrowserAudioMonitorPlayer } from '../audio/BrowserAudioMonitorPlayer';
+import { SYSTEM_SPEAKERS_TEXT, MONITOR_BUTTON_LOOKS, type MonitorButtonState } from '../constants/monitorOutput';
+import { APP_NOT_RUNNING_TOAST } from '../constants/toastConstants';
+import { ENGINE_INPUT_LOST } from '../types/engineStatus';
+import { text } from './apiValues';
+import { connection } from './connection';
+import { createSpeakerShare, type PausableMonitor } from './speakerShare';
+import { showToast } from './toast';
 import { isServerMonitor, monitorTargetLabel } from './wsOutputRouting';
-import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
-import { bridge, globalState, reviewHref } from './wsState';
+import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
+import { globalState } from './wsState';
 
 export const player = new BrowserAudioMonitorPlayer();
-let recTimerId: number | null = null;
 
+/** The live monitor and the echo test, as they run now. Only this module changes it. */
+export const liveMonitor = reactive({
+  monitorEnabled: false,
+  playerPlaying: false,
+  burstPlaying: false,
+});
+
+/** Take over whether the monitor player plays. */
 function syncPlayerFlag(): void {
-  bridge.playerPlaying = player.isPlaying();
+  liveMonitor.playerPlaying = player.isPlaying();
+}
+
+/** Play nothing in this page and free the sound device. */
+export async function stopPlayingInPage(): Promise<void> {
+  if (player.isPlaying()) await player.stop();
+  syncPlayerFlag();
+}
+
+/** Take over whether the app says that the live monitor is on; when it is off, this page plays nothing either. */
+export async function adoptMonitorState(isOn: boolean): Promise<void> {
+  liveMonitor.monitorEnabled = isOn;
+  if (isOn) syncPlayerFlag();
+  else await stopPlayingInPage();
+}
+
+/** Take a buffer size over, for the settings and for the monitor player. */
+export function adoptBufferSize(samples: number): void {
+  globalState.buffer = String(samples);
+  player.setEngineBufferSize(samples);
 }
 
 /** Lets another sound of the app play alone: the echo test, or a take in Compare. */
-export const monitorHost: Omit<AecBurstMonitorHost, 'onBurstStateChange'> = {
-  isMonitorPlaying: () => bridge.monitorEnabled && player.isPlaying(),
+const monitorHost: PausableMonitor = {
+  /** True while the monitor plays in this page. */
+  isMonitorPlaying: () => liveMonitor.monitorEnabled && player.isPlaying(),
+  /** Let the monitor wait. */
   pauseMonitor: async () => {
     await player.stop();
     syncPlayerFlag();
   },
+  /** Let the monitor play again if it still should. */
   resumeMonitorIfAllowed: async () => {
-    if (bridge.monitorEnabled && !isServerMonitor() && !player.isPlaying()) {
-      await player.start('/api/audio/monitor/stream', (reason) => handleMonitorStreamEnded(reason));
+    if (liveMonitor.monitorEnabled && !isServerMonitor() && !player.isPlaying()) {
+      await player.start(API_PATHS.monitorStream, (reason) => handleMonitorStreamEnded(reason));
       syncPlayerFlag();
     }
   },
@@ -36,149 +70,110 @@ export const shareSpeakers = createSpeakerShare(monitorHost);
 
 export const burstPlayer = new AecEchoTestBurstPlayer({
   ...monitorHost,
+  /** Show whether the echo test plays. */
   onBurstStateChange: (playing) => {
-    bridge.burstPlaying = playing;
+    liveMonitor.burstPlaying = playing;
   },
 });
 
-export const monitorButton = computed(() => {
+/** The state of the Monitor button. */
+function monitorButtonState(): MonitorButtonState {
   // D6 (Task 21-002A): monitoring keeps playing during A/B recording.
-  if (bridge.monitorEnabled && isServerMonitor()) return { cls: 'is-active', label: 'ON (SERVER)' };
-  if (bridge.monitorEnabled && bridge.playerPlaying) return { cls: 'is-active', label: 'ON' };
-  if (bridge.monitorEnabled && !bridge.playerPlaying) return { cls: 'is-muted-note', label: 'CLICK TO LISTEN' };
-  return { cls: '', label: 'OFF' };
-});
-
-export const recordLabel = computed(() => (bridge.isRecording ? bridge.recLabel || 'Stop 0:00' : 'Rec A/B'));
-export const popupRecordLabel = computed(() => (bridge.isRecording ? bridge.recLabel || 'Stop 0:00' : 'Rec Solo A/B'));
-
-export function updateTransportAfterStateLoad(): boolean {
-  syncPlayerFlag();
-  return true;
+  if (!liveMonitor.monitorEnabled) return 'off';
+  if (isServerMonitor()) return 'server';
+  return liveMonitor.playerPlaying ? 'on' : 'waiting';
 }
 
-export function handleMonitorStreamEnded(reason: string): boolean {
-  if (!bridge.isRecording) {
-    bridge.monitorEnabled = false;
-    showToast(`Monitor stream ended: ${reason || 'disconnected'}`, 'error');
-  }
+export const monitorButton = computed(() => MONITOR_BUTTON_LOOKS[monitorButtonState()]);
+
+/** The stream ended on its own: say why, and free the sound device. */
+function handleMonitorStreamEnded(reason: string): void {
+  liveMonitor.monitorEnabled = false;
   syncPlayerFlag();
-  return true;
+  showToast(`Live monitoring stopped. ${reason || 'The connection ended.'}`, 'error');
+  void player.stop();
 }
 
-export async function toggleMonitor(): Promise<boolean> {
-  if (!bridge.online) {
-    showToast('Start the Python backend (python main.py -w 8765 -hl) for live browser monitoring.', 'error');
-    return false;
+/** Say where the monitor is heard; without a microphone, that it is heard once that is back. */
+function tellMonitorOn(isServer: boolean, isWaiting: boolean): void {
+  if (isWaiting) showToast('🎧 Monitoring is on. You will hear it once the microphone is back.', 'success');
+  else if (isServer) showToast(`🎧 Monitoring active → ${monitorTargetLabel()}`, 'success');
+  else {
+    const target = player.getOutputDevice() ? globalState.phones : SYSTEM_SPEAKERS_TEXT;
+    showToast(`🎧 You now hear yourself through ${target}`, 'success');
   }
-  const server = isServerMonitor();
-  const nextEnabled = server ? !bridge.monitorEnabled : !(bridge.monitorEnabled && player.isPlaying());
+}
+
+/** Switch live monitoring on; in this page unless the app plays it itself. */
+async function startMonitor(): Promise<boolean> {
+  const isServer = isServerMonitor();
   try {
-    if (nextEnabled && !server) {
+    if (!isServer) {
       player.setEngineBufferSize(parseInt(globalState.buffer, 10));
-      await player.prepareAudioContext();
+      await player.prepareAudioContext(); // needs the click, so it comes before the request
     }
-    const res = await apiCall('POST', '/api/monitor', { enabled: nextEnabled });
-    if (!res.ok || !isSuccess(res)) {
-      if (nextEnabled) await player.stop();
-      bridge.monitorEnabled = false;
+    const res = await apiCall('POST', API_PATHS.monitor, { enabled: true });
+    if (!isSuccess(res)) {
+      await player.stop();
+      liveMonitor.monitorEnabled = false;
       syncPlayerFlag();
-      showToast(`Monitor error: ${messageOf(res, 'Unable to start audio device')}`, 'error');
+      showToast(`Live monitoring could not be started. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
-    bridge.monitorEnabled = nextEnabled;
-    if (server) {
-      showToast(nextEnabled ? `🎧 Server monitoring active → ${monitorTargetLabel()}` : 'Monitoring paused', nextEnabled ? 'success' : '');
-    } else if (nextEnabled) {
-      const data = dataOf(res);
-      const streamUrl = (data && typeof data.stream_url === 'string' && data.stream_url) || '/api/audio/monitor/stream';
+    liveMonitor.monitorEnabled = true;
+    if (!isServer) {
+      const streamUrl = text(dataOf(res)?.stream_url) || API_PATHS.monitorStream;
       await player.start(streamUrl, (reason) => handleMonitorStreamEnded(reason));
-      const target = player.getOutputDevice() ? globalState.phones : 'active browser output';
-      showToast(`🎧 Live browser monitoring active (48 kHz mono → ${target})`, 'success');
-    } else {
-      await player.stop();
-      showToast('Monitoring paused');
     }
+    tellMonitorOn(isServer, dataOf(res)?.engine_status === ENGINE_INPUT_LOST);
     syncPlayerFlag();
     return true;
   } catch (err) {
-    if (nextEnabled) await player.stop();
+    await player.stop();
     syncPlayerFlag();
-    showToast(`Monitor connection failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+    showToast(`Live monitoring could not be started. ${failureText(err)}`, 'error');
     return false;
   }
 }
 
-function startRecTimer(): void {
-  stopRecTimer();
-  const tick = (): void => {
-    const sec = Math.floor((Date.now() - bridge.recStartEpochMs) / 1000);
-    const mins = Math.floor(sec / 60);
-    const rem = sec % 60;
-    bridge.recLabel = `Stop ${mins}:${rem < 10 ? '0' : ''}${rem}`;
-  };
-  recTimerId = window.setInterval(tick, 250);
-}
-
-function stopRecTimer(): void {
-  if (recTimerId) window.clearInterval(recTimerId);
-  recTimerId = null;
-  bridge.recLabel = '';
-}
-
-export async function toggleRecord(): Promise<boolean> {
-  if (!bridge.online) {
-    showToast('Start the Python backend to capture synchronized Raw + Filter WAV takes.', 'error');
+/** The app did not switch the monitor off: this page is silent all the same, a monitor of the app still plays. */
+async function tellNotStopped(reason: string): Promise<false> {
+  if (isServerMonitor()) {
+    showToast(`Live monitoring could not be stopped. ${reason}`, 'error');
     return false;
   }
-  if (!bridge.isRecording) {
-    try {
-      const res = await apiCall('POST', '/api/recordings/start', {});
-      if (!res.ok || !isSuccess(res)) {
-        showToast(`Recording error: ${messageOf(res, 'Unable to start recording')}`, 'error');
-        return false;
-      }
-      bridge.isRecording = true;
-      bridge.recStartEpochMs = Date.now();
-      startRecTimer();
-      const data = dataOf(res);
-      const aud = data && (data.audition as Record<string, unknown> | undefined);
-      const label = (aud && typeof aud.label === 'string' && aud.label) || 'Selected Monitor';
-      showToast(`⏺ Recording Raw Mic + ${label} (monitor keeps playing)`, 'success');
-      return true;
-    } catch (err) {
-      showToast(`Recording failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
-      return false;
-    }
-  }
+  await adoptMonitorState(false);
+  showToast(`Monitoring is paused in this page, but the app did not confirm it. ${reason}`, 'error');
+  return false;
+}
+
+/** Switch live monitoring off. */
+async function stopMonitor(): Promise<boolean> {
   try {
-    const res = await apiCall('POST', '/api/recordings/stop', {});
-    bridge.isRecording = false;
-    stopRecTimer();
-    await refreshRecordingCount();
-    syncPlayerFlag();
-    const d = dataOf(res);
-    if (res.ok && isSuccess(res) && d) {
-      bridge.latestRecordingId = typeof d.recording_id === 'string' ? d.recording_id : null;
-      const href = compareHash(String(d.recording_id));
-      reviewHref.value = href;
-      showToast(`✓ Saved ${String(d.audition_label)} (${Number(d.duration_sec).toFixed(1)}s)`, 'success', 6500, {
-        href,
-        text: 'Open in Compare ↗',
-      });
-      return true;
-    }
-    showToast(`Recording finalize warning: ${messageOf(res, 'Unknown error')}`, 'error');
-    return false;
+    const res = await apiCall('POST', API_PATHS.monitor, { enabled: false });
+    if (!isSuccess(res)) return await tellNotStopped(messageOf(res, REFUSED_TEXT));
+    await adoptMonitorState(false);
+    showToast('Monitoring paused');
+    return true;
   } catch (err) {
-    bridge.isRecording = false;
-    stopRecTimer();
-    syncPlayerFlag();
-    showToast(`Stop recording failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
-    return false;
+    return tellNotStopped(failureText(err));
   }
 }
 
-export async function toggleAecEchoTestBurst(): Promise<boolean> {
-  return burstPlayer.playBurst();
+let isRequestOpen = false;
+
+/** Switch live monitoring on or off; a click while the app still owes an answer does nothing. */
+export async function toggleMonitor(): Promise<boolean> {
+  if (!connection.online) {
+    showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'listen live'), 'error');
+    return false;
+  }
+  if (isRequestOpen) return false;
+  isRequestOpen = true;
+  try {
+    const isHeard = liveMonitor.monitorEnabled && (isServerMonitor() || player.isPlaying());
+    return await (isHeard ? stopMonitor() : startMonitor());
+  } finally {
+    isRequestOpen = false;
+  }
 }

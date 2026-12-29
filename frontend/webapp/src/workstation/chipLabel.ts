@@ -1,5 +1,6 @@
 // A chip label such as "Clean Room (-40 dB)" is a name and, in brackets at the end, its detail.
 
+/** A choice's name and the addition shown under it. */
 export interface ChipLabelParts {
   name: string;
   detail: string;

@@ -1,0 +1,172 @@
+// Compare: a track with its waveform.
+
+.ra-track {
+  background: var(--bg-surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.ra-track.is-listening-a, .ra-track.is-listening-b {
+  border-color: var(--track-colour);
+  box-shadow: 0 0 0 1px token-mix('track-colour', 30%), var(--shadow-compare-card);
+}
+
+.ra-track__badge {
+  border-radius: var(--radius-pill);
+  font-size: var(--size-base);
+  font-weight: 700;
+  padding: 2px 8px;
+  flex: none;
+}
+
+.ra-track__badge.ra-track__badge--a, .ra-track__badge.ra-track__badge--b {
+  background: token-mix('track-colour', 16%);
+  color: var(--track-colour);
+  border: 1px solid token-mix('track-colour', 35%);
+}
+
+.ra-track__download {
+  border-radius: var(--radius-pill);
+  font-size: var(--size-base);
+  color: var(--text-muted);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  padding: 4px 9px;
+  flex: none;
+  white-space: nowrap;
+}
+
+.ra-track__download:hover:not(.is-disabled) {
+  border-color: var(--border-hover);
+  color: var(--text-on-accent);
+}
+
+.ra-track__download.is-disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+// The colour of each track: its button, its badge and the card that is heard. Each rule below is written once.
+.is-active-a, .is-listening-a, .ra-track__badge--a {
+  --track-colour: var(--accent-sky);
+}
+
+.is-active-b, .is-listening-b, .ra-track__badge--b {
+  --track-colour: var(--status-success);
+}
+
+.ra-track__header {
+  background: var(--bg-bar);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 14px;
+  ra-flex-row(10px)
+  justify-content: space-between;
+}
+
+.ra-track__title {
+  ra-flex-row(9px)
+  min-width: 0;
+}
+
+.ra-track__name {
+  font-size: var(--size-large);
+  font-weight: 700;
+  color: var(--text-on-accent);
+  ra-ellipsis()
+}
+
+.ra-track__wave {
+  position: relative;
+  height: 150px;
+  background: var(--bg-inset);
+  cursor: crosshair;
+  overflow: hidden;
+}
+
+.ra-track__wave canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+// The box around the canvas cuts off what leaves it, so the focus ring lies inside.
+.ra-track__wave canvas:focus-visible {
+  outline-offset: -2px;
+}
+
+// In place of the waveform
+.ra-track__wave-problem {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  color: var(--status-danger);
+  font-size: var(--size-medium);
+  text-align: center;
+}
+
+.ra-track__time {
+  position: absolute;
+  height: 18px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  font: 700 var(--size-base)/18px var(--font-ui);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+// Follows the play line and stops at the edges of the picture
+.ra-track__time--now {
+  --ra-half: 32px;
+  top: 4px;
+  left: unquote("clamp(var(--ra-half), var(--ra-wave-at), calc(100% - var(--ra-half)))");
+  background: var(--accent);
+  color: var(--text-on-tile);
+  transform: translateX(-50%);
+}
+
+.ra-track__time--total {
+  right: 6px;
+  bottom: 4px;
+  background: var(--bg-control);
+  color: var(--text-secondary);
+}
+
+.ra-track__footer {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  ra-flex-row(8px)
+  justify-content: space-between;
+  font-size: var(--size-medium);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ra-track__footer b {
+  color: var(--text-on-accent);
+}
+
+.is-compact .ra-track__header {
+  padding: 7px 10px;
+}
+
+.is-compact .ra-track__name {
+  font-size: var(--size-medium);
+}
+
+.is-split .ra-track__wave, .is-compact .ra-track__wave {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
+.is-compact .ra-track__footer {
+  padding: 7px 10px;
+  font-size: var(--size-small);
+}

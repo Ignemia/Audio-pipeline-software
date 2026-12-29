@@ -1,0 +1,64 @@
+// The base of every page: plain elements, focus, controls that cannot be used, scroll bars and two small helpers.
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  scrollbar-color: var(--bg-chip) transparent;
+  scrollbar-width: thin;
+}
+
+body {
+  background-color: var(--bg-window);
+  color: var(--text-main);
+  font-family: var(--font-ui);
+  font-size: var(--size-large);
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+}
+
+// Browsers give these a font and spacing of their own.
+button, input, select, textarea {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+button:focus-visible, select:focus-visible, input:focus-visible, .ra-node:focus-visible,
+.ra-track__wave canvas:focus-visible {
+  outline: 2px solid var(--accent-light);
+  outline-offset: 2px;
+}
+
+// A control that cannot be used. The buttons of the add-node menu fade with their row. The exception here
+// and in the hover rules of the buttons stands in :where(), which adds no weight: a button's own disabled
+// cursor and the look of a chosen button stay stronger.
+button:disabled:where(:not(.ra-add-node__action)), select:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+// A command to run elsewhere can be marked and copied; the page itself cannot.
+.ra-command {
+  cursor: text;
+  user-select: text;
+}
+
+// The first click on a button for what cannot be undone: it asks
+button.ra-confirm-btn.is-confirming, button.ra-confirm-btn.is-confirming:hover {
+  color: var(--status-danger);
+  border-color: var(--status-danger);
+}
+
+.ra-align-start {
+  align-self: flex-start;
+}
+
+.ra-text-warn {
+  color: var(--status-warning);
+}

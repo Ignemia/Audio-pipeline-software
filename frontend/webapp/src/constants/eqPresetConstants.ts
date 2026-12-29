@@ -4,7 +4,6 @@ import { EqCurveTypes, type EqCurveType } from './eqCurveTypes.ts';
 /** How high the voice is that a preset curve is made for. */
 export type VoicePitch = 'low' | 'general' | 'high';
 
-export const EQ_PRESETS_PATH = '/api/eq/presets';
 
 /** Order of the pitch button. */
 export const PITCH_ORDER: readonly VoicePitch[] = ['low', 'general', 'high'];
