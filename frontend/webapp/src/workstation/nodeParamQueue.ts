@@ -1,6 +1,7 @@
 // Sending the values of a node: one request after the other, and previews of a value still being changed.
 import { API_PATHS } from '../constants/apiPaths';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
+import { EQ_DRAG_INTERVAL_MS, PREVIEW_DEBOUNCE_MS } from '../constants/pollingConstants';
 import { TOAST_LONG_MS } from '../constants/toastConstants';
 import type { NodeBaseState, NodeId } from '../types/pipeline';
 import { warningOf } from './changeWarning';
@@ -12,10 +13,8 @@ import { showToast } from './toast';
 import { apiCall, dataOf, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { deepCopy } from './wsState';
 
-export const PREVIEW_DEBOUNCE_MS = 50;
 let previewTimerId: number | null = null;
 const previewSerials = new Map<NodeId, number>(); // a newer slider preview replaces a waiting one
-export const EQ_DRAG_INTERVAL_MS = 40;
 
 const toldWarnings = new Map<NodeId, string>();
 

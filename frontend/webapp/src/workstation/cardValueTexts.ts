@@ -1,5 +1,6 @@
 // The words of the saved values of a node, as its graph card and Compare both write them.
 // Pure: nothing live is read, so a saved take can only show what was saved.
+import { createDefaultNodeStates } from '../constants/pipelineDefaults.ts';
 import type { VadBackendId } from '../types/pipeline.ts';
 import { num } from './apiValues.ts';
 import { CompressorMacroUiMapper } from './compressorMacroUiMapper.ts';
@@ -26,6 +27,8 @@ export function aecWords(saved: SavedValues): { badge: string; mode: string } {
   return { badge: 'IDLE', mode: 'Standby' };
 }
 
+const SPEECH_GATE_DEFAULTS = createDefaultNodeStates().speech_gate;
+
 /** A level or gain in dB. */
 const decibels = (value: unknown, signed = false): string => numberText(num(value), { unit: 'dB', signed });
 
@@ -44,8 +47,8 @@ export const SAVED_ROW_TEXTS: Record<string, (saved: SavedValues) => string> = {
   'ra-stat-aec-mode': (saved) => aecWords(saved).mode,
   'ra-stat-gate-thresh': (saved) => decibels(saved.thresh),
   'ra-stat-gate-rel': (saved) => `${saved.release} ms`,
-  'ra-stat-sgate-backend': (saved) => detectorName(String(saved.backend ?? 'silero_onnx')),
-  'ra-stat-sgate-lookahead': (saved) => `${num(saved.lookaheadMs, 120)} ms`,
+  'ra-stat-sgate-backend': (saved) => detectorName(String(saved.backend ?? SPEECH_GATE_DEFAULTS.backend)),
+  'ra-stat-sgate-lookahead': (saved) => `${num(saved.lookaheadMs, num(SPEECH_GATE_DEFAULTS.lookaheadMs))} ms`,
   'ra-stat-hpf-cutoff': (saved) => `${saved.cutoff} Hz`,
   'ra-stat-hpf-slope': (saved) => String(saved.slope),
   'ra-stat-comp-thresh': (saved) => decibels(CompressorMacroUiMapper.running(saved).thresh),

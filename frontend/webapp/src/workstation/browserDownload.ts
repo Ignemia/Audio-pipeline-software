@@ -1,7 +1,5 @@
 // Hands a text to the browser to save as a file.
-
-/** The browser needs the address of the file for a moment after the click. */
-const DOWNLOAD_REVOCATION_MS = 1000;
+import { DOWNLOAD_REVOCATION_MS } from '../constants/pollingConstants';
 
 /** Let the browser save a text as a file. */
 export function triggerBrowserDownload(text: string, filename: string, mime: string): boolean {

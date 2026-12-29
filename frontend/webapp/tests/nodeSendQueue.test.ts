@@ -6,7 +6,8 @@ import { answers, holdNext, resetPage, sentTo, settle, writes } from './appHarne
 const { connection } = await import('../src/workstation/connection.ts');
 const { nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { applyNodePopup, applyPopupToggle, cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
-const { PREVIEW_DEBOUNCE_MS, syncNodeParams } = await import('../src/workstation/nodeParamQueue.ts');
+const { PREVIEW_DEBOUNCE_MS } = await import('../src/constants/pollingConstants.ts');
+const { syncNodeParams } = await import('../src/workstation/nodeParamQueue.ts');
 
 const GATE = 'PUT /api/nodes/gate';
 

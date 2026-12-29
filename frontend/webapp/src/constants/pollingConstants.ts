@@ -19,3 +19,11 @@ export const TELEMETRY_STALE_MS = TELEMETRY_POLL_MS * 12;
 export const TELEMETRY_AGE_CHECK_MS = 500;
 /** How often the recording time on the button is written. */
 export const REC_TIMER_MS = 250;
+/** How long a slider has to rest before its value is heard. */
+export const PREVIEW_DEBOUNCE_MS = 50;
+/** The least time between two values of an equalizer drag. */
+export const EQ_DRAG_INTERVAL_MS = 40;
+/** The spectrum must be empty this long before the plot says so: pauses between words are normal. */
+export const SPECTRUM_QUIET_MS = 2000;
+/** The browser needs the address of a downloaded file for a moment after the click. */
+export const DOWNLOAD_REVOCATION_MS = 1000;
