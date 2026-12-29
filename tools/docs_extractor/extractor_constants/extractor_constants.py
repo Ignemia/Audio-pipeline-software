@@ -18,7 +18,6 @@ class ExtractorConstants:
     MILESTONES_FILE: str = "milestones.json"
     METADATA_FILE: str = "metadata.json"
     PLAN_MD_FILE: str = "POC_DEVELOPMENT_PLAN.md"
-    MAX_LABEL_CHARS: int = 84
     MAX_REPORTED_DRIFTS: int = 20
     DECK_COPY_REL: str = "docs/plans/deck_data"
     STATUS_PENDING_EMOJI: tuple[str, ...] = ("\u26aa",)

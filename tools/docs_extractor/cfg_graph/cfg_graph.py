@@ -1,7 +1,6 @@
 """Collects the boxes and arrows of one function's flowchart."""
 
 from tools.docs_extractor.enums import CfgNodeKind
-from tools.docs_extractor.extractor_constants import ExtractorConstants
 
 
 class CfgGraph:
@@ -21,11 +20,10 @@ class CfgGraph:
             pass
 
     def m_add_node(self, kind: CfgNodeKind, label: str) -> int:
-        """Add a box and return its number."""
+        """Add a box and return its number; the page decides how much of the text it shows."""
         try:
             node_id = len(self.__m_nodes)
-            clean = label.replace("\n", " ").strip()[: ExtractorConstants.MAX_LABEL_CHARS]
-            self.__m_nodes.append([node_id, kind, clean])
+            self.__m_nodes.append([node_id, kind, label.replace("\n", " ").strip()])
             return node_id
         except Exception:
             raise

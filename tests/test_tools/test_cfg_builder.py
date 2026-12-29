@@ -168,6 +168,17 @@ class TestCfgBuilder:
         finally:
             pass
 
+    def test_a_long_step_keeps_its_whole_text(self) -> None:
+        """A change at the end of a long statement changes the flowchart."""
+        try:
+            call = f"x.run({', '.join(['value'] * 40)}, last=1)"
+            arrows = self.c_Arrows(f"def f(x):\n    {call}\n")
+            assert (call, "end", "then") in arrows
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_an_inner_function_gets_its_own_flowchart(self) -> None:
         """The outer chart names the inner function; its steps stand in outer.inner."""
         try:

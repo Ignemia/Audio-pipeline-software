@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { CfgMethodDoc, CfgNodeKind } from '../types/deck';
-import { CFG_LABEL_CHARS, CFG_NODE_H, CFG_NODE_W, CFG_VIEW_H, layoutCfg } from './cfgLayout';
+import { CFG_LINE_H, CFG_NODE_W, CFG_VIEW_H, layoutCfg } from './cfgLayout';
 import PanZoomCanvas from './PanZoomCanvas.vue';
-import { truncate } from './svgGeometry';
 
 const props = defineProps<{
   cfg: CfgMethodDoc;
@@ -23,8 +22,8 @@ const KIND_WORDS: Record<CfgNodeKind, string> = {
   exit: 'End',
 };
 const TEXT_X = 8;
-const KIND_Y = 13;
-const LABEL_Y = 26;
+const KIND_Y = 14;
+const LABEL_Y = 29;
 
 const layout = computed(() => layoutCfg(props.cfg));
 </script>
@@ -65,18 +64,19 @@ const layout = computed(() => layoutCfg(props.cfg));
     </g>
 
     <g v-for="[id, pos] in Array.from(layout.nodes.entries())" :key="id" class="ra-cfg-node" :class="`is-${pos.kind}`">
-      <rect
-        :x="pos.x"
-        :y="pos.y"
-        :width="CFG_NODE_W"
-        :height="CFG_NODE_H"
-        rx="6"
-      />
+      <title>{{ pos.label }}</title>
+      <rect :x="pos.x" :y="pos.y" :width="CFG_NODE_W" :height="pos.h" rx="6" />
       <text :x="pos.x + TEXT_X" :y="pos.y + KIND_Y" class="ra-cfg-node__kind">
         {{ KIND_WORDS[pos.kind] }}
       </text>
-      <text :x="pos.x + TEXT_X" :y="pos.y + LABEL_Y" class="ra-cfg-node__label">
-        {{ truncate(pos.label, CFG_LABEL_CHARS) }}
+      <text
+        v-for="(line, i) in pos.lines"
+        :key="i"
+        :x="pos.x + TEXT_X"
+        :y="pos.y + LABEL_Y + i * CFG_LINE_H"
+        class="ra-cfg-node__label"
+      >
+        {{ line }}
       </text>
     </g>
   </PanZoomCanvas>
