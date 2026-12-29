@@ -136,6 +136,7 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - The keyboard opens cards, help and the right-click menu, moves in a recording and stays inside an open dialog.
   **Connect to…** in the right-click menu leads a wire without dragging.
 - A press on a pin no longer opens the settings of its node, and a card cannot be dragged off the canvas.
+- A node's preset reads **Custom** as soon as one of its values is changed, so the preset can be chosen again.
 - **Your level** in the compressor and the limiter stays empty while nothing is measured.
 - Every pipeline preset sets the same set of values, so none depends on the one before. A speech gate preset sets its
   own sensitivity, saving a preset keeps what you monitor, and a usage profile sounds the same in **Advanced**.

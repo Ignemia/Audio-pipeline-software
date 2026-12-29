@@ -7,6 +7,7 @@ import { isNodeLocked } from './appFacts';
 import { connection } from './connection';
 import { closeHelp } from './helpBox';
 import { dialogHooks } from './nodeDialogHooks';
+import { dropChangedPreset } from './nodePresetGuard';
 import { cancelNodePreview, scheduleNodePreview, syncNodeParams } from './nodeParamQueue';
 import { markPresetCustom } from './settingsSave';
 import { showToast } from './toast';
@@ -30,8 +31,10 @@ export function setNodeConfigMode(mode: ConfigMode): void {
 export function applyPopupToggle(key: string, value: unknown): boolean {
   const nodeState = popup.tempState;
   if (!nodeState) return false;
-  if (popup.nodeType) queueToggle(popup.nodeType, nodeState, key, value);
-  else nodeState[key] = value;
+  if (popup.nodeType) {
+    queueToggle(popup.nodeType, nodeState, key, value);
+    dropChangedPreset(popup.nodeType, nodeState);
+  } else nodeState[key] = value;
   setNodeConfigMode(popup.configMode); // draws the dialog again
   if (popup.nodeType) cancelNodePreview();
   return true;
@@ -179,5 +182,7 @@ export function cancelNodePopup(): void {
 
 /** A value of the dialog changed: let the app preview it. */
 export function onPopupBodyMutated(): void {
-  if (connection.online && popup.nodeType && popup.tempState) scheduleNodePreview(popup.nodeType, popup.tempState);
+  if (!popup.nodeType || !popup.tempState) return;
+  dropChangedPreset(popup.nodeType, popup.tempState);
+  if (connection.online) scheduleNodePreview(popup.nodeType, popup.tempState);
 }

@@ -12,6 +12,7 @@ import { GATE_TELEMETRY } from '../constants/telemetryKeys';
 import { APP_NOT_RUNNING_TOAST, TOAST_LONG_MS } from '../constants/toastConstants';
 import { num, numOrNull, record } from './apiValues';
 import { connection } from './connection';
+import { dropChangedPreset } from './nodePresetGuard';
 import { showToast } from './toast';
 import { apiCall, dataOf, fetchData, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { nodeStates, popup } from './wsState';
@@ -55,11 +56,15 @@ export async function calibrateGateRoomFloor(): Promise<boolean> {
     const gate = nodeStates.gate;
     gate.thresh = thresh;
     gate.closeThresh = num(end.params.closeThresh, Math.max(GateUiConstants.MIN_THRESH_DB, thresh - GateUiConstants.BASIC_HYSTERESIS_DB));
+    dropChangedPreset('gate', gate);
     // The gate already uses the measured levels, so Cancel must not send the old ones either.
     if (popup.nodeType === 'gate') {
       const levels = { thresh: gate.thresh, closeThresh: gate.closeThresh };
-      if (popup.tempState) Object.assign(popup.tempState, levels);
-      if (popup.snapshot) Object.assign(popup.snapshot, levels);
+      for (const state of [popup.tempState, popup.snapshot]) {
+        if (!state) continue;
+        Object.assign(state, levels);
+        dropChangedPreset('gate', state);
+      }
     }
     showToast(`Room calibrated: Open ${Number(gate.thresh).toFixed(1)} dB / Close ${Number(gate.closeThresh).toFixed(1)} dB`, 'plain');
     return true;
