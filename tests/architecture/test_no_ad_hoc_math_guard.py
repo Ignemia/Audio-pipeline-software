@@ -76,7 +76,8 @@ class TestNoAdHocMathGuard:
             assert library.is_dir(), f"library folder is gone: {library}"
             sources = [
                 path
-                for path in sorted((repo / MathTestConstants.GUARDED_ROOT).rglob("*.py"))
+                for root in MathTestConstants.GUARDED_ROOTS
+                for path in sorted((repo / root).rglob("*.py"))
                 if library not in path.parents
             ]
             assert sources, "no guarded sources found"

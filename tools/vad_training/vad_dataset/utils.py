@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from src.dsp_math import DspUnitConverter
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
@@ -59,7 +60,8 @@ def Vad_Frame_Level_Db(audio: np.ndarray) -> np.ndarray:
     try:
         count = audio.shape[0] // K.HOP_SAMPLES
         frames = audio[: count * K.HOP_SAMPLES].astype(np.float64).reshape(count, K.HOP_SAMPLES)
-        return 10.0 * np.log10(np.mean(frames**2, axis=1) + K.LEVEL_POWER_FLOOR)
+        power = np.mean(frames**2, axis=1) + K.LEVEL_POWER_FLOOR
+        return DspUnitConverter.s_PowerToDbArray(power)
     except Exception as exc:
         raise ValueError(f"Cannot measure frame levels: {exc}") from exc
     finally:

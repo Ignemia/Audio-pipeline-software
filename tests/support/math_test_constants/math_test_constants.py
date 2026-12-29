@@ -29,5 +29,5 @@ class MathTestConstants:
     )
     EXPONENTIAL_CALLS: tuple = ("math.exp", "np.exp")  # banned only as a decay, exp(-t)
     DECIBEL_BASE: float = 10.0  # 10 ** x converts decibels by hand
-    GUARDED_ROOT: str = "src"
+    GUARDED_ROOTS: tuple[str, ...] = ("src", "tools")
     LIBRARY_DIR: str = "src/dsp_math"
