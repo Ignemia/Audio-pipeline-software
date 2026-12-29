@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { GateUiConstants } from '../../constants/dspUiConstants';
 import { GATE_STATE_LOOKS } from '../../constants/gateStates';
+import { GATE_TELEMETRY } from '../../constants/telemetryKeys';
 import type { GateState, NodeBaseState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
 import { gateMetrics, levelPercent } from '../../workstation/liveTelemetry';
@@ -22,13 +23,13 @@ const live = computed(() => {
   const custom = gateMetrics(bridge.latestTelemetry);
   if (!custom) return null;
   return {
-    envDb: custom.input_env_dbfs,
-    grDb: numOrNull(custom.gain_reduction_db),
-    state: custom.gate_state.toUpperCase(),
-    floorDb: numOrNull(custom.ambient_floor_dbfs),
-    effOpen: numOrNull(custom.effective_open_thresh_db),
-    effClose: numOrNull(custom.effective_close_thresh_db),
-    calibrating: Boolean(custom.is_calibrating),
+    envDb: custom[GATE_TELEMETRY.inputEnvDbfs],
+    grDb: numOrNull(custom[GATE_TELEMETRY.gainReductionDb]),
+    state: custom[GATE_TELEMETRY.state].toUpperCase(),
+    floorDb: numOrNull(custom[GATE_TELEMETRY.ambientFloorDbfs]),
+    effOpen: numOrNull(custom[GATE_TELEMETRY.effectiveOpenThreshDb]),
+    effClose: numOrNull(custom[GATE_TELEMETRY.effectiveCloseThreshDb]),
+    calibrating: Boolean(custom[GATE_TELEMETRY.isCalibrating]),
   };
 });
 

@@ -2,6 +2,7 @@
 // Live level meter of the input and output nodes.
 import { computed } from 'vue';
 import { LevelMeterUiConstants } from '../../constants/dspUiConstants';
+import { IO_TELEMETRY } from '../../constants/telemetryKeys';
 import { ioReadings, levelPercent, nodeCustomMetrics, peakDbfs, rmsDbfs } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';
 
@@ -14,13 +15,13 @@ const view = computed(() => {
   const key = props.isOut ? 'output' : 'input';
   const custom = nodeCustomMetrics(telem, key) ?? {};
   const peakDb = peakDbfs(telem, key);
-  const clipCount = Number(custom.clipped_samples || 0);
+  const clipCount = Number(custom[IO_TELEMETRY.clippedSamples] || 0);
   let led = 'SAFE';
   let cls = 'is-active';
-  if (custom.is_clipping || peakDb >= LevelMeterUiConstants.CLIP_PEAK_DBFS) {
+  if (custom[IO_TELEMETRY.isClipping] || peakDb >= LevelMeterUiConstants.CLIP_PEAK_DBFS) {
     led = clipCount > 0 ? `CLIPPING (${clipCount})` : 'CLIPPING';
     cls = 'is-clip';
-  } else if (custom.cap_engaged) {
+  } else if (custom[IO_TELEMETRY.isCapEngaged]) {
     led = 'CAP ENGAGED';
     cls = 'is-warn';
   }

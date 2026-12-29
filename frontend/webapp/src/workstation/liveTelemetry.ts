@@ -6,6 +6,7 @@ import {
   LevelMeterUiConstants,
   SILENCE_TEXT,
 } from '../constants/dspUiConstants.ts';
+import { GATE_TELEMETRY, IO_TELEMETRY } from '../constants/telemetryKeys.ts';
 import { num, numOrNull, record } from './apiValues.ts';
 import { withMinusSign } from './minusSign.ts';
 
@@ -61,18 +62,22 @@ export function compMetrics(telem: Record<string, unknown> | null): Metrics | nu
   return nodeCustomMetrics(telem, 'comp') ?? {};
 }
 
+/** The values of a gate that runs. */
+type GateMetrics = Metrics & Record<typeof GATE_TELEMETRY.state, string> & Record<typeof GATE_TELEMETRY.inputEnvDbfs, number>;
+
 /** What the gate measured; null when the packet holds nothing from a gate that runs. */
-export function gateMetrics(telem: Record<string, unknown> | null): (Metrics & { gate_state: string; input_env_dbfs: number }) | null {
+export function gateMetrics(telem: Record<string, unknown> | null): GateMetrics | null {
   if (!telem || isBypassed(telem, 'gate')) return null;
   const metrics = nodeCustomMetrics(telem, 'gate');
-  if (typeof metrics?.gate_state !== 'string' || numOrNull(metrics.input_env_dbfs) === null) return null;
-  return metrics as Metrics & { gate_state: string; input_env_dbfs: number };
+  if (typeof metrics?.[GATE_TELEMETRY.state] !== 'string' || numOrNull(metrics[GATE_TELEMETRY.inputEnvDbfs]) === null) return null;
+  return metrics as GateMetrics;
 }
 
 /** DC offset and headroom of an input or output; dashes when the node reports none. */
 export function ioReadings(custom: Metrics): { dc: string; headroom: string } {
-  const dc = typeof custom.dc_offset_est === 'number' ? custom.dc_offset_est.toFixed(6) : '--';
-  return { dc, headroom: dbText(custom.headroom_db, 'dB') };
+  const offset = custom[IO_TELEMETRY.dcOffset];
+  const dc = typeof offset === 'number' ? offset.toFixed(6) : '--';
+  return { dc, headroom: dbText(custom[IO_TELEMETRY.headroomDb], 'dB') };
 }
 
 /** A level with its unit, or dashes without a number. */

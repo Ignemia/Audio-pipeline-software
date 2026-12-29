@@ -1,6 +1,7 @@
 // What the Stats page shows, made from the live telemetry. A value nobody measured is a dash.
 import { AecUiConstants, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants.ts';
 import { STATS_HELP } from '../constants/statsHelp.ts';
+import { GATE_TELEMETRY, IO_TELEMETRY } from '../constants/telemetryKeys.ts';
 import type { SinkStatus } from '../types/outputRouting.ts';
 import type { NodeId } from '../types/pipeline.ts';
 import { num, numOrNull, record } from './apiValues.ts';
@@ -135,14 +136,14 @@ export function buildStatsTiles({ telemetry, stream, isRunning, isAnswering = tr
       ...large(input.peak_dbfs, 'dBFS'),
       rows: [
         { name: 'RMS', help: STATS_HELP.RMS, value: shown(input.rms_dbfs, 'dBFS') },
-        { name: 'DC offset', help: STATS_HELP.DC_OFFSET, value: shown(custom('input').dc_offset_est, '', DC_OFFSET_DIGITS) },
-        { name: 'Room floor', help: STATS_HELP.ROOM_FLOOR, value: shown(custom('gate').ambient_floor_dbfs, 'dBFS') },
+        { name: 'DC offset', help: STATS_HELP.DC_OFFSET, value: shown(custom('input')[IO_TELEMETRY.dcOffset], '', DC_OFFSET_DIGITS) },
+        { name: 'Room floor', help: STATS_HELP.ROOM_FLOOR, value: shown(custom('gate')[GATE_TELEMETRY.ambientFloorDbfs], 'dBFS') },
       ],
     },
     {
       id: 'output', title: 'Virtual output', colour: '--category-ai', label: 'Headroom',
       help: STATS_HELP.OUTPUT_TILE,
-      ...large(custom('output').headroom_db, 'dB'),
+      ...large(custom('output')[IO_TELEMETRY.headroomDb], 'dB'),
       rows: [
         { name: 'Peak', help: STATS_HELP.OUTPUT_PEAK, value: shown(output.peak_dbfs, 'dBFS') },
         { name: 'RMS', help: STATS_HELP.RMS, value: shown(output.rms_dbfs, 'dBFS') },

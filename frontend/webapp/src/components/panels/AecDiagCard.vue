@@ -11,8 +11,8 @@ import { bridge } from '../../workstation/wsState';
 /** The delay the canceller works with, or that it has nothing to search. */
 function delayText(metrics: Metrics, idle: boolean): string {
   if (idle) return 'Idle (no speaker signal)';
-  const lock = metrics.delay_locked ? 'LOCKED' : 'SEARCHING';
-  return `${num(metrics.estimated_delay_ms, 0).toFixed(1)} ms · ${lock}`;
+  const lock = metrics[AecUiConstants.TELEM_DELAY_LOCKED] ? 'LOCKED' : 'SEARCHING';
+  return `${num(metrics[AecUiConstants.TELEM_DELAY_MS], 0).toFixed(1)} ms · ${lock}`;
 }
 
 /** What the double-talk detector does. */
@@ -25,7 +25,7 @@ const view = computed(() => {
   const metrics = nodeCustomMetrics(bridge.latestTelemetry, 'aec') ?? {};
   const idle = isEchoIdle(metrics);
   const loopActive = Boolean(metrics[AecUiConstants.TELEM_LOOPBACK_ACTIVE]);
-  const dtdOn = Boolean(metrics.dtd_active);
+  const dtdOn = Boolean(metrics[AecUiConstants.TELEM_DTD_ACTIVE]);
   const howlBins = num(metrics[AecUiConstants.TELEM_HOWL_BINS], 0);
   return {
     loop: `${num(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS], -120.0).toFixed(1)} dBFS`,

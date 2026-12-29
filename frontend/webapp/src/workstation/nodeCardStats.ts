@@ -2,6 +2,7 @@
 // committed node state.
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
 import { GATE_STATE_LOOKS } from '../constants/gateStates';
+import { GATE_TELEMETRY, SPEECH_GATE_TELEMETRY } from '../constants/telemetryKeys';
 import { AecUiConstants, AncUiConstants } from '../constants/dspUiConstants';
 import type { GateState, NodeBaseState, NodeId, SpeechGateNodeState } from '../types/pipeline';
 import { num, numOrNull, record, text } from './apiValues';
@@ -299,7 +300,7 @@ function aecLive(view: CardView, _nodeState: NodeBaseState, telem: Telemetry): C
 function gateLive(view: CardView, nodeState: NodeBaseState, telem: Telemetry): CardView {
   if (!record(telem.node_metrics).gate) return view;
   if (nodeState.bypassed) return { ...view, badge: 'BYPASS' };
-  const gateState = text(nodeCustomMetrics(telem, 'gate')?.gate_state).toUpperCase() as GateState;
+  const gateState = text(nodeCustomMetrics(telem, 'gate')?.[GATE_TELEMETRY.state]).toUpperCase() as GateState;
   return { ...view, badge: GATE_STATE_LOOKS[gateState]?.badge ?? view.badge };
 }
 
@@ -325,12 +326,13 @@ function withSpeech(view: CardView, isSpeaking: boolean): CardView {
 function speechGateLive(view: CardView, nodeState: NodeBaseState, telem: Telemetry): CardView {
   if (!record(telem.node_metrics).speech_gate || nodeState.bypassed) return view;
   const custom = nodeCustomMetrics(telem, 'speech_gate') ?? {};
-  const active = text(custom.vad_backend);
-  const detector = active ? liveDetector(nodeState, active, custom.model_loaded === false) : null;
+  const active = text(custom[SPEECH_GATE_TELEMETRY.backend]);
+  const detector = active ? liveDetector(nodeState, active, custom[SPEECH_GATE_TELEMETRY.isModelLoaded] === false) : null;
   const named = detector ? withRow(view, 'stat-sgate-backend', detector) : view;
-  const speaking = typeof custom.speech_active === 'boolean' ? custom.speech_active : null;
+  const isHeard = custom[SPEECH_GATE_TELEMETRY.isActive];
+  const speaking = typeof isHeard === 'boolean' ? isHeard : null;
   const heard = speaking === null ? named : withSpeech(named, speaking);
-  return custom.vad_fault ? { ...heard, badge: 'FAULT' } : heard;
+  return custom[SPEECH_GATE_TELEMETRY.hasFault] ? { ...heard, badge: 'FAULT' } : heard;
 }
 
 /** The level bar of the input or output card follows the peak. */

@@ -18,7 +18,7 @@ const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const ceil = computed(() => (props.nodeState.ceiling !== undefined ? Number(props.nodeState.ceiling) : LimiterUiConstants.DEFAULT_CEILING_DB));
 const rMode = computed(() => {
   if (props.nodeState.reactionMode) return String(props.nodeState.reactionMode);
-  return Number(props.nodeState.release) <= LimiterUiConstants.FAST_RELEASE_MS + LimiterUiConstants.REACTION_GUESS_MARGIN_MS ? 'fast' : 'smooth';
+  return Number(props.nodeState.release) <= LimiterUiConstants.FAST_RELEASE_MS + LimiterUiConstants.REACTION_GUESS_MARGIN_MS ? LimiterUiConstants.REACTION_FAST : LimiterUiConstants.REACTION_SMOOTH;
 });
 const release = computed(() => num(props.nodeState.release, LimiterUiConstants.DEFAULT_RELEASE_MS));
 const lookahead = computed(() => num(props.nodeState.lookahead, LimiterUiConstants.DEFAULT_LOOKAHEAD_MS));

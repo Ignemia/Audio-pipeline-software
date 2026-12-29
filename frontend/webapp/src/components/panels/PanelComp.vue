@@ -35,7 +35,8 @@ let animTime = 0;
 
 /** The level the display shows: the compressor's own, else the output's, else silence. */
 function outputLevel(reading: Metrics | null, telem: Record<string, unknown>): number {
-  if (reading && typeof reading.output_dbfs === 'number') return reading.output_dbfs;
+  const own = reading?.[CompressorUiConstants.TELEM_OUTPUT_DBFS];
+  if (typeof own === 'number') return own;
   return typeof telem.output_rms_dbfs === 'number' ? telem.output_rms_dbfs : CompressorUiConstants.METER_FLOOR_DB;
 }
 
@@ -65,9 +66,10 @@ function frame(): void {
     if (fullReading) {
       const boost = fullReading[CompressorUiConstants.TELEM_WHISPER_BOOST_DB];
       if (typeof boost === 'number') liveWhisper.value = `+${boost.toFixed(1)} dB`;
-      if (typeof fullReading.gain_reduction_db === 'number') {
-        liveScream.value = `${fullReading.gain_reduction_db.toFixed(1)} dB`;
-        const isCompressing = fullReading.gain_reduction_db < CompressorUiConstants.COMPRESSING_GAIN_REDUCTION_DB;
+      const reduction = fullReading[CompressorUiConstants.TELEM_GAIN_REDUCTION_DB];
+      if (typeof reduction === 'number') {
+        liveScream.value = `${reduction.toFixed(1)} dB`;
+        const isCompressing = reduction < CompressorUiConstants.COMPRESSING_GAIN_REDUCTION_DB;
         livePill.value = isCompressing ? '● Compressing' : '● Live Signal';
       }
     }

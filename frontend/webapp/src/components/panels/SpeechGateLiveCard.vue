@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { clampNumber } from '../../../../shared/src/types/common';
+import { SPEECH_GATE_TELEMETRY } from '../../constants/telemetryKeys';
 import type { NodeBaseState, SpeechGateNodeState, VoiceActivityState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
@@ -24,19 +25,22 @@ const levelOn = computed(() => minLevel.value > -80);
 const live = computed(() => {
   const metrics = nodeCustomMetrics(bridge.latestTelemetry, 'speech_gate');
   if (!metrics) return null;
+  const state = metrics[SPEECH_GATE_TELEMETRY.state];
+  const backend = metrics[SPEECH_GATE_TELEMETRY.backend];
+  const levelOpen = metrics[SPEECH_GATE_TELEMETRY.isLevelGateOpen];
   return {
-    prob: numOrNull(metrics.speech_probability) ?? 0,
-    active: Boolean(metrics.speech_active),
-    state: (typeof metrics.vad_state === 'string' ? metrics.vad_state : 'SILENT') as VoiceActivityState,
-    backend: typeof metrics.vad_backend === 'string' ? metrics.vad_backend : '',
-    latencyMs: numOrNull(metrics.vad_decision_latency_ms),
-    inferUs: numOrNull(metrics.vad_inference_us),
-    fault: Boolean(metrics.vad_fault),
-    modelLoaded: metrics.model_loaded !== false,
-    warmup: numOrNull(metrics.warmup_remaining) ?? 0,
-    clipRisk: Boolean(metrics.onset_clip_risk),
-    levelDb: numOrNull(metrics.input_level_dbfs),
-    levelOpen: typeof metrics.level_gate_open === 'boolean' ? metrics.level_gate_open : null,
+    prob: numOrNull(metrics[SPEECH_GATE_TELEMETRY.probability]) ?? 0,
+    active: Boolean(metrics[SPEECH_GATE_TELEMETRY.isActive]),
+    state: (typeof state === 'string' ? state : 'SILENT') as VoiceActivityState,
+    backend: typeof backend === 'string' ? backend : '',
+    latencyMs: numOrNull(metrics[SPEECH_GATE_TELEMETRY.decisionLatencyMs]),
+    inferUs: numOrNull(metrics[SPEECH_GATE_TELEMETRY.inferenceUs]),
+    fault: Boolean(metrics[SPEECH_GATE_TELEMETRY.hasFault]),
+    modelLoaded: metrics[SPEECH_GATE_TELEMETRY.isModelLoaded] !== false,
+    warmup: numOrNull(metrics[SPEECH_GATE_TELEMETRY.warmupRemaining]) ?? 0,
+    clipRisk: Boolean(metrics[SPEECH_GATE_TELEMETRY.isOnsetAtRisk]),
+    levelDb: numOrNull(metrics[SPEECH_GATE_TELEMETRY.inputLevelDbfs]),
+    levelOpen: typeof levelOpen === 'boolean' ? levelOpen : null,
   };
 });
 
