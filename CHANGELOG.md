@@ -8,6 +8,12 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## Documentation deck (2026-12-29)
+
+- Page 5 opens with the whole application as one graph: every module with its classes and all relations between them.
+  Pan and zoom, close and open modules, point at a class to see what it uses and what uses it, click it for its
+  flowcharts. "Whole application" leads back to the same place.
+
 ## Setup paths and built pages (2026-12-29)
 
 - **Setup asks how to go on when Python or Node.js is missing**: install them for you, list what to install, or use

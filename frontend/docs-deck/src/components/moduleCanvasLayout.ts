@@ -116,7 +116,7 @@ function clipToRect(
 }
 
 /** A straight line from edge to edge between two class boxes. */
-function innerLinkPath(sourceBox: Rect, targetBox: Rect): string {
+export function innerLinkPath(sourceBox: Rect, targetBox: Rect): string {
   const sourceX = sourceBox.x + sourceBox.w / 2;
   const sourceY = sourceBox.y + sourceBox.h / 2;
   const targetX = targetBox.x + targetBox.w / 2;
@@ -209,7 +209,7 @@ function moduleLinkPath(sourceBox: ModuleBox, targetBox: ModuleBox): string {
 }
 
 /** The smallest rectangle around all of the rectangles. */
-function boundsOf(rects: Rect[]): Rect {
+export function boundsOf(rects: Rect[]): Rect {
   if (rects.length === 0) return { x: 0, y: 0, w: 1, h: 1 };
   const minX = Math.min(...rects.map((rect) => rect.x));
   const minY = Math.min(...rects.map((rect) => rect.y));
@@ -219,7 +219,7 @@ function boundsOf(rects: Rect[]): Rect {
 }
 
 /** The modules of a column by name, with the entry point `main` last. */
-function sortColumn(list: ModuleEntry[]): ModuleEntry[] {
+export function sortColumn(list: ModuleEntry[]): ModuleEntry[] {
   return [...list].sort((left, right) => {
     const leftIsMain = left.module === 'main' ? 1 : 0;
     const rightIsMain = right.module === 'main' ? 1 : 0;

@@ -14,6 +14,7 @@ const emit = defineEmits<{
   (e: 'toggle', moduleName: string): void;
   (e: 'hover', moduleName: string | null): void;
   (e: 'open-class', classId: string): void;
+  (e: 'hover-class', classId: string | null): void;
 }>();
 
 const displayName = computed(() => truncate(props.box.mod.module, 30));
@@ -53,6 +54,7 @@ const displayName = computed(() => truncate(props.box.mod.module, 30));
       :classes="box.classes"
       :links="box.innerLinks"
       @open-class="emit('open-class', $event)"
+      @hover-class="emit('hover-class', $event)"
     />
   </g>
 </template>

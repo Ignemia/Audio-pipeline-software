@@ -8,6 +8,7 @@ defineProps<{
 
 const emit = defineEmits<{
   (e: 'open-class', classId: string): void;
+  (e: 'hover-class', classId: string | null): void;
 }>();
 </script>
 
@@ -28,6 +29,10 @@ const emit = defineEmits<{
       role="button"
       tabindex="0"
       :aria-label="`Open class ${box.cls.name}`"
+      @mouseenter="emit('hover-class', box.cls.id)"
+      @mouseleave="emit('hover-class', null)"
+      @focus="emit('hover-class', box.cls.id)"
+      @blur="emit('hover-class', null)"
       @click.stop="emit('open-class', box.cls.id)"
       @keydown.enter="emit('open-class', box.cls.id)"
       @keydown.space.prevent="emit('open-class', box.cls.id)"

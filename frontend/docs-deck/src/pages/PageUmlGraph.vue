@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { uniq } from 'lodash-es';
 import { RaPillBadge } from '@shared/index';
+import AppClassGraph from '../components/AppClassGraph.vue';
 import CfgFlowchartSvg from '../components/CfgFlowchartSvg.vue';
 import { groupByLayer, matchesClass } from '../components/classList';
 import UmlNeighbourGraph from '../components/UmlNeighbourGraph.vue';
@@ -13,6 +14,7 @@ const props = defineProps<{
   classes: DecodedClass[];
   edges: DecodedEdge[];
   modules: ModuleEntry[];
+  columns: string[];
   selectedClassId?: string;
   selectedFnName?: string;
 }>();
@@ -33,11 +35,8 @@ const filteredClasses = computed(() =>
 );
 const classGroups = computed(() => groupByLayer(filteredClasses.value, props.modules));
 
-/** The class of the address, or the first of the list when the address names none. */
-const activeClass = computed(() => {
-  if (props.selectedClassId) return props.classes.find((c) => c.id === props.selectedClassId) ?? null;
-  return classGroups.value[0]?.classes[0] ?? null;
-});
+/** The class of the address; without one the page shows the whole application. */
+const activeClass = computed(() => props.classes.find((c) => c.id === props.selectedClassId) ?? null);
 
 const { cfgBundle, cfgLoading, cfgError, refreshCfg } = useClassCfg(() => activeClass.value?.id);
 
@@ -56,6 +55,17 @@ const filterText = computed(() => {
 /** The address of a class page: its first function is the one shown. */
 function classTarget(cls: DecodedClass): { page: DeckPageId; cls: string; fn?: string } {
   return { page: 'uml', cls: cls.id, fn: cls.methods[0]?.name };
+}
+
+/** Show a class that was clicked in the graph of the whole application. */
+function openClass(classId: string): void {
+  const cls = props.classes.find((c) => c.id === classId);
+  if (cls) emit('navigate', classTarget(cls));
+}
+
+/** Leave the class and show the whole application. */
+function showApplication(): void {
+  emit('navigate', { page: 'uml', cls: undefined, fn: undefined });
 }
 </script>
 
@@ -88,6 +98,18 @@ function classTarget(cls: DecodedClass): { page: DeckPageId; cls: string; fn?: s
       </template>
     </aside>
 
+    <!-- kept while a class is shown, so that the way back finds the same place and open modules -->
+    <KeepAlive>
+      <AppClassGraph
+        v-if="!selectedClassId"
+        :columns="columns"
+        :modules="modules"
+        :classes="classes"
+        :edges="edges"
+        @open-class="openClass"
+      />
+    </KeepAlive>
+
     <section v-if="activeClass" class="ra-uml-canvas-wrap">
       <div class="ra-flex-row ra-flex-row--between ra-flex-row--wrap">
         <div>
@@ -97,6 +119,7 @@ function classTarget(cls: DecodedClass): { page: DeckPageId; cls: string; fn?: s
         </div>
         <div class="ra-flex-row">
           <RaPillBadge :label="activeClass.module" tone="accent" />
+          <button type="button" class="ra-btn ra-btn--sm" @click="showApplication">Whole application</button>
           <button type="button" class="ra-btn ra-btn--sm" @click="emit('navigate', { page: 'module', mod: activeClass.module })">
             View Module Flow
           </button>
@@ -140,9 +163,9 @@ function classTarget(cls: DecodedClass): { page: DeckPageId; cls: string; fn?: s
     </section>
     <section v-else-if="selectedClassId" class="ra-uml-canvas-wrap">
       <p role="alert">There is no class "{{ selectedClassId }}" any more. Choose one from the list.</p>
-    </section>
-    <section v-else class="ra-uml-canvas-wrap">
-      <p>No class found for {{ filterText }}.</p>
+      <div>
+        <button type="button" class="ra-btn ra-btn--sm" @click="showApplication">Whole application</button>
+      </div>
     </section>
   </div>
 </template>

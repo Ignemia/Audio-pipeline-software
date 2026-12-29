@@ -96,7 +96,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ Settings persistence (atomic `settings.json`, schema migration, export/import) and an isolated `--test-env` mode. Filters that are not implemented yet are locked in every mode.
 
 ### Documentation deck (`frontend/docs-deck/` → `docs/plans/`)
-- ✅ Six-page Vue deck: phases, milestones, per-milestone **Plan tab**, an interactive UML graph whose methods open AST-derived flowcharts, and a module data-flow canvas. Its data comes from `tools/docs_extractor/`; setup and start build it, and it is not in git.
+- ✅ Six-page Vue deck: phases, milestones, per-milestone **Plan tab**, all classes of the application in one interactive UML graph whose methods open AST-derived flowcharts, and a module data-flow canvas. Its data comes from `tools/docs_extractor/`; setup and start build it, and it is not in git.
 
 ---
 

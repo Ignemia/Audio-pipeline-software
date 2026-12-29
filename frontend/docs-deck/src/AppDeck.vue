@@ -99,6 +99,7 @@ onMounted(startDeck);
           :classes="envelope.classes"
           :edges="envelope.edges"
           :modules="envelope.modules"
+          :columns="envelope.moduleColumns"
           :selected-class-id="nav.cls"
           :selected-fn-name="nav.fn"
           @navigate="navigate"
