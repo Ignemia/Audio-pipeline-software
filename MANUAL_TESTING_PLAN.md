@@ -367,7 +367,7 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 16: Milestone 12 — Live `comp` / `limiter` Unlock, Preset Parity, New Controls & `dsp_health` UI
 
-**Objective**: Verify the Task 12-002B mockup sync on real running hardware: `CompressorNode` (`comp`) and `PeakLimiterNode` (`limiter`) unlock and run in the live `--test-env` graph (the default chain, [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3), the browser preset catalogs match the backend `CompressorPresetCatalog` / `LimiterPresetCatalog` values, the previously missing popup controls (`holdMs` / `autoRelease` on the limiter, `detectMode` / `rmsWindowMs` / `sidechainHpfHz` / `autoRelease` on the compressor) drive the real DSP, the live LUFS / dBTP / headroom readouts track `GET /api/state` telemetry, and the `dsp_health` pill reflects engine health.
+**Objective**: Verify the Task 12-002B mockup sync on real running hardware: `CompressorNode` (`comp`) and `PeakLimiterNode` (`limiter`) unlock and run in the live `--test-env` graph (the default chain, [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3), the browser presets are taken over by both nodes, the previously missing popup controls (`holdMs` / `autoRelease` on the limiter, `detectMode` / `rmsWindowMs` / `sidechainHpfHz` / `autoRelease` on the compressor) drive the real DSP, the live LUFS / dBTP / headroom readouts track `GET /api/state` telemetry, and the `dsp_health` pill reflects engine health.
 
 ### Steps:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser with `Ctrl+Shift+R` so the rebuilt webapp (`frontend/webapp/dist`) loads.

@@ -1,6 +1,6 @@
 # DSP Research Dossier Addendum: `PeakLimiterNode` Online Source Verification & Preset Benchmarks (`Task 12-002`)
 
-> **Target**: `src/dsp_nodes/limiter/` (`PeakLimiterNode`, `LimiterConstants`, `LimiterPresetCatalog`, `LimiterParamKeys`, `LimiterTelemetryKeys`, `enums.py`, `__init__.py`)
+> **Target**: `src/dsp_nodes/limiter/` (`PeakLimiterNode`, `LimiterConstants`, `LimiterParamKeys`, `LimiterTelemetryKeys`, `enums.py`, `__init__.py`)
 > **Parent Dossier**: [`compressor_and_limiter.md`](./compressor_and_limiter.md) (§4, §7.4, §8) · **Core Engine Dossier**: [`dynamics_primitives.md`](./dynamics_primitives.md) (`SafetyLimiter` & `TruePeakOversampler`)
 > **Status**: Complete — online public standards/papers verified and all 5 presets empirically benchmarked against the live `SafetyLimiter` engine at `48 kHz`.
 
@@ -20,7 +20,7 @@
 
 ## 2. Empirical Preset Verification on Live `SafetyLimiter` (`48 kHz`, `128`-Sample Blocks)
 
-Every preset in `LimiterPresetCatalog` was executed through the live `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`) and measured with an independent fresh `TruePeakOversampler` probe on:
+Every limiter preset (now in `limiterPresetUiCatalog.ts`) was executed through the live `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`) and measured with an independent fresh `TruePeakOversampler` probe on:
 1. `+12 dBFS` single-sample impulse (`x[200] = 4.0`)
 2. `+6 dBFS` `12 kHz` $45^\circ$-phase inter-sample peak sine
 3. `+18 dB` boosted `tests/samples/real_vocal_raw_48k.wav` (`3.0 s`; that recording was removed from the repository on 2026-12-21, so the "Real Vocal" figures below cannot be reproduced as measured)
@@ -103,7 +103,7 @@ A reset without fades is not sufficient: the abrupt cut rings in the `4x` BS.177
 | Mode changes, at least one timing key differs from the previous value | `{reactionMode:'smooth', release:60}` | Defaults applied first, then every explicit timing key as sent: `60/3.0/1.0` |
 | Same, plus unchanged keys in the batch | `{reactionMode:'smooth', release:35, lookahead:3.0, holdMs:0.5}` | `35/3.0/0.5` (the batch is a manual timing edit; unchanged keys in it are authoritative, so persisted and cloned states round-trip) |
 
-The result is independent of dict key order (defaults are applied before any key is forwarded). Catalog presets (`LimiterPresetCatalog`) list timing values consistent with their mode, so they apply exactly as listed in every case.
+The result is independent of dict key order (defaults are applied before any key is forwarded). The presets list timing values consistent with their mode, so they apply exactly as listed in every case.
 
 ### 5.4 Rationale and known limits
 

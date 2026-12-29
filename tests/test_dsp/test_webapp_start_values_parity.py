@@ -5,19 +5,13 @@ from typing import Any
 from src.audio.enums import BufferSizePreset
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.dsp_nodes.io_common import IoPresetCatalog
 from tests.support.webapp_module_runner import WebappModuleRunner
 
 PAGE_SCRIPT = """
 const defaults = await import('./src/constants/pipelineDefaults.ts');
-const { NODE_PRESETS } = await import('./src/constants/nodePresets.ts');
 const { BUFFER_SIZE_OPTIONS } = await import('./src/constants/bufferSizePresets.ts');
-const values = (node) => Object.fromEntries(
-  Object.entries(NODE_PRESETS[node]).map(([id, preset]) => [id, preset.values]),
-);
 process.stdout.write(JSON.stringify({
   nodes: defaults.createDefaultNodeStates(),
-  presets: { input: values('input'), output: values('output') },
   bufferSizes: BUFFER_SIZE_OPTIONS.map((option) => option.samples),
   window: defaults.WIN_BOUNDS,
 }));
@@ -47,21 +41,6 @@ class TestWebappStartValuesParity:
                 for node, state in self.c_Page()["nodes"].items()
             }
             assert page == DefaultSettingsFactory.DEFAULT_NODE_PARAMS
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_input_and_output_presets_are_the_catalog(self) -> None:
-        """The same presets in the same order, with the same values."""
-        try:
-            presets = self.c_Page()["presets"]
-            for node, catalog in (
-                ("input", IoPresetCatalog.INPUT_PRESETS),
-                ("output", IoPresetCatalog.OUTPUT_PRESETS),
-            ):
-                assert presets[node] == catalog, node
-                assert list(presets[node]) == list(catalog), node
         except Exception:
             raise
         finally:

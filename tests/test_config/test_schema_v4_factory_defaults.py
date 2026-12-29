@@ -11,9 +11,10 @@ from src.config import (
     SettingsUpgradeV3,
 )
 from src.dsp_nodes.compressor import CompressorNode, CompressorPresetCatalog
-from src.dsp_nodes.limiter import LimiterPresetCatalog, PeakLimiterNode
+from src.dsp_nodes.limiter import PeakLimiterNode
 from tests.support.parsed_document import ParsedDocument
 from tests.support.v4_migration_test_data import V4MigrationTestData
+from tests.support.webapp_presets import WebappPresets
 
 # Parameters the app starts with on purpose with another value than the bare node.
 INTENDED_DIFFERENCES: dict[str, dict[str, object]] = {"gate": {"lookaheadMs": 20.0}}
@@ -29,7 +30,7 @@ class TestSchemaV4FactoryDefaults:
             assert defaults["comp"] == CompressorNode().m_get_all_parameters()
             assert defaults["comp"] == CompressorPresetCatalog.s_GetPreset("balanced")
             assert defaults["limiter"] == PeakLimiterNode().m_get_all_parameters()
-            assert defaults["limiter"] == LimiterPresetCatalog.s_GetPreset("gamer_scream")
+            assert defaults["limiter"] == WebappPresets.s_Get("limiter")["gamer_scream"]
         except Exception:
             raise
         finally:

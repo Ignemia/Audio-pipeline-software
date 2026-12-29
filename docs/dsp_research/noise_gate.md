@@ -66,7 +66,7 @@
 
 ## 3. Specialist-Recommended Default Settings Matrix
 
-The factory row is what `GateConstants` and `DefaultSettingsFactory` ship; the default chain also sets `20 ms` of look-ahead (addendum below). This dossier first proposed `-42 / -48 dB`, `60 ms` hold, `140 ms` release and a `-18 dB` floor; the shipped values came in with the M11.1 idle-room fix, and no measurement is recorded for choosing them. The five named presets are those of `GatePresetCatalog`.
+The factory row is what `GateConstants` and `DefaultSettingsFactory` ship; the default chain also sets `20 ms` of look-ahead (addendum below). This dossier first proposed `-42 / -48 dB`, `60 ms` hold, `140 ms` release and a `-18 dB` floor; the shipped values came in with the M11.1 idle-room fix, and no measurement is recorded for choosing them. The five named presets are those of the web page (`nodePresets.ts`).
 
 | Scenario / Preset | `thresh` (Open) | `closeThresh` (Close) | `attack` | `hold` | `release` | `floor` (Range) | `sidechainHpfHz` | `sidechainLpfHz` | `rmsWindowMs` | `autoFloorMargin` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

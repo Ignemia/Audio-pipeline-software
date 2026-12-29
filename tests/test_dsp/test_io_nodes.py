@@ -7,10 +7,8 @@ import pytest
 
 from src.dsp_core import NodeImplementationStatus, StatusCode
 from src.dsp_nodes.io_common import (
-    IoNodeConstants,
     IoNodeParamKeys,
     IoNodeTelemetryKeys,
-    IoPresetCatalog,
 )
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode, PassthroughConstants
@@ -175,21 +173,6 @@ class TestIoNodes:
             synced = (0.2 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32)
             faded = clone_out.m_process(synced)
             assert abs(float(faded[8])) > 0.75 * abs(float(synced[8]))  # ramps, never jumps
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_io_presets_are_accepted_by_their_nodes(self) -> None:
-        """Verify all I/O presets apply cleanly to MicInputNode and VirtualOutputNode."""
-        try:
-            mic = MicInputNode(sample_rate=48000)
-            out = VirtualOutputNode(sample_rate=48000)
-            for params in IoPresetCatalog.INPUT_PRESETS.values():
-                assert all(mic.m_set_parameter(k, v).m_is_ok() for k, v in params.items())
-            for params in IoPresetCatalog.OUTPUT_PRESETS.values():
-                assert all(out.m_set_parameter(k, v).m_is_ok() for k, v in params.items())
-            assert IoNodeConstants.MIN_GAIN_DB < 0.0 < IoNodeConstants.MAX_GAIN_DB
         except Exception:
             raise
         finally:

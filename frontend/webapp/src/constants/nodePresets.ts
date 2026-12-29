@@ -46,7 +46,6 @@ export const NODE_PRESETS: Partial<Record<NodeId, Record<string, PresetOption>>>
   },
   // 1:1 mirror of CompressorPresetCatalog.PRESETS (src/dsp_nodes/compressor/compressor_preset_catalog)
   comp: CompressorPresetUiCatalog.PRESETS,
-  // 1:1 mirror of LimiterPresetCatalog.PRESETS (src/dsp_nodes/limiter/limiter_preset_catalog)
   limiter: LimiterPresetUiCatalog.PRESETS,
   input: {
     close: { label: 'Mic Closer (0.0 dB Normal Trim)', values: { trim: 0.0, dcBlock: true, phaseInvert: false } },

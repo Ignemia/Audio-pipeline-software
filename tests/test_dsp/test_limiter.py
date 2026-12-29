@@ -12,12 +12,12 @@ from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.limiter import (
     LimiterConstants,
     LimiterParamKeys,
-    LimiterPresetCatalog,
     LimiterReactionMode,
     LimiterTelemetryKeys,
     PeakLimiterNode,
 )
 from tests.support.true_peak_probe import TruePeakProbe
+from tests.support.webapp_presets import WebappPresets
 
 
 class TestPeakLimiterNode:
@@ -97,15 +97,14 @@ class TestPeakLimiterNode:
     def test_all_five_presets_zero_overshoot_on_impulse_and_isp(self) -> None:
         """Verify all 5 limiter presets clamp impulses and intersample peaks under ceiling."""
         try:
-            assert len(LimiterPresetCatalog.PRESETS) == 5
+            presets = WebappPresets.s_Get("limiter")
+            assert len(presets) == 5
             impulse = np.zeros(1024, dtype=np.float32)
             impulse[200] = 4.0
             idx = np.arange(4800, dtype=np.float64)
             isp = (2.0 * np.sin(2.0 * math.pi * 0.25 * idx + math.pi / 4.0)).astype(np.float32)
 
-            for pid in LimiterPresetCatalog.PRESETS:
-                preset = LimiterPresetCatalog.s_GetPreset(pid)
-                assert preset is not None
+            for preset in presets.values():
                 ceiling = self.c_AsFloat(preset[LimiterParamKeys.CEILING])
 
                 node_imp = PeakLimiterNode(sample_rate=self.RATE)
@@ -147,8 +146,15 @@ class TestPeakLimiterNode:
         """Verify preset batch timings and standalone reactionMode toggle behavior."""
         try:
             node = PeakLimiterNode(sample_rate=self.RATE)
-            loud_max = LimiterPresetCatalog.s_GetPreset("loud_max")
-            assert loud_max is not None
+            loud_max: dict[str, object] = {
+                LimiterParamKeys.CEILING: -0.3,
+                LimiterParamKeys.LOOKAHEAD: 1.0,
+                LimiterParamKeys.HOLD_MS: 0.5,
+                LimiterParamKeys.RELEASE: 40.0,
+                LimiterParamKeys.REACTION_MODE: LimiterReactionMode.FAST.value,
+                LimiterParamKeys.TRUE_PEAK: True,
+                LimiterParamKeys.AUTO_RELEASE: True,
+            }
             assert node.m_apply_parameter_batch(loud_max).m_is_ok()
             params = node.m_get_all_parameters()
             assert params[LimiterParamKeys.LOOKAHEAD] == 1.0

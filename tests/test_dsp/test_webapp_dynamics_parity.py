@@ -17,7 +17,7 @@ from src.dsp_nodes.compressor import (
 )
 from src.dsp_nodes.gate.enums import GateState
 from src.dsp_nodes.highpass.enums import HpfSlopeOrder
-from src.dsp_nodes.limiter import LimiterConstants, LimiterPresetCatalog, LimiterReactionMode
+from src.dsp_nodes.limiter import LimiterConstants, LimiterReactionMode
 from src.dsp_nodes.speech_gate import SpeechGatePresetCatalog
 from tests.support.webapp_module_runner import WebappModuleRunner
 
@@ -86,7 +86,6 @@ class TestWebappDynamicsParity:
                   highPass: statics(ui.HpfUiConstants),
                   gateStates: Object.keys(GATE_STATE_LOOKS),
                   compressorPresets: values(NODE_PRESETS.comp),
-                  limiterPresets: values(NODE_PRESETS.limiter),
                   speechGatePresets: values(NODE_PRESETS.speech_gate),
                   macros: samples.macros.map(
                     ([, yell, target, knee]) => mapper.resolveBasic(yell, target, knee)),
@@ -141,13 +140,11 @@ class TestWebappDynamicsParity:
             pass
 
     def test_presets(self) -> None:
-        """The preset lists of the three panels hold the catalog values, in catalog order."""
+        """The preset lists of the two panels hold the catalog values, in catalog order."""
         try:
             page = self.c_PageValues()
             assert page["compressorPresets"] == CompressorPresetCatalog.PRESETS
             assert list(page["compressorPresets"]) == list(CompressorPresetCatalog.PRESETS)
-            assert page["limiterPresets"] == LimiterPresetCatalog.PRESETS
-            assert list(page["limiterPresets"]) == list(LimiterPresetCatalog.PRESETS)
             gate = page["speechGatePresets"]
             assert list(gate) == list(SpeechGatePresetCatalog.PRESETS)
             for preset_id, values in gate.items():

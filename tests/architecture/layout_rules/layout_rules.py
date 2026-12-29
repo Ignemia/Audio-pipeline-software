@@ -9,11 +9,9 @@ class LayoutRules:
             {
                 "AecDelayMode",
                 "AecOperatingState",
-                "AecPresetId",
                 "AecConstants",
                 "AecParamKeys",
                 "AecTelemetryKeys",
-                "AecPresetCatalog",
                 "BulkDelayEstimator",
                 "DoubleTalkDetector",
                 "PbfdafEchoCanceller",
@@ -108,11 +106,9 @@ class LayoutRules:
         "gate": frozenset(
             {
                 "GateState",
-                "GatePresetId",
                 "GateConstants",
                 "GateParamKeys",
                 "GateTelemetryKeys",
-                "GatePresetCatalog",
                 "GateSidechainFilter",
                 "AmbientNoiseFloorTracker",
                 "GateLevelDetector",
@@ -138,19 +134,14 @@ class LayoutRules:
                 "IoNodeConstants",
                 "IoNodeParamKeys",
                 "IoNodeTelemetryKeys",
-                "IoPresetCatalog",
-                "InputPresetId",
-                "OutputPresetId",
             }
         ),
         "limiter": frozenset(
             {
                 "LimiterReactionMode",
-                "LimiterPresetId",
                 "LimiterParamKeys",
                 "LimiterTelemetryKeys",
                 "LimiterConstants",
-                "LimiterPresetCatalog",
                 "PeakLimiterNode",
             }
         ),

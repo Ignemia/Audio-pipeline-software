@@ -12,14 +12,6 @@ class AecDelayMode(TextEnum):
     MANUAL = "manual"
 
 
-class AecPresetId(TextEnum):
-    """Built-in Echo Cancellation preset identifiers."""
-
-    DESK_SPEAKERS = "desk_speakers"
-    LIVING_ROOM = "living_room"
-    HEADPHONE_LEAK = "headphone_leak"
-    DEREVERB_ONLY = "dereverb_only"
-
 
 class AecOperatingState(Enum):
     """Canonical AEC operating state distinguishing idle loopback from active cancellation."""
@@ -49,4 +41,3 @@ class AecOperatingState(Enum):
             return cls.IDLE_NO_REF
         finally:
             pass
-

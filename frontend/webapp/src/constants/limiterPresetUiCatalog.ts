@@ -1,7 +1,7 @@
 import { LimiterUiConstants } from './limiterUiConstants.ts';
 import type { PresetOption } from './presetOption.ts';
 
-// 1:1 mirror of LimiterPresetCatalog.PRESETS (backend order preserved).
+// The limiter presets; the server knows only their values.
 export class LimiterPresetUiCatalog {
   static PRESETS: Record<string, PresetOption> = {
     gamer_scream: {
@@ -41,7 +41,7 @@ export class LimiterPresetUiCatalog {
     }
   };
 
-  // Distinct ceilings of LimiterPresetCatalog.PRESETS, deepest first.
+  // Distinct ceilings of PRESETS, deepest first.
   static CEILING_CHIPS: Array<{ value: number; label: string }> = [
     { value: -3.0, label: 'Headphones (-3.0 dBFS)' },
     { value: -1.5, label: 'Opus / Discord (-1.5 dBFS)' },

@@ -7,7 +7,6 @@ from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.gate import (
     GateConstants,
     GateParamKeys,
-    GatePresetCatalog,
     GateState,
     NoiseGateNode,
     NoiseGateStateMachine,
@@ -109,7 +108,10 @@ class TestNoiseGateCoreBehavior:
             assert node.m_set_parameter(GateParamKeys.THRESH, -78.0).m_is_ok()
             assert node.m_get_effective_close_thresh_db() == -80.0
 
-            preset = GatePresetCatalog.PRESETS["close_noisy"]
+            preset: dict[str, object] = {
+                GateParamKeys.THRESH: -36.0,
+                GateParamKeys.CLOSE_THRESH: -44.0,
+            }
             assert node.m_apply_parameter_batch(preset).m_is_ok()
             assert node.m_get_all_parameters()[GateParamKeys.THRESH] == -36.0
             assert node.m_get_all_parameters()[GateParamKeys.CLOSE_THRESH] == -44.0

@@ -23,13 +23,3 @@ class CalibrationOutcome(TextEnum):
     CANCELLED = "CANCELLED"
     SILENT = "SILENT"
     UNSTEADY = "UNSTEADY"
-
-
-class GatePresetId(TextEnum):
-    """Built-in Noise Gate preset identifiers."""
-
-    CLOSE_QUIET = "close_quiet"
-    CLOSE_NOISY = "close_noisy"
-    CLOSE_CONSTRUCTION = "close_construction"
-    FAR_QUIET = "far_quiet"
-    FAR_NOISY = "far_noisy"

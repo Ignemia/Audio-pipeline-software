@@ -632,14 +632,14 @@ simply-voice/
     │   level_stage_constants, limiter_geometry_coordinator, limiter_scratch_bank, safety_limiter,
     │   safety_limiter_constants, smoothed_level_target
     ├── dsp_nodes/              # One package per node; each __init__.py is directly runnable (offline CLI); one class per sub-directory
-    │   ├── aec/            # aec_constants, aec_param_keys, aec_parameter_config, aec_preset_catalog, aec_scratch_bank,
+    │   ├── aec/            # aec_constants, aec_param_keys, aec_parameter_config, aec_scratch_bank,
     │   │                          aec_settings, aec_telemetry_keys, bulk_delay_estimator, closed_loop_howl_suppressor,
     │   │                          delay_lock_supervisor, double_talk_detector, echo_cancellation_node,
     │   │                          echo_hop_processor, echo_hop_reading, gcc_phat_search, late_reverb_suppressor,
     │   │                          pbfdaf_echo_canceller, residual_echo_suppressor, shadow_weight_adapter,
     │   │                          spectral_post_filter_service, stationary_psd_tracker
     │   ├── gate/           # ambient_noise_floor_tracker, gate_block_processor, gate_block_reading, gate_constants,
-    │   │                          gate_level_detector, gate_param_keys, gate_parameter_config, gate_preset_catalog,
+    │   │                          gate_level_detector, gate_param_keys, gate_parameter_config,
     │   │                          gate_scratch_bank, gate_settings, gate_sidechain_filter, gate_telemetry_keys,
     │   │                          noise_gate_node, noise_gate_state_machine, room_noise_calibrator
     │   ├── compressor/     # compressor_ballistics_smoother, compressor_constants, compressor_engine,
@@ -648,7 +648,7 @@ simply-voice/
     │   │                          compressor_sidechain_filter, compressor_telemetry_keys,
     │   │                          effective_compressor_profile, upward_boost_computer, compressor_block_reading,
     │   │                          compressor_telemetry_publisher
-    │   ├── limiter/        # limiter_constants, limiter_param_keys, limiter_preset_catalog,
+    │   ├── limiter/        # limiter_constants, limiter_param_keys,
     │   │                          limiter_telemetry_keys, limiter_timing, limiter_parameter_config,
     │   │                          peak_limiter_node
     │   ├── highpass/       # high_pass_filter_node, hpf_constants, hpf_param_keys, hpf_parameter_config,
@@ -662,7 +662,7 @@ simply-voice/
     │   │                          vad_runner_factory, prepared_detector_runner
     │   ├── mic_input/      # mic_input_node
     │   ├── virtual_output/ # virtual_output_node
-    │   ├── io_common/      # io_level_node, io_node_constants, io_node_param_keys, io_node_telemetry_keys, io_preset_catalog
+    │   ├── io_common/      # io_level_node, io_node_constants, io_node_param_keys, io_node_telemetry_keys
     │   ├── passthrough/    # passthrough_audio_node, passthrough_constants
     │   ├── class_node_factory/, default_node_catalog/, catalog_entry/, node_parameter_rules/   # the single list of nodes (NodeRegistry entries)
     │   ├── denoise/        aligned_output_ring, denoise_constants, denoise_engine, denoise_engine_choice, denoise_engine_factory,

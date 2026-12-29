@@ -1,63 +1,47 @@
-"""The gate and echo canceller presets of the web app are the ones of the backend catalogs."""
+"""Every preset the web page offers is taken over by its node exactly as it is written."""
 
-import re
-from pathlib import Path
+from collections.abc import Callable
 
-from src.common import PresetCatalog
-from src.dsp_nodes.aec import AecPresetCatalog, AecPresetId
-from src.dsp_nodes.gate import GatePresetCatalog, GatePresetId
+import pytest
+
+from src.dsp_core import AudioNode, NodeConfigMode
+from src.dsp_nodes.aec import EchoCancellationNode
+from src.dsp_nodes.gate import NoiseGateNode
+from src.dsp_nodes.limiter import PeakLimiterNode
+from src.dsp_nodes.mic_input import MicInputNode
+from src.dsp_nodes.virtual_output import VirtualOutputNode
+from tests.support.webapp_presets import WebappPresets
 
 
 class TestNodePresetParity:
-    """Compares nodePresets.ts with the Python preset catalogs."""
+    """These nodes have no presets of their own: the page sends the values."""
 
-    PRESETS_TS: Path = (
-        Path(__file__).resolve().parents[2]
-        / "frontend"
-        / "webapp"
-        / "src"
-        / "constants"
-        / "nodePresets.ts"
+    NODES: tuple[tuple[Callable[[], AudioNode], int], ...] = (
+        (NoiseGateNode, 5),
+        (EchoCancellationNode, 4),
+        (PeakLimiterNode, 5),
+        (MicInputNode, 2),
+        (VirtualOutputNode, 2),
     )
-    NODE_PATTERN: str = r"\n  {node}: \{{(.*?)\n  \}}"
-    PRESET_PATTERN: str = r"(\w+): \{\s*label: '[^']*',\s*values: \{(.*?)\}"
-    VALUE_PATTERN: str = r"(\w+): ('[^']*'|true|false|-?[\d.]+)"
 
-    def m_read_web_presets(self, node: str) -> dict[str, dict[str, object]]:
-        """Return preset id to values as the page spells them for one node."""
-        try:
-            text = self.PRESETS_TS.read_text(encoding="utf-8")
-            block = re.search(self.NODE_PATTERN.format(node=node), text, re.DOTALL)
-            assert block is not None, node
-            words = {"true": True, "false": False}
-            return {
-                name: {
-                    key: words[raw]
-                    if raw in words
-                    else raw.strip("'")
-                    if raw.startswith("'")
-                    else float(raw)
-                    for key, raw in re.findall(self.VALUE_PATTERN, body)
-                }
-                for name, body in re.findall(self.PRESET_PATTERN, block.group(1), re.DOTALL)
-            }
-        except Exception:
-            raise
-        finally:
-            pass
+    @pytest.mark.parametrize(("create_node", "count"), NODES)
+    def test_presets_are_taken_over(
+        self, create_node: Callable[[], AudioNode], count: int
+    ) -> None:
+        """No value is refused, unknown to the node or changed by another one of the preset.
 
-    def test_gate_and_aec_presets_equal_backend_catalogs(self) -> None:
-        """Same preset ids in the same order, and the same values under each."""
+        In Advanced mode: Basic derives some of the echo canceller's values from its strength.
+        """
         try:
-            checked: tuple[tuple[str, type[PresetCatalog], type], ...] = (
-                ("gate", GatePresetCatalog, GatePresetId),
-                ("aec", AecPresetCatalog, AecPresetId),
-            )
-            for node, catalog, ids in checked:
-                webapp = self.m_read_web_presets(node)
-                assert list(webapp) == [member.value for member in ids], node
-                assert list(webapp) == list(catalog.PRESETS), node
-                assert webapp == catalog.PRESETS, node
+            presets = WebappPresets.s_Get(create_node().m_get_node_id())
+            assert len(presets) == count
+            for name, values in presets.items():
+                node = create_node()
+                known = node.m_get_all_parameters()
+                assert values.keys() <= known.keys(), name
+                applied = node.m_apply_parameter_batch(values, mode=NodeConfigMode.ADVANCED)
+                assert applied.m_is_ok(), (name, applied.m_get_message())
+                assert values.items() <= node.m_get_all_parameters().items(), name
         except Exception:
             raise
         finally:

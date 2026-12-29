@@ -121,7 +121,7 @@
 
 ## 3. Specialist-Recommended Default Settings Matrix
 
-As built (`AecPresetCatalog`, mirrored in the webapp's `nodePresets.ts`). Every preset uses `delayMode = auto`; `tail` is in ms at 48 kHz. The last column is what Basic mode derives from `aecStrength` $s$: `stepSize` $= \max(0.20,\ 0.165 + 0.7425\,s/100)$, `dtdSensitivity` $= 0.45 + 0.30\,s/100$, `resDepthDb` $= 22\,s/100$.
+As built (the webapp's `nodePresets.ts`). Every preset uses `delayMode = auto`; `tail` is in ms at 48 kHz. The last column is what Basic mode derives from `aecStrength` $s$: `stepSize` $= \max(0.20,\ 0.165 + 0.7425\,s/100)$, `dtdSensitivity` $= 0.45 + 0.30\,s/100$, `resDepthDb` $= 22\,s/100$.
 
 | Scenario / Preset | `cancelSpeakerLoop` | `aecStrength` | `tailMs` (Partitions) | `dereverbEnabled` / `dereverbStrength` | `roomRt60Ms` | Basic: `stepSize` / `dtdSensitivity` / `resDepthDb` | Reference Basis |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
