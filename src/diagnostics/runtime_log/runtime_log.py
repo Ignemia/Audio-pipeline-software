@@ -33,7 +33,7 @@ class RuntimeLog:
         {DspLogSeverity.DEBUG, DspLogSeverity.ERROR, DspLogSeverity.CRITICAL}
     )
     JOIN_TIMEOUT_S: float = 2.0
-    LOCATION_UNKNOWN: str = "unknown:0 unknown"
+    LOCATION_UNKNOWN: str = UnhandledExceptionHooks.LOCATION_UNKNOWN
     LOCATION_DEFERRED: str = "dsp:0 audio-thread"
 
     __c_state_lock: threading.RLock = threading.RLock()

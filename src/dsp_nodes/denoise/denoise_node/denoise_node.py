@@ -145,7 +145,8 @@ class DenoiseNode(
             elif changed and param_name in (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE):
                 self.__m_loader.m_forget_failure()
             self.m_bump_param_version()
-            return ServiceResult.s_Ok(True, f"Parameter '{param_name}' updated")
+            updated = AudioNodeConstants.MSG_PARAMETER_UPDATED.format(name=param_name)
+            return ServiceResult.s_Ok(True, updated)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

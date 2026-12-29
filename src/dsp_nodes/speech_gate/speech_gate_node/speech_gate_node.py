@@ -138,7 +138,7 @@ class SpeechGateNode(
             self.m_bump_param_version()
             if not applied:
                 return Sgate_Refused(SpeechGateConstants.MSG_APPLY_FAILED)
-            updated = SpeechGateConstants.MSG_PARAM_UPDATED.format(name=param_name)
+            updated = AudioNodeConstants.MSG_PARAMETER_UPDATED.format(name=param_name)
             return ServiceResult.s_Ok(True, updated)
         except Exception as exc:
             return Sgate_Refused(f"{SpeechGateConstants.MSG_PARAM_FAILED}: {exc}")

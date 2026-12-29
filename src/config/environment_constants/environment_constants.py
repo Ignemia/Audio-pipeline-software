@@ -2,6 +2,7 @@
 
 from src.common import RuntimeEnvironmentMode
 from src.dsp_core import NodeIds
+from src.dsp_graph import GraphConstants
 
 
 class EnvironmentConstants:
@@ -20,7 +21,7 @@ class EnvironmentConstants:
     LABEL_IMPLEMENTED_ONLY: str = "Implemented-Only Test Env"
 
     MSG_NODE_LOCKED_PREFIX: str = "This filter is not available yet"
-    MSG_NODE_UNKNOWN: str = "The app does not know this filter"
+    MSG_NODE_UNKNOWN: str = GraphConstants.MSG_NODE_NOT_FOUND
     MSG_EDGE_LOCKED: str = "This wire goes to a filter that is not available yet"
     MSG_AUDITION_LOCKED: str = "You cannot listen to a filter that is not available yet"
     MSG_ENV_USABLE: str = "This filter can be used"

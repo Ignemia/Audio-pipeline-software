@@ -7,6 +7,7 @@ from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import NodeIds
+from src.dsp_graph import GraphConstants
 from src.dsp_nodes.denoise import DenoiseConstants, DenoiseParamKeys
 from src.dsp_nodes.eq import EqParamKeys
 
@@ -86,7 +87,7 @@ class SettingsImportConstants:
     )
     MSG_SECTION_FAILED: str = "This part of the file could not be used, so the current values stay"
     MSG_UNKNOWN_KEY: str = "The app does not know this setting, so it was left out"
-    MSG_NODE_UNRECOGNISED: str = "The app does not know this filter, so it was left out"
+    MSG_NODE_UNRECOGNISED: str = f"{GraphConstants.MSG_NODE_NOT_FOUND}, so it was left out"
     MSG_INVALID_GLOBAL_SECTION: str = SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION
     MSG_INVALID_NODES_SECTION: str = SettingsSchemaConstants.MSG_INVALID_NODES_SECTION
     MSG_INVALID_NODE_ENTRY: str = SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY
