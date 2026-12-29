@@ -423,6 +423,52 @@ test('a refresh that gets no answer says so and keeps the takes', async () => {
   assert.equal(getDurationSec(), RAW_SEC);
 });
 
+const OTHER = { recording_id: 'two', raw_audio_url: '/raw', processed_audio_url: '/proc' };
+/** The answer with these takes. */
+const listOf = (...recordings: object[]): Response =>
+  ({ ok: true, status: 200, json: async () => ({ success: true, data: { recordings } }) }) as unknown as Response;
+
+test('a refresh leaves the open take loaded and playing while it is still there', async () => {
+  const fetched: string[] = [];
+  let takes = [OTHER, TAKE];
+  globalThis.fetch = async (url) => {
+    fetched.push(String(url));
+    return String(url) === API_PATHS.recordings ? listOf(...takes) : okResponse(RAW_SEC);
+  };
+  await selectTake(TAKE);
+  togglePlay();
+  fetched.length = 0;
+  assert.equal(await refreshTakes(), true);
+  assert.deepEqual([review.isPlaying, review.selectedTake?.recording_id, fetched], [true, 'one', [API_PATHS.recordings]]);
+  assert.equal(await refreshTakes('two'), true);
+  assert.deepEqual([review.isPlaying, review.selectedTake?.recording_id], [false, 'two'], 'a new recording opens');
+  takes = [TAKE];
+  await refreshTakes();
+  assert.equal(review.selectedTake?.recording_id, 'one', 'a take that is gone does not stay open');
+});
+
+test('a take whose sound did not load is tried again by a refresh', async () => {
+  globalThis.fetch = async () => ({ ok: false, status: 500 }) as Response;
+  assert.equal(await selectTake(TAKE), false);
+  globalThis.fetch = async (url) => (String(url) === API_PATHS.recordings ? listOf(TAKE) : okResponse(RAW_SEC));
+  await refreshTakes();
+  assert.equal(getDurationSec(), RAW_SEC);
+});
+
+test('an older list that arrives late neither shows nor opens its takes', async () => {
+  const lists: ((answer: Response) => void)[] = [];
+  globalThis.fetch = async (url) => (
+    String(url) === API_PATHS.recordings ? new Promise((done) => lists.push(done)) : okResponse(RAW_SEC)
+  );
+  const older = refreshTakes();
+  const newer = refreshTakes('two');
+  lists[1](listOf(OTHER, TAKE));
+  assert.equal(await newer, true);
+  lists[0](listOf(TAKE));
+  assert.equal(await older, false);
+  assert.deepEqual([review.takes.length, review.selectedTake?.recording_id, review.loadError], [2, 'two', false]);
+});
+
 test('an empty Compare says whether the list is still read, not reachable or really empty', async () => {
   globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({ success: false }) }) as unknown as Response;
   assert.equal(missingTakeReason(), 'loading');

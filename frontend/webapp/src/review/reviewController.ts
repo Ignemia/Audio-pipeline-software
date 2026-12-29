@@ -38,6 +38,8 @@ let startCtxTime = 0;
 let rafId: number | null = null;
 let releaseCount = 0; // a take that is still loading when Compare is left is dropped
 let loadSerial = 0; // monotonic id invalidating stale take loads even for the same recording_id
+let heldId: string | null = null; // the take whose sound is loaded or on its way
+let listSerial = 0; // the newest reading of the list; an older answer is dropped
 
 /** The audio context of the page, made on first use and resumed; null when there is no sound. */
 function ensureAudioContext(): AudioContext | null {
@@ -63,9 +65,14 @@ export function setVolume(value: string): void {
   if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(parseFloat(value), audioCtx.currentTime, 0.01);
 }
 
-/** Read the list of takes; false when the server does not answer. With an empty list no take stays open. */
+/**
+ * Read the list of takes; false when the server does not answer or the list is read again meanwhile.
+ * With an empty list no take stays open.
+ */
 async function loadTakeList(): Promise<boolean> {
+  const serial = ++listSerial;
   const data = await fetchData(API_PATHS.recordings);
+  if (serial !== listSerial) return false;
   review.loadError = !data;
   if (!data) return false;
   review.isListed = true;
@@ -84,14 +91,17 @@ export function missingTakeReason(): 'loading' | 'unreachable' | 'none' {
   return review.isListed ? 'none' : 'loading';
 }
 
-/** Open the preferred take if it is in the list, else the open one, else the first. */
+/** Open the preferred take if it is in the list, else the open one, else the first. One that is held stays as it is. */
 async function chooseTake(preferredId: string | null): Promise<boolean> {
   const targetId = preferredId || review.selectedTake?.recording_id;
   const found = review.takes.find((take) => take.recording_id === targetId) || review.takes[0];
-  return found ? selectTake(found) : false;
+  if (!found) return false;
+  if (found.recording_id !== heldId) return selectTake(found);
+  review.selectedTake = found;
+  return true;
 }
 
-/** Read the list of takes and load one of them again, the preferred one if it is there. */
+/** Read the list of takes and open one of them, the preferred one if it is there. */
 export async function refreshTakes(preferredId: string | null = null): Promise<boolean> {
   const visit = releaseCount;
   try {
@@ -127,6 +137,7 @@ export async function deleteTake(recId: string): Promise<boolean> {
 /** Drop the loaded sound; a load that is still running no longer counts. */
 function clearLoadedAudio(): void {
   loadSerial += 1;
+  heldId = null;
   rawBuffer = null;
   procBuffer = null;
   offsetSec = 0;
@@ -144,6 +155,7 @@ export async function selectTake(take: RecordingTake): Promise<boolean> {
     review.loadError = true;
     return false;
   }
+  heldId = take.recording_id;
   try {
     const [rawResp, procResp] = await Promise.all([
       fetch(String(take.raw_audio_url), { cache: 'no-store' }),
@@ -162,6 +174,7 @@ export async function selectTake(take: RecordingTake): Promise<boolean> {
     setActiveTrack(review.activeTrack);
     return true;
   } catch {
+    if (serial === loadSerial) heldId = null; // the next refresh tries again
     return false; // nothing was taken over, and the old sound is already dropped
   }
 }
