@@ -30,8 +30,6 @@ class TestTelemetryCollector:
             snap = collector.m_get_snapshot_dict()
             assert snap[PipelineTelemetryKeys.DEADLINE_MISS_COUNT] == 2
             assert abs(float(snap[PipelineTelemetryKeys.MAX_DSP_US]) - 4000.0) < 0.1  # type: ignore[arg-type]
-            assert collector.m_reset()
-            assert collector.m_get_snapshot_dict()[PipelineTelemetryKeys.DEADLINE_MISS_COUNT] == 0
         except Exception:
             raise
         finally:
@@ -192,7 +190,7 @@ class TestTelemetryCollector:
             assert collector.m_collect_cycle(buf, buf, 1000, ())
             assert not collector.m_collect_cycle(buf, buf, 1000, ())
             assert ring.m_drain(ring.DEFAULT_CAPACITY) == []
-            assert collector.m_reset()
+            collector = TelemetryCollectorService(emit_interval_ms=60_000.0)  # due at once
 
             def read_ring_metrics() -> dict[str, RingBufferMetrics]:
                 """Fail like a broken ring."""

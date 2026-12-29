@@ -201,17 +201,3 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             return {}
         finally:
             pass
-
-    def m_reset(self) -> bool:
-        """Reset meters, throttle timer, and the latest packet."""
-        try:
-            self.__m_in_meter.m_reset()
-            self.__m_out_meter.m_reset()
-            self.__m_last_emit_ns = 0
-            self.__m_latest_packet = None
-            self.__m_load.m_reset()
-            return True
-        except Exception:
-            return False
-        finally:
-            pass

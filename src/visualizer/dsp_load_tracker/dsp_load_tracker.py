@@ -85,7 +85,7 @@ class DspLoadTracker:
             pass
 
     def m_get_miss_count(self) -> int:
-        """Return how many blocks took longer than their deadline since the last reset."""
+        """Return how many blocks took longer than their deadline since the program started."""
         try:
             return self.__m_miss_count
         except Exception:
@@ -99,20 +99,5 @@ class DspLoadTracker:
             return max(self.__m_window_max_us, self.__m_prev_window_max_us)
         except Exception:
             return 0.0
-        finally:
-            pass
-
-    def m_reset(self) -> bool:
-        """Forget all blocks."""
-        try:
-            self.__m_block_us = 0.0
-            self.__m_deadline_us = 0.0
-            self.__m_miss_count = 0
-            self.__m_window_start_ns = 0
-            self.__m_window_max_us = 0.0
-            self.__m_prev_window_max_us = 0.0
-            return True
-        except Exception:
-            return False
         finally:
             pass

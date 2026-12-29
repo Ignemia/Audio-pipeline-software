@@ -44,15 +44,3 @@ class MeterBallisticsCalculator:
             return (self.__m_smoothed_peak_db, self.__m_smoothed_rms_db)
         finally:
             pass
-
-    def m_reset(self) -> bool:
-        """Reset smoothed levels to digital silence floor."""
-        try:
-            self.__m_smoothed_peak_db = DspBaseConstants.SILENCE_DBFS
-            self.__m_smoothed_rms_db = DspBaseConstants.SILENCE_DBFS
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-

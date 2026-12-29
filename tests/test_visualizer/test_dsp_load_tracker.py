@@ -28,7 +28,6 @@ class TestDspLoadTracker:
             assert load.m_get_headroom_pct() == 75.0
             assert not load.m_add_block(1500.0, DEADLINE_US, WINDOW_NS + 1)
             assert load.m_get_headroom_pct() == 0.0 and load.m_get_miss_count() == 1
-            assert load.m_reset() and load.m_get_miss_count() == 0 and load.m_get_max_us() == 0.0
         except Exception:
             raise
         finally:
