@@ -28,8 +28,8 @@ from src.audio import (
 )
 from src.config import (
     GlobalSettingsModel,
+    ISettingsDocumentStore,
     NumericClampHelper,
-    PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
     SettingsAnswerBuilder,
     SettingsDocumentEditor,
@@ -53,7 +53,7 @@ class EngineControlController(BaseApiController):
         pipeline: AudioPipelineService,
         recorder: DualTrackRecorderService,
         browser_stream: BrowserAudioStreamService,
-        state_store: PipelineStateStoreService | None = None,
+        state_store: ISettingsDocumentStore | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
         command_executor: INodeCommandExecutor | None = None,
         get_voice_delay_ms: Callable[[], ServiceResult[float]] | None = None,
@@ -79,7 +79,7 @@ class EngineControlController(BaseApiController):
             self.__m_pipeline: AudioPipelineService = pipeline
             self.__m_recorder: DualTrackRecorderService = recorder
             self.__m_browser_stream: BrowserAudioStreamService = browser_stream
-            self.__m_state_store: PipelineStateStoreService | None = state_store
+            self.__m_state_store: ISettingsDocumentStore | None = state_store
             self.__m_env_policy: RuntimeEnvironmentPolicy = (
                 env_policy if env_policy is not None else RuntimeEnvironmentPolicy()
             )

@@ -16,8 +16,8 @@ from src.audio import (
     VirtualOutputSource,
 )
 from src.config.enums import SettingsSaving
+from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.output_routing_settings import OutputRoutingSettings
-from src.config.pipeline_state_store_service import PipelineStateStoreService
 from src.config.settings_document_editor import SettingsDocumentEditor
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.state_store_constants import StateStoreConstants
@@ -32,7 +32,7 @@ class OutputRoutingService:
         self,
         engine: AudioEngineService,
         discovery: DeviceDiscoveryService,
-        state_store: PipelineStateStoreService | None = None,
+        state_store: ISettingsDocumentStore | None = None,
         *,
         write_lock: threading.RLock,
     ) -> None:
@@ -45,7 +45,7 @@ class OutputRoutingService:
             self.__m_lock: threading.RLock = write_lock
             self.__m_engine: AudioEngineService = engine
             self.__m_discovery: DeviceDiscoveryService = discovery
-            self.__m_store: PipelineStateStoreService | None = state_store
+            self.__m_store: ISettingsDocumentStore | None = state_store
             self.__m_detector: VirtualCableDetector = VirtualCableDetector()
             self.__m_routing: OutputRoutingSettings = OutputRoutingSettings()
             self.__m_monitor_name: str = ""

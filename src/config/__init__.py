@@ -22,6 +22,8 @@ from src.config.eq_preset_rules import EqPresetRules
 from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.global_settings_patch import GlobalSettingsPatch
+from src.config.i_settings_document_store import ISettingsDocumentStore
+from src.config.i_settings_reader import ISettingsReader
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.import_classification import ImportClassification
@@ -143,6 +145,8 @@ __all__ = [
     "SettingsDocumentReader",
     "DefaultDocumentSource",
     "SettingsDocumentEditor",
+    "ISettingsDocumentStore",
+    "ISettingsReader",
     "SettingsFileReader",
     "SettingsSaving",
     "SettingsLoadOutcome",

@@ -1,20 +1,16 @@
 """What a service needs to read and change the settings document."""
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable
 
 from src.config.enums import SettingsSaving
+from src.config.i_settings_reader import ISettingsReader
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult
 
 
-class ISettingsDocumentStore(ABC):
-    """Read the settings document and change it in one saved step."""
-
-    @abstractmethod
-    def m_get_document_snapshot(self) -> UserSettingsDocument:
-        """Return the active document; it cannot be changed."""
-        ...
+class ISettingsDocumentStore(ISettingsReader):
+    """Also change the settings document in one saved step."""
 
     @abstractmethod
     def m_update_document(

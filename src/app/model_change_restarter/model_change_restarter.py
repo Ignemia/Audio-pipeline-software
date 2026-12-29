@@ -5,7 +5,7 @@ import time
 from src.app.app_restart_constants import AppRestartConstants
 from src.app.app_restart_service import AppRestartService
 from src.app.denoise_node_lookup import DenoiseNodeLookup
-from src.config import PipelineStateStoreService
+from src.config import ISettingsReader
 from src.diagnostics import FirstErrorLog, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import AudioNode, NodeIds
 from src.dsp_graph import INodeGraphView
@@ -21,14 +21,14 @@ class ModelChangeRestarter:
     def __init__(
         self,
         graph: INodeGraphView,
-        state_store: PipelineStateStoreService,
+        state_store: ISettingsReader,
         restart: AppRestartService,
         can_restart: bool = True,
     ) -> None:
         """can_restart is False when settings are not saved: a restart would lose the choice."""
         try:
             self.__m_nodes: DenoiseNodeLookup = DenoiseNodeLookup(graph)
-            self.__m_store: PipelineStateStoreService = state_store
+            self.__m_store: ISettingsReader = state_store
             self.__m_restart: AppRestartService = restart
             self.__m_can_restart: bool = can_restart
             self.__m_errors: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.LIFECYCLE)

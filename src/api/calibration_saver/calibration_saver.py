@@ -3,7 +3,7 @@
 import threading
 
 from src.common import PeriodicWorker
-from src.config import PipelineStateStoreService, SettingsDocumentEditor, SettingsSaving
+from src.config import ISettingsDocumentStore, SettingsDocumentEditor, SettingsSaving
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ICalibratable, ServiceResult, StatusCode
 
@@ -19,10 +19,10 @@ class CalibrationSaver:
     THREAD_NAME: str = "calibration-saver"
     MSG_NOT_SAVED: str = "The measured room levels are in use but could not be saved"
 
-    def __init__(self, state_store: PipelineStateStoreService) -> None:
+    def __init__(self, state_store: ISettingsDocumentStore) -> None:
         """Nothing runs before m_watch."""
         try:
-            self.__m_state_store: PipelineStateStoreService = state_store
+            self.__m_state_store: ISettingsDocumentStore = state_store
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_node_id: str = ""
             self.__m_node: ICalibratable | None = None

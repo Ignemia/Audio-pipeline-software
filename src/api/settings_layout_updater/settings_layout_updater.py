@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from src.api.controller_constants import ControllerConstants
 from src.config import (
-    PipelineStateStoreService,
+    ISettingsDocumentStore,
     SettingsAnswerBuilder,
     SettingsDocumentEditor,
     SettingsJsonKeys,
@@ -23,10 +23,10 @@ class SettingsLayoutUpdater:
         SettingsJsonKeys.UI: (dict, ControllerConstants.MSG_INVALID_UI_OBJ),
     }
 
-    def __init__(self, state_store: PipelineStateStoreService) -> None:
+    def __init__(self, state_store: ISettingsDocumentStore) -> None:
         """Bind the store that keeps the layout."""
         try:
-            self.__m_state_store: PipelineStateStoreService = state_store
+            self.__m_state_store: ISettingsDocumentStore = state_store
         except Exception as exc:
             raise RuntimeError("Failed to initialize SettingsLayoutUpdater") from exc
         finally:

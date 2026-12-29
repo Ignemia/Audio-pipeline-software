@@ -1,6 +1,6 @@
 """The fields every answer about saved settings has in common."""
 
-from src.config.pipeline_state_store_service import PipelineStateStoreService
+from src.config.i_settings_reader import ISettingsReader
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult
@@ -11,7 +11,7 @@ class SettingsAnswerBuilder:
 
     @staticmethod
     def s_WithStatus(
-        state_store: PipelineStateStoreService, fields: dict[str, object]
+        state_store: ISettingsReader, fields: dict[str, object]
     ) -> dict[str, object]:
         """Return the fields and the persistence status of the settings."""
         try:
@@ -24,7 +24,7 @@ class SettingsAnswerBuilder:
 
     @staticmethod
     def s_AfterHydration(
-        state_store: PipelineStateStoreService,
+        state_store: ISettingsReader,
         document: UserSettingsDocument,
         hydration: ServiceResult[dict[str, object]],
         message: str,

@@ -11,7 +11,7 @@ from src.api.graph_controller.utils import Api_Parse_Edge_Payload
 from src.api.speaker_capture_switch import SpeakerCaptureSwitch
 from src.audio import INodeCommandExecutor
 from src.config import (
-    PipelineStateStoreService,
+    ISettingsDocumentStore,
     RuntimeEnvironmentPolicy,
     SettingsDocumentEditor,
     SettingsJsonKeys,
@@ -31,7 +31,7 @@ class GraphController(BaseApiController):
         env_policy: RuntimeEnvironmentPolicy,
         command_executor: INodeCommandExecutor,
         speaker_capture: SpeakerCaptureSwitch,
-        state_store: PipelineStateStoreService | None = None,
+        state_store: ISettingsDocumentStore | None = None,
     ) -> None:
         """command_executor runs the changes between two audio blocks; no store saves nothing."""
         try:
@@ -39,7 +39,7 @@ class GraphController(BaseApiController):
             self.__m_env_policy: RuntimeEnvironmentPolicy = env_policy
             self.__m_executor: INodeCommandExecutor = command_executor
             self.__m_speaker_capture: SpeakerCaptureSwitch = speaker_capture
-            self.__m_state_store: PipelineStateStoreService | None = state_store
+            self.__m_state_store: ISettingsDocumentStore | None = state_store
         except Exception:
             raise
         finally:

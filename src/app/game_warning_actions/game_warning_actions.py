@@ -2,7 +2,7 @@
 
 from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.config import (
-    PipelineStateStoreService,
+    ISettingsDocumentStore,
     SettingsDocumentEditor,
     SettingsJsonKeys,
     SettingsSaving,
@@ -24,12 +24,12 @@ class GameWarningActions:
     def __init__(
         self,
         graph: INodeGraphView,
-        state_store: PipelineStateStoreService,
+        state_store: ISettingsDocumentStore,
         models: ModelAssetLocator | None = None,
     ) -> None:
         """models says whether the smaller model is installed (tests pass a stub)."""
         try:
-            self.__m_store: PipelineStateStoreService = state_store
+            self.__m_store: ISettingsDocumentStore = state_store
             self.__m_models: ModelAssetLocator = models or ModelAssetLocator()
             self.__m_nodes: DenoiseNodeLookup = DenoiseNodeLookup(graph)
         except Exception as exc:

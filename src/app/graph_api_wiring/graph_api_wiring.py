@@ -8,7 +8,7 @@ from src.api import (
     SpeakerCaptureSwitch,
 )
 from src.audio import AudioEngineService
-from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy
+from src.config import ISettingsDocumentStore, RuntimeEnvironmentPolicy
 from src.dsp_graph import AudioPipelineService
 
 
@@ -20,7 +20,7 @@ class GraphApiWiring:
         router: ApiRouter,
         pipeline: AudioPipelineService,
         engine: AudioEngineService,
-        state_store: PipelineStateStoreService,
+        state_store: ISettingsDocumentStore,
         env_policy: RuntimeEnvironmentPolicy,
     ) -> bool:
         """Register the graph, audition and node controllers."""
