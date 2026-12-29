@@ -8,6 +8,7 @@ from collections.abc import Callable
 from src.common import (
     AtomicFileWriter,
     FileDigest,
+    RepositoryRoot,
     VerifiedFileFetcher,
     VisibleCommandRunner,
 )
@@ -22,6 +23,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
     """The named packages and weights are pinned, their dependencies are not; removable."""
 
     SHOWN_COMMAND_WORDS: int = 5  # how much of a failed command the message repeats
+    WEIGHTS_SCRIPT: str = "tools/inworld_runtime/inworld_weights_downloader/__init__.py"
     MSG_PLATFORM: str = "Inworld needs Windows with an NVIDIA card, or a Mac with an Apple chip"
     MSG_NO_GPU: str = "No NVIDIA graphics card found (nvidia-smi is missing)"
     MSG_NO_SPACE: str = (
@@ -81,12 +83,13 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
                 f"torch=={InferenceConstants.INWORLD_TORCH}",
                 f"torchaudio=={InferenceConstants.INWORLD_TORCH}",
             ]
-            fetch = (
-                "from huggingface_hub import hf_hub_download as get; "
-                f"print(get('{InferenceConstants.INWORLD_REPO_ID}', "
-                f"'{InferenceConstants.INWORLD_WEIGHTS_FILE}', "
-                f"revision='{InferenceConstants.INWORLD_WEIGHTS_REVISION}'))"
-            )
+            download_weights = [
+                python,
+                str(RepositoryRoot.s_Find() / self.WEIGHTS_SCRIPT),
+                InferenceConstants.INWORLD_REPO_ID,
+                InferenceConstants.INWORLD_WEIGHTS_FILE,
+                InferenceConstants.INWORLD_WEIGHTS_REVISION,
+            ]
             return [
                 [sys.executable, "-m", "venv", str(runtime)],
                 [*pip, "--upgrade", "pip"],
@@ -94,7 +97,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
                 [*pip, *InferenceConstants.INWORLD_PACKAGES],
                 [*pip, f"triton-windows=={InferenceConstants.INWORLD_TRITON_WINDOWS}"],
                 [*pip, "--no-deps", InferenceConstants.INWORLD_PACKAGE_URL],
-                [python, "-c", fetch],
+                download_weights,
             ]
         except Exception:
             return []

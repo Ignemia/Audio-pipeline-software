@@ -22,12 +22,7 @@ class NpuRuntimeInstaller:
     )
     MSG_RESTORED: str = "the normal packages were put back"
     MSG_REMOVED: str = "NPU support removed"
-    FETCH: str = (
-        "import sys; sys.path.insert(0, r'{root}'); "
-        "from src.dsp_inference import InferenceConstants, WindowsMlCatalog; "
-        "r = WindowsMlCatalog().m_install(C.OPENVINO_PROVIDER); print(r.m_get_message()); "
-        "sys.exit(0 if r.m_is_ok() else 1)"
-    )
+    PART_SCRIPT: str = "tools/npu_runtime/npu_part_installer/__init__.py"
 
     def __init__(
         self,
@@ -70,7 +65,11 @@ class NpuRuntimeInstaller:
                 ],
                 self.__m_pip("uninstall", "-y", *InferenceConstants.NPU_REPLACED_PACKAGES),
                 self.__m_pip("install", "-r", str(self.__m_root / "requirements-npu.txt")),
-                [sys.executable, "-c", self.FETCH.format(root=self.__m_root)],
+                [
+                    sys.executable,
+                    str(self.__m_root / self.PART_SCRIPT),
+                    InferenceConstants.OPENVINO_PROVIDER,
+                ],
             ]
         except Exception:
             return []
