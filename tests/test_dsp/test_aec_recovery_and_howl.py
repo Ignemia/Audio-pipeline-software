@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+import pytest
 
 from src.dsp_nodes.aec import (
     AecOperatingState,
@@ -13,10 +14,13 @@ from src.dsp_nodes.aec import (
     SpectralPostFilterService,
 )
 from src.dsp_nodes.aec.aec_settings import AecSettings
+from tests.support.sample_audio import SampleAudio
 from tests.test_dsp.utils import (
+    VOICE_TOLERANCE_DB,
     Aec_Apply_Sparse_Rir,
     Aec_Make_Far_End_Signal,
     Dsp_Set_Node_Params,
+    Dsp_Voice_Gain_Db,
 )
 
 
@@ -52,6 +56,10 @@ class TestAecRecoveryAndHowl:
             jump_out = float(np.max(np.abs(np.diff(y_tail))))
             assert rms_out <= 1.05 * rms_in
             assert jump_out <= 1.8 * jump_in
+            level = Dsp_Voice_Gain_Db(
+                np.concatenate(outs), voice, aec.m_get_latency_samples(), 48000
+            )
+            assert abs(level) <= VOICE_TOLERANCE_DB, level
 
             self_ref = np.zeros(n_total, dtype=np.float32)
             self_ref[1920:] = 0.7 * voice[:-1920]
@@ -64,6 +72,33 @@ class TestAecRecoveryAndHowl:
             assert np.max(np.abs(np.diff(ys))) <= 1.8 * float(
                 np.max(np.abs(np.diff(voice[48000:])))
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("speaker", ["speaker_1_clean", "speaker_2_clean"])
+    def test_a_voice_that_also_plays_from_the_speakers_is_not_cancelled(
+        self, speaker: str
+    ) -> None:
+        """Listening to oneself costs the voice a few dB, never the voice.
+
+        A real voice, because the canceller can predict steady tones from their own delayed copy
+        and rightly takes them away.
+        """
+        try:
+            voice = SampleAudio.s_Named(speaker, 6.0)
+            monitor = np.zeros_like(voice)
+            monitor[1920:] = 0.7 * voice[:-1920]
+            aec = EchoCancellationNode(sample_rate=48000)
+            outs: list[np.ndarray] = []
+            for idx in range(0, voice.shape[0], 128):
+                aec.m_set_reference_buffer(monitor[idx : idx + 128], has_signal=True)
+                outs.append(aec.m_process(voice[idx : idx + 128]).copy())
+            level = Dsp_Voice_Gain_Db(
+                np.concatenate(outs), voice, aec.m_get_latency_samples(), 48000
+            )
+            assert -2.0 * VOICE_TOLERANCE_DB <= level <= VOICE_TOLERANCE_DB, level
         except Exception:
             raise
         finally:
@@ -263,6 +298,10 @@ class TestAecRecoveryAndHowl:
                 math.sqrt(float(np.sum(y_dt**2)) * float(np.sum(v_dt**2))) + 1e-12
             )
             assert corr >= 0.90
+            level = Dsp_Voice_Gain_Db(
+                np.concatenate(outs_dt), near_v, aec_dt.m_get_latency_samples(), sr * 2 + 4096
+            )
+            assert abs(level) <= VOICE_TOLERANCE_DB, level
         except Exception:
             raise
         finally:

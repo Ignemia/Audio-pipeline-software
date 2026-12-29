@@ -14,7 +14,12 @@ from src.dsp_nodes.io_common import IoNodeParamKeys
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from tests.support.sample_audio import SampleAudio
-from tests.test_dsp.utils import Aec_Run_Speaker_Loop, Dsp_Set_Node_Params
+from tests.test_dsp.utils import (
+    VOICE_TOLERANCE_DB,
+    Aec_Run_Speaker_Loop,
+    Dsp_Set_Node_Params,
+    Dsp_Voice_Gain_Db,
+)
 
 
 class TestAecClosedLoopFeedback:
@@ -86,6 +91,9 @@ class TestAecClosedLoopFeedback:
             assert tail_rms_db < -60.0, (
                 f"Closed-loop feedback failed to die out: {tail_rms_db:.1f} dBFS"
             )
+            trimmed = speech * 10.0 ** (5.0 / 20.0)
+            level = Dsp_Voice_Gain_Db(out_sig, trimmed, aec.m_get_latency_samples(), sr // 2)
+            assert -2.0 * VOICE_TOLERANCE_DB <= level <= VOICE_TOLERANCE_DB, level
         except Exception:
             raise
         finally:

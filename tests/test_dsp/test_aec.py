@@ -9,9 +9,11 @@ from src.dsp_core import NodeConfigMode, NodeImplementationStatus, StatusCode
 from src.dsp_math import StreamingResampler
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
 from tests.test_dsp.utils import (
+    VOICE_TOLERANCE_DB,
     Aec_Apply_Sparse_Rir,
     Aec_Make_Far_End_Signal,
     Dsp_Set_Node_Params,
+    Dsp_Voice_Gain_Db,
 )
 
 
@@ -126,6 +128,10 @@ class TestEchoCancellationNode:
                 math.sqrt(float(np.sum(joined_out**2)) * float(np.sum(joined_voice**2))) + 1e-12
             )
             assert corr > 0.85
+            level = Dsp_Voice_Gain_Db(
+                np.concatenate(out_talk), near_voice, aec.m_get_latency_samples(), n_talk // 2
+            )
+            assert abs(level) <= VOICE_TOLERANCE_DB, level
         except Exception:
             raise
         finally:
@@ -164,6 +170,9 @@ class TestEchoCancellationNode:
             late_out_rms = float(np.sqrt(np.mean(np.square(out_sig[14000:26000]))))
             reduction_db = 20.0 * math.log10(late_in_rms / max(late_out_rms, 1e-9))
             assert reduction_db >= 4.0
+            # The first 50 ms: later on the reverb itself cancels the tone in the microphone.
+            direct = Dsp_Voice_Gain_Db(out_sig, dry[:2400], aec.m_get_latency_samples(), 0)
+            assert abs(direct) <= VOICE_TOLERANCE_DB, direct
         except Exception:
             raise
         finally:
@@ -226,8 +235,8 @@ class TestEchoCancellationNode:
                     )
                     outs.append(aec.m_process(blk).copy())
 
-                y_tail = np.concatenate(outs)[-16000:]
-                x_tail = np.concatenate(ins)[-16000:]
+                joined_out, joined_in = np.concatenate(outs), np.concatenate(ins)
+                y_tail, x_tail = joined_out[-16000:], joined_in[-16000:]
                 assert np.all(np.isfinite(y_tail)), f"Non-finite output for {mode_label}"
                 max_jump_ratio = float(np.max(np.abs(np.diff(y_tail)))) / max(
                     float(np.max(np.abs(np.diff(x_tail)))), 1e-6
@@ -235,6 +244,10 @@ class TestEchoCancellationNode:
                 assert max_jump_ratio < 1.5, (
                     f"Discontinuity spike in {mode_label}: {max_jump_ratio:.2f}x"
                 )
+                level = Dsp_Voice_Gain_Db(
+                    joined_out, joined_in, aec.m_get_latency_samples(), 24000
+                )
+                assert abs(level) <= VOICE_TOLERANCE_DB, level
         except Exception:
             raise
         finally:
@@ -267,6 +280,10 @@ class TestEchoCancellationNode:
                 float(np.max(np.abs(np.diff(x_tail)))), 1e-6
             )
             assert jump_ratio < 1.35
+            level = Dsp_Voice_Gain_Db(
+                np.concatenate(outs), voice, aec.m_get_latency_samples(), 1024
+            )
+            assert abs(level) <= VOICE_TOLERANCE_DB, level
         except Exception:
             raise
         finally:

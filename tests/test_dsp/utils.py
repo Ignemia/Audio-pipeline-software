@@ -7,6 +7,9 @@ import numpy as np
 
 from src.dsp_core import AudioNode
 
+# A voice may lose or gain this much on its way through the echo canceller.
+VOICE_TOLERANCE_DB = 3.0
+
 
 def Dsp_Set_Node_Params(node: AudioNode, table: dict[str, object]) -> AudioNode:
     """Set every parameter of the table and fail on a refused value or an unknown key."""
@@ -47,6 +50,24 @@ def Aec_Apply_Sparse_Rir(ref: np.ndarray, delay_samples: int = 5280) -> np.ndarr
         h[delay_samples + 210] = 0.12
         conv = np.convolve(ref, h)[: len(ref)]
         return conv.astype(np.float32)
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Dsp_Voice_Gain_Db(out: np.ndarray, voice: np.ndarray, delay: int, start: int) -> float:
+    """How loud the voice is in out after sample start, compared with the voice itself.
+
+    out is delay samples later than voice. Only the part of out that follows the voice counts, so
+    silence gives a very low level, and echo or noise next to the voice do not make up for it.
+    """
+    try:
+        length = min(out.shape[0] - delay, voice.shape[0])
+        wanted = voice[start:length].astype(np.float64)
+        heard = out[start + delay : length + delay].astype(np.float64)
+        gain = float(np.dot(heard, wanted) / np.dot(wanted, wanted))
+        return 20.0 * math.log10(max(gain, 1e-9))
     except Exception:
         raise
     finally:
