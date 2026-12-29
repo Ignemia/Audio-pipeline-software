@@ -222,14 +222,7 @@ class GraphController(BaseApiController):
         try:
             if self.__m_engine is None:
                 return False
-            res = self.__m_graph.m_get_node(NodeIds.AEC)
-            aec_node = res.m_get_data()
-            if res.m_is_err() or aec_node is None:
-                return False
-            plan_ids = self.__m_graph.m_get_active_plan().m_get_ordered_ids()
-            sel_ids = self.__m_pipeline.m_get_audition_selection().m_get_selected_ids()
-            aec_in_use = (NodeIds.AEC in plan_ids) or (NodeIds.AEC in sel_ids)
-            target = LoopbackTargetResolver.s_Resolve(aec_node, aec_in_use)
+            target = LoopbackTargetResolver.s_ResolveForEcho(self.__m_pipeline)
             self.__m_engine.m_set_loopback_target(target.m_device, target.m_should_run)
             return True
         except Exception:

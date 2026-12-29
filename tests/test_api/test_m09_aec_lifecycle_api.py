@@ -130,6 +130,36 @@ class TestM09AecLifecycleApi:
         finally:
             h.m_shutdown()
 
+    def test_solo_of_an_unwired_aec_keeps_its_reference_over_a_settings_save(
+        self, tmp_path: Path
+    ) -> None:
+        """A full save, an import or a restart decides about speaker capture like the solo did."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            bare = {
+                "edges": [{"source_id": "input", "target_id": "output"}],
+                "active_nodes": ["input", "aec", "output"],
+            }
+            assert h.m_request_json("POST", "/api/graph/edges", bare)[0] == 200
+            assert h.m_loopback_service.m_is_enabled() is False
+            assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
+            solo = {"selected_node_ids": ["aec"]}
+            assert h.m_request_json("POST", "/api/audition", solo)[0] == 200
+            assert h.m_loopback_service.m_is_enabled() is True
+
+            document = h.m_request_json("GET", "/api/settings")[1]["data"]["settings"]
+            assert h.m_request_json("PUT", "/api/settings", document)[0] == 200
+            assert h.m_loopback_service.m_is_enabled() is True
+
+            assert h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[
+                0
+            ] == 200
+            assert h.m_loopback_service.m_is_enabled() is False
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
     def test_aec_telemetry_exposes_idle_no_ref_state_and_howl_metric(
         self, tmp_path: Path
     ) -> None:

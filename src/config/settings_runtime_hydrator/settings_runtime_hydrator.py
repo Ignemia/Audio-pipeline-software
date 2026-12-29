@@ -19,7 +19,7 @@ from src.config.settings_runtime_hydrator.utils import (
 from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import AudioNode, NodeConfigMode, NodeIds, ServiceResult, StatusCode
+from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
@@ -318,12 +318,7 @@ class SettingsRuntimeHydrator:
                         f"{reconf_res.m_get_message()}"
                     )
 
-            aec_active = (
-                NodeIds.AEC in document.m_get_active_nodes()
-                and NodeIds.AEC in self.__m_graph.m_get_active_plan().m_get_ordered_ids()
-            )
-            aec_node = self.__m_graph.m_get_node(NodeIds.AEC).m_get_data()
-            target = LoopbackTargetResolver.s_Resolve(aec_node, aec_active)
+            target = LoopbackTargetResolver.s_ResolveForEcho(self.__m_pipeline)
             self.__m_engine.m_arm_loopback_target(target.m_device, target.m_should_run)
 
             hydration: dict[str, object] = {
