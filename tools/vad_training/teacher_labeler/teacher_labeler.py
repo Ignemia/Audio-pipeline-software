@@ -5,7 +5,12 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import IVadRunnerFactory, VadBackendId, VadRunnerFactory
+from src.dsp_nodes.speech_gate import (
+    IVadRunnerFactory,
+    VadBackendId,
+    VadOutputColumn,
+    VadRunnerFactory,
+)
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
@@ -48,7 +53,7 @@ class TeacherLabeler:
             active = False
             for i in range(n_hops):
                 runner.m_infer_into(clean[i * hop : (i + 1) * hop].astype(np.float32), out)
-                p = float(out[0])
+                p = float(out[VadOutputColumn.SPEECH])
                 active = (p >= self.__m_on) if not active else (p > self.__m_off)
                 decisions[i] = 1.0 if active else 0.0
             frames = clean.shape[0] // VadTrainingConstants.HOP_SAMPLES

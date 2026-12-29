@@ -6,7 +6,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import MelFilterbank
-from src.dsp_nodes.speech_gate import StreamingCmvn
+from src.dsp_nodes.speech_gate import StreamingCmvn, VadOutputColumn
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.singing_labeler import SingingLabeler
@@ -135,11 +135,11 @@ class VadDataset:
                 if teacher.m_is_err() or teacher.m_get_data() is None:
                     return ServiceResult.s_Err(teacher.m_get_message(), StatusCode.ERROR)
                 speech = np.asarray(teacher.m_get_data())
-                labels[:, 0] = speech[: VadTrainingConstants.SEGMENT_FRAMES]
+                labels[:, VadOutputColumn.SPEECH] = speech[: VadTrainingConstants.SEGMENT_FRAMES]
                 if self.__m_is_train and rng.random() < VadTrainingConstants.WHISPER_PROBABILITY:
                     clean = self.__m_aug.m_make_whisper(clean, rng)
             elif entry.m_role == ManifestRole.SINGING:
-                labels[:, 1] = SingingLabeler.s_Label(source, clean)
+                labels[:, VadOutputColumn.SINGING] = SingingLabeler.s_Label(source, clean)
             noise = None if is_noise else self.__m_noise_clip(rng)
             if noise is None and not is_noise and self.__m_snr_db is not None:
                 return ServiceResult.s_Err("no usable noise clip for this SNR", StatusCode.ERROR)

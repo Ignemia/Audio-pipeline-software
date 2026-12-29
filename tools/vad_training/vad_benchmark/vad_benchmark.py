@@ -7,7 +7,12 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import DspUnitConverter
-from src.dsp_nodes.speech_gate import HeuristicVadRunner, ResonantCnnRunner, SileroVadRunner
+from src.dsp_nodes.speech_gate import (
+    HeuristicVadRunner,
+    ResonantCnnRunner,
+    SileroVadRunner,
+    VadOutputColumn,
+)
 from tools.vad_training.enums import VocalStyle
 from tools.vad_training.vad_dataset import VadDataset
 from tools.vad_training.vad_training_constants import VadTrainingConstants
@@ -124,7 +129,8 @@ class VadBenchmark:
                 if data is None:
                     last_error = rendered.m_get_message()
                     continue
-                items.append((data[0], data[1][:, 0], test_set.m_get_entry(i).m_style))
+                speech = data[1][:, VadOutputColumn.SPEECH]
+                items.append((data[0], speech, test_set.m_get_entry(i).m_style))
             return items, last_error
         except Exception as exc:
             raise RuntimeError(f"Rendering the test items failed: {exc}") from exc
@@ -146,7 +152,8 @@ class VadBenchmark:
                 per_hop = np.zeros(audio.shape[0] // hop + 1, dtype=np.float32)
                 for h in range(per_hop.shape[0] - 1):
                     runner.m_infer_into(audio[h * hop : (h + 1) * hop], out)
-                    per_hop[h + 1] = 0.0 if np.isnan(out[0]) else out[0]
+                    speech = out[VadOutputColumn.SPEECH]
+                    per_hop[h + 1] = 0.0 if np.isnan(speech) else speech
                 rows.append(per_hop[ends])
             return np.stack(rows)
         except Exception as exc:

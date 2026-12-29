@@ -3,6 +3,7 @@
 import numpy as np
 
 from src.dsp_math import LevelMeter
+from src.dsp_nodes.speech_gate import VadOutputColumn
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
@@ -27,11 +28,11 @@ class SyntheticEnergyRunner:
     def m_infer_into(self, hop: np.ndarray, out: np.ndarray) -> bool:
         """Write 1.0 for a loud hop, else 0.0; no singing head."""
         try:
-            out[0] = 1.0 if LevelMeter.s_Rms(hop) > self.RMS_THRESHOLD else 0.0
-            out[1] = np.nan
+            out[VadOutputColumn.SPEECH] = 1.0 if LevelMeter.s_Rms(hop) > self.RMS_THRESHOLD else 0.0
+            out[VadOutputColumn.SINGING] = np.nan
             return True
         except Exception:
-            out[0] = 0.0
+            out[VadOutputColumn.SPEECH] = 0.0
             return False
         finally:
             pass

@@ -15,6 +15,7 @@ from src.dsp_math import (
     SpscRingBuffer,
     StreamingResampler,
 )
+from src.dsp_nodes.speech_gate.enums import VadOutputColumn
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.win32 import AudioThreadPriority
 
@@ -212,7 +213,8 @@ class VadInferenceWorker:
             is_answered = runner.m_infer_into(self.__m_hop, self.__m_out)
             spent_ns = time.perf_counter_ns() - started_ns
             self.__m_last_inference_us = spent_ns / DspBaseConstants.NS_PER_US
-            self.__m_count_unusable(is_answered and math.isfinite(self.__m_out[0]))
+            speech = self.__m_out[VadOutputColumn.SPEECH]
+            self.__m_count_unusable(is_answered and math.isfinite(speech))
             return self.__m_effective_probability(runner)
         except Exception as exc:
             raise RuntimeError(f"Detector failed: {exc}") from exc
@@ -247,10 +249,10 @@ class VadInferenceWorker:
     def __m_effective_probability(self, runner: Any) -> float:
         """p_speech, or max(p_speech, p_singing) when singing opens the gate (NaN kept)."""
         try:
-            p_speech = float(self.__m_out[0])
+            p_speech = float(self.__m_out[VadOutputColumn.SPEECH])
             if not self.__m_singing_opens or not runner.m_supports_singing():
                 return p_speech
-            p_sing = float(self.__m_out[1])
+            p_sing = float(self.__m_out[VadOutputColumn.SINGING])
             if not math.isfinite(p_sing):
                 return p_speech
             return p_sing if not math.isfinite(p_speech) else max(p_speech, p_sing)

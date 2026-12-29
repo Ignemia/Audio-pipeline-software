@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_nodes.speech_gate import VadOutputColumn
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
@@ -49,8 +50,9 @@ class WebrtcVadRunner:
         """Write 1.0 or 0.0 into out[0] and NaN into out[1]."""
         try:
             pcm = (np.clip(hop, -1.0, 1.0) * self.INT16_SCALE).astype(np.int16).tobytes()
-            out[0] = 1.0 if self.__m_vad.is_speech(pcm, VadTrainingConstants.SAMPLE_RATE) else 0.0
-            out[1] = np.nan
+            is_speech = self.__m_vad.is_speech(pcm, VadTrainingConstants.SAMPLE_RATE)
+            out[VadOutputColumn.SPEECH] = 1.0 if is_speech else 0.0
+            out[VadOutputColumn.SINGING] = np.nan
             return True
         except Exception as exc:
             raise RuntimeError(f"webrtcvad inference failed: {exc}") from exc

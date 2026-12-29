@@ -12,7 +12,7 @@ from src.dsp_math import (
     SubWindowMinimum,
     WindowFactory,
 )
-from src.dsp_nodes.speech_gate.enums import VadBackendId
+from src.dsp_nodes.speech_gate.enums import VadBackendId, VadOutputColumn
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
@@ -71,13 +71,13 @@ class HeuristicVadRunner(VadModelRunner):
             np.abs(spectrum[self.__m_first_bin : self.__m_end_bin], out=band)
             np.square(band, out=band)
             power = float(np.mean(band))
-            out[1] = math.nan
+            out[VadOutputColumn.SINGING] = math.nan
             if power <= SpeechGateConstants.HEURISTIC_SILENCE_POWER:
-                out[0] = 0.0
+                out[VadOutputColumn.SPEECH] = 0.0
                 return True
             tonal = self.__m_tonality(band, power)
             snr = self.__m_snr_term(power)
-            out[0] = min(1.0, max(0.0, tonal * snr))
+            out[VadOutputColumn.SPEECH] = min(1.0, max(0.0, tonal * snr))
             return True
         except Exception as exc:
             raise RuntimeError(f"Heuristic detection failed: {exc}") from exc

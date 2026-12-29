@@ -7,6 +7,7 @@ import numpy as np
 
 from src.common import AtomicFileWriter
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_nodes.speech_gate import VadOutputColumn
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_dataset import VadDataset
@@ -200,7 +201,7 @@ class VadTrainer:
                     continue
                 feats.append(item[0].T)
                 labels.append(item[1].T)
-                self.m_speech_frames += int(np.count_nonzero(item[1][:, 0]))
+                self.m_speech_frames += int(np.count_nonzero(item[1][:, VadOutputColumn.SPEECH]))
             if not feats:
                 return None
             x = torch.from_numpy(np.stack(feats)).to(self.__m_device)

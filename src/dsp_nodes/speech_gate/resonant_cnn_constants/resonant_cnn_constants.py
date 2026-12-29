@@ -13,8 +13,6 @@ class ResonantCnnConstants:
     INPUT_STATE: str = "state_in"
     OUTPUT_PROBS: str = "probs"
     OUTPUT_STATE: str = "state_out"
-    PROB_SPEECH_INDEX: int = 0
-    PROB_SINGING_INDEX: int = 1
     PARAMETER_BUDGET: int = 100_000
     PARITY_TOLERANCE: float = 1e-4
     MSG_MODEL_MISSING: str = "ResonantVAD-CNN model file not found"

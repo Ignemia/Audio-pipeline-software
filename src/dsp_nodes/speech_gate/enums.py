@@ -1,5 +1,7 @@
 """Speech Gate enumerations: fail policy, output mode, backends, execution mode, presets."""
 
+from enum import IntEnum
+
 from src.dsp_core import TextEnum
 
 
@@ -23,6 +25,13 @@ class VadBackendId(TextEnum):
     SILERO_ONNX = "silero_onnx"
     RESONANT_CNN = "resonant_cnn"
     HEURISTIC = "heuristic"
+
+
+class VadOutputColumn(IntEnum):
+    """Column of a detector's answer and of the training labels."""
+
+    SPEECH = 0
+    SINGING = 1
 
 
 class VadExecutionMode(TextEnum):

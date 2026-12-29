@@ -9,7 +9,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import ModelAssetLocator, OnnxSessionHost
 from src.dsp_math import MelFilterbank
-from src.dsp_nodes.speech_gate.enums import VadBackendId
+from src.dsp_nodes.speech_gate.enums import VadBackendId, VadOutputColumn
 from src.dsp_nodes.speech_gate.resonant_cnn_constants import ResonantCnnConstants
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.streaming_cmvn import StreamingCmvn
@@ -132,13 +132,13 @@ class ResonantCnnRunner(VadModelRunner):
             result = self.__m_host.m_run(self.__m_feeds)
             probs = np.asarray(result[self.__m_probs_index]).reshape(-1)
             state = np.asarray(result[self.__m_state_index]).reshape(self.__m_state.shape)
-            speech = float(probs[ResonantCnnConstants.PROB_SPEECH_INDEX])
+            speech = float(probs[VadOutputColumn.SPEECH])
             if not math.isfinite(speech) or not np.isfinite(state).all():
                 return self.m_reject_hop(out)
             np.copyto(self.__m_state, state)
-            singing = float(probs[ResonantCnnConstants.PROB_SINGING_INDEX])
-            out[0] = self.s_LimitProbability(speech)
-            out[1] = self.s_LimitProbability(singing)
+            singing = float(probs[VadOutputColumn.SINGING])
+            out[VadOutputColumn.SPEECH] = self.s_LimitProbability(speech)
+            out[VadOutputColumn.SINGING] = self.s_LimitProbability(singing)
             return True
         except Exception as exc:
             raise RuntimeError(f"ResonantVAD-CNN inference failed: {exc}") from exc
