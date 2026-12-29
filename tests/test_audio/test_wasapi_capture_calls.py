@@ -345,11 +345,11 @@ class TestWasapiCaptureCalls:
             )
             listed = WasapiLoopbackEnumerator().m_enumerate_render_devices().m_get_data()
             assert listed is not None
-            assert [device.m_get_endpoint_id() for device in listed] == ["id-b", "id-a"]
-            assert [device.m_is_default() for device in listed] == [True, False]
-            assert listed[0].m_get_sample_rate() == 44100
+            assert [device.m_endpoint_id for device in listed] == ["id-b", "id-a"]
+            assert [device.m_is_default for device in listed] == [True, False]
+            assert listed[0].m_sample_rate == 44100
             assert listed[0].m_to_dict()["channels"] == 6
-            assert listed[1].m_get_sample_rate() is None  # it did not answer: not "48 kHz"
+            assert listed[1].m_sample_rate is None  # it did not answer: not "48 kHz"
             assert listed[1].m_to_dict()["channels"] is None
             opened = {enumerator, collection, first, second, second + 1}
             assert opened <= set(com.m_released)

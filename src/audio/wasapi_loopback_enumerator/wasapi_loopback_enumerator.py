@@ -71,8 +71,8 @@ class WasapiLoopbackEnumerator:
 
                     devices.sort(
                         key=lambda device: (
-                            0 if device.m_is_default() else 1,
-                            device.m_get_name().lower(),
+                            0 if device.m_is_default else 1,
+                            device.m_name.lower(),
                         )
                     )
                     return ServiceResult.s_Ok(devices)
@@ -104,11 +104,11 @@ class WasapiLoopbackEnumerator:
             endpoint_id = endpoint.m_get_id()
             mix: WasapiMixFormat | None = endpoint.m_read_mix_format()
             return LoopbackDeviceInfo(
-                endpoint_id=endpoint_id,
-                name=endpoint.m_get_name(),
-                sample_rate=mix.m_sample_rate if mix else None,
-                channels=mix.m_channels if mix else None,
-                is_default=bool(default_id and endpoint_id == default_id),
+                m_endpoint_id=endpoint_id,
+                m_name=endpoint.m_get_name(),
+                m_sample_rate=mix.m_sample_rate if mix else None,
+                m_channels=mix.m_channels if mix else None,
+                m_is_default=bool(default_id and endpoint_id == default_id),
             )
         except Exception as exc:
             raise RuntimeError(f"Speaker cannot be described: {exc}") from exc

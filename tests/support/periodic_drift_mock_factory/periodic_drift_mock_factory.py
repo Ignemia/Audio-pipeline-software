@@ -26,11 +26,11 @@ class PeriodicDriftMockFactory(ILoopbackStreamFactory):
             return ServiceResult.s_Ok(
                 [
                     LoopbackDeviceInfo(
-                        endpoint_id="{mock-periodic}",
-                        name="Mock Periodic USB Speakers",
-                        sample_rate=self.m_stream.m_get_native_sample_rate(),
-                        channels=2,
-                        is_default=True,
+                        m_endpoint_id="{mock-periodic}",
+                        m_name="Mock Periodic USB Speakers",
+                        m_sample_rate=self.m_stream.m_get_native_sample_rate(),
+                        m_channels=2,
+                        m_is_default=True,
                     )
                 ]
             )

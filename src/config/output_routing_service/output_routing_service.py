@@ -85,10 +85,10 @@ class OutputRoutingService:
         try:
             self.__m_discovery.m_ensure_scanned()
             outputs = self.__m_discovery.m_get_output_devices()
-            found = next((dev for dev in outputs if dev.m_get_name() == name), None)
+            found = next((dev for dev in outputs if dev.m_name == name), None)
             if found is not None or not allow_default:
                 return found
-            default = next((dev for dev in outputs if dev.m_is_default()), None)
+            default = next((dev for dev in outputs if dev.m_is_default), None)
             return default if default is not None else next(iter(outputs), None)
         except Exception:
             return None
@@ -98,8 +98,8 @@ class OutputRoutingService:
     def __m_is_recording_device(self, name: str) -> bool:
         """Return True when name is a capture-only endpoint (it cannot receive audio)."""
         try:
-            outputs = {device.m_get_name() for device in self.__m_discovery.m_get_output_devices()}
-            inputs = {device.m_get_name() for device in self.__m_discovery.m_get_input_devices()}
+            outputs = {device.m_name for device in self.__m_discovery.m_get_output_devices()}
+            inputs = {device.m_name for device in self.__m_discovery.m_get_input_devices()}
             return bool(name) and name in inputs and name not in outputs
         except Exception:
             return False
@@ -121,9 +121,9 @@ class OutputRoutingService:
                 return sink.m_set_missing(name)
             cfg = self.__m_engine.m_get_config()
             rate, block = cfg.m_get_sample_rate(), cfg.m_get_buffer_size_samples()
-            if sink.m_is_open_on(device.m_get_index(), rate, block):
+            if sink.m_is_open_on(device.m_index, rate, block):
                 return True
-            opened = sink.m_open(device.m_get_index(), device.m_get_name(), rate, block)
+            opened = sink.m_open(device.m_index, device.m_name, rate, block)
             return opened.m_is_ok()
         except Exception:
             return False
@@ -342,7 +342,7 @@ class OutputRoutingService:
         try:
             self.__m_discovery.m_ensure_scanned()
             classified = (
-                (device, self.m_classify(device.m_get_name()))
+                (device, self.m_classify(device.m_name))
                 for device in self.__m_discovery.m_get_output_devices()
             )
             return [(device, source) for device, source in classified if source is not None]

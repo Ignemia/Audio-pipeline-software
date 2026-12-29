@@ -35,18 +35,18 @@ class MockLoopbackFactory(ILoopbackStreamFactory):
             return ServiceResult.s_Ok(
                 [
                     LoopbackDeviceInfo(
-                        endpoint_id=MockLoopbackFactory.SPEAKERS,
-                        name="Mock Desk Speakers",
-                        sample_rate=48000,
-                        channels=2,
-                        is_default=True,
+                        m_endpoint_id=MockLoopbackFactory.SPEAKERS,
+                        m_name="Mock Desk Speakers",
+                        m_sample_rate=48000,
+                        m_channels=2,
+                        m_is_default=True,
                     ),
                     LoopbackDeviceInfo(
-                        endpoint_id=MockLoopbackFactory.INTERFACE,
-                        name="Mock Studio Interface",
-                        sample_rate=48000,
-                        channels=2,
-                        is_default=False,
+                        m_endpoint_id=MockLoopbackFactory.INTERFACE,
+                        m_name="Mock Studio Interface",
+                        m_sample_rate=48000,
+                        m_channels=2,
+                        m_is_default=False,
                     ),
                 ]
             )

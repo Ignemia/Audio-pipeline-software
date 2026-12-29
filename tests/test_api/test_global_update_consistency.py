@@ -116,7 +116,7 @@ class TestGlobalUpdateConsistency:
         g = GlobalConsistencyHarness(tmp_path, None)
         try:
             by_index = {
-                dev.m_get_index(): dev.m_get_name()
+                dev.m_index: dev.m_name
                 for dev in g.m_harness.m_discovery.m_get_input_devices()
             }
             for picked in by_index:

@@ -56,10 +56,10 @@ class RecordingController(BaseApiController):
                 if dev_idx is not None:
                     found = self.__m_discovery.m_find_device_by_index(dev_idx).m_get_data()
                     if found is not None:
-                        return (found.m_get_name(), found.m_get_index())
+                        return (found.m_name, found.m_index)
                 def_in = self.__m_discovery.m_get_default_input().m_get_data()
                 if def_in is not None:
-                    return (def_in.m_get_name(), def_in.m_get_index())
+                    return (def_in.m_name, def_in.m_index)
             in_res = self.__m_pipeline.m_get_graph().m_get_node(GraphConstants.INPUT_NODE_ID)
             in_node = in_res.m_get_data()
             if in_res.m_is_ok() and in_node is not None:

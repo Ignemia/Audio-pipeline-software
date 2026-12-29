@@ -322,7 +322,7 @@ class SettingsRuntimeHydrator:
                         )
                         if rec_buf is not None:
                             effective_buffer = rec_buf
-                    dev_name = resolved_dev.m_get_name()
+                    dev_name = resolved_dev.m_name
                     dev_res = self.m_executor.m_execute(
                         lambda: self.__m_apply_input_device_name(dev_name),
                         timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,

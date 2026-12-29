@@ -147,9 +147,9 @@ class TestOutputRoutingApi:
             rig = OutputRoutingRig()
             try:
                 default = next(
-                    d.m_get_name()
+                    d.m_name
                     for d in rig.m_discovery.m_get_output_devices()
-                    if d.m_is_default()
+                    if d.m_is_default
                 )
                 data = rig.m_put(
                     {

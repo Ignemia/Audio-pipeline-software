@@ -142,7 +142,7 @@ class InputReconnectPass:
             self.__m_lost_choice = (idx, saved_name)
             found = None if idx is None else self.__m_discovery.m_find_device_by_index(idx)
             device = None if found is None else found.m_get_data()
-            self.__m_lost_name = saved_name if device is None else device.m_get_name()
+            self.__m_lost_name = saved_name if device is None else device.m_name
             return self.__m_lost_name
         except Exception:
             return ""
@@ -236,8 +236,8 @@ class InputReconnectPass:
             RuntimeLog.s_Info(
                 InputReconnectConstants.MSG_RECONNECTED,
                 RuntimeEventCategory.DEVICE,
-                device=found.m_get_name(),
-                index=found.m_get_index(),
+                device=found.m_name,
+                index=found.m_index,
             )
             self.__m_lost_name = ""
             return True
@@ -252,7 +252,7 @@ class InputReconnectPass:
             cfg = self.__m_engine.m_get_config()
             std_rate = cfg.m_get_sample_rate()
             in_rate = device.m_pick_rate(std_rate) or cfg.m_get_input_sample_rate()
-            new_cfg = cfg.m_with(input_device_index=device.m_get_index(), input_sample_rate=in_rate)
+            new_cfg = cfg.m_with(input_device_index=device.m_index, input_sample_rate=in_rate)
             res = self.__m_engine.m_reconfigure(new_cfg)
             if res.m_is_ok() and self.__m_engine.m_is_running():
                 return True
@@ -260,7 +260,7 @@ class InputReconnectPass:
             RuntimeLog.s_Warning(
                 InputReconnectConstants.MSG_REOPEN_FAILED,
                 RuntimeEventCategory.DEVICE,
-                device=device.m_get_name(),
+                device=device.m_name,
                 outcome=res.m_get_data(),
                 reason=res.m_get_message(),
             )

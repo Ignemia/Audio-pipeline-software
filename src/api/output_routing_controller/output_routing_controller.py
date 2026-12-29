@@ -68,8 +68,8 @@ class OutputRoutingController(BaseApiController):
         try:
             virtual = [
                 {
-                    DeviceJsonKeys.INDEX: device.m_get_index(),
-                    DeviceJsonKeys.NAME: device.m_get_name(),
+                    DeviceJsonKeys.INDEX: device.m_index,
+                    DeviceJsonKeys.NAME: device.m_name,
                     OutputRoutingConstants.KEY_VIRTUAL_SOURCE: source.value,
                 }
                 for device, source in self.__m_routing.m_list_virtual_outputs()

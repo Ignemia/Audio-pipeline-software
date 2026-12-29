@@ -108,9 +108,9 @@ class DeviceDiscoveryService:
             )
             self.__m_cached_devices = [device for device in built if device is not None]
             microphones = self.m_get_input_devices()
-            listed = [device.m_get_index() for device in microphones]
+            listed = [device.m_index for device in microphones]
             if microphones and self.__m_default_input_index not in listed:
-                self.__m_default_input_index = self.__m_pick_microphone(microphones).m_get_index()
+                self.__m_default_input_index = self.__m_pick_microphone(microphones).m_index
             return ServiceResult.s_Ok(list(self.__m_cached_devices), DeviceConstants.MSG_SCAN_OK)
         except Exception as exc:
             RuntimeLog.s_Error(
@@ -159,21 +159,21 @@ class DeviceDiscoveryService:
                 DeviceJsonKeys.DEFAULT_SAMPLERATE, DspBaseConstants.DEFAULT_SAMPLE_RATE
             )
             return AudioDeviceInfo(
-                index=index,
-                name=str(raw.get(DeviceJsonKeys.NAME, f"Device {index}")),
-                host_api=HostApiType.s_FromName(str(host.get(DeviceJsonKeys.NAME, ""))),
-                direction=direction,
-                max_in_channels=inputs,
-                max_out_channels=outputs,
-                supported_rates=self.__m_probe_supported_rates(
+                m_index=index,
+                m_name=str(raw.get(DeviceJsonKeys.NAME, f"Device {index}")),
+                m_host_api=HostApiType.s_FromName(str(host.get(DeviceJsonKeys.NAME, ""))),
+                m_direction=direction,
+                m_max_input_channels=inputs,
+                m_max_output_channels=outputs,
+                m_supported_rates=self.__m_probe_supported_rates(
                     index, direction, int(float(str(own_rate)))
                 ),
-                is_default=(inputs > 0 and index == self.__m_default_input_index)
+                m_is_default=(inputs > 0 and index == self.__m_default_input_index)
                 or (outputs > 0 and index == self.__m_default_output_index),
-                default_low_input_latency_s=self.c_ParseLatencySeconds(
+                m_default_low_input_latency_s=self.c_ParseLatencySeconds(
                     raw, DeviceJsonKeys.DEFAULT_LOW_INPUT_LATENCY
                 ),
-                default_high_input_latency_s=self.c_ParseLatencySeconds(
+                m_default_high_input_latency_s=self.c_ParseLatencySeconds(
                     raw, DeviceJsonKeys.DEFAULT_HIGH_INPUT_LATENCY
                 ),
             )
@@ -194,11 +194,11 @@ class DeviceDiscoveryService:
             real = [
                 device
                 for device in microphones
-                if not self.__m_virtual_detector.m_is_virtual_microphone(device.m_get_name())
+                if not self.__m_virtual_detector.m_is_virtual_microphone(device.m_name)
             ]
             candidates = real or microphones
             for device in candidates:
-                if device.m_get_index() == self.__m_default_input_index:
+                if device.m_index == self.__m_default_input_index:
                     return device
             return candidates[0]
         except Exception as exc:
@@ -248,7 +248,7 @@ class DeviceDiscoveryService:
         """Look up a cached device by its backend index."""
         try:
             for dev in self.__m_cached_devices:
-                if dev.m_get_index() == device_index:
+                if dev.m_index == device_index:
                     return ServiceResult.s_Ok(dev)
             return ServiceResult.s_Err(
                 f"{DeviceConstants.MSG_NOT_FOUND}: index {device_index}",
@@ -273,10 +273,10 @@ class DeviceDiscoveryService:
             )
             target = name.strip().lower()
             for dev in candidates:
-                if dev.m_get_name().lower() == target:
+                if dev.m_name.lower() == target:
                     return ServiceResult.s_Ok(dev)
             for dev in candidates:
-                if target and target in dev.m_get_name().lower():
+                if target and target in dev.m_name.lower():
                     return ServiceResult.s_Ok(dev)
             return ServiceResult.s_Err(
                 f"{DeviceConstants.MSG_NOT_FOUND}: '{name}'",

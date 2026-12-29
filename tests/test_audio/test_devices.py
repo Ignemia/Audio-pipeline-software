@@ -30,16 +30,16 @@ class TestDeviceDiscoveryService:
             devices = res.m_get_data()
             assert devices is not None
             assert len(devices) == 4
-            assert all(d.m_get_host_api() == HostApiType.WASAPI for d in devices)
+            assert all(d.m_host_api == HostApiType.WASAPI for d in devices)
 
             mv7 = svc.m_find_device_by_index(1).m_get_data()
             assert mv7 is not None
-            assert mv7.m_get_supported_rates() == (48000, 44100)
-            assert mv7.m_is_default() is True
+            assert mv7.m_supported_rates == (48000, 44100)
+            assert mv7.m_is_default is True
 
             legacy = svc.m_find_device_by_index(2).m_get_data()
             assert legacy is not None
-            assert legacy.m_get_supported_rates() == (16000,)
+            assert legacy.m_supported_rates == (16000,)
 
             duplex = svc.m_find_device_by_index(4).m_get_data()
             assert duplex is not None
@@ -62,13 +62,13 @@ class TestDeviceDiscoveryService:
 
             def_in = svc.m_get_default_input().m_get_data()
             assert def_in is not None
-            assert def_in.m_get_index() == 1
+            assert def_in.m_index == 1
 
             found_sub = svc.m_find_device_by_name("scarlett", AudioDeviceDirection.INPUT)
             assert found_sub.m_is_ok()
             found_data = found_sub.m_get_data()
             assert found_data is not None
-            assert found_data.m_get_index() == 4
+            assert found_data.m_index == 4
 
             missing = svc.m_find_device_by_name("NonExistentMic", AudioDeviceDirection.INPUT)
             assert missing.m_is_err()
@@ -116,8 +116,8 @@ class TestDeviceDiscoveryService:
 
             def_in = svc.m_get_default_input().m_get_data()
             assert def_in is not None
-            assert def_in.m_get_index() == 2
-            assert def_in.m_is_default() is True
+            assert def_in.m_index == 2
+            assert def_in.m_is_default is True
             payload = svc.m_build_api_payload()
             assert payload[DeviceJsonKeys.DEFAULT_INPUT_INDEX] == 2
         except Exception:
@@ -171,8 +171,8 @@ class TestDeviceDiscoveryService:
             assert svc.m_scan_devices().m_is_ok()
             def_in = svc.m_get_default_input().m_get_data()
             assert def_in is not None
-            assert def_in.m_get_index() == 2
-            assert def_in.m_get_name() == "Microphone (USB microphone)"
+            assert def_in.m_index == 2
+            assert def_in.m_name == "Microphone (USB microphone)"
         except Exception:
             raise
         finally:
@@ -191,10 +191,10 @@ class TestDeviceDiscoveryService:
             backend.m_devices[1]["max_input_channels"] = "many"
             svc = DeviceDiscoveryService(backend=backend)
             assert svc.m_scan_devices().m_is_ok()
-            assert [d.m_get_index() for d in svc.m_get_cached_devices()] == [2, 3, 4]
+            assert [d.m_index for d in svc.m_get_cached_devices()] == [2, 3, 4]
             assert logged == [1]
             found = svc.m_get_default_input().m_get_data()
-            assert found is not None and found.m_get_index() == 2
+            assert found is not None and found.m_index == 2
             assert svc.m_build_api_payload()[DeviceJsonKeys.DEFAULT_INPUT_INDEX] == 2
         except Exception:
             raise
@@ -210,7 +210,7 @@ class TestDeviceDiscoveryService:
             svc = DeviceDiscoveryService(backend=backend)
             assert svc.m_scan_devices().m_is_ok()
             found = svc.m_get_default_input().m_get_data()
-            assert found is not None and found.m_get_index() == 4
+            assert found is not None and found.m_index == 4
         except Exception:
             raise
         finally:
@@ -245,7 +245,7 @@ class TestDeviceDiscoveryService:
             assert svc.m_scan_devices().m_is_ok()
             def_in = svc.m_get_default_input().m_get_data()
             assert def_in is not None
-            assert def_in.m_get_index() == 1
+            assert def_in.m_index == 1
         except Exception:
             raise
         finally:
@@ -264,7 +264,7 @@ class TestDeviceDiscoveryService:
 
             assert svc.m_scan_devices().m_is_ok()
 
-            assert [d.m_get_index() for d in svc.m_get_cached_devices()] == [0, 1, 2, 3, 4]
+            assert [d.m_index for d in svc.m_get_cached_devices()] == [0, 1, 2, 3, 4]
             payload = svc.m_build_api_payload()
             assert payload[DeviceJsonKeys.HOST_API] == ", ".join(names)  # the list holds both
             assert payload[DeviceJsonKeys.DEFAULT_INPUT_INDEX] == 4

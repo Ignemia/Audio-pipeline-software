@@ -95,7 +95,7 @@ def Api_Resolve_Input_Device(
             if raw_idx is not None
             else None
         )
-        if mic_name and (found is None or found.m_get_name().lower() != mic_name.lower()):
+        if mic_name and (found is None or found.m_name.lower() != mic_name.lower()):
             # Indices move with every rescan: only the name says which microphone was picked.
             found = discovery.m_find_device_by_name(
                 mic_name, AudioDeviceDirection.INPUT
@@ -104,10 +104,10 @@ def Api_Resolve_Input_Device(
         if found is not None:
             return ServiceResult.s_Ok(
                 ResolvedInputDevice(
-                    m_device_index=found.m_get_index(),
+                    m_device_index=found.m_index,
                     m_sample_rate=found.m_pick_rate(std_rate) or in_rate,
-                    m_name=found.m_get_name(),
-                    m_host_api=found.m_get_host_api().value,
+                    m_name=found.m_name,
+                    m_host_api=found.m_host_api.value,
                     m_recommended_buffer=found.m_get_recommended_buffer_size(std_rate),
                 )
             )

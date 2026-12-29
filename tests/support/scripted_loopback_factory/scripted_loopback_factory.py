@@ -37,7 +37,9 @@ class ScriptedLoopbackFactory(ILoopbackStreamFactory):
         try:
             return ServiceResult.s_Ok(
                 [
-                    LoopbackDeviceInfo(speaker_id, name, is_default=speaker_id == self.m_default_id)
+                    LoopbackDeviceInfo(
+                        speaker_id, name, m_is_default=speaker_id == self.m_default_id
+                    )
                     for speaker_id, name in ScriptedLoopbackFactory.NAMES.items()
                 ]
             )

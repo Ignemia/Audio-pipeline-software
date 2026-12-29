@@ -8,10 +8,10 @@ def Audio_Resolve_Friendly_Name(devices: list[LoopbackDeviceInfo], endpoint_id: 
     """Resolve user-friendly device label from discovered render endpoints."""
     try:
         for dev in devices:
-            if endpoint_id == WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID and dev.m_is_default():
-                return dev.m_get_name()
-            if dev.m_get_endpoint_id() == endpoint_id:
-                return dev.m_get_name()
+            if endpoint_id == WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID and dev.m_is_default:
+                return dev.m_name
+            if dev.m_endpoint_id == endpoint_id:
+                return dev.m_name
         return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
     except Exception:
         return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME

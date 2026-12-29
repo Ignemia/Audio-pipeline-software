@@ -35,8 +35,8 @@ def Config_Resolve_Saved_Input_Device(
                 (
                     dev
                     for dev in inputs
-                    if dev.m_get_name().lower() == name_lower
-                    and (not api_lower or dev.m_get_host_api().value.lower() == api_lower)
+                    if dev.m_name.lower() == name_lower
+                    and (not api_lower or dev.m_host_api.value.lower() == api_lower)
                 ),
                 None,
             )
@@ -61,7 +61,7 @@ def Config_Resolve_Saved_Input_Device(
             found = discovery.m_get_default_input().m_get_data()
         if found is None:
             return (None, target_rate, warning)
-        return (found.m_get_index(), found.m_pick_rate(target_rate) or target_rate, warning)
+        return (found.m_index, found.m_pick_rate(target_rate) or target_rate, warning)
     except Exception as exc:
         warning = f"{StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED}: {exc}"
         return (None, global_cfg.m_get_sample_rate(), warning)
