@@ -1,10 +1,14 @@
 """The restart limit and the aligned output of the denoise worker, without a thread."""
 
 import numpy as np
+import pytest
 
-from src.dsp_nodes.denoise import DenoiseConstants
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseHealth, DenoiseInferenceWorker
 from src.dsp_nodes.denoise.aligned_output_ring import AlignedOutputRing
 from src.dsp_nodes.denoise.engine_restart_limiter import EngineRestartLimiter
+from tests.support.denoise_harness import DenoiseHarness
+from tests.support.fake_denoise_engine import FakeDenoiseEngine
 
 
 class TestDenoiseWorkerParts:
@@ -27,6 +31,39 @@ class TestDenoiseWorkerParts:
             raise
         finally:
             pass
+
+    def test_slow_failing_starts_become_a_fault(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Three starts that take 40 s each never fall into one minute; a rest follows them."""
+        now = [0.0]
+        engine = FakeDenoiseEngine()
+        worker = DenoiseInferenceWorker(lambda: now[0])
+        starts: list[float] = []
+
+        def start_slowly() -> ServiceResult[bool]:
+            """Fail after 40 s."""
+            starts.append(now[0])
+            now[0] += 40.0
+            return ServiceResult.s_Err("no memory", StatusCode.ERROR, False)
+
+        try:
+            assert engine.m_start().m_is_ok()
+            assert worker.m_configure(DenoiseHarness.RATE, engine).m_is_ok()
+            engine.m_alive = False
+            monkeypatch.setattr(engine, "m_start", start_slowly)
+            hop = DenoiseHarness.s_Tone(0.01)
+            for _ in range(10):
+                worker.m_step_sync(hop, DenoiseHarness.HOP)
+            assert starts == [0.0, 40.0, 80.0]
+            assert worker.m_get_health() == DenoiseHealth.FAULT
+            now[0] += DenoiseConstants.RESTART_WINDOW_S
+            monkeypatch.undo()
+            worker.m_step_sync(hop, DenoiseHarness.HOP)  # starts again
+            worker.m_step_sync(hop, DenoiseHarness.HOP)
+            assert worker.m_get_health() == DenoiseHealth.RUNNING
+        except Exception:
+            raise
+        finally:
+            worker.m_close_engine()
 
     def test_late_and_failed_samples_keep_their_place(self) -> None:
         """A block is as long as what is there and good; the next one is on time again."""

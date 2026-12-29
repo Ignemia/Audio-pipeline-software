@@ -338,6 +338,7 @@ class DenoiseInferenceWorker:
             engine.m_close()
             restarted = engine.m_start()
             started = restarted.m_is_ok()
+            self.__m_limiter.m_end_restart(started)
             if not started:
                 DspLog.s_Warning(restarted.m_get_message(), DenoiseConstants.LOG_COMPONENT)
             if started and self.__m_on_restart is not None:

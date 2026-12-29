@@ -140,7 +140,7 @@ $$y[n] = g \cdot x[n - D] + (1 - g) \cdot \hat{s}[n], \qquad g = 10^{-L/20} \;\;
 
 **Delay** in samples at 48 kHz: $D = D_{\text{engine}} + 480 + \max(\text{block}, 480) + D_{\text{stability}}$, with $D_{\text{engine}}$ = 2400 (DPDFNet), 992 (FastEnhancer-S), 864 (FastEnhancer-M) or 3424 (Inworld). At a 512-sample block that is about 71, 41, 39 and 92 ms. It is constant while a model runs and 0 without one.
 
-**Late or failed hops** play the fail policy (delayed microphone or silence) for that moment, with 10 ms fades. A crashed engine restarts with the same model, at most three times a minute; after that the health is `fault`.
+**Late or failed hops** play the fail policy (delayed microphone or silence) for that moment, with 10 ms fades. A crashed engine restarts with the same model, at most three times a minute; after that, and after three failed starts in a row, the health is `fault` until a restart works. The next attempt comes after a minute.
 
 **Switching on again, a larger block and a full input buffer** restart the stream but keep what the model has learned about the voice and the room. After switching on, the microphone plays until the delay is through; after the other two, the silence a model gives out while its first input is not through yet does not replace the voice. Blocks that arrive while the engine prepares the new stream are kept.
 
