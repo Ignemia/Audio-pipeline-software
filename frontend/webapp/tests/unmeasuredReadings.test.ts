@@ -48,7 +48,7 @@ test('the badge of the limiter follows its state', () => {
 // node --test cannot load a component, so what is only in a template is checked in the sources.
 test('the dialogs show no setting as a measurement and give no guarantee', () => {
   assert.doesNotMatch(panel('LimiterGuardCard'), /Guaranteed|Zero Clip|Ceiling Protected/);
-  assert.match(panel('LimiterGuardCard'), /limiterMetrics\(telem\)/);
+  assert.match(panel('LimiterGuardCard'), /limiterReading\(telem\)/);
   assert.doesNotMatch(panel('CompNormalizerCard'), /yellTame \*|Uniform Output/);
   assert.match(panel('GateLiveCard'), /v-if="adv && places\.floor !== null"/);
   assert.match(panel('IoLiveMeter'), /isDcBlocked \? '5 Hz High-Pass Conditioning' : 'DC blocker is off'/);

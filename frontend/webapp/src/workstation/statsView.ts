@@ -1,14 +1,11 @@
 // What the Stats page shows, made from the live telemetry. A value nobody measured is a dash.
-import { AecUiConstants } from '../constants/aecUiConstants.ts';
-import { CompressorUiConstants } from '../constants/compressorUiConstants.ts';
-import { LimiterUiConstants } from '../constants/limiterUiConstants.ts';
 import { STATS_HELP } from '../constants/statsHelp.ts';
-import { GATE_TELEMETRY, IO_TELEMETRY } from '../constants/telemetryKeys.ts';
 import type { SinkStatus } from '../types/outputRouting.ts';
 import type { NodeId } from '../types/pipeline.ts';
-import { num, numOrNull } from './apiValues.ts';
-import { isEchoIdle, lufsText, nodeCustomMetrics } from './liveTelemetry.ts';
+import { numOrNull } from './apiValues.ts';
+import { lufsText, nodeCustomMetrics } from './liveTelemetry.ts';
 import { numberText, withMinusSign } from './minusSign.ts';
+import { readAec, readComp, readGate, readIo, readLimiter, type AecReading } from './nodeReadings.ts';
 import { sinkDropouts } from './sinkDropouts.ts';
 import type { Metrics, NodeReading, TelemetryPacket } from './telemetryPacket.ts';
 
@@ -63,8 +60,8 @@ function large(value: unknown, unit: string, digits = 1, sign = ''): { value: st
 }
 
 /** A loudness as text, or a dash. */
-function loudness(value: unknown): string {
-  return numOrNull(value) === null ? NO_VALUE : lufsText(value);
+function loudness(value: number | null): string {
+  return value === null ? NO_VALUE : lufsText(value);
 }
 
 /** What the total delay means, and why it is not complete while no virtual input is streaming. */
@@ -78,24 +75,22 @@ export const OBS_DELAY_HINT = 'In OBS, enter this number as the delay of your ca
 export const NO_STREAM_HINT = 'Choose a virtual input first, then the number is complete.';
 
 /** What the howl guard does: unknown without a measurement, else at work or not needed. */
-function howlText(metrics: Metrics): string {
-  if (numOrNull(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS]) === null) return NO_VALUE;
-  const notched = num(metrics[AecUiConstants.TELEM_HOWL_BINS]);
-  return notched > 0 ? `Notching (${notched})` : 'Clear';
+function howlText({ loopbackDbfs, howlBins }: AecReading): string {
+  if (loopbackDbfs === null) return NO_VALUE;
+  return howlBins > 0 ? `Notching (${howlBins})` : 'Clear';
 }
 
 /** The tile of the echo canceller. */
-function echoTile(metrics: Metrics): StatsTile {
-  const measured = numOrNull(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS]) !== null;
-  const isIdle = measured && isEchoIdle(metrics);
+function echoTile(reading: AecReading): StatsTile {
+  const isIdle = reading.loopbackDbfs !== null && reading.isIdle;
   return {
     id: 'aec', title: 'Echo cancellation', colour: '--category-echo', label: 'ERLE',
     help: STATS_HELP.ECHO_TILE,
-    ...(isIdle ? { value: 'Idle', unit: '' } : large(metrics[AecUiConstants.TELEM_ERLE_DB], 'dB')),
+    ...(isIdle ? { value: 'Idle', unit: '' } : large(reading.erleDb, 'dB')),
     rows: [
-      { name: 'Loopback level', help: STATS_HELP.LOOPBACK_LEVEL, value: shown(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS], 'dBFS') },
-      { name: 'Howl guard', help: STATS_HELP.HOWL_GUARD, value: howlText(metrics) },
-      { name: 'Room dereverb', help: STATS_HELP.ROOM_DEREVERB, value: shown(metrics[AecUiConstants.TELEM_DEREVERB_DB], 'dB', 1, '-') },
+      { name: 'Loopback level', help: STATS_HELP.LOOPBACK_LEVEL, value: shown(reading.loopbackDbfs, 'dBFS') },
+      { name: 'Howl guard', help: STATS_HELP.HOWL_GUARD, value: howlText(reading) },
+      { name: 'Room dereverb', help: STATS_HELP.ROOM_DEREVERB, value: shown(reading.dereverbDb, 'dB', 1, '-') },
     ],
   };
 }
@@ -128,8 +123,8 @@ export function buildStatsTiles({ telemetry, stream, microphoneLosses, isRunning
   const custom = (id: NodeId): Metrics => (isRunning(id) ? nodeCustomMetrics(telemetry, id) ?? {} : {});
   const input = node('input');
   const output = node('output');
-  const comp = custom('comp');
-  const limiter = custom('limiter');
+  const comp = readComp(custom('comp'));
+  const limiter = readLimiter(custom('limiter'));
   const sink = stream?.state === 'streaming' ? stream : null;
   return explainGaps([
     {
@@ -138,14 +133,14 @@ export function buildStatsTiles({ telemetry, stream, microphoneLosses, isRunning
       ...large(input.peak_dbfs, 'dBFS'),
       rows: [
         { name: 'RMS', help: STATS_HELP.RMS, value: shown(input.rms_dbfs, 'dBFS') },
-        { name: 'DC offset', help: STATS_HELP.DC_OFFSET, value: shown(custom('input')[IO_TELEMETRY.dcOffset], '', DC_OFFSET_DIGITS) },
-        { name: 'Room floor', help: STATS_HELP.ROOM_FLOOR, value: shown(custom('gate')[GATE_TELEMETRY.ambientFloorDbfs], 'dBFS') },
+        { name: 'DC offset', help: STATS_HELP.DC_OFFSET, value: shown(readIo(custom('input')).dcOffset, '', DC_OFFSET_DIGITS) },
+        { name: 'Room floor', help: STATS_HELP.ROOM_FLOOR, value: shown(readGate(custom('gate')).ambientFloorDbfs, 'dBFS') },
       ],
     },
     {
       id: 'output', title: 'Virtual output', colour: '--category-ai', label: 'Headroom',
       help: STATS_HELP.OUTPUT_TILE,
-      ...large(custom('output')[IO_TELEMETRY.headroomDb], 'dB'),
+      ...large(readIo(custom('output')).headroomDb, 'dB'),
       rows: [
         { name: 'Peak', help: STATS_HELP.OUTPUT_PEAK, value: shown(output.peak_dbfs, 'dBFS') },
         { name: 'RMS', help: STATS_HELP.RMS, value: shown(output.rms_dbfs, 'dBFS') },
@@ -161,23 +156,23 @@ export function buildStatsTiles({ telemetry, stream, microphoneLosses, isRunning
         { name: 'Lost at microphone', help: STATS_HELP.MICROPHONE_LOSSES, value: shown(microphoneLosses, '', 0) },
       ],
     },
-    echoTile(custom('aec')),
+    echoTile(readAec(custom('aec'))),
     {
       id: 'comp', title: 'Compressor', colour: '--category-dynamics', label: 'Whisper lift',
       help: STATS_HELP.COMPRESSOR_TILE,
-      ...large(comp[CompressorUiConstants.TELEM_WHISPER_BOOST_DB], 'dB', 1, '+'),
+      ...large(comp.whisperBoostDb, 'dB', 1, '+'),
       rows: [
-        { name: 'Scream tamed', help: STATS_HELP.SCREAM_TAMED, value: shown(comp[CompressorUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB') },
-        { name: 'Momentary loudness', help: STATS_HELP.MOMENTARY_LOUDNESS, value: loudness(comp[CompressorUiConstants.TELEM_MOMENTARY_LUFS]) },
+        { name: 'Scream tamed', help: STATS_HELP.SCREAM_TAMED, value: shown(comp.gainReductionDb, 'dB') },
+        { name: 'Momentary loudness', help: STATS_HELP.MOMENTARY_LOUDNESS, value: loudness(comp.momentaryLufs) },
       ],
     },
     {
       id: 'limiter', title: 'Limiter', colour: '--tile-pink', label: 'Gain reduction',
       help: STATS_HELP.LIMITER_TILE,
-      ...large(limiter[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB'),
+      ...large(limiter.gainReductionDb, 'dB'),
       rows: [
-        { name: 'Input true peak', help: STATS_HELP.INPUT_TRUE_PEAK, value: shown(limiter[LimiterUiConstants.TELEM_INPUT_TRUE_PEAK_DBTP], 'dBTP') },
-        { name: 'Output true peak', help: STATS_HELP.OUTPUT_TRUE_PEAK, value: shown(limiter[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP], 'dBTP') },
+        { name: 'Input true peak', help: STATS_HELP.INPUT_TRUE_PEAK, value: shown(limiter.inputTruePeakDbtp, 'dBTP') },
+        { name: 'Output true peak', help: STATS_HELP.OUTPUT_TRUE_PEAK, value: shown(limiter.outputTruePeakDbtp, 'dBTP') },
       ],
     },
   ], { telemetry, stream, isRunning, isAnswering });

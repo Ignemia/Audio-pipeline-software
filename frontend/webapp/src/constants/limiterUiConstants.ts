@@ -50,6 +50,4 @@ export class LimiterUiConstants {
   static METER_MAX_DB = 0.0;
   static METER_MIN_PCT = 2.0;
   static METER_MAX_PCT = 99.0;
-  static NO_READING_DBTP_TEXT = '-- dBTP';
-  static NO_READING_DB_TEXT = '-- dB';
 }

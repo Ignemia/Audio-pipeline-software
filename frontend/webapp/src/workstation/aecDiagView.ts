@@ -1,10 +1,11 @@
 // What the live card of the echo cancellation shows.
-import { AecUiConstants } from '../constants/aecUiConstants.ts';
-import { num } from './apiValues.ts';
-import { aecMetrics, dbText, isEchoIdle } from './liveTelemetry.ts';
-import type { Metrics, TelemetryPacket } from './telemetryPacket.ts';
+import { dbText } from './liveTelemetry.ts';
+import { aecReading, type AecReading } from './nodeReadings.ts';
+import type { TelemetryPacket } from './telemetryPacket.ts';
 
 const NO_READING = '--';
+/** The level of a speaker sound that is not reported. */
+const NO_LOOPBACK_DBFS = -120;
 /** The looks of a lamp: working, and warning. */
 const ACTIVE = 'is-active';
 const WARNING = 'is-warn';
@@ -29,20 +30,20 @@ const UNMEASURED: AecDiagView = {
 };
 
 /** The delay the canceller works with. */
-function delayText(metrics: Metrics): string {
-  const lock = metrics[AecUiConstants.TELEM_DELAY_LOCKED] ? 'LOCKED' : 'SEARCHING';
-  return `${num(metrics[AecUiConstants.TELEM_DELAY_MS], 0).toFixed(1)} ms · ${lock}`;
+function delayText(reading: AecReading): string {
+  const lock = reading.isDelayLocked ? 'LOCKED' : 'SEARCHING';
+  return `${(reading.delayMs ?? 0).toFixed(1)} ms · ${lock}`;
 }
 
 /** What the canceller does with the speaker sound; it has nothing to do while there is none. */
-function cancellerView(metrics: Metrics): Pick<AecDiagView, 'delay' | 'erle' | 'doubleTalk' | 'doubleTalkClass'> {
-  if (isEchoIdle(metrics)) {
+function cancellerView(reading: AecReading): Pick<AecDiagView, 'delay' | 'erle' | 'doubleTalk' | 'doubleTalkClass'> {
+  if (reading.isIdle) {
     return { delay: 'Idle (no speaker signal)', erle: '-- (Idle)', doubleTalk: 'STANDBY (NO SPEAKER REF)', doubleTalkClass: '' };
   }
-  const isProtecting = Boolean(metrics[AecUiConstants.TELEM_DTD_ACTIVE]);
+  const isProtecting = reading.isDoubleTalk;
   return {
-    delay: delayText(metrics),
-    erle: `${num(metrics[AecUiConstants.TELEM_ERLE_DB], 0).toFixed(1)} dB`,
+    delay: delayText(reading),
+    erle: `${(reading.erleDb ?? 0).toFixed(1)} dB`,
     doubleTalk: isProtecting ? 'VOICE PROTECTED (DOUBLE-TALK)' : 'ADAPTING FILTER',
     doubleTalkClass: isProtecting ? WARNING : ACTIVE,
   };
@@ -50,17 +51,16 @@ function cancellerView(metrics: Metrics): Pick<AecDiagView, 'delay' | 'erle' | '
 
 /** The card for this packet; dashes and unlit lamps when the echo cancellation measured nothing. */
 export function aecDiagView(telem: TelemetryPacket | null): AecDiagView {
-  const metrics = aecMetrics(telem);
-  if (!metrics) return UNMEASURED;
-  const isLoopActive = Boolean(metrics[AecUiConstants.TELEM_LOOPBACK_ACTIVE]);
-  const howlBins = num(metrics[AecUiConstants.TELEM_HOWL_BINS], 0);
+  const reading = aecReading(telem);
+  if (!reading) return UNMEASURED;
+  const { isLoopbackActive, howlBins } = reading;
   return {
-    loop: `${num(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS], -120.0).toFixed(1)} dBFS`,
-    loopLed: isLoopActive ? 'LOOP ACTIVE' : 'LOOP IDLE',
-    loopClass: isLoopActive ? ACTIVE : '',
-    ...cancellerView(metrics),
+    loop: `${(reading.loopbackDbfs ?? NO_LOOPBACK_DBFS).toFixed(1)} dBFS`,
+    loopLed: isLoopbackActive ? 'LOOP ACTIVE' : 'LOOP IDLE',
+    loopClass: isLoopbackActive ? ACTIVE : '',
+    ...cancellerView(reading),
     howl: howlBins > 0 ? `NOTCHING (${howlBins})` : 'CLEAR',
     howlClass: howlBins > 0 ? WARNING : ACTIVE,
-    dereverb: `-${num(metrics[AecUiConstants.TELEM_DEREVERB_DB], 0).toFixed(1)} dB`,
+    dereverb: `-${(reading.dereverbDb ?? 0).toFixed(1)} dB`,
   };
 }

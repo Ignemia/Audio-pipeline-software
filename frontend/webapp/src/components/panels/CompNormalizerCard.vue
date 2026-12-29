@@ -3,9 +3,9 @@
 import { computed } from 'vue';
 import { CompressorUiConstants } from '../../constants/compressorUiConstants';
 import { SILENCE_TEXT } from '../../constants/levelMeterUiConstants';
-import { compMetrics, dbText, levelPercent, lufsText } from '../../workstation/liveTelemetry';
-import { numOrNull } from '../../workstation/apiValues';
+import { dbText, levelPercent, lufsText } from '../../workstation/liveTelemetry';
 import { signedText } from '../../workstation/minusSign';
+import { compReading } from '../../workstation/nodeReadings';
 import { liveTelemetry } from '../../workstation/telemetryAge';
 import HelpBtn from './HelpBtn.vue';
 
@@ -19,11 +19,11 @@ function pillText(reductionDb: number | null): string {
 
 const view = computed(() => {
   const telem = liveTelemetry.value;
-  const reading = compMetrics(telem);
-  const boostDb = numOrNull(reading?.[CompressorUiConstants.TELEM_WHISPER_BOOST_DB]);
-  const reductionDb = numOrNull(reading?.[CompressorUiConstants.TELEM_GAIN_REDUCTION_DB]);
+  const reading = compReading(telem);
+  const boostDb = reading?.whisperBoostDb ?? null;
+  const reductionDb = reading?.gainReductionDb ?? null;
   // The compressor's own level, else that of the output.
-  const levelDb = numOrNull(reading?.[CompressorUiConstants.TELEM_OUTPUT_DBFS]) ?? telem?.output_rms_dbfs ?? null;
+  const levelDb = reading?.outputDbfs ?? telem?.output_rms_dbfs ?? null;
   const floorDb = CompressorUiConstants.METER_FLOOR_DB;
   return {
     pill: pillText(reductionDb),
@@ -31,7 +31,7 @@ const view = computed(() => {
     level: levelDb !== null && levelDb <= floorDb ? SILENCE_TEXT : dbText(levelDb, 'dB'),
     whisper: boostDb === null ? dbText(null, 'dB') : `+${boostDb.toFixed(1)} dB`,
     scream: dbText(reductionDb, 'dB'),
-    loudness: lufsText(reading?.[CompressorUiConstants.TELEM_MOMENTARY_LUFS]),
+    loudness: lufsText(reading?.momentaryLufs ?? null),
   };
 });
 </script>

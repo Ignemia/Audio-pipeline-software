@@ -3,10 +3,10 @@
 import { computed } from 'vue';
 import { LimiterUiConstants } from '../../constants/limiterUiConstants';
 import { SILENCE_TEXT } from '../../constants/levelMeterUiConstants';
-import { numOrNull } from '../../workstation/apiValues';
 import { limiterGuardText } from '../../workstation/limiterGuardText';
 import { dbToMeterPct } from '../../workstation/limiterMeter';
-import { dbText, limiterMetrics } from '../../workstation/liveTelemetry';
+import { dbText } from '../../workstation/liveTelemetry';
+import { limiterReading } from '../../workstation/nodeReadings';
 import { liveTelemetry } from '../../workstation/telemetryAge';
 import HelpBtn from './HelpBtn.vue';
 
@@ -21,12 +21,12 @@ function barWidth(peakDb: number | null): string {
 
 const view = computed(() => {
   const telem = liveTelemetry.value;
-  const reading = limiterMetrics(telem);
+  const reading = limiterReading(telem);
   // The limiter's own peak, else that of the output.
-  const peakDb = numOrNull(reading?.[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP]) ?? telem?.output_peak_dbfs ?? null;
+  const peakDb = reading?.outputTruePeakDbtp ?? telem?.output_peak_dbfs ?? null;
   const isAtCeiling = peakDb !== null && peakDb >= props.ceiling - LimiterUiConstants.LIMITING_MARGIN_DB;
-  const isLimiting = !props.isBypassed && (Boolean(reading?.[LimiterUiConstants.TELEM_IS_LIMITING]) || isAtCeiling);
-  const reductionDb = numOrNull(reading?.[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB]);
+  const isLimiting = !props.isBypassed && (reading?.isLimiting || isAtCeiling);
+  const reductionDb = reading?.gainReductionDb ?? null;
   return {
     isLimiting,
     badge: limiterGuardText({

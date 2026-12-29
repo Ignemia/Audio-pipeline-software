@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { GATE_STATE_LOOKS } from '../../constants/gateStates';
-import { GATE_TELEMETRY } from '../../constants/telemetryKeys';
 import type { GateState, NodeBaseState } from '../../types/pipeline';
-import { numOrNull } from '../../workstation/apiValues';
 import { gateSentence } from '../../workstation/liveSentences';
-import { gateMetrics, levelPercent } from '../../workstation/liveTelemetry';
+import { levelPercent } from '../../workstation/liveTelemetry';
+import { gateReading } from '../../workstation/nodeReadings';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { liveTelemetry } from '../../workstation/telemetryAge';
 import HelpBtn from './HelpBtn.vue';
@@ -21,25 +20,13 @@ const threshPct = computed(() => levelPercent(openDb.value).toFixed(1));
 const closePct = computed(() => levelPercent(closeEffDb.value).toFixed(1));
 
 // Updates the gate readings from the telemetry poll.
-const live = computed(() => {
-  const custom = gateMetrics(liveTelemetry.value);
-  if (!custom) return null;
-  return {
-    envDb: custom[GATE_TELEMETRY.inputEnvDbfs],
-    grDb: numOrNull(custom[GATE_TELEMETRY.gainReductionDb]),
-    state: custom[GATE_TELEMETRY.state].toUpperCase(),
-    floorDb: numOrNull(custom[GATE_TELEMETRY.ambientFloorDbfs]),
-    effOpen: numOrNull(custom[GATE_TELEMETRY.effectiveOpenThreshDb]),
-    effClose: numOrNull(custom[GATE_TELEMETRY.effectiveCloseThreshDb]),
-    calibrating: Boolean(custom[GATE_TELEMETRY.isCalibrating]),
-  };
-});
+const live = computed(() => gateReading(liveTelemetry.value));
 
 const stateClass = computed(() => {
   const reading = live.value;
   if (!reading) return '';
   // Calibrating looks like holding.
-  return reading.calibrating ? GATE_STATE_LOOKS.HOLD.liveClass : GATE_STATE_LOOKS[reading.state as GateState]?.liveClass;
+  return reading.isCalibrating ? GATE_STATE_LOOKS.HOLD.liveClass : GATE_STATE_LOOKS[reading.state as GateState]?.liveClass;
 });
 
 /** A level as a place on the track, in percent. */
@@ -47,11 +34,11 @@ const placeOf = (db: number): string => `${levelPercent(db).toFixed(1)}%`;
 /** Where the bar and the measured markers stand; an effective threshold without a reading keeps its nominal place. */
 const places = computed(() => {
   const reading = live.value;
-  const floorDb = reading?.floorDb ?? null;
-  const effClose = reading?.effClose ?? null;
-  const effOpen = reading?.effOpen ?? null;
+  const floorDb = reading?.ambientFloorDbfs ?? null;
+  const effClose = reading?.effectiveCloseThreshDb ?? null;
+  const effOpen = reading?.effectiveOpenThreshDb ?? null;
   return {
-    bar: reading ? { width: placeOf(reading.envDb) } : undefined,
+    bar: reading ? { width: placeOf(reading.inputEnvDbfs) } : undefined,
     floor: floorDb === null ? null : placeOf(floorDb),
     effectiveClose: effClose === null ? `${closePct.value}%` : placeOf(effClose),
     effectiveOpen: effOpen === null ? `${threshPct.value}%` : placeOf(effOpen),
@@ -62,7 +49,7 @@ const places = computed(() => {
 const stateText = computed(() => {
   const reading = live.value;
   if (!reading) return 'IDLE';
-  return reading.calibrating ? 'CALIBRATING' : reading.state;
+  return reading.isCalibrating ? 'CALIBRATING' : reading.state;
 });
 </script>
 
@@ -70,8 +57,8 @@ const stateText = computed(() => {
   <div class="ra-live-card ra-live-card--gate">
     <div class="ra-live-card__head ra-live-card__head--gate">
       <span>{{ adv ? 'Live Gate Input Envelope' : gateSentence(liveTelemetry) }}</span>
-      <span v-if="adv" id="gate-live-db" class="ra-live-value">{{ live ? `${live.envDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
-      <span v-if="adv" id="gate-live-gr" class="ra-live-value">{{ live && live.grDb !== null ? `GR: ${live.grDb.toFixed(1)} dB` : 'GR: -- dB' }}</span>
+      <span v-if="adv" id="gate-live-db" class="ra-live-value">{{ live ? `${live.inputEnvDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</span>
+      <span v-if="adv" id="gate-live-gr" class="ra-live-value">{{ live && live.gainReductionDb !== null ? `GR: ${live.gainReductionDb.toFixed(1)} dB` : 'GR: -- dB' }}</span>
       <span v-if="adv" id="gate-live-state-badge" class="ra-gate-state-pill" :class="stateClass">{{ stateText }}</span>
     </div>
     <div class="ra-gate-live-track">
@@ -101,7 +88,7 @@ const stateText = computed(() => {
       <div id="gate-live-thresh-marker" class="ra-gate-thresh-marker" :style="{ left: `${threshPct}%` }" :title="adv ? 'Nominal Open Threshold' : 'The gate opens above this level'"></div>
     </div>
     <div class="ra-gate-live-foot">
-      <span v-if="adv">Ambient Room Floor: <strong id="gate-live-floor-db">{{ live && live.floorDb !== null ? `${live.floorDb.toFixed(1)} dBFS` : '-- dBFS' }}</strong></span>
+      <span v-if="adv">Ambient Room Floor: <strong id="gate-live-floor-db">{{ live && live.ambientFloorDbfs !== null ? `${live.ambientFloorDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</strong></span>
       <span class="ra-param-name-wrap">
         <button id="btn-gate-calibrate" type="button" class="ra-btn-gate-calibrate" :disabled="calibration.calibrating" @click="calibrateGateRoomFloor()">
           {{ calibration.calibrating ? 'Stay silent…' : 'Measure room noise (stay silent for 1.5 s)' }}

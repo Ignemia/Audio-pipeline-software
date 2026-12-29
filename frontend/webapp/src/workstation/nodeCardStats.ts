@@ -2,19 +2,18 @@
 // committed node state.
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
 import { GATE_STATE_LOOKS } from '../constants/gateStates';
-import { GATE_TELEMETRY, SPEECH_GATE_TELEMETRY } from '../constants/telemetryKeys';
-import { AecUiConstants } from '../constants/aecUiConstants.ts';
 import { AncUiConstants } from '../constants/ancUiConstants.ts';
 import type { GateState, NodeBaseState, NodeId } from '../types/pipeline';
-import { num, numOrNull, text } from './apiValues';
+import { num } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
 import { CompressorMacroUiMapper } from './compressorMacroUiMapper';
 import { connection } from './connection';
 import type { DenoiseHealth } from './denoiseApi';
 import { denoiseStore } from './denoiseStore';
 import { eqPresetName } from './eqPresets';
-import { isEchoIdle, levelPercent, nodeCustomMetrics, peakDbfs, type LevelSide } from './liveTelemetry';
+import { levelPercent, nodeCustomMetrics, peakDbfs, type LevelSide } from './liveTelemetry';
 import { numberText } from './minusSign';
+import { readAec, readGate, readSpeechGate } from './nodeReadings';
 import { settingsOf } from './nodeSettings';
 import type { TelemetryPacket } from './telemetryPacket';
 import { outputRouting } from './wsOutputRouting';
@@ -290,9 +289,8 @@ function withRow(view: CardView, id: string, change: Partial<CardRow>): CardView
 
 /** The echo card shows how much echo is cancelled now. */
 function aecLive(view: CardView, _nodeState: NodeBaseState, telem: TelemetryPacket): CardView {
-  const custom = nodeCustomMetrics(telem, 'aec') ?? {};
-  if (isEchoIdle(custom)) return withRow(view, 'stat-aec-erle', { value: 'Idle' });
-  const erleDb = numOrNull(custom[AecUiConstants.TELEM_ERLE_DB]);
+  const { isIdle, erleDb } = readAec(nodeCustomMetrics(telem, 'aec') ?? {});
+  if (isIdle) return withRow(view, 'stat-aec-erle', { value: 'Idle' });
   if (erleDb === null) return view;
   return withRow(view, 'stat-aec-erle', { value: numberText(erleDb, { unit: 'dB' }) });
 }
@@ -301,8 +299,8 @@ function aecLive(view: CardView, _nodeState: NodeBaseState, telem: TelemetryPack
 function gateLive(view: CardView, nodeState: NodeBaseState, telem: TelemetryPacket): CardView {
   if (!telem.node_metrics?.gate) return view;
   if (nodeState.bypassed) return { ...view, badge: 'BYPASS' };
-  const gateState = text(nodeCustomMetrics(telem, 'gate')?.[GATE_TELEMETRY.state]).toUpperCase() as GateState;
-  return { ...view, badge: GATE_STATE_LOOKS[gateState]?.badge ?? view.badge };
+  const { state } = readGate(nodeCustomMetrics(telem, 'gate') ?? {});
+  return { ...view, badge: GATE_STATE_LOOKS[state as GateState]?.badge ?? view.badge };
 }
 
 /** The detector that really runs, marked when it stands in for a missing model (KD-016). */
@@ -326,14 +324,11 @@ function withSpeech(view: CardView, isSpeaking: boolean): CardView {
 /** The speech gate card names the running detector and what it hears now. */
 function speechGateLive(view: CardView, nodeState: NodeBaseState, telem: TelemetryPacket): CardView {
   if (!telem.node_metrics?.speech_gate || nodeState.bypassed) return view;
-  const custom = nodeCustomMetrics(telem, 'speech_gate') ?? {};
-  const active = text(custom[SPEECH_GATE_TELEMETRY.backend]);
-  const detector = active ? liveDetector(nodeState, active, custom[SPEECH_GATE_TELEMETRY.isModelLoaded] === false) : null;
+  const reading = readSpeechGate(nodeCustomMetrics(telem, 'speech_gate') ?? {});
+  const detector = reading.backend ? liveDetector(nodeState, reading.backend, reading.isModelMissing) : null;
   const named = detector ? withRow(view, 'stat-sgate-backend', detector) : view;
-  const isHeard = custom[SPEECH_GATE_TELEMETRY.isActive];
-  const speaking = typeof isHeard === 'boolean' ? isHeard : null;
-  const heard = speaking === null ? named : withSpeech(named, speaking);
-  return custom[SPEECH_GATE_TELEMETRY.hasFault] ? { ...heard, badge: 'FAULT' } : heard;
+  const heard = reading.isActive === null ? named : withSpeech(named, reading.isActive);
+  return reading.hasFault ? { ...heard, badge: 'FAULT' } : heard;
 }
 
 /** The level bar of the input or output card follows the peak. */

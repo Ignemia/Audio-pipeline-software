@@ -1,15 +1,14 @@
 // What the dialog of the speech gate says about its detectors and the Silero model file.
-import { SPEECH_GATE_TELEMETRY } from '../constants/telemetryKeys.ts';
 import { detectorName } from './cardValueTexts.ts';
 import { APP_SILENT_TEXT } from './deviceOptions.ts';
-import { nodeCustomMetrics } from './liveTelemetry.ts';
 import { modelSize, type ModelFileStatus } from './modelsApi.ts';
+import { speechGateReading } from './nodeReadings.ts';
 import type { TelemetryPacket } from './telemetryPacket.ts';
 
 /** The detector that runs now by its name; empty while the node reports none. */
 export function runningDetectorName(telem: TelemetryPacket | null): string {
-  const id = nodeCustomMetrics(telem, 'speech_gate')?.[SPEECH_GATE_TELEMETRY.backend];
-  return typeof id === 'string' ? detectorName(id) : '';
+  const id = speechGateReading(telem)?.backend;
+  return id ? detectorName(id) : '';
 }
 
 /** The state of the model file; null while it is not known. */
