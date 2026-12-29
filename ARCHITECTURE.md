@@ -623,7 +623,7 @@ simply-voice/
     │   │                          peak_limiter_node
     │   ├── highpass/       # high_pass_filter_node, hpf_constants, hpf_param_keys, hpf_parameter_config,
     │   │                          hpf_preset_catalog, hpf_telemetry_keys
-    │   ├── speech_gate/    gate_fade_envelope, gate_scratch_buffers, heuristic_vad_runner, resonant_cnn_constants, resonant_cnn_runner,
+    │   ├── speech_gate/    gate_fade_envelope, gate_scratch_buffers, heuristic_vad_runner, i_vad_runner_factory, resonant_cnn_constants, resonant_cnn_runner,
     │   │                          silero_vad_runner, speech_decision_engine, speech_gate_constants,
     │   │                          speech_gate_event_ring, speech_gate_node, speech_gate_param_keys,
     │   │                          speech_gate_parameter_config, speech_gate_preset_catalog, speech_gate_state_machine,

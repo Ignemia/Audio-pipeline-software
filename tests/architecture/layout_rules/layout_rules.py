@@ -187,6 +187,7 @@ class LayoutRules:
                 "ResonantCnnRunner",
                 "SileroVadRunner",
                 "HeuristicVadRunner",
+                "IVadRunnerFactory",
                 "VadRunnerFactory",
                 "VadInferenceWorker",
                 "SpeechDecisionEngine",

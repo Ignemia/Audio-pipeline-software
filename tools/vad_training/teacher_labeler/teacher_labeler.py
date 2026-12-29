@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import VadBackendId, VadRunnerFactory
+from src.dsp_nodes.speech_gate import IVadRunnerFactory, VadBackendId, VadRunnerFactory
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
@@ -17,10 +17,12 @@ class TeacherLabeler:
         runner: Any = None,
         on_threshold: float = K.TEACHER_ON,
         off_threshold: float = K.TEACHER_OFF,
+        factory: IVadRunnerFactory | None = None,
     ) -> None:
         """Bind a runner (default: Silero via the factory) and the hysteresis thresholds."""
         try:
             self.__m_runner: Any = runner
+            self.__m_factory: IVadRunnerFactory = factory or VadRunnerFactory()
             self.__m_on: float = on_threshold
             self.__m_off: float = off_threshold
         except Exception as exc:
@@ -33,7 +35,7 @@ class TeacherLabeler:
         try:
             runner = self.__m_runner
             if runner is None:
-                created = VadRunnerFactory.s_Create(VadBackendId.SILERO_ONNX, "")
+                created = self.__m_factory.m_create(VadBackendId.SILERO_ONNX, "")
                 runner = created.m_get_data()
                 if created.m_is_err() or runner is None:
                     return ServiceResult.s_Err(created.m_get_message(), StatusCode.ERROR)

@@ -7,6 +7,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode, VoiceActivityState
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import VadBackendId
+from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
@@ -24,14 +25,21 @@ class SpeechDecisionEngine:
     validated by building the backend, but the injected runner keeps running.
     """
 
-    def __init__(self, runner: Any, config: SpeechGateParameterConfig, async_mode: bool) -> None:
+    def __init__(
+        self,
+        runner: Any,
+        config: SpeechGateParameterConfig,
+        async_mode: bool,
+        runner_factory: IVadRunnerFactory | None = None,
+    ) -> None:
         """Bind (or build) the runner and create the worker, smoother and FSM."""
         try:
+            self.__m_factory: IVadRunnerFactory = runner_factory or VadRunnerFactory()
             self.__m_pinned: bool = runner is not None
             self.__m_runner: Any = (
                 runner
                 if runner is not None
-                else VadRunnerFactory.s_CreateWithFallback(config.m_backend, config.m_model_path)
+                else self.__m_factory.m_create_with_fallback(config.m_backend, config.m_model_path)
             )
             self.__m_async: bool = async_mode
             self.__m_worker: VadInferenceWorker = VadInferenceWorker()
@@ -112,14 +120,14 @@ class SpeechDecisionEngine:
             path = str(value) if key == P.MODEL_PATH else config.m_model_path
             if backend == config.m_backend and path == config.m_model_path:
                 return ServiceResult.s_Ok(True, "")
-            runner_result = VadRunnerFactory.s_Create(backend, path)
+            runner_result = self.__m_factory.m_create(backend, path)
             runner = runner_result.m_get_data()
             if runner_result.m_is_err() or runner is None:
                 if key == P.BACKEND and backend not in self.__m_used_backends:
                     return ServiceResult.s_Err(
                         runner_result.m_get_message(), StatusCode.ERROR, False
                     )
-                runner = VadRunnerFactory.s_CreateWithFallback(backend, path)
+                runner = self.__m_factory.m_create_with_fallback(backend, path)
             self.__m_used_backends.add(backend)
             if not self.__m_pinned:
                 self.m_install_runner(runner, config)
@@ -162,7 +170,7 @@ class SpeechDecisionEngine:
                 return None
             if running is not None and running == asked:
                 return (config.m_backend, config.m_model_path, None)
-            runner = VadRunnerFactory.s_CreateWithFallback(config.m_backend, config.m_model_path)
+            runner = self.__m_factory.m_create_with_fallback(config.m_backend, config.m_model_path)
             return (config.m_backend, config.m_model_path, runner)
         except Exception:
             return None
@@ -193,7 +201,7 @@ class SpeechDecisionEngine:
     def __m_rebuild(self, config: SpeechGateParameterConfig) -> bool:
         """Control thread: build and install the runner for the current backend/path."""
         try:
-            runner = VadRunnerFactory.s_CreateWithFallback(config.m_backend, config.m_model_path)
+            runner = self.__m_factory.m_create_with_fallback(config.m_backend, config.m_model_path)
             return self.m_install_runner(runner, config)
         except Exception:
             return False
@@ -204,7 +212,7 @@ class SpeechDecisionEngine:
         """Saved backend whose model is missing: keep the choice, run the fallback (KD-039)."""
         try:
             self.__m_used_backends.add(VadBackendId(value))
-            runner = VadRunnerFactory.s_CreateWithFallback(
+            runner = self.__m_factory.m_create_with_fallback(
                 VadBackendId(value), config.m_model_path
             )
             return self.__m_pinned or self.m_install_runner(runner, config)
