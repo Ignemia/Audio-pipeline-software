@@ -7,7 +7,9 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import create_autospec
 
-from src.audio import AudioEngineStatus, OutputSinkState, OutputSinkStatus
+import pytest
+
+from src.audio import AudioEngineConfig, AudioEngineStatus, OutputSinkState, OutputSinkStatus
 from src.diagnostics import (
     DeadlineWatcher,
     DeviceFactsWatcher,
@@ -17,6 +19,7 @@ from src.diagnostics import (
     IProbeWatcher,
     OutputSinkWatcher,
     ProcessLoadProbe,
+    ProcessLoadSample,
     ProcessLoadWatcher,
     RingWatcher,
     RuntimeLog,
@@ -181,6 +184,68 @@ class TestEngineStatusProbe:
             raise
         finally:
             pass
+
+    def test_a_high_processor_load_is_named_once_and_so_is_its_end(self, tmp_path: Path) -> None:
+        """Polls in an unchanged state add nothing."""
+        try:
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            load = create_autospec(ProcessLoadProbe, instance=True)
+            load.m_get_cpu_warn_pct.return_value = 80.0
+            samples = [
+                ProcessLoadSample(percent, 3, (0, 0, 0), 0, 0.0, 0)
+                for percent in (95.0, 95.0, 20.0, 20.0)
+            ]
+            load.m_sample.side_effect = samples
+            probe = EngineStatusProbe([ProcessLoadWatcher(load)])
+            assert [probe.m_poll_once() for _ in range(5)] == [0, 1, 0, 1, 0]
+            RuntimeLog.s_Flush()
+            text = self.c_Text(tmp_path / "logs")
+            assert text.count("process CPU high") == 1
+            assert text.count("process CPU back to normal") == 1
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    @pytest.mark.parametrize("dev", [False, True])
+    @pytest.mark.parametrize(
+        ("attribute", "value", "expected", "always_logged"),
+        [
+            ("m_status", AudioEngineStatus.ERROR, "engine status RUNNING -> ERROR", True),
+            (
+                "m_config",
+                AudioEngineConfig(monitor_enabled=True),
+                "engine configuration changed",
+                False,
+            ),
+            ("m_loopback", True, "speaker loopback wanted=True", False),
+            ("m_underruns", 2, "ring input_ring underrun +2", False),
+        ],
+    )
+    def test_each_change_is_logged_once(
+        self,
+        tmp_path: Path,
+        dev: bool,
+        attribute: str,
+        value: object,
+        expected: str,
+        always_logged: bool,
+    ) -> None:
+        """A failed engine is written in every run, the other changes only with --dev."""
+        try:
+            RuntimeLog.s_Configure(dev, tmp_path / "logs", flush_interval_s=300.0)
+            view = FakeEngineStatusView()
+            probe = self.c_Probe(view)
+            assert probe.m_poll_once() == 0
+            setattr(view, attribute, value)
+            assert probe.m_poll_once() == 1
+            assert probe.m_poll_once() == 0
+            RuntimeLog.s_Flush()
+            assert self.c_Text(tmp_path / "logs").count(expected) == int(dev or always_logged)
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
 
     def test_thread_start_and_stop_are_clean(self, tmp_path: Path) -> None:
         """One probe thread starts, polls on its own and is gone after the stop."""
