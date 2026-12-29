@@ -4,11 +4,11 @@ import numpy as np
 import pytest
 
 from src.dsp_core import AudioNode, ILatencyReportingNode, NodeConfigMode
-from src.dsp_math import DspUnitConverter, TruePeakOversampler
 from src.dsp_nodes.compressor import CompressorNode
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
+from tests.support.true_peak_probe import TruePeakProbe
 
 BLOCK = 128
 START_RATE = 48000
@@ -98,9 +98,9 @@ class TestNodeSampleRates:
             np.testing.assert_allclose(out, self.c_Run(self.c_Node(kind, rate), signal), atol=1e-6)
             assert self.c_FixedLatency(changed) == fixed_latency
             if kind is PeakLimiterNode:
-                peaks = np.zeros(out.shape[0], dtype=np.float64)
-                true_peak = TruePeakOversampler().m_detect_peaks_into(out, peaks, out.shape[0])
-                assert DspUnitConverter.s_LinearToDb(true_peak) <= CEILING_DB + 0.05
+                assert TruePeakProbe.s_AssertCeiling(
+                    out, CEILING_DB, 0.05, TruePeakProbe.UNDER_READING_FULL_BAND_DB
+                )
         except Exception:
             raise
         finally:

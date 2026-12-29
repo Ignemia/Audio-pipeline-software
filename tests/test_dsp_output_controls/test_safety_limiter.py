@@ -8,7 +8,7 @@ import pytest
 from src.dsp_math import DspUnitConverter
 from src.dsp_output_controls import ILevelStage, SafetyLimiter, SafetyLimiterConstants
 from tests.support import SampleAudio
-from tests.test_dsp_output_controls.utils import Limiter_True_Peak_Db
+from tests.support.true_peak_probe import TruePeakProbe
 
 
 class TestSafetyLimiter:
@@ -81,7 +81,7 @@ class TestSafetyLimiter:
                 DspUnitConverter.s_LinearToDb(float(np.max(np.abs(out_imp))))
                 <= ceiling_db + tol_db
             )
-            assert Limiter_True_Peak_Db(out_imp) <= ceiling_db + tol_db
+            assert TruePeakProbe.s_AssertCeiling(out_imp, ceiling_db, tol_db)
 
             nyq = np.array([4.0 if i % 2 == 0 else -4.0 for i in range(2048)], dtype=np.float32)
             lim_nyq = SafetyLimiter(sample_rate=self.RATE, ceiling_db=ceiling_db)
@@ -90,13 +90,15 @@ class TestSafetyLimiter:
                 DspUnitConverter.s_LinearToDb(float(np.max(np.abs(out_nyq))))
                 <= ceiling_db + tol_db
             )
-            assert Limiter_True_Peak_Db(out_nyq) <= ceiling_db + tol_db
+            assert TruePeakProbe.s_AssertCeiling(
+                out_nyq, ceiling_db, tol_db, TruePeakProbe.UNDER_READING_FULL_BAND_DB
+            )
 
             idx = np.arange(4800, dtype=np.float64)
             isp = (2.0 * np.sin(2.0 * math.pi * 0.25 * idx + math.pi / 4.0)).astype(np.float32)
             lim_isp = SafetyLimiter(sample_rate=self.RATE, ceiling_db=ceiling_db)
             out_isp = self.c_RunBlocks(lim_isp, isp)
-            assert Limiter_True_Peak_Db(out_isp) <= ceiling_db + tol_db
+            assert TruePeakProbe.s_AssertCeiling(out_isp, ceiling_db, tol_db)
             assert lim_isp.m_is_limiting() is True
         except Exception:
             raise
@@ -114,7 +116,7 @@ class TestSafetyLimiter:
             out_128 = self.c_RunBlocks(lim_128, boosted, block=128)
             assert np.isfinite(out_64).all()
             np.testing.assert_allclose(out_64, out_128, atol=1e-6, rtol=0.0)
-            assert Limiter_True_Peak_Db(out_128) <= -1.0 + 0.02
+            assert TruePeakProbe.s_AssertCeiling(out_128, -1.0, 0.02)
             assert (
                 DspUnitConverter.s_LinearToDb(float(np.max(np.abs(out_128)))) <= -1.0 + 0.02
             )
@@ -217,7 +219,7 @@ class TestSafetyLimiter:
             t = np.arange(4096, dtype=np.float64) / float(self.RATE)
             loud_tone = (amp * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
             out_lowered = self.c_RunBlocks(lim_fixed, loud_tone, block=128)
-            assert Limiter_True_Peak_Db(out_lowered[2048:]) <= -3.0 + 0.05
+            assert TruePeakProbe.s_AssertCeiling(out_lowered[2048:], -3.0, 0.05)
         except Exception:
             raise
         finally:
@@ -240,7 +242,7 @@ class TestSafetyLimiter:
             )
             out = self.c_RunBlocks(limiter, signal)
             assert float(np.max(np.abs(out))) <= DspUnitConverter.s_DbToLinear(-1.0 + 0.02)
-            assert Limiter_True_Peak_Db(out) <= -1.0 + 0.05
+            assert TruePeakProbe.s_AssertCeiling(out, -1.0, 0.05)
             # On the quiet tail the output is the delayed input times the recovering gain.
             gain_db = 20.0 * np.log10(out[burst_end + latency :].astype(np.float64) / 0.1)
             held_db = float(gain_db[0])

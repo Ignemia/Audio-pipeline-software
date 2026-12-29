@@ -7,10 +7,10 @@ import pytest
 
 from src.dsp_output_controls import GeometryFadePhase, SafetyLimiter
 from tests.support.live_geometry_constants import LiveGeometryConstants
+from tests.support.true_peak_probe import TruePeakProbe
 from tests.test_dsp_output_controls.utils import (
     Limiter_Make_Tone,
     Limiter_Run,
-    Limiter_True_Peak_Db,
 )
 
 
@@ -67,11 +67,10 @@ class TestSafetyLimiterLiveGeometry:
 
     @staticmethod
     def c_AssertHoldsCeiling(out: np.ndarray) -> bool:
-        """Assert an independent 4x True-Peak probe never exceeds the configured ceiling."""
+        """Assert the limiter and an independent probe never exceeds the configured ceiling."""
         try:
             fix = LiveGeometryConstants
-            peak = Limiter_True_Peak_Db(out)
-            assert peak <= fix.CEILING_DB + fix.TOLERANCE_DB, peak
+            assert TruePeakProbe.s_AssertCeiling(out, fix.CEILING_DB, fix.TOLERANCE_DB)
             assert np.isfinite(out).all()
             return True
         except Exception:
@@ -149,8 +148,10 @@ class TestSafetyLimiterLiveGeometry:
                         change,
                         fix.BLOCK,
                     )
-                    peak = Limiter_True_Peak_Db(out)
-                    assert peak <= fix.CEILING_DB + fix.TOLERANCE_DB, f"{name} @{freq}: {peak}"
+                    assert TruePeakProbe.s_AssertCeiling(out, fix.CEILING_DB, fix.TOLERANCE_DB), (
+                        name,
+                        freq,
+                    )
         except Exception:
             raise
         finally:
@@ -248,8 +249,8 @@ class TestSafetyLimiterLiveGeometry:
                 LiveGeometryConstants.LARGE_BLOCK,
             )
             np.testing.assert_array_equal(small, large)
-            assert Limiter_True_Peak_Db(large) <= (
-                LiveGeometryConstants.CEILING_DB + LiveGeometryConstants.TOLERANCE_DB
+            assert TruePeakProbe.s_AssertCeiling(
+                large, LiveGeometryConstants.CEILING_DB, LiveGeometryConstants.TOLERANCE_DB
             )
         except Exception:
             raise
