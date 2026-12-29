@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants, ServiceResult
+from src.dsp_core import DspBaseConstants, SampleRateRange, ServiceResult
 from src.dsp_math import DspConstants, DspValueValidator, TruePeakOversampler
 from src.dsp_output_controls.enums import GeometryFadePhase
 from src.dsp_output_controls.i_level_stage import ILevelStage
@@ -262,12 +262,7 @@ class SafetyLimiter(ILevelStage):
     def m_configure(self, sample_rate: int) -> bool:
         """Reconfigure sample-rate dependent windows, coefficients, and reset."""
         try:
-            if (
-                isinstance(sample_rate, bool)
-                or not isinstance(sample_rate, int)
-                or sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            if not SampleRateRange.s_ContainsWhole(sample_rate):
                 return False
             self.__m_sample_rate = sample_rate
             results = (

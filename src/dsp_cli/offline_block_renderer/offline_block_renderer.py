@@ -9,9 +9,9 @@ from src.dsp_cli.cli_constants import CliConstants
 from src.dsp_cli.render_result import RenderResult
 from src.dsp_core import (
     AudioNode,
-    DspBaseConstants,
     IFixedModelNode,
     IReferenceAwareNode,
+    SampleRateRange,
     ServiceResult,
     StatusCode,
 )
@@ -30,7 +30,7 @@ class OfflineBlockRenderer:
         """Return ServiceResult[RenderResult]; output length equals input length."""
         try:
             rate = clip.m_sample_rate
-            if not DspBaseConstants.MIN_SAMPLE_RATE <= rate <= DspBaseConstants.MAX_SAMPLE_RATE:
+            if not SampleRateRange.s_Contains(rate):
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_RATE_UNSUPPORTED}: {rate} Hz",
                     code=StatusCode.INVALID_PARAMETER,

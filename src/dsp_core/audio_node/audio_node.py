@@ -20,6 +20,7 @@ from src.dsp_core.hard_bypass_switch import HardBypassSwitch
 from src.dsp_core.i_bypass_transition import IBypassTransition
 from src.dsp_core.node_fault_state import NodeFaultState
 from src.dsp_core.node_telemetry import NodeTelemetry
+from src.dsp_core.sample_rate_range import SampleRateRange
 from src.dsp_core.service_result import ServiceResult
 
 
@@ -289,10 +290,7 @@ class AudioNode(ABC):
     def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Update sample rate and reset internal state buffers if valid."""
         try:
-            if (
-                sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            if not SampleRateRange.s_Contains(sample_rate):
                 return ServiceResult.s_Err(
                     AudioNodeConstants.MSG_SAMPLE_RATE_OUT_OF_RANGE.format(rate=sample_rate),
                     code=StatusCode.INVALID_PARAMETER,

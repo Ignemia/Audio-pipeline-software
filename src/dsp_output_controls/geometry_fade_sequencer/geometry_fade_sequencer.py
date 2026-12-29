@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import DspBaseConstants, SampleRateRange
 from src.dsp_math import DspConstants, DspUnitConverter, ScratchBuffer
 from src.dsp_output_controls.enums import GeometryFadePhase
 from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
@@ -36,12 +36,7 @@ class GeometryFadeSequencer:
     def m_configure(self, sample_rate: int) -> bool:
         """Rebuild ramp tables for the sample rate and cancel a running transition."""
         try:
-            if (
-                isinstance(sample_rate, bool)
-                or not isinstance(sample_rate, int)
-                or sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            if not SampleRateRange.s_ContainsWhole(sample_rate):
                 return False
             self.__m_sample_rate = sample_rate
             self.__m_fade_samples = max(

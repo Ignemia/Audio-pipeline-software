@@ -5,7 +5,7 @@ from typing import Any
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.audio_engine_json_keys import AudioEngineJsonKeys
 from src.audio.enums import BufferSizePreset, MonitorOutputTarget
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, SampleRateRange, ServiceResult, StatusCode
 
 
 class AudioEngineConfig:
@@ -167,10 +167,7 @@ class AudioEngineConfig:
     def m_validate(self) -> ServiceResult[bool]:
         """Validate sample rates and buffer preset constraints."""
         try:
-            if (
-                self.__m_sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or self.__m_sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            if not SampleRateRange.s_Contains(self.__m_sample_rate):
                 return ServiceResult.s_Err(
                     AudioEngineConstants.MSG_SAMPLE_RATE_BOUNDS.format(
                         sample_rate=self.__m_sample_rate
@@ -178,10 +175,7 @@ class AudioEngineConfig:
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
-            if (
-                self.__m_input_sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or self.__m_input_sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            if not SampleRateRange.s_Contains(self.__m_input_sample_rate):
                 return ServiceResult.s_Err(
                     AudioEngineConstants.MSG_INPUT_RATE_BOUNDS.format(
                         sample_rate=self.__m_input_sample_rate

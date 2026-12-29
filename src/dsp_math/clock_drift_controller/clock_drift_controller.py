@@ -2,7 +2,7 @@
 
 import math
 
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, SampleRateRange, ServiceResult, StatusCode
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
@@ -53,12 +53,8 @@ class ClockDriftController:
     ) -> ServiceResult[bool]:
         """Configure sample rates, consumer unit size, and causal fill targets."""
         try:
-            if (
-                src_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or src_rate > DspBaseConstants.MAX_SAMPLE_RATE
-                or dst_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or dst_rate > DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            whole = SampleRateRange.s_ContainsWhole
+            if not (whole(src_rate) and whole(dst_rate)):
                 return ServiceResult.s_Err(
                     f"{ClockDriftConstants.MSG_INVALID_RATE}: {src_rate} -> {dst_rate}",
                     code=StatusCode.INVALID_PARAMETER,

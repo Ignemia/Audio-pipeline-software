@@ -9,7 +9,12 @@ from src.config.global_settings_patch.enums import PatchValue
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.dsp_core import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_core import (
+    NodeConfigMode,
+    SampleRateRange,
+    ServiceResult,
+    StatusCode,
+)
 
 FieldValue = TypeVar("FieldValue")
 
@@ -208,8 +213,7 @@ class GlobalSettingsPatch:
         """Read a sample rate in the supported range."""
         try:
             rate = NumericClampHelper.s_ParseInt(raw)
-            lowest, highest = DspBaseConstants.MIN_SAMPLE_RATE, DspBaseConstants.MAX_SAMPLE_RATE
-            usable = rate is not None and lowest <= rate <= highest
+            usable = rate is not None and SampleRateRange.s_Contains(rate)
             return rate if usable else PatchValue.REFUSED
         except Exception:
             return PatchValue.REFUSED

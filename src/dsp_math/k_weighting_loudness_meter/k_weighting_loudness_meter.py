@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import DspBaseConstants, SampleRateRange
 from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
@@ -105,12 +105,7 @@ class KWeightingLoudnessMeter:
     def m_configure(self, sample_rate: int) -> bool:
         """Compute bilinear K-weighting SOS for sample_rate and size 400 ms window."""
         try:
-            if (
-                isinstance(sample_rate, bool)
-                or not isinstance(sample_rate, int)
-                or sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            if not SampleRateRange.s_ContainsWhole(sample_rate):
                 return False
             sos = self.c_BuildKWeightingSos(sample_rate)
             if not self.__m_cascade.m_set_sos(sos):

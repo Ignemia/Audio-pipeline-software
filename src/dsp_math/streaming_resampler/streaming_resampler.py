@@ -5,7 +5,7 @@ import math
 import numpy as np
 from scipy.signal import firwin
 
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, SampleRateRange, ServiceResult, StatusCode
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.resampler_constants import ResamplerConstants
 from src.dsp_math.sample_sanitizer import SampleSanitizer
@@ -40,12 +40,8 @@ class StreamingResampler:
     def m_configure(self, src_rate: int, dst_rate: int) -> ServiceResult[bool]:
         """Build polyphase Kaiser-windowed FIR filter bank for src_rate -> dst_rate."""
         try:
-            if (
-                src_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or src_rate > DspBaseConstants.MAX_SAMPLE_RATE
-                or dst_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or dst_rate > DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            whole = SampleRateRange.s_ContainsWhole
+            if not (whole(src_rate) and whole(dst_rate)):
                 return ServiceResult.s_Err(
                     f"{ResamplerConstants.MSG_INVALID_RATE}: {src_rate} -> {dst_rate}",
                     code=StatusCode.INVALID_PARAMETER,

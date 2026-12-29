@@ -13,7 +13,7 @@ from src.dsp_cli.node_settings import NodeSettings
 from src.dsp_cli.node_settings_loader import NodeSettingsLoader
 from src.dsp_cli.offline_block_renderer import OfflineBlockRenderer
 from src.dsp_cli.wav_file_io import WavFileIo
-from src.dsp_core import AudioNode, DspBaseConstants, DspLog
+from src.dsp_core import AudioNode, DspLog, SampleRateRange
 
 
 class NodeCliRunner:
@@ -80,11 +80,7 @@ class NodeCliRunner:
             sink.m_drain_events()
             if render_res.m_is_err() or result is None:
                 NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, render_res.m_get_message())
-                rate_ok = (
-                    DspBaseConstants.MIN_SAMPLE_RATE
-                    <= clip.m_sample_rate
-                    <= DspBaseConstants.MAX_SAMPLE_RATE
-                )
+                rate_ok = SampleRateRange.s_Contains(clip.m_sample_rate)
                 return CliExitCode.PROCESSING.value if rate_ok else CliExitCode.AUDIO_IO.value
             for warning in result.m_warnings:
                 NodeCliRunner.c_Emit(CliConstants.WARNING_PREFIX, warning)
@@ -120,11 +116,7 @@ class NodeCliRunner:
     ) -> str | None:
         """Dry-run settings on a throwaway node; return None when valid."""
         try:
-            if (
-                not DspBaseConstants.MIN_SAMPLE_RATE
-                <= sample_rate
-                <= DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            if not SampleRateRange.s_Contains(sample_rate):
                 return None
             res = NodeSettingsLoader.s_Apply(node_class(sample_rate=sample_rate), settings)
             return res.m_get_message() if res.m_is_err() else None

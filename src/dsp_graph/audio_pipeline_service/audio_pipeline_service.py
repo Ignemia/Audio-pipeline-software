@@ -12,6 +12,7 @@ from src.dsp_core import (
     IAsyncWorkerNode,
     IAudioTapSink,
     IVoiceActivitySource,
+    SampleRateRange,
     ServiceResult,
     StatusCode,
     VoiceActivityReason,
@@ -175,10 +176,7 @@ class AudioPipelineService:
     def m_update_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Propagate new sample rate to crossfader and every registered node."""
         try:
-            if (
-                sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            if not SampleRateRange.s_Contains(sample_rate):
                 return ServiceResult.s_Err(
                     f"Invalid sample rate: {sample_rate}",
                     code=StatusCode.INVALID_PARAMETER,
