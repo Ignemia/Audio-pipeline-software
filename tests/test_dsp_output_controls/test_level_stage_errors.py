@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from src.dsp_math import ParameterSmoother
 from src.dsp_output_controls import ILevelStage, SafetyLimiter
 from tests.test_dsp_output_controls.utils import Stage_Make_Cap, Stage_Make_Gain
 
@@ -24,6 +25,30 @@ class TestLevelStageErrors:
             while cause is not None and cause.__cause__ is not None:
                 cause = cause.__cause__
             assert isinstance(cause, ValueError)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("stage", [Stage_Make_Cap(), Stage_Make_Gain(), SafetyLimiter()])
+    def test_no_stage_plays_on_without_its_ramp(
+        self, stage: ILevelStage, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A ramp that was not written raises; the ramp of the last block is never applied."""
+        try:
+
+            def Refused(*_args: object) -> bool:
+                """Write nothing."""
+                try:
+                    return False
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(ParameterSmoother, "m_fill_ramp", Refused)
+            with pytest.raises(RuntimeError):
+                stage.m_process_inplace(np.full(BLOCK, 0.5, dtype=np.float32), BLOCK)
         except Exception:
             raise
         finally:

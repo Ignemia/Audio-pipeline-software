@@ -177,7 +177,8 @@ class CeilingCap(ILevelStage):
             floor_ramp = self.__m_floor_ramp[:sample_count]
             level = self.__m_abs_scratch[:sample_count]
             hits = self.__m_hit_mask[:sample_count]
-            self.__m_level.m_fill_ramp(self.__m_cap_ramp, sample_count)
+            if not self.__m_level.m_fill_ramp(self.__m_cap_ramp, sample_count):
+                raise RuntimeError("No ceiling ramp for this block")
             np.minimum(cap_ramp, np.float32(LevelStageConstants.SAFETY_LIMIT), out=cap_ramp)
             np.negative(cap_ramp, out=floor_ramp)
             np.abs(block, out=level)

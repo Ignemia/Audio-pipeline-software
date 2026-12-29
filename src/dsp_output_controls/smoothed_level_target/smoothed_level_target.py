@@ -131,7 +131,7 @@ class SmoothedLevelTarget:
                 return False
             self.__m_has_processed = True
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("The level ramp could not be written") from exc
         finally:
             pass

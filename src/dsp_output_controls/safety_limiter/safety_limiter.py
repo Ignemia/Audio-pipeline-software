@@ -362,7 +362,8 @@ class SafetyLimiter(ILevelStage):
                 DspBaseConstants.SILENCE_DBFS,
                 SafetyLimiterConstants.PEAK_CEIL_DB,
             )
-            self.__m_ceiling_level.m_fill_ramp(ceiling_db, sample_count)
+            if not self.__m_ceiling_level.m_fill_ramp(ceiling_db, sample_count):
+                raise RuntimeError("No ceiling ramp for this block")
             np.subtract(ceiling_db, peak_db, out=required_db)
             np.minimum(required_db, DspConstants.ZERO, out=required_db)
             self.__m_geom.m_min_win.m_process_block_into(

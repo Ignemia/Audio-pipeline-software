@@ -185,7 +185,8 @@ class GainStage(ILevelStage):
             if audio_buffer is None or sample_count <= 0:
                 return sample_count == 0
             self.__m_ramp = ScratchBuffer.s_Ensure(self.__m_ramp, sample_count, DspConstants.UNITY)
-            self.__m_level.m_fill_ramp(self.__m_ramp, sample_count)
+            if not self.__m_level.m_fill_ramp(self.__m_ramp, sample_count):
+                raise RuntimeError("No gain ramp for this block")
             block = audio_buffer[:sample_count]
             np.multiply(block, self.__m_ramp[:sample_count], out=block)
             return True
