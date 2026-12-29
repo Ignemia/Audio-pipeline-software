@@ -4,8 +4,8 @@ import { onBeforeUnmount, onMounted, watch } from 'vue';
 import { parseAppHash, takeIdOf } from '../constants/appTabs';
 import { onReviewKeydown, refreshTakes, releaseAudio, review } from '../review/reviewController';
 import { useListener } from '../workstation/listener';
-import { profileStore } from '../workstation/profilesApi';
-import { bridge, ui } from '../workstation/wsState';
+import { isDialogOpen } from '../workstation/openDialogs';
+import { bridge } from '../workstation/wsState';
 import { shareSpeakers } from '../workstation/wsTransport';
 import ReviewSidebar from './ReviewSidebar.vue';
 import ReviewWorkspace from './ReviewWorkspace.vue';
@@ -18,8 +18,9 @@ function openTakeOfAddress(): void {
   if (parseAppHash(hash) === 'compare') void refreshTakes(takeIdOf(hash));
 }
 
+/** Under an open dialog the keys belong to the dialog. */
 function onKeydown(ev: KeyboardEvent): void {
-  onReviewKeydown(ev, profileStore.open || ui.importReportOpen || Boolean(ui.help));
+  if (!isDialogOpen()) onReviewKeydown(ev);
 }
 
 // At once, because leaving the page ends the playback and the watcher together.

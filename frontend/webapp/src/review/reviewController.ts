@@ -327,9 +327,8 @@ export function renderWaveforms(): void {
   WaveformRenderer.draw(reviewCanvases.proc, procBuffer, ratio, ReviewConstants.TRACKS.proc.color);
 }
 
-/** The keys of Compare; under an open dialog they belong to the dialog. */
-export function onReviewKeydown(e: KeyboardEvent, isUnderDialog = false): void {
-  if (isUnderDialog) return;
+/** The keys of Compare. */
+export function onReviewKeydown(e: KeyboardEvent): void {
   if (e.ctrlKey || e.altKey || e.metaKey) return; // a shortcut of the browser
   const target = e.target as HTMLElement | null;
   if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;

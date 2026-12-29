@@ -1,4 +1,4 @@
-// Compare gives its sound device back when it is left, and leaves the keys to an open dialog.
+// Compare gives its sound device back when it is left, and its keys switch, play and repeat.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { ReviewConstants as RC } from '../src/review/ReviewConstants.ts';
@@ -216,12 +216,10 @@ test('non-OK HTTP response fails take load and leaves buffers cleared', async ()
   assert.equal(getDurationSec(), 0);
 });
 
-test('under an open dialog the Compare keys do nothing', () => {
+test('the A key chooses the raw track and is left to the browser', () => {
   let isKept = false;
   const press = { key: 'a', code: 'KeyA', target: null, preventDefault: () => (isKept = true) } as unknown as KeyboardEvent;
   review.activeTrack = RC.TRACK_B;
-  onReviewKeydown(press, true);
-  assert.equal(review.activeTrack, RC.TRACK_B);
   onReviewKeydown(press);
   assert.equal(review.activeTrack, RC.TRACK_A);
   assert.equal(isKept, false);
@@ -252,7 +250,7 @@ test('Tab is not intercepted so focus navigation works freely', () => {
   assert.equal(review.activeTrack, RC.TRACK_A);
 });
 
-test('T toggles between Track A and Track B unless suppressed by a dialog or popover', () => {
+test('T toggles between Track A and Track B', () => {
   let isPrevented = false;
   const togglePress = {
     key: 't',
@@ -265,8 +263,6 @@ test('T toggles between Track A and Track B unless suppressed by a dialog or pop
   assert.equal(review.activeTrack, RC.TRACK_B);
   assert.equal(isPrevented, false);
   onReviewKeydown(togglePress);
-  assert.equal(review.activeTrack, RC.TRACK_A);
-  onReviewKeydown(togglePress, true);
   assert.equal(review.activeTrack, RC.TRACK_A);
 });
 
