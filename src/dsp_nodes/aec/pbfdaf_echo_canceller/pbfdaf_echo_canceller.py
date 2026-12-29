@@ -19,6 +19,7 @@ from src.dsp_nodes.aec.pbfdaf_echo_canceller.dsp import (
     Aec_Foreground_Diverged,
     Aec_Project_Non_Amplifying,
 )
+from src.dsp_nodes.aec.shadow_weight_adapter import ShadowWeightAdapter
 
 
 class PbfdafEchoCanceller:
@@ -42,25 +43,12 @@ class PbfdafEchoCanceller:
             self.__m_w_shadow: np.ndarray = np.zeros(
                 (default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64
             )
-            # Smoothed power per bin: of the reference (Sxx), the error (See), the echo (Syy).
-            self.__m_ref_power: np.ndarray = (
-                np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.NLMS_REG_DELTA
-            )
-            self.__m_error_power: np.ndarray = (
-                np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
-            )
-            self.__m_echo_power: np.ndarray = (
-                np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
-            )
-            self.__m_leak_est: float = AecConstants.VALIN_LEAK_INIT
+            self.__m_adapter: ShadowWeightAdapter = ShadowWeightAdapter()
             self.__m_ref_overlap: np.ndarray = np.zeros(
                 AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32
             )
             self.__m_squares: np.ndarray = np.zeros(
                 AecConstants.PBFDAF_BLOCK_SIZE, dtype=np.float32
-            )
-            self.__m_err_padded: np.ndarray = np.zeros(
-                AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32
             )
             self.__m_x_head: int = 0
             self.__m_mic_energy_erle: float = DspPrimitiveConstants.EPSILON
@@ -147,11 +135,8 @@ class PbfdafEchoCanceller:
         try:
             self.__m_weights.fill(0.0)
             self.__m_w_shadow.fill(0.0)
-            self.__m_ref_power.fill(AecConstants.NLMS_REG_DELTA)
-            self.__m_error_power.fill(AecConstants.VALIN_SPEC_INIT)
-            self.__m_echo_power.fill(AecConstants.VALIN_SPEC_INIT)
-            self.__m_leak_est = AecConstants.VALIN_LEAK_INIT
-            self.__m_err_padded.fill(DspConstants.ZERO)
+            if not self.__m_adapter.m_reset():
+                return False
             self.__m_mic_energy_erle = DspPrimitiveConstants.EPSILON
             self.__m_err_energy_erle = DspPrimitiveConstants.EPSILON
             self.__m_bg_err_smooth = DspPrimitiveConstants.EPSILON
@@ -173,108 +158,6 @@ class PbfdafEchoCanceller:
             return True
         except Exception:
             return False
-        finally:
-            pass
-
-    def __m_adapt_shadow(
-        self,
-        err_bg: np.ndarray,
-        echo_bg_spec: np.ndarray,
-        x_ordered: np.ndarray,
-        inst_pow: np.ndarray,
-        step_size: float,
-        dtd: DoubleTalkDetector,
-        has_ref: bool,
-        e_ref: float,
-        e_mic: float,
-    ) -> bool:
-        """Run Valin (2007) continuous per-bin error-normalized NLMS update on shadow weights."""
-        try:
-            blk = AecConstants.PBFDAF_BLOCK_SIZE
-            n_fft = AecConstants.PBFDAF_FFT_SIZE
-            p_count = self.__m_partitions
-            mu_cap = (
-                DspUnitConverter.s_Clamp(
-                    float(step_size) * AecConstants.VALIN_MU_STEP_MULT,
-                    AecConstants.VALIN_MU_MIN_CAP,
-                    AecConstants.MAX_STEP_SIZE,
-                )
-                if float(step_size) > DspConstants.ZERO
-                else DspConstants.ZERO
-            )
-            if not (
-                mu_cap > DspConstants.ZERO
-                and has_ref
-                and e_ref > AecConstants.DTD_MIN_REF_ENERGY
-                and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
-            ):
-                return False
-
-            self.__m_err_padded[:blk] = DspConstants.ZERO
-            self.__m_err_padded[blk:] = err_bg
-            err_spec = FftEngine.s_Rfft(self.__m_err_padded, n=n_fft).astype(
-                np.complex64, copy=False
-            )
-            inst_see = FftEngine.s_Power(err_spec)
-            inst_syy = FftEngine.s_Power(echo_bg_spec)
-            self.__m_error_power = OnePoleSmoother.s_Blend(
-                self.__m_error_power, inst_see, AecConstants.VALIN_SPEC_SMOOTH
-            )
-            self.__m_echo_power = OnePoleSmoother.s_Blend(
-                self.__m_echo_power, inst_syy, AecConstants.VALIN_SPEC_SMOOTH
-            )
-            yy_tot = float(np.sum(self.__m_echo_power))
-            ee_tot = float(np.sum(self.__m_error_power))
-            if yy_tot > AecConstants.VALIN_YY_MIN_SUM:
-                inst_eta = min(
-                    AecConstants.VALIN_ETA_MAX,
-                    max(
-                        AecConstants.VALIN_ETA_MIN,
-                        ee_tot / (yy_tot + DspPrimitiveConstants.EPSILON),
-                    ),
-                )
-                self.__m_leak_est = OnePoleSmoother.s_BlendRiseFall(
-                    self.__m_leak_est,
-                    inst_eta,
-                    rising=AecConstants.VALIN_ETA_UP_SMOOTH,
-                    falling=AecConstants.VALIN_ETA_DOWN_SMOOTH,
-                )
-
-            g_cold = DspUnitConverter.s_Clamp(
-                dtd.m_get_path_gain_estimate(),
-                AecConstants.VALIN_COLD_GAIN_MIN,
-                AecConstants.VALIN_COLD_GAIN_MAX,
-            )
-            echo_pow_proxy = np.maximum(
-                self.__m_echo_power,
-                (inst_pow / float(p_count)) * (AecConstants.VALIN_COLD_PROXY_HALF * g_cold),
-            )
-            scale = AecConstants.VALIN_COLD_FLOOR_SCALE
-            res_echo_est = self.__m_leak_est * echo_pow_proxy + scale * (
-                self.__m_ref_power / float(p_count)
-            )
-            mu_k = np.minimum(
-                mu_cap,
-                AecConstants.VALIN_STEP_SCALE
-                * res_echo_est
-                / (np.maximum(inst_see, self.__m_error_power) + AecConstants.VALIN_SEE_EPS),
-            ).astype(np.float32, copy=False)
-            reg_floor = max(
-                AecConstants.NLMS_REG_DELTA,
-                AecConstants.NLMS_REG_FRACTION * float(np.mean(self.__m_ref_power)),
-            )
-            norm_step = (mu_k / (self.__m_ref_power + reg_floor)).astype(np.float32, copy=False)
-            weighted_err = err_spec * norm_step
-            self.__m_w_shadow *= np.float32(DspConstants.UNITY - AecConstants.NLMS_LEAK)
-            self.__m_w_shadow += np.conj(x_ordered) * weighted_err[np.newaxis, :]
-            w_time = FftEngine.s_Irfft(self.__m_w_shadow, n=n_fft, axis=1)
-            w_time[:, blk:] = DspConstants.ZERO
-            self.__m_w_shadow = FftEngine.s_Rfft(w_time, n=n_fft, axis=1).astype(
-                np.complex64, copy=False
-            )
-            return True
-        except Exception as exc:
-            raise RuntimeError(f"PBFDAF adaptation failed: {exc}") from exc
         finally:
             pass
 
@@ -367,14 +250,20 @@ class PbfdafEchoCanceller:
             ):
                 self.__m_weights *= np.float32(AecConstants.FG_DIV_DECAY)
 
-            inst_pow = np.sum(FftEngine.s_Power(x_ordered), axis=0)
-            self.__m_ref_power = OnePoleSmoother.s_Blend(
-                self.__m_ref_power, inst_pow, AecConstants.SXX_DECAY
-            )
-            self.__m_adapt_shadow(
-                err_bg=err_bg, echo_bg_spec=echo_bg_spec, x_ordered=x_ordered, inst_pow=inst_pow,
-                step_size=step_size, dtd=dtd, has_ref=has_ref, e_ref=e_ref, e_mic=e_mic,
-            )
+            self.__m_adapter.m_track_reference(x_ordered)
+            if (
+                has_ref
+                and e_ref > AecConstants.DTD_MIN_REF_ENERGY
+                and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
+            ):
+                self.__m_w_shadow = self.__m_adapter.m_adapt(
+                    weights=self.__m_w_shadow,
+                    ref_spectra=x_ordered,
+                    error_block=err_bg,
+                    echo_spectrum=echo_bg_spec,
+                    step_size=step_size,
+                    path_gain=dtd.m_get_path_gain_estimate(),
+                )
 
             if (
                 e_ref > AecConstants.DTD_MIN_REF_ENERGY
