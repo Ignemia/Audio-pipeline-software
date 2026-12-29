@@ -28,7 +28,11 @@ The sentences were cut, filtered, brought to one level and joined, and calculate
 
 ## Libraries installed with the app
 
-Their licence files are part of each installed package.
+The table lists the libraries the app uses directly. `requirements.lock` also installs what these need (among them cffi,
+pycparser, flatbuffers, protobuf and packaging, on some systems also sympy, mpmath, coloredlogs and humanfriendly);
+their licences are the ones their packages name.
+
+Licence files of the listed libraries are part of each installed package.
 
 | Library | Licence |
 |---|---|
