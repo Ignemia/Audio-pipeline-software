@@ -6,7 +6,7 @@ export interface AppTabInfo {
   label: string;
 }
 
-const COMPARE_HASH = '#compare';
+const COMPARE_HASH = hashOf('compare');
 const TAKE_KEY = 'id';
 
 export const APP_TABS: readonly AppTabInfo[] = [
