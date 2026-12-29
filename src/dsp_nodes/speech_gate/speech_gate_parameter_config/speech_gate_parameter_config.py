@@ -118,7 +118,7 @@ class SpeechGateParameterConfig:
             self.m_fail_policy = FailPolicy.FAIL_OPEN
             self.m_backend = VadBackendId.SILERO_ONNX
             self.m_values = {
-                k: SpeechGateParameterConfig.c_ToFloat(defaults[k]) for k in self.FLOAT_RANGES
+                key: SpeechGateParameterConfig.c_ToFloat(defaults[key]) for key in self.FLOAT_RANGES
             }
             self.m_off_raw = SpeechGateConstants.DEFAULT_OFF_THRESH
             self.m_singing_opens_gate = SpeechGateConstants.DEFAULT_SINGING_OPENS_GATE
@@ -145,9 +145,9 @@ class SpeechGateParameterConfig:
         """Side-effect-free parse; returns the normalized value or INVALID_PARAMETER."""
         try:
             if key in self.FLOAT_RANGES:
-                lo, hi = self.FLOAT_RANGES[key]
+                lowest, highest = self.FLOAT_RANGES[key]
                 message = SpeechGateConstants.MSG_INVALID_FLOAT
-                res = DspValueValidator.s_ParseFiniteFloat(value, lo, hi, message)
+                res = DspValueValidator.s_ParseFiniteFloat(value, lowest, highest, message)
                 return SpeechGateParameterConfig.c_Wrap(res, key)
             if key in self.BOOL_KEYS:
                 res_b = DspValueValidator.s_ParseBool(value, SpeechGateConstants.MSG_INVALID_BOOL)
@@ -275,15 +275,15 @@ class SpeechGateParameterConfig:
             values = SpeechGatePresetCatalog.c_GetPreset(preset)
             if values is None:
                 return True
-            for key, val in values.items():
+            for key, value in values.items():
                 if key == SpeechGateParamKeys.LOOKAHEAD_MS:
-                    self.m_lookahead_ms = int(SpeechGateParameterConfig.c_ToFloat(val))
+                    self.m_lookahead_ms = int(SpeechGateParameterConfig.c_ToFloat(value))
                     params[key] = self.m_lookahead_ms
                 elif key == SpeechGateParamKeys.OFF_THRESH:
-                    self.m_off_raw = SpeechGateParameterConfig.c_ToFloat(val)
+                    self.m_off_raw = SpeechGateParameterConfig.c_ToFloat(value)
                 else:
-                    self.m_values[key] = SpeechGateParameterConfig.c_ToFloat(val)
-                    params[key] = val
+                    self.m_values[key] = SpeechGateParameterConfig.c_ToFloat(value)
+                    params[key] = value
             return self.m_refresh_off(params)
         except Exception:
             return False
@@ -293,16 +293,17 @@ class SpeechGateParameterConfig:
     def m_apply_sensitivity(self, sens: float, params: dict[str, object]) -> bool:
         """theta_on = 0.80 - 0.60 s/100; theta_off = max(0.01, theta_on - 0.15)."""
         try:
-            share = sens / SpeechGateConstants.MAX_SENSITIVITY
-            on = SpeechGateConstants.SENS_ON_AT_ZERO - SpeechGateConstants.SENS_ON_SPAN * share
-            on = min(SpeechGateConstants.MAX_ON_THRESH, max(SpeechGateConstants.MIN_ON_THRESH, on))
-            on = round(on, SpeechGateConstants.THRESHOLD_DECIMALS)
+            limits = SpeechGateConstants
+            share = sens / limits.MAX_SENSITIVITY
+            on_threshold = limits.SENS_ON_AT_ZERO - limits.SENS_ON_SPAN * share
+            on_threshold = min(limits.MAX_ON_THRESH, max(limits.MIN_ON_THRESH, on_threshold))
+            on_threshold = round(on_threshold, limits.THRESHOLD_DECIMALS)
             self.m_values[SpeechGateParamKeys.SENSITIVITY] = sens
-            self.m_values[SpeechGateParamKeys.ON_THRESH] = on
-            off = max(SpeechGateConstants.OFF_THRESH_FLOOR, on - SpeechGateConstants.SENS_OFF_GAP)
-            self.m_off_raw = round(off, SpeechGateConstants.THRESHOLD_DECIMALS)
+            self.m_values[SpeechGateParamKeys.ON_THRESH] = on_threshold
+            off_threshold = max(limits.OFF_THRESH_FLOOR, on_threshold - limits.SENS_OFF_GAP)
+            self.m_off_raw = round(off_threshold, limits.THRESHOLD_DECIMALS)
             params[SpeechGateParamKeys.SENSITIVITY] = sens
-            params[SpeechGateParamKeys.ON_THRESH] = on
+            params[SpeechGateParamKeys.ON_THRESH] = on_threshold
             return self.m_refresh_off(params)
         except Exception:
             return False
@@ -312,12 +313,13 @@ class SpeechGateParameterConfig:
     def m_refresh_off(self, params: dict[str, object]) -> bool:
         """Effective off = clamp(raw off, 0.01, on - 0.05) so on/off never collapse."""
         try:
-            on = self.m_values[SpeechGateParamKeys.ON_THRESH]
-            hi = max(SpeechGateConstants.OFF_THRESH_FLOOR, on - SpeechGateConstants.THRESH_GAP_MIN)
-            eff = min(hi, max(SpeechGateConstants.OFF_THRESH_FLOOR, self.m_off_raw))
-            eff = round(eff, SpeechGateConstants.THRESHOLD_DECIMALS)
-            self.m_values[SpeechGateParamKeys.OFF_THRESH] = eff
-            params[SpeechGateParamKeys.OFF_THRESH] = eff
+            on_threshold = self.m_values[SpeechGateParamKeys.ON_THRESH]
+            limits = SpeechGateConstants
+            highest = max(limits.OFF_THRESH_FLOOR, on_threshold - limits.THRESH_GAP_MIN)
+            effective = min(highest, max(limits.OFF_THRESH_FLOOR, self.m_off_raw))
+            effective = round(effective, limits.THRESHOLD_DECIMALS)
+            self.m_values[SpeechGateParamKeys.OFF_THRESH] = effective
+            params[SpeechGateParamKeys.OFF_THRESH] = effective
             return True
         except Exception:
             return False

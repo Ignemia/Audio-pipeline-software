@@ -384,8 +384,9 @@ class VadInferenceWorker:
             runner = self.__m_runner
             if runner is None:
                 return 0.0
-            up, down = self.__m_resampler.m_get_ratio()
-            host_rate = runner.m_get_model_sample_rate() * down / max(1, up)
+            upsampling, downsampling = self.__m_resampler.m_get_ratio()
+            model_rate = runner.m_get_model_sample_rate()
+            host_rate = model_rate * downsampling / max(1, upsampling)
             delay = self.__m_resampler.m_get_group_delay_samples()
             return DspUnitConverter.s_SamplesToMs(delay, max(1.0, host_rate))
         except Exception:
