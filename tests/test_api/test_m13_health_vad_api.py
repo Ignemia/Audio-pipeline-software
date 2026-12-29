@@ -5,8 +5,8 @@ from typing import Any, cast
 
 from src.api import HealthController, VadHealthReporter
 from src.audio import AudioEngineService
+from tests.support.api_harness import ApiHarness
 from tests.support.fake_voice_activity_source import FakeVoiceActivitySource
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 
 class TestM13HealthVadApi:
@@ -14,7 +14,7 @@ class TestM13HealthVadApi:
 
     def test_health_vad_block_reports_missing_model(self, tmp_path: Path) -> None:
         """The block lists the speech gate node, any_fault false, model_present false."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, body = h.m_request_json("GET", "/api/health")
             assert code == 200
@@ -35,7 +35,7 @@ class TestM13HealthVadApi:
 
     def test_health_vad_block_reports_fault(self, tmp_path: Path) -> None:
         """A faulting source sets any_fault and its node entry vad_fault."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             src = FakeVoiceActivitySource("speech_gate")
             src.m_fault = True
@@ -54,7 +54,7 @@ class TestM13HealthVadApi:
 
     def test_health_without_reporter_has_no_vad_block(self, tmp_path: Path) -> None:
         """Existing callers keep the original keys only (additive contract)."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             data = HealthController(h.m_engine).m_get_health({}, {}).m_get_data()
             assert data is not None and "vad" not in data

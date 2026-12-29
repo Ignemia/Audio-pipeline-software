@@ -52,7 +52,7 @@ class TestSpeechGateLevel:
         """minLevelDb defaults to -50 dBFS (user decision 2026-12-08)."""
         try:
             node = self.c_Node(None)
-            assert node.m_get_parameter(KEY_MIN_LEVEL).m_get_data() == C.DEFAULT_MIN_LEVEL_DB
+            assert node.m_parameters[KEY_MIN_LEVEL] == C.DEFAULT_MIN_LEVEL_DB
             assert C.DEFAULT_MIN_LEVEL_DB == -50.0
         except Exception:
             raise
@@ -99,7 +99,7 @@ class TestSpeechGateLevel:
             node = self.c_Node(None)
             for bad in (-5.0, -90.0):
                 assert node.m_set_parameter(KEY_MIN_LEVEL, bad).m_is_err()
-            assert node.m_get_parameter(KEY_MIN_LEVEL).m_get_data() == C.DEFAULT_MIN_LEVEL_DB
+            assert node.m_parameters[KEY_MIN_LEVEL] == C.DEFAULT_MIN_LEVEL_DB
         except Exception:
             raise
         finally:

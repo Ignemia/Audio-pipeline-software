@@ -102,7 +102,7 @@ class TestSpeechGateHookState:
         """m_get_vad_status carries node, state, backend, model and fault flags."""
         try:
             node = self.c_SpeakingNode()
-            status = node.m_get_vad_status()
+            status = node.m_get_vad_status().m_to_dict()
             for key in (
                 "node_id",
                 "active",
@@ -114,6 +114,21 @@ class TestSpeechGateHookState:
             ):
                 assert key in status
             assert status["vad_fault"] is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_status_does_not_wait_for_the_first_block(self) -> None:
+        """A loaded or missing model is reported while the engine is stopped or bypassed."""
+        try:
+            runner = self.c_SpeechRunner()
+            node = H.s_Make(runner, {})
+            assert node.m_get_vad_status().m_model_loaded is True
+            assert node.m_get_vad_status().m_vad_fault is False
+            runner.m_ready = False
+            assert node.m_get_vad_status().m_model_loaded is False
+            assert node.m_get_vad_status().m_vad_fault is True
         except Exception:
             raise
         finally:
@@ -205,13 +220,15 @@ class TestSpeechGateHookState:
         try:
             node = self.c_SpeakingNode()
             assert node.m_get_vad_snapshot().m_active is True
+            spoken: list[VoiceActivityEvent] = []
+            node.m_consume_vad_events(spoken, 64)
+            assert spoken and spoken[-1].m_active is True
             node.m_set_enabled(False)
             for _ in range(8):
                 node.m_process(H.s_Tone(0.01)[:128])
             events: list[VoiceActivityEvent] = []
             node.m_consume_vad_events(events, 64)
-            assert [e.m_active for e in events][-1:] == [False]
-            assert not any(e.m_active for e in events[events.index(events[-1]) :])
+            assert events and not any(e.m_active for e in events)
             snapshot = node.m_get_vad_snapshot()
             assert snapshot.m_active is False and snapshot.m_state == VoiceActivityState.SILENT
         except Exception:

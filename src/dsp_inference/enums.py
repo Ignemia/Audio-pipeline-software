@@ -1,6 +1,6 @@
 """Enumerations shared by the inference library."""
 
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 
 
 class InferenceDevice(StrEnum):
@@ -39,3 +39,24 @@ class GpuVendor(StrEnum):
     AMD = "amd"
     INTEL = "intel"
     OTHER = "other"
+
+
+class HopChannelStatus(IntEnum):
+    """State of the child process, as published in the shared header."""
+
+    STARTING = 0
+    READY = 1
+    FAILED = 2
+    STOP = 3
+
+
+class HopChannelWord(IntEnum):
+    """Position of each 64-bit word in the shared header."""
+
+    STATUS = 0
+    REQUEST = 1
+    REPLY = 2
+    DELAY = 3
+    RESET = 4
+    CHILD_PID = 5
+    RESET_DONE = 6

@@ -13,7 +13,7 @@ class DenoiseOutputCheck:
     """NPUs calculate with fewer digits; some turn quiet speech into silence without an error."""
 
     @staticmethod
-    def s_TestSignal() -> np.ndarray:
+    def c_TestSignal() -> np.ndarray:
         """Return a voice-like sound: a gliding tone with overtones, in syllables."""
         try:
             rate = InferenceConstants.SAMPLE_RATE
@@ -54,7 +54,7 @@ class DenoiseOutputCheck:
             engine.m_reset()
 
     @staticmethod
-    def s_IsAlike(result: np.ndarray, expected: np.ndarray) -> bool:
+    def c_IsAlike(result: np.ndarray, expected: np.ndarray) -> bool:
         """Return True when the difference is far below the expected sound."""
         try:
             wanted = LevelMeter.s_MeanSquare(expected.astype(np.float64), expected.size)
@@ -72,7 +72,7 @@ class DenoiseOutputCheck:
     def m_matches(self, engine: DenoiseEngine, reference: DenoiseEngine) -> ServiceResult[bool]:
         """Run normal and very quiet speech through both."""
         try:
-            signal = DenoiseOutputCheck.s_TestSignal()
+            signal = DenoiseOutputCheck.c_TestSignal()
             for level_db in DenoiseConstants.OUTPUT_CHECK_LEVELS_DB:
                 gain = float(DspUnitConverter.s_DbToLinear(level_db))
                 block = (signal * gain).astype(np.float32)
@@ -82,7 +82,7 @@ class DenoiseOutputCheck:
                     return ServiceResult.s_Err(
                         DenoiseConstants.MSG_WRONG_OUTPUT, StatusCode.ERROR, False
                     )
-                if not DenoiseOutputCheck.s_IsAlike(result, expected):
+                if not DenoiseOutputCheck.c_IsAlike(result, expected):
                     return ServiceResult.s_Err(
                         DenoiseConstants.MSG_WRONG_OUTPUT, StatusCode.ERROR, False
                     )

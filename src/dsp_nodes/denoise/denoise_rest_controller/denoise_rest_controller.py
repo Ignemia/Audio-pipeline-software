@@ -1,5 +1,6 @@
 """Lets the model rest while the speech gate earlier in the chain sends only silence."""
 
+from src.dsp_core import DenoiseStatus
 from src.dsp_math import DspUnitConverter, SilenceSleepController, SleepState
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
@@ -50,10 +51,12 @@ class DenoiseRestController:
         finally:
             pass
 
-    def m_is_gate_first(self) -> bool:
-        """Return True while a speech gate stands before this node."""
+    def m_describe(self, status: DenoiseStatus) -> bool:
+        """Write into status whether the model rests and whether a speech gate comes before it."""
         try:
-            return self.__m_upstream[0]
+            status.m_asleep = self.m_get_state() == SleepState.ASLEEP
+            status.m_speech_gate_first = self.__m_upstream[0]
+            return True
         except Exception:
             return False
         finally:

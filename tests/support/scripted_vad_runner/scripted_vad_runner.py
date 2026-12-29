@@ -2,19 +2,21 @@
 
 import numpy as np
 
+from src.dsp_nodes.speech_gate import VadModelRunner
+from src.dsp_nodes.speech_gate.enums import VadBackendId
 
-class ScriptedVadRunner:
-    """Duck-typed VadModelRunner (plan section 3). Subclass VadModelRunner once it exists.
 
-    Optional second head (P(singing)), fault injection (raise at a hop), NaN injection and a
-    not-ready flag make every node test deterministic and independent of onnxruntime.
+class ScriptedVadRunner(VadModelRunner):
+    """VadModelRunner that reports scripted probabilities; it stands where Silero stands.
+
+    Fault injection (raise at a hop), NaN injection and a not-ready flag make every node test
+    deterministic and independent of onnxruntime.
     """
 
     def __init__(
         self,
         speech: np.ndarray,
         hop_samples: int = 320,
-        singing: np.ndarray | None = None,
         fail_at_hop: int = -1,
         nan_at_hop: int = -1,
         ready: bool = True,
@@ -22,7 +24,6 @@ class ScriptedVadRunner:
         """Store script and injection settings."""
         try:
             self.m_speech: np.ndarray = speech.astype(np.float32)
-            self.m_singing: np.ndarray | None = singing
             self.m_hop_samples: int = hop_samples
             self.m_fail_at_hop: int = fail_at_hop
             self.m_nan_at_hop: int = nan_at_hop
@@ -34,12 +35,12 @@ class ScriptedVadRunner:
         finally:
             pass
 
-    def m_get_backend_id(self) -> str:
-        """Return the backend id string used by telemetry."""
+    def m_get_backend_id(self) -> VadBackendId:
+        """Return SILERO_ONNX, the backend this stands in for."""
         try:
-            return "scripted"
+            return VadBackendId.SILERO_ONNX
         except Exception:
-            return ""
+            return VadBackendId.SILERO_ONNX
         finally:
             pass
 
@@ -79,19 +80,11 @@ class ScriptedVadRunner:
         finally:
             pass
 
-    def m_supports_singing(self) -> bool:
-        """Return True when a singing head was scripted."""
-        try:
-            return self.m_singing is not None
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_infer_into(self, hop: np.ndarray, out: np.ndarray) -> bool:
-        """Write scripted P(speech) / P(singing) for the next hop (last value is held)."""
+        """Write scripted P(speech) for the next hop (last value is held)."""
         try:
-            _ = hop.shape
+            if hop.shape != (self.m_hop_samples,):
+                raise RuntimeError(f"wrong hop shape {hop.shape}")
             i = self.m_index
             self.m_calls += 1
             if i == self.m_fail_at_hop:
@@ -99,10 +92,6 @@ class ScriptedVadRunner:
             last = self.m_speech.shape[0] - 1
             p = float(self.m_speech[min(i, last)])
             out[0] = float("nan") if i == self.m_nan_at_hop else p
-            if self.m_singing is not None:
-                out[1] = float(self.m_singing[min(i, self.m_singing.shape[0] - 1)])
-            else:
-                out[1] = float("nan")
             self.m_index = i + 1
             return True
         except Exception:

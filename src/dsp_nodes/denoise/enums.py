@@ -41,6 +41,16 @@ class DenoiseGpuPriority(StrEnum):
     OFF = "off"
 
 
+class DenoiseLoadState(StrEnum):
+    """Where the loader of the session's engine stands."""
+
+    WAITING = "waiting"
+    LOADING = "loading"
+    LOADED = "loaded"
+    NO_MODEL = "no_model"
+    FAILED = "failed"
+
+
 class DenoiseHealth(StrEnum):
     """State the panel reports."""
 
