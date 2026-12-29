@@ -543,7 +543,7 @@ Run the DSP contract test suite:
 
 ### Expected Results
 - No audible clipping of speech onsets, no clicks at gate edges, downstream nodes see silence when closed (GATE mode).
-- End-to-end delay stays within the 80–160 ms budget with the fastest look-ahead options (sum of look-aheads ≤ 80 ms).
+- With the fastest look-ahead options the look-aheads of the speech gate, compressor and limiter add up to 80 ms or less. The **Total delay** in the status bar is larger: AI Denoise, the other filters, the waiting sound and the devices come on top.
 
 ### Observed Verification Notes
 - **Automated Companion (2026-12-09)**: speech-gate unit, integration and API tests pass (698 passed / 11 skipped suite).
