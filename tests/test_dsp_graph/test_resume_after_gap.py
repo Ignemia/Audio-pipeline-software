@@ -14,6 +14,8 @@ LOUD_BLOCKS = 12
 SILENT_BLOCKS = 10
 PEAK_LIMIT = 1e-3
 CROSSFADE_SAMPLES = 300
+LEVEL_BLOCKS = 6  # the last blocks of the loud signal, after the node has settled
+LEVEL_TOLERANCE = 0.05  # also for the echo canceller, which without a speaker passes the voice
 
 
 class TestResumeAfterGap:
@@ -47,6 +49,20 @@ class TestResumeAfterGap:
         finally:
             pass
 
+    @classmethod
+    def c_LoudLevel(cls, pipe: AudioPipelineService, buffer_name: str) -> float:
+        """Play the loud signal once and return the level its last blocks come out with."""
+        try:
+            heard = [
+                getattr(pipe.m_process_block(cls.c_Loud(i)), buffer_name).copy()
+                for i in range(LOUD_BLOCKS)
+            ]
+            return float(np.sqrt(np.mean(np.concatenate(heard[-LEVEL_BLOCKS:]) ** 2)))
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("node_id", [NodeIds.HPF, NodeIds.LIMITER, NodeIds.AEC])
     def test_wired_out_and_back_in_replays_nothing(self, node_id: str) -> None:
         """The node keeps its filters while unwired; when wired again it starts clean."""
@@ -54,8 +70,8 @@ class TestResumeAfterGap:
             graph, pipe = self.c_Rig(node_id)
             around = [GraphEdge(NodeIds.INPUT, NodeIds.OUTPUT)]
             through = [GraphEdge(NodeIds.INPUT, node_id), GraphEdge(node_id, NodeIds.OUTPUT)]
-            for i in range(LOUD_BLOCKS):
-                pipe.m_process_block(self.c_Loud(i))
+            before = self.c_LoudLevel(pipe, "m_master_buffer")
+            assert before > 0.1
             assert graph.m_replace_edges(around).m_is_ok()
             for i in range(LOUD_BLOCKS):
                 pipe.m_process_block(self.c_Loud(i))
@@ -66,6 +82,8 @@ class TestResumeAfterGap:
                 for _ in range(SILENT_BLOCKS)
             ]
             assert max(peaks) < PEAK_LIMIT, peaks
+            after = self.c_LoudLevel(pipe, "m_master_buffer")  # silent, but not dead
+            assert after == pytest.approx(before, rel=LEVEL_TOLERANCE)
         except Exception:
             raise
         finally:
@@ -80,8 +98,8 @@ class TestResumeAfterGap:
             master = AuditionSelection()
             silence = np.zeros(B.BLOCK, dtype=np.float32)
             assert pipe.m_set_audition_selection(solo).m_is_ok()
-            for i in range(LOUD_BLOCKS):
-                pipe.m_process_block(self.c_Loud(i))
+            before = self.c_LoudLevel(pipe, "m_monitor_buffer")
+            assert before > 0.1
             assert pipe.m_set_audition_selection(master).m_is_ok()
             for i in range(LOUD_BLOCKS):
                 pipe.m_process_block(self.c_Loud(i))
@@ -92,6 +110,8 @@ class TestResumeAfterGap:
             )
             # the first 5 ms still fade out of the master chain, whose own filter rings on
             assert float(np.max(np.abs(heard[CROSSFADE_SAMPLES:]))) < PEAK_LIMIT
+            after = self.c_LoudLevel(pipe, "m_monitor_buffer")
+            assert after == pytest.approx(before, rel=LEVEL_TOLERANCE)
         except Exception:
             raise
         finally:
@@ -104,8 +124,8 @@ class TestResumeAfterGap:
             _, pipe = self.c_Rig(node_id)
             solo = AuditionSelection.s_FromNodeIds([node_id])
             assert pipe.m_set_audition_selection(solo).m_is_ok()
-            for i in range(LOUD_BLOCKS):
-                pipe.m_process_block(self.c_Loud(i))
+            before = self.c_LoudLevel(pipe, "m_monitor_buffer")
+            assert before > 0.1
             assert pipe.m_update_sample_rate(B.FS).m_is_ok()
             silence = np.zeros(B.BLOCK, dtype=np.float32)
             peaks = [
@@ -113,6 +133,8 @@ class TestResumeAfterGap:
                 for _ in range(SILENT_BLOCKS)
             ]
             assert max(peaks) < PEAK_LIMIT, peaks
+            after = self.c_LoudLevel(pipe, "m_monitor_buffer")
+            assert after == pytest.approx(before, rel=LEVEL_TOLERANCE)
         except Exception:
             raise
         finally:

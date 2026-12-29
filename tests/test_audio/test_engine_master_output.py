@@ -101,6 +101,21 @@ class TestEngineMasterOutput:
         finally:
             pass
 
+    @staticmethod
+    def c_PageLevel(stack: MasterOutputEngineStack, sound: np.ndarray) -> float:
+        """Play the sound and return the level of its last 6 blocks as the page gets them."""
+        try:
+            stack.m_browser.m_flush_ring()  # only what is played from now on
+            for block in sound.reshape(-1, stack.BLOCK):
+                assert stack.m_feed_block(block)
+            assert stack.m_browser.m_drop_stale_and_check_chunk(sound.size)
+            heard = np.frombuffer(stack.m_browser.m_read_pcm_chunk(sound.size), dtype="<f4")
+            return float(np.sqrt(np.mean(heard[-6 * stack.BLOCK :] ** 2)))
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("node_id", [NodeIds.HPF, NodeIds.LIMITER, NodeIds.AEC])
     def test_a_soloed_filter_starts_clean_after_a_restart(
         self, tmp_path: Path, node_id: str
@@ -115,8 +130,8 @@ class TestEngineMasterOutput:
                 assert stack.m_pipeline.m_set_audition_selection(solo).m_is_ok()
                 time_s = np.arange(LOUD_BLOCKS * stack.BLOCK) / stack.RATE
                 loud = (0.7 * np.sin(2.0 * np.pi * 150.0 * time_s)).astype(np.float32)
-                for block in np.split(loud, LOUD_BLOCKS):
-                    assert stack.m_feed_block(block)
+                before = self.c_PageLevel(stack, loud)
+                assert before > 0.1
 
                 assert stack.m_engine.m_stop().m_is_ok()
                 assert stack.m_engine.m_start().m_is_ok()
@@ -126,6 +141,8 @@ class TestEngineMasterOutput:
                 assert stack.m_browser.m_drop_stale_and_check_chunk(count)
                 heard = np.frombuffer(stack.m_browser.m_read_pcm_chunk(count), dtype="<f4")
                 assert float(np.max(np.abs(heard))) < 1e-3
+                # silent, but not dead; the echo canceller without a speaker passes the voice
+                assert self.c_PageLevel(stack, loud) == pytest.approx(before, rel=0.05)
             finally:
                 stack.m_close()
         except Exception:
