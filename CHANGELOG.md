@@ -30,6 +30,12 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - After a short dip in your voice the speech gate could close in the middle of speech. Now an open gate closes only
   while the detector finds too little speech to keep it open.
 
+## The Noise Gate's Peak detector works (2026-12-29)
+
+- With **Peak** the Noise Gate no longer flickers or chops words: its level now falls slowly after each peak of the
+  voice instead of dropping at every zero crossing. **Hold** and the close threshold had no effect with Peak; now they
+  work as with RMS.
+
 ## The Noise Gate starts right while you talk (2026-12-29)
 
 - When the sound starts in the middle of a word, the Noise Gate no longer takes your voice for the noise of the room, so
