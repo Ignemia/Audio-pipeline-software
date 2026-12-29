@@ -5,6 +5,7 @@ import time
 
 import numpy as np
 
+from src.dsp_core import ILatencyReportingNode
 from tests.support.api_harness import ApiHarness
 from tests.support.live_update_test_constants import LiveUpdateTestConstants
 
@@ -42,9 +43,7 @@ class LiveAudioFeeder:
             self.__m_thread.start()
             deadline = time.monotonic() + LiveUpdateTestConstants.BLOCK_WAIT_S
             while engine.m_get_blocks_processed() <= self.__m_processed_at_start:
-                assert self.__m_thread.is_alive(), f"the feeder thread failed: {self.__m_failure}"
-                assert time.monotonic() < deadline, "the engine processed no block"
-                time.sleep(LiveUpdateTestConstants.FEED_SLEEP_S)
+                self.__m_wait_on(deadline)
             return True
         except Exception:
             raise
@@ -84,6 +83,44 @@ class LiveAudioFeeder:
             while engine.m_get_blocks_processed() < target and time.monotonic() < deadline:
                 time.sleep(LiveUpdateTestConstants.FEED_SLEEP_S)
             return engine.m_get_blocks_processed() - self.__m_processed_at_start
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_wait_until_metered(self) -> int:
+        """Wait for a telemetry packet with sound at every node; return the blocks that needs.
+
+        The first blocks give the last nodes only the silence that fills the delays, and most
+        blocks publish no packet.
+        """
+        try:
+            delay = sum(
+                node.m_get_latency_samples()
+                for node in self.__m_harness.m_graph.m_get_all_nodes()
+                if isinstance(node, ILatencyReportingNode)
+            )
+            needed = delay // LiveUpdateTestConstants.BLOCK + 2  # the last one is all sound
+            engine, telemetry = self.__m_harness.m_engine, self.__m_harness.m_telemetry
+            deadline = time.monotonic() + LiveUpdateTestConstants.BLOCK_WAIT_S
+            while engine.m_get_blocks_processed() - self.__m_processed_at_start < needed:
+                self.__m_wait_on(deadline)
+            packet = telemetry.m_get_latest().m_get_data()
+            while telemetry.m_get_latest().m_get_data() is packet:
+                self.__m_wait_on(deadline)
+            return needed
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_wait_on(self, deadline: float) -> bool:
+        """Sleep for a moment; fail when the feeder ended or nothing came in time."""
+        try:
+            assert self.__m_thread.is_alive(), f"the feeder thread failed: {self.__m_failure}"
+            assert time.monotonic() < deadline, "the engine processed no block"
+            time.sleep(LiveUpdateTestConstants.FEED_SLEEP_S)
+            return True
         except Exception:
             raise
         finally:

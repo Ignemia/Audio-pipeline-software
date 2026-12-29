@@ -218,7 +218,7 @@ class TestLimiterContractApi:
             assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()
             assert h.m_engine.m_get_blocks_processed() > 0
 
-            feeder.m_wait_until_processed()
+            feeder.m_wait_until_metered()
             code, tel = h.m_request_json("GET", c.TELEMETRY_PATH)
             assert code == HTTPStatus.OK
             metrics = tel[c.DATA][c.NODE_METRICS]
