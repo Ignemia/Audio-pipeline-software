@@ -20,7 +20,7 @@ This document provides step-by-step manual testing verification procedures cover
 - Terminal location: `F:\Projects\Audio pipeline software`
 
 ### Finding your way in the app
-- Four tabs below the title bar: **Graph view**, **Stats**, **Settings** and **Compare**. The status bar at the bottom shows the output level, the filter time, the total delay, **DSP Healthy** and what you are monitoring.
+- Four tabs below the title bar: **Graph view**, **Stats**, **Settings** and **Compare**. The status bar at the bottom shows the output level, the filter time, the total delay, **All OK** and what you are monitoring.
 - **Graph view**: click a node card to open its settings. The headphones button at the top left of a card adds or removes that node from the monitor. The round buttons are **+** (add a node, bottom left), **Monitor** (headphones) and **Record** (circle, bottom right).
 - **Remove a node**: right-click its card and choose **Remove**. Mic Input and Virtual Output cannot be removed.
 - **Node settings**: **Basic** and **Advanced** are tabs at the top. Many nodes have a second row of tabs (for example *Input* and *Signal*). Where the window has no room, the live meters are the tab **Live**.
@@ -377,7 +377,7 @@ Run the DSP contract test suite:
 5. **Limiter popup parity**: click the **`Peak Limiter`** card (`#ra-node-limiter`) and verify all **`5`** presets including **`Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)`**, that the ceiling chips under **Maximum Scream Ceiling** read **`Headphones (-3.0 dBFS)` / `Opus / Discord (-1.5 dBFS)` / `Gamer / Broadcast (-1.0 dBFS)` / `Loud Max (-0.3 dBFS)`**, and that both ceiling sliders (Basic, and **Levels** tab in Advanced) span **`-12..0 dBFS`**.
 6. **Limiter timing controls**: switch **Yell Clamp Reaction & Recovery** (`Fast (Gaming / Screams)` ↔ `Smooth (Radio / Podcast)`), then in **Advanced**, on the **Timing** tab, drag **Release Time**, **Look-ahead** and the newly surfaced **Peak Hold Time (`holdMs`)**, and flip **Adaptive Release (PDR)**. Changing `lookahead` / `holdMs` / reaction mode while audio flows is safe since `KD-005` was fixed (Part 3b, `6b12047`); its live re-test is Test Case 26 part D.
 7. **Live telemetry readouts**: with monitoring on, speak normally and then go silent, watching in **Advanced** mode **Live Compressor Telemetry** (**Momentary Loudness (M)** in LUFS, **Gain Reduction**, **Detector Input**, **Node Output**, **Threshold / Ratio**) and **Live Limiter Telemetry** (**Input True Peak** / **Output True Peak** in dBTP, **Headroom to 0 dBFS**, **Gain Reduction**); push the input gain up and confirm output true-peak stays at the ceiling while headroom shrinks.
-8. **`dsp_health` UI**: confirm `#ra-dsp-health-pill` in the status bar renders (green **`DSP Healthy`** state) while the engine runs, and that the `AUTO-BYPASS` / `FAULT` / `RECOVERED` badge markup on the node cards stays hidden while no node is degraded. There is **no** live fault-injection endpoint, so the degraded transitions themselves are verified only automatically (`tests/test_api/test_dsp_health_api.py` faulting `comp` and recovering it on the next parameter update, plus `tests/test_dsp_core/test_node_fault_containment.py` and `tests/test_audio/test_engine_fault_containment.py`).
+8. **`dsp_health` UI**: confirm `#ra-dsp-health-pill` in the status bar renders (green **`All OK`** state) while the engine runs, and that the `SWITCHED OFF` / `PROBLEM` / `RECOVERED` badge markup on the node cards stays hidden while no node is degraded. There is **no** live fault-injection endpoint, so the degraded transitions themselves are verified only automatically (`tests/test_api/test_dsp_health_api.py` faulting `comp` and recovering it on the next parameter update, plus `tests/test_dsp_core/test_node_fault_containment.py` and `tests/test_audio/test_engine_fault_containment.py`).
 
 ### Expected Results:
 - `comp` and `limiter` are absent from `locked_nodes` and present in `implemented_nodes`; the compiled graph order matches the chain of step 2.
@@ -637,7 +637,7 @@ Run the DSP contract test suite:
 
 **D. `KD-005` live re-test** (keep Microphone gain at +12 dB, keep making loud sound: talk loudly, clap, or play loud music near the mic)
 10. Switch the Limiter popup to **Advanced**. While the sound keeps going, open the **Timing** tab, drag **Look-ahead** from 0.5 to 5.0 ms and back several times, drag **Peak Hold Time** from 0 to 5 ms and back, then switch to Basic and click **Fast** / **Smooth** back and forth about 10 times.
-11. Watch the **Output True Peak** pill in **Live Limiter Telemetry** and **DSP Healthy** in the status bar the whole time.
+11. Watch the **Output True Peak** pill in **Live Limiter Telemetry** and **All OK** in the status bar the whole time.
 12. Optional: repeat step 10 while a **Rec Solo A/B** take of the limiter is recording, then check Track B in the **Compare** tab.
 13. Set **Mic Input → Microphone gain** back to your normal value and click **OK**.
 
@@ -645,7 +645,7 @@ Run the DSP contract test suite:
 - **A**: on Track B the loud sentence is clearly quieter than on Track A and the whisper is a little louder, so the three sentences sound more even. **Loudest Moment** is negative. No pumping or clicks.
 - **B**: Track B's **Peak dBFS** is at or below **-1.0** (at most about -0.9 because of rounding) while Track A is much higher. Zoomed in, the Track B waveform has no flat, squared-off tops (no hard clipping), and it sounds like a level cap, not distortion.
 - **C**: quiet speech shows **● Below the ceiling**. Each shout lights **🛡️ Scream Blocked (-X dB)** with the gain reduction in dB and returns to Below the ceiling afterwards. With the -3.0 chip the badge lights more easily and the ceiling marker moves left. The live card LED shows **LIMITING** during shouts.
-- **D**: **Output True Peak** never reads above the ceiling (-1.0 or -3.0 dBTP). Each timing change can cause a very short dip (about 1 ms fade out and in, at most a tiny tick), but no loud crack or burst. The status bar stays **DSP Healthy** and audio never stops. In the optional recording, Track B's Peak stays at or below the ceiling.
+- **D**: **Output True Peak** never reads above the ceiling (-1.0 or -3.0 dBTP). Each timing change can cause a very short dip (about 1 ms fade out and in, at most a tiny tick), but no loud crack or burst. The status bar stays **All OK** and audio never stops. In the optional recording, Track B's Peak stays at or below the ceiling.
 
 ### Observed Verification Notes
 - **Live Result**: pending (deferred to `BACKLOG.md`, "Finish testing compressor and limiter (M12)").

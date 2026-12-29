@@ -84,7 +84,7 @@ test('an engine that could not start is no healthy one, for as long as that last
   assert.equal(await label(), 'No Sound');
   appSays([]);
   await pollServerState();
-  assert.equal(await label(), 'DSP Healthy');
+  assert.equal(await label(), 'All OK');
   appSays([], 'ERROR');
   await pollServerState();
   noteServerGone();

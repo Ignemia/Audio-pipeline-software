@@ -16,12 +16,12 @@ export class DspHealthUiConstants {
   static readonly KEY_TOTAL_FAILURES = 'total_failures';
   static readonly KEY_ACTIVE = 'active';
 
-  static LABEL_HEALTHY = 'DSP Healthy';
-  static LABEL_DEGRADED = 'DSP Degraded';
-  static LABEL_FAULTS = 'DSP Faults';
+  static LABEL_HEALTHY = 'All OK';
+  static LABEL_DEGRADED = 'Filter problem';
+  static LABEL_FAULTS = 'Errors';
   static readonly LABEL_NO_SOUND = 'No Sound';
-  static BADGE_AUTO_BYPASS = 'AUTO-BYPASS';
-  static BADGE_FAULT = 'FAULT';
+  static BADGE_AUTO_BYPASS = 'SWITCHED OFF';
+  static BADGE_FAULT = 'PROBLEM';
   static BADGE_RECOVERED = 'RECOVERED';
   static TOOLTIP_HEALTHY = 'All nodes work.';
   static readonly TOOLTIP_NO_SOUND = 'The sound could not start, so nobody hears you. Connect your microphone, or choose another one in Settings.';

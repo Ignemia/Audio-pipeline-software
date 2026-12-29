@@ -44,7 +44,6 @@ addEventListener('DOMContentLoaded', () => {
 const KNOWN = [
   /graph: cut off by .*"\(~86cm\)"/, // the delay on the card of the ANC microphone
   /ra-node-aec Advanced Live: scrolls by .*ra-modal__body/, // with the warning about the monitor
-  /ra-app-status: cut off by .*"DSP Healthy"/,
 ];
 /** Helpers of the steps below, inside the page. */
 const HELPERS = `

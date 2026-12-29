@@ -330,7 +330,7 @@ function speechGateLive(view: CardView, nodeState: NodeBaseState, telem: Telemet
   const detector = reading.backend ? liveDetector(nodeState, reading.backend, reading.isModelMissing) : null;
   const named = detector ? withRow(view, 'ra-stat-sgate-backend', detector) : view;
   const heard = reading.isActive === null ? named : withSpeech(named, reading.isActive, settingsOf('speech_gate', nodeState).gateMode);
-  return reading.hasFault ? { ...heard, badge: 'FAULT' } : heard;
+  return reading.hasFault ? { ...heard, badge: 'PROBLEM' } : heard;
 }
 
 /** The level bar of the input or output card follows the peak. */
