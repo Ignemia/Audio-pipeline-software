@@ -57,11 +57,12 @@ class TestAudioPipelineService:
             pipe.m_set_audition_selection(sel_raw)
 
             b1 = pipe.m_process_block(raw)
+            first_monitor = b1.m_get_monitor_buffer().copy()  # good until the next block
             pipe.m_process_block(raw)
             b3 = pipe.m_process_block(raw)
             np.testing.assert_allclose(b1.m_get_master_buffer(), 0.2, atol=1e-5)
-            assert abs(float(b1.m_get_monitor_buffer()[0]) - 0.2) < 1e-4
-            assert float(b1.m_get_monitor_buffer()[-1]) > 0.45
+            assert abs(float(first_monitor[0]) - 0.2) < 1e-4
+            assert float(first_monitor[-1]) > 0.45
             np.testing.assert_allclose(b3.m_get_monitor_buffer(), 0.8, atol=1e-5)
 
             sel_solo = AuditionSelection.s_FromNodeIds(["node_a"])
@@ -112,6 +113,21 @@ class TestAudioPipelineService:
                 assert refused.m_get_code() == StatusCode.INVALID_PARAMETER
             assert pipe.m_get_audition_selection() == selected
             assert pipe.m_sample_rate == 48000
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_crossfade_blocks_reuse_one_monitor_buffer(self) -> None:
+        """The fade writes into a work buffer: no new array for each block on the DSP thread."""
+        try:
+            pipe = self.s_MakePipeline()
+            selected = AuditionSelection.s_FromNodeIds(["node_a"])
+            assert pipe.m_set_audition_selection(selected).m_is_ok()
+            raw = np.full(128, 0.8, dtype=np.float32)
+            first = pipe.m_process_block(raw).m_get_monitor_buffer()
+            second = pipe.m_process_block(raw).m_get_monitor_buffer()  # 5 ms: still fading
+            assert np.shares_memory(first, second)
         except Exception:
             raise
         finally:

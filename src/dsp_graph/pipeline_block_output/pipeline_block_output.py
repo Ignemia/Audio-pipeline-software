@@ -6,7 +6,10 @@ from src.dsp_core import AudioNode
 
 
 class PipelineBlockOutput:
-    """Immutable dual-target DSP output produced for every processed audio block."""
+    """Immutable dual-target DSP output produced for every processed audio block.
+
+    The buffers are the pipeline's work buffers: copy what is needed after the next block.
+    """
 
     def __init__(
         self,

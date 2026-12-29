@@ -473,9 +473,8 @@ class AudioPipelineService:
                     far_end_reference=far_end_reference,
                     ref_has_signal=ref_has_signal,
                 )
-                out_view = self.__m_scratch_monitor[:n]
-                self.__m_crossfader.m_blend_into(prev_mon, next_mon, out_view, n)
-                monitor = out_view.copy()
+                monitor = self.__m_scratch_monitor[:n]  # every consumer copies it in this block
+                self.__m_crossfader.m_blend_into(prev_mon, next_mon, monitor, n)
             else:
                 monitor = next_mon
             return PipelineBlockOutput(
