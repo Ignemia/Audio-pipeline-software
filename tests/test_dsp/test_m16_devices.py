@@ -1,13 +1,18 @@
 """Which model runs where: the plan's device table, removed devices and missing files (16-004)."""
 
+from unittest.mock import Mock
+
 import pytest
 
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     GpuAdapterInfo,
     GpuVendor,
     InferenceDeviceCatalog,
     InferenceDeviceInfo,
+    InworldChildProcess,
     InworldRuntimeState,
+    OnnxSessionHost,
 )
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
@@ -15,7 +20,12 @@ from src.dsp_nodes.denoise import (
     DenoiseEngineFactory,
     DenoiseEngineId,
     DenoiseEnginePlanner,
+    DpdfNetEngine,
+    FastEnhancerEngine,
+    InworldEngine,
+    MlxInworldEngine,
 )
+from src.dsp_nodes.denoise.denoise_engine_factory import denoise_engine_factory
 from tests.support.stub_device_catalog import StubDeviceCatalog
 from tests.support.stub_model_asset_locator import StubModelAssetLocator
 
@@ -156,6 +166,84 @@ class TestDenoiseDevices:
             devices = StubDeviceCatalog(is_apple=True)
             assert self.c_Plan(self.c_Planner(devices), "auto", "auto")[0] == "inworld@apple"
             assert self.c_Plan(self.c_Planner(devices, False), "auto", "auto") == CPU
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("engine_id", "position", "kind", "latency"),
+        [
+            (DenoiseEngineId.DPDFNET_8, 0, DpdfNetEngine, 2400),
+            (DenoiseEngineId.DPDFNET_2, 0, DpdfNetEngine, 2400),
+            (DenoiseEngineId.FASTENHANCER_S, 1, FastEnhancerEngine, 992),
+            (DenoiseEngineId.FASTENHANCER_M, 4, FastEnhancerEngine, 864),
+        ],
+    )
+    def test_factory_builds_the_onnx_engine_of_a_choice(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        engine_id: DenoiseEngineId,
+        position: int,
+        kind: type[DpdfNetEngine | FastEnhancerEngine],
+        latency: int,
+    ) -> None:
+        """Class, latency, model file and (FastEnhancer) device; nothing is loaded."""
+        try:
+            devices = StubDeviceCatalog(self.c_Cards(), (StubDeviceCatalog.INTEL_NPU,))
+            device = devices.m_list()[position]
+            planner = self.c_Planner(devices)
+            built = DenoiseEngineFactory(planner).m_create(
+                DenoiseEngineChoice(engine_id, device)
+            )
+            engine = built.m_get_data()
+            assert isinstance(engine, kind), built.m_get_message()
+            assert engine.m_get_core_latency_samples() == latency
+            refusal = ServiceResult.s_Err("not loaded in this test", StatusCode.ERROR, False)
+            load = Mock(return_value=refusal)
+            monkeypatch.setattr(OnnxSessionHost, "m_load_checked", load)
+            assert engine.m_start().m_is_err()
+            asked = load.call_args.args
+            assert asked[0] == planner.m_model_path(engine_id.value).m_get_data()
+            if kind is FastEnhancerEngine:
+                assert asked[3] == device
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(("position", "cuda_index"), [(1, 1), (2, 0)])
+    def test_factory_gives_inworld_the_card_in_bus_order(
+        self, monkeypatch: pytest.MonkeyPatch, position: int, cuda_index: int
+    ) -> None:
+        """The NVIDIA number follows the slot, not DirectML's list; no process is started."""
+        try:
+            child = Mock(side_effect=InworldChildProcess)
+            monkeypatch.setattr(denoise_engine_factory, "InworldChildProcess", child)
+            devices = StubDeviceCatalog(self.c_Cards())
+            choice = DenoiseEngineChoice(DenoiseEngineId.INWORLD, devices.m_list()[position])
+            built = DenoiseEngineFactory(self.c_Planner(devices)).m_create(choice)
+            assert isinstance(built.m_get_data(), InworldEngine), built.m_get_message()
+            child.assert_called_once_with(cuda_index=cuda_index)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_factory_picks_the_apple_engine_and_reports_a_missing_file(self) -> None:
+        """The Mac's graphics part has its own engine; without the file there is only a reason."""
+        try:
+            apple = StubDeviceCatalog(is_apple=True)
+            planner = self.c_Planner(apple)
+            choice = planner.m_plan("auto", "auto").m_get_data()
+            assert choice is not None
+            built = DenoiseEngineFactory(planner).m_create(choice[0])
+            assert isinstance(built.m_get_data(), MlxInworldEngine), built.m_get_message()
+            bare = self.c_Planner(StubDeviceCatalog(), False, ())
+            refused = DenoiseEngineFactory(bare).m_create(
+                DenoiseEngineChoice(DenoiseEngineId.DPDFNET_8, InferenceDeviceInfo.s_Processor())
+            )
+            assert refused.m_is_err() and refused.m_get_message() == "missing"
         except Exception:
             raise
         finally:
