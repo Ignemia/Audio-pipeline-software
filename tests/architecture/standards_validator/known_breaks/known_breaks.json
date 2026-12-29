@@ -172,6 +172,21 @@
   "Class '_SlowSource' must not stand inside a class or function": {
     "tests/test_api/test_telemetry_stream_service.py": 1
   },
+  "Class alias 'K' must be a readable name": {
+    "tests/test_api/test_output_routing_buffer_change.py": 1,
+    "tests/test_api/test_output_routing_robustness.py": 1,
+    "tests/test_api/test_output_routing_sync.py": 1,
+    "tests/test_audio/test_hardware_output_stream_confirm.py": 1,
+    "tests/test_audio/test_hardware_output_stream_guards.py": 1,
+    "tests/test_audio/test_hardware_output_stream_long_push.py": 1
+  },
+  "Class alias 'c' must be a readable name": {
+    "tests/test_api/test_m12_comp_and_limiter_api.py": 3,
+    "tests/test_api/test_m12_limiter_contract_api.py": 3
+  },
+  "Class alias 'k' must be a readable name": {
+    "tests/test_audio/test_hardware_output_stream_service.py": 1
+  },
   "Enum '_Mode' must live in enums.py": {
     "tests/test_common/test_values.py": 1
   },
@@ -221,7 +236,6 @@
     "tests/smoke/test_smoke_speech_gate.py": 1,
     "tests/test_api/test_m10_hpf_api.py": 1,
     "tests/test_api/test_m13_vad_hook_api.py": 1,
-    "tests/test_dsp_graph/test_solo_switch_api.py": 1,
     "tests/test_api/test_vad_hook_broadcaster_service.py": 1,
     "tests/test_dsp/test_heuristic_vad_runner.py": 1,
     "tests/test_dsp/test_silero_onset_latency.py": 1,
@@ -241,6 +255,7 @@
     "tests/test_dsp/test_speech_level_gate.py": 1,
     "tests/test_dsp/test_vad_runner_contract.py": 1,
     "tests/test_dsp_cli/test_speech_gate_cli.py": 1,
+    "tests/test_dsp_graph/test_solo_switch_api.py": 1,
     "tests/test_dsp_math/test_biquad_sos_cascade_inplace.py": 1,
     "tests/test_dsp_math/test_high_pass_slope_crossfader.py": 1,
     "tests/test_dsp_math/test_high_pass_sos_designer.py": 1,
@@ -269,6 +284,41 @@
   },
   "Internal helper 'HpfSlopeOrder.c_TryFromInput' is used from another class": {
     "src/dsp_nodes/highpass/hpf_parameter_config/hpf_parameter_config.py": 2
+  },
+  "Local name 'f' must be a readable name": {
+    "src/diagnostics/debug_retention_policy/debug_retention_policy.py": 1
+  },
+  "Local name 'g' must be a readable name": {
+    "src/diagnostics/process_load_probe/process_load_probe.py": 1
+  },
+  "Local name 'k' must be a readable name": {
+    "src/config/settings_runtime_hydrator/utils.py": 2,
+    "src/diagnostics/debug_sample_capture_service/debug_sample_capture_service.py": 1
+  },
+  "Local name 'm' must be a readable name": {
+    "src/app/default_pipeline_catalog/default_pipeline_catalog.py": 2,
+    "src/diagnostics/ring_watcher/ring_watcher.py": 1
+  },
+  "Local name 'n' must be a readable name": {
+    "src/app/diagnostics_bootstrapper/diagnostics_bootstrapper.py": 1
+  },
+  "Local name 'p' must be a readable name": {
+    "src/diagnostics/debug_retention_policy/debug_retention_policy.py": 2
+  },
+  "Local name 'r' must be a readable name": {
+    "src/diagnostics/runtime_log_formatter/runtime_log_formatter.py": 1,
+    "src/diagnostics/telemetry_trace_recorder/telemetry_trace_recorder.py": 1
+  },
+  "Local name 'sd' must be a readable name": {
+    "src/audio/sound_device_backend_provider/sound_device_backend_provider.py": 5,
+    "src/audio/sound_device_stream_factory/sound_device_stream_factory.py": 2
+  },
+  "Local name 't' must be a readable name": {
+    "src/diagnostics/debug_sample_capture_service/debug_sample_capture_service.py": 1,
+    "src/diagnostics/debug_sample_manifest/debug_sample_manifest.py": 1
+  },
+  "Local name 'v' must be a readable name": {
+    "src/config/settings_runtime_hydrator/utils.py": 2
   },
   "Nested 'Broken_Load' must declare an explicit non-None return annotation": {
     "tests/test_config/test_settings_upgrade_files.py": 1

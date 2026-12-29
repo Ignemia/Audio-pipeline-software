@@ -46,6 +46,12 @@ class StandardsConfig:
         ),
         "SocketIO": frozenset({"readinto"}),
     }
+    # A local or loop variable of one or two letters is opaque, apart from these. The maths
+    # library may use the symbols of its formulas.
+    SHORT_NAME_LENGTH: int = 2
+    SHORT_NAMES_ALLOWED: frozenset[str] = frozenset({"_", "ok", "i", "x", "y"})
+    MATH_SYMBOL_ROOT: str = "src/dsp_math/"
+
     # A pytest class has no base: pytest finds these by the name of the class.
     PYTEST_CLASS_PREFIX: str = "Test"
     PYTEST_NAMES: frozenset[str] = frozenset({"setup_method"})

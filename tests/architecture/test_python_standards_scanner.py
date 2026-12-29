@@ -88,6 +88,55 @@ class TestPythonStandardsScanner:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("rel_path", "named"),
+        [
+            ("src/probe/probe.py", ["m", "rf", "g", "kv"]),
+            ("src/dsp_math/probe/probe.py", []),
+            ("tests/probe/probe.py", []),
+        ],
+    )
+    def test_reports_short_local_and_loop_names_in_the_code(
+        self, tmp_path: Path, rel_path: str, named: list[str]
+    ) -> None:
+        """Opaque locals, loop and comprehension names are reported; maths and tests are free."""
+        try:
+            inside = (
+                "m = 1\n            for rf in range(2):\n                _ = rf\n"
+                "            ok = [g for g in ()]\n            with self as kv:\n"
+                "                pass\n"
+                "            for i, x in ():\n                y = i\n            return True"
+            )
+            method = METHOD_SHELL.replace("return True", inside)
+            source = self.c_ClassFile(f"    def m_run(self) -> bool:\n{method}")
+            found = self.c_Messages(tmp_path, rel_path, source)
+            assert sorted(one.split("'")[1] for one in found) == sorted(named)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("rel_path", ["src/probe/probe.py", "tests/probe/probe.py"])
+    def test_reports_class_aliases_and_plain_dataclass_fields(
+        self, tmp_path: Path, rel_path: str
+    ) -> None:
+        """A short second name of a class and a field without m_ fail everywhere."""
+        try:
+            source = (
+                '"""Doc."""\n\nK = SomeKeys\nLONGER = SomeKeys\nID = "text"\n\n\n'
+                '@dataclass(frozen=True)\nclass Probe:\n    """Doc."""\n\n'
+                "    m_good: int = 0\n    bad: int = 0\n    SHARED: ClassVar[int] = 0\n"
+            )
+            found = self.c_Messages(tmp_path, rel_path, source)
+            assert sorted(found) == [
+                "Class alias 'K' must be a readable name",
+                "Dataclass fields bad must use m_snake_case",
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_allows_good_names_and_own_helpers(self, tmp_path: Path) -> None:
         """m_ and __m_ attributes and the helpers of the class and its base pass."""
         try:

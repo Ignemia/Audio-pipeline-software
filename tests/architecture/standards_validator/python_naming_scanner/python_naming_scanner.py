@@ -13,35 +13,42 @@ from tests.architecture.standards_validator.standards_violation import Standards
 
 
 class PythonNamingScanner:
-    """Finds wrong attribute names, one-letter imports, `fn` names and foreign `c_` calls."""
+    """Finds wrong attribute and field names, short names, `fn` names and foreign `c_` calls."""
 
     __RE_ATTRIBUTE: re.Pattern[str] = re.compile(r"^(?:__)?m_[a-z0-9][a-z0-9_]*$")
     __RE_FN_NAME: re.Pattern[str] = re.compile(r"^_*(?:m_)?(?:fn|fn_.*|.*_fn)$")
     __RE_INTERNAL_HELPER: re.Pattern[str] = re.compile(r"^c_[A-Z]")
-    # Tests call the internal helpers they check; the rule holds for the code itself.
-    __HELPER_RULE_ROOTS: tuple[str, ...] = ("src/", "tools/", "installer/", "main.py")
+    __RE_CLASS_NAME: re.Pattern[str] = re.compile(r"^_*[A-Z][A-Za-z0-9]*[a-z]")
+    # Tests call the internal helpers they check, and name their values for one short case:
+    # these two rules hold for the code itself.
+    __CODE_ROOTS: tuple[str, ...] = ("src/", "tools/", "installer/", "main.py")
 
     def m_scan(self, rel_path: str, tree: ast.Module) -> list[StandardsViolation]:
         """Return every naming violation of one parsed file."""
         found: list[StandardsViolation] = []
         try:
+            named: list[tuple[ast.AST, str]] = list(self.__m_check_short_locals(rel_path, tree))
             for node, owner in self.__m_walk(tree, None):
                 message = (
                     self.__m_check_attribute(node, owner)
                     or self.__m_check_import(node)
                     or self.__m_check_callable_name(node)
                     or self.__m_check_foreign_helper(rel_path, node, owner)
+                    or self.__m_check_class_alias(node)
+                    or self.__m_check_dataclass_fields(node)
                 )
                 if message:
-                    found.append(
-                        StandardsViolation(
-                            StandardsRuleId.NAMING_CONVENTION,
-                            ViolationSeverity.ERROR,
-                            rel_path,
-                            getattr(node, "lineno", 1),
-                            message,
-                        )
-                    )
+                    named.append((node, message))
+            found.extend(
+                StandardsViolation(
+                    StandardsRuleId.NAMING_CONVENTION,
+                    ViolationSeverity.ERROR,
+                    rel_path,
+                    getattr(node, "lineno", 1),
+                    message,
+                )
+                for node, message in named
+            )
             return found
         except Exception as exc:
             raise RuntimeError(f"Naming scan of {rel_path} failed: {exc}") from exc
@@ -117,7 +124,7 @@ class PythonNamingScanner:
         """A c_ helper is internal: only its own class and the classes derived from it use it."""
         try:
             if (
-                not rel_path.startswith(self.__HELPER_RULE_ROOTS)
+                not rel_path.startswith(self.__CODE_ROOTS)
                 or not isinstance(node, ast.Attribute)
                 or not self.__RE_INTERNAL_HELPER.match(node.attr)
                 or not isinstance(node.value, ast.Name)
@@ -134,3 +141,87 @@ class PythonNamingScanner:
             raise
         finally:
             pass
+
+    def __m_check_short_locals(
+        self, rel_path: str, tree: ast.Module
+    ) -> Iterator[tuple[ast.AST, str]]:
+        """Yield each place in a function that binds an opaque one- or two-letter name."""
+        try:
+            if not rel_path.startswith(self.__CODE_ROOTS) or rel_path.startswith(
+                StandardsConfig.MATH_SYMBOL_ROOT
+            ):
+                return
+            seen: set[ast.AST] = set()  # a nested function is walked with its outer one too
+            for function in ast.walk(tree):
+                if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                for node in ast.walk(function):
+                    name: str | None = None
+                    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+                        name = node.id
+                    elif isinstance(node, ast.ExceptHandler):
+                        name = node.name
+                    if (
+                        not name
+                        or len(name) > StandardsConfig.SHORT_NAME_LENGTH
+                        or name in StandardsConfig.SHORT_NAMES_ALLOWED
+                        or node in seen
+                    ):
+                        continue
+                    seen.add(node)
+                    yield node, f"Local name '{name}' must be a readable name"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_class_alias(self, node: ast.AST) -> str:
+        """A class never gets a one- or two-letter second name."""
+        try:
+            if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+                return ""
+            value = node.value
+            if isinstance(value, ast.Name):
+                source = value.id
+            elif isinstance(value, ast.Attribute):
+                source = value.attr
+            else:
+                return ""
+            if not self.__RE_CLASS_NAME.match(source):
+                return ""
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if (
+                    isinstance(target, ast.Name)
+                    and len(target.id) <= StandardsConfig.SHORT_NAME_LENGTH
+                ):
+                    return f"Class alias '{target.id}' must be a readable name"
+            return ""
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_dataclass_fields(self, node: ast.AST) -> str:
+        """A field of a dataclass is a public attribute and so is m_ or __m_."""
+        try:
+            if not isinstance(node, ast.ClassDef) or not any(
+                "dataclass" in ast.unparse(decorator) for decorator in node.decorator_list
+            ):
+                return ""
+            wrong = [
+                item.target.id
+                for item in node.body
+                if isinstance(item, ast.AnnAssign)
+                and isinstance(item.target, ast.Name)
+                and "ClassVar" not in ast.unparse(item.annotation)
+                and not self.__RE_ATTRIBUTE.match(item.target.id)
+            ]
+            if wrong:
+                return f"Dataclass fields {', '.join(wrong)} must use m_snake_case"
+            return ""
+        except Exception:
+            raise
+        finally:
+            pass
+
