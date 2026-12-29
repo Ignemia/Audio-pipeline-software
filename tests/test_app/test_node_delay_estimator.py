@@ -205,6 +205,39 @@ class TestNodeDelayEstimator:
         finally:
             pass
 
+    def test_computing_time_goes_to_the_output_without_any_node_time(self) -> None:
+        """No node has been timed yet: the rows still add up to the time of the block."""
+        try:
+            graph = self.c_Graph(StubDelayNode(0, "slow"), StubDelayNode(0, "fast"))
+            rows = NodeDelayEstimator(graph).m_estimate(8.0).m_get_data()
+            assert rows is not None
+            assert [(row.m_node_id, row.m_computing_ms) for row in rows] == [
+                ("input", 0.0),
+                ("slow", 0.0),
+                ("fast", 0.0),
+                ("output", 8.0),
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_computing_time_stays_whole_with_a_node_switched_off(self) -> None:
+        """A node that is off does not take a part of the block's time with it."""
+        try:
+            slow, fast = StubDelayNode(0, "slow"), StubDelayNode(0, "fast")
+            graph = self.c_Graph(slow, fast)
+            assert slow.m_get_telemetry().m_update_timing(3_000_000)
+            assert fast.m_get_telemetry().m_update_timing(1_000_000)
+            assert fast.m_set_enabled(False)
+            rows = NodeDelayEstimator(graph).m_estimate(8.0).m_get_data()
+            assert rows is not None
+            assert sum(row.m_computing_ms for row in rows) == pytest.approx(8.0)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_waiting_is_a_part_of_the_reported_delay(self) -> None:
         """AI Denoise waits for a hop and a block, the echo canceller for its queue."""
         try:
