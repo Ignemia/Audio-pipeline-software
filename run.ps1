@@ -248,8 +248,14 @@ function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
     $cmdLine = "/d /s /c `"`"$VenvPython`" `"$MainPy`" $quoted 1>`"$LogFile`" 2>&1`""
     $env:PYTHONUNBUFFERED = '1'
     $proc = Start-Process -FilePath "$env:ComSpec" -ArgumentList $cmdLine -WorkingDirectory $Root -WindowStyle Hidden -PassThru
-    [pscustomobject]@{ pid = $proc.Id; port = $PortNumber; test_env = $UseTestEnv; extra = @($More); started = (Get-Date).ToString('s') } |
-        ConvertTo-Json | Set-Content $StateFile
+    $record = [ordered]@{
+        pid      = $proc.Id
+        port     = $PortNumber
+        test_env = $UseTestEnv
+        extra    = @($More)
+        started  = (Get-Date).ToString('s')
+    }
+    [pscustomobject]$record | ConvertTo-Json | Set-Content $StateFile
 
     Write-Info "Starting: python main.py $($mainArgs -join ' ')"
     $deadline = (Get-Date).AddSeconds($StartTimeoutS)
@@ -284,7 +290,9 @@ function Show-Status {
     if ($state) {
         $mainArgs = Get-MainArgs ([int]$state.port) ([bool]$state.test_env) @($state.extra)
         Write-Host "Flags  : main.py $($mainArgs -join ' ')"
-    } else { Write-Host 'Flags  : unknown (started outside run.ps1)' }
+    } else {
+        Write-Host 'Flags  : unknown (started outside run.ps1)'
+    }
     $health = Get-Health $portNumber
     Write-Host "URL    : $(Get-BaseUrl $portNumber)  (healthy: $([bool]$health))"
     Write-Host "VAD    : $(Get-SpeechGateBackend $health)"
