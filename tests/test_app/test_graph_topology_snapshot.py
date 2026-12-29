@@ -11,7 +11,7 @@ class TestGraphTopologySnapshot:
     def test_full_workstation_graph(self) -> None:
         """Verify full workstation graph holds the default chain and no unimplemented node."""
         try:
-            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            graph = DefaultPipelineCatalog.s_BuildGraph()
             ids = [n.m_get_node_id() for n in graph.m_get_all_nodes()]
             assert tuple(ids) == RegistryTestConstants.DEFAULT_CHAIN
             edges = [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()]

@@ -75,7 +75,7 @@ class TestSmokeCoreAndGraph:
     def test_pipeline_all_audition_modes(self) -> None:
         """Verify master, solo, node, and multi-subchain audition modes produce finite audio."""
         try:
-            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            graph = DefaultPipelineCatalog.s_BuildGraph()
             pipe = AudioPipelineService(
                 graph_service=graph,
                 sample_rate=SmokeConstants.RATE,

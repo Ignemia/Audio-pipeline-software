@@ -33,7 +33,7 @@ class TestSpeechGateLifecycle:
     def c_Pipeline() -> tuple[Any, Any]:
         """Full default graph (all catalog nodes instantiated) wrapped in a pipeline service."""
         try:
-            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            graph = DefaultPipelineCatalog.s_BuildGraph()
             node = graph.m_get_node("speech_gate").m_get_data()
             assert node is not None
             pipe = AudioPipelineService(graph_service=graph)

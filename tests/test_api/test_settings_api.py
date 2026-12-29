@@ -217,7 +217,7 @@ class TestSettingsPersistenceApi:
             )
             try:
                 assert launcher.m_start().m_is_ok()
-                assert launcher.m_is_engine_running(), "engine must run from startup"
+                assert launcher.m_get_audio_engine().m_is_running(), "engine must run from startup"
                 state_url = f"http://127.0.0.1:{free_port}/api/state"
                 with urllib.request.urlopen(state_url, timeout=10) as reply:
                     state = json.loads(reply.read())

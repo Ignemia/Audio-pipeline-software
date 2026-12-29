@@ -75,15 +75,6 @@ class DiagnosticsBootstrapper:
         finally:
             pass
 
-    def m_get_options(self) -> DiagnosticsOptions:
-        """Return the resolved probe switches and root directory."""
-        try:
-            return self.__m_diag
-        except Exception:
-            return DiagnosticsOptions(False, False, Path(DiagnosticsConstants.DEFAULT_DIR_NAME))
-        finally:
-            pass
-
     def m_configure(self) -> ServiceResult[DiagnosticsOptions]:
         """Configure RuntimeLog (always) and install the DSP log sink; creates no files yet."""
         try:

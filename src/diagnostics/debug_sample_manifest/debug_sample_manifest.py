@@ -58,15 +58,6 @@ class DebugSampleManifest:
         finally:
             pass
 
-    def m_get_error(self) -> str:
-        """Return the failure reason (empty unless FAILED)."""
-        try:
-            return self.__m_error
-        except Exception:
-            return ""
-        finally:
-            pass
-
     def m_get_taps(self) -> tuple[str, ...]:
         """Return the tapped node ids."""
         try:

@@ -36,7 +36,7 @@ class TestSchemaV4FactoryDefaults:
     def test_factory_defaults_equal_the_real_node_defaults(self, node_id: str) -> None:
         """Verify no copied value of a node drifted, apart from the intended differences."""
         try:
-            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            graph = DefaultPipelineCatalog.s_BuildGraph()
             node = graph.m_get_node(node_id).m_get_data()
             assert node is not None
             expected = {**node.m_get_all_parameters(), **INTENDED_DIFFERENCES.get(node_id, {})}

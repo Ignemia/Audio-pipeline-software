@@ -60,15 +60,6 @@ class RuntimeLogRecord:
         finally:
             pass
 
-    def m_get_seq(self) -> int:
-        """Return the global sequence number."""
-        try:
-            return self.__m_seq
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_get_wall_ns(self) -> int:
         """Return the wall-clock timestamp in nanoseconds since the epoch."""
         try:

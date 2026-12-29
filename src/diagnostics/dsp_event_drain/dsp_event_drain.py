@@ -24,8 +24,6 @@ class DspEventDrain:
         try:
             self.__m_max: int = max(1, max_per_second)
             self.__m_windows: dict[tuple[int, int], list[int]] = {}
-            self.__m_drained: int = 0
-            self.__m_suppressed: int = 0
             self.__m_seen_ring_drops: int = 0
             self.__m_lock: threading.Lock = threading.Lock()
         except Exception:
@@ -114,7 +112,6 @@ class DspEventDrain:
                     self.__m_windows[key] = window
                 if window[self.WINDOW_EMITTED_IDX] >= self.__m_max:
                     window[self.WINDOW_SUPPRESSED_IDX] += 1
-                    self.__m_suppressed += 1
                     continue
                 window[self.WINDOW_EMITTED_IDX] += 1
                 severity, template = DspEventCatalog.s_Get(code)
@@ -124,7 +121,6 @@ class DspEventDrain:
                 )
                 if self.__m_emit(int(severity), f"{name}: {text}", name, exc, t_ns):
                     written += 1
-                self.__m_drained += 1
             for key, window in list(self.__m_windows.items()):
                 if now - window[self.WINDOW_START_IDX] >= DspBaseConstants.NS_PER_SEC:
                     if self.__m_summary(key, window):
@@ -141,14 +137,5 @@ class DspEventDrain:
             return written
         except Exception:
             return 0
-        finally:
-            pass
-
-    def m_get_counts(self) -> dict[str, int]:
-        """Return drained and suppressed totals for the status endpoint."""
-        try:
-            return {"drained": self.__m_drained, "suppressed": self.__m_suppressed}
-        except Exception:
-            return {}
         finally:
             pass

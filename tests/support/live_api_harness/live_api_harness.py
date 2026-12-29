@@ -42,7 +42,7 @@ class LiveApiHarness:
             self.m_discovery: DeviceDiscoveryService = DeviceDiscoveryService(
                 backend=MockAudioBackendProvider()
             )
-            self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildGraph()
             self.m_pipeline: AudioPipelineService = AudioPipelineService(
                 graph_service=self.m_graph
             )

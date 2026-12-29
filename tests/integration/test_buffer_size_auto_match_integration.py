@@ -67,7 +67,7 @@ class TestBufferSizeAutoMatchIntegration:
         try:
             discovery = DeviceDiscoveryService(backend=backend)
             discovery.m_scan_devices()
-            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            graph = DefaultPipelineCatalog.s_BuildGraph()
             pipeline = AudioPipelineService(graph_service=graph)
             telemetry = TelemetryCollectorService()
             browser = BrowserAudioStreamService(chunk_frames=256)

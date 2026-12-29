@@ -3,7 +3,6 @@
 import signal
 import threading
 import time
-from typing import ClassVar
 
 from src.api import (
     ApiRouter,
@@ -63,8 +62,6 @@ from src.visualizer import TelemetryCollectorService
 
 class ApplicationLauncher:
     """Application boot sequence manager, composition root, and signal lifecycle handler."""
-
-    ACTIVE_INSTANCE: ClassVar["ApplicationLauncher | None"] = None
 
     def __init__(
         self,
@@ -190,7 +187,6 @@ class ApplicationLauncher:
 
             self.__m_http_server: HttpControlServerService | None = None
             self.__m_running: bool = False
-            ApplicationLauncher.ACTIVE_INSTANCE = self
         except Exception:
             raise
         finally:
@@ -264,15 +260,6 @@ class ApplicationLauncher:
         finally:
             pass
 
-    def m_get_http_server(self) -> HttpControlServerService | None:
-        """Return the HTTP server service instance if initiated."""
-        try:
-            return self.__m_http_server
-        except Exception:
-            return None
-        finally:
-            pass
-
     def m_get_audio_engine(self) -> AudioEngineService:
         """Return composed real-time AudioEngineService."""
         try:
@@ -300,28 +287,10 @@ class ApplicationLauncher:
         finally:
             pass
 
-    def m_get_environment_policy(self) -> RuntimeEnvironmentPolicy:
-        """Return active RuntimeEnvironmentPolicy."""
-        try:
-            return self.__m_env_policy
-        except Exception:
-            return self.__m_env_policy
-        finally:
-            pass
-
     def m_is_running(self) -> bool:
         """Return True if application event loop is running."""
         try:
             return self.__m_running
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_is_engine_running(self) -> bool:
-        """Return True while the audio engine (microphone stream and DSP worker) runs."""
-        try:
-            return self.__m_engine.m_is_running()
         except Exception:
             return False
         finally:

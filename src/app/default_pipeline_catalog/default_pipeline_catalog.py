@@ -73,15 +73,3 @@ class DefaultPipelineCatalog:
             return AudioGraphService()
         finally:
             pass
-
-    @staticmethod
-    def s_BuildDefaultGraph() -> AudioGraphService:
-        """Instantiate an AudioGraphService populated with the full default linear vocal chain."""
-        try:
-            return DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=RuntimeEnvironmentMode.FULL_WORKSTATION
-            )
-        except Exception:
-            return AudioGraphService()
-        finally:
-            pass

@@ -62,7 +62,7 @@ class TestRouteRegistration:
         )
         try:
             assert launcher.m_start().m_is_err()
-            assert launcher.m_is_engine_running() is False
+            assert launcher.m_get_audio_engine().m_is_running() is False
         except Exception:
             raise
         finally:

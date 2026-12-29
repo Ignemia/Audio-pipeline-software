@@ -146,7 +146,7 @@ class TestDebugSampleCaptureService:
             assert quick.m_get_capture(manifest.m_get_capture_id()).m_get_data() is not None
             failed = quick.m_get_capture(manifest.m_get_capture_id()).m_get_data()
             assert failed is not None and failed.m_get_state() == SampleCaptureState.FAILED
-            assert "timed out" in failed.m_get_error()
+            assert "timed out" in failed.m_to_dict()["error"]
             quick.m_stop()
         except Exception:
             raise
@@ -174,7 +174,7 @@ class TestDebugSampleCaptureService:
                     time.sleep(seconds * 2)
                 svc.m_poll_once()
                 assert manifest.m_get_state() == SampleCaptureState.FAILED
-                assert reason in manifest.m_get_error()
+                assert reason in manifest.m_to_dict()["error"]
                 folder = tmp_path / manifest.m_get_capture_id()
                 doc = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
                 assert doc["incomplete"] and doc["frames_written"]["gate"] == 40
@@ -358,7 +358,7 @@ class TestDebugSampleCaptureService:
             for found in (listed, stored):
                 assert found.m_get_capture_id() == manifest.m_get_capture_id()
                 assert found.m_get_state() == SampleCaptureState.FAILED
-                assert found.m_get_error() == "gate: disk full"
+                assert found.m_to_dict()["error"] == "gate: disk full"
                 assert found.m_to_dict()["frames_written"] == {"raw": 1000}
         except Exception:
             raise

@@ -225,7 +225,9 @@ class TestRuntimeEnvironmentPolicy:
                 options=opts,
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
             )
-            assert launcher.m_get_environment_policy().m_is_implemented_only() is True
+            edges = launcher.m_get_graph().m_get_edges()
+            links = {(edge.m_get_source_id(), edge.m_get_target_id()) for edge in edges}
+            assert ("speech_gate", "eq") in links  # the test environment leaves AI Denoise out
             recorder = launcher.m_recorder
             recording_id = str(recorder.m_start_recording(AuditionSelection()).m_get_data())
             assert recorder.m_stop_recording().m_is_ok()

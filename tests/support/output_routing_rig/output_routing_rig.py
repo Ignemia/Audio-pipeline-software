@@ -56,7 +56,7 @@ class OutputRoutingRig:
             self.m_discovery: DeviceDiscoveryService = DeviceDiscoveryService(backend=backend)
             self.m_discovery.m_restart_backend_and_scan()
             self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()
-            self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildGraph()
             pipeline = AudioPipelineService(graph_service=self.m_graph)
             self.m_pipeline: AudioPipelineService = pipeline
             self.m_browser_stream: BrowserAudioStreamService = BrowserAudioStreamService(

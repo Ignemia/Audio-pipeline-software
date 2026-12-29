@@ -262,7 +262,7 @@ class TestStateStoreAndHydrator:
         try:
             discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
             discovery.m_scan_devices()
-            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            graph = DefaultPipelineCatalog.s_BuildGraph()
             pipeline = AudioPipelineService(graph_service=graph)
             engine = AudioEngineService(
                 pipeline=pipeline,
@@ -351,7 +351,7 @@ class TestStateStoreAndHydrator:
         try:
             discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
             discovery.m_scan_devices()
-            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            graph = DefaultPipelineCatalog.s_BuildGraph()
             pipeline = AudioPipelineService(graph_service=graph)
             engine = AudioEngineService(
                 pipeline=pipeline,
@@ -418,7 +418,7 @@ class TestStateStoreAndHydrator:
             backend.m_default_indices = (0, -1)
             discovery = DeviceDiscoveryService(backend=backend)
             discovery.m_scan_devices()
-            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            graph = DefaultPipelineCatalog.s_BuildGraph()
             pipeline = AudioPipelineService(graph_service=graph)
             engine = AudioEngineService(
                 pipeline=pipeline,
