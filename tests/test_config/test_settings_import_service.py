@@ -43,7 +43,9 @@ class TestSettingsImportService:
                     pass
 
             result = SettingsImportService(TolerantSettingsLoader()).m_import_payload(
-                {}, DefaultSettingsFactory.s_CreateDefaultDocument(), refuse
+                {"nodes": {"gate": {"params": {"thresh": -30.0}}}},
+                DefaultSettingsFactory.s_CreateDefaultDocument(),
+                refuse,
             )
 
             data = result.m_get_data()
@@ -53,6 +55,7 @@ class TestSettingsImportService:
             reasons = [
                 entry[ImportReportJsonKeys.REASON]
                 for entry in report[ImportReportJsonKeys.ENTRIES]
+                if entry[ImportReportJsonKeys.ACTION] == ImportAction.REJECTED.value
             ]
             assert reasons == ["first warning; second warning"]
         except Exception:

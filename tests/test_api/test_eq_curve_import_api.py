@@ -80,13 +80,17 @@ class TestEqCurveImportApi:
             if version is not None:
                 payload[SettingsJsonKeys.SCHEMA_VERSION] = version
             code, body = h.m_request_json("POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload)
-            assert code == 200, body
             report = body["data"][SettingsImportConstants.REPORT]
             actions = {e["path"].split(".")[-1]: e["action"] for e in report["entries"]}
             for action in ImportAction:
                 assert report["summary"][action.value] == list(actions.values()).count(action.value)
             assert all(e["reason"] for e in report["entries"])
-            assert body["data"]["hydration"]["warnings"] == []
+            is_used = {ImportAction.APPLIED.value, ImportAction.CLAMPED.value} & set(
+                actions.values()
+            )
+            assert code == (200 if is_used else 400), body  # nothing to take over: refused
+            if is_used:
+                assert body["data"]["hydration"]["warnings"] == []
             _, body = h.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)
             return actions, body["data"]["settings"][SettingsJsonKeys.NODES]["eq"]
         except Exception:

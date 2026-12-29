@@ -7,8 +7,10 @@ from pathlib import Path
 import pytest
 
 from src.api import ApiRouteConstants
+from src.config import SettingsImportConstants
 from src.dsp_core import NodeIds
 from tests.support.api_harness import ApiHarness
+from tests.support.failing_command_executor import FailingCommandExecutor
 
 
 class TestSettingsImportLiveApi:
@@ -25,6 +27,50 @@ class TestSettingsImportLiveApi:
             raise
         finally:
             started.m_shutdown()
+
+    @pytest.mark.parametrize(
+        "settings_file",
+        [{}, {"nodes": {"gate": {"params": {"thresh": "loud"}}}}, {"window": {"width": 900}}],
+    )
+    def test_a_file_without_a_usable_value_never_touches_the_audio(
+        self, settings_file: dict[str, object]
+    ) -> None:
+        """The answer is an error with the report; no node is reset and nothing is saved."""
+        try:
+            h = self.m_harness
+            h.m_hydrator.m_executor = FailingCommandExecutor("must not be asked", False)
+            saves = h.m_state_store.m_get_sync_status().m_get_save_count()
+
+            code, reply = h.m_request_json(
+                "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, settings_file
+            )
+
+            assert code == HTTPStatus.BAD_REQUEST
+            assert reply["message"] == SettingsImportConstants.MSG_IMPORT_EMPTY
+            assert SettingsImportConstants.MSG_IMPORT_EMPTY in reply["data"]["report"]["notes"]
+            assert reply["data"]["live_applied"] is False
+            assert h.m_state_store.m_get_sync_status().m_get_save_count() == saves
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_file_with_only_a_wiring_is_imported(self) -> None:
+        """The report lists the nodes and the wires as applied."""
+        try:
+            wires = [{"source_id": "input", "target_id": "output"}]
+            code, reply = self.m_harness.m_request_json(
+                "POST",
+                ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
+                {"graph": {"active_nodes": ["input", "output"], "edges": wires}},
+            )
+            assert code == HTTPStatus.OK
+            assert reply["data"]["report"]["summary"]["applied"] == 2
+            assert len(reply["data"]["settings"]["graph"]["edges"]) == 1
+        except Exception:
+            raise
+        finally:
+            pass
 
     @pytest.mark.parametrize(
         ("node_id", "named", "expected"),

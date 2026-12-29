@@ -98,9 +98,12 @@ class SettingsGraphMerger:
                     edges,
                     report,
                 )
-            if isinstance(section.get(SettingsJsonKeys.EDGES), list):
-                return active_nodes, edges
-            return self.__m_fit_kept_edges(active_nodes, current, report)
+            if not isinstance(section.get(SettingsJsonKeys.EDGES), list):
+                return self.__m_fit_kept_edges(active_nodes, current, report)
+            for key in (SettingsJsonKeys.ACTIVE_NODES, SettingsJsonKeys.EDGES):
+                if isinstance(section.get(key), list):
+                    self.__m_record_taken_list(key, report)
+            return active_nodes, edges
         except Exception as exc:
             report.m_reject(
                 ImportReportPaths.GRAPH,
@@ -108,6 +111,22 @@ class SettingsGraphMerger:
                 f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
             )
             return (list(current.m_get_active_nodes()), list(current.m_get_edges()))
+        finally:
+            pass
+
+    def __m_record_taken_list(self, key: str, report: SettingsImportReport) -> bool:
+        """Report that the nodes or the wires of the file, without the refused ones, are used."""
+        try:
+            shape = ReportValueFormatter.s_DescribeShape([])
+            return report.m_record(
+                Config_Join_Path(ImportReportPaths.GRAPH, key),
+                ImportAction.APPLIED,
+                shape,
+                shape,
+                SettingsImportConstants.MSG_APPLIED,
+            )
+        except Exception:
+            return False
         finally:
             pass
 
@@ -131,6 +150,8 @@ class SettingsGraphMerger:
             ]
             ends = (GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID)
             if Config_Has_Path(kept, *ends) or not Config_Has_Path(edges, *ends):
+                if active_nodes != current.m_get_active_nodes():
+                    self.__m_record_taken_list(SettingsJsonKeys.ACTIVE_NODES, report)
                 return active_nodes, kept
             report.m_reject(
                 Config_Join_Path(ImportReportPaths.GRAPH, SettingsJsonKeys.ACTIVE_NODES),

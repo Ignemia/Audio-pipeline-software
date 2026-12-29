@@ -42,8 +42,15 @@ class SettingsImportService:
                         SettingsImportConstants.REFUSAL_NEWER_SCHEMA
                     )
                 return load_res.m_as_error(refused)
-            if report.m_is_empty():
+            taken = (ImportAction.APPLIED, ImportAction.CLAMPED)
+            if not any(report.m_get_count(action) for action in taken):
+                # Applying the current settings again would only interrupt the voice.
                 report.m_add_note(SettingsImportConstants.MSG_IMPORT_EMPTY)
+                return ServiceResult.s_Err(
+                    SettingsImportConstants.MSG_IMPORT_EMPTY,
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=self.__m_build_data(report, {}),
+                )
 
             apply_res = apply_and_persist(merged)
             applied = apply_res.m_get_data()

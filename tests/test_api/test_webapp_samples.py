@@ -23,8 +23,12 @@ SAMPLES: dict[str, dict[str, Any]] = json.loads(
 # The API harness leaves this route out: it looks for the real graphics card.
 DENOISE_STATUS = "GET /api/denoise/status"
 IMPORT = "POST /api/settings/import"
-# The server gives a report only for a document of the current kind.
-IMPORT_BODY = {"document_kind": "simplyvoice-settings", "schema_version": 9, "global": {}}
+# The server imports only a document of the current kind with something to take over.
+IMPORT_BODY = {
+    "document_kind": "simplyvoice-settings",
+    "schema_version": 9,
+    "nodes": {"gate": {"params": {"thresh": -48.0}}},
+}
 
 
 @pytest.fixture(scope="module")
