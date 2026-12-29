@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { GateUiConstants } from '../../constants/gateUiConstants';
 import { GATE_STATE_LOOKS } from '../../constants/gateStates';
 import { GATE_TELEMETRY } from '../../constants/telemetryKeys';
 import type { GateState, NodeBaseState } from '../../types/pipeline';
@@ -9,12 +8,11 @@ import { gateMetrics, levelPercent } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';
 import { calibrateGateRoomFloor } from '../../workstation/wsSync';
 
-const props = defineProps<{ nodeState: NodeBaseState; adv: boolean }>();
+const props = defineProps<{ nodeState: NodeBaseState }>();
 
 const openDb = computed(() => Number(props.nodeState.thresh ?? -48.0));
-const closeEffDb = computed(() =>
-  props.adv ? Math.min(openDb.value, Number(props.nodeState.closeThresh ?? -54.0)) : Math.max(GateUiConstants.MIN_THRESH_DB, openDb.value - GateUiConstants.BASIC_HYSTERESIS_DB)
-);
+// The gate uses the stored close threshold in Basic as well as in Advanced.
+const closeEffDb = computed(() => Math.min(openDb.value, Number(props.nodeState.closeThresh ?? -54.0)));
 const threshPct = computed(() => levelPercent(openDb.value).toFixed(1));
 const closePct = computed(() => levelPercent(closeEffDb.value).toFixed(1));
 

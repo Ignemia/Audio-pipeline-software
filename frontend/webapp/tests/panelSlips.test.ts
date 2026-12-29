@@ -20,3 +20,9 @@ test('the manual delay slider falls back to the default delay', () => {
   const fallback = Number(call.match(/\},\s*(\d+),\s*formatMs/)?.[1]);
   assert.equal(fallback, createDefaultNodeStates().aec.manualDelayMs);
 });
+
+test('the gate card draws the stored close threshold in both modes', () => {
+  const calc = source('../src/components/panels/GateLiveCard.vue').match(/^const closeEffDb [\s\S]*?\)\);$/m)?.[0] ?? '';
+  assert.match(calc, /nodeState\.closeThresh/);
+  assert.doesNotMatch(calc, /adv|HYSTERESIS/);
+});
