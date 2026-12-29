@@ -21,7 +21,7 @@ from src.diagnostics import (
     RuntimeLog,
     SampleCaptureState,
 )
-from src.dsp_core import ServiceResult
+from src.dsp_core import ServiceResult, StatusCode
 
 KNOWN = frozenset({"input", "gate", "output"})
 
@@ -330,3 +330,52 @@ class TestDebugSampleCaptureService:
             raise
         finally:
             RuntimeLog.s_Shutdown()
+
+    def test_a_failed_wav_is_kept_and_read_back_after_a_restart(self, tmp_path: Path) -> None:
+        """The second tap cannot be written; a later service on the folder reports all of it."""
+        try:
+
+            def refuse_gate(path: Path, samples: np.ndarray, rate: int) -> ServiceResult[int]:
+                """Write every tap but the gate."""
+                if path.stem == "gate":
+                    return ServiceResult.s_Err("disk full")
+                return Float32WavFileWriter.s_Write(path, samples, rate)
+
+            first = DebugSampleCaptureService(tmp_path, refuse_gate)
+            res = first.m_request_capture(["raw", "gate"], 1.0, "full", KNOWN, 1000, {})
+            manifest = res.m_get_data()
+            assert manifest is not None
+            first.m_offer("raw", np.zeros(1000, dtype=np.float32))
+            first.m_offer("gate", np.zeros(1000, dtype=np.float32))
+            assert not first.m_poll_once()
+            assert manifest.m_get_state() == SampleCaptureState.FAILED
+
+            later = DebugSampleCaptureService(tmp_path, Float32WavFileWriter.s_Write)
+            [listed] = later.m_list_captures()
+            stored = later.m_get_capture(manifest.m_get_capture_id()).m_get_data()
+            assert stored is not None
+            for found in (listed, stored):
+                assert found.m_get_capture_id() == manifest.m_get_capture_id()
+                assert found.m_get_state() == SampleCaptureState.FAILED
+                assert found.m_get_error() == "gate: disk full"
+                assert found.m_to_dict()["frames_written"] == {"raw": 1000}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_capture_id_cannot_leave_the_samples_folder(self, tmp_path: Path) -> None:
+        """An id with other characters than a capture id has is refused before any file is read."""
+        try:
+            (tmp_path / "outside").mkdir()
+            document = json.dumps({"capture_id": "outside", "state": "DONE"})
+            (tmp_path / "outside" / "manifest.json").write_text(document, encoding="utf-8")
+            svc = DebugSampleCaptureService(tmp_path / "samples", Float32WavFileWriter.s_Write)
+            for capture_id in ("../outside", "..\\outside", "a/b", "a b", ""):
+                res = svc.m_get_capture(capture_id)
+                assert res.m_is_err(), capture_id
+                assert res.m_get_code() == StatusCode.INVALID_PARAMETER, capture_id
+        except Exception:
+            raise
+        finally:
+            pass
