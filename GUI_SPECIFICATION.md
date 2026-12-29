@@ -30,7 +30,7 @@ Four tabs below the title bar: **Graph view**, **Stats**, **Settings** and **Com
   - A recording whose sound cannot be loaded says so in place of its waveform, and one that was not deleted gives the reason above the list.
   - With the focus on a waveform the arrow keys move by one second, Home and End to the ends.
   - The live monitor in the browser pauses while a take plays, then continues. A monitor played by the server keeps playing.
-  - **Compare ↗** in a node dialog opens Compare. The dialog waits with its unsaved changes until you return to the graph. An import, Reset Defaults, a profile or another application preset replaces the values of all nodes, so it closes the dialog without saving. A new detail level or microphone saved in Settings is taken into the dialog.
+  - **Compare ↗** in a node dialog opens Compare. The dialog waits with its unsaved changes until you return to the graph. An import, Reset Defaults, a profile or another application preset replaces the values of all nodes, so it closes the dialog without saving; what is heard is then what the replaced settings say, and after an import your own selection from before the dialog. A new detail level or microphone saved in Settings is taken into the dialog.
   - In a small window or below 790 px of height the right side has the tabs **Sound** and **Details**. Only the list of takes scrolls.
 - **Test environment bar**: above the window and only with `--test-env`. It holds the window sizes and the preset, mode and environment labels.
 
