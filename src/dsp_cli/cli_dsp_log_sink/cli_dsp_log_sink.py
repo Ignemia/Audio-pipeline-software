@@ -73,7 +73,7 @@ class CliDspLogSink(IDspLogSink):
         try:
             _ = stack_skip
             who = f" {component}:" if component else ""
-            extra = "".join(f" {k}={v!r}" for k, v in fields.items())
+            extra = "".join(f" {key}={value!r}" for key, value in fields.items())
             self.c_Emit(f"{severity.name}{who} {message}{extra}")
             self.c_EmitException(exc)
             return True

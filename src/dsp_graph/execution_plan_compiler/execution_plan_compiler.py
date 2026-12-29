@@ -62,7 +62,9 @@ class ExecutionPlanCompiler:
                     return None
                 adjacency[src].append(dst)
                 in_degree[dst] += 1
-            queue: list[str] = sorted([nid for nid, deg in in_degree.items() if deg == 0])
+            queue: list[str] = sorted(
+                [node_id for node_id, degree in in_degree.items() if degree == 0]
+            )
             ordered: list[str] = []
             while queue:
                 curr = queue.pop(0)
@@ -114,15 +116,19 @@ class ExecutionPlanCompiler:
                 or GraphConstants.OUTPUT_NODE_ID not in nodes
             ):
                 return (frozenset(), False)
-            fwd: dict[str, list[str]] = {nid: [] for nid in nodes}
-            rev: dict[str, list[str]] = {nid: [] for nid in nodes}
+            successors: dict[str, list[str]] = {nid: [] for nid in nodes}
+            predecessors: dict[str, list[str]] = {nid: [] for nid in nodes}
             for edge in edges:
-                fwd[edge.m_get_source_id()].append(edge.m_get_target_id())
-                rev[edge.m_get_target_id()].append(edge.m_get_source_id())
-            from_input = ExecutionPlanCompiler.c_CollectReachable(GraphConstants.INPUT_NODE_ID, fwd)
+                successors[edge.m_get_source_id()].append(edge.m_get_target_id())
+                predecessors[edge.m_get_target_id()].append(edge.m_get_source_id())
+            from_input = ExecutionPlanCompiler.c_CollectReachable(
+                GraphConstants.INPUT_NODE_ID, successors
+            )
             if GraphConstants.OUTPUT_NODE_ID not in from_input:
                 return (frozenset(), False)
-            to_output = ExecutionPlanCompiler.c_CollectReachable(GraphConstants.OUTPUT_NODE_ID, rev)
+            to_output = ExecutionPlanCompiler.c_CollectReachable(
+                GraphConstants.OUTPUT_NODE_ID, predecessors
+            )
             return (frozenset(to_output), True)
         except Exception as exc:  # "no path" would compile cleanly and mute the output
             raise RuntimeError("ExecutionPlanCompiler.s_FindActiveNodes failed") from exc

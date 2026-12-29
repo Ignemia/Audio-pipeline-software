@@ -239,13 +239,15 @@ class AudioPipelineService:
     ) -> PipelineBlockOutput:
         """Compute Master DAG output and crossfaded Monitor output for one block."""
         try:
-            n = int(raw_input.shape[0])
+            block_length = int(raw_input.shape[0])
             active_tap = self.__m_taps if self.__m_taps.m_begin_block() else None
             if active_tap is not None:
                 active_tap.m_offer(DspBaseConstants.TAP_RAW_ID, raw_input)
-            self.__m_scratch_silence = ScratchBuffer.s_Ensure(self.__m_scratch_silence, n)
-            silence = self.__m_scratch_silence[:n]
-            self.__m_audition.m_begin_block(n)
+            self.__m_scratch_silence = ScratchBuffer.s_Ensure(
+                self.__m_scratch_silence, block_length
+            )
+            silence = self.__m_scratch_silence[:block_length]
+            self.__m_audition.m_begin_block(block_length)
             plan = self.__m_graph.m_get_active_plan()
             self.__m_membership.m_follow(plan)
             reference = far_end_reference if far_end_reference is not None else silence

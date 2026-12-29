@@ -77,9 +77,9 @@ class AudioGraphService(INodeGraphView):
                 previous_nodes, previous_edges = dict(self.__m_nodes), self.__m_edges
                 del self.__m_nodes[node_id]
                 self.__m_edges = [
-                    e
-                    for e in self.__m_edges
-                    if e.m_get_source_id() != node_id and e.m_get_target_id() != node_id
+                    edge
+                    for edge in self.__m_edges
+                    if edge.m_get_source_id() != node_id and edge.m_get_target_id() != node_id
                 ]
                 compiled = self.__m_compile_locked(self.__m_edges)
                 if compiled.m_is_err():  # the plan still runs the node: keep the tables alike
@@ -161,7 +161,7 @@ class AudioGraphService(INodeGraphView):
                 target_edge = GraphEdge(
                     source_id=source_id, target_id=target_id, target_port=target_port
                 )
-                candidate = [e for e in self.__m_edges if e != target_edge]
+                candidate = [edge for edge in self.__m_edges if edge != target_edge]
                 return self.m_replace_edges(candidate)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
@@ -261,19 +261,19 @@ class AudioGraphService(INodeGraphView):
                     GraphJsonKeys.VERSION: self.__m_compiled_plan.m_get_version(),
                     GraphJsonKeys.NODES: [
                         {
-                            "node_id": n.m_get_node_id(),
-                            "name": n.m_get_name(),
-                            "enabled": n.m_is_enabled(),
-                            "mode": n.m_get_config_mode().value,
+                            "node_id": node.m_get_node_id(),
+                            "name": node.m_get_name(),
+                            "enabled": node.m_is_enabled(),
+                            "mode": node.m_get_config_mode().value,
                             GraphJsonKeys.IMPLEMENTATION_STATUS: (
-                                n.m_get_implementation_status().value
+                                node.m_get_implementation_status().value
                             ),
-                            GraphJsonKeys.IS_IMPLEMENTED: n.m_is_implemented(),
-                            "params": n.m_get_all_parameters(),
+                            GraphJsonKeys.IS_IMPLEMENTED: node.m_is_implemented(),
+                            "params": node.m_get_all_parameters(),
                         }
-                        for n in self.__m_nodes.values()
+                        for node in self.__m_nodes.values()
                     ],
-                    GraphJsonKeys.EDGES: [e.m_to_dict() for e in self.__m_edges],
+                    GraphJsonKeys.EDGES: [edge.m_to_dict() for edge in self.__m_edges],
                     GraphJsonKeys.ORDERED_IDS: list(self.__m_compiled_plan.m_get_ordered_ids()),
                 }
         except Exception:

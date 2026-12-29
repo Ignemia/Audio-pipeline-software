@@ -79,12 +79,12 @@ class NodeSettingsLoader:
                 )
             nested = obj.get(CliConstants.SETTINGS_PARAMS_KEY)
             if isinstance(nested, dict):
-                params = {str(k): v for k, v in nested.items()}
+                params = {str(key): value for key, value in nested.items()}
             else:
                 params = {
-                    str(k): v
-                    for k, v in obj.items()
-                    if k not in CliConstants.SETTINGS_META_KEYS
+                    str(key): value
+                    for key, value in obj.items()
+                    if key not in CliConstants.SETTINGS_META_KEYS
                 }
             return ServiceResult.s_Ok(NodeSettings(enabled=enabled, mode=mode, params=params))
         except Exception as exc:
@@ -111,7 +111,7 @@ class NodeSettingsLoader:
         """Reject parameter names the node does not define."""
         try:
             known = NodeSettingsLoader.c_KnownKeys(param_keys)
-            unknown = sorted(k for k in settings.m_params if k not in known)
+            unknown = sorted(key for key in settings.m_params if key not in known)
             if unknown:
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_SETTINGS_UNKNOWN_KEY}: {', '.join(unknown)}. "

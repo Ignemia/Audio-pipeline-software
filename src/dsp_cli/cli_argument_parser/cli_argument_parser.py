@@ -65,29 +65,29 @@ class CliArgumentParser:
         try:
             parser = CliArgumentParser.c_Build(prog)
             try:
-                ns = parser.parse_args(argv)
+                arguments = parser.parse_args(argv)
             except SystemExit as exc:
                 if exc.code == CliExitCode.OK:
                     return ServiceResult.s_Ok(None)
                 return ServiceResult.s_Err("", code=StatusCode.INVALID_PARAMETER)
-            return CliArgumentParser.c_Validate(ns)
+            return CliArgumentParser.c_Validate(arguments)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:
             pass
 
     @staticmethod
-    def c_Validate(ns: argparse.Namespace) -> ServiceResult[CliRequest | None]:
+    def c_Validate(arguments: argparse.Namespace) -> ServiceResult[CliRequest | None]:
         """Validate parsed arguments into CliRequest."""
         try:
-            input_path = Path(ns.input)
-            output_path = Path(ns.output)
+            input_path = Path(arguments.input)
+            output_path = Path(arguments.output)
             if not input_path.is_file():
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_INPUT_MISSING}: {input_path}",
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            if output_path.exists() and not ns.overwrite:
+            if output_path.exists() and not arguments.overwrite:
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_OUTPUT_EXISTS}: {output_path}",
                     code=StatusCode.INVALID_PARAMETER,
@@ -97,29 +97,31 @@ class CliArgumentParser:
                     f"{CliConstants.MSG_OUTPUT_DIR_MISSING}: {output_path.parent}",
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            ref_path = Path(ns.reference) if ns.reference else None
+            ref_path = Path(arguments.reference) if arguments.reference else None
             if ref_path is not None and not ref_path.is_file():
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_REFERENCE_MISSING}: {ref_path}",
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            if not CliConstants.MIN_BLOCK <= ns.block <= CliConstants.MAX_BLOCK:
+            if not CliConstants.MIN_BLOCK <= arguments.block <= CliConstants.MAX_BLOCK:
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_BLOCK_RANGE} "
                     f"[{CliConstants.MIN_BLOCK}, {CliConstants.MAX_BLOCK}]",
                     code=StatusCode.INVALID_PARAMETER,
                 )
             try:
-                depth = BitDepth(ns.bit_depth)
+                depth = BitDepth(arguments.bit_depth)
             except ValueError:
                 return ServiceResult.s_Err(
                     CliConstants.MSG_BIT_DEPTH, code=StatusCode.INVALID_PARAMETER
                 )
-            params_path = Path(ns.params) if ns.params else None
-            report_path = Path(ns.report) if ns.report else None
+            params_path = Path(arguments.params) if arguments.params else None
+            report_path = Path(arguments.report) if arguments.report else None
             if report_path is not None:
                 checked = CliArgumentParser.c_ValidateReport(
-                    report_path, (input_path, output_path, params_path, ref_path), ns.overwrite
+                    report_path,
+                    (input_path, output_path, params_path, ref_path),
+                    arguments.overwrite,
                 )
                 if checked.m_is_err():
                     return checked.m_as_error()
@@ -128,10 +130,10 @@ class CliArgumentParser:
                 output_path=output_path,
                 params_path=params_path,
                 reference_path=ref_path,
-                block=ns.block,
+                block=arguments.block,
                 bit_depth=depth,
                 report_path=report_path,
-                verbose=bool(ns.verbose),
+                verbose=bool(arguments.verbose),
             )
             return ServiceResult.s_Ok(request)
         except Exception as exc:

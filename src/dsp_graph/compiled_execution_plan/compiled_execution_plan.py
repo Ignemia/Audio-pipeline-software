@@ -109,7 +109,7 @@ class CompiledExecutionPlan:
         try:
             selected_set = set(selected_ids)
             return tuple(
-                n for n in self.__m_ordered_nodes if n.m_get_node_id() in selected_set
+                node for node in self.__m_ordered_nodes if node.m_get_node_id() in selected_set
             )
         except Exception:
             return ()
