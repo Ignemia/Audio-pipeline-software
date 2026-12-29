@@ -419,7 +419,7 @@ the settings-file surface. It shows the resolved `settings.json` path in `#ra-se
 - **`↓ Export Settings`** (`#ra-btn-export-settings`) — calls
   `exportSettings()` (`workstation/wsSettingsTransfer.ts`), which requests `GET /api/settings/export` and
   hands `data.document` to `triggerBrowserDownload()` as a `Blob` named by the **server**
-  (`data.filename`, e.g. `simplyvoice-settings-v9-20261204.json`; `SettingsTransferConstants.FALLBACK_FILENAME`
+  (`data.filename`, e.g. `simplyvoice-settings-v<schema>-<date>.json`; `SettingsTransferConstants.FALLBACK_FILENAME`
   only if the response omits it). Object URLs are revoked after `DOWNLOAD_REVOCATION_MS = 1000`. Success toast:
   `TOASTS.exported` (`↓ Exported {filename}`). The downloaded file is **audio-only** — no `ui`, no
   `graph.audition`, `exported_at_iso` instead of `saved_at_iso`, and no names or ids of sound devices (microphone,
