@@ -109,32 +109,16 @@ class OutputRoutingController(BaseApiController):
         finally:
             pass
 
-    def __m_output_names(self) -> list[tuple[int, str]]:
-        """Return (index, name) for every discovered output, scanning once if needed."""
+    def __m_find_output(self, name: str, allow_default: bool) -> AudioDeviceInfo | None:
+        """Return the output of that name; allow_default: else the default, else the first."""
         try:
             self.__m_discovery.m_ensure_scanned()
-            return [
-                (device.m_get_index(), device.m_get_name())
-                for device in self.__m_discovery.m_get_output_devices()
-            ]
-        except Exception:
-            return []
-        finally:
-            pass
-
-    def __m_resolve_index(self, name: str, allow_default: bool) -> int | None:
-        """Resolve a device name to its output index; optionally fall back to the default output."""
-        try:
-            for idx, dev_name in self.__m_output_names():
-                if dev_name == name:
-                    return idx
-            if not allow_default:
-                return None
-            for dev in self.__m_discovery.m_get_output_devices():
-                if dev.m_is_default():
-                    return dev.m_get_index()
-            names = self.__m_output_names()
-            return names[0][0] if names else None
+            outputs = self.__m_discovery.m_get_output_devices()
+            found = next((dev for dev in outputs if dev.m_get_name() == name), None)
+            if found is not None or not allow_default:
+                return found
+            default = next((dev for dev in outputs if dev.m_is_default()), None)
+            return default if default is not None else next(iter(outputs), None)
         except Exception:
             return None
         finally:
@@ -159,19 +143,17 @@ class OutputRoutingController(BaseApiController):
         A capture-only device reports error with the reason; an absent one reports missing.
         """
         try:
-            idx = self.__m_resolve_index(name, allow_default)
-            if idx is None:
+            device = self.__m_find_output(name, allow_default)
+            if device is None:
                 if self.__m_is_recording_device(name):
                     return sink.m_set_error(name, MasterOutputConstants.MSG_RECORDING_DEVICE)
                 return sink.m_set_missing(name)
             cfg = self.__m_engine.m_get_config()
             rate, block = cfg.m_get_sample_rate(), cfg.m_get_buffer_size_samples()
-            if sink.m_is_open_on(idx, rate, block):
+            if sink.m_is_open_on(device.m_get_index(), rate, block):
                 return True
-            label = next(
-                (label for index, label in self.__m_output_names() if index == idx), name
-            )
-            return sink.m_open(idx, label, rate, block).m_is_ok()
+            opened = sink.m_open(device.m_get_index(), device.m_get_name(), rate, block)
+            return opened.m_is_ok()
         except Exception:
             return False
         finally:
@@ -322,13 +304,14 @@ class OutputRoutingController(BaseApiController):
         """Return saved routing, the virtual-input list and live stream status."""
         try:
             virtual: list[dict[str, object]] = []
-            for idx, name in self.__m_output_names():
-                src = self.m_classify(name)
+            self.__m_discovery.m_ensure_scanned()
+            for device in self.__m_discovery.m_get_output_devices():
+                src = self.m_classify(device.m_get_name())
                 if src is not None:
                     virtual.append(
                         {
-                            DeviceJsonKeys.INDEX: idx,
-                            DeviceJsonKeys.NAME: name,
+                            DeviceJsonKeys.INDEX: device.m_get_index(),
+                            DeviceJsonKeys.NAME: device.m_get_name(),
                             OutputRoutingConstants.KEY_VIRTUAL_SOURCE: src.value,
                         }
                     )
