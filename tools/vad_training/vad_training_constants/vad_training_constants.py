@@ -135,6 +135,8 @@ class VadTrainingConstants:
     CONFIG_DROPOUT_KEY: str = "dropout"
     REPORT_F1_KEY: str = "f1"
     REPORT_STYLE_PREFIX: str = "style_"
+    BENCHMARK_MODEL_KEY: str = "resonant_cnn"
+    BENCHMARK_REFERENCE_KEY: str = "silero"
     # Below the repository, so a run started elsewhere writes to the same place.
     CHECKPOINT_DIR: str = str(Path(__file__).resolve().parents[3] / "data/vad/checkpoints")
     SMOKE_DIR_PREFIX: str = "vad_smoke_"

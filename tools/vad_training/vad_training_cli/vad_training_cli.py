@@ -5,7 +5,9 @@ import json
 import tempfile
 from pathlib import Path
 
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate import ResonantCnnConstants, ResonantCnnRunner
+from tools.vad_training.benchmark_runner_loader import BenchmarkRunnerLoader
 from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.onnx_exporter import OnnxExporter
 from tools.vad_training.optional_module_host import OptionalModuleHost
@@ -13,6 +15,7 @@ from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
 from tools.vad_training.teacher_labeler import TeacherLabeler
+from tools.vad_training.vad_acceptance_gate import VadAcceptanceGate
 from tools.vad_training.vad_benchmark import VadBenchmark
 from tools.vad_training.vad_dataset import VadDataset
 from tools.vad_training.vad_trainer import VadTrainer
@@ -83,20 +86,34 @@ class VadTrainingCli:
                     return settings.EXIT_FAILED
                 labeler = TeacherLabeler()
                 test = VadDataset(manifest.m_iter_all(), "test", labeler)
-                bench = VadBenchmark().m_run(Path(args.model), test)
+                bench = VadTrainingCli.c_Score(Path(args.model), test)
                 report = bench.m_get_data()
                 if bench.m_is_err() or report is None:
                     print(bench.m_get_message())
                     return settings.EXIT_FAILED
                 print(json.dumps(report, indent=2, sort_keys=True))
                 print(bench.m_get_message())
-                accepted = VadBenchmark().m_check_acceptance(report)
+                accepted = VadAcceptanceGate.s_Check(report)
                 print(f"acceptance: {accepted.m_get_message()}")
                 return settings.EXIT_OK if accepted.m_is_ok() else settings.EXIT_NOT_ACCEPTED
             return VadTrainingCli.c_TrainFlow(args)
         except Exception as exc:
             print(f"vad_training failed: {exc}")
             return settings.EXIT_FAILED
+        finally:
+            pass
+
+    @staticmethod
+    def c_Score(model: Path, test_set: VadDataset) -> ServiceResult[dict[str, float]]:
+        """Benchmark model against the other detectors on test_set."""
+        try:
+            loaded = BenchmarkRunnerLoader.s_Load(model)
+            runners = loaded.m_get_data()
+            if loaded.m_is_err() or runners is None:
+                return loaded.m_as_error()
+            return VadBenchmark(runners).m_run(test_set)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Benchmark failed: {exc}", StatusCode.ERROR)
         finally:
             pass
 
@@ -156,7 +173,7 @@ class VadTrainingCli:
             onnx_path = work / ResonantCnnConstants.MODEL_FILE_NAME
             exported = OnnxExporter(host).m_export(Path(str(trained.m_get_data())), onnx_path)
             print(exported.m_get_message())
-            bench = VadBenchmark().m_run(onnx_path, VadDataset(entries, "test", labeler))
+            bench = VadTrainingCli.c_Score(onnx_path, VadDataset(entries, "test", labeler))
             if bench.m_is_err():
                 print(bench.m_get_message())
             else:
