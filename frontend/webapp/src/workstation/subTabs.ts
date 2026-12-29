@@ -1,4 +1,4 @@
-// Which sub-tabs a node dialog has, and which is open. The open one is kept outside the panels, because a preset or a mode change redraws them.
+// Which sub-tabs a node dialog has, and which is open. The open one is kept outside the panels, because Basic and Advanced each draw their own.
 import { reactive } from 'vue';
 import { LIVE_TAB, MAIN_TAB, NODE_SUB_TABS, splitTabOf, type SubTab } from '../constants/nodeSubTabs';
 import type { ConfigMode, NodeId } from '../types/pipeline';

@@ -22,7 +22,6 @@ export function setNodeConfigMode(mode: ConfigMode): void {
   popup.configMode = mode;
   if (popup.tempState) popup.tempState.mode = mode;
   if (popup.nodeType && popup.tempState) {
-    redrawPopup();
     scheduleNodePreview(popup.nodeType, popup.tempState);
   }
 }
@@ -32,16 +31,19 @@ export function applyPopupToggle(key: string, value: unknown): boolean {
   return applyPopupChoice({ [key]: value });
 }
 
-/** A choice that sets several values: the app takes or refuses all of them. */
+/**
+ * A choice that sets several values: the app takes or refuses all of them. The panel shows them by itself;
+ * drawing it again would take the keyboard focus from the pressed button.
+ */
 export function applyPopupChoice(changes: Record<string, unknown>): boolean {
   const nodeState = popup.tempState;
   if (!nodeState) return false;
+  closeHelp();
   if (popup.nodeType) {
     queueToggle(popup.nodeType, nodeState, changes);
     dropChangedPreset(popup.nodeType, nodeState);
+    cancelNodePreview();
   } else Object.assign(nodeState, changes);
-  setNodeConfigMode(popup.configMode); // draws the dialog again
-  if (popup.nodeType) cancelNodePreview();
   return true;
 }
 
@@ -54,7 +56,6 @@ export function applyNodePreset(presetKey: string): void {
   if (!preset) return;
   nodeState._activePreset = presetKey;
   Object.assign(nodeState, deepCopy(preset.values));
-  redrawPopup();
   scheduleNodePreview(type, nodeState);
 }
 

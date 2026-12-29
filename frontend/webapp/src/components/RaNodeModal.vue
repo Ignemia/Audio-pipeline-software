@@ -38,7 +38,7 @@ import RaPanelSpeechGate from './panels/RaPanelSpeechGate.vue';
 /** What the dialog of one node consists of, and how it differs from the others. */
 interface NodeDialog {
   panel: Component;
-  /** A preset row of its own instead of the common one; it stays when a preset redraws the panel. */
+  /** A preset row of its own instead of the common one; it stays when the panel is drawn again. */
   presetBar?: Component;
   /** More switches in the header. */
   headerExtras?: Component;
@@ -97,7 +97,7 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
 
     <div id="ra-popup-node-body" class="ra-modal__body" role="tabpanel" :aria-labelledby="isAdv ? 'ra-btn-mode-adv' : 'ra-btn-mode-basic'" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
       <template v-if="popup.nodeType && popup.tempState && entry">
-        <!-- Not keyed: an open name field stays when a preset or the mode redraws the panel. -->
+        <!-- Not keyed: an open name field stays when the mode redraws the panel. -->
         <component :is="entry.presetBar" v-if="entry.presetBar" :state="popup.tempState" :adv="isAdv" />
         <RaNodePresetBar v-else :key="`preset-${popup.renderKey}`" :type="popup.nodeType" :state="popup.tempState" />
         <component

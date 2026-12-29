@@ -8,7 +8,6 @@ import { gainTag, gainTagTitle, snapGain } from '../../workstation/eqGeometry';
 import { bandFrequencies, bandLists, clampBandFrequency, formatHz, spokenHz, typedBandCount, typedFrequency } from '../../workstation/eqMath';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { onPopupBodyMutated } from '../../workstation/wsPopup';
-import { redrawPopup } from '../../workstation/wsState';
 import RaEqCanvas from './RaEqCanvas.vue';
 import RaHelpBtn from './RaHelpBtn.vue';
 import { signedText } from '../../workstation/minusSign';
@@ -45,23 +44,23 @@ const selectLater = (ev: Event): void => {
   window.setTimeout(() => el.select(), SELECT_AFTER_FOCUS_MS);
 };
 
-/** Draw the dialog again after the bands changed. */
-function rerenderBody(): void {
-  redrawPopup();
-  onPopupBodyMutated();
-}
-
 /** Keep the curve with another number of bands; a typing slip leaves the curve as it is. */
 function changeEqBandCount(raw: string | number): void {
   const wanted = typedBandCount(raw);
   if (wanted !== null) Object.assign(props.nodeState, bandLists(freqs.value, gains.value, wanted));
-  rerenderBody(); // the field shows the count in use again
+  onPopupBodyMutated();
+}
+
+/** Take the typed number of bands; the field then shows the number in use. */
+function onBandCountTyped(field: HTMLInputElement): void {
+  changeEqBandCount(field.value);
+  field.value = String(count.value);
 }
 
 /** Space the bands evenly again. */
 function resetEqFrequenciesToLog(): void {
   props.nodeState.frequencies = bandFrequencies(count.value);
-  rerenderBody();
+  onPopupBodyMutated();
 }
 
 /** A fader moved. */
@@ -142,7 +141,7 @@ function toggleV(): void {
           <input id="ra-eq-band-count" type="text" inputmode="numeric" pattern="[0-9]*" class="ra-eq__band-input" :value="count"
             :title="BAND_COUNT_TITLE"
             @focus="target($event).select()"
-            @change="changeEqBandCount(target($event).value)"
+            @change="onBandCountTyped(target($event))"
             @keydown.enter="target($event).blur()">
           <div class="ra-eq__chips" role="group" aria-label="Number of bands">
             <button v-for="n in BAND_COUNT_CHOICES" :key="n" type="button" class="ra-eq__chip" :class="{ 'is-active': count === n }" :aria-pressed="count === n" @click="changeEqBandCount(n)">{{ n }}</button>

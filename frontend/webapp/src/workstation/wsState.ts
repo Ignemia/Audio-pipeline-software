@@ -45,7 +45,7 @@ export const popup = reactive<{
   renderKey: number;
 }>({ nodeType: null, tempState: null, snapshot: null, configMode: 'basic', renderKey: 0 });
 
-/** Draw the open dialog's body again, for values its controls keep a copy of. */
+/** Draw the open dialog's body anew: it was opened or filled again. A choice must not, or its button loses the focus. */
 export function redrawPopup(): void {
   popup.renderKey += 1;
 }

@@ -3,7 +3,7 @@
 import type { NodeBaseState, NodeId } from '../types/pipeline';
 import { connection } from './connection';
 import { scheduleNodePreview, syncNodeParams } from './nodeParamQueue';
-import { deepCopy, popup, redrawPopup } from './wsState';
+import { deepCopy, popup } from './wsState';
 
 /** The switches of one dialog that still wait for an answer. */
 interface ToggleQueue {
@@ -47,7 +47,6 @@ async function sendToggle(type: NodeId, nodeState: NodeBaseState, changes: Recor
     else nodeState[key] = accepted;
   }
   if (popup.tempState !== nodeState) return;
-  redrawPopup();
   // Slider edits made meanwhile were sent together with the rejected value: send them again.
   if (queue.open === 0) scheduleNodePreview(type, nodeState);
 }

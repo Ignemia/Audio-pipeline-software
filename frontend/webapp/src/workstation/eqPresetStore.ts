@@ -9,7 +9,7 @@ import {
   sameCurve, type EqPresetLibrary,
 } from './eqPresets';
 import { scheduleNodePreview } from './nodeParamQueue';
-import { nodeStates, popup, redrawPopup } from './wsState';
+import { nodeStates, popup } from './wsState';
 
 export const eqPresetState = reactive<{
   library: EqPresetLibrary | null; // null and no error: still loading
@@ -58,7 +58,6 @@ export async function loadEqLibrary(): Promise<boolean> {
 function apply(state: NodeBaseState, key: string): boolean {
   const library = eqPresetState.library;
   if (!library || !loadPreset(state, library, key)) return false;
-  redrawPopup();
   scheduleNodePreview('eq', state);
   return true;
 }
