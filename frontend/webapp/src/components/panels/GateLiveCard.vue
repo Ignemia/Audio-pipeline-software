@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { GateUiConstants } from '../../constants/dspUiConstants';
-import type { NodeBaseState } from '../../types/pipeline';
+import { GATE_STATE_LOOKS } from '../../constants/gateStates';
+import type { GateState, NodeBaseState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
 import { bridge } from '../../workstation/wsState';
 import { calibrateGateRoomFloor } from '../../workstation/wsSync';
@@ -37,15 +38,11 @@ const live = computed(() => {
   };
 });
 
-const stateClasses = computed(() => {
+const stateClass = computed(() => {
   const l = live.value;
-  if (!l) return {};
-  return {
-    'is-open': !l.calibrating && (l.state === 'OPEN' || l.state === 'ATTACK'),
-    'is-hold': l.calibrating || l.state === 'HOLD',
-    'is-release': !l.calibrating && l.state === 'RELEASE',
-    'is-closed': !l.calibrating && l.state === 'CLOSED',
-  };
+  if (!l) return '';
+  // Calibrating looks like holding.
+  return l.calibrating ? GATE_STATE_LOOKS.HOLD.liveClass : GATE_STATE_LOOKS[l.state as GateState]?.liveClass;
 });
 </script>
 
@@ -55,7 +52,7 @@ const stateClasses = computed(() => {
       <span>Live Gate Input Envelope</span>
       <span id="gate-live-db" class="ra-live-value">{{ live ? `${live.envDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
       <span id="gate-live-gr" class="ra-live-value">{{ live && live.grDb !== null ? `GR: ${live.grDb.toFixed(1)} dB` : 'GR: -- dB' }}</span>
-      <span id="gate-live-state-badge" class="ra-gate-state-pill" :class="stateClasses">{{ live ? (live.calibrating ? 'CALIBRATING' : live.state) : 'IDLE' }}</span>
+      <span id="gate-live-state-badge" class="ra-gate-state-pill" :class="stateClass">{{ live ? (live.calibrating ? 'CALIBRATING' : live.state) : 'IDLE' }}</span>
     </div>
     <div class="ra-gate-live-track">
       <div id="gate-live-bar" class="ra-gate-live-fill" :style="live ? { width: `${Math.max(0, Math.min(100, ((live.envDb + 80) / 80) * 100)).toFixed(1)}%` } : undefined"></div>

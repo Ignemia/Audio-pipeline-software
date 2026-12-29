@@ -1,9 +1,10 @@
-"""The webapp's node ids, config modes, speech states and detectors must equal the backend's."""
+"""The webapp's node ids, config modes and live states must equal the backend's."""
 
 import re
 from pathlib import Path
 
 from src.dsp_core import NodeConfigMode, NodeIds, VoiceActivityState
+from src.dsp_nodes.gate.enums import GateState
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 
 SOURCE = Path(__file__).resolve().parents[2] / "frontend" / "webapp" / "src"
@@ -26,6 +27,7 @@ class TestWebappEnumMirrors:
                 ("ConfigMode", {mode.value for mode in NodeConfigMode}),
                 ("VoiceActivityState", {state.value for state in VoiceActivityState}),
                 ("VadBackendId", {backend.value for backend in VadBackendId}),
+                ("GateState", {state.value for state in GateState}),
             ):
                 union = re.search(rf"type {name} =([^;]+);", types)
                 assert union is not None, name

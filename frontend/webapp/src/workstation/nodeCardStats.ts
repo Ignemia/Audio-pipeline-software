@@ -2,8 +2,9 @@
 // committed node state.
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
+import { GATE_STATE_LOOKS } from '../constants/gateStates';
 import { AecUiConstants, AncUiConstants, LevelMeterUiConstants } from '../constants/dspUiConstants';
-import type { NodeBaseState, NodeId } from '../types/pipeline';
+import type { GateState, NodeBaseState, NodeId } from '../types/pipeline';
 import { num, numOrNull, record, text } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
 import type { DenoiseHealth } from './denoiseApi';
@@ -257,9 +258,7 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, nodeState: No
     else {
       const custom = record(record(metrics.gate).custom_metrics);
       const gateState = text(custom.gate_state).toUpperCase();
-      if (gateState === 'OPEN' || gateState === 'ATTACK') view.badge = 'OPEN';
-      else if (gateState === 'HOLD') view.badge = 'HOLD';
-      else if (gateState === 'CLOSED' || gateState === 'RELEASE') view.badge = 'GATED';
+      view.badge = GATE_STATE_LOOKS[gateState as GateState]?.badge ?? view.badge;
     }
   }
   if (type === 'input' || type === 'output') view.meter = { kind: 'level', percent: levelPercent(telem, type) };

@@ -44,6 +44,7 @@ let telemetryTimerId: number | null = null;
 let healthTimerId: number | null = null;
 let lastEngineStatus: EngineStatus | '' = ''; // KD-017: toast when the mic is lost and when it comes back
 const ENGINE_INPUT_LOST: EngineStatus = 'INPUT_LOST';
+const ENGINE_RUNNING: EngineStatus = 'RUNNING';
 let stopDeviceWatch: (() => void) | null = null;
 const telemetryStream = new TelemetryStreamClient();
 let pendingPacket: Record<string, unknown> | null = null;
@@ -252,7 +253,7 @@ function noteEngineStatus(raw: unknown): boolean {
   const status = text(raw) as EngineStatus | '';
   if (status === ENGINE_INPUT_LOST && lastEngineStatus !== ENGINE_INPUT_LOST) {
     showToast('🎙️ Microphone stream stopped. Reconnecting…', 'error', TOAST_MIC_LOST_MS);
-  } else if (status === 'RUNNING' && lastEngineStatus === ENGINE_INPUT_LOST) {
+  } else if (status === ENGINE_RUNNING && lastEngineStatus === ENGINE_INPUT_LOST) {
     showToast('🎙️ Microphone reconnected', 'success');
   }
   lastEngineStatus = status;

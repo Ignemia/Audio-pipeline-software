@@ -114,6 +114,9 @@ export interface DspHealthState {
 /** A speech detector; mirrors VadBackendId in src/dsp_nodes/speech_gate/enums.py. */
 export type VadBackendId = 'silero_onnx' | 'resonant_cnn' | 'heuristic';
 
+/** The phase of the noise gate; mirrors GateState in src/dsp_nodes/gate/enums.py. */
+export type GateState = 'CLOSED' | 'ATTACK' | 'OPEN' | 'HOLD' | 'RELEASE';
+
 /** Which pins a card has. */
 export type NodePinLayout = 'out' | 'in' | 'in-out' | 'two-in';
 
