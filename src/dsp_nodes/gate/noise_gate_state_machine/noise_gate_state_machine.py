@@ -80,12 +80,14 @@ class NoiseGateStateMachine:
         out_gain: np.ndarray,
         count: int,
     ) -> GateState:
-        """Generate per-sample linear gain envelope into out_gain[:count] and return end state."""
+        """Generate per-sample linear gain envelope into out_gain[:count] and return end state.
+
+        close_db is at most open_db, as AmbientNoiseFloorTracker gives it.
+        """
         try:
             if count <= 0:
                 return self.__m_state
 
-            close_eff = open_db if open_db < close_db else close_db
             env_view = env_db[:count]
             out_view = out_gain[:count]
             floor_lin = self.__m_floor_linear
@@ -97,7 +99,7 @@ class NoiseGateStateMachine:
                 out_view.fill(np.float32(floor_lin))
                 return GateState.CLOSED
 
-            if self.__m_state == GateState.OPEN and float(np.min(env_view)) >= close_eff:
+            if self.__m_state == GateState.OPEN and float(np.min(env_view)) >= close_db:
                 self.__m_gain = DspConstants.UNITY
                 out_view.fill(np.float32(DspConstants.UNITY))
                 return GateState.OPEN
@@ -120,7 +122,7 @@ class NoiseGateStateMachine:
             for idx, lvl in enumerate(env_view.tolist()):
                 # First the state for this sample, then one ballistics step in that state.
                 if state is opened:
-                    if lvl < close_eff:
+                    if lvl < close_db:
                         if hold_total > 0:
                             state = holding
                             hold_rem = hold_total - 1
@@ -135,7 +137,7 @@ class NoiseGateStateMachine:
                     else:
                         state = releasing
                 elif state is attacking:
-                    if lvl < close_eff:
+                    if lvl < close_db:
                         state = releasing
                 elif lvl >= open_db:  # closed or releasing
                     state = attacking
