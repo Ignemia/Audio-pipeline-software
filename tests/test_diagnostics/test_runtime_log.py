@@ -119,15 +119,17 @@ class TestRuntimeLog:
         finally:
             RuntimeLog.s_Shutdown()
 
-    def test_unhandled_thread_exception_logged_as_critical(self, tmp_path: Path) -> None:
+    def test_unhandled_thread_exception_logged_as_critical(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """An exception escaping a worker thread is written as CRITICAL with its traceback."""
         try:
-            saved_hook = threading.excepthook
+
             def ignore_excepthook(_args: object) -> None:
                 """Suppress default stderr traceback printing during the test."""
                 return None
 
-            threading.excepthook = ignore_excepthook
+            monkeypatch.setattr(threading, "excepthook", ignore_excepthook)
             RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
             assert RuntimeLog.s_Start()
 
@@ -143,8 +145,6 @@ class TestRuntimeLog:
             assert "CRITICAL" in text
             assert "RuntimeError: worker exploded" in text
             assert "doomed-worker" in text
-            RuntimeLog.s_Shutdown()
-            threading.excepthook = saved_hook
         except Exception:
             raise
         finally:
