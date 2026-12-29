@@ -4,7 +4,7 @@ from typing import Any
 
 import numpy as np
 
-from tests.support.m13_plan_loader import M13PlanLoader
+from src.dsp_nodes.speech_gate import SpeechGateNode, VadExecutionMode
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 
@@ -12,26 +12,14 @@ class SpeechGateHarness:
     """Builds SpeechGateNode(sample_rate, runner, execution_mode) and drives it."""
 
     @staticmethod
-    def s_NodeClass() -> Any:
-        """Return SpeechGateNode or skip."""
-        try:
-            return M13PlanLoader.s_Require(SpeechGateTestConstants.MODULE_NODES, "SpeechGateNode")
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @staticmethod
     def s_Make(
         runner: Any, params: dict[str, Any] | None = None, rate: int = SpeechGateTestConstants.RATE
     ) -> Any:
         """Build a SYNCHRONOUS node around runner and apply params (asserts they commit)."""
         try:
-            node_cls = SpeechGateHarness.s_NodeClass()
-            mode_cls = M13PlanLoader.s_Require(
-                SpeechGateTestConstants.MODULE_NODES, "VadExecutionMode"
+            node = SpeechGateNode(
+                sample_rate=rate, runner=runner, execution_mode=VadExecutionMode.SYNCHRONOUS
             )
-            node = node_cls(sample_rate=rate, runner=runner, execution_mode=mode_cls.SYNCHRONOUS)
             if params:
                 res = node.m_apply_parameter_batch(params)
                 assert res.m_is_ok(), res.m_get_message()

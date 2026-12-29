@@ -2,8 +2,8 @@
 
 import math
 
-from tests.support.m13_plan_loader import M13PlanLoader
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from src.dsp_core import VoiceActivityState
+from src.dsp_nodes.speech_gate import SpeechGateStateMachine
 
 HOP_MS = 32.0
 
@@ -21,11 +21,9 @@ class TestSpeechGateStateMachine:
     ) -> tuple:
         """Build a configured FSM and return (fsm, VoiceActivityState enum)."""
         try:
-            cls = M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateStateMachine")
-            states = M13PlanLoader.s_Require(K.MODULE_CORE, "VoiceActivityState")
-            fsm = cls()
+            fsm = SpeechGateStateMachine()
             assert fsm.m_configure(on, off, onset, hold, hang)
-            return fsm, states
+            return fsm, VoiceActivityState
         except Exception:
             raise
         finally:

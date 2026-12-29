@@ -1,11 +1,10 @@
 """GateFadeEnvelope: raised-cosine click-free gain (plan G2)."""
 
 import math
-from typing import Any
 
 import numpy as np
 
-from tests.support.m13_plan_loader import M13PlanLoader
+from src.dsp_nodes.speech_gate import GateFadeEnvelope
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 
 FLOOR_DB = -120.0
@@ -15,11 +14,12 @@ class TestGateFadeEnvelope:
     """Ramp durations, slope bound, floor, forced fades."""
 
     @staticmethod
-    def c_Make(attack: float = 5.0, release: float = 40.0, floor_db: float = FLOOR_DB) -> Any:
+    def c_Make(
+        attack: float = 5.0, release: float = 40.0, floor_db: float = FLOOR_DB
+    ) -> GateFadeEnvelope:
         """Build a closed envelope at 48 kHz."""
         try:
-            cls = M13PlanLoader.s_Require(K.MODULE_NODES, "GateFadeEnvelope")
-            env = cls()
+            env = GateFadeEnvelope()
             assert env.m_configure(K.RATE, attack, release, floor_db)
             assert env.m_reset(False)
             return env

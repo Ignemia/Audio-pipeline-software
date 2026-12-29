@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from tests.support.m13_plan_loader import M13PlanLoader
+from src.dsp_nodes.speech_gate import VadBackendId, VadRunnerFactory
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 
@@ -15,18 +15,14 @@ class VadRunnerFixtures:
 
     @staticmethod
     def s_Make(backend: str, model_path: str = "") -> Any:
-        """Create a runner through VadRunnerFactory or skip (absent code / model / onnxruntime)."""
+        """Create a runner through VadRunnerFactory or skip (absent model / onnxruntime)."""
         try:
-            factory = M13PlanLoader.s_Require(
-                SpeechGateTestConstants.MODULE_NODES, "VadRunnerFactory"
-            )
-            ids = M13PlanLoader.s_Require(SpeechGateTestConstants.MODULE_NODES, "VadBackendId")
             if (
                 backend == SpeechGateTestConstants.BACKEND_SILERO
                 and importlib.util.find_spec("onnxruntime") is None
             ):
                 pytest.skip("onnxruntime not installed")
-            res = factory.s_Create(ids.s_TryFromStr(backend), model_path)
+            res = VadRunnerFactory.s_Create(VadBackendId.s_TryFromStr(backend), model_path)
             if res.m_is_err():
                 pytest.skip(f"backend {backend} unavailable: {res.m_get_message()}")
             return res.m_get_data()

@@ -1,22 +1,20 @@
 """M10 S3: ParametricCrossfader equal-gain linear crossfade (dsp_math)."""
 
-from typing import Any
 
 import numpy as np
 
+from src.dsp_math import ParametricCrossfader
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
-from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 
 class TestParametricCrossfader:
     """T-XF-01..04."""
 
     @staticmethod
-    def c_Make(fs: int) -> Any:
-        """Build a crossfader for fs with the M10 slope-fade length, or skip until it exists."""
+    def c_Make(fs: int) -> ParametricCrossfader:
+        """Build a crossfader for fs with the M10 slope-fade length."""
         try:
-            cls = MilestonePlanLoader.s_Require(K.MILESTONE, K.MOD_MATH, "ParametricCrossfader")
-            return cls(fs, K.SLOPE_XFADE_MS, K.BLOCK)
+            return ParametricCrossfader(fs, K.SLOPE_XFADE_MS, K.BLOCK)
         except Exception:
             raise
         finally:

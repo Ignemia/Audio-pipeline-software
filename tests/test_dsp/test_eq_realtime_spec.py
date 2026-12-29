@@ -7,8 +7,8 @@ from typing import Any
 import numpy as np
 import pytest
 
+from src.dsp_nodes.eq import EqDesigner
 from tests.support.eq_probe import EqProbe
-from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 
 class TestEqRealtimeSpec:
@@ -80,8 +80,7 @@ class TestEqRealtimeSpec:
     ) -> None:
         """EQ-R12: with the worker running, design happens on another thread."""
         try:
-            designer = MilestonePlanLoader.s_Require("M14", "src.dsp_nodes.eq", "EqDesigner")
-            original = designer.s_Design
+            original = EqDesigner.s_Design
             threads: list[int] = []
 
             def spy(settings: Any, sample_rate: int) -> Any:
@@ -95,7 +94,7 @@ class TestEqRealtimeSpec:
                     pass
 
             node = EqProbe.c_Configured(list(EqProbe.BANDS_10), [0.0] * 10)
-            monkeypatch.setattr(designer, "s_Design", staticmethod(spy))
+            monkeypatch.setattr(EqDesigner, "s_Design", staticmethod(spy))
             tone = self.c_Sine()[: EqProbe.BLOCK]
             assert node.m_start_async_worker().m_is_ok()
             try:

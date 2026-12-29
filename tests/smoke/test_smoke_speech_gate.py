@@ -4,11 +4,10 @@ import numpy as np
 import pytest
 
 from src.dsp_core import VoiceActivityState
-from src.dsp_nodes.speech_gate import SpeechGateTelemetryKeys
+from src.dsp_nodes.speech_gate import SpeechGateNode, SpeechGateTelemetryKeys
 from tests.smoke.smoke_constants import SmokeConstants
 from tests.smoke.smoke_signals import SmokeSignals
 from tests.smoke.utils import Smoke_Rms_Db, Smoke_Run_Blocks
-from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 
@@ -21,8 +20,7 @@ class TestSmokeSpeechGate:
     def test_vocal_passes_and_silence_is_gated(self) -> None:
         """Real vocal audio is audible after the gate; quiet noise after it closes the gate."""
         try:
-            cls = M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
-            node = cls(sample_rate=SmokeConstants.RATE)
+            node = SpeechGateNode(sample_rate=SmokeConstants.RATE)
             assert node.m_apply_parameter_batch({K.KEY_BACKEND: K.BACKEND_HEURISTIC}).m_is_ok()
             clip = SmokeSignals.s_Vocal()
             out = Smoke_Run_Blocks(node, clip)

@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from tests.support.m13_plan_loader import M13PlanLoader
+from src.dsp_nodes.speech_gate import VadModelRunner
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 from tests.support.vad_runner_fixtures import VadRunnerFixtures as F
 
@@ -59,8 +59,7 @@ class TestVadRunnerContract:
                 "m_reset",
             ):
                 assert callable(getattr(r, name)), name
-            base = M13PlanLoader.s_Require(K.MODULE_NODES, "VadModelRunner")
-            missing = [n for n in dir(base) if n.startswith("m_") and not hasattr(r, n)]
+            missing = [n for n in dir(VadModelRunner) if n.startswith("m_") and not hasattr(r, n)]
             assert missing == [], missing
         except Exception:
             raise

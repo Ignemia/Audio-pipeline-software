@@ -4,10 +4,6 @@
 class M10HpfTestConstants:
     """Values taken from docs/plans/m10_high_pass_filter_plan.md v2.1 and the 2026-12-07 audit."""
 
-    MILESTONE: str = "M10"
-    MOD_MATH: str = "src.dsp_math"
-    MOD_HPF: str = "src.dsp_nodes.highpass"
-    MOD_CORE: str = "src.dsp_core"
 
     FS: int = 48000
     FS_LIST: tuple[int, ...] = (44100, 48000, 96000)

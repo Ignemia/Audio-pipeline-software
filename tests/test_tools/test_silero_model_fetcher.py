@@ -1,7 +1,9 @@
 """SileroModelFetcher: explicit, verified, never-implicit model download (Q2)."""
 
 import hashlib
+import importlib
 import socket
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -9,8 +11,8 @@ from typing import Any
 import pytest
 
 from src.dsp_inference import ModelAssetCatalog, ModelAssetId, PinnedModelFetcher
-from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from tools.model_fetcher import SileroModelFetcher
 
 PAYLOAD = b"pretend-onnx-bytes"
 
@@ -22,8 +24,7 @@ class TestSileroModelFetcher:
     def c_Make(opener: Callable[[str], bytes], sha: str) -> Any:
         """Build a fetcher with an injected opener (no network)."""
         try:
-            cls = M13PlanLoader.s_Require(K.MODULE_TOOLS_FETCHER, "SileroModelFetcher")
-            return cls(
+            return SileroModelFetcher(
                 url="https://example.invalid/silero_vad.onnx", expected_sha256=sha, opener=opener
             )
         except Exception:
@@ -73,7 +74,10 @@ class TestSileroModelFetcher:
                 raise AssertionError("network access at import time")
 
             monkeypatch.setattr(socket, "socket", deny)
-            M13PlanLoader.s_Require(K.MODULE_TOOLS_FETCHER, "SileroModelFetcher")
+            package = K.MODULE_TOOLS_FETCHER
+            for name in [n for n in sys.modules if f"{n}.".startswith(f"{package}.")]:
+                monkeypatch.delitem(sys.modules, name)
+            assert importlib.import_module(package).SileroModelFetcher
         except Exception:
             raise
         finally:
@@ -82,7 +86,6 @@ class TestSileroModelFetcher:
     def test_weights_are_git_ignored_not_redistributed(self) -> None:
         """.gitignore excludes assets/models/*.onnx and the repo tracks no .onnx weights."""
         try:
-            M13PlanLoader.s_Require(K.MODULE_TOOLS_FETCHER, "SileroModelFetcher")
             root = Path(__file__).resolve().parents[2]
             ignore = (root / ".gitignore").read_text(encoding="utf-8")
             assert "assets/models/*.onnx" in ignore

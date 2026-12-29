@@ -4,9 +4,6 @@
 class SpeechGateTestConstants:
     """Literals follow docs/plans/m13_neural_speech_gate_plan.md sections 3-5."""
 
-    MODULE_NODES: str = "src.dsp_nodes.speech_gate"
-    MODULE_CORE: str = "src.dsp_core"
-    MODULE_MATH: str = "src.dsp_math"
     MODULE_TOOLS_FETCHER: str = "tools.model_fetcher"
     RATE: int = 48000
     MODEL_RATE: int = 16000

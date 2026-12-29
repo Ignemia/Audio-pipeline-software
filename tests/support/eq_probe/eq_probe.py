@@ -6,8 +6,7 @@ import numpy as np
 from scipy.interpolate import PchipInterpolator
 
 from src.dsp_core import NodeConfigMode
-from src.dsp_nodes.eq import EqPresetCatalog, VoicePitch
-from tests.support.milestone_plan_loader import MilestonePlanLoader
+from src.dsp_nodes.eq import EqNode, EqPresetCatalog, VoicePitch
 
 
 class EqProbe:
@@ -85,8 +84,7 @@ class EqProbe:
     def c_Node(cls) -> Any:
         """A fresh EqNode."""
         try:
-            node_cls = MilestonePlanLoader.s_Require("M14", "src.dsp_nodes.eq", "EqNode")
-            return node_cls(sample_rate=cls.RATE)
+            return EqNode(sample_rate=cls.RATE)
         except Exception:
             raise
         finally:

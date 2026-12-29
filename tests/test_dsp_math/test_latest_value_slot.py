@@ -4,8 +4,7 @@ import sys
 import threading
 import time
 
-from tests.support.m13_plan_loader import M13PlanLoader
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from src.dsp_math import LatestValueSlot
 
 
 class TestLatestValueSlot:
@@ -14,7 +13,7 @@ class TestLatestValueSlot:
     def test_initial_publish_read_and_reset(self) -> None:
         """Slot starts at (0.0, 0); publish updates both; reset restores."""
         try:
-            slot = M13PlanLoader.s_Require(K.MODULE_MATH, "LatestValueSlot")()
+            slot = LatestValueSlot()
             assert slot.m_read() == (0.0, 0)
             slot.m_publish(0.75, 3)
             assert slot.m_read() == (0.75, 3)
@@ -27,7 +26,7 @@ class TestLatestValueSlot:
     def test_reads_are_never_torn_under_contention(self) -> None:
         """A reader running against a fast writer always sees p == seq / 1000."""
         try:
-            slot = M13PlanLoader.s_Require(K.MODULE_MATH, "LatestValueSlot")()
+            slot = LatestValueSlot()
             stop = threading.Event()
             published = threading.Event()
 

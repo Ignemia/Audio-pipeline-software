@@ -3,27 +3,23 @@
 import time
 from pathlib import Path
 
-import pytest
-
 from tests.support.m11_gate_api_harness import M11GateApiHarness
-from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 from tests.support.sse_test_client import SseTestClient
 
 
 class TestM13VadHookApi:
-    """Routes are skipped until the speech gate and its broadcaster exist."""
+    """Routes of the speech gate and its broadcaster."""
 
     @staticmethod
     def c_Harness(tmp_path: Path) -> M11GateApiHarness:
-        """Boot the harness, or skip when the status route is not registered yet."""
+        """Boot the harness; the status route must be registered."""
         try:
-            M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
             h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
             code, _ = h.m_request_json("GET", K.ROUTE_STATUS)
-            if code == 404:
+            if code != 200:
                 h.m_shutdown()
-                pytest.skip("M13 VAD hook routes not implemented yet")
+            assert code == 200, "the VAD hook status route is gone"
             return h
         except Exception:
             raise

@@ -6,8 +6,7 @@ import numpy as np
 import pytest
 from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
 
-from src.dsp_math import CurveInterpolatorFactory, CurveType
-from tests.support.milestone_plan_loader import MilestonePlanLoader
+from src.dsp_math import CurveInterpolatorFactory, CurveKnots, CurveType
 
 X = np.array([5.0, 6.0, 7.5, 8.0, 10.0, 12.0, 14.0])
 Y = np.array([-6.0, 2.0, 2.0, 12.0, -9.0, 0.0, 6.0])
@@ -29,17 +28,14 @@ class TestCurveInterpolators:
     ) -> Any:
         """Evaluate the factory's curve of a type."""
         try:
-            req = MilestonePlanLoader.s_Require
-            knots_cls = req("M14", "src.dsp_math", "CurveKnots")
-            factory = req("M14", "src.dsp_math", "CurveInterpolatorFactory")
-            curve_type = req("M14", "src.dsp_math", "CurveType")(name)
-            knots = knots_cls(
+            curve_type = CurveType(name)
+            knots = CurveKnots(
                 x,
                 y,
                 np.zeros_like(x) if slopes is None else slopes,
                 np.zeros(len(x), dtype=bool) if manual is None else manual,
             )
-            return factory.s_Create(curve_type).m_evaluate(knots, query)
+            return CurveInterpolatorFactory.s_Create(curve_type).m_evaluate(knots, query)
         except Exception:
             raise
         finally:

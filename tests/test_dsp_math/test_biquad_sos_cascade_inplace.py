@@ -1,14 +1,12 @@
 """M10 S1: BiquadSosCascade same-shape coefficient updates are in place and allocation-free."""
 
 import tracemalloc
-from typing import Any
 
 import numpy as np
 from scipy import signal
 
 from src.dsp_math import BiquadSosCascade
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
-from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 
 class TestBiquadSosCascadeInPlace:
@@ -27,10 +25,7 @@ class TestBiquadSosCascadeInPlace:
     def test_t_bsc_01_section_count_and_output_unchanged(self) -> None:
         """T-BSC-01: m_get_section_count exists; output equals scipy sosfilt with carried state."""
         try:
-            MilestonePlanLoader.s_RequireMethod(
-                K.MILESTONE, BiquadSosCascade, "m_get_section_count"
-            )
-            casc: Any = BiquadSosCascade()
+            casc = BiquadSosCascade()
             sos = self.c_Sos(K.DEFAULT_CUTOFF_HZ)
             assert casc.m_set_sos(sos)
             assert casc.m_get_section_count() == 2
@@ -48,13 +43,10 @@ class TestBiquadSosCascadeInPlace:
     def test_t_bsc_02_same_shape_update_preserves_state(self) -> None:
         """T-BSC-02: a same-shape m_set_sos keeps zi (no reset) so output continues from history."""
         try:
-            MilestonePlanLoader.s_RequireMethod(
-                K.MILESTONE, BiquadSosCascade, "m_get_section_count"
-            )
             sos_a = self.c_Sos(K.DEFAULT_CUTOFF_HZ)
             sos_b = self.c_Sos(K.DEFAULT_CUTOFF_HZ + 1.0)
             x = np.random.default_rng(2).standard_normal(2 * K.BLOCK).astype(np.float32)
-            casc: Any = BiquadSosCascade()
+            casc = BiquadSosCascade()
             casc.m_set_sos(sos_a)
             out = np.zeros_like(x)
             casc.m_process_into(x[: K.BLOCK], out[: K.BLOCK])
@@ -71,10 +63,7 @@ class TestBiquadSosCascadeInPlace:
     def test_t_bsc_03_same_shape_update_allocation_free(self) -> None:
         """T-BSC-03: repeated same-shape m_set_sos does not grow the heap."""
         try:
-            MilestonePlanLoader.s_RequireMethod(
-                K.MILESTONE, BiquadSosCascade, "m_get_section_count"
-            )
-            casc: Any = BiquadSosCascade()
+            casc = BiquadSosCascade()
             sos_a = self.c_Sos(K.DEFAULT_CUTOFF_HZ)
             sos_b = self.c_Sos(K.DEFAULT_CUTOFF_HZ * 2.0)
             casc.m_set_sos(sos_a)

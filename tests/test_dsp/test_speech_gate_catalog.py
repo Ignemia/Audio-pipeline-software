@@ -2,8 +2,6 @@
 
 from src.dsp_core import NodeImplementationStatus
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
-from tests.support.m13_plan_loader import M13PlanLoader
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 
 
 class TestSpeechGateCatalog:
@@ -12,7 +10,6 @@ class TestSpeechGateCatalog:
     def test_registered_implemented_and_default_location_after_aec_and_gate(self) -> None:
         """If in the default chain it sits right after gate (which follows aec); else optional."""
         try:
-            M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
             by_id = {e.m_meta.m_node_id: e.m_meta for e in DefaultNodeCatalog.s_Entries()}
             meta = by_id["speech_gate"]
             assert meta.m_implementation_status == NodeImplementationStatus.IMPLEMENTED
