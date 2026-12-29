@@ -127,7 +127,8 @@ class TestStallsAndRestarts:
                     model.m_gate.clear()
                 if index == 16:
                     model.m_gate.set()
-                    time.sleep(0.5)  # the blocked block ends on the model's thread
+                    blocked = vars(engine)["_MlxInworldEngine__m_pending"]
+                    assert blocked.result(timeout=10.0) is not None  # it has ended
                 part = slice(index * DenoiseHarness.HOP, (index + 1) * DenoiseHarness.HOP)
                 engine.m_process_hop(noise[part], out[part])
             delay = engine.m_get_core_latency_samples()

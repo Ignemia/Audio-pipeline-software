@@ -23,6 +23,7 @@ from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 BLOCK = 480
 ALLOC_BUDGET_BYTES = 2048
 BLOCKED_CALL_S = 1.0  # a call that waits for the frozen engine takes 30 s
+HOP_WAIT_S = 10.0  # only reached when the worker thread does not run
 LARGE_BLOCKS = (2048, 4096, 8192, 16384)
 # The scripted engine and the first hop take this much, whatever the size of the block.
 FAKE_ENGINE_BYTES = 20_000
@@ -174,16 +175,20 @@ class TestDenoiseNode:
             pass
 
     def test_worker_thread_delivers_the_clean_voice(self) -> None:
-        """Paced like a sound card, the threaded path plays the engine's output."""
-        node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=0.25)), {})
+        """Fed no faster than the engine takes it, the threaded path plays its output."""
+        engine = FakeDenoiseEngine(gain=0.25)
+        node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine), {})
         try:
             assert node.m_start_async_worker().m_is_ok()
             tone = DenoiseHarness.s_Tone(1.0)
             out = np.zeros_like(tone)
-            began = time.perf_counter()
             for index in range(0, tone.size, BLOCK):
-                time.sleep(max(began + index / DenoiseHarness.RATE - time.perf_counter(), 0.0))
                 out[index : index + BLOCK] = node.m_process(tone[index : index + BLOCK].copy())
+                wanted_hops = (index + BLOCK) // DenoiseHarness.HOP
+                deadline = time.perf_counter() + HOP_WAIT_S
+                while engine.m_hops < wanted_hops and time.perf_counter() < deadline:
+                    time.sleep(0.001)
+                assert engine.m_hops >= wanted_hops
             half = tone.size // 2
             ratio = float(np.sqrt(np.mean(out[half:] ** 2) / np.mean(tone[half:] ** 2)))
             assert ratio == pytest.approx(0.25, abs=0.05)
