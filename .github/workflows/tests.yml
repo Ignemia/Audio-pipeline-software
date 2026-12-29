@@ -86,6 +86,13 @@ jobs:
           git add --all -- frontend/webapp/dist
           git diff --cached --stat --exit-code -- frontend/webapp/dist
 
+      # The deck is opened from the committed files; its data is checked by the lint job.
+      - name: The committed documentation deck is the build of these sources
+        shell: bash
+        run: |
+          git add --all -- docs/plans/index.html docs/plans/assets
+          git diff --cached --stat --exit-code -- docs/plans/index.html docs/plans/assets
+
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})
     runs-on: ${{ matrix.os }}

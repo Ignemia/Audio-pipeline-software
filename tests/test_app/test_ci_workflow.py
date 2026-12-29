@@ -1,4 +1,4 @@
-"""The GitHub workflow fails when it should: first failing command, stale webapp build."""
+"""The GitHub workflow fails when it should: first failing command, stale built pages."""
 
 import re
 from pathlib import Path
@@ -34,13 +34,14 @@ class TestCiWorkflow:
         finally:
             pass
 
-    def test_a_forgotten_webapp_build_fails(self) -> None:
-        """After its build, the frontend job compares dist with the committed one."""
+    def test_a_forgotten_build_fails(self) -> None:
+        """After its build, the frontend job compares webapp and deck with the committed ones."""
         try:
             steps = self.c_Steps()
             build = next(i for i, step in enumerate(steps) if "frontend run build" in step)
-            compare = r"git diff --cached .*--exit-code -- frontend/webapp/dist"
-            assert any(re.search(compare, step) for step in steps[build + 1 :])
+            for built in ("frontend/webapp/dist", "docs/plans/index.html docs/plans/assets"):
+                compare = rf"git diff --cached .*--exit-code -- {built}"
+                assert any(re.search(compare, step) for step in steps[build + 1 :]), built
             checkout = next(i for i, step in enumerate(steps) if "core.autocrlf false" in step)
             assert "actions/checkout" in steps[checkout + 1]
             assert checkout < build
