@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { MUTE_LABEL, PASS_THROUGH_LABEL, SPEECH_GATE_FAIL_LABEL } from '../../constants/settingLabels';
 import { SpeechGateUiConstants } from '../../constants/speechGateUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
@@ -172,8 +173,8 @@ function setOpenThreshold(value: number): void {
           label: 'Level when closed', help: 'sgate_floor', value: settings.floorDb, ...SpeechGateUiConstants.FLOOR_SLIDER,
           text: settings.floorDb <= SpeechGateUiConstants.FLOOR_SLIDER.min ? 'Full Mute' : `${Math.round(settings.floorDb)} dB`
         }" @change="nodeState.floorDb = $event" />
-        <RaParamChoice label="If detection fails" help="sgate_fail_policy"
-          :options="[{ value: 'fail_open', label: 'Let my mic through' }, { value: 'fail_closed', label: 'Mute' }]"
+        <RaParamChoice :label="SPEECH_GATE_FAIL_LABEL" help="sgate_fail_policy"
+          :options="[{ value: 'fail_open', label: PASS_THROUGH_LABEL }, { value: 'fail_closed', label: MUTE_LABEL }]"
           :value="settings.failPolicy === 'fail_closed' ? 'fail_closed' : 'fail_open'"
           @change="applyPopupToggle('failPolicy', $event)" />
         <RaParamChoice class="ra-param-card--wide" label="Push-to-Talk Release Alignment" help="sgate_ptt_align"

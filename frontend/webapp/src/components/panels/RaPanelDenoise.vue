@@ -7,6 +7,7 @@ import {
   DENOISE_DEMANDING, DENOISE_LIMIT_MAX_DB, DENOISE_LIMIT_MIN_DB, DENOISE_PRESETS, DENOISE_STABILITY_MAX_MS,
   DENOISE_FALLBACK_ENGINE, denoisePresetFor, denoisePresetValues, denoiseStrengthText, type DenoisePresetId,
 } from '../../constants/denoiseConstants';
+import { DENOISE_FAIL_LABEL, MUTE_LABEL, PASS_THROUGH_LABEL } from '../../constants/settingLabels';
 import { denoiseStore, refreshDenoiseStatus } from '../../workstation/denoiseStore';
 import { refreshHardware } from '../../workstation/hardwareStore';
 import { usePolling } from '../../workstation/polling';
@@ -88,8 +89,8 @@ function setPreset(id: DenoisePresetId | 'custom'): void {
           <div v-if="priorityRefused" id="ra-denoise-priority-refused" class="ra-hint" :title="priorityRefused">Windows did not allow this, so your game goes first.</div>
         </div>
         <template v-if="adv">
-          <RaParamChoice label="When the PC can't keep up" help="denoise_fail"
-            :options="[{ value: 'dry', label: 'Let my mic through' }, { value: 'mute', label: 'Mute' }]"
+          <RaParamChoice :label="DENOISE_FAIL_LABEL" help="denoise_fail"
+            :options="[{ value: 'dry', label: PASS_THROUGH_LABEL }, { value: 'mute', label: MUTE_LABEL }]"
             :value="settings.failPolicy === 'mute' ? 'mute' : 'dry'" @change="applyPopupToggle('failPolicy', $event)" />
           <RaParamSlider :slider="{
             inputId: 'ra-slider-denoise-stability', label: 'Extra stability buffer', help: 'denoise_stability',

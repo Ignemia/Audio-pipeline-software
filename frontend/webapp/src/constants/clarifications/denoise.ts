@@ -1,5 +1,6 @@
 // The help texts of the settings of AI Denoise.
 import type { ParamClarification } from '../clarifications.ts';
+import { DENOISE_FAIL_LABEL, MUTE_LABEL, PASS_THROUGH_LABEL } from '../settingLabels.ts';
 
 export const DENOISE_CLARIFICATIONS = {
   denoise_model: {
@@ -19,13 +20,13 @@ export const DENOISE_CLARIFICATIONS = {
     suggestions: 'Normal room: Balanced (28 dB). Noisy room: Strong (42 dB) or Maximum.'
   },
   denoise_fail: {
-    title: "When the PC can't keep up",
+    title: DENOISE_FAIL_LABEL,
     desc: 'What plays for the moments when the model is too late.',
-    higherTag: 'Mute',
+    higherTag: MUTE_LABEL,
     higher: 'Nothing is heard until noise removal recovers.',
-    lowerTag: 'Let my mic through',
+    lowerTag: PASS_THROUGH_LABEL,
     lower: 'You stay audible: a short gap is as quiet as the sound before it, a longer one has the noise.',
-    suggestions: 'Let my mic through (default).'
+    suggestions: `${PASS_THROUGH_LABEL} (default).`
   },
   denoise_stability: {
     title: 'Extra stability buffer',

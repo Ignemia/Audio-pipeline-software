@@ -1,4 +1,5 @@
 // Addresses, limits and texts of settings export and import.
+import { DENOISE_FAIL_LABEL, SPEECH_GATE_FAIL_LABEL } from './settingLabels';
 import { APP_NOT_RUNNING_TOAST } from './toastConstants';
 
 /** What an import did with a field, in the order of the report; mirrors ImportAction of the app. */
@@ -40,7 +41,7 @@ export class SettingsTransferConstants {
   static KEY_NAMES: Record<string, string> = {
     lookahead: 'Look-ahead', lookaheadMs: 'Look-ahead',
     floor: 'Level when closed', floorDb: 'Level when closed',
-    'speech_gate.failPolicy': 'If detection fails', 'denoise.failPolicy': "When the PC can't keep up",
+    'speech_gate.failPolicy': SPEECH_GATE_FAIL_LABEL, 'denoise.failPolicy': DENOISE_FAIL_LABEL,
     cancelSpeakerLoop: 'Echo cancelling',
     aecStrength: 'Echo cancelling strength',
   };

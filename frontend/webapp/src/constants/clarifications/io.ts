@@ -1,5 +1,6 @@
 // The help texts of the settings of the microphone and the output.
 import type { ParamClarification } from '../clarifications.ts';
+import { STREAM_TARGET_LABEL } from '../settingLabels.ts';
 import { IoUiConstants } from '../ioUiConstants.ts';
 
 export const IO_CLARIFICATIONS = {
@@ -52,7 +53,7 @@ export const IO_CLARIFICATIONS = {
     suggestions: 'Normal (Default)'
   },
   io_stream: {
-    title: 'Stream Into Virtual Input',
+    title: STREAM_TARGET_LABEL,
     desc: 'Sends your finished sound to a virtual cable, so that Discord, OBS or Zoom can use it as a microphone.',
     higherTag: 'Set',
     higher: 'Pick the playback side of the cable here, then pick the matching microphone in the other program.',

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { clampNumber } from '../../../../shared/src/types/common';
 import { SPEECH_GATE_WORDS } from '../../constants/gateStates';
+import { MUTE_LABEL, PASS_THROUGH_LABEL, SPEECH_GATE_FAIL_LABEL } from '../../constants/settingLabels';
 import { SpeechGateUiConstants } from '../../constants/speechGateUiConstants';
 import type { NodeBaseState } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
@@ -91,7 +92,7 @@ const isFallback = computed(() => Boolean(live.value && live.value.isModelMissin
       <span v-if="adv">Inference: <strong id="ra-sgate-live-infer">{{ live && live.inferenceUs !== null ? `${Math.round(live.inferenceUs)} µs` : '-- µs' }}</strong></span>
     </div>
     <div v-if="live && live.hasFault" class="ra-warning">
-      <span>Speech detector fault: "If detection fails" is set to {{ settings.failPolicy === 'fail_closed' ? 'Mute' : 'Let my mic through' }}. Switch the filter off and on again, or restart the app.</span>
+      <span>Speech detector fault: "{{ SPEECH_GATE_FAIL_LABEL }}" is set to {{ settings.failPolicy === 'fail_closed' ? MUTE_LABEL : PASS_THROUGH_LABEL }}. Switch the filter off and on again, or restart the app.</span>
     </div>
     <div v-else-if="live && isFallback && !isModelMissing" class="ra-warning">
       <span>The chosen detector’s model is not loaded, so “{{ detector }}” is in use.</span>

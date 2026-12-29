@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { HARDWARE_POLL_MS } from '../constants/pollingConstants';
+import { STREAM_TARGET_LABEL } from '../constants/settingLabels';
 import { SETTINGS_ONE_PAGE, SETTINGS_SECTIONS, type SettingsSection } from '../constants/settingsLayout';
 import type { ConfigMode } from '../types/pipeline';
 import { hardwareStore, refreshHardware } from '../workstation/hardwareStore';
@@ -78,7 +79,7 @@ usePolling(refreshHardware, HARDWARE_POLL_MS);
           <b>Listening and recording</b>
           <p>In the graph view, the headphones button plays the sound live. The record button captures the raw
             microphone and the filtered sound side by side while you keep listening. To feed Discord, OBS or Zoom, open the
-            <b>Virtual Output</b> card and pick a virtual input under <b>Stream Into Virtual Input</b>.</p>
+            <b>Virtual Output</b> card and pick a virtual input under <b>{{ STREAM_TARGET_LABEL }}</b>.</p>
         </div>
       </div>
       <div v-show="isShown('devices') || isShown('buffer')" class="ra-settings__column">

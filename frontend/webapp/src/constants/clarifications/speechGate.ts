@@ -1,5 +1,6 @@
 // The help texts of the Speech Gate.
 import type { ParamClarification } from '../clarifications.ts';
+import { MUTE_LABEL, PASS_THROUGH_LABEL, SPEECH_GATE_FAIL_LABEL } from '../settingLabels.ts';
 
 export const SPEECH_GATE_CLARIFICATIONS = {
   sgate_sensitivity: {
@@ -45,13 +46,13 @@ export const SPEECH_GATE_CLARIFICATIONS = {
     suggestions: 'Open 0.50 / Close 0.35 (Default)'
   },
   sgate_fail_policy: {
-    title: 'If detection fails',
+    title: SPEECH_GATE_FAIL_LABEL,
     desc: 'What the gate does while the detector is warming up, missing its model, stalled or faulted.',
-    higherTag: 'Let my mic through',
+    higherTag: PASS_THROUGH_LABEL,
     higher: 'Your voice always passes (the gate acts as if off) — safest for calls.',
-    lowerTag: 'Mute',
+    lowerTag: MUTE_LABEL,
     lower: 'Audio stays muted until the detector works — safest for privacy.',
-    suggestions: 'Let my mic through (Default)'
+    suggestions: `${PASS_THROUGH_LABEL} (Default)`
   },
   sgate_backend: {
     title: 'Detector Backend',

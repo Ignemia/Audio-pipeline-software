@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Task 21-002A: stream the master output into an existing virtual input (default None, D5).
 import { OUTPUT_ROUTING_POLL_MS } from '../../constants/pollingConstants';
+import { STREAM_TARGET_LABEL } from '../../constants/settingLabels';
 import { computed, ref } from 'vue';
 import { connection } from '../../workstation/connection';
 import { unlistedReason, withSavedDevice } from '../../workstation/deviceOptions';
@@ -65,10 +66,10 @@ usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => connection.online
 <template>
   <div class="ra-param-card ra-param-card--wide">
     <div class="ra-param-card__head">
-      <span class="ra-param-card__name"><span>Stream Into Virtual Input</span><RaHelpBtn help-key="io_stream" /></span>
+      <span class="ra-param-card__name"><span>{{ STREAM_TARGET_LABEL }}</span><RaHelpBtn help-key="io_stream" /></span>
       <span class="ra-param-card__value ra-vout__status" :class="status.cls">{{ status.text }}</span>
     </div>
-    <select v-select-face aria-label="Stream Into Virtual Input" id="ra-output-dest-select" class="ra-param-card__select" :disabled="!connection.online" :value="outputRouting.masterDevice" @change="onSelect">
+    <select v-select-face :aria-label="STREAM_TARGET_LABEL" id="ra-output-dest-select" class="ra-param-card__select" :disabled="!connection.online" :value="outputRouting.masterDevice" @change="onSelect">
       <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
     </select>
     <div class="ra-vout__row">

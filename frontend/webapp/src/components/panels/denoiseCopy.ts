@@ -1,6 +1,7 @@
 // Plain-language texts of the AI Denoise popup.
 import type { DenoiseDevice, DenoiseModel, DenoiseStatus } from '../../workstation/denoiseApi';
 import { denoiseEngineName } from '../../constants/denoiseConstants';
+import { DENOISE_FAIL_LABEL } from '../../constants/settingLabels';
 
 const NPU_NEEDS_DOWNLOAD = 'The AI processor needs an extra download first.';
 export const NPU_HINT_ON_MODELS_TAB = `${NPU_NEEDS_DOWNLOAD} The command is on the Models tab.`;
@@ -73,7 +74,7 @@ export function priorityWhy(demanding: boolean): string {
 export function priorityEffect(isPrioritized: boolean): string {
   return isPrioritized
     ? 'Noise removal goes first on the graphics card. Your voice has the best chance of staying clean while you play, but your game and other programs on that card may lose some frame rate or stutter.'
-    : 'Your game goes first on the graphics card. When that card is fully busy, parts of your voice may come through unfiltered, or be muted (see "When the PC can\'t keep up" in Advanced).';
+    : `Your game goes first on the graphics card. When that card is fully busy, parts of your voice may come through unfiltered, or be muted (see "${DENOISE_FAIL_LABEL}" in Advanced).`;
 }
 
 /** Whether the choice needs a restart, or why the restart was refused. */
