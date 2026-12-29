@@ -15,7 +15,7 @@ class BiquadSosCascade:
         """Initialize empty SOS coefficient and state arrays."""
         try:
             self.__m_sos: np.ndarray = np.empty((0, self.SOS_COLUMNS), dtype=np.float64)
-            self.__m_zi: np.ndarray = np.empty((0, 2), dtype=np.float64)
+            self.__m_filter_state: np.ndarray = np.empty((0, 2), dtype=np.float64)
             self.__m_sections: int = 0
         except Exception as exc:
             raise RuntimeError("Failed to initialize BiquadSosCascade") from exc
@@ -35,7 +35,7 @@ class BiquadSosCascade:
                 np.copyto(self.__m_sos, arr)
                 return True
             self.__m_sos = arr.copy()
-            self.__m_zi = np.zeros((sec, 2), dtype=np.float64)
+            self.__m_filter_state = np.zeros((sec, 2), dtype=np.float64)
             self.__m_sections = sec
             return True
         except Exception:
@@ -56,7 +56,7 @@ class BiquadSosCascade:
         """Zero out DF2T section state registers."""
         try:
             if self.__m_sections > 0:
-                self.__m_zi.fill(DspConstants.ZERO)
+                self.__m_filter_state.fill(DspConstants.ZERO)
             return True
         except Exception:
             return False
@@ -77,9 +77,9 @@ class BiquadSosCascade:
             out_f64, zf = signal.sosfilt(
                 self.__m_sos,
                 np.asarray(src[:n], dtype=np.float64),
-                zi=self.__m_zi,
+                zi=self.__m_filter_state,
             )
-            self.__m_zi[:, :] = zf
+            self.__m_filter_state[:, :] = zf
             np.copyto(dst[:n], out_f64, casting="unsafe")
             return n
         except Exception as exc:

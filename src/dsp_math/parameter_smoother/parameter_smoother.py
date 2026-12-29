@@ -25,11 +25,11 @@ class ParameterSmoother:
             self.__m_current: float = float(initial_value)
             self.__m_target: float = float(initial_value)
             self.__m_alpha: float = DspConstants.ZERO
-            self.__m_b: np.ndarray = np.array([DspConstants.UNITY], dtype=np.float64)
-            self.__m_a: np.ndarray = np.array(
+            self.__m_numerator: np.ndarray = np.array([DspConstants.UNITY], dtype=np.float64)
+            self.__m_denominator: np.ndarray = np.array(
                 [DspConstants.UNITY, DspConstants.ZERO], dtype=np.float64
             )
-            self.__m_zi: np.ndarray = np.zeros(1, dtype=np.float64)
+            self.__m_filter_state: np.ndarray = np.zeros(1, dtype=np.float64)
             self.__m_ones_scratch: np.ndarray = np.ones(
                 DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY,
                 dtype=np.float64,
@@ -51,9 +51,9 @@ class ParameterSmoother:
             self.__m_smooth_ms = clamped_ms
             self.__m_alpha = DspUnitConverter.s_TimeMsToCoeff(clamped_ms, self.__m_sample_rate)
             one_minus_alpha = DspConstants.UNITY - self.__m_alpha
-            self.__m_b[0] = one_minus_alpha
-            self.__m_a[0] = DspConstants.UNITY
-            self.__m_a[1] = -self.__m_alpha
+            self.__m_numerator[0] = one_minus_alpha
+            self.__m_denominator[0] = DspConstants.UNITY
+            self.__m_denominator[1] = -self.__m_alpha
             return True
         except Exception:
             return False
@@ -154,8 +154,10 @@ class ParameterSmoother:
             if self.__m_ones_scratch.shape[0] < count:
                 self.__m_ones_scratch = np.ones(count, dtype=np.float64)
             step_in = self.__m_ones_scratch[:count] * self.__m_target
-            self.__m_zi[0] = self.__m_alpha * self.__m_current
-            ramp, _ = signal.lfilter(self.__m_b, self.__m_a, step_in, zi=self.__m_zi)
+            self.__m_filter_state[0] = self.__m_alpha * self.__m_current
+            ramp, _ = signal.lfilter(
+                self.__m_numerator, self.__m_denominator, step_in, zi=self.__m_filter_state
+            )
             self.__m_current = float(ramp[count - 1])
             np.copyto(dst[:count], ramp, casting="unsafe")
             return True

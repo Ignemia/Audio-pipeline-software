@@ -20,9 +20,9 @@ class DcBlockerFilter:
     ) -> None:
         """Initialize 1st-order DC blocker filter state."""
         try:
-            self.__m_b: np.ndarray = np.zeros(2, dtype=np.float64)
-            self.__m_a: np.ndarray = np.ones(2, dtype=np.float64)
-            self.__m_zi: np.ndarray = np.zeros(1, dtype=np.float64)
+            self.__m_numerator: np.ndarray = np.zeros(2, dtype=np.float64)
+            self.__m_denominator: np.ndarray = np.ones(2, dtype=np.float64)
+            self.__m_filter_state: np.ndarray = np.zeros(1, dtype=np.float64)
             self.__m_dc_est: float = DspConstants.ZERO
             self.m_configure(sample_rate=sample_rate, cutoff_hz=cutoff_hz)
         except Exception as exc:
@@ -44,10 +44,10 @@ class DcBlockerFilter:
             )
             radius = math.exp(-DspConstants.TWO_PI * corner_hz / float(rate))
             k_gain = DspConstants.HALF * (DspConstants.UNITY + radius)
-            self.__m_b[0] = k_gain
-            self.__m_b[1] = -k_gain
-            self.__m_a[0] = DspConstants.UNITY
-            self.__m_a[1] = -radius
+            self.__m_numerator[0] = k_gain
+            self.__m_numerator[1] = -k_gain
+            self.__m_denominator[0] = DspConstants.UNITY
+            self.__m_denominator[1] = -radius
             self.m_reset()
             return True
         except Exception:
@@ -67,7 +67,7 @@ class DcBlockerFilter:
     def m_reset(self) -> bool:
         """Zero out IIR delay register."""
         try:
-            self.__m_zi.fill(DspConstants.ZERO)
+            self.__m_filter_state.fill(DspConstants.ZERO)
             self.__m_dc_est = DspConstants.ZERO
             return True
         except Exception:
@@ -84,8 +84,10 @@ class DcBlockerFilter:
             if n <= 0:
                 return 0
             src_f64 = np.asarray(src[:n], dtype=np.float64)
-            filtered, zf = signal.lfilter(self.__m_b, self.__m_a, src_f64, zi=self.__m_zi)
-            self.__m_zi[0] = float(zf[0])
+            filtered, zf = signal.lfilter(
+                self.__m_numerator, self.__m_denominator, src_f64, zi=self.__m_filter_state
+            )
+            self.__m_filter_state[0] = float(zf[0])
             self.__m_dc_est = float(np.mean(src_f64 - filtered))
             np.copyto(dst[:n], filtered, casting="unsafe")
             return n

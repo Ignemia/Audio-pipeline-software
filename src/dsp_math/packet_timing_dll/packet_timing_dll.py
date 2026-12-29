@@ -18,11 +18,11 @@ class PacketTimingDll:
             self.__m_sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
             self.__m_packet_frames: int = 1
             self.__m_nominal_period_s: float = DspConstants.ZERO
-            self.__m_b: float = DspConstants.ZERO
-            self.__m_c: float = DspConstants.ZERO
-            self.__m_t0: float = DspConstants.ZERO
-            self.__m_t1: float = DspConstants.ZERO
-            self.__m_e2: float = DspConstants.ZERO
+            self.__m_phase_gain: float = DspConstants.ZERO
+            self.__m_period_gain: float = DspConstants.ZERO
+            self.__m_period_start_s: float = DspConstants.ZERO
+            self.__m_next_packet_s: float = DspConstants.ZERO
+            self.__m_period_s: float = DspConstants.ZERO
             self.__m_initialized: bool = False
             if not self.m_configure(sample_rate=sample_rate, packet_frames=packet_frames):
                 raise ValueError(f"Invalid rate {sample_rate} or packet size {packet_frames}")
@@ -43,8 +43,8 @@ class PacketTimingDll:
                 * ClockDriftConstants.DLL_BANDWIDTH_HZ
                 * self.__m_nominal_period_s
             )
-            self.__m_b = DspConstants.SQRT_TWO * omega
-            self.__m_c = omega * omega
+            self.__m_phase_gain = DspConstants.SQRT_TWO * omega
+            self.__m_period_gain = omega * omega
             return True
         except Exception:
             return False
@@ -68,9 +68,9 @@ class PacketTimingDll:
         """Re-anchor DLL phase onto timestamp_s and reset the period to nominal."""
         try:
             ts = float(timestamp_s)
-            self.__m_e2 = max(ClockDriftConstants.DLL_MIN_PERIOD_S, self.__m_nominal_period_s)
-            self.__m_t0 = ts
-            self.__m_t1 = ts + self.__m_e2
+            self.__m_period_s = max(ClockDriftConstants.DLL_MIN_PERIOD_S, self.__m_nominal_period_s)
+            self.__m_period_start_s = ts
+            self.__m_next_packet_s = ts + self.__m_period_s
             self.__m_initialized = True
             return True
         except Exception:
@@ -82,9 +82,9 @@ class PacketTimingDll:
         """Clear DLL initialization and restore nominal period estimate."""
         try:
             self.__m_recompute_loop_coefficients()
-            self.__m_t0 = DspConstants.ZERO
-            self.__m_t1 = self.__m_nominal_period_s
-            self.__m_e2 = self.__m_nominal_period_s
+            self.__m_period_start_s = DspConstants.ZERO
+            self.__m_next_packet_s = self.__m_nominal_period_s
+            self.__m_period_s = self.__m_nominal_period_s
             self.__m_initialized = False
             return True
         except Exception:
@@ -113,21 +113,23 @@ class PacketTimingDll:
                 self.__m_recompute_loop_coefficients()
             if not self.__m_initialized:
                 self.m_reset_phase(ts)
-                return self.__m_e2
+                return self.__m_period_s
             max_gap = ClockDriftConstants.DLL_MAX_GAP_MULTIPLIER * self.__m_nominal_period_s
-            due = self.__m_t1 + (count - 1) * self.__m_e2  # prediction for the newest packet
-            if discontinuity or ts < self.__m_t0 or (ts - due) > max_gap:
+            # Predicted time of the newest packet.
+            due = self.__m_next_packet_s + (count - 1) * self.__m_period_s
+            if discontinuity or ts < self.__m_period_start_s or (ts - due) > max_gap:
                 self.m_reset_phase(ts)
-                return self.__m_e2
+                return self.__m_period_s
             err_t = ts - due
-            self.__m_t0 = due
+            self.__m_period_start_s = due
             # One update stands for `count` periods, so both loop gains grow with it.
-            self.__m_t1 = due + min(DspConstants.UNITY, self.__m_b * count) * err_t + self.__m_e2
-            self.__m_e2 = max(
+            phase_step = min(DspConstants.UNITY, self.__m_phase_gain * count) * err_t
+            self.__m_next_packet_s = due + phase_step + self.__m_period_s
+            self.__m_period_s = max(
                 ClockDriftConstants.DLL_MIN_PERIOD_S,
-                self.__m_e2 + min(DspConstants.UNITY, self.__m_c * count) * err_t,
+                self.__m_period_s + min(DspConstants.UNITY, self.__m_period_gain * count) * err_t,
             )
-            return self.__m_e2
+            return self.__m_period_s
         except Exception:
             return self.__m_nominal_period_s
         finally:
@@ -138,8 +140,11 @@ class PacketTimingDll:
         try:
             if not self.__m_initialized:
                 return ClockDriftConstants.DLL_FALLBACK_PROGRESS
-            span = max(ClockDriftConstants.DLL_MIN_PERIOD_S, self.__m_t1 - self.__m_t0)
-            frac = (float(now_s) - self.__m_t0) / span
+            span = max(
+                ClockDriftConstants.DLL_MIN_PERIOD_S,
+                self.__m_next_packet_s - self.__m_period_start_s,
+            )
+            frac = (float(now_s) - self.__m_period_start_s) / span
             return max(DspConstants.ZERO, min(ClockDriftConstants.DLL_MAX_PROGRESS, frac))
         except Exception:
             return ClockDriftConstants.DLL_FALLBACK_PROGRESS
@@ -149,7 +154,7 @@ class PacketTimingDll:
     def m_get_period_estimate_s(self) -> float:
         """Return filtered packet period duration in seconds."""
         try:
-            return self.__m_e2
+            return self.__m_period_s
         except Exception:
             return self.__m_nominal_period_s
         finally:
