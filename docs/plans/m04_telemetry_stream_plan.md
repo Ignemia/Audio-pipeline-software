@@ -12,7 +12,7 @@
 The webapp polls `GET /api/telemetry/snapshot` every 160 ms (`TELEMETRY_POLL_MS`, about 6 Hz, below the EBU 10 Hz minimum for live meters) while the collector already produces a packet per 16.6 ms into a 32-packet drop-oldest queue. Goal: push packets at 30 Hz with bounded resources, keep the poll as fallback, and build the fan-out layer once for telemetry, the M13 hook and the debug routes.
 
 **Task 4-001** server: `TelemetryStreamService` + shared SSE layer + `HostOriginGuard` + route + status endpoint.
-**Task 4-002** webapp: `TelemetryStreamClient` + bridge fallback. *Scope correction (v3.0)*: the old task text (`mockup.js`, `Math.random()`) is obsolete; the Vue webapp already renders real snapshot telemetry by polling, so 4-002 switches the transport to the stream and keeps the poll as fallback. RTA stays out of scope (`rta: null` until M15).
+**Task 4-002** webapp: `TelemetryStreamClient` + bridge fallback. *Scope correction (v3.0)*: the old task text (`mockup.js`, `Math.random()`) is obsolete; the Vue webapp already renders real snapshot telemetry by polling, so 4-002 switches the transport to the stream and keeps the poll as fallback. RTA stays out of scope (`rta: null` until M15; as built, M15 sends the spectrum on its own route and `rta` stays null).
 
 ## 1. Execution & Threading Model
 - Audio thread: unchanged; `TelemetryCollectorService.m_collect_cycle` pushes into `TelemetrySpscQueue` (drop-oldest).
@@ -116,7 +116,7 @@ JSON keys of the versioned stream packet (v1).
 - SEQ = 'seq'
 - T_NS = 't_ns'
 - DATA = 'data'
-- RTA = 'rta' (always null until M15)
+- RTA = 'rta' (always null; M15 uses its own route, `/api/spectrum/stream`)
 
 ### `SsePacketSerializer` (new, api)
 Pure functions that render Server-Sent-Events frames (bytes) for telemetry packets, comments and the retry preamble.
@@ -306,10 +306,10 @@ Built strictly in this order, one step at a time (no parallel agents), each step
 - **D4**: SseClientChannel capacity is per use: telemetry uses 2 (coalescing, latest wins, deviation from the legacy deck's 30-packet queue because stale telemetry has no value); the M13 hook (13-003) uses 30 because events must not be lost silently.
 - **D5**: The webapp opens one telemetry EventSource per page. Since M15 the spectrum (`/api/spectrum/stream`) opens a second one while the equalizer popup shows it. With the monitor PCM stream that is up to three long-lived requests of the ~6 HTTP/1.1 connections per origin, which leaves about three for REST. The webapp never opens the VAD hook stream.
 - **D6**: The 160 ms poller remains as fallback and for file:// / offline mode; after 3 consecutive EventSource errors the client switches to polling and retries the stream every 10 s.
-- **D7**: O1 decided 2026-12-10: same-origin only. The telemetry stream sends no Access-Control-Allow-Origin header and is guarded by HostOriginGuard (built here, reused by 13-003 and the 4-003 debug routes). Existing wildcard CORS on other routes is out of scope and logged for later.
+- **D7**: O1 decided 2026-12-10: same-origin only. The telemetry stream sends no Access-Control-Allow-Origin header and is guarded by HostOriginGuard (built here, reused by 13-003 and the 4-003 debug routes). Existing wildcard CORS on other routes is out of scope and logged for later. (Since resolved: `KD-014`, no `Access-Control-*` header is sent.)
 - **D8**: Allow-list decided 2026-12-10: localhost, 127.0.0.1, ::1 plus the configured --http-host; hostname-only match so Docker port mappings (host port != 8765) still work.
 - **D9**: O2 decided 2026-12-10: no true-peak in the v1 packet (sample-peak and RMS only).
-- **D10**: O3 decided 2026-12-10: no JS unit-test runner; webapp behaviour is covered by Python API tests, check:standards/typecheck/build and manual TC22.
+- **D10**: O3 decided 2026-12-10: no JS unit-test runner; webapp behaviour is covered by Python API tests, check:standards/typecheck/build and manual TC22. (Later the webapp got a test runner, `node --test tests/*.test.ts`.)
 - **D11**: Stream framing: HTTP/1.0 response with Connection: close and no Content-Length (EOF-delimited), not chunked; data is the unchanged snapshot dict inside a v1 envelope.
 
 ## 10. Implementation Notes From the Code Audit (2026-12-10)
@@ -326,7 +326,7 @@ Built strictly in this order, one step at a time (no parallel agents), each step
 - Thread cost: 8 idle SSE handlers on ThreadingHTTPServer (T-M04-09/10/15/16 cover cleanup and cap).
 - Browser connection budget (~6 per origin over HTTP/1.1): at most two EventSources per page (telemetry, and the spectrum while it is shown) plus the monitor PCM stream (D5).
 - Windows firewall/antivirus buffering of streamed responses: flush after every frame, `Cache-Control: no-cache`, `X-Accel-Buffering: no`.
-- Remaining wildcard CORS on the monitor PCM stream and REST routes: out of scope (D7), to be logged in `KNOWN_DEFECTS.md` during S6.
+- Remaining wildcard CORS on the monitor PCM stream and REST routes: out of scope (D7), to be logged in `KNOWN_DEFECTS.md` during S6 (logged as `KD-014`, resolved since).
 
 ## 12. Sync After Implementation
 Regenerate deck bundles (`py tools/docs_extractor/__init__.py`), set this plan to `done` and its tests to `written`, update `ARCHITECTURE.md`, `GUI_SPECIFICATION.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md` (TC22 from PLANNED to pending), `KNOWN_DEFECTS.md` (wildcard CORS entry) and `CHANGELOG.md`; mark `HostOriginGuard` as existing in the 13-003 plan (done in v3.0 already).
