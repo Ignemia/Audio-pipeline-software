@@ -250,7 +250,7 @@ The documentation deck has an image of its own, which needs neither Python nor N
 ```bash
 docker compose up docs-deck                         # builds the deck from this folder and shows it on http://127.0.0.1:8770/
 ```
-The address is printed when it is ready, and only this computer can open it. For another port set `SIMPLY_VOICE_DECK_PORT`. The same command builds the deck again after a change (a few seconds); `docker compose watch docs-deck` does that by itself after every saved file, then reload the page. `Ctrl+C` stops it, `docker compose --profile docs down` removes the container.
+The address is printed when it is ready, and only this computer can open it. For another port set `SIMPLY_VOICE_DECK_PORT`. The same command builds the deck again after a change (a few seconds); `docker compose watch docs-deck` does that by itself after every saved file, then reload the page. `Ctrl+C` stops it, `docker compose --profile docs rm -sf docs-deck` removes its container and leaves the app running.
 
 ---
 
