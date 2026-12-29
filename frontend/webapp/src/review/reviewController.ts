@@ -116,17 +116,13 @@ export async function deleteTake(recId: string): Promise<boolean> {
   }
 }
 
-/** True while this take is still the selected one. */
-const isChosen = (take: RecordingTake): boolean => review.selectedTake?.recording_id === take.recording_id;
-
 /** Drop the loaded sound; a load that is still running no longer counts. */
 function clearLoadedAudio(): void {
   loadSerial += 1;
   rawBuffer = null;
   procBuffer = null;
   offsetSec = 0;
-  updateTimeReadout();
-  renderWaveforms();
+  refreshView();
 }
 
 /** Select a take and load both of its tracks. */
@@ -134,8 +130,7 @@ export async function selectTake(take: RecordingTake): Promise<boolean> {
   stopPlayback(true);
   clearLoadedAudio();
   review.selectedTake = take;
-  const serial = loadSerial;
-  const visit = releaseCount;
+  const serial = loadSerial; // leaving, deleting and choosing all raise it
   const ctx = ensureAudioContext();
   if (!ctx) {
     review.loadError = true;
@@ -151,22 +146,15 @@ export async function selectTake(take: RecordingTake): Promise<boolean> {
     }
     const [rawArr, procArr] = await Promise.all([rawResp.arrayBuffer(), procResp.arrayBuffer()]);
     const [rawBuf, procBuf] = await Promise.all([ctx.decodeAudioData(rawArr), ctx.decodeAudioData(procArr)]);
-    if (serial !== loadSerial || visit !== releaseCount || !isChosen(take)) return false;
+    if (serial !== loadSerial) return false;
     rawBuffer = rawBuf;
     procBuffer = procBuf;
     offsetSec = 0;
-    updateTimeReadout();
-    renderWaveforms();
+    refreshView();
     setActiveTrack(review.activeTrack);
     return true;
   } catch {
-    if (serial !== loadSerial || visit !== releaseCount || !isChosen(take)) return false;
-    rawBuffer = null;
-    procBuffer = null;
-    offsetSec = 0;
-    updateTimeReadout();
-    renderWaveforms();
-    return false;
+    return false; // nothing was taken over, and the old sound is already dropped
   }
 }
 
@@ -244,8 +232,7 @@ function startPlayback(): boolean {
       review.isPlaying = false;
       offsetSec = 0;
       cancelRaf();
-      updateTimeReadout();
-      renderWaveforms();
+      refreshView();
     }
   };
   rawSource = srcA;
@@ -263,8 +250,7 @@ export function stopPlayback(resetToZero: boolean): boolean {
   review.isPlaying = false;
   if (resetToZero) offsetSec = 0;
   cancelRaf();
-  updateTimeReadout();
-  renderWaveforms();
+  refreshView();
   return true;
 }
 
@@ -280,10 +266,7 @@ export function releaseAudio(): void {
 export function seekTo(targetSec: number): boolean {
   offsetSec = clampNumber(targetSec, 0, getDurationSec());
   if (review.isPlaying) startPlayback();
-  else {
-    updateTimeReadout();
-    renderWaveforms();
-  }
+  else refreshView();
   return true;
 }
 
@@ -321,8 +304,7 @@ function scheduleRaf(): void {
   cancelRaf();
   /** Draw one frame and ask for the next. */
   const tick = (): void => {
-    updateTimeReadout();
-    renderWaveforms();
+    refreshView();
     if (review.isPlaying) rafId = requestAnimationFrame(tick);
   };
   rafId = requestAnimationFrame(tick);
@@ -334,6 +316,12 @@ function cancelRaf(): void {
     cancelAnimationFrame(rafId);
     rafId = null;
   }
+}
+
+/** Show the position and length, and draw the waveforms. */
+function refreshView(): void {
+  updateTimeReadout();
+  renderWaveforms();
 }
 
 /** Take position and length over into the page. */
