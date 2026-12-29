@@ -22,7 +22,6 @@ from src.dsp_nodes.denoise import (
     DenoiseEngineLoader,
     DenoiseHealth,
     DenoiseInferenceWorker,
-    DenoiseParamKeys,
     DenoisePriorityController,
     DenoiseSpeedCheck,
     InworldEngine,
@@ -341,27 +340,29 @@ class TestStallsAndRestarts:
 
     def test_another_device_gives_the_priority_back(self) -> None:
         """QUALITY-R5-51: an engine inside the app leaves the app at the normal priority."""
-        api = FakeGpuPriorityApi()
-        factory = FakeDenoiseEngineFactory(
-            FakeDenoiseEngine(), place=FakeDenoiseEngineFactory.GAME_CARD
-        )
-        node = DenoiseHarness.s_Make(
-            factory,
-            {DenoiseParamKeys.GPU_PRIORITY: "on"},
-            gpu_priority=GpuSchedulingPriority(api.m_set, api.m_get),
-        )
         try:
-            assert node.m_get_denoise_status().m_gpu_priority
-            assert api.m_get(GpuSchedulingPriority.THIS_PROCESS) == GpuSchedulingLevel.HIGH
-            assert node.m_set_parameter(DenoiseParamKeys.DEVICE, "cpu").m_is_ok()
-            assert node.m_load_engine().m_is_ok()
-            assert api.m_get(GpuSchedulingPriority.THIS_PROCESS) == GpuSchedulingLevel.NORMAL
-            status = node.m_get_denoise_status()
-            assert not status.m_gpu_priority and status.m_gpu_priority_message == ""
+            factory = FakeDenoiseEngineFactory(
+                FakeDenoiseEngine(), place=FakeDenoiseEngineFactory.GAME_CARD
+            )
+            worker = DenoiseInferenceWorker()
+            api = FakeGpuPriorityApi()
+            loader = DenoiseEngineLoader(
+                factory, factory, worker, DenoiseSpeedCheck(is_paced=False)
+            )
+            boost = DenoisePriorityController(
+                worker, GpuSchedulingPriority(api.m_set, api.m_get), loader.m_get_choice
+            )
+            assert loader.m_load("dpdfnet8", "auto", DenoiseHarness.RATE).m_is_ok()
+            assert boost.m_apply("on") and boost.m_is_on()
+            assert api.m_levels == {GpuSchedulingPriority.THIS_PROCESS: GpuSchedulingLevel.HIGH}
+            assert loader.m_load("dpdfnet8", "cpu", DenoiseHarness.RATE).m_is_ok()
+            assert not boost.m_apply("on")
+            assert api.m_levels == {GpuSchedulingPriority.THIS_PROCESS: GpuSchedulingLevel.NORMAL}
+            assert not boost.m_is_on() and boost.m_get_message() == ""
         except Exception:
             raise
         finally:
-            node.m_stop_async_worker()
+            pass
 
     def test_the_app_never_gets_the_priority_of_a_missing_process(
         self, monkeypatch: pytest.MonkeyPatch
