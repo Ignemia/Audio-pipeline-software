@@ -1,9 +1,9 @@
-"""PCM decoding and surround downmix utilities for WASAPI loopback streams."""
+"""Decoding of captured speaker bytes for WASAPI loopback streams."""
 
 import numpy as np
 
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
-from src.dsp_math import AudioFormatAdapter, LevelMeter, ResamplerConstants
+from src.dsp_math import AudioFormatAdapter, SurroundDownmixer
 
 
 def Audio_Decode_Loopback_Bytes(
@@ -35,32 +35,7 @@ def Audio_Decode_Loopback_Bytes(
         else:
             return np.zeros(frames, dtype=np.float32)
 
-        if channels == WasapiLoopbackConstants.MONO_CHANNELS:
-            return arr
-        shaped = arr.reshape(frames, channels)
-        if channels == WasapiLoopbackConstants.STEREO_CHANNELS:
-            return (WasapiLoopbackConstants.STEREO_HALF * (shaped[:, 0] + shaped[:, 1])).astype(
-                np.float32, copy=False
-            )
-        surround_weights = WasapiLoopbackConstants.SURROUND_DOWNMIX_WEIGHTS.get(channels)
-        if surround_weights is not None:
-            weights = np.asarray(surround_weights, dtype=np.float32)
-            return np.clip(
-                shaped @ weights,
-                ResamplerConstants.MIN_CLIP,
-                ResamplerConstants.MAX_CLIP,
-            ).astype(np.float32, copy=False)
-
-        ch_rms = LevelMeter.s_RmsPerChannel(shaped)
-        active_cnt = max(
-            WasapiLoopbackConstants.MIN_ACTIVE_CHANNELS,
-            int(np.count_nonzero(ch_rms > WasapiLoopbackConstants.CHANNEL_ACTIVE_RMS)),
-        )
-        return np.clip(
-            np.sum(shaped, axis=1, dtype=np.float32) / np.float32(active_cnt),
-            ResamplerConstants.MIN_CLIP,
-            ResamplerConstants.MAX_CLIP,
-        ).astype(np.float32, copy=False)
+        return SurroundDownmixer.s_ToMono(arr.reshape(frames, channels))
     except Exception:
         return np.zeros(max(0, frames), dtype=np.float32)
     finally:

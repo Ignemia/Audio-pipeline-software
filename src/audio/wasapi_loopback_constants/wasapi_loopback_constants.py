@@ -1,7 +1,5 @@
 """Core Audio COM CLSIDs/IIDs, flags, WAVEFORMAT constants, and timing bounds."""
 
-from typing import ClassVar
-
 from src.dsp_core import DspBaseConstants
 
 
@@ -49,20 +47,7 @@ class WasapiLoopbackConstants:
     FALLBACK_CHANNELS: int = 2
     MAX_PACKET_FRAMES: int = 1920
     DEFAULT_BLOCK_ALIGN: int = 8
-    STEREO_HALF: float = 0.5
-    CHANNEL_ACTIVE_RMS: float = 1e-6
-    MONO_CHANNELS: int = 1
-    STEREO_CHANNELS: int = 2
     BYTES_PER_INT24: int = 3
-    MIN_ACTIVE_CHANNELS: int = 2  # unknown layouts: never divide by fewer than two
-    # Mono weights per channel count, in Windows order: FL FR FC LFE BL BR (SL SR).
-    # Modelled on the ITU-R BS.775 downmix, not equal to it: the front pair is halved and the
-    # centre 0.35 is half of its 0.707; the surround 0.25 is not from the recommendation; the
-    # LFE channel is left out.
-    SURROUND_DOWNMIX_WEIGHTS: ClassVar[dict[int, tuple[float, ...]]] = {
-        6: (0.5, 0.5, 0.35, 0.0, 0.25, 0.25),
-        8: (0.5, 0.5, 0.35, 0.0, 0.25, 0.25, 0.25, 0.25),
-    }
     CAPTURE_POLL_SLEEP_S: float = 0.002
     STOP_JOIN_TIMEOUT_S: float = 1.5
     READ_ERROR_LIMIT: int = 3  # failed reads in a row before the capture counts as lost

@@ -75,6 +75,8 @@ from src.dsp_math.step_declicker import StepDeclicker
 from src.dsp_math.stft_frame_processor import StftFrameProcessor
 from src.dsp_math.streaming_resampler import StreamingResampler
 from src.dsp_math.sub_window_minimum import SubWindowMinimum
+from src.dsp_math.surround_downmix_constants import SurroundDownmixConstants
+from src.dsp_math.surround_downmixer import SurroundDownmixer
 from src.dsp_math.switchable_sos_filter import SwitchableSosFilter
 from src.dsp_math.true_peak_oversampler import TruePeakOversampler
 from src.dsp_math.variable_rate_resampler import VariableRateResampler
@@ -111,6 +113,8 @@ __all__ = [
     "CircularDelayLine",
     "FadingDelayLine",
     "SubWindowMinimum",
+    "SurroundDownmixConstants",
+    "SurroundDownmixer",
     "SwitchableSosFilter",
     "RingCopy",
     "SampleSanitizer",
