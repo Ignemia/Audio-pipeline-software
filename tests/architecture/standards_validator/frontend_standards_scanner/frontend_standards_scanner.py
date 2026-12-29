@@ -42,6 +42,10 @@ class FrontendStandardsScanner:
     __VUE: StandardsRuleId = StandardsRuleId.VUE_NAMING
     __ID_PREFIX: str = "ra-"
     __CLASS_PREFIXES: tuple[str, ...] = ("ra-", "is-", "has-")
+    # ra-block__element--modifier, each part in small letters joined by single hyphens
+    __RE_BEM: re.Pattern[str] = re.compile(
+        r"(ra-[a-z0-9]+(?:-[a-z0-9]+)*)((?:__[a-z0-9]+(?:-[a-z0-9]+)*)?(?:--[a-z0-9]+(?:-[a-z0-9]+)*)?)"
+    )
 
     def __init__(self, repo_root: Path | None = None) -> None:
         """Initialize frontend scanner."""
@@ -51,6 +55,8 @@ class FrontendStandardsScanner:
                 if repo_root is not None
                 else StandardsConfig.s_GetRepoRoot()
             )
+            # Every ra- class met so far: its name, file and line
+            self.__m_classes: list[tuple[str, str, int]] = []
         except Exception as exc:
             raise RuntimeError("Failed to initialize FrontendStandardsScanner") from exc
         finally:
@@ -60,6 +66,7 @@ class FrontendStandardsScanner:
         """Scan frontend workspace for line limits, Stylus rules, and allowed deps."""
         violations: list[StandardsViolation] = []
         try:
+            self.__m_classes = []
             root = self.__m_repo_root / frontend_rel
             if not root.is_dir():
                 raise FileNotFoundError(f"{root} does not exist")
@@ -74,6 +81,7 @@ class FrontendStandardsScanner:
                     self.__m_check_code_file(asset, violations)
                 elif asset.suffix == ".styl":
                     self.__m_check_stylus_file(asset, violations)
+            self.__m_check_blocks(violations)
             return violations
         except Exception as exc:
             raise RuntimeError(f"Frontend scan failed: {exc}") from exc
@@ -217,14 +225,45 @@ class FrontendStandardsScanner:
     def __m_check_class_names(
         self, rel: str, number: int, names: list[str], violations: list[StandardsViolation]
     ) -> bool:
-        """Report every class name without the ra-, is- or has- prefix."""
+        """Report every class name without a known prefix, and every ra- name that is not BEM."""
         ok: bool = True
         try:
             for name in names:
                 if not name.startswith(self.__CLASS_PREFIXES):
                     text = f"Class '.{name}' must use .ra-*, .is-*, or .has-*"
-                    violations.append(self.__m_naming_error(rel, number, text))
-                    ok = False
+                elif name.startswith(self.__ID_PREFIX) and not self.__RE_BEM.fullmatch(name):
+                    text = f"Class '.{name}' must read .ra-block__element--modifier"
+                else:
+                    self.__m_classes.append((name, rel, number))
+                    continue
+                violations.append(self.__m_naming_error(rel, number, text))
+                ok = False
+            return ok
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_blocks(self, violations: list[StandardsViolation]) -> bool:
+        """Report ra-card-title beside a block ra-card: a part is written ra-card__title."""
+        ok: bool = True
+        try:
+            parts = [
+                (found[1], found[2], rel, number)
+                for name, rel, number in self.__m_classes
+                if (found := self.__RE_BEM.fullmatch(name))
+            ]
+            # The apps share no page, so a block of one says nothing about the names of another.
+            blocks = {(rel.split("/")[1], block) for block, rest, rel, _ in parts if not rest}
+            for name, rest, rel, number in parts:
+                words = name.split("-")
+                owners = ("-".join(words[:end]) for end in range(2, len(words)))
+                owner = next((one for one in owners if (rel.split("/")[1], one) in blocks), None)
+                if owner is None or name in StandardsConfig.SEPARATE_CSS_BLOCKS:
+                    continue
+                text = f"Class '.{name}{rest}' hides a part of .{owner}: write .{owner}__*"
+                violations.append(self.__m_naming_error(rel, number, text))
+                ok = False
             return ok
         except Exception:
             raise

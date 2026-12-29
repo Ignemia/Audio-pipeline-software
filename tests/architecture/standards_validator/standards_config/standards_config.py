@@ -76,6 +76,11 @@ class StandardsConfig:
     # Import paths of the workspace itself (path alias and workspace package).
     LOCAL_JS_IMPORTS: tuple[str, ...] = ("@shared/", "@simply-voice/shared")
 
+    # CSS blocks of their own although their name begins with the name of another block.
+    SEPARATE_CSS_BLOCKS: frozenset[str] = frozenset(
+        {"ra-modcanvas-node", "ra-modcanvas-uml", "ra-plan-chip-row"}
+    )
+
     STRICT_PYTHON_ROOTS: tuple[str, ...] = (
         "src",
         "main.py",

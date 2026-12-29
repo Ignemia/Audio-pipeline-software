@@ -18,6 +18,8 @@ button.primary {
 .ra-card
   &.active
     margin 0.5em
+.ra-Card, .ra-card__a__b, .ra-card__name--long, .ra-card-name, .ra-cardinal
+  color red
 """
 
 COMPONENT = """<template>
@@ -67,6 +69,9 @@ class TestFrontendStandardsScanner:
             assert found == {
                 ("page.styl", 3, ".primary"),
                 ("page.styl", 7, ".active"),
+                ("page.styl", 9, ".ra-Card"),
+                ("page.styl", 9, ".ra-card__a__b"),
+                ("page.styl", 9, ".ra-card-name"),
                 ("Box.vue", 1, "Box"),
                 ("Box.vue", 5, "Lid"),
                 ("Box.vue", 2, "lid"),
