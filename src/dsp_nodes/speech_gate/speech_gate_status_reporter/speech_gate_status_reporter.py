@@ -166,9 +166,11 @@ class SpeechGateStatusReporter:
         """True when the lookahead < estimated detection time + ONSET_SAFETY_MS (diagnostic only).
 
         The detection time includes the minimum speech time (onsetMs): longer onsets clip word
-        starts.
+        starts. OBSERVE passes the sound untouched, so it clips none.
         """
         try:
+            if self.__m_config.m_gate_mode == GateOutputMode.OBSERVE:
+                return False
             onset_ms = self.__m_config.m_get(SpeechGateParamKeys.ONSET_MS)
             hops_ms = SpeechGateConstants.ONSET_RISK_HOPS * hop_ms
             detection_ms = hops_ms + inference_ms + block_ms + onset_ms
