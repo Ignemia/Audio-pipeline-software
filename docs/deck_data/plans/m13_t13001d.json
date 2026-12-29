@@ -270,7 +270,7 @@
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/workstation/speechGateModelApi.ts",
+      "module": "frontend/webapp/src/workstation/modelsApi.ts",
       "doc": "Reactive speechGateModel state with fetchModelStatus, startModelDownload and fetchHookClients (explicit download only).",
       "attributes": [],
       "methods": [
@@ -643,7 +643,8 @@
       "title": "Webapp download card, health-driven banner and hook client count",
       "layer": "webapp",
       "files": [
-        "frontend/webapp/src/workstation/speechGateModelApi.ts",
+        "frontend/webapp/src/workstation/modelsApi.ts",
+        "frontend/webapp/src/workstation/speechHookApi.ts",
         "frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue",
         "frontend/webapp/src/components/panels/RaPanelSpeechGate.vue"
       ],

@@ -28,7 +28,7 @@
 | `SpeechDecisionEngine` | class | **edit** | dsp_nodes | `src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py` |
 | `AudioPipelineService` | class | **edit** | dsp_graph | `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py` |
 | `SpeechGateApiWiring` | class | **new** | app | `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` |
-| `SpeechGateModelApi` | class | **new** | webapp | `frontend/webapp/src/workstation/speechGateModelApi.ts` |
+| `SpeechGateModelApi` | class | **new** | webapp | `frontend/webapp/src/workstation/modelsApi.ts` |
 | `RaSpeechGateModelCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue` |
 | `GoldenVectorSuite` | class | **edit** | tests | `tests/golden/golden_vector_suite/golden_vector_suite.py` |
 
@@ -192,7 +192,7 @@ sequenceDiagram
 | S2 | IVoiceActivitySource.m_get_vad_status, VadHealthReporter and the HealthController vad block | api | `src/api/vad_health_reporter/vad_health_reporter.py`, `src/api/health_controller/health_controller.py`, `src/dsp_nodes/speech_gate/speech_gate_node/utils.py` | `pytest tests/test_api/test_m13_health_vad_api.py -q` |
 | S3 | ModelDownloadState, ModelDownloadService (single-flight, reload hook), pinned model fetch | api | `src/api/model_download_service/model_download_service.py`, `src/api/model_download_record/enums.py`, `src/dsp_inference/pinned_model_fetcher/pinned_model_fetcher.py` | `pytest tests/test_api/test_model_download_service.py tests/test_dsp_inference/test_pinned_model_fetcher.py -q` |
 | S4 | ModelController, routes, HTTP 409 mapping, runner reload chain, composition | api | `src/api/model_controller/model_controller.py`, `src/api/api_route_constants/api_route_constants.py`, `src/api/http_status_mapper/http_status_mapper.py`, `src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py`, `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` | `pytest tests/test_api/test_model_api.py tests/test_dsp/test_speech_gate_reload.py -q` |
-| S5 | Webapp download card, health-driven banner and hook client count | webapp | `frontend/webapp/src/workstation/speechGateModelApi.ts`, `frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue`, `frontend/webapp/src/components/panels/RaPanelSpeechGate.vue` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
+| S5 | Webapp download card, health-driven banner and hook client count | webapp | `frontend/webapp/src/workstation/modelsApi.ts`, `frontend/webapp/src/workstation/speechHookApi.ts`, `frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue`, `frontend/webapp/src/components/panels/RaPanelSpeechGate.vue` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
 | S6 | Docs: GUI_SPECIFICATION 8.1, MANUAL_TESTING_PLAN TC21, ARCHITECTURE routes | docs | `MANUAL_TESTING_PLAN.md`, `GUI_SPECIFICATION.md`, `ARCHITECTURE.md` | `py tools/docs_extractor/__init__.py --verify` |
 
 ## 8. TDD Test Contract (automated tests written and passing; not done: T-13001D-08)

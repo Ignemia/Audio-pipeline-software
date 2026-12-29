@@ -740,7 +740,7 @@
       "layer": "webapp",
       "files": [
         "frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue",
-        "frontend/webapp/src/workstation/speechGateModelApi.ts"
+        "frontend/webapp/src/workstation/speechHookApi.ts"
       ],
       "tests": [],
       "gate": "npm run check:standards; npm run typecheck; npm run build (in frontend/)"

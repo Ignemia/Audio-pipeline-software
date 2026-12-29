@@ -1,7 +1,7 @@
 // Silero model status + explicit download (plan 13-001d) and the VAD hook client count (13-003 O3).
 import { computed, reactive } from 'vue';
 import { fetchModelFile, requestModelCancel, requestModelDownload, type DownloadReply, type ModelFileStatus } from './modelsApi';
-import { requestHookClientCount } from './speechGateModelApi';
+import { requestHookClientCount } from './speechHookApi';
 
 const SILERO_MODEL_ID = 'silero';
 
