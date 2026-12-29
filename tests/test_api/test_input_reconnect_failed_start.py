@@ -106,6 +106,23 @@ class TestInputReconnectFailedStart:
         finally:
             rig.m_close()
 
+    def test_without_any_microphone_the_old_number_is_dropped(self, tmp_path: Path) -> None:
+        """Monitor or Record before the next pass must not open what took the number since."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            assert rig.m_engine.m_reconfigure(AudioEngineConfig(m_input_device_index=1)).m_is_ok()
+            self.c_StartWithoutMicrophone(rig)
+            assert rig.m_engine.m_get_config().m_input_device_index == 1
+
+            assert rig.m_pass.m_run() == 1
+
+            assert rig.m_engine.m_get_config().m_input_device_index is None
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.ERROR
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
     def test_a_refresh_starts_the_audio(self, tmp_path: Path) -> None:
         """The user plugs the microphone in and presses the button of the page."""
         rig = MicReconnectRig(tmp_path)

@@ -374,6 +374,22 @@ class AudioEngineService:
         finally:
             pass
 
+    def m_forget_input_device(self) -> bool:
+        """Drop the number of a microphone that is gone, so no start opens its successor.
+
+        Without a number the default microphone counts. False while the audio runs or is lost.
+        """
+        try:
+            with self.__m_lifecycle_lock:
+                if self.__m_status.m_owes_audio():
+                    return False
+                self.__m_config = replace(self.__m_config, m_input_device_index=None)
+                return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_reopen_input(self, config: AudioEngineConfig) -> ServiceResult[ReconfigureOutcome]:
         """Start again on a lost microphone; config has the index it was just found at."""
         try:

@@ -256,7 +256,10 @@ class InputReconnectPass:
                     saved_name, AudioDeviceDirection.INPUT, self.__m_get_saved_host_api()
                 ).m_get_data()
             found = found or self.__m_discovery.m_get_default_input().m_get_data()
-            if found is None or not self.__m_reopen_on(found):
+            if found is None:
+                self.__m_forget_stale_number()
+                return False
+            if not self.__m_reopen_on(found):
                 return False
             RuntimeLog.s_Info(
                 InputReconnectConstants.MSG_STARTED,
@@ -264,6 +267,24 @@ class InputReconnectPass:
                 device=found.m_name,
                 index=found.m_index,
             )
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_forget_stale_number(self) -> bool:
+        """Drop the configured number when a start is owed and no microphone is listed.
+
+        Monitor or Record start the engine before the next pass, and by then the number may be
+        that of another device.
+        """
+        try:
+            if not self.__m_engine.m_is_start_owed() or self.__m_discovery.m_get_input_devices():
+                return False
+            if not self.__m_engine.m_forget_input_device():
+                return False
+            self.__m_lost_choice = (None, self.__m_lost_choice[1])  # the same one is awaited
             return True
         except Exception:
             return False
@@ -299,7 +320,10 @@ class InputReconnectPass:
                     self.__m_lost_name, AudioDeviceDirection.INPUT, self.__m_lost_host_api
                 )
             ).m_get_data()
-            if found is None or not self.__m_reopen_on(found):
+            if found is None:
+                self.__m_forget_stale_number()
+                return False
+            if not self.__m_reopen_on(found):
                 return False
             RuntimeLog.s_Info(
                 InputReconnectConstants.MSG_RECONNECTED,
