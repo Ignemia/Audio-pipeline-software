@@ -120,7 +120,7 @@ class AuditionShadowPool:
             pass
 
     def m_reset_all(self) -> bool:
-        """Reset all cached shadow nodes (full reset, e.g. after a settings load)."""
+        """Reset all cached shadow nodes (full reset: a settings load or an audio start)."""
         try:
             for node in self.m_get_nodes():
                 node.m_reset()

@@ -97,6 +97,27 @@ class TestResumeAfterGap:
         finally:
             pass
 
+    @pytest.mark.parametrize("node_id", [NodeIds.HPF, NodeIds.LIMITER, NodeIds.AEC])
+    def test_solo_replays_nothing_after_an_audio_restart(self, node_id: str) -> None:
+        """No block passes while audio stands still, so the clone has to be cleared at the start."""
+        try:
+            _, pipe = self.c_Rig(node_id)
+            solo = AuditionSelection.s_FromNodeIds([node_id])
+            assert pipe.m_set_audition_selection(solo).m_is_ok()
+            for i in range(LOUD_BLOCKS):
+                pipe.m_process_block(self.c_Loud(i))
+            assert pipe.m_update_sample_rate(B.FS).m_is_ok()
+            silence = np.zeros(B.BLOCK, dtype=np.float32)
+            peaks = [
+                float(np.max(np.abs(pipe.m_process_block(silence.copy()).m_get_monitor_buffer())))
+                for _ in range(SILENT_BLOCKS)
+            ]
+            assert max(peaks) < PEAK_LIMIT, peaks
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_nodes_that_stay_in_the_chain_are_not_resumed(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

@@ -175,7 +175,10 @@ class AudioPipelineService:
             pass
 
     def m_update_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
-        """Propagate new sample rate to crossfader and every registered node."""
+        """Audio starts: every node takes the rate and starts clean, and so do the solo clones.
+
+        Blocks do not count while audio stands still, so the clones cannot see that gap.
+        """
         try:
             if not SampleRateRange.s_Contains(sample_rate):
                 return ServiceResult.s_Err(
@@ -187,6 +190,7 @@ class AudioPipelineService:
             self.__m_crossfader.m_configure(sample_rate, AuditionConstants.CROSSFADE_MS)
             for node in self.__m_graph.m_get_all_nodes():
                 node.m_set_sample_rate(sample_rate)
+            self.__m_shadow_pool.m_reset_all()
             return ServiceResult.s_Ok(True, "Pipeline sample rate updated")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
