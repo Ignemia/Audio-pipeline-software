@@ -17,5 +17,5 @@ export function createRequestLine(): RequestLine {
   };
 }
 
-/** For everything the app saves that is no value of a single node: wires, global settings, whole documents. */
+/** For everything the app saves that is no value of a single node: wires, global settings, the layout, whole documents. */
 export const settingsLine = createRequestLine();

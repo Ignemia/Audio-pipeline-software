@@ -8,6 +8,7 @@ import { connection } from './connection';
 import { showToast } from './toast';
 import { text } from './apiValues';
 import { readImportReport } from './importReportView';
+import { settingsLine } from './requestLine';
 import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { ui } from './wsState';
 
@@ -61,7 +62,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     return false;
   }
   try {
-    const res = await apiCall('POST', API_PATHS.settingsImport, parsed);
+    const res = await settingsLine(() => apiCall('POST', API_PATHS.settingsImport, parsed));
     const data = dataOf(res);
     if (!data) {
       showToast(SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', messageOf(res, REFUSED_TEXT)), 'error', TOAST_LONG_MS);

@@ -4,6 +4,7 @@ import { reactive } from 'vue';
 import { applyReplacedSettings } from './applyReplacedSettings';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { postProfileChoice, requestProfiles, type UsageProfile } from './profilesApi';
+import { settingsLine } from './requestLine';
 import { pollServerState } from './statePoll';
 import { showToast } from './toast';
 import { openAppTab } from './useAppTab';
@@ -78,7 +79,7 @@ export async function applyProfile(id: string, earbuds: boolean): Promise<boolea
   if (profileStore.busy) return false;
   profileStore.busy = true;
   try {
-    const res = await postProfileChoice({ profile: id, earbuds });
+    const res = await settingsLine(() => postProfileChoice({ profile: id, earbuds }));
     const data = acceptedData(res);
     if (!data) {
       showToast(messageOf(res, 'The profile could not be applied'), 'error', TOAST_LONG_MS);

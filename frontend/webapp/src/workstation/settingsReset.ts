@@ -3,6 +3,7 @@ import { API_PATHS } from '../constants/apiPaths';
 import { APP_NOT_RUNNING_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import { applyReplacedSettings } from './applyReplacedSettings';
 import { connection } from './connection';
+import { settingsLine } from './requestLine';
 import { savedNotLiveText } from './savedNotLive';
 import { showToast } from './toast';
 import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
@@ -15,7 +16,7 @@ export async function resetAllSettings(): Promise<boolean> {
     return false;
   }
   try {
-    const res = await apiCall('POST', API_PATHS.settingsReset, {});
+    const res = await settingsLine(() => apiCall('POST', API_PATHS.settingsReset, {}));
     const data = dataOf(res);
     const notLive = savedNotLiveText(res);
     if (!data || (!isSuccess(res) && !notLive)) {

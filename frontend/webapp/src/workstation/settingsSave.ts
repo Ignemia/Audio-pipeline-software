@@ -103,7 +103,7 @@ function layoutPositionsPayload(): Record<string, { x: number; y: number }> {
 export async function syncLayout(payload: Record<string, unknown>, name: string): Promise<boolean> {
   if (!connection.online || connection.isHydrating) return false;
   try {
-    const res = await apiCall('PUT', API_PATHS.layout, payload);
+    const res = await settingsLine(() => apiCall('PUT', API_PATHS.layout, payload));
     if (!isSuccess(res)) showToast(`The ${name} not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error');
     return isSuccess(res);
   } catch (err) {
