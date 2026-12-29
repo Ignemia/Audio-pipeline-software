@@ -11,26 +11,29 @@ from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
+from src.dsp_core import ServiceResult, StatusCode
 
 
 def Config_Resolve_Version(
     raw: dict[str, object],
     report: SettingsImportReport,
-) -> dict[str, object] | None:
-    """Gate on schema_version and reuse the migrator for older files."""
+) -> ServiceResult[dict[str, object]]:
+    """Gate on schema_version and reuse the migrator; an error says why the file cannot be read."""
     try:
         key = SettingsJsonKeys.SCHEMA_VERSION
         raw_version = raw.get(key)
         if raw_version is None:
             report.m_add_note(SettingsImportConstants.MSG_VERSION_ABSENT)
-            return raw
+            return ServiceResult.s_Ok(raw)
         parsed = NumericClampHelper.s_ParseInt(raw_version)
         if parsed is None or parsed < SettingsSchemaConstants.MIN_SCHEMA_VERSION:
             report.m_add_note(SettingsImportConstants.MSG_VERSION_UNPARSABLE)
-            return raw
+            return ServiceResult.s_Ok(raw)
         if parsed > SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
             report.m_reject(key, parsed, SettingsImportConstants.MSG_VERSION_FUTURE)
-            return None
+            return ServiceResult.s_Err(
+                SettingsImportConstants.MSG_VERSION_FUTURE, code=StatusCode.INVALID_PARAMETER
+            )
         if parsed < SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
             mig_res = SettingsSchemaMigrator.s_Migrate(raw)
             migrated = mig_res.m_get_data()
@@ -42,17 +45,19 @@ def Config_Resolve_Version(
                     None,
                     f"{mig_res.m_get_message()}; {SettingsImportConstants.MSG_MIGRATION_SKIPPED}",
                 )
-                return raw
+                return ServiceResult.s_Ok(raw)
             report.m_add_note(
                 SettingsImportConstants.MSG_MIGRATED.format(
                     version=parsed,
                     current=SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
                 )
             )
-            return migrated
-        return raw
-    except Exception:
-        return None
+            return ServiceResult.s_Ok(migrated)
+        return ServiceResult.s_Ok(raw)
+    except Exception as exc:
+        return ServiceResult.s_Err(
+            f"{SettingsImportConstants.MSG_VERSION_CHECK_FAILED}: {exc}", code=StatusCode.ERROR
+        )
     finally:
         pass
 

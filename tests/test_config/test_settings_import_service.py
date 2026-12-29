@@ -7,6 +7,7 @@ from src.config import (
     ImportAction,
     ImportReportJsonKeys,
     NodeSettingsModel,
+    NumericClampHelper,
     SettingsImportConstants,
     SettingsImportReport,
     SettingsImportService,
@@ -85,6 +86,36 @@ class TestSettingsImportService:
                 if entry.m_get_action() == ImportAction.REJECTED
             ]
             assert [entry[ImportReportJsonKeys.PATH] for entry in refused] == ["nodes"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_version_check_is_not_called_a_newer_file(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The reason names the check, and the client is not told to update the app."""
+        try:
+
+            def fail(_value: object) -> int:
+                """Break the reading of the version number."""
+                try:
+                    raise RuntimeError("broken")
+                finally:
+                    pass
+
+            monkeypatch.setattr(NumericClampHelper, "s_ParseInt", fail)
+
+            result = TolerantSettingsLoader().m_load(
+                {"schema_version": 9},
+                DefaultSettingsFactory.s_CreateDefaultDocument(),
+                SettingsImportReport(),
+            )
+
+            assert result.m_get_code() == StatusCode.ERROR
+            assert result.m_get_message().startswith(
+                SettingsImportConstants.MSG_VERSION_CHECK_FAILED
+            )
         except Exception:
             raise
         finally:

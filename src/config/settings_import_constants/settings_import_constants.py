@@ -66,6 +66,7 @@ class SettingsImportConstants:
         "File schema_version is not a whole number: parsed at the current version"
     )
     MSG_VERSION_FUTURE: str = f"{SettingsSchemaConstants.MSG_FUTURE_SCHEMA_VERSION} and was refused"
+    MSG_VERSION_CHECK_FAILED: str = "The schema version of the file could not be checked"
     MSG_MIGRATED: str = "File schema v{version} was upgraded to v{current} before merging"
     MSG_MIGRATION_SKIPPED: str = "merged at the current version instead"
     MSG_APPLIED: str = "Applied over the current value"
