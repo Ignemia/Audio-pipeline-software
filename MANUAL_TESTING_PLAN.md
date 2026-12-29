@@ -558,7 +558,7 @@ Run the DSP contract test suite:
 
 ### Steps
 1. Restart `main.py` and hard-reload the page (Ctrl+F5). Open the workstation; in DevTools → Network confirm one `GET /api/telemetry/stream` (type `eventsource`) and no 160 ms `/api/telemetry/snapshot` polling.
-2. Speak: meters move smoothly (30–60 FPS render); background the tab and return: meters resume without a burst.
+2. Speak: meters move smoothly (30 times a second); background the tab and return: meters resume without a burst.
 3. Stop the stream server-side (or block the request): the client falls back to polling within ~3 errors and retries the stream every 10 s.
 4. Open 8 tabs, then a 9th: the 9th receives HTTP 503 for the stream and still works through polling.
 5. `curl -sS -o NUL -w "%{http_code}" -H "Host: evil.example" http://127.0.0.1:8765/api/telemetry/stream` prints `403`; the normal stream response carries no `Access-Control-Allow-Origin` header.

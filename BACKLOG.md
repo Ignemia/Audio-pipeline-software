@@ -17,11 +17,17 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Manual tests:** none written yet; compare **Settings → Your PC** with the system's own information page
 - **Issues:** none
 
-## Listen to a call with the longer output buffers (KD-070, KD-071, KD-074)
+## Listen to a call for clicks (KD-068 to KD-074)
 
 - **Tag:** `Manual testing pending`
-- **State:** implemented; automated tests pass against a simulated device, never on a real one.
-- **Covers:** no clicks on a call while a game runs; **dropouts** counts what is still heard; the buffer Windows really gives (`device_latency_ms` of `GET /api/output-routing`, expected about 50 ms); **Total delay** about 50 ms longer than before
+- **State:** implemented; automated tests, offline measurements and simulations only, never on a real device.
+- **Covers:**
+  - no clicks on a call while a game runs (`KD-068`, `KD-070`, `KD-071`, `KD-074`); **dropouts** counts what is still heard
+  - no clicks on your voice while the headset plays sound and you speak, with speaker cancelling on (`KD-069`)
+  - AI Denoise under load: no puffs of room noise between words (`KD-073`)
+  - a real microphone: **Lost at microphone** on the **Stats** tab stays at 0 or near it, and counts what is heard as a jump (`KD-072`)
+  - the buffer Windows really gives (`device_latency_ms` of `GET /api/output-routing`, expected about 50 ms); **Total delay** about 50 ms longer than before
+  - with speaker cancelling on and a game running, the speaker capture loses fewer packets with its 100 ms buffer than with the old 20 ms one: `loopback.discontinuity_count` of `GET /api/state` stays at 0 or near it
 - **Manual tests:** Test Case 20 steps 3 and 4, with a listener on a call and a game running
 - **Issues:** none
 
@@ -127,7 +133,7 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Tag:** `Manual testing pending`
 - **Finished:** 2026-12-12 (implemented 2026-12-10, code reviewed)
 - **Covers:** Task 4-001 / 4-002 live telemetry stream (SSE) with polling fallback, Task 4-003 static runtime log, DSP-layer logging and `--dev` / `--telemetry` debug probes
-- **Manual tests:** Test Case 22 (live stream in the browser at 30–60 FPS, polling fallback after 3 errors, stream resume), Test Case 24 (`--dev --telemetry` runtime log, 10 s sync, sample capture, trace and WAVs; restart without flags logs only debug and errors), and the restart leg of Test Case 17
+- **Manual tests:** Test Case 22 (live stream in the browser, 30 times a second, polling fallback after 3 errors, stream resume), Test Case 24 (`--dev --telemetry` runtime log, 10 s sync, sample capture, trace and WAVs; restart without flags logs only debug and errors), and the restart leg of Test Case 17
 - **Issues:** none
 
 ## Microphone unplug and replug recovery (KD-017)
@@ -151,7 +157,7 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Tag:** `Manual testing pending`
 - **Finished:** 2026-12-17 (Tasks 13-001, 13-001b, 13-001c, 13-001d and 13-003 implemented and code reviewed)
 - **Covers:** the speech gate with a real microphone (the three criteria of `KD-018` for whispers and short sounds on the reference setup, with `whisperBoost 12`, onset not clipped, transients and distant voices rejected, T-LAT-1 take on the **Compare** tab), the in-panel **Download Silero Model** button (loads without a restart), the additive `vad` block of `GET /api/health`, and the push-to-talk hook for external clients (two-client edges, `hold_ms` test edge, forced release on bypass and shutdown, Host/Origin refusal, client count in the panel)
-- **Manual tests:** Test Case 21 (steps 1-8) and Test Case 23 (steps 1-5)
+- **Manual tests:** Test Case 21 (steps 1-9) and Test Case 23 (steps 1-5)
 - **Issues:** none
 
 ## Hands-on checks of the defect fixes of 2026-12-19 and 2026-12-20
