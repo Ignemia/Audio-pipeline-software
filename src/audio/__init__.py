@@ -5,7 +5,6 @@ from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.audio_engine_json_keys import AudioEngineJsonKeys
 from src.audio.audio_engine_service import AudioEngineService
-from src.audio.audio_engine_service.enums import ReconfigureOutcome
 from src.audio.audio_package_info import AudioPackageInfo
 from src.audio.browser_audio_stream_service import BrowserAudioStreamService
 from src.audio.browser_stream_constants import BrowserStreamConstants
@@ -19,6 +18,8 @@ from src.audio.dsp_worker_thread import DspWorkerThread
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.dual_track_recorder_service.enums import RecorderStatus
 from src.audio.engine_block_processor import EngineBlockProcessor
+from src.audio.engine_config_change import EngineConfigChange
+from src.audio.engine_config_change.enums import ReconfigureOutcome
 from src.audio.enums import (
     AudioDeviceDirection,
     AudioEngineStatus,
@@ -138,6 +139,7 @@ __all__ = [
     "DspWorkerThread",
     "DualTrackRecorderService",
     "EngineBlockProcessor",
+    "EngineConfigChange",
     "HardwareOutputBus",
     "HardwareOutputStreamService",
     "HostApiType",

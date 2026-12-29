@@ -7,13 +7,14 @@ from dataclasses import replace
 
 from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
-from src.audio.audio_engine_service.enums import ReconfigureOutcome
 from src.audio.audio_engine_service.utils import Audio_Log_Error_Result
 from src.audio.browser_audio_stream_service import BrowserAudioStreamService
 from src.audio.dsp_error_tracker import DspErrorTracker
 from src.audio.dsp_worker_thread import DspWorkerThread
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.engine_block_processor import EngineBlockProcessor
+from src.audio.engine_config_change import EngineConfigChange
+from src.audio.engine_config_change.enums import ReconfigureOutcome
 from src.audio.enums import AudioEngineStatus
 from src.audio.hardware_output_bus import HardwareOutputBus
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
@@ -36,7 +37,7 @@ class AudioEngineService:
     """Lifecycle of the audio engine: opens and closes its parts in order and keeps its status.
 
     The parts do the work: MicrophoneLink, EngineBlockProcessor, DspWorkerThread,
-    LoopbackTargetController, DspErrorTracker and TakeFinisher.
+    LoopbackTargetController, DspErrorTracker, EngineConfigChange and TakeFinisher.
     """
 
     def __init__(
@@ -84,6 +85,17 @@ class AudioEngineService:
             self.__m_errors: DspErrorTracker = DspErrorTracker(pipeline)
             self.__m_worker: DspWorkerThread = DspWorkerThread(
                 self.__m_command_executor, pipeline, self.__m_processor, self.__m_errors
+            )
+            self.__m_config_change: EngineConfigChange = EngineConfigChange(
+                read_status=self.m_get_status,
+                set_status=self.__m_set_status,
+                read_config=self.m_get_config,
+                set_config=self.__m_set_config,
+                switch_monitor=self.__m_switch_monitor,
+                prepare_buffers=self.__m_reallocate_buffers,
+                is_worker_alive=self.__m_worker.m_is_alive,
+                start_engine=self.m_start,
+                stop_engine=self.m_stop,
             )
         except Exception as exc:
             raise RuntimeError(f"Failed initializing AudioEngineService: {exc}") from exc
@@ -250,6 +262,26 @@ class AudioEngineService:
                 exc, RuntimeEventCategory.ENGINE,
                 AudioEngineConstants.MSG_MONITORING_FAILED, data=False,
             )
+        finally:
+            pass
+
+    def __m_set_status(self, status: AudioEngineStatus) -> bool:
+        """Take the status a change of the config led to (lock held)."""
+        try:
+            self.__m_status = status
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_set_config(self, config: AudioEngineConfig) -> bool:
+        """Take a config; the next start uses it (lock held)."""
+        try:
+            self.__m_config = config
+            return True
+        except Exception:
+            raise
         finally:
             pass
 
@@ -420,72 +452,11 @@ class AudioEngineService:
         late_config: AudioEngineConfig,
         is_input_found: bool = False,
     ) -> ServiceResult[ReconfigureOutcome]:
-        """Restart with new_config, or with the present one when that fails (lock held).
-
-        Another monitor alone needs no restart: the sent voice and a recording go on.
-        While the microphone is lost, the index it had may belong to another one. Then only a
-        microphone that was just found, or another one the user chose, is opened.
-        """
+        """Change the config by the rules of EngineConfigChange (lock held)."""
         try:
-            if (valid := new_config.m_validate()).m_is_err():
-                return valid.m_as_error(ReconfigureOutcome.REFUSED)
-            prev_config = self.__m_config
-            if self.m_is_running() and new_config.m_differs_only_in_monitor(prev_config):
-                self.__m_switch_monitor(new_config)
-                return ServiceResult.s_Ok(
-                    ReconfigureOutcome.APPLIED, AudioEngineConstants.MSG_MONITORING_UPDATED
-                )
-            was_lost = self.__m_status == AudioEngineStatus.INPUT_LOST
-            old_indices = (None, prev_config.m_input_device_index)
-            if was_lost and not is_input_found and new_config.m_input_device_index in old_indices:
-                self.__m_config = new_config
-                return ServiceResult.s_Ok(
-                    ReconfigureOutcome.WAITING, AudioEngineConstants.MSG_WAITING_FOR_INPUT
-                )
-            was_running = self.__m_status.m_owes_audio()  # a lost mic restarts here
-            if not was_running and self.__m_worker.m_is_alive():
-                self.__m_config = late_config
-                return ServiceResult.s_Err(
-                    AudioEngineConstants.MSG_WORKER_STUCK, data=ReconfigureOutcome.DEFERRED
-                )
-            self.__m_status = AudioEngineStatus.RECONFIGURING
-            if was_running and (stopped := self.m_stop()).m_is_err():
-                self.__m_status = AudioEngineStatus.INPUT_LOST  # restart still owed (KD-027)
-                self.__m_config = late_config
-                return stopped.m_as_error(ReconfigureOutcome.DEFERRED)
-
-            self.__m_config = new_config
-            if not was_running:
-                staged = self.__m_reallocate_buffers(new_config)  # a start does it otherwise
-                self.__m_status = AudioEngineStatus.STOPPED
-                if staged.m_is_err():
-                    self.__m_config = prev_config
-                    return staged.m_as_error(ReconfigureOutcome.REFUSED)
-                return ServiceResult.s_Ok(
-                    ReconfigureOutcome.STAGED, AudioEngineConstants.MSG_STAGED
-                )
-            if (started := self.m_start()).m_is_ok():
-                return ServiceResult.s_Ok(
-                    ReconfigureOutcome.APPLIED, AudioEngineConstants.MSG_RECONFIGURED
-                )
-            self.__m_config = prev_config
-            outcome, reason = ReconfigureOutcome.STOPPED, AudioEngineConstants.MSG_FOUND_NOT_OPENED
-            if not was_lost:
-                is_back = self.m_start().m_is_ok()
-                outcome = ReconfigureOutcome.ROLLED_BACK if is_back else ReconfigureOutcome.STOPPED
-                reason = (
-                    AudioEngineConstants.MSG_ROLLBACK
-                    if is_back
-                    else AudioEngineConstants.MSG_ROLLBACK_FAILED
-                )
-            if outcome == ReconfigureOutcome.STOPPED:
-                self.__m_status = AudioEngineStatus.INPUT_LOST  # still owed (KD-027)
-            return ServiceResult.s_Err(f"{reason}: {started.m_get_message()}", data=outcome)
-        except Exception as exc:
-            return LoggedFailure.s_Unexpected(
-                exc, RuntimeEventCategory.ENGINE,
-                AudioEngineConstants.MSG_RECONFIGURE_FAILED, data=ReconfigureOutcome.STOPPED,
-            )
+            return self.__m_config_change.m_apply(new_config, late_config, is_input_found)
+        except Exception:
+            raise
         finally:
             pass
 

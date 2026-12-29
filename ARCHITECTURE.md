@@ -579,7 +579,7 @@ simply-voice/
     │   audio_package_info, browser_audio_stream_service, browser_stream_constants,
     │   input_reconnect_constants, input_reconnect_pass, interrupted_take_restorer, reconnect_constants, reconnect_supervisor,
     │   command_executor_constants, device_constants, device_discovery_service, device_json_keys,
-    │   drift_corrected_output_feed, dsp_error_tracker, dsp_worker_thread, dual_track_recorder_service, engine_block_processor, float32_wav_file_writer, hardware_output_bus, hardware_output_stream_service,
+    │   drift_corrected_output_feed, dsp_error_tracker, dsp_worker_thread, dual_track_recorder_service, engine_block_processor, engine_config_change, float32_wav_file_writer, hardware_output_bus, hardware_output_stream_service,
     │   i_audio_backend_provider, i_audio_stream_factory, i_loopback_stream, i_loopback_stream_factory,
     │   i_managed_audio_stream, i_monitor_block_sink, i_node_command_executor, i_output_block_sink, i_reference_block_source, i_take_block_sink, loopback_device_info,
     │   loopback_capture_link, loopback_client_handles, loopback_clock_synchronizer, loopback_diagnostics, loopback_json_keys, loopback_packet,
