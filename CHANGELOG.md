@@ -379,17 +379,13 @@ unchanged; later work above recorded the echo canceller's anew.
   report path is checked before rendering, and replacing an existing report needs `--overwrite`. A settings file with a
   byte-order mark is accepted; `enabled` and `bypassed` must be `true` or `false`. Argument errors print the usage line.
   A silent reference file counts as no signal, and file names the console cannot encode no longer fail the run.
-- Speech gate and training tools: a parameter that cannot be stored says so. Training outputs default to folders below
-  the repository, wherever you start the tool; a failed manifest or benchmark prints why, and a smoke run removes its
-  temporary folder.
+- Speech gate: a parameter that cannot be stored says so.
 - Research notes now describe the features as built. The stale `docs/dsp_research/neural_vad_gate.html` is removed; read
   the `.md` file.
 - `run` passes extra arguments to the app unchanged, keeps all output in one log, keeps the saved flags after a stop or
   a failed start, and `stop` also finds an app started by hand. A server that does not end is reported.
 - `setup` rebuilds a half-made `.venv`, and test tools and NPU packages are kept up to date. A failed NPU install puts
   the normal packages back or prints the command that does.
-- Training tools never destroy the checkpoint of an earlier run, a failed dataset step is never taken as silent audio,
-  and the benchmark reports the clips it left out.
 
 ### Documentation deck
 
@@ -420,7 +416,7 @@ Findings and priorities: `docs/reviews/full_tree_review/` (branch `review/full-t
 - Linux and macOS keep the settings in `~/.SimplyVoice`. Existing settings are copied there once; the old folder stays as it
   is. Windows is unchanged.
 
-## New look (in progress)
+## New look
 
 - New colours, fonts, buttons, switches, setting cards and dialog frames after the Simply Voice design. Its only font,
   Roboto Mono, ships with the app. The game warning window uses the same colours.
@@ -444,7 +440,7 @@ Findings and priorities: `docs/reviews/full_tree_review/` (branch `review/full-t
 - **Compare** is a tab of the app. A dialog you opened stays open behind it with its changes. The old `review.html` address
   forwards to it. While a recording plays, the live monitor in the browser pauses.
 - In **Compare** the key that switches between A and B is now **T**, no longer **Tab**.
-- Window sizes, simulated PCs and the preset and mode labels appear only with `--test-env`.
+- Window sizes and the preset and mode labels appear only with `--test-env`.
 - **Basic** and **Advanced** in a node's settings are now tabs below the title.
 - A node's settings are grouped in smaller tabs, such as Detection and Timing. In a small window the live values are a tab too,
   so nothing has to scroll.
