@@ -193,8 +193,8 @@ class CompressorEngine:
         try:
             bank = self.__m_bank
             return CompressorBlockReading(
-                m_input_dbfs=LevelMeter.s_RmsDbfs(bank.m_sanitized_buf[:block_length]),
-                m_output_dbfs=LevelMeter.s_RmsDbfs(bank.m_out_buf[:block_length]),
+                m_input_dbfs=LevelMeter.s_BlockRmsDbfs(bank.m_sanitized_buf[:block_length]),
+                m_output_dbfs=LevelMeter.s_BlockRmsDbfs(bank.m_out_buf[:block_length]),
                 m_max_gain_reduction_db=float(np.max(bank.m_gr_smooth_buf[:block_length])),
                 m_max_upward_db=float(np.max(bank.m_up_smooth_buf[:block_length])),
                 m_makeup_db=float(bank.m_mk_buf[block_length - 1]),

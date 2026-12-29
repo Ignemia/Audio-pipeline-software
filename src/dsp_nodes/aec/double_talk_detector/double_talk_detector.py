@@ -24,6 +24,9 @@ class DoubleTalkDetector:
             self.__m_ref_tail_window: np.ndarray = np.zeros(
                 AecConstants.DTD_TAIL_BLOCKS, dtype=np.float32
             )
+            self.__m_squares: np.ndarray = np.zeros(
+                AecConstants.PBFDAF_BLOCK_SIZE, dtype=np.float32
+            )
             self.__m_tail_head: int = 0
             self.__m_mic_energy_smooth: float = DspConstants.ZERO
             self.__m_echo_energy_smooth: float = DspConstants.ZERO
@@ -102,9 +105,9 @@ class DoubleTalkDetector:
         """Return True for double talk on this block, with gain-invariant echo tracking."""
         try:
             n_spl = float(max(1, int(mic_blk.shape[0])))
-            e_mic = LevelMeter.s_Power(mic_blk)
-            e_ref = LevelMeter.s_Power(ref_blk)
-            e_echo = LevelMeter.s_Power(echo_est_blk)
+            e_mic = LevelMeter.s_Power(mic_blk, scratch=self.__m_squares)
+            e_ref = LevelMeter.s_Power(ref_blk, scratch=self.__m_squares)
+            e_echo = LevelMeter.s_Power(echo_est_blk, scratch=self.__m_squares)
 
             self.__m_tail_head = (self.__m_tail_head + 1) % int(
                 self.__m_ref_tail_window.shape[0]

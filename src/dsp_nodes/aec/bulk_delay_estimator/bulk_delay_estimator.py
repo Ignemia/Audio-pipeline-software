@@ -29,6 +29,9 @@ class BulkDelayEstimator:
             self.__m_mic_hist: np.ndarray = np.zeros(
                 AecConstants.CORR_WINDOW_SAMPLES, dtype=np.float32
             )
+            self.__m_squares: np.ndarray = np.zeros(
+                AecConstants.PBFDAF_BLOCK_SIZE, dtype=np.float32
+            )
             self.__m_block_counter: int = 0
             self.__m_estimated_lag: int = 0
             self.__m_applied_delay: int = 0
@@ -276,7 +279,7 @@ class BulkDelayEstimator:
                 self.__m_mic_hist[keep:] = mic_in[:block_length]
 
             if auto_mode:
-                blk_ref_e = LevelMeter.s_Power(ref_in)
+                blk_ref_e = LevelMeter.s_Power(ref_in, scratch=self.__m_squares)
                 allow_dtd_probe, trigger_unlock = self.__m_lock_supervisor.m_observe(
                     is_locked=self.__m_is_locked,
                     has_ref=has_ref,

@@ -84,7 +84,7 @@ def Pipeline_Evaluate_Chain(
                 delay += Pipeline_Node_Delay(node)
             node.m_get_telemetry().m_update_levels(
                 peak_dbfs=LevelMeter.s_PeakDbfs(signal),
-                rms_dbfs=LevelMeter.s_RmsDbfs(signal),
+                rms_dbfs=LevelMeter.s_BlockRmsDbfs(signal),
             )
             if tap is not None:
                 tap.m_offer(node.m_get_node_id(), signal)

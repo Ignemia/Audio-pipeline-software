@@ -38,6 +38,9 @@ class SpectralPostFilterService:
                 hop_size=DspPrimitiveConstants.DEFAULT_STFT_HOP,
             )
             bins = AecConstants.POST_BINS
+            self.__m_squares: np.ndarray = np.zeros(
+                DspPrimitiveConstants.DEFAULT_STFT_HOP, dtype=np.float32
+            )
             self.__m_psd_ring: np.ndarray = np.zeros(
                 (AecConstants.POST_PSD_RING_FRAMES, bins), dtype=np.float32
             )
@@ -341,7 +344,7 @@ class SpectralPostFilterService:
                 spec_ref = self.__m_ref_stft.m_analyze_block(aligned_ref[:hop])
                 psd_ref = FftEngine.s_Power(spec_ref)
                 np.maximum(psd_ref, hold_decay * self.__m_psd_ref_hold, out=self.__m_psd_ref_hold)
-                ref_energy = LevelMeter.s_Power(aligned_ref[:hop])
+                ref_energy = LevelMeter.s_Power(aligned_ref[:hop], scratch=self.__m_squares)
             else:
                 self.__m_psd_ref_hold *= hold_decay
                 ref_energy = DspConstants.ZERO
@@ -363,7 +366,7 @@ class SpectralPostFilterService:
                 ),
                 self.__m_sub_erle,
             )
-            echo_energy = LevelMeter.s_Power(echo_hop[:hop])
+            echo_energy = LevelMeter.s_Power(echo_hop[:hop], scratch=self.__m_squares)
             if aec_active and echo_energy <= AecConstants.POST_RES_MIN_ECHO_ENERGY:
                 self.__m_cold_echo_hops += 1
             else:

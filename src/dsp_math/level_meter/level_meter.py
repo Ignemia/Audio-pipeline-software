@@ -38,12 +38,22 @@ class LevelMeter:
             pass
 
     @staticmethod
-    def s_Power(samples: np.ndarray, dtype: type = np.float32) -> float:
-        """Mean of the squared samples, accumulated in dtype."""
+    def s_Power(
+        samples: np.ndarray, dtype: type = np.float32, scratch: np.ndarray | None = None
+    ) -> float:
+        """Mean of the squared samples, accumulated in dtype.
+
+        On the audio thread pass a scratch of that dtype for the squares; the result is the same
+        bit for bit. Without one, or with one that is too short, a new array is made.
+        """
         try:
             if samples is None or samples.size == 0:
                 return 0.0
-            return float(np.mean(np.square(samples, dtype=dtype)))
+            if scratch is None or scratch.shape[0] < samples.shape[0]:
+                return float(np.mean(np.square(samples, dtype=dtype)))
+            squares = scratch[: samples.shape[0]]
+            np.square(samples, dtype=dtype, out=squares)
+            return float(np.mean(squares))
         except Exception as exc:
             raise RuntimeError("LevelMeter.s_Power failed") from exc
         finally:
@@ -89,11 +99,11 @@ class LevelMeter:
 
     @staticmethod
     def s_Peak(samples: np.ndarray) -> float:
-        """Maximum absolute sample value."""
+        """Maximum absolute sample value (no temporary array; RT-safe)."""
         try:
             if samples is None or samples.size == 0:
                 return 0.0
-            return float(np.max(np.abs(samples)))
+            return abs(max(float(np.max(samples)), -float(np.min(samples))))
         except Exception as exc:
             raise RuntimeError("LevelMeter.s_Peak failed") from exc
         finally:
@@ -109,6 +119,22 @@ class LevelMeter:
             return DspUnitConverter.s_LinearToDb(LevelMeter.s_Peak(samples), floor_db)
         except Exception as exc:
             raise RuntimeError("LevelMeter.s_PeakDbfs failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_BlockRmsDbfs(
+        block: np.ndarray, floor_db: float = DspBaseConstants.SILENCE_DBFS
+    ) -> float:
+        """RMS of a 1-D float block in dBFS for meters (no temporary array; RT-safe).
+
+        It can differ from s_RmsDbfs in the last digits, because it adds in another order.
+        """
+        try:
+            power = LevelMeter.s_MeanSquare(block, int(block.shape[0]))
+            return DspUnitConverter.s_LinearToDb(math.sqrt(power), floor_db)
+        except Exception as exc:
+            raise RuntimeError("LevelMeter.s_BlockRmsDbfs failed") from exc
         finally:
             pass
 

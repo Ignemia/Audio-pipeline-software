@@ -56,6 +56,9 @@ class PbfdafEchoCanceller:
             self.__m_ref_overlap: np.ndarray = np.zeros(
                 AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32
             )
+            self.__m_squares: np.ndarray = np.zeros(
+                AecConstants.PBFDAF_BLOCK_SIZE, dtype=np.float32
+            )
             self.__m_err_padded: np.ndarray = np.zeros(
                 AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32
             )
@@ -319,10 +322,10 @@ class PbfdafEchoCanceller:
 
             err_fg = mic_hop[:blk] - echo_fg
             err_bg = mic_hop[:blk] - echo_bg
-            e_mic = LevelMeter.s_Power(mic_hop[:blk])
-            e_ref = LevelMeter.s_Power(ref_hop[:blk])
-            e_err_fg = LevelMeter.s_Power(err_fg)
-            e_err_bg = LevelMeter.s_Power(err_bg)
+            e_mic = LevelMeter.s_Power(mic_hop[:blk], scratch=self.__m_squares)
+            e_ref = LevelMeter.s_Power(ref_hop[:blk], scratch=self.__m_squares)
+            e_err_fg = LevelMeter.s_Power(err_fg, scratch=self.__m_squares)
+            e_err_bg = LevelMeter.s_Power(err_bg, scratch=self.__m_squares)
 
             erle_smoothing = AecConstants.ERLE_SMOOTH_DECAY
             if (

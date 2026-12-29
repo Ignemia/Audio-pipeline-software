@@ -205,7 +205,7 @@ def Aec_Publish_Active_Telemetry(
 ) -> bool:
     """Publish real-time AEC and Dereverb diagnostic custom metrics."""
     try:
-        ref_dbfs = LevelMeter.s_RmsDbfs(ref_slice)
+        ref_dbfs = LevelMeter.s_BlockRmsDbfs(ref_slice)
         locked = delay_est.m_is_locked()
         is_dtd = dtd.m_is_double_talk()
         erle_db = pbfdaf.m_get_erle_db() if aec_effective else DspConstants.ZERO

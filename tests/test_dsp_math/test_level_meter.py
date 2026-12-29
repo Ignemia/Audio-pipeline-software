@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from src.dsp_math import DspUnitConverter, LevelMeter
+from tests.support.allocation_meter import AllocationMeter
 from tests.support.math_test_constants import MathTestConstants
 
 
@@ -39,6 +40,33 @@ class TestLevelMeter:
                 np.sum(np.square(noise, dtype=np.float64))
             )
             assert LevelMeter.s_Power(noise[:0]) == 0.0 and LevelMeter.s_Energy(noise[:0]) == 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_audio_thread_variants_make_no_new_arrays(self) -> None:
+        """Peak, power with a scratch and the meter reading; the values stay the same."""
+        try:
+            block = np.random.default_rng(6).normal(0.0, 0.1, 8192).astype(np.float32)
+            block[100] = -0.9
+            scratch = np.zeros(8192, dtype=np.float32)
+
+            def measure() -> tuple[float, float, float]:
+                """Take the readings of one block."""
+                return (
+                    LevelMeter.s_Peak(block),
+                    LevelMeter.s_Power(block, scratch=scratch),
+                    LevelMeter.s_BlockRmsDbfs(block),
+                )
+
+            peak, power, rms_db = measure()
+            assert peak == float(np.max(np.abs(block)))
+            assert power == LevelMeter.s_Power(block) == LevelMeter.s_Power(
+                block, scratch=scratch[:1]
+            )
+            assert abs(rms_db - LevelMeter.s_RmsDbfs(block, np.float64)) < 1e-4
+            assert AllocationMeter.s_PeakBytes(measure, repeats=3) < block.nbytes // 8
         except Exception:
             raise
         finally:
