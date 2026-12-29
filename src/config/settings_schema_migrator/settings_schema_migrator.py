@@ -163,7 +163,6 @@ class SettingsSchemaMigrator:
         2.5,
         0.0,
     )
-    COORD_MATCH_TOLERANCE: ClassVar[float] = 1e-3
 
     @staticmethod
     def s_NeedsMigration(raw: dict[str, object]) -> bool:
@@ -238,7 +237,7 @@ class SettingsSchemaMigrator:
             if isinstance(raw_layout, dict):
                 raw_positions = raw_layout.get(SettingsJsonKeys.NODE_POSITIONS)
                 if isinstance(raw_positions, dict) and Config_Matches_Legacy_V1_Positions(
-                    raw_positions, cls.LEGACY_V1_NODE_POSITIONS, cls.COORD_MATCH_TOLERANCE
+                    raw_positions, cls.LEGACY_V1_NODE_POSITIONS
                 ):
                     raw_layout[SettingsJsonKeys.NODE_POSITIONS] = {
                         dom_id: {
@@ -300,7 +299,7 @@ class SettingsSchemaMigrator:
             if isinstance(raw_layout, dict):
                 raw_positions = raw_layout.get(SettingsJsonKeys.NODE_POSITIONS)
                 if isinstance(raw_positions, dict) and Config_Matches_V2_Gate_Aec_Coords(
-                    raw_positions, cls.V2_NODE_POSITIONS, cls.COORD_MATCH_TOLERANCE
+                    raw_positions, cls.V2_NODE_POSITIONS
                 ):
                     aec_x, aec_y = CanvasLayoutConstants.LEGACY_AEC_PLACE
                     gate_x, gate_y = CanvasLayoutConstants.LEGACY_GATE_PLACE
@@ -315,9 +314,7 @@ class SettingsSchemaMigrator:
 
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
             if isinstance(raw_nodes, dict):
-                Config_Upgrade_V2_Gate_Params(
-                    raw_nodes, cls.V2_LEGACY_GATE_PARAMS, cls.COORD_MATCH_TOLERANCE
-                )
+                Config_Upgrade_V2_Gate_Params(raw_nodes, cls.V2_LEGACY_GATE_PARAMS)
 
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V3
             return True

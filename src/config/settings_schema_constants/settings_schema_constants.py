@@ -23,6 +23,7 @@ class SettingsSchemaConstants:
     SCHEMA_V8: int = 8
     SCHEMA_V9: int = 9
     PARAM_MATCH_TOLERANCE: float = 1e-3
+    COORD_MATCH_TOLERANCE: float = 1e-3  # places of cards
     # Old default master destination; settings that still hold it read as None.
     LEGACY_DEFAULT_DEST: str = IoNodeConstants.DEFAULT_OUTPUT_DEST
     # Moved bands keep a little more than the eq node requires (EQ-R13), as in the webapp.

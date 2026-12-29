@@ -129,7 +129,6 @@ def Config_Extract_Edge_Pairs(raw_edges: object) -> tuple[tuple[str, str], ...] 
 def Config_Matches_Legacy_V1_Positions(
     raw_positions: dict[str, object],
     expected_positions: dict[str, tuple[float, float]],
-    tolerance: float,
 ) -> bool:
     """Return True if every stored coordinate matches untouched legacy v1 defaults."""
     try:
@@ -145,7 +144,8 @@ def Config_Matches_Legacy_V1_Positions(
             if px is None or py is None:
                 return False
             expected_x, expected_y = expected
-            if abs(px - expected_x) > tolerance or abs(py - expected_y) > tolerance:
+            limit = SettingsSchemaConstants.COORD_MATCH_TOLERANCE
+            if abs(px - expected_x) > limit or abs(py - expected_y) > limit:
                 return False
         return True
     except Exception:
@@ -157,7 +157,6 @@ def Config_Matches_Legacy_V1_Positions(
 def Config_Matches_V2_Gate_Aec_Coords(
     raw_positions: dict[str, object],
     v2_positions: dict[str, tuple[float, float]],
-    tolerance: float,
 ) -> bool:
     """Return True when node-gate and node-aec still sit at untouched V2 coordinates."""
     try:
@@ -173,11 +172,12 @@ def Config_Matches_V2_Gate_Aec_Coords(
             return False
         gate_x, gate_y = v2_positions[SettingsSchemaConstants.GATE_DOM_ID]
         aec_x, aec_y = v2_positions[SettingsSchemaConstants.AEC_DOM_ID]
+        limit = SettingsSchemaConstants.COORD_MATCH_TOLERANCE
         return (
-            abs(gx - gate_x) <= tolerance
-            and abs(gy - gate_y) <= tolerance
-            and abs(ax - aec_x) <= tolerance
-            and abs(ay - aec_y) <= tolerance
+            abs(gx - gate_x) <= limit
+            and abs(gy - gate_y) <= limit
+            and abs(ax - aec_x) <= limit
+            and abs(ay - aec_y) <= limit
         )
     except Exception:
         return False
@@ -188,7 +188,6 @@ def Config_Matches_V2_Gate_Aec_Coords(
 def Config_Upgrade_V2_Gate_Params(
     raw_nodes: dict[str, object],
     legacy_gate_params: dict[str, float],
-    tolerance: float,
 ) -> bool:
     """Backfill V3 gate keys and upgrade untouched V2 factory gate defaults."""
     try:
@@ -202,9 +201,10 @@ def Config_Upgrade_V2_Gate_Params(
             SettingsSchemaConstants.GATE_NODE_ID
         ]
         matches_v2_factory = True
+        limit = SettingsSchemaConstants.PARAM_MATCH_TOLERANCE
         for key, legacy_val in legacy_gate_params.items():
             cur_val = NumericClampHelper.s_ParseFloat(gate_params.get(key))
-            if cur_val is None or abs(cur_val - legacy_val) > tolerance:
+            if cur_val is None or abs(cur_val - legacy_val) > limit:
                 matches_v2_factory = False
                 break
         if matches_v2_factory:
