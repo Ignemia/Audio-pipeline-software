@@ -151,7 +151,7 @@ class GameWarningPainter:
                     canvas, label, row, Theme.LABEL_SIZE, text, is_bold=True, is_centered=True
                 )
                 row = (left, top + Theme.HOTKEY_TOP, width, Theme.HOTKEY_ROW_HEIGHT)
-                hotkey_label = GameWarningConstants.BUTTONS[index].m_hotkey_label
+                hotkey_label = GameWarningConstants.BUTTONS[index].m_get_hotkey_label()
                 self.__m_text(
                     canvas,
                     hotkey_label,

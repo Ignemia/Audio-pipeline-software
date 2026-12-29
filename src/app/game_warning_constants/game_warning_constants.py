@@ -15,19 +15,10 @@ class GameWarningConstants:
     HEADING: str = f"{AppMetadata.NAME}  \u00b7  AI Denoise"
     NOTE: str = "Switching restarts the app. Your microphone pauses for a few seconds."
     AUTO_DISMISS_S: float = 30.0
-    # Ctrl+Shift+F-keys: Ctrl+Alt is AltGr, which types letters on many keyboards.
-    HOTKEY_MODIFIERS: int = 0x4006
     BUTTONS: tuple[GameWarningButton, ...] = (
-        GameWarningButton(GameWarningAction.DISMISS, "Dismiss", "Ctrl+Shift+F9", 0x78),
-        GameWarningButton(
-            GameWarningAction.SMALLER_MODEL, "Switch to a smaller model", "Ctrl+Shift+F10", 0x79
-        ),
-        GameWarningButton(
-            GameWarningAction.NEVER_AGAIN,
-            "Don't show me this warning again",
-            "Ctrl+Shift+F11",
-            0x7A,
-        ),
+        GameWarningButton(GameWarningAction.DISMISS, "Dismiss", 9),
+        GameWarningButton(GameWarningAction.SMALLER_MODEL, "Switch to a smaller model", 10),
+        GameWarningButton(GameWarningAction.NEVER_AGAIN, "Don't show me this warning again", 11),
     )
     POLL_INTERVAL_S: float = 2.0
     WINDOW_THREAD_NAME: str = "game-warning-window"

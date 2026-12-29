@@ -7,6 +7,7 @@ from collections.abc import Callable
 from ctypes import wintypes
 
 from src.app.enums import GameWarningAction
+from src.app.game_warning_button import GameWarningButton
 from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_message_handler import GameWarningMessageHandler
 from src.app.game_warning_painter import GameWarningPainter
@@ -101,9 +102,9 @@ class GameWarningWindow:
             handler = GameWarningMessageHandler(user, window, painter, self.__m_auto_dismiss_s)
             attached = handler.m_attach()
             hotkeys = GlobalHotkeyListener(
-                GameWarningConstants.HOTKEY_MODIFIERS,
+                GameWarningButton.HOTKEY_MODIFIERS,
                 {
-                    button.m_key_code: self.__m_make_command(window, index)
+                    button.m_get_key_code(): self.__m_make_command(window, index)
                     for index, button in enumerate(GameWarningConstants.BUTTONS)
                 },
             )
