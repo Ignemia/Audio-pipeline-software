@@ -534,7 +534,7 @@
     "tests/test_audio/test_wasapi_com_lifetime.py": 3,
     "tests/test_audio/test_workerless_command_executor.py": 1,
     "tests/test_common/test_files_and_commands.py": 1,
-    "tests/test_common/test_periodic_worker.py": 1,
+    "tests/test_common/test_periodic_worker.py": 5,
     "tests/test_common/test_worker_thread.py": 8,
     "tests/test_config/test_settings_import_service.py": 2,
     "tests/test_diagnostics/test_dsp_event_drain.py": 1,
