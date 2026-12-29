@@ -23,18 +23,13 @@ from src.dsp_core import (
     VoiceActivityEvent,
     VoiceActivityReason,
 )
-from src.dsp_math import BypassCrossfader, DspUnitConverter
-from src.dsp_nodes.speech_gate.enums import GateOutputMode
+from src.dsp_math import BypassCrossfader
 from src.dsp_nodes.speech_gate.gate_detector_settings import GateDetectorSettings
 from src.dsp_nodes.speech_gate.gate_output_stage import GateOutputStage
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
-from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
-    Sgate_Apply_Settings,
-    Sgate_Gate_Target,
-    Sgate_Initial_Open,
-    Sgate_Refused,
-)
+from src.dsp_nodes.speech_gate.speech_gate_control import SpeechGateControl
+from src.dsp_nodes.speech_gate.speech_gate_node.utils import Sgate_Refused
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.speech_gate_status_reporter import SpeechGateStatusReporter
@@ -73,51 +68,19 @@ class SpeechGateNode(
             )
             self.__m_bypass_released: bool = False
             self.__m_output: GateOutputStage = GateOutputStage()
+            self.__m_control: SpeechGateControl = SpeechGateControl(
+                self.__m_cfg, self.__m_engine, self.__m_output
+            )
             self.__m_publisher: VadEdgePublisher = VadEdgePublisher(node_id)
             self.__m_reporter: SpeechGateStatusReporter = SpeechGateStatusReporter(
                 self.__m_engine, self.__m_cfg
             )
             self.__m_last_target_open: bool = True
             self.__m_processed: int = 0
-            if not self.__m_configure_rate() or not self.m_reset():
+            if not self.__m_control.m_configure_rate(sample_rate) or not self.m_reset():
                 raise RuntimeError("SpeechGateNode configuration failed")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing SpeechGateNode: {exc}") from exc
-        finally:
-            pass
-
-    def __m_configure_rate(self) -> bool:
-        """(Re)build rate-dependent state: delay capacity, worker resampler, fades."""
-        try:
-            engine, output, rate = self.__m_engine, self.__m_output, self.m_sample_rate
-            max_delay = DspUnitConverter.s_MsToSamples(SpeechGateConstants.MAX_LOOKAHEAD_MS, rate)
-            delay_ok = output.m_configure_delay(max_delay)
-            rate_ok = engine.m_configure_rate(rate, self.__m_cfg)
-            return Sgate_Apply_Settings(engine, output, self.__m_cfg, rate) and delay_ok and rate_ok
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_request_geometry(self) -> bool:
-        """Lookahead/mode change: apply now on a fresh node, else fade out first (KD-005)."""
-        try:
-            if self.__m_processed == 0:
-                self.__m_output.m_jump_to(Sgate_Initial_Open(self.__m_cfg))
-                return self.__m_apply_geometry()
-            return self.__m_output.m_request_geometry()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_apply_geometry(self) -> bool:
-        """Switch the delay tap and output mode (only while the gain rests at the floor)."""
-        try:
-            mode, delay = self.__m_cfg.m_gate_mode, self.m_get_latency_samples()
-            return self.__m_output.m_apply_geometry(mode, delay)
-        except Exception:
-            return False
         finally:
             pass
 
@@ -164,13 +127,13 @@ class SpeechGateNode(
             switched = self.__m_detector.m_switch({param_name: normalized})  # other keys: none
             if switched.m_is_err():
                 return switched
-            old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
+            old_geometry = self.__m_control.m_get_geometry()
             if not self.__m_cfg.m_commit(param_name, normalized, self.m_parameters):
                 return Sgate_Refused(SpeechGateConstants.MSG_STORE_FAILED)
-            engine, output, rate = self.__m_engine, self.__m_output, self.m_sample_rate
-            applied = Sgate_Apply_Settings(engine, output, self.__m_cfg, rate)
-            if (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry:
-                applied = self.__m_request_geometry() and applied
+            applied = self.__m_control.m_apply_settings()
+            if self.__m_control.m_get_geometry() != old_geometry:
+                is_fresh = self.__m_processed == 0
+                applied = self.__m_control.m_follow_geometry(is_fresh) and applied
             self.m_bump_param_version()
             if not applied:
                 return Sgate_Refused(SpeechGateConstants.MSG_APPLY_FAILED)
@@ -200,8 +163,7 @@ class SpeechGateNode(
             done = [super().m_clear_parameters()]
             done.append(self.__m_cfg.m_restore_defaults(self.m_parameters))
             done.append(self.__m_engine.m_get_host().m_rebuild_if_changed(previous, self.__m_cfg))
-            engine, output, rate = self.__m_engine, self.__m_output, self.m_sample_rate
-            done.append(Sgate_Apply_Settings(engine, output, self.__m_cfg, rate))
+            done.append(self.__m_control.m_apply_settings())
             return all([*done, self.m_reset()])
         except Exception:
             return False
@@ -213,7 +175,7 @@ class SpeechGateNode(
         try:
             res = super().m_set_sample_rate(sample_rate)
             is_set = self.m_sample_rate == sample_rate  # a failed first reset is made good here
-            if is_set and self.__m_configure_rate() and self.m_reset():
+            if is_set and self.__m_control.m_configure_rate(sample_rate) and self.m_reset():
                 return ServiceResult.s_Ok(True, "")
             failed = SpeechGateConstants.MSG_SAMPLE_RATE_FAILED
             return res if res.m_is_err() else ServiceResult.s_Err(failed)
@@ -226,9 +188,7 @@ class SpeechGateNode(
     def m_get_latency_samples(self) -> int:
         """Lookahead L in samples in GATE mode, 0 in OBSERVE."""
         try:
-            if self.__m_cfg.m_gate_mode == GateOutputMode.OBSERVE:
-                return 0
-            return DspUnitConverter.s_MsToSamples(self.__m_cfg.m_lookahead_ms, self.m_sample_rate)
+            return self.__m_control.m_get_delay_samples()
         except Exception:
             return 0
         finally:
@@ -238,10 +198,10 @@ class SpeechGateNode(
         """Clear detector, delay, fades and latched faults; warm-up restarts."""
         try:
             done = [super().m_reset(), self.__m_engine.m_reset(), self.__m_output.m_clear_delay()]
-            done.append(self.__m_output.m_jump_to(Sgate_Initial_Open(self.__m_cfg)))
+            done.append(self.__m_control.m_start())
             done.append(self.__m_publisher.m_reset())
             self.__m_processed = 0
-            return self.__m_apply_geometry() and all(done)
+            return self.__m_control.m_apply_geometry() and all(done)
         except Exception:
             return False
         finally:
@@ -250,10 +210,10 @@ class SpeechGateNode(
     def m_sync_from(self, source: AudioNode) -> bool:
         """Copy parameters only; the detector warms up again when it or the audio path changed."""
         try:
-            old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
+            old_geometry = self.__m_control.m_get_geometry()
             restored = self.__m_detector.m_sync(source.m_get_all_parameters())
             copied = super().m_sync_from(source)
-            moved = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry
+            moved = self.__m_control.m_get_geometry() != old_geometry
             return (not moved or self.__m_engine.m_restart()) and copied and restored
         except Exception:
             return False
@@ -350,21 +310,10 @@ class SpeechGateNode(
             pass
 
     def m_release_vad(self, reason: VoiceActivityReason) -> bool:
-        """Bypassed or unwired: close and empty the node (__m_close_and_empty), release the hook."""
+        """Bypassed or unwired: close and empty the node (m_close_and_empty), release the hook."""
         try:
-            return self.__m_close_and_empty() and self.__m_publisher.m_force_inactive(reason)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_close_and_empty(self) -> bool:
-        """Forget the decision, drop the delayed sound and rest closed (open in OBSERVE, KD-036)."""
-        try:
-            self.__m_engine.m_forget_decision()
-            self.__m_output.m_clear_delay()
-            self.__m_apply_geometry()
-            return self.__m_output.m_jump_to(self.__m_cfg.m_gate_mode == GateOutputMode.OBSERVE)
+            is_closed = self.__m_control.m_close_and_empty()
+            return is_closed and self.__m_publisher.m_force_inactive(reason)
         except Exception:
             return False
         finally:
@@ -418,7 +367,7 @@ class SpeechGateNode(
     def m_prepare_resume(self) -> int:
         """Switched on again: close and empty, hook released, as after unwiring (KD-025, KD-036)."""
         try:
-            if self.__m_close_and_empty():
+            if self.__m_control.m_close_and_empty():
                 self.__m_publisher.m_force_inactive(VoiceActivityReason.BYPASS)
             return 0
         except Exception:
@@ -445,11 +394,11 @@ class SpeechGateNode(
             if sample_count <= 0 or not output.m_ensure(sample_count):
                 return audio_buffer
             if output.m_is_geometry_due():
-                self.__m_apply_geometry()
+                self.__m_control.m_apply_geometry()
             output.m_store_block(audio_buffer)
             engine.m_run(audio_buffer, sample_count)
             faulted = engine.m_is_faulted()
-            target_open = Sgate_Gate_Target(self.__m_cfg, engine, faulted)
+            target_open = self.__m_control.m_wants_open(faulted)
             if target_open != self.__m_last_target_open:
                 self.__m_last_target_open = target_open
                 self.__m_reporter.m_log_edge(self.m_log_slot, target_open)
