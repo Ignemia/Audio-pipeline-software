@@ -1,7 +1,7 @@
 // The help texts of the Speech Gate.
 import type { ParamClarification } from './clarifications.ts';
 
-export const SPEECH_GATE_CLARIFICATIONS: Record<string, ParamClarification> = {
+export const SPEECH_GATE_CLARIFICATIONS = {
   sgate_sensitivity: {
     title: 'Speech Sensitivity',
     desc: 'How readily the neural detector decides you are speaking. Sets the open threshold (0.80 → 0.20 speech probability) and the close threshold 0.15 below it.',
@@ -118,4 +118,4 @@ export const SPEECH_GATE_CLARIFICATIONS: Record<string, ParamClarification> = {
     lower: 'Off: the key is released as soon as you stop, which can cut the end.',
     suggestions: 'On (Default)'
   }
-};
+} satisfies Record<string, ParamClarification>;

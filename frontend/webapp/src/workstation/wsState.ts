@@ -2,6 +2,7 @@
 // positions, the popup working copy and the bridge fields.
 import { reactive, ref } from 'vue';
 import { compareHash } from '../constants/appTabs';
+import type { HelpKey } from '../constants/clarifications';
 import { MASTER_AUDITION } from '../constants/auditionConstants';
 import {
   DEFAULT_CHAIN,
@@ -56,7 +57,7 @@ export const ui = reactive({
   hasSettingsDraft: false,
   importReportOpen: false,
   importReport: null as Record<string, unknown> | null,
-  help: null as { key: string; anchor: { left: number; top: number; bottom: number } } | null,
+  help: null as { key: HelpKey; anchor: { left: number; top: number; bottom: number } } | null,
   toast: { visible: false, message: '', variant: 'plain' as ToastVariant, link: null as ToastLink | null },
   storagePath: 'Not connected',
 });

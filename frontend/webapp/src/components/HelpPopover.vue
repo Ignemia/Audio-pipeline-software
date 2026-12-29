@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { PARAM_CLARIFICATIONS } from '../constants/clarifications';
+import { PARAM_CLARIFICATIONS, type ParamClarification } from '../constants/clarifications';
 import { COMPACT_BELOW } from '../constants/windowLayout';
 import { useListener } from '../workstation/listener';
 import { placeBeside } from '../workstation/placement';
@@ -8,7 +8,7 @@ import { closeHelp } from '../workstation/wsPopup';
 import { ui } from '../workstation/wsState';
 import DialogCloseButton from './DialogCloseButton.vue';
 
-const data = computed(() => (ui.help ? PARAM_CLARIFICATIONS[ui.help.key] ?? null : null));
+const data = computed((): ParamClarification | null => (ui.help ? PARAM_CLARIFICATIONS[ui.help.key] ?? null : null));
 
 /** The box hangs outside the app window, so it looks at the height of the whole page. */
 const lowPage = window.matchMedia(`(max-height: ${COMPACT_BELOW.height}px)`);

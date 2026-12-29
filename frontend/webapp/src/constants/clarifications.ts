@@ -14,7 +14,7 @@ export interface ParamClarification {
   lowerTag?: string;
 }
 
-export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
+export const PARAM_CLARIFICATIONS = {
   ...ANC_CLARIFICATIONS,
   ...SPEECH_GATE_CLARIFICATIONS,
   gate_thresh: {
@@ -477,4 +477,7 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
     lower: 'Off: it is left to recover on its own.',
     suggestions: 'On (Default)'
   }
-};
+} satisfies Record<string, ParamClarification>;
+
+/** The key of one setting's help. */
+export type HelpKey = keyof typeof PARAM_CLARIFICATIONS;

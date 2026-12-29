@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import type { HelpKey } from '../../constants/clarifications';
 import { showHelp } from '../../workstation/wsPopup';
 
-defineProps<{ helpKey: string }>();
+defineProps<{ helpKey: HelpKey }>();
 </script>
 
 <template>

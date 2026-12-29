@@ -1,5 +1,6 @@
 // Node popup controller: open, apply and cancel with snapshot, Basic and Advanced mode, presets,
 // bypass, toggle chips, echo canceller, compressor and limiter macro handlers, help popover.
+import type { HelpKey } from '../constants/clarifications';
 import { DEFAULT_SPEAKER_ID, NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import { NODE_PRESETS } from '../constants/nodePresets';
@@ -24,7 +25,7 @@ export function closeHelp(): void {
 }
 
 /** Open the help of a setting beside its button. */
-export function showHelp(ev: MouseEvent, key: string): void {
+export function showHelp(ev: MouseEvent, key: HelpKey): void {
   ev.stopPropagation();
   closeHelp();
   const target = ev.currentTarget as HTMLElement | null;

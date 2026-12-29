@@ -1,7 +1,7 @@
 // The help texts of the two noise cancelling nodes.
 import type { ParamClarification } from './clarifications.ts';
 
-export const ANC_CLARIFICATIONS: Record<string, ParamClarification> = {
+export const ANC_CLARIFICATIONS = {
   anc_input_dev: {
     title: 'ANC Reference Microphone',
     desc: 'Selects the auxiliary hardware microphone directed away from the speaker to sample ambient room noise.',
@@ -131,4 +131,4 @@ export const ANC_CLARIFICATIONS: Record<string, ParamClarification> = {
     lower: 'A more natural voice with some noise left.',
     suggestions: 'Planned node: it does not process sound yet.'
   }
-};
+} satisfies Record<string, ParamClarification>;

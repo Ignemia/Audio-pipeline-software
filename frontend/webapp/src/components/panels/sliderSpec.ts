@@ -1,3 +1,4 @@
+import type { HelpKey } from '../../constants/clarifications';
 import type { NodeBaseState } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 
@@ -7,7 +8,7 @@ export interface SliderSpec {
   id: string;
   label: string;
   /** Key of the help text; none means no help button. */
-  help?: string;
+  help?: HelpKey;
   value: number;
   min: number;
   max: number;
