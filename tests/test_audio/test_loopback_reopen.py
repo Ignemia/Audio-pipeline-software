@@ -262,6 +262,30 @@ class TestLoopbackReopen:
         finally:
             pass
 
+    def test_a_virtual_cable_that_is_the_default_at_the_start_is_refused(
+        self, m_service: LoopbackReferenceService, m_speakers: Speakers
+    ) -> None:
+        """QUALITY-AUDIO-30: the status says why; a cable the user chose himself is captured."""
+        try:
+            m_speakers.m_default_id = Speakers.CABLE
+            refused = m_service.m_start_capture("default")
+            assert refused.m_is_err() and "virtual cable" in refused.m_get_message()
+            assert self.c_State(m_service) == LoopbackCaptureState.LOST.value
+            reason = m_service.m_get_status_dict()[LoopbackJsonKeys.REASON]
+            assert reason == refused.m_get_message()
+            time.sleep(self.SHORT_S * 20)
+            assert m_speakers.m_streams == []
+
+            m_speakers.m_default_id = Speakers.HEADSET
+            assert self.c_WaitFor(lambda: self.c_IsRunning(m_service))
+            assert m_service.m_get_status_dict()[LoopbackJsonKeys.REASON] == ""
+            m_speakers.m_default_id = Speakers.CABLE
+            assert m_service.m_start_capture(Speakers.CABLE).m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_engine_keeps_the_wish_after_a_failed_start(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:

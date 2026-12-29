@@ -46,6 +46,7 @@ class LoopbackReferenceService(IReferenceBlockSource):
             self.__m_lock: threading.RLock = threading.RLock()
             self.__m_link: LoopbackCaptureLink | None = None
             self.__m_capture_state: LoopbackCaptureState = LoopbackCaptureState.OFF
+            self.__m_lost_reason: str = ""  # why the state is LOST
             self.__m_thread: threading.Thread | None = None
             self.__m_stop_event: threading.Event = threading.Event()
             self.__m_enabled: bool = False
@@ -211,6 +212,7 @@ class LoopbackReferenceService(IReferenceBlockSource):
             self.__m_publish_silence(LoopbackReadState.OFF)
             if not stream.m_start() or stop_event.is_set():
                 return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_START_FAIL, data=False)
+            self.__m_lost_reason = ""
             self.__m_capture_state = LoopbackCaptureState.RUNNING
             self.__m_enabled = True
             RuntimeLog.s_Info(
@@ -235,6 +237,7 @@ class LoopbackReferenceService(IReferenceBlockSource):
                 self.__m_refresh_device_name()
                 if stop_event.is_set():  # stopped while Windows was asked for the name
                     return False
+            self.__m_lost_reason = reason
             self.__m_capture_state = LoopbackCaptureState.LOST
             return RuntimeLog.s_Warning(
                 WasapiLoopbackConstants.MSG_CAPTURE_LOST,
@@ -311,6 +314,7 @@ class LoopbackReferenceService(IReferenceBlockSource):
                 self.__m_enabled = False  # again: a reopen may have finished during the join
                 self.__m_publish_silence(LoopbackReadState.OFF)
                 self.__m_capture_state = LoopbackCaptureState.OFF
+                self.__m_lost_reason = ""
                 return self.__m_clock.m_reset()
         except Exception:
             return False
@@ -338,6 +342,7 @@ class LoopbackReferenceService(IReferenceBlockSource):
             status: dict[str, object] = {
                 LoopbackJsonKeys.ENABLED: self.__m_enabled,
                 LoopbackJsonKeys.STATE: self.__m_capture_state.value,
+                LoopbackJsonKeys.REASON: self.__m_lost_reason,
                 LoopbackJsonKeys.ID: self.__m_active_endpoint,
                 LoopbackJsonKeys.NAME: self.__m_active_device_name,
                 LoopbackJsonKeys.REFERENCE: self.__m_read_state.value,

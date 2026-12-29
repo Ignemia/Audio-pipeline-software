@@ -11,6 +11,7 @@ class LoopbackJsonKeys:
     IS_DEFAULT: str = "is_default"
     ENABLED: str = "enabled"
     STATE: str = "state"
+    REASON: str = "reason"  # why the capture is lost, else empty
     REFERENCE: str = "reference"
     HAS_SIGNAL: str = "has_signal"
     LEVEL_DBFS: str = "level_dbfs"

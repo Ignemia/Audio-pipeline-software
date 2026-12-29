@@ -73,9 +73,17 @@ class LoopbackCaptureLink:
             pass
 
     def __m_open(self) -> ServiceResult[bool]:
-        """Open and start the capture; a stream that does not start is closed again."""
+        """Open and start the capture; a stream that does not start is closed again.
+
+        'default' never means a virtual cable: a cable carries the user's own voice, and
+        cancelling that would mute the user.
+        """
         try:
             self.__m_close()
+            if self.__m_follows_default and self.__m_is_default_virtual():
+                return ServiceResult.s_Err(
+                    WasapiLoopbackConstants.MSG_DEFAULT_IS_CABLE, data=False
+                )
             default_id = (
                 self.__m_factory.m_get_default_endpoint_id() if self.__m_follows_default else ""
             )
@@ -170,8 +178,7 @@ class LoopbackCaptureLink:
 
         The wait grows until sound arrives again and ends at once when stopped. It also gives
         the DSP worker time to leave the block it was in, so go_live resets the clock matching
-        while nobody reads it. The link never moves to a virtual cable on its own: a cable
-        carries the user's own voice, and cancelling that would mute the user.
+        while nobody reads it.
         """
         try:
             wait_s = self.__m_reopen_wait_s
@@ -180,8 +187,6 @@ class LoopbackCaptureLink:
                 wait_s * WasapiLoopbackConstants.REOPEN_WAIT_GROWTH,
             )
             if self.__m_stop_event.wait(wait_s):
-                return False
-            if self.__m_follows_default and self.__m_is_default_virtual():
                 return False
             return self.__m_open().m_is_ok()
         except Exception:
