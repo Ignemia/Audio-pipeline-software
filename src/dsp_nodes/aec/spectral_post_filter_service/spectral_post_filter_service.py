@@ -1,7 +1,5 @@
 """Combined WebRTC subtractive Wiener RES, MCRA Habets Dereverb & Howl Guard in one STFT."""
 
-import math
-
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
@@ -247,10 +245,9 @@ class SpectralPostFilterService:
                 (self.__m_ring_head - d_early) % AecConstants.POST_PSD_RING_FRAMES
             ]
             rt60_sec = self.__m_room_rt60_ms / DspBaseConstants.MS_PER_SEC
-            alpha_rt60 = math.exp(
-                -AecConstants.RT60_LN1000
-                * float(DspPrimitiveConstants.DEFAULT_STFT_HOP)
-                / (float(self.m_sample_rate) * rt60_sec)
+            alpha_rt60 = DspUnitConverter.s_StepToCoeff(
+                AecConstants.RT60_LN1000 * float(DspPrimitiveConstants.DEFAULT_STFT_HOP),
+                float(self.m_sample_rate) * rt60_sec,
             )
             self.__m_reverb_psd = (
                 alpha_rt60 * self.__m_reverb_psd
