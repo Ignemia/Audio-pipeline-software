@@ -52,9 +52,10 @@ def Config_Resolve_Saved_Input_Device(
 
         warning: str | None = None
         if found is None:
-            if saved_name:
+            if saved_name or saved_idx is not None:
+                label = f"'{saved_name}'" if saved_name else f"(number {saved_idx})"
                 warning = (
-                    f"{StateStoreConstants.MSG_SAVED_MIC_MISSING_PREFIX} '{saved_name}'; "
+                    f"{StateStoreConstants.MSG_SAVED_MIC_MISSING_PREFIX} {label}; "
                     f"{StateStoreConstants.MSG_SAVED_MIC_FALLBACK_SUFFIX}"
                 )
             found = discovery.m_get_default_input().m_get_data()

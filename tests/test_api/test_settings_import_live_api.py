@@ -9,7 +9,7 @@ import pytest
 from src.api import ApiRouteConstants
 from src.app.saved_settings_applier import SavedSettingsApplier
 from src.config import SettingsImportConstants, StateStoreConstants
-from src.dsp_core import NodeIds
+from src.dsp_core import NodeIds, ServiceResult
 from src.dsp_graph import GraphEdge
 from tests.support.api_harness import ApiHarness
 from tests.support.failing_command_executor import FailingCommandExecutor
@@ -109,6 +109,52 @@ class TestSettingsImportLiveApi:
             wired = {edge.m_get_source_id() for edge in shown.m_get_edges()}
             assert wired <= set(shown.m_get_active_nodes())
             assert h.m_graph.m_get_active_plan().m_has_complete_path()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("part", ["microphone name", "solo", "copies", "speakers"])
+    def test_a_part_that_answers_with_a_failure_is_named(
+        self, part: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The start and an import list every step that did not work, not only broken calls."""
+        try:
+            h = self.m_harness
+            refusal = ServiceResult.s_Err("refused", data=False)
+            node = h.m_graph.m_get_node(NodeIds.INPUT).m_get_data()
+            target, method, answer, expected = {
+                "microphone name": (
+                    node, "m_set_parameter", refusal,
+                    StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED,
+                ),
+                "solo": (
+                    h.m_pipeline, "m_set_audition_selection", refusal,
+                    StateStoreConstants.MSG_AUDITION_NOT_APPLIED,
+                ),
+                "copies": (
+                    h.m_pipeline.m_get_shadow_pool(), "m_reset_all", False,
+                    StateStoreConstants.MSG_SOLO_NOT_RESET,
+                ),
+                "speakers": (
+                    h.m_engine, "m_arm_loopback_target", refusal,
+                    StateStoreConstants.MSG_SPEAKER_CAPTURE,
+                ),
+            }[part]  # fmt: skip
+            monkeypatch.setattr(target, method, lambda *_args: answer)
+            chain = [NodeIds.INPUT, NodeIds.AEC, NodeIds.OUTPUT]
+            document = h.m_state_store.m_get_document_snapshot().m_with_updates(
+                active_nodes=chain, edges=GraphEdge.s_Chain(chain)
+            )
+
+            result = h.m_hydrator.m_hydrate_runtime(document)
+
+            data = result.m_get_data()
+            assert data is not None
+            warnings = data["warnings"]
+            assert isinstance(warnings, list)
+            assert any(str(line).startswith(expected) for line in warnings)
+            assert result.m_is_err() is (part in ("microphone name", "solo"))
         except Exception:
             raise
         finally:

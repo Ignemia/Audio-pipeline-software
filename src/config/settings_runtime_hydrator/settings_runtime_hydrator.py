@@ -178,8 +178,7 @@ class SettingsRuntimeHydrator:
             in_node = self.__m_graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
             if in_node is None:
                 return ServiceResult.s_Ok(False)
-            in_node.m_set_parameter(IoNodeParamKeys.DEV, device_name)
-            return ServiceResult.s_Ok(True)
+            return in_node.m_set_parameter(IoNodeParamKeys.DEV, device_name)
         except Exception as exc:
             return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
         finally:
@@ -192,7 +191,7 @@ class SettingsRuntimeHydrator:
         try:
             select_res = select()
             reset_ok = self.__m_pipeline.m_get_shadow_pool().m_reset_all()
-            return ServiceResult.s_Ok(select_res.m_is_ok() and reset_ok)
+            return ServiceResult.s_Ok(reset_ok) if select_res.m_is_ok() else select_res
         except Exception as exc:
             return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
         finally:
@@ -293,6 +292,8 @@ class SettingsRuntimeHydrator:
                     f"{StateStoreConstants.MSG_AUDITION_NOT_APPLIED}: "
                     f"{audition_res.m_get_message()}"
                 )
+            elif audition_res.m_get_data() is False:
+                warnings.append(StateStoreConstants.MSG_SOLO_NOT_RESET)
 
             global_cfg = document.m_get_global_settings()
             dev_idx, in_rate, dev_warning = Config_Resolve_Saved_Input_Device(
@@ -347,7 +348,11 @@ class SettingsRuntimeHydrator:
                     )
 
             target = LoopbackTargetResolver.s_ResolveForEcho(self.__m_pipeline)
-            self.__m_engine.m_arm_loopback_target(target.m_device, target.m_should_run)
+            armed = self.__m_engine.m_arm_loopback_target(target.m_device, target.m_should_run)
+            if target.m_should_run and armed.m_is_err():
+                warnings.append(
+                    f"{StateStoreConstants.MSG_SPEAKER_CAPTURE}: {armed.m_get_message()}"
+                )
 
             hydration: dict[str, object] = {
                 StateStoreJsonKeys.RESOLVED_INPUT_INDEX: dev_idx,

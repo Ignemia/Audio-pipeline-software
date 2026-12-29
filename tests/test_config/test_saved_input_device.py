@@ -58,13 +58,17 @@ class TestSavedInputDevice:
         finally:
             pass
 
-    @pytest.mark.parametrize("saved_name", [NAME, ""])
-    def test_no_microphone_at_all_resolves_to_none(self, saved_name: str) -> None:
-        """Only a saved name is reported as missing."""
+    @pytest.mark.parametrize(("saved_name", "saved_index"), [(NAME, 0), ("", 0), ("", None)])
+    def test_no_microphone_at_all_resolves_to_none(
+        self, saved_name: str, saved_index: int | None
+    ) -> None:
+        """Only a saved choice, by name or by number, is reported as missing."""
         try:
             backend = MockAudioBackendProvider()
             backend.m_devices = []
-            saved = GlobalSettingsModel(input_device_name=saved_name, input_device_index=0)
+            saved = GlobalSettingsModel(
+                input_device_name=saved_name, input_device_index=saved_index
+            )
 
             found, rate, warning = Config_Resolve_Saved_Input_Device(
                 DeviceDiscoveryService(backend=backend), saved
@@ -72,7 +76,7 @@ class TestSavedInputDevice:
 
             assert found is None
             assert rate == saved.m_get_sample_rate()
-            if saved_name:
+            if saved_name or saved_index is not None:
                 assert warning is not None
                 assert warning.startswith(StateStoreConstants.MSG_SAVED_MIC_MISSING_PREFIX)
             else:
