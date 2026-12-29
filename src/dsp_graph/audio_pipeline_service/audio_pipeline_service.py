@@ -8,9 +8,7 @@ from src.dsp_core import (
     DspBaseConstants,
     DspLog,
     IAudioTapSink,
-    IPreparedVoiceDetector,
     IVoiceActivitySource,
-    IVoiceModelHost,
     SampleRateRange,
     ServiceResult,
     StatusCode,
@@ -27,6 +25,7 @@ from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.node_worker_supervisor import NodeWorkerSupervisor
 from src.dsp_graph.pipeline_block_output import PipelineBlockOutput
 from src.dsp_graph.pipeline_fault_summary import PipelineFaultSummary
+from src.dsp_graph.prepared_voice_model import PreparedVoiceModel
 from src.dsp_graph.voice_model_reloader import VoiceModelReloader
 from src.dsp_math import ScratchBuffer
 
@@ -199,9 +198,7 @@ class AudioPipelineService:
         finally:
             pass
 
-    def m_prepare_voice_models(
-        self, backend: str
-    ) -> list[tuple[IVoiceModelHost, IPreparedVoiceDetector]]:
+    def m_prepare_voice_models(self, backend: str) -> list[PreparedVoiceModel]:
         """Off the DSP thread: load a detector for every source configured for backend."""
         try:
             return self.__m_voice_models.m_prepare(backend)
@@ -211,7 +208,7 @@ class AudioPipelineService:
             pass
 
     def m_reload_voice_models(
-        self, prepared: list[tuple[IVoiceModelHost, IPreparedVoiceDetector]]
+        self, prepared: list[PreparedVoiceModel]
     ) -> ServiceResult[bool]:
         """DSP thread: install the prepared detectors."""
         try:

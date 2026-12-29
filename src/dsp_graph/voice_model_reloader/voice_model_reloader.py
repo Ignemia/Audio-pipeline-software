@@ -1,7 +1,6 @@
 """Loads speech detectors off the DSP thread and swaps them in on it."""
 
 from src.dsp_core import (
-    IPreparedVoiceDetector,
     IVoiceActivitySource,
     IVoiceModelHost,
     ServiceResult,
@@ -9,6 +8,7 @@ from src.dsp_core import (
 )
 from src.dsp_graph.audio_graph_service import AudioGraphService
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
+from src.dsp_graph.prepared_voice_model import PreparedVoiceModel
 from src.dsp_graph.voice_model_reloader.constants import (
     MSG_FALLBACK,
     MSG_LOADED,
@@ -43,36 +43,35 @@ class VoiceModelReloader:
         finally:
             pass
 
-    def m_prepare(self, backend: str) -> list[tuple[IVoiceModelHost, IPreparedVoiceDetector]]:
+    def m_prepare(self, backend: str) -> list[PreparedVoiceModel]:
         """Off the DSP thread: load a detector for every source configured for backend.
 
         Cached solo clones are included, so solo and output use the same detector (KD-034).
         """
         try:
-            prepared: list[tuple[IVoiceModelHost, IPreparedVoiceDetector]] = []
+            prepared: list[PreparedVoiceModel] = []
             for node in [*self.m_get_sources(), *self.__m_shadow_pool.m_get_nodes()]:
                 if not isinstance(node, IVoiceModelHost):
                     continue
                 detector = node.m_prepare_vad_model(backend)
                 if detector is not None:
-                    prepared.append((node, detector))
+                    prepared.append(PreparedVoiceModel(node, detector))
             return prepared
         except Exception:
             return []
         finally:
             pass
 
-    def m_reload(
-        self, prepared: list[tuple[IVoiceModelHost, IPreparedVoiceDetector]]
-    ) -> ServiceResult[bool]:
+    def m_reload(self, prepared: list[PreparedVoiceModel]) -> ServiceResult[bool]:
         """DSP thread: install prepared detectors; ERROR when none or a graph node's did not load.
 
         A clone does not count: if its settings changed meanwhile, its next sync rebuilds it.
         """
         try:
             results: list[bool] = []
-            for host, detector in prepared:
-                loaded = host.m_reload_vad_model(detector)
+            for model in prepared:
+                host = model.m_host
+                loaded = host.m_reload_vad_model(model.m_detector)
                 if isinstance(host, IVoiceActivitySource) and host.m_is_vad_broadcast_enabled():
                     results.append(loaded)
             if not results:

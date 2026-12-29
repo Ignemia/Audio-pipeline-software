@@ -50,7 +50,9 @@ class NodeCliRunner:
             pass
 
     @staticmethod
-    def s_Run(node_class: type, argv: list[str], param_keys: type) -> CliExitCode:
+    def s_Run(
+        node_class: Callable[..., AudioNode], argv: list[str], param_keys: type
+    ) -> CliExitCode:
         """Run node_class offline according to argv and return the process exit code."""
         sink_installed = False
         try:
