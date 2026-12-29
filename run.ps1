@@ -193,12 +193,21 @@ function Get-SpeechGateBackend([string]$HealthAnswer) {
     } catch { return 'unknown (health answer not readable)' }
 }
 
-function Send-StopRequest([int[]]$ServerIds) {
+function Get-LogWriter([object[]]$Servers) {
+    # The id of the cmd.exe that writes the log, or nothing. The saved number outlives a crash of the
+    # PC and may belong to another program by now, so it counts only for an older parent of a server.
+    $state = Read-State
+    if (-not $state -or -not $state.pid) { return }
+    $child = $Servers | Where-Object { $_.ParentProcessId -eq $state.pid } | Select-Object -First 1
+    if (-not $child) { return }
+    $writer = Get-CimInstance Win32_Process -Filter "ProcessId = $([int]$state.pid)" -ErrorAction SilentlyContinue
+    if ($writer -and $writer.Name -eq 'cmd.exe' -and $writer.CreationDate -le $child.CreationDate) { return [int]$state.pid }
+}
+
+function Send-StopRequest([object[]]$Servers) {
     # Ctrl+Break in the hidden console of the server. False when it runs in somebody's terminal.
     if (-not (Test-Path $VenvPython) -or -not (Test-Path $StopRequest)) { return $false }
-    $ids = $ServerIds
-    $state = Read-State
-    if ($state -and $state.pid) { $ids += [int]$state.pid }   # the cmd.exe that writes the log
+    $ids = @($Servers | ForEach-Object { [int]$_.ProcessId }) + @(Get-LogWriter $Servers)
     & $VenvPython $StopRequest $ids | Out-Null
     return $LASTEXITCODE -eq 0
 }
@@ -217,7 +226,7 @@ function Stop-Server {
     }
     $ids = @($procs | ForEach-Object { [int]$_.ProcessId })
     # First the clean way: the app then writes its settings, its log and a running recording.
-    if (Send-StopRequest $ids) { Wait-ServerEnd $ids }
+    if (Send-StopRequest $procs) { Wait-ServerEnd $ids }
     foreach ($process in $procs) {
         if (-not (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue)) { continue }
         # /T: the venv python.exe is a redirector whose child is the real interpreter.
