@@ -153,7 +153,7 @@ class TestVadBenchmark:
         """The reason of a failed pass is not replaced by an empty test set."""
         try:
 
-            def fail(_test_set: VadDataset, _index: int) -> ServiceResult:
+            def fail(_test_set: VadDataset, _index: int, _snr_db: float | None) -> ServiceResult:
                 """Fail outside the item's own error answer."""
                 raise MemoryError("out of memory")
 

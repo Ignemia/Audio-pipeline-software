@@ -120,11 +120,10 @@ class VadBenchmark:
         Items that cannot be used are left out; the text is the error of the last of them.
         """
         try:
-            test_set.m_set_snr(snr_db)
             items: list[tuple[np.ndarray, np.ndarray, VocalStyle]] = []
             last_error = ""
             for i in range(test_set.m_size()):
-                rendered = test_set.m_get_audio_item(i)
+                rendered = test_set.m_get_audio_item(i, snr_db)
                 data = rendered.m_get_data()
                 if data is None:
                     last_error = rendered.m_get_message()
@@ -135,7 +134,7 @@ class VadBenchmark:
         except Exception as exc:
             raise RuntimeError(f"Rendering the test items failed: {exc}") from exc
         finally:
-            test_set.m_set_snr(None)
+            pass
 
     def m_score(
         self, runner: Any, items: list[tuple[np.ndarray, np.ndarray, VocalStyle]]

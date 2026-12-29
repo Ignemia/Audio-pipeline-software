@@ -45,7 +45,6 @@ class VadDataset:
             self.__m_mel: MelFilterbank = MelFilterbank()
             self.__m_epoch: int = 0
             self.__m_is_train: bool = split == "train"
-            self.__m_snr_db: float | None = None
             self.__m_items: list[ManifestEntry] = [
                 e for e in entries if SpeakerSplitter.s_SplitOf(e.m_speaker_id) == split
             ]
@@ -92,19 +91,6 @@ class VadDataset:
         finally:
             pass
 
-    def m_set_snr(self, snr_db: float | None) -> bool:
-        """Mix noise at one fixed SNR (benchmark passes); None restores the random SNR.
-
-        With a fixed SNR a voice item without usable noise is an ERROR, never clean audio (KD-053).
-        """
-        try:
-            self.__m_snr_db = snr_db
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_get_entry(self, index: int) -> ManifestEntry:
         """Return the manifest entry behind item index."""
         try:
@@ -114,8 +100,14 @@ class VadDataset:
         finally:
             pass
 
-    def m_get_audio_item(self, index: int) -> ServiceResult[tuple[np.ndarray, np.ndarray]]:
-        """Return (augmented 16 kHz audio, labels [T, 2]); any runner can be scored on it."""
+    def m_get_audio_item(
+        self, index: int, snr_db: float | None = None
+    ) -> ServiceResult[tuple[np.ndarray, np.ndarray]]:
+        """Return (augmented 16 kHz audio, labels [T, 2]); any runner can be scored on it.
+
+        snr_db mixes noise at that fixed SNR (benchmark passes), None at a random one. With a
+        fixed SNR a voice item without usable noise is an ERROR, never clean audio (KD-053).
+        """
         try:
             if index < 0 or index >= self.m_size():
                 return ServiceResult.s_Err("index out of range", StatusCode.INVALID_PARAMETER)
@@ -142,9 +134,9 @@ class VadDataset:
             elif entry.m_role == ManifestRole.SINGING:
                 labels[:, VadOutputColumn.SINGING] = SingingLabeler.s_Label(source, clean)
             noise = None if is_noise else self.__m_noise_clip(rng)
-            if noise is None and not is_noise and self.__m_snr_db is not None:
+            if noise is None and not is_noise and snr_db is not None:
                 return ServiceResult.s_Err("no usable noise clip for this SNR", StatusCode.ERROR)
-            mixed = self.__m_aug.m_augment(clean, rng, noise, self.__m_snr_db)
+            mixed = self.__m_aug.m_augment(clean, rng, noise, snr_db)
             return ServiceResult.s_Ok((mixed, labels), "audio item")
         except Exception as exc:
             return ServiceResult.s_Err(f"Dataset audio item failed: {exc}", StatusCode.ERROR)
