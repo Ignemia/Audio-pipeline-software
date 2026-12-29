@@ -1,41 +1,49 @@
 """GUI to backend contract: every REST path used by the webapp is served by the API."""
 
+import importlib
 import re
+from pathlib import Path
 
-from src.api import (
-    ApiRouteConstants,
-    AudioStreamConstants,
-    SpectrumStreamConstants,
-    TelemetryStreamConstants,
-    VadHookConstants,
-)
+import pytest
+
+from src.api import AudioStreamConstants
+from src.app import AppLaunchOptions, ApplicationLauncher
+from src.audio import DeviceDiscoveryService
 from src.config import EqPresetLibraryConstants, SettingsSchemaConstants
 from tests.support.gui_contract_constants import GuiContractConstants
+from tests.support.http_server_capture import HttpServerCapture
+from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+
+application_launcher = importlib.import_module(
+    "src.app.application_launcher.application_launcher"
+)
 
 
 class TestGuiBackendContract:
     """Static check that the GUI cannot call an endpoint the backend no longer has."""
 
     @classmethod
-    def c_ServedPatterns(cls) -> list[re.Pattern[str]]:
-        """Compile regex matchers for all registered backend REST and stream routes."""
+    def c_ServedPatterns(
+        cls, config_dir: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> list[re.Pattern[str]]:
+        """Matchers for the routes and streams the app itself would serve."""
         try:
-            routes = [
-                v
-                for k, v in vars(ApiRouteConstants).items()
-                if k.startswith(GuiContractConstants.ROUTE_PREFIX) and isinstance(v, str)
-            ]
-            routes.append(AudioStreamConstants.ROUTE_MONITOR_STREAM)
-            routes.append(SpectrumStreamConstants.ROUTE_SPECTRUM_STREAM)
-            routes.append(TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM)
-            routes.append(TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM_STATUS)
-            routes.extend(
-                [
-                    VadHookConstants.ROUTE_VAD_STREAM,
-                    VadHookConstants.ROUTE_VAD_STATUS,
-                    VadHookConstants.ROUTE_VAD_TEST,
-                ]
+            served = HttpServerCapture()
+            monkeypatch.setattr(application_launcher, "HttpControlServerService", served)
+            launcher = ApplicationLauncher(
+                AppLaunchOptions(m_config_dir=config_dir, m_is_no_persist=True),
+                discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
+                stream_factory=MockAudioStreamFactory(),
             )
+            try:
+                assert launcher.m_start().m_is_err()  # the captured server does not start
+            finally:
+                launcher.m_stop()
+            routes = [route.m_get_template() for route in served.m_router.m_routes]
+            routes.extend(stream.m_get_route() for stream in served.m_streams)
+            routes.append(AudioStreamConstants.ROUTE_MONITOR_STREAM)  # the handler's own
+            assert served.m_router.m_routes and served.m_streams
             return [re.compile("^" + re.sub(r"<[^>]+>", "[^/]+", r) + "$") for r in routes]
         except Exception:
             raise
@@ -62,10 +70,12 @@ class TestGuiBackendContract:
         finally:
             pass
 
-    def test_every_gui_path_is_served(self) -> None:
+    def test_every_gui_path_is_served(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Verify every /api/* URL referenced by frontend matches a served backend route."""
         try:
-            served = self.c_ServedPatterns()
+            served = self.c_ServedPatterns(tmp_path, monkeypatch)
             unknown: list[str] = []
             for gui_path in sorted(self.c_GuiPaths()):
                 candidate = gui_path.rstrip("/")

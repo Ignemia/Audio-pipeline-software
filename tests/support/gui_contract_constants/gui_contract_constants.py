@@ -13,4 +13,3 @@ class GuiContractConstants:
     EQ_PRESETS_TS_REL: str = "constants/eqPresetConstants.ts"
     PRESET_NAME_MAX_PATTERN: str = r"PRESET_NAME_MAX\s*=\s*(\d+);"
     PATH_PATTERN: str = r"""['"`](/api/[A-Za-z0-9_/\-]*)"""
-    ROUTE_PREFIX: str = "ROUTE_"
