@@ -274,14 +274,15 @@ class TestDebugSampleCaptureService:
             pass
 
     def test_api_stays_responsive_while_files_are_written(self, tmp_path: Path) -> None:
-        """Listing and lookup return immediately even while a slow WAV write is in progress."""
+        """Listing and lookup answer while a WAV write is still in progress."""
+        release = threading.Event()
         try:
             started = threading.Event()
 
             def slow_writer(path: Path, samples: np.ndarray, rate: int) -> ServiceResult[int]:
-                """Delay WAV writing to verify the capture API remains responsive."""
+                """Hold the WAV writing back until the test lets it go."""
                 started.set()
-                time.sleep(0.6)
+                release.wait(30.0)
                 return Float32WavFileWriter.s_Write(path, samples, rate)
 
             svc = DebugSampleCaptureService(tmp_path, slow_writer)
@@ -289,18 +290,18 @@ class TestDebugSampleCaptureService:
             manifest = svc.m_request_capture(["raw"], 1.0, "slow", KNOWN, 1000, {}).m_get_data()
             assert manifest is not None
             svc.m_offer("raw", np.zeros(1000, dtype=np.float32))
-            assert started.wait(2.0)
-            t0 = time.perf_counter()
+            assert started.wait(10.0)
             assert svc.m_get_capture(manifest.m_get_capture_id()).m_is_ok()
             assert len(svc.m_list_captures()) == 1
             assert svc.m_request_capture(["raw"], 1.0, "again", KNOWN, 1000, {}).m_is_err()
-            assert time.perf_counter() - t0 < 0.3
-            assert self.c_WaitDone(svc, manifest.m_get_capture_id(), 5) == "DONE"
+            assert manifest.m_get_state() == SampleCaptureState.WRITING
+            release.set()
+            assert self.c_WaitDone(svc, manifest.m_get_capture_id(), 10) == "DONE"
             svc.m_stop()
         except Exception:
             raise
         finally:
-            pass
+            release.set()
 
     def test_log_excerpt_includes_preroll_and_completion_is_logged(self, tmp_path: Path) -> None:
         """The log window starts 30 s before the request and the finished capture is logged."""

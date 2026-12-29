@@ -3,6 +3,8 @@
 import gc
 import time
 
+import pytest
+
 from src.diagnostics import ProcessLoadProbe
 
 
@@ -35,17 +37,19 @@ class TestProcessLoadProbe:
         finally:
             pass
 
-    def test_cpu_share_is_reported_against_one_core(self) -> None:
-        """Busy work in the process shows up as a clearly non-zero CPU percentage."""
+    def test_cpu_share_is_reported_against_one_core(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """One second of processor time within two seconds is 50 percent."""
         try:
+            used_s = [10.0]
+            monkeypatch.setattr(time, "process_time", lambda: used_s[0])
             probe = ProcessLoadProbe()
-            probe.m_sample()
-            end = time.perf_counter() + 0.15
-            while time.perf_counter() < end:
-                _ = sum(range(1000))
-            sample = probe.m_sample()
+            probe.m_sample(now_ns=1_000_000_000)
+            used_s[0] = 11.0
+            sample = probe.m_sample(now_ns=3_000_000_000)
             assert sample is not None
-            assert 20.0 < sample.m_cpu_pct < 400.0
+            assert sample.m_cpu_pct == 50.0
             assert probe.m_get_last() == sample
         except Exception:
             raise

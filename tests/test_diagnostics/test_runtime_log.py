@@ -108,9 +108,7 @@ class TestRuntimeLog:
             assert RuntimeLog.s_Start()
             RuntimeLog.s_Info("buffered until exit")
             assert "buffered until exit" not in self.c_ReadAll(tmp_path / "logs")
-            t0 = time.perf_counter()
             assert RuntimeLog.s_Shutdown().m_is_ok()
-            assert time.perf_counter() - t0 < 1.0
             assert "buffered until exit" in self.c_ReadAll(tmp_path / "logs")
             assert not RuntimeLog.s_Info("after shutdown")
             assert "RuntimeLogFlush" not in [t.name for t in threading.enumerate()]

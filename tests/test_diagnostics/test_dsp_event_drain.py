@@ -199,16 +199,19 @@ class TestDspEventDrain:
             ring.m_drain(100_000)
             RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
             slot = DspLog.s_RegisterComponent("stamped")
+            before_ns = time.time_ns()
             happened = time.perf_counter_ns() - 5_000_000_000
             ring.m_push(int(DspEventCode.GATE_OPENED), slot, -20.0, -30.0, happened)
             assert DspEventDrain().m_drain_once() == 1
             RuntimeLog.s_Flush()
+            after_ns = time.time_ns()
             line = next(ln for ln in self.c_Text(tmp_path / "logs").split("\n") if "stamped" in ln)
             logged_ns = RuntimeLogTailReader.c_ParseTimestampNs(
                 line.split(" ")[0] + " " + line.split(" ")[1]
             )
-            age_s = time.time() - logged_ns / 1e9
-            assert 4.5 < age_s < 6.0, age_s
+            slack_ns = 50_000_000  # the log keeps milliseconds; the wall clock ticks coarsely
+            earliest_ns = before_ns - 5_000_000_000 - slack_ns
+            assert earliest_ns <= logged_ns <= after_ns - 5_000_000_000 + slack_ns
         except Exception:
             raise
         finally:
