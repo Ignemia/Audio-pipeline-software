@@ -1,11 +1,13 @@
 """A broken speech detector leaves a trace in the log, on the lane of the thread it broke on."""
 
 import time
+from collections.abc import Iterator
 
 import numpy as np
 import pytest
 
 from src.dsp_core import DspEventCode, DspLog, DspLogSeverity, ServiceResult, StatusCode
+from src.dsp_math import ResampledHopSource
 from src.dsp_nodes.speech_gate import SpeechGateConstants, VadRunnerFactory
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
@@ -34,19 +36,34 @@ class TestSpeechGateFaultLog:
         finally:
             pass
 
-    def test_worker_thread_logs_a_broken_detector_once(self) -> None:
+    def test_worker_thread_logs_a_broken_detector_once(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The thread may write to the log itself, so the entry is an ERROR with the exception."""
         sink = RecordingDspLogSink()
         worker = self.c_FailingWorker()
+        taken: list[int] = []  # samples of each read the worker made from its ring
+        hops_of = ResampledHopSource.m_hops
+
+        def Note_Read(
+            source: ResampledHopSource, samples: np.ndarray, hop: np.ndarray
+        ) -> Iterator[None]:
+            """Note how much the worker took over, then frame it as usual."""
+            taken.append(int(samples.shape[0]))
+            return hops_of(source, samples, hop)
+
         try:
+            monkeypatch.setattr(ResampledHopSource, "m_hops", Note_Read)
             DspLog.s_InstallSink(sink)
             assert worker.m_start().m_is_ok()
             block = np.zeros(BLOCK, dtype=np.float32)
-            for _ in range(3):
+            for pushed in range(1, 4):
                 worker.m_push(block, BLOCK)
                 deadline = time.monotonic() + WAIT_S
-                while not worker.m_has_fault() and time.monotonic() < deadline:
+                while sum(taken) < pushed * BLOCK and time.monotonic() < deadline:
                     time.sleep(0.001)
+                assert sum(taken) == pushed * BLOCK, "the worker did not read the block"
+            assert worker.m_has_fault()
             assert worker.m_stop().m_is_ok()
             assert [entry[:3] for entry in sink.m_entries] == [
                 (
