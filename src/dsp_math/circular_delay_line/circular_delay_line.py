@@ -71,12 +71,11 @@ class CircularDelayLine:
                 + DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY
             )
             grown = np.zeros(new_cap, dtype=np.float32)
-            tail = min(old_cap, new_cap)
-            for idx in range(tail):
-                grown[idx] = self.__m_buf[(self.__m_write_pos - tail + idx) % old_cap]
+            # The oldest sample stands at the write cursor.
+            RingCopy.s_CopyOut(self.__m_buf, self.__m_write_pos, grown, old_cap)
             self.__m_buf = grown
             self.__m_capacity = new_cap
-            self.__m_write_pos = tail % new_cap
+            self.__m_write_pos = old_cap
             return True
         except Exception as exc:
             raise RuntimeError("CircularDelayLine.__m_grow failed") from exc
