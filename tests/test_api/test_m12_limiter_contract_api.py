@@ -14,9 +14,9 @@ from src.dsp_nodes.compressor import (
     CompressorTelemetryKeys,
 )
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
+from tests.support.api_harness import ApiHarness
 from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
 from tests.support.live_audio_feeder import LiveAudioFeeder
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 from tests.support.node_api_asserts import NodeApiAsserts
 from tests.support.reset_spy import ResetSpy
 
@@ -27,7 +27,7 @@ class TestLimiterContractApi:
     def test_limiter_ceiling_and_lookahead_bounds_are_enforced(self, tmp_path: Path) -> None:
         """Boundary ceilings/lookaheads pass; out-of-range inputs reject without mutation."""
         c = CompLimiterApiConstants
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             accepted = (
                 (LimiterParamKeys.CEILING, LimiterConstants.MIN_CEILING_DB),
@@ -79,7 +79,7 @@ class TestLimiterContractApi:
     def test_limiter_reaction_mode_preset_and_full_state_echo(self, tmp_path: Path) -> None:
         """reactionMode acts as a preset while explicit timing keys still override."""
         c = CompLimiterApiConstants
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, resp = h.m_request_json(
                 "PUT",
@@ -167,7 +167,7 @@ class TestLimiterContractApi:
         """While audio runs, an invalid key rolls back cleanly with zero resets/writes."""
         c = CompLimiterApiConstants
         spy = ResetSpy()
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h)
         try:
             # speech_gate (default chain, ahead of comp) would mute the test tone as non-speech.

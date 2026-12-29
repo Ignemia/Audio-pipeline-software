@@ -7,7 +7,7 @@ import numpy as np
 
 from src.api import ApiResponseKeys
 from src.config import EnvironmentJsonKeys
-from tests.support.implemented_env_api_harness import ImplementedEnvApiHarness
+from tests.support.api_harness import ApiHarness
 
 
 class TestPhase3EnvAndRecordingApi:
@@ -17,7 +17,7 @@ class TestPhase3EnvAndRecordingApi:
         self, tmp_path: Path
     ) -> None:
         """Verify stubbed nodes are rejected cleanly across PUT nodes, graph, and settings."""
-        h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, state = h.m_request_json("GET", "/api/state")
             assert code == 200
@@ -93,7 +93,7 @@ class TestPhase3EnvAndRecordingApi:
         self, tmp_path: Path
     ) -> None:
         """Verify preview=True applies transiently and invalid batch preserves last valid state."""
-        h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, _ = h.m_request_json("POST", "/api/settings/save", {})
             assert code == 200
@@ -147,7 +147,7 @@ class TestPhase3EnvAndRecordingApi:
         self, tmp_path: Path
     ) -> None:
         """Verify A/B recording captures environment_mode and input device tags in manifest."""
-        h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_request_json("PUT", "/api/global", {"input_device_index": 2})[0] == 200
             assert (

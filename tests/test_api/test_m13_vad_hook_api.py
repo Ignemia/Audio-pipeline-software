@@ -3,7 +3,7 @@
 import time
 from pathlib import Path
 
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 from tests.support.sse_test_client import SseTestClient
 
@@ -12,10 +12,10 @@ class TestM13VadHookApi:
     """Routes of the speech gate and its broadcaster."""
 
     @staticmethod
-    def c_Harness(tmp_path: Path) -> M11GateApiHarness:
+    def c_Harness(tmp_path: Path) -> ApiHarness:
         """Boot the harness; the status route must be registered."""
         try:
-            h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+            h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
             code, _ = h.m_request_json("GET", K.ROUTE_STATUS)
             if code != 200:
                 h.m_shutdown()

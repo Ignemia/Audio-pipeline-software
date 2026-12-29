@@ -13,8 +13,8 @@ from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_graph import AuditionMode, GraphConstants
 from src.dsp_nodes.aec import AecDelayMode, AecParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
+from tests.support.api_harness import ApiHarness
 from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
-from tests.support.m09_api_harness import M09ApiHarness
 
 
 class TestM09IoAndAecApi:
@@ -22,7 +22,7 @@ class TestM09IoAndAecApi:
 
     def test_devices_and_loopback_endpoint_and_state(self, tmp_path: Path) -> None:
         """GET /api/devices exposes playback_outputs; POST /api/audio/loopback switches targets."""
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, devs = h.m_request_json("GET", "/api/devices")
             assert code == 200
@@ -68,7 +68,7 @@ class TestM09IoAndAecApi:
         tmp_path: Path,
     ) -> None:
         """Fresh --test-env boot chains AEC, supports re-splicing, solo, and preview."""
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             _, st0 = h.m_request_json("GET", "/api/state")
             active0 = st0["data"]["settings"]["graph"]["active_nodes"]
@@ -172,7 +172,7 @@ class TestM09IoAndAecApi:
 
     def test_settings_roundtrip_hydrates_aec_and_io_params(self, tmp_path: Path) -> None:
         """AEC, input and output settings of one run are back on the nodes after a restart."""
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
                 h.m_request_json(
@@ -243,7 +243,7 @@ class TestM09IoAndAecApi:
         finally:
             h.m_shutdown()
 
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             in_node: Any = h.m_graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
             out_node = h.m_graph.m_get_node(GraphConstants.OUTPUT_NODE_ID).m_get_data()

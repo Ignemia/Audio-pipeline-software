@@ -8,7 +8,7 @@ import pytest
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.controller_constants import ControllerConstants
 from src.dsp_graph.audition_constants import AuditionConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 
 EDGES = "/api/graph/edges"
 AUDITION = "/api/audition"
@@ -22,9 +22,9 @@ class TestGraphAndEngineRefusalsApi:
     @pytest.fixture(autouse=True)
     def m_serve(self, tmp_path: Path) -> Iterator[bool]:
         """One server per test."""
-        started = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        started = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            self.m_harness: M11GateApiHarness = started
+            self.m_harness: ApiHarness = started
             yield True
         except Exception:
             raise

@@ -6,10 +6,15 @@ from typing import Any
 import pytest
 
 from src.api import ApiRouteConstants
-from src.config import ImportAction, SettingsImportConstants, SettingsJsonKeys
+from src.config import (
+    ImportAction,
+    RuntimeEnvironmentMode,
+    SettingsImportConstants,
+    SettingsJsonKeys,
+)
 from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.eq import EqConstants
-from tests.support.eq_preset_api_harness import EqPresetApiHarness
+from tests.support.api_harness import ApiHarness
 
 PRESET = "radio:low"
 OTHER_PRESET = "walkie"
@@ -49,11 +54,13 @@ class TestEqCurveImportApi:
     """POST /api/settings/import keeps the current curve when the one in the file is unusable."""
 
     @staticmethod
-    def c_Start(folder: Path) -> EqPresetApiHarness:
+    def c_Start(folder: Path) -> ApiHarness:
         """A running server with a curve and its preset loaded."""
         try:
-            h = EqPresetApiHarness(folder)
-            code, body = h.m_base.m_request_json(
+            h = ApiHarness(
+                folder / "config", folder / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+            )
+            code, body = h.m_request_json(
                 "PUT", "/api/nodes/eq", {"params": CURRENT, "active_preset": PRESET}
             )
             assert code == 200, body
@@ -65,14 +72,14 @@ class TestEqCurveImportApi:
 
     @staticmethod
     def c_Import(
-        h: EqPresetApiHarness, equalizer: dict[str, Any], version: int | None = None
+        h: ApiHarness, equalizer: dict[str, Any], version: int | None = None
     ) -> tuple[dict[str, str], Any]:
         """Import one equalizer entry; return action by key and the saved entry."""
         try:
             payload: dict[str, Any] = {SettingsJsonKeys.NODES: {"eq": equalizer}}
             if version is not None:
                 payload[SettingsJsonKeys.SCHEMA_VERSION] = version
-            code, body = h.m_call("POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload)
+            code, body = h.m_request_json("POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload)
             assert code == 200, body
             report = body["data"][SettingsImportConstants.REPORT]
             actions = {e["path"].split(".")[-1]: e["action"] for e in report["entries"]}
@@ -80,7 +87,7 @@ class TestEqCurveImportApi:
                 assert report["summary"][action.value] == list(actions.values()).count(action.value)
             assert all(e["reason"] for e in report["entries"])
             assert body["data"]["hydration"]["warnings"] == []
-            _, body = h.m_call("GET", ApiRouteConstants.ROUTE_SETTINGS)
+            _, body = h.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)
             return actions, body["data"]["settings"][SettingsJsonKeys.NODES]["eq"]
         except Exception:
             raise
@@ -88,10 +95,10 @@ class TestEqCurveImportApi:
             pass
 
     @staticmethod
-    def c_CheckCurve(h: EqPresetApiHarness, saved: Any, curve: dict[str, Any]) -> bool:
+    def c_CheckCurve(h: ApiHarness, saved: Any, curve: dict[str, Any]) -> bool:
         """The saved settings and the running equalizer hold this curve."""
         try:
-            _, body = h.m_base.m_request_json("GET", "/api/nodes/eq")
+            _, body = h.m_request_json("GET", "/api/nodes/eq")
             live = body["data"]["params"]
             for key, value in curve.items():
                 assert saved[SettingsJsonKeys.PARAMS][key] == value, key

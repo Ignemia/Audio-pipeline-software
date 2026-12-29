@@ -10,8 +10,8 @@ from src.config import EnvironmentJsonKeys, SettingsJsonKeys
 from src.dsp_core import NodeConfigMode
 from src.dsp_graph import GraphJsonKeys
 from src.dsp_nodes.compressor import CompressorConstants, CompressorParamKeys
+from tests.support.api_harness import ApiHarness
 from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 from tests.support.node_api_asserts import NodeApiAsserts
 
 
@@ -23,7 +23,7 @@ class TestCompAndLimiterApi:
     ) -> None:
         """The implemented-only --test-env graph chains comp and limiter with defaults."""
         c = CompLimiterApiConstants
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, graph = h.m_request_json("GET", c.GRAPH_PATH)
             assert code == HTTPStatus.OK
@@ -55,7 +55,7 @@ class TestCompAndLimiterApi:
     def test_comp_valid_advanced_batch_and_invalid_payload_rollback(self, tmp_path: Path) -> None:
         """PUT /api/nodes/comp accepts Advanced batch and rejects every out-of-range key."""
         c = CompLimiterApiConstants
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, resp = h.m_request_json(
                 "PUT",
@@ -157,7 +157,7 @@ class TestCompAndLimiterApi:
     def test_comp_invalid_batch_leaves_valid_sibling_key_unapplied(self, tmp_path: Path) -> None:
         """One rejected key in a batch stops the whole batch atomically."""
         c = CompLimiterApiConstants
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
                 h.m_request_json(

@@ -6,12 +6,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from src.api import ApiRoute, ApiRouter
+from src.api import ApiRoute, ApiRouteConstants, ApiRouter
 from src.api.denoise_controller import DenoiseController
 from src.api.device_controller import DeviceController
 from src.api.output_routing_controller import OutputRoutingController
 from src.app import AppLaunchOptions, ApplicationLauncher
 from src.audio import DeviceDiscoveryService
+from tests.support.api_harness import ApiHarness
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
@@ -48,6 +49,33 @@ class TestRouteRegistration:
             raise
         finally:
             pass
+
+    def test_the_test_server_has_the_routes_of_the_app(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A route the app gains must reach ApiHarness too, or the API tests miss it."""
+        app_router = ApiRouter()
+        monkeypatch.setattr(
+            "src.app.application_launcher.application_launcher.ApiRouter", lambda: app_router
+        )
+        launcher = ApplicationLauncher(
+            AppLaunchOptions(m_config_dir=tmp_path / "app", m_is_no_persist=True),
+            discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
+            stream_factory=MockAudioStreamFactory(),
+        )
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            app_routes, test_routes = (
+                {route.m_get_template() for route in router.m_routes}
+                for router in (app_router, harness.m_router)
+            )
+            assert app_routes - test_routes == {ApiRouteConstants.ROUTE_DENOISE_STATUS}
+            assert test_routes <= app_routes
+        except Exception:
+            raise
+        finally:
+            harness.m_shutdown()
+            launcher.m_stop()
 
     def test_start_fails_when_a_route_is_refused(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

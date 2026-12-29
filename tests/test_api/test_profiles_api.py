@@ -10,10 +10,15 @@ import pytest
 from src.api import ApiRouter
 from src.api.enums import HttpMethod
 from src.app import SettingsApiWiring
-from src.config import EqPresetLibraryService, RuntimeEnvironmentPolicy, UsageProfileCatalog
+from src.config import (
+    EqPresetLibraryService,
+    RuntimeEnvironmentMode,
+    RuntimeEnvironmentPolicy,
+    UsageProfileCatalog,
+)
 from src.dsp_core import NodeIds
+from tests.support.api_harness import ApiHarness
 from tests.support.eq_preset_library_rig import EqPresetLibraryRig
-from tests.support.persistent_api_harness import PersistentApiHarness
 from tests.support.wait_reporting_lock import WaitReportingLock
 
 APPLY: str = "/api/profiles/apply"
@@ -25,7 +30,9 @@ class TestProfilesApi:
 
     def test_a_profile_never_undoes_a_change_made_meanwhile(self, tmp_path: Path) -> None:
         """A preset saved by the writer before it must still be there after the profile."""
-        harness = PersistentApiHarness(tmp_path / "config", tmp_path / "rec")
+        harness = ApiHarness(
+            tmp_path / "config", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+        )
         try:
             router = ApiRouter()
             write_lock = WaitReportingLock()
@@ -70,7 +77,9 @@ class TestProfilesApi:
 
     def test_profiles_apply_to_the_live_chain(self, tmp_path: Path) -> None:
         """Every profile passes the checks of the real nodes; wrong input changes nothing."""
-        harness = PersistentApiHarness(tmp_path / "config", tmp_path / "rec")
+        harness = ApiHarness(
+            tmp_path / "config", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+        )
         try:
             router = ApiRouter()
             assert SettingsApiWiring.s_Register(
@@ -111,7 +120,7 @@ class TestProfilesApi:
 
     @staticmethod
     def c_AssertApplied(
-        router: ApiRouter, harness: PersistentApiHarness, profile_id: str, nodes: list[str]
+        router: ApiRouter, harness: ApiHarness, profile_id: str, nodes: list[str]
     ) -> bool:
         """The profile is named as current and its nodes are wired in a row, in this order."""
         try:

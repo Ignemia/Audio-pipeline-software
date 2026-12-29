@@ -4,9 +4,9 @@ from pathlib import Path
 from typing import Any
 
 from src.api import ApiResponseKeys
-from src.config import SettingsJsonKeys, SettingsSchemaConstants
+from src.config import RuntimeEnvironmentMode, SettingsJsonKeys, SettingsSchemaConstants
 from src.dsp_graph import GraphEdge
-from tests.support.persistent_api_harness import PersistentApiHarness
+from tests.support.api_harness import ApiHarness
 from tests.support.schema_v4_api_constants import SchemaV4ApiConstants
 
 
@@ -14,7 +14,7 @@ class TestSchemaV4ApiStampContract:
     """A client echoing the current schema_version is never re-migrated; legacy stamps are."""
 
     @classmethod
-    def c_TrimmedDoc(cls, h: PersistentApiHarness, stamp: int) -> dict[str, object]:
+    def c_TrimmedDoc(cls, h: ApiHarness, stamp: int) -> dict[str, object]:
         """Fetch settings doc via GET /api/settings and stamp with ``stamp`` and trimmed DAG."""
         try:
             code, resp = h.m_request_json("GET", "/api/settings")
@@ -37,7 +37,7 @@ class TestSchemaV4ApiStampContract:
 
     @classmethod
     def c_PutAndReadActiveNodes(
-        cls, h: PersistentApiHarness, doc: dict[str, object]
+        cls, h: ApiHarness, doc: dict[str, object]
     ) -> list[Any]:
         """PUT settings payload and extract resulting active_nodes list."""
         try:
@@ -55,7 +55,7 @@ class TestSchemaV4ApiStampContract:
         tmp_path: Path,
     ) -> None:
         """Verify current-version stamps preserve trimmed DAGs while V3 stamps upgrade."""
-        h = PersistentApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             current = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             kept = self.c_PutAndReadActiveNodes(h, self.c_TrimmedDoc(h, current))

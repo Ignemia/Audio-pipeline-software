@@ -3,8 +3,8 @@
 from pathlib import Path
 
 from src.dsp_nodes.highpass import HpfParamKeys
+from tests.support.api_harness import ApiHarness
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 
 class TestM10HpfApi:
@@ -12,7 +12,7 @@ class TestM10HpfApi:
 
     def test_t_api_01_test_env_chain_includes_hpf(self, tmp_path: Path) -> None:
         """T-API-01: --test-env boot places hpf after gate and before comp with default params."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, graph = h.m_request_json("GET", "/api/graph")
             assert code == 200
@@ -31,7 +31,7 @@ class TestM10HpfApi:
 
     def test_t_api_02_put_preview_and_rollback(self, tmp_path: Path) -> None:
         """T-API-02: PUT updates; preview not persisted; invalid payloads -> 400, unchanged."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, resp = h.m_request_json(
                 "PUT", "/api/nodes/hpf", {"preview": True, "params": {HpfParamKeys.CUTOFF: 110.0}}

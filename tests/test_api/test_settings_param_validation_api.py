@@ -11,7 +11,7 @@ from src.config import SettingsJsonKeys, StateStoreConstants, StateStoreJsonKeys
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import NodeConfigMode, ServiceResult
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 from tests.support.review_fix_constants import ReviewFixConstants as C
 
 
@@ -19,7 +19,7 @@ class TestSettingsParamValidationApi:
     """One bad value must never silently discard a node's whole saved config."""
 
     @staticmethod
-    def c_DocWithBadGate(h: M11GateApiHarness) -> dict[str, object]:
+    def c_DocWithBadGate(h: ApiHarness) -> dict[str, object]:
         """Return the live settings document with a bad gate hold and good attack, disabled."""
         try:
             code, resp = h.m_request_json("GET", C.SETTINGS_PATH)
@@ -37,7 +37,7 @@ class TestSettingsParamValidationApi:
 
     def test_put_settings_rejects_invalid_parameter_before_saving(self, tmp_path: Path) -> None:
         """Verify PUT /api/settings answers 400 and leaves saved and live state unchanged."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             gate = h.m_graph.m_get_node(C.GATE_ID).m_get_data()
             assert gate is not None
@@ -56,7 +56,7 @@ class TestSettingsParamValidationApi:
 
     def test_hydration_drops_only_the_invalid_key_and_warns(self, tmp_path: Path) -> None:
         """Verify a saved file with one bad value keeps the node's other params and enabled."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             doc_res = UserSettingsDocument.s_FromDict(self.c_DocWithBadGate(h))
             doc = doc_res.m_get_data()
@@ -87,7 +87,7 @@ class TestSettingsParamValidationApi:
         self, tmp_path: Path, case: tuple[str, dict[str, object], dict[str, object]]
     ) -> None:
         """KD-028: one bad key gives the same other values as a saved node without that key."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             nid, good, bad = case
             node = h.m_graph.m_get_node(nid).m_get_data()
@@ -107,7 +107,7 @@ class TestSettingsParamValidationApi:
 
     def test_import_stores_no_rejected_value_so_later_saves_work(self, tmp_path: Path) -> None:
         """Verify an import with a bad value does not lock out the next full PUT."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, exported = h.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)
             assert code == HTTPStatus.OK
@@ -129,7 +129,7 @@ class TestSettingsParamValidationApi:
 
     def test_strip_removes_only_rejected_keys(self, tmp_path: Path) -> None:
         """Verify the startup/import cleanup keeps valid values, enabled and mode."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             doc = UserSettingsDocument.s_FromDict(self.c_DocWithBadGate(h)).m_get_data()
             assert doc is not None
@@ -148,7 +148,7 @@ class TestSettingsParamValidationApi:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Verify an apply-time failure drops one key, not every key after it."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             gate = h.m_graph.m_get_node(C.GATE_ID).m_get_data()
             assert gate is not None
@@ -190,7 +190,7 @@ class TestSettingsParamValidationApi:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Verify a raising node is reported and the remaining nodes are still applied."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             aec = h.m_graph.m_get_node(C.AEC_ID).m_get_data()
             gate = h.m_graph.m_get_node(C.GATE_ID).m_get_data()

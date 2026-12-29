@@ -8,7 +8,7 @@ import numpy as np
 
 from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_nodes.gate import GateParamKeys
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 
 
 class TestM11GateRewireAndCalibrateApi:
@@ -18,7 +18,7 @@ class TestM11GateRewireAndCalibrateApi:
         """Remove gate/aec, re-add both, and verify settings persist across restart."""
         cfg_dir = tmp_path / "cfg"
         rec_dir = tmp_path / "rec"
-        h1 = M11GateApiHarness(cfg_dir, rec_dir)
+        h1 = ApiHarness(cfg_dir, rec_dir)
         try:
             code, resp = h1.m_request_json(
                 "POST",
@@ -99,7 +99,7 @@ class TestM11GateRewireAndCalibrateApi:
         finally:
             h1.m_shutdown()
 
-        h2 = M11GateApiHarness(cfg_dir, rec_dir)
+        h2 = ApiHarness(cfg_dir, rec_dir)
         try:
             code_g, graph_resp = h2.m_request_json("GET", "/api/graph")
             assert code_g == 200
@@ -121,7 +121,7 @@ class TestM11GateRewireAndCalibrateApi:
         tmp_path: Path,
     ) -> None:
         """POST /api/nodes/gate/calibrate runs async and persists P95 thresholds."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.m_stream_factory.m_last_stream is not None

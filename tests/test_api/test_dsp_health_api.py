@@ -10,17 +10,17 @@ import pytest
 
 from src.api import ApiResponseKeys
 from src.dsp_core import NodeFaultConstants
+from tests.support.api_harness import ApiHarness
 from tests.support.compressor_fault import CompressorFault
 from tests.support.dsp_health_api_constants import DspHealthApiConstants
 from tests.support.live_audio_feeder import LiveAudioFeeder
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 
 class TestDspHealthApi:
     """The HTTP state exposes degraded status, faulted nodes, and keeps legacy keys."""
 
     @staticmethod
-    def s_State(h: M11GateApiHarness) -> dict[str, Any]:
+    def s_State(h: ApiHarness) -> dict[str, Any]:
         """Fetch /api/state JSON data dictionary and assert HTTP 200."""
         try:
             code, resp = h.m_request_json("GET", "/api/state")
@@ -32,7 +32,7 @@ class TestDspHealthApi:
             pass
 
     @staticmethod
-    def s_Wait(h: M11GateApiHarness, predicate: Callable[[dict[str, Any]], bool]) -> bool:
+    def s_Wait(h: ApiHarness, predicate: Callable[[dict[str, Any]], bool]) -> bool:
         """Poll /api/state until ``predicate`` succeeds or WAIT_S expires."""
         try:
             deadline = time.monotonic() + DspHealthApiConstants.WAIT_S
@@ -50,7 +50,7 @@ class TestDspHealthApi:
         self, tmp_path: Path
     ) -> None:
         """Verify healthy engine reports non-degraded health and empty fault lists."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             data = self.s_State(h)
             assert data[ApiResponseKeys.DSP_ERRORS] == {
@@ -71,7 +71,7 @@ class TestDspHealthApi:
     ) -> None:
         """Verify tripped compressor reports degraded bypass and recovers on param edit."""
         fault = CompressorFault(monkeypatch)
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h)
         try:
             assert h.m_engine.m_start().m_is_ok()

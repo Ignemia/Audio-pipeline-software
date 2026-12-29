@@ -17,8 +17,8 @@ from src.dsp_core import AudioNode, NodeConfigMode
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.gate import NoiseGateNode
 from src.dsp_nodes.limiter import LimiterParamKeys, PeakLimiterNode
+from tests.support.api_harness import ApiHarness
 from tests.support.atomic_update_test_constants import AtomicUpdateTestConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 from tests.support.reset_counter import ResetCounter
 
 
@@ -332,7 +332,7 @@ class TestAtomicParameterUpdates:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Verify HTTP PUT invalid batch returns 400 and leaves live node unreset."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_engine.m_start().m_is_ok()
             node = h.m_graph.m_get_node(AtomicUpdateTestConstants.LIMITER_ID).m_get_data()

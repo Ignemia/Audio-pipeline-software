@@ -1,6 +1,7 @@
 """End-to-end HTTP restart persistence, non-dropout updates, CLI flags, and Launcher tests."""
 
 import json
+import socket
 import urllib.request
 from pathlib import Path
 
@@ -12,11 +13,11 @@ from src.app import (
     CliArgumentParserService,
 )
 from src.audio import DeviceDiscoveryService
-from src.config import SettingsJsonKeys
+from src.config import RuntimeEnvironmentMode, SettingsJsonKeys
 from src.dsp_core import ServiceResult
+from tests.support.api_harness import ApiHarness
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
-from tests.support.persistent_api_harness import PersistentApiHarness
 
 
 class TestSettingsPersistenceApi:
@@ -26,7 +27,7 @@ class TestSettingsPersistenceApi:
         """Verify HTTP mutations persist across server restart and validate invalid payloads."""
         cfg_dir = tmp_path / "cfg"
         rec_dir = tmp_path / "rec"
-        h1 = PersistentApiHarness(cfg_dir, rec_dir)
+        h1 = ApiHarness(cfg_dir, rec_dir, RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             code, _ = h1.m_request_json(
                 "PUT",
@@ -99,7 +100,7 @@ class TestSettingsPersistenceApi:
         finally:
             h1.m_shutdown()
 
-        h2 = PersistentApiHarness(cfg_dir, rec_dir)
+        h2 = ApiHarness(cfg_dir, rec_dir, RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             code, state = h2.m_request_json("GET", "/api/state")
             assert code == 200
@@ -209,7 +210,9 @@ class TestSettingsPersistenceApi:
             assert opts.m_config_dir == cfg_dir
             assert opts.m_is_no_persist is True
 
-            free_port = PersistentApiHarness.s_FreePort()
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                probe.bind(("127.0.0.1", 0))
+                free_port = int(probe.getsockname()[1])
             launcher = ApplicationLauncher(
                 AppLaunchOptions(
                     m_http_port=free_port,
@@ -238,7 +241,9 @@ class TestSettingsPersistenceApi:
 
     def test_voice_delay_ms_omitted_when_callback_missing_or_errors(self, tmp_path: Path) -> None:
         """GET /api/state omits voice_delay_ms when the delay callback is None or returns error."""
-        harness = PersistentApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(
+            tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+        )
         try:
             code, state_without_cb = harness.m_request_json("GET", "/api/state")
             assert code == 200

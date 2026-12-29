@@ -15,7 +15,7 @@ from src.dsp_nodes.aec import (
     EchoCancellationNode,
 )
 from src.dsp_nodes.mic_input import MicInputNode
-from tests.support.m09_api_harness import M09ApiHarness
+from tests.support.api_harness import ApiHarness
 
 
 class TestM09AecLifecycleApi:
@@ -40,7 +40,7 @@ class TestM09AecLifecycleApi:
                 pass
 
         monkeypatch.setattr(MicInputNode, "m_process_core", record_core)
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
                 h.m_request_json(
@@ -95,7 +95,7 @@ class TestM09AecLifecycleApi:
         self, tmp_path: Path
     ) -> None:
         """Changing global buffer size or restarting engine re-arms WASAPI loopback."""
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
                 h.m_request_json(
@@ -134,7 +134,7 @@ class TestM09AecLifecycleApi:
         self, tmp_path: Path
     ) -> None:
         """Telemetry reports IDLE_NO_REF and howl_bins_suppressed=0 when speaker loopback silent."""
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.m_stream_factory.m_last_stream is not None

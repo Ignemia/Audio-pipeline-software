@@ -14,9 +14,9 @@ from src.config import (
 )
 from src.dsp_core import NodeIds
 from src.dsp_nodes.gate import GateConstants
+from tests.support.api_harness import ApiHarness
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.hydration_failure_test_constants import HydrationFailureTestConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 from tests.support.transfer_api_constants import TransferApiConstants
 from tests.support.transfer_api_probe import TransferApiProbe
 
@@ -28,7 +28,7 @@ class TestSettingsTransferGuardsApi:
         self, tmp_path: Path
     ) -> None:
         """Verify out-of-range parameters clamp cleanly before reaching live DSP node."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             payload: dict[str, object] = {
                 SettingsJsonKeys.NODES: {
@@ -72,7 +72,7 @@ class TestSettingsTransferGuardsApi:
 
     def test_report_payload_shape_is_complete_and_json_safe(self, tmp_path: Path) -> None:
         """Verify POST /api/settings/import report summary, notes, and entries match contract."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             payload: dict[str, object] = {
                 SettingsJsonKeys.GLOBAL: {
@@ -149,7 +149,7 @@ class TestSettingsTransferGuardsApi:
         self, tmp_path: Path
     ) -> None:
         """Verify HTTP import rejects >1MB payloads, malformed JSON, NaNs, and arrays."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             oversized = json.dumps(
                 {
@@ -207,7 +207,7 @@ class TestSettingsTransferGuardsApi:
         self, tmp_path: Path
     ) -> None:
         """Verify future schema_version returns 400 with zero store/disk mutation."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             before_doc = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]
             before_status = harness.m_state_store.m_get_sync_status()
@@ -249,7 +249,7 @@ class TestSettingsTransferGuardsApi:
 
     def test_live_rejection_persists_nothing_and_keeps_the_report(self, tmp_path: Path) -> None:
         """Verify failed live apply returns 500 without persisting partial import changes."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             before_doc = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]
             before_status = harness.m_state_store.m_get_sync_status()
@@ -294,7 +294,7 @@ class TestSettingsTransferGuardsApi:
 
     def test_locked_node_edges_are_dropped_but_the_rest_imports(self, tmp_path: Path) -> None:
         """Verify locked stub node edges drop cleanly while rest of imported config applies."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             document = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)[1][
                 "data"

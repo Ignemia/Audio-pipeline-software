@@ -9,9 +9,9 @@ from src.api import ApiResponseKeys, EngineControlController, GraphController
 from src.audio import AudioEngineConstants
 from src.config import SettingsRuntimeHydrator
 from src.dsp_graph import GraphConstants
+from tests.support.api_harness import ApiHarness
 from tests.support.live_audio_feeder import LiveAudioFeeder
 from tests.support.live_update_test_constants import LiveUpdateTestConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 from tests.support.thread_spy import ThreadSpy
 
 
@@ -21,7 +21,7 @@ class TestLiveNodeUpdatesApi:
     @classmethod
     def c_Hammer(
         cls,
-        h: M11GateApiHarness,
+        h: ApiHarness,
         node_id: str,
         sequence: tuple[dict[str, object], ...],
         rounds: int,
@@ -43,7 +43,7 @@ class TestLiveNodeUpdatesApi:
 
     def test_structural_limiter_and_aec_changes_never_cost_dsp_blocks(self, tmp_path: Path) -> None:
         """Live structural updates raise nothing and every fed block is processed."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h, LiveUpdateTestConstants.REAL_TIME_BLOCK_S)
         try:
             assert h.m_engine.m_start().m_is_ok()
@@ -83,7 +83,7 @@ class TestLiveNodeUpdatesApi:
         """Verify node updates run on worker thread and rejected batches leave params intact."""
         spy = ThreadSpy()
         spy.m_install(monkeypatch, GraphController, "m_apply_node_update")
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_engine.m_start().m_is_ok()
             code, _ = h.m_request_json(
@@ -125,7 +125,7 @@ class TestLiveNodeUpdatesApi:
         hydrate_spy = ThreadSpy()
         mode_spy.m_install(monkeypatch, EngineControlController, "m_apply_global_node_settings")
         hydrate_spy.m_install(monkeypatch, SettingsRuntimeHydrator, "m_apply_node_settings")
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_engine.m_start().m_is_ok()
             hydrate_spy.m_thread_names.clear()
@@ -151,7 +151,7 @@ class TestLiveNodeUpdatesApi:
 
     def test_state_endpoint_reports_dsp_error_counters(self, tmp_path: Path) -> None:
         """Verify /api/state publishes incremented DSP error count and last error text."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, state = h.m_request_json("GET", "/api/state")
             assert code == HTTPStatus.OK

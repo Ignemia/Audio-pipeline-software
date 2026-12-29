@@ -14,7 +14,7 @@ from src.config import (
     SettingsSchemaConstants,
 )
 from src.dsp_core import NodeIds
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 from tests.support.transfer_api_constants import TransferApiConstants
 from tests.support.transfer_api_probe import TransferApiProbe
 
@@ -24,7 +24,7 @@ class TestSettingsTransferApi:
 
     def test_export_route_returns_the_stamped_audio_document(self, tmp_path: Path) -> None:
         """Verify GET /api/settings/export returns stamped document and Content-Disposition."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, body = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)
             assert code == HTTPStatus.OK
@@ -60,7 +60,7 @@ class TestSettingsTransferApi:
 
     def test_export_is_audio_only_and_never_mutates_the_store(self, tmp_path: Path) -> None:
         """Verify GET /api/settings/export omits UI state and leaves store revision untouched."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             status_before = harness.m_state_store.m_get_sync_status()
             code, settings_before = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)
@@ -88,7 +88,7 @@ class TestSettingsTransferApi:
 
     def test_both_new_routes_are_registered_once(self, tmp_path: Path) -> None:
         """Verify export and import route templates register cleanly once each."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             templates = TransferApiProbe.s_RouteTemplates(harness.m_router)
             assert templates.count(ApiRouteConstants.ROUTE_SETTINGS_EXPORT) == 1
@@ -100,7 +100,7 @@ class TestSettingsTransferApi:
 
     def test_verb_and_path_guards_hold(self, tmp_path: Path) -> None:
         """Verify unsupported verbs and unknown subpaths return 405 / 404."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
                 harness.m_request_json("POST", ApiRouteConstants.ROUTE_SETTINGS_EXPORT, {})[0]
@@ -121,7 +121,7 @@ class TestSettingsTransferApi:
 
     def test_export_then_import_roundtrip_is_clean(self, tmp_path: Path) -> None:
         """Verify importing a fresh export succeeds with zero clamps/rejections & matches."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             document = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)[1][
                 "data"
@@ -157,7 +157,7 @@ class TestSettingsTransferApi:
         self, tmp_path: Path
     ) -> None:
         """Verify partial node import merges gate without overwriting sibling nodes."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             current = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]["data"][
                 ApiResponseKeys.SETTINGS
@@ -206,7 +206,7 @@ class TestSettingsTransferApi:
 
     def test_stripped_file_keeps_missing_sections_and_nodes(self, tmp_path: Path) -> None:
         """Verify missing nodes and global keys stay at their current saved values."""
-        harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             document = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)[1][
                 "data"

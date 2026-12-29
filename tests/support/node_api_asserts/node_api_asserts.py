@@ -7,8 +7,8 @@ import pytest
 from src.config import SettingsJsonKeys
 from src.dsp_nodes.compressor import CompressorConstants, CompressorDetectMode, CompressorParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
+from tests.support.api_harness import ApiHarness
 from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 
 class NodeApiAsserts:
@@ -77,7 +77,7 @@ class NodeApiAsserts:
             pass
 
     @classmethod
-    def c_NodeParams(cls, h: M11GateApiHarness, path: str) -> dict[str, object]:
+    def c_NodeParams(cls, h: ApiHarness, path: str) -> dict[str, object]:
         """Read back the live parameter dictionary of one node."""
         try:
             code, resp = h.m_request_json("GET", path)

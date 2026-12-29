@@ -15,8 +15,8 @@ from src.dsp_nodes.gate import (
     GateState,
     GateTelemetryKeys,
 )
+from tests.support.api_harness import ApiHarness
 from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 
 class TestM11NoiseGateApi:
@@ -24,7 +24,7 @@ class TestM11NoiseGateApi:
 
     def test_fresh_test_env_boot_chain_and_gate_defaults(self, tmp_path: Path) -> None:
         """Fresh --test-env boot chains the finished nodes and sets the gate defaults."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code_g, graph_resp = h.m_request_json("GET", "/api/graph")
             assert code_g == 200
@@ -53,7 +53,7 @@ class TestM11NoiseGateApi:
         self, tmp_path: Path
     ) -> None:
         """PUT /api/nodes/gate supports Basic/Advanced updates, presets, preview, and rollback."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_request_json("POST", "/api/settings/save", {})[0] == 200
             _, st0 = h.m_request_json("GET", "/api/state")
@@ -133,7 +133,7 @@ class TestM11NoiseGateApi:
         self, tmp_path: Path
     ) -> None:
         """Live mock stream suppresses -70 dBFS idle noise (~ -40 dB) and passes speech."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             # The default chain now runs speech_gate after the noise gate; a sine tone is not
             # speech, so observe mode (bit-exact, zero latency) keeps this a noise-gate test.
@@ -198,7 +198,7 @@ class TestM11NoiseGateApi:
 
     def test_gate_new_sidechain_and_auto_floor_params_via_api(self, tmp_path: Path) -> None:
         """PUT /api/nodes/gate validates sidechain bandpass, RMS window, & autoFloorMargin."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code_ok, resp_ok = h.m_request_json(
                 "PUT",

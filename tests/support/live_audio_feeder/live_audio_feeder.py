@@ -1,12 +1,12 @@
-"""Background thread feeding alternating whisper/shout sine blocks to M11GateApiHarness."""
+"""Background thread feeding alternating whisper/shout sine blocks to ApiHarness."""
 
 import threading
 import time
 
 import numpy as np
 
+from tests.support.api_harness import ApiHarness
 from tests.support.live_update_test_constants import LiveUpdateTestConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 
 class LiveAudioFeeder:
@@ -14,7 +14,7 @@ class LiveAudioFeeder:
 
     def __init__(
         self,
-        harness: M11GateApiHarness,
+        harness: ApiHarness,
         interval_s: float = LiveUpdateTestConstants.FEED_SLEEP_S,
     ) -> None:
         """Create daemon feeder thread targeting ``harness.m_stream_factory``.
@@ -22,7 +22,7 @@ class LiveAudioFeeder:
         interval_s is the pause between two blocks.
         """
         try:
-            self.__m_harness: M11GateApiHarness = harness
+            self.__m_harness: ApiHarness = harness
             self.__m_interval_s: float = interval_s
             self.__m_sent: int = 0
             self.__m_processed_at_start: int = 0

@@ -18,11 +18,11 @@ from src.dsp_graph import (
     GraphConstants,
 )
 from src.dsp_nodes.gate import NoiseGateNode
+from tests.support.api_harness import ApiHarness
 from tests.support.live_audio_feeder import LiveAudioFeeder
 from tests.support.live_graph_spy_keys import LiveGraphSpyKeys
 from tests.support.live_topology_payloads import LiveTopologyPayloads
 from tests.support.live_update_test_constants import LiveUpdateTestConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 from tests.support.thread_spy import ThreadSpy
 
 
@@ -58,7 +58,7 @@ class TestLiveGraphAndAuditionCommandsApi:
             pass
 
     @classmethod
-    def c_ExerciseHttpPaths(cls, h: M11GateApiHarness) -> dict[str, int]:
+    def c_ExerciseHttpPaths(cls, h: ApiHarness) -> dict[str, int]:
         """Issue graph, cycle, audition, calibration, and settings PUT requests."""
         try:
             codes: dict[str, int] = {}
@@ -104,7 +104,7 @@ class TestLiveGraphAndAuditionCommandsApi:
     ) -> None:
         """Verify live HTTP graph/audition/calibration/settings mutations run on worker."""
         spies = self.c_InstallSpies(monkeypatch)
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_engine.m_start().m_is_ok()
             for spy in spies.values():
@@ -134,7 +134,7 @@ class TestLiveGraphAndAuditionCommandsApi:
     ) -> None:
         """Verify stopped engine executes graph/audition/calibration mutations inline."""
         spies = self.c_InstallSpies(monkeypatch)
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             for spy in spies.values():
                 spy.m_thread_names.clear()
@@ -157,7 +157,7 @@ class TestLiveGraphAndAuditionCommandsApi:
         self, tmp_path: Path
     ) -> None:
         """Verify rejected cyclic graph or invalid audition leaves live selection unchanged."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_engine.m_start().m_is_ok()
             code, _ = h.m_request_json(
@@ -194,7 +194,7 @@ class TestLiveGraphAndAuditionCommandsApi:
         self, tmp_path: Path
     ) -> None:
         """Verify concurrent graph rewire/audition/hydration under load drops zero blocks."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h, LiveUpdateTestConstants.REAL_TIME_BLOCK_S)
         try:
             assert h.m_engine.m_start().m_is_ok()
@@ -246,7 +246,7 @@ class TestLiveGraphAndAuditionCommandsApi:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Clicks and loaded settings build the preview clones on their own thread."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h)
         builds = ThreadSpy()
         gate, aec = LiveUpdateTestConstants.GATE_ID, LiveUpdateTestConstants.AEC_ID

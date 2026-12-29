@@ -7,7 +7,7 @@ import numpy as np
 
 from src.config import SettingsRuntimeHydrator, UserSettingsDocument
 from src.dsp_graph import AuditionMode
-from tests.support.implemented_env_api_harness import ImplementedEnvApiHarness
+from tests.support.api_harness import ApiHarness
 
 
 class TestPhase3AuditionAndUiApi:
@@ -17,7 +17,7 @@ class TestPhase3AuditionAndUiApi:
         self, tmp_path: Path
     ) -> None:
         """Verify solo input trim, multi-selection ordering, and outputCap ceiling via HTTP."""
-        h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
                 h.m_request_json(
@@ -87,7 +87,7 @@ class TestPhase3AuditionAndUiApi:
         self, tmp_path: Path
     ) -> None:
         """Verify explicit mode='multi' honors 1-node and 0-node selections and hydrates cleanly."""
-        h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.m_stream_factory.m_last_stream is not None

@@ -9,12 +9,13 @@ import pytest
 from src.app.saved_settings_applier import SavedSettingsApplier
 from src.config import (
     DefaultSettingsFactory,
+    RuntimeEnvironmentMode,
     SettingsJsonKeys,
     StateStoreConstants,
     StorageConstants,
 )
 from src.dsp_nodes.eq import EqConstants
-from tests.support.eq_preset_api_harness import EqPresetApiHarness
+from tests.support.api_harness import ApiHarness
 
 COPY_NAME = "settings.damaged-equalizer.json"
 FLAT = [0.0] * EqConstants.DEFAULT_BANDS
@@ -52,10 +53,10 @@ class TestEqDamagedSettingsApi:
             pass
 
     @staticmethod
-    def c_RepairAsAtStart(h: EqPresetApiHarness) -> list[str]:
+    def c_RepairAsAtStart(h: ApiHarness) -> list[str]:
         """Run the start step of the application; return the warnings it keeps."""
         try:
-            store, hydrator = h.m_base.m_state_store, h.m_base.m_hydrator
+            store, hydrator = h.m_state_store, h.m_hydrator
             applied = SavedSettingsApplier(store, hydrator).m_apply()
             assert applied.m_is_ok() and applied.m_get_data(), applied.m_get_message()
             warnings: Any = store.m_get_sync_status().m_to_dict()["warnings"]
@@ -73,15 +74,17 @@ class TestEqDamagedSettingsApi:
         try:
             config_dir = tmp_path / "config"
             before = self.c_WriteFile(config_dir, changes)
-            h = EqPresetApiHarness(tmp_path)
+            h = ApiHarness(
+                tmp_path / "config", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+            )
             try:
                 warnings = self.c_RepairAsAtStart(h)
                 assert any(StateStoreConstants.MSG_SAVED_CURVE_NOT_USED in w for w in warnings)
                 assert (config_dir / COPY_NAME).read_text(encoding="utf-8") == before
-                status: Any = h.m_base.m_state_store.m_get_sync_status().m_to_dict()
+                status: Any = h.m_state_store.m_get_sync_status().m_to_dict()
                 assert StorageConstants.MSG_CURVE_KEPT.format(name=COPY_NAME) in status["warnings"]
 
-                _, body = h.m_call("GET", "/api/settings")
+                _, body = h.m_request_json("GET", "/api/settings")
                 document = body["data"]["settings"]
                 saved = document[SettingsJsonKeys.NODES]["eq"]
                 assert saved[SettingsJsonKeys.ACTIVE_PRESET] is None
@@ -89,21 +92,21 @@ class TestEqDamagedSettingsApi:
                 assert saved[SettingsJsonKeys.PARAMS].get("gains", FLAT) == FLAT
                 assert saved[SettingsJsonKeys.PARAMS].get("frequencies", BANDS) == BANDS
                 assert saved[SettingsJsonKeys.PARAMS]["outGain"] == -2.0
-                _, node = h.m_base.m_request_json("GET", "/api/nodes/eq")
+                _, node = h.m_request_json("GET", "/api/nodes/eq")
                 assert node["data"]["params"]["gains"] == FLAT
 
                 boosted = [3.0, *FLAT[1:]]
-                code, node = h.m_base.m_request_json(
+                code, node = h.m_request_json(
                     "PUT", "/api/nodes/eq", {"params": {"gains": boosted}}
                 )
                 assert code == 200, node
                 assert max(node["data"]["response"]["response_db"]) > 0.5
-                code, body = h.m_call(
+                code, body = h.m_request_json(
                     "POST", "/api/profiles/apply", {"profile": "light_gaming", "earbuds": False}
                 )
                 assert code == 200, body
-                _, body = h.m_call("GET", "/api/settings")
-                code, body = h.m_call("PUT", "/api/settings", body["data"])
+                _, body = h.m_request_json("GET", "/api/settings")
+                code, body = h.m_request_json("PUT", "/api/settings", body["data"])
                 assert code == 200, body
             finally:
                 h.m_shutdown()
@@ -117,14 +120,16 @@ class TestEqDamagedSettingsApi:
         try:
             config_dir = tmp_path / "config"
             self.c_WriteFile(config_dir, {"gains": [6.0] * 10})
-            h = EqPresetApiHarness(tmp_path)
+            h = ApiHarness(
+                tmp_path / "config", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+            )
             try:
-                store = h.m_base.m_state_store
+                store = h.m_state_store
                 assert not (config_dir / COPY_NAME).exists()
                 assert store.m_get_sync_status().m_to_dict()["warnings"] == []
                 document = store.m_get_document_snapshot()
-                assert h.m_base.m_hydrator.m_strip_invalid_params(document)[1] == 0
-                _, node = h.m_base.m_request_json("GET", "/api/nodes/eq")
+                assert h.m_hydrator.m_strip_invalid_params(document)[1] == 0
+                _, node = h.m_request_json("GET", "/api/nodes/eq")
                 assert node["data"]["params"]["gains"] == [6.0] * 10
             finally:
                 h.m_shutdown()
@@ -141,9 +146,11 @@ class TestEqDamagedSettingsApi:
                 config_dir,
                 {"bandCount": 10, "frequencies": "corrupt", "gains": [6.0] * 10},
             )
-            harness = EqPresetApiHarness(tmp_path)
+            harness = ApiHarness(
+                tmp_path / "config", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+            )
             try:
-                _, node = harness.m_base.m_request_json("GET", "/api/nodes/eq")
+                _, node = harness.m_request_json("GET", "/api/nodes/eq")
                 assert node["data"]["params"]["gains"] == [0.0] * 10
             finally:
                 harness.m_shutdown()

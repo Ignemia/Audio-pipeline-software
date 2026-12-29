@@ -12,12 +12,12 @@ from src.audio import AudioEngineConstants
 from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_graph import AudioPipelineService
+from tests.support.api_harness import ApiHarness
 from tests.support.bypass_probe import BypassProbe
 from tests.support.bypass_test_constants import BypassTestConstants as B
 from tests.support.hpf_click_meter import HpfClickMeter
 from tests.support.live_audio_feeder import LiveAudioFeeder
 from tests.support.live_update_test_constants import LiveUpdateTestConstants as L
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 pytestmark = pytest.mark.integration
 
@@ -27,7 +27,7 @@ class TestBypassIntegration:
 
     def test_t_byp_20_http_bypass_toggles_cost_no_blocks(self, tmp_path: Path) -> None:
         """T-BYP-20: PUT enabled on every switched node while audio flows raises no DSP error."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h, L.REAL_TIME_BLOCK_S)
         try:
             assert h.m_engine.m_start().m_is_ok()

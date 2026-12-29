@@ -10,9 +10,10 @@ import numpy as np
 
 from src.api import AudioStreamConstants
 from src.audio import BrowserStreamConstants
+from src.config import RuntimeEnvironmentMode
 from src.dsp_core import NodeImplementationStatus
 from src.dsp_nodes.passthrough import PassthroughAudioNode
-from tests.support.live_api_harness import LiveApiHarness
+from tests.support.api_harness import ApiHarness
 
 
 class TestPhase2LiveHttpApi:
@@ -20,7 +21,7 @@ class TestPhase2LiveHttpApi:
 
     def test_health_devices_state_global_and_error_guards(self, tmp_path: Path) -> None:
         """Verify health, device discovery, global updates, HTTP error codes, & review assets."""
-        h = LiveApiHarness(tmp_path)
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             code, health = h.m_request_json("GET", "/api/health")
             assert code == 200 and health["success"] is True
@@ -69,7 +70,7 @@ class TestPhase2LiveHttpApi:
         self, tmp_path: Path
     ) -> None:
         """Verify graph rewire, cycle guard, solo audition, and live f32le HTTP stream."""
-        h = LiveApiHarness(tmp_path)
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             # ANC is locked until it is built; stand-ins keep its two-input routing covered.
             for anc_id in ("anc_input", "anc_filter"):
@@ -77,6 +78,9 @@ class TestPhase2LiveHttpApi:
                     anc_id, anc_id, implementation_status=NodeImplementationStatus.IMPLEMENTED
                 )
                 assert h.m_graph.m_register_node(stand_in).m_is_ok()
+                assert h.m_env_policy.m_register_catalog_node(
+                    anc_id, NodeImplementationStatus.IMPLEMENTED
+                )
             anc_edges = [
                 {"fromNode": "node-input", "toNode": "node-anc-filter", "toPin": "pin-in-main"},
                 {"fromNode": "node-anc-input", "toNode": "node-anc-filter", "toPin": "pin-in-anc"},
@@ -155,7 +159,7 @@ class TestPhase2LiveHttpApi:
 
     def test_dual_track_ab_recording_lifecycle_and_wav_serving(self, tmp_path: Path) -> None:
         """Verify recording start/stop lifecycle, RIFF WAV streaming, guards, and delete."""
-        h = LiveApiHarness(tmp_path)
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             h.m_request_json("PUT", "/api/nodes/eq", {"params": {"outGain": -6.02}})
             h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["eq"]})

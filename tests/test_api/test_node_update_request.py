@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 from src.api import NodeUpdateRequest
-from tests.support.eq_preset_api_harness import EqPresetApiHarness
+from src.config import RuntimeEnvironmentMode
+from tests.support.api_harness import ApiHarness
 
 
 class TestNodeUpdateRequest:
@@ -15,9 +16,11 @@ class TestNodeUpdateRequest:
     def test_params_that_are_no_object_are_refused(self, tmp_path: Path, junk: object) -> None:
         """The body used to count as node values then, the key 'params' among them."""
         try:
-            h = EqPresetApiHarness(tmp_path)
+            h = ApiHarness(
+                tmp_path / "config", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+            )
             try:
-                code, body = h.m_base.m_request_json("PUT", "/api/nodes/eq", {"params": junk})
+                code, body = h.m_request_json("PUT", "/api/nodes/eq", {"params": junk})
                 assert code == 400, body
             finally:
                 h.m_shutdown()

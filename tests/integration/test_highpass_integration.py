@@ -13,13 +13,13 @@ from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import AudioNode, NodeIds
 from src.dsp_graph import AudioPipelineService
 from src.dsp_nodes.highpass import HpfParamKeys
+from tests.support.api_harness import ApiHarness
 from tests.support.hpf_click_meter import HpfClickMeter
 from tests.support.hpf_response_probe import HpfResponseProbe
 from tests.support.live_audio_feeder import LiveAudioFeeder
 from tests.support.live_update_test_constants import LiveUpdateTestConstants as L
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
 from tests.support.m10_review_constants import M10ReviewConstants as R
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 pytestmark = pytest.mark.integration
 
@@ -94,7 +94,7 @@ class TestHighPassIntegration:
 
     def test_t_int_03_live_http_updates_cost_no_blocks(self, tmp_path: Path) -> None:
         """T-INT-03: slope / cutoff / Q PUTs while audio flows raise no DSP error."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h, L.REAL_TIME_BLOCK_S)
         try:
             assert h.m_engine.m_start().m_is_ok()
@@ -122,7 +122,7 @@ class TestHighPassIntegration:
 
     def test_t_int_04_settings_export_import_round_trip(self, tmp_path: Path) -> None:
         """T-INT-04: exported hpf values restore the live node after it was changed."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             tuned: dict[str, object] = {
                 HpfParamKeys.CUTOFF: 120.0,

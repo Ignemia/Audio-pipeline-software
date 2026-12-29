@@ -9,9 +9,9 @@ import pytest
 from src.api import ApiResponseKeys
 from src.audio import CommandExecutorConstants, WorkerCommandExecutor
 from src.config import StateStoreConstants, StateStoreJsonKeys
+from tests.support.api_harness import ApiHarness
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.hydration_failure_test_constants import HydrationFailureTestConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 from tests.support.spy_node_command_executor import SpyNodeCommandExecutor
 
 
@@ -19,7 +19,7 @@ class TestSettingsHydrationFailure:
     """A node apply that times out must fail the settings request instead of returning 200."""
 
     @classmethod
-    def c_CurrentSettings(cls, h: M11GateApiHarness) -> dict[str, object]:
+    def c_CurrentSettings(cls, h: ApiHarness) -> dict[str, object]:
         """Fetch current persisted settings payload via GET /api/settings."""
         try:
             code, resp = h.m_request_json("GET", "/api/settings")
@@ -46,7 +46,7 @@ class TestSettingsHydrationFailure:
         self, tmp_path: Path
     ) -> None:
         """Verify healthy hydration succeeds and passes dedicated hydration timeout."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             spy = SpyNodeCommandExecutor(h.m_hydrator.m_executor)
             h.m_hydrator.m_executor = spy
@@ -66,7 +66,7 @@ class TestSettingsHydrationFailure:
         self, tmp_path: Path
     ) -> None:
         """Verify failing command executor surfaces error and warnings inside hydration data."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             stub = FailingCommandExecutor(HydrationFailureTestConstants.STUB_FAILURE, False)
             h.m_hydrator.m_executor = stub
@@ -101,7 +101,7 @@ class TestSettingsHydrationFailure:
             "NODE_APPLY_TIMEOUT_S",
             HydrationFailureTestConstants.SHORT_TIMEOUT_S,
         )
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         release = threading.Event()
         blocker = threading.Thread(target=release.wait, daemon=True)
         try:
@@ -128,7 +128,7 @@ class TestSettingsHydrationFailure:
         self, tmp_path: Path
     ) -> None:
         """Verify PUT /api/settings returns 500 when executor fails live apply."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             doc = self.c_CurrentSettings(h)
             h.m_hydrator.m_executor = FailingCommandExecutor(
@@ -149,7 +149,7 @@ class TestSettingsHydrationFailure:
 
     def test_reset_settings_returns_500_when_node_apply_fails(self, tmp_path: Path) -> None:
         """Verify POST /api/settings/reset returns 500 when executor fails live apply."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             h.m_hydrator.m_executor = FailingCommandExecutor(
                 HydrationFailureTestConstants.STUB_FAILURE, False
@@ -167,7 +167,7 @@ class TestSettingsHydrationFailure:
 
     def test_put_and_reset_settings_stay_200_on_the_healthy_path(self, tmp_path: Path) -> None:
         """Verify PUT and POST reset stay 200 OK when worker responds normally."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             doc = self.c_CurrentSettings(h)
             code, body = h.m_request_json("PUT", "/api/settings", {"settings": doc})

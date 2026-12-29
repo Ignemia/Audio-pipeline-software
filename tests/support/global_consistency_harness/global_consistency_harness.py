@@ -1,4 +1,4 @@
-"""M11 harness paired with a custom EngineControlController executor."""
+"""ApiHarness paired with a custom EngineControlController executor."""
 
 from pathlib import Path
 
@@ -6,16 +6,16 @@ from src.api import EngineControlController
 from src.audio import INodeCommandExecutor
 from src.dsp_core import NodeConfigMode, ServiceResult
 from src.dsp_graph import GraphConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 
 
 class GlobalConsistencyHarness:
-    """M11 harness plus a second EngineControlController wired to a custom executor."""
+    """ApiHarness plus a second EngineControlController wired to a custom executor."""
 
     def __init__(self, tmp_path: Path, executor: INodeCommandExecutor | None) -> None:
-        """Boot M11GateApiHarness and controller wired to ``executor``."""
+        """Boot ApiHarness and controller wired to ``executor``."""
         try:
-            self.m_harness: M11GateApiHarness = M11GateApiHarness(
+            self.m_harness: ApiHarness = ApiHarness(
                 tmp_path / "cfg", tmp_path / "rec"
             )
             self.m_controller: EngineControlController = EngineControlController(

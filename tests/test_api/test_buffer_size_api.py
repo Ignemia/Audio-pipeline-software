@@ -3,8 +3,9 @@
 from pathlib import Path
 
 from src.audio import DeviceJsonKeys
+from src.config import RuntimeEnvironmentMode
+from tests.support.api_harness import ApiHarness
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
-from tests.support.persistent_api_harness import PersistentApiHarness
 
 
 class TestBufferSizeApi:
@@ -14,7 +15,7 @@ class TestBufferSizeApi:
         """PUT /api/global accepts all expanded buffer presets, rejects invalid, and persists."""
         cfg_dir = tmp_path / "cfg"
         rec_dir = tmp_path / "rec"
-        h1 = PersistentApiHarness(cfg_dir, rec_dir)
+        h1 = ApiHarness(cfg_dir, rec_dir, RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             for size in (512, 1024, 2048, 4096, 8192):
                 code, resp = h1.m_request_json("PUT", "/api/global", {"buffer": size})
@@ -28,7 +29,7 @@ class TestBufferSizeApi:
         finally:
             h1.m_shutdown()
 
-        h2 = PersistentApiHarness(cfg_dir, rec_dir)
+        h2 = ApiHarness(cfg_dir, rec_dir, RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             code, state = h2.m_request_json("GET", "/api/state")
             assert code == 200
@@ -45,7 +46,9 @@ class TestBufferSizeApi:
         backend = MockAudioBackendProvider()
         backend.m_devices[1][DeviceJsonKeys.DEFAULT_HIGH_INPUT_LATENCY] = 0.010
         backend.m_devices[2][DeviceJsonKeys.DEFAULT_HIGH_INPUT_LATENCY] = 0.020
-        h = PersistentApiHarness(tmp_path / "cfg", tmp_path / "rec", backend=backend)
+        h = ApiHarness(
+            tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION, backend
+        )
         try:
             # Verify /api/devices exposes latency and recommended buffer size
             dev_code, dev_resp = h.m_request_json("GET", "/api/devices")

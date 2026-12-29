@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from src.dsp_core import NodeIds
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 
 PANEL_STATE: dict[str, object] = {
     "mode": "basic",
@@ -66,7 +66,7 @@ class TestSpeechGateNodeApi:
 
     def test_add_node_between_gate_and_hpf_and_apply_panel_state(self, tmp_path: Path) -> None:
         """POST /api/graph/edges inserts it; PUT /api/nodes/speech_gate accepts the panel state."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code_e, edge_resp = h.m_request_json(
                 "POST",
