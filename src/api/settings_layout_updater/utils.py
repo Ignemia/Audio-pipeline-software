@@ -1,7 +1,7 @@
 """Helper functions for SettingsLayoutUpdater."""
 
 from src.api.controller_constants import ControllerConstants
-from src.config import NumericClampHelper, PipelineStateStoreService, SettingsJsonKeys
+from src.config import PipelineStateStoreService
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -17,32 +17,13 @@ def Api_Apply_Ui_Layout_Update(
                 code=StatusCode.INVALID_PARAMETER,
             )
         cur_ui = state_store.m_get_document_snapshot().m_get_ui()
-        has_w = SettingsJsonKeys.WINDOW_WIDTH in raw_ui or SettingsJsonKeys.WIDTH_ALIAS in raw_ui
-        has_h = (
-            SettingsJsonKeys.WINDOW_HEIGHT in raw_ui or SettingsJsonKeys.HEIGHT_ALIAS in raw_ui
-        )
-        raw_w = (
-            raw_ui[SettingsJsonKeys.WINDOW_WIDTH]
-            if SettingsJsonKeys.WINDOW_WIDTH in raw_ui
-            else raw_ui.get(SettingsJsonKeys.WIDTH_ALIAS)
-        )
-        raw_h = (
-            raw_ui[SettingsJsonKeys.WINDOW_HEIGHT]
-            if SettingsJsonKeys.WINDOW_HEIGHT in raw_ui
-            else raw_ui.get(SettingsJsonKeys.HEIGHT_ALIAS)
-        )
-
-        parsed_w = NumericClampHelper.s_ParseInt(raw_w) if has_w else None
-        parsed_h = NumericClampHelper.s_ParseInt(raw_h) if has_h else None
-        if (has_w and parsed_w is None) or (has_h and parsed_h is None):
-            return ServiceResult.s_Err(
-                ControllerConstants.MSG_INVALID_UI_NUMS,
-                code=StatusCode.INVALID_PARAMETER,
-            )
+        patched = cur_ui.m_with_updates(raw_ui)
+        next_ui = patched.m_get_data()
+        if patched.m_is_err() or next_ui is None:
+            return ServiceResult.s_Err(patched.m_get_message(), code=patched.m_get_code())
 
         ui_res = state_store.m_update_ui_window(
-            width=parsed_w if parsed_w is not None else cur_ui.m_get_width(),
-            height=parsed_h if parsed_h is not None else cur_ui.m_get_height(),
+            width=next_ui.m_get_width(), height=next_ui.m_get_height()
         )
         ui_obj = ui_res.m_get_data()
         if ui_obj is None:
