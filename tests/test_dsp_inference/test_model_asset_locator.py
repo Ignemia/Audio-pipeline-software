@@ -44,7 +44,7 @@ class TestModelAssetLocator:
             model.write_bytes(b"pinned bytes")
             digest = hashlib.sha256(b"pinned bytes").hexdigest()
             spec = ModelAssetSpec(
-                "model", "model", model.name, "", digest, model.stat().st_size, "MIT", "", True
+                "model", "model", model.name, "", digest, model.stat().st_size, "MIT", ""
             )
             locator = ModelAssetLocator()
             accepted = locator.m_resolve(spec, str(model))

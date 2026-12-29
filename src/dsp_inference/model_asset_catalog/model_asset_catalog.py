@@ -26,7 +26,6 @@ class ModelAssetCatalog:
                     InferenceConstants.DPDFNET8_SIZE_BYTES,
                     InferenceConstants.LICENSE_APACHE,
                     InferenceConstants.DPDFNET_LICENSE_URL,
-                    True,
                 ),
                 ModelAssetSpec(
                     ModelAssetId.DPDFNET_2.value,
@@ -37,7 +36,6 @@ class ModelAssetCatalog:
                     InferenceConstants.DPDFNET2_SIZE_BYTES,
                     InferenceConstants.LICENSE_APACHE,
                     InferenceConstants.DPDFNET_LICENSE_URL,
-                    True,
                 ),
                 ModelAssetSpec(
                     ModelAssetId.FASTENHANCER_S.value,
@@ -52,7 +50,6 @@ class ModelAssetCatalog:
                     InferenceConstants.FASTENHANCER_S_SIZE_BYTES,
                     InferenceConstants.LICENSE_MIT,
                     InferenceConstants.FASTENHANCER_LICENSE_URL,
-                    True,
                 ),
                 ModelAssetSpec(
                     ModelAssetId.FASTENHANCER_M.value,
@@ -67,7 +64,6 @@ class ModelAssetCatalog:
                     InferenceConstants.FASTENHANCER_M_SIZE_BYTES,
                     InferenceConstants.LICENSE_MIT,
                     InferenceConstants.FASTENHANCER_LICENSE_URL,
-                    True,
                 ),
                 ModelAssetSpec(
                     ModelAssetId.SILERO.value,
@@ -78,7 +74,6 @@ class ModelAssetCatalog:
                     InferenceConstants.SILERO_SIZE_BYTES,
                     InferenceConstants.LICENSE_MIT,
                     InferenceConstants.SILERO_LICENSE_URL,
-                    True,
                 ),
             )
         except Exception as exc:

@@ -70,7 +70,6 @@ class InferenceDeviceInfo:
                 "key": self.m_key,
                 "kind": self.m_kind.value,
                 "name": self.m_name,
-                "vendor": self.m_vendor.value,
                 "memory_mb": self.m_memory_mb,
                 "used_by_games": self.m_is_game_card,
                 "untried": self.m_is_untried(),

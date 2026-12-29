@@ -67,7 +67,7 @@ class TestFilesAndCommands:
         try:
             path = tmp_path / "locked.bin"
             path.write_bytes(PAYLOAD)
-            spec = ModelAssetSpec("x", "X", "locked.bin", "", DIGEST, len(PAYLOAD), "", "", True)
+            spec = ModelAssetSpec("x", "X", "locked.bin", "", DIGEST, len(PAYLOAD), "", "")
             with monkeypatch.context() as patch:
                 patch.setattr("builtins.open", Mock(side_effect=PermissionError("in use")))
                 refused = ModelAssetLocator().m_resolve(spec, str(path))

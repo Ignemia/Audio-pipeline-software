@@ -23,7 +23,6 @@ class StandInModelSpec:
                 len(payload),
                 "MIT",
                 f"https://example.invalid/{model_id}-license",
-                True,
             )
         except Exception:
             raise
