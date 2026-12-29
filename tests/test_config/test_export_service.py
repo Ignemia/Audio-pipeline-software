@@ -3,8 +3,10 @@
 import copy
 import json
 import re
+from typing import Any
 
 from src.config import (
+    ImportAction,
     InMemorySettingsRepository,
     PipelineStateStoreService,
     SettingsExportConstants,
@@ -15,6 +17,7 @@ from src.config import (
 )
 from src.dsp_core import StatusCode
 from tests.support.export_probe_constants import ExportProbeConstants
+from tests.support.loader_probe import LoaderProbe
 
 
 class TestSettingsExportService:
@@ -103,6 +106,43 @@ class TestSettingsExportService:
                     key: value for key, value in params.items() if key not in local_keys
                 }
                 assert exported_nodes[node_id] == stored
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_no_sound_device_is_named_in_an_export_or_taken_from_a_file(self) -> None:
+        """Device names can hold a person's name; an older file must not move my devices."""
+        try:
+            mine = self.__m_document()
+            theirs = {
+                "input_device_name": "Ann's microphone",
+                "input_device_host_api": "Windows WASAPI",
+                "input_device_index": 7,
+                "monitor_device_name": "Ann's headphones",
+                "master_output_device": "Ann's cable",
+                "user_virtual_outputs": ["Ann's mixer"],
+            }
+            payload = {
+                "global": theirs,
+                "nodes": {
+                    "input": {"params": {"dev": "Ann's microphone"}},
+                    "output": {"params": {"dest": "Ann's cable"}},
+                    "aec": {"params": {"refDevice": "Ann's speakers"}},
+                },
+            }
+            probe = LoaderProbe(mine, payload)
+            merged = probe.m_get_document()
+            assert merged is not None
+            assert merged.m_to_dict() == mine.m_to_dict()
+            assert len(probe.m_get_actions(ImportAction.SKIPPED)) == len(theirs) + 3
+
+            exported = self.m_service.m_build_export_document(mine).m_get_data()
+            assert exported is not None
+            shared: Any = exported
+            assert not set(theirs) & set(shared["global"])
+            for node_id, key in (("input", "dev"), ("output", "dest"), ("aec", "refDevice")):
+                assert key not in shared["nodes"][node_id]["params"]
         except Exception:
             raise
         finally:

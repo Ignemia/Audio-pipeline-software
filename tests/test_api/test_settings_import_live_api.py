@@ -3,13 +3,15 @@
 from collections.abc import Iterator
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from src.api import ApiRouteConstants
 from src.app.saved_settings_applier import SavedSettingsApplier
+from src.audio import IManagedAudioStream
 from src.config import SettingsDocumentEditor, SettingsImportConstants, StateStoreConstants
-from src.dsp_core import NodeIds, ServiceResult
+from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection, GraphEdge
 from src.dsp_graph.audition_renderer import AuditionRenderer
 from tests.support.api_harness import ApiHarness
@@ -209,12 +211,18 @@ class TestSettingsImportLiveApi:
             pass
 
     def test_the_report_names_what_is_not_live_as_the_file_says(self) -> None:
-        """A microphone this computer does not have is a note of the report the page shows."""
+        """A saved microphone that is not there is a note of the report the page shows."""
         try:
+            changed = self.m_harness.m_state_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                    document, {"input_device_name": "Microphone that was unplugged"}
+                )
+            )
+            assert changed.m_is_ok()
             code, reply = self.m_harness.m_request_json(
                 "POST",
                 ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
-                {"global": {"input_device_name": "Microphone of another PC"}},
+                {"nodes": {"gate": {"params": {"thresh": -31.0}}}},
             )
             assert code == HTTPStatus.OK
             missing = StateStoreConstants.MSG_SAVED_MIC_MISSING_PREFIX
@@ -225,19 +233,36 @@ class TestSettingsImportLiveApi:
         finally:
             pass
 
-    def test_a_microphone_the_engine_cannot_open_refuses_the_import(self) -> None:
-        """The old microphone runs on, so the file with the other one is not called imported."""
+    def test_a_buffer_the_engine_cannot_open_refuses_the_import(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The old buffer size runs on, so the file with another one is not called imported."""
         try:
             h = self.m_harness
             assert h.m_engine.m_start().m_is_ok()
-            h.m_stream_factory.m_fail_device_indices = {4}
+            open_stream = h.m_stream_factory.m_open_input_stream
+
+            def Refuse_New_Buffer(
+                device_index: int | None, sample_rate: int, block_size: int, callback: Any
+            ) -> ServiceResult[IManagedAudioStream]:
+                """Fail for the buffer size of the file only."""
+                try:
+                    if block_size == 256:
+                        return ServiceResult.s_Err("Simulated mic open error", StatusCode.ERROR)
+                    return open_stream(device_index, sample_rate, block_size, callback)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(h.m_stream_factory, "m_open_input_stream", Refuse_New_Buffer)
             before = h.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]["data"]
 
             code, reply = h.m_request_json(
                 "POST",
                 ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
                 {
-                    "global": {"input_device_name": "Scarlett 2i2 Duplex"},
+                    "global": {"buffer_size": 256},
                     "nodes": {"gate": {"params": {"thresh": -31.0}}},
                 },
             )

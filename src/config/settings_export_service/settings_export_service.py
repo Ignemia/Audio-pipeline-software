@@ -38,7 +38,11 @@ class SettingsExportService:
                 SettingsJsonKeys.APP_VERSION: document.m_get_app_version(),
                 SettingsExportConstants.EXPORTED_AT_ISO: UtcClock.s_NowIso(),
                 SettingsExportConstants.SECTIONS: list(SettingsExportConstants.SECTION_NAMES),
-                SettingsJsonKeys.GLOBAL: full[SettingsJsonKeys.GLOBAL],
+                SettingsJsonKeys.GLOBAL: {
+                    key: value
+                    for key, value in document.m_get_global_settings().m_to_dict().items()
+                    if key not in SettingsExportConstants.LOCAL_GLOBAL_FIELDS
+                },
                 SettingsJsonKeys.NODES: self.c_DropLocalParams(nodes),
                 SettingsJsonKeys.GRAPH: {
                     key: graph[key]

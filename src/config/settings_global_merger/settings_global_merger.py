@@ -5,9 +5,9 @@ from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.import_value_classifier import ImportValueClassifier
 from src.config.report_value_formatter import ReportValueFormatter
+from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
-from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 
@@ -45,12 +45,17 @@ class SettingsGlobalMerger:
             for raw_key, raw_value in fields.items():
                 key = str(raw_key)
                 path = ImportReportPaths.s_Join(ImportReportPaths.GLOBAL, key)
-                if key in SettingsSchemaConstants.REMOVED_GLOBAL_FIELDS:
+                is_local = key in SettingsExportConstants.LOCAL_GLOBAL_FIELDS
+                if is_local or key in SettingsSchemaConstants.REMOVED_GLOBAL_FIELDS:
                     report.m_record(
                         path,
                         ImportAction.SKIPPED,
                         ReportValueFormatter.s_DescribeValue(raw_value),
-                        reason=SettingsImportConstants.MSG_SKIPPED_REMOVED_PARAM,
+                        reason=(
+                            SettingsImportConstants.MSG_SKIPPED_LOCAL_PARAM
+                            if is_local
+                            else SettingsImportConstants.MSG_SKIPPED_REMOVED_PARAM
+                        ),
                     )
                     continue
                 domain = self.__m_domains.m_resolve_global_field(key)
@@ -60,14 +65,6 @@ class SettingsGlobalMerger:
                 outcome = ImportValueClassifier.s_Preview(domain, raw_value)
                 if not outcome.m_is_accepted():
                     ImportValueClassifier.s_Record(outcome, path, raw_value, report)
-                    continue
-                if key == SettingsJsonKeys.INPUT_DEVICE_HOST_API and not outcome.m_get_value():
-                    report.m_record(
-                        path,
-                        ImportAction.SKIPPED,
-                        ReportValueFormatter.s_DescribeValue(raw_value),
-                        reason=SettingsImportConstants.MSG_SKIPPED_BLANK,
-                    )
                     continue
                 upd_res = merged.m_with_updates({key: outcome.m_get_value()})
                 updated = upd_res.m_get_data()

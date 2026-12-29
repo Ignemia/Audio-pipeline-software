@@ -116,9 +116,8 @@ class SettingsImportConstants:
     MSG_SKIPPED_UI_SECTION: str = "Exports are audio-only; window state is never imported"
     MSG_SKIPPED_AUDITION: str = "Monitor routing is transient session state and is never imported"
     MSG_SKIPPED_REMOVED_PARAM: str = "This setting no longer exists; it is not needed"
-    MSG_SKIPPED_BLANK: str = "Left blank; this computer keeps its own"
     MSG_SKIPPED_LOCAL_PARAM: str = (
-        "Names a file on the computer the settings come from; this computer keeps its own"
+        "Names a file or a sound device of another computer; this computer keeps its own"
     )
     MSG_SKIPPED_METADATA: str = "Document envelope metadata is informational and is not imported"
     MSG_ROOT_NOT_OBJECT: str = SettingsSchemaConstants.MSG_INVALID_ROOT
