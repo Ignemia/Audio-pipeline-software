@@ -8,6 +8,7 @@ from scipy import signal
 from src.dsp_core import DspBaseConstants
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
+from src.dsp_math.scratch_buffer import ScratchBuffer
 
 
 class DcBlockerFilter:
@@ -24,6 +25,9 @@ class DcBlockerFilter:
             self.__m_denominator: np.ndarray = np.ones(2, dtype=np.float64)
             self.__m_filter_state: np.ndarray = np.zeros(1, dtype=np.float64)
             self.__m_dc_est: float = DspConstants.ZERO
+            self.__m_scratch: np.ndarray = np.zeros(
+                DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY, dtype=np.float64
+            )
             if not self.m_configure(sample_rate=sample_rate, cutoff_hz=cutoff_hz):
                 raise ValueError(f"Invalid rate {sample_rate} or cutoff {cutoff_hz} Hz")
         except Exception as exc:
@@ -83,12 +87,15 @@ class DcBlockerFilter:
             n = int(src.shape[0])
             if n <= 0:
                 return 0
-            src_f64 = np.asarray(src[:n], dtype=np.float64)
+            self.__m_scratch = ScratchBuffer.s_Ensure(self.__m_scratch, n)
+            work = self.__m_scratch[:n]
+            np.copyto(work, src)
             filtered, zf = signal.lfilter(
-                self.__m_numerator, self.__m_denominator, src_f64, zi=self.__m_filter_state
+                self.__m_numerator, self.__m_denominator, work, zi=self.__m_filter_state
             )
             self.__m_filter_state[0] = float(zf[0])
-            self.__m_dc_est = float(np.mean(src_f64 - filtered))
+            np.subtract(work, filtered, out=work)  # what was removed
+            self.__m_dc_est = float(np.mean(work))
             np.copyto(dst[:n], filtered, casting="unsafe")
             return n
         except Exception as exc:

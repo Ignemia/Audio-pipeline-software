@@ -42,7 +42,7 @@ KNOWN: tuple[tuple[type, str], ...] = (
 )
 # Bytes per sample that the known calls of a node hold at once; the others hold none.
 KNOWN_BYTES_PER_SAMPLE: dict[str, int] = {
-    NodeIds.INPUT: 24,  # DC blocker: input, output and difference in float64
+    NodeIds.INPUT: 8,  # DC blocker: the filter output in float64
     NodeIds.GATE: 8,  # side-chain filter
     NodeIds.HPF: 8,  # the filter itself
     NodeIds.EQ: 8,  # the curve, when one is set
