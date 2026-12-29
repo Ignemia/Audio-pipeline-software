@@ -10,7 +10,7 @@ from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
-from src.common import WorkerThread
+from src.common import FixedRateLoop, WorkerThread
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 from src.visualizer import ISpectrumSource
@@ -87,16 +87,9 @@ class SpectrumStreamService(BaseSseStreamService):
         """Publisher thread: publish at the configured rate until this worker is stopped."""
         try:
             wait = self.__m_wait if self.__m_wait is not None else worker.m_wait_for_stop
-            next_due = self.__m_clock()
-            while worker.m_begin_round():
-                self.m_publish_once()
-                next_due += self.__m_period_s
-                now = self.__m_clock()
-                if next_due < now:
-                    next_due = now
-                if wait(next_due - now):
-                    break
-            return True
+            return FixedRateLoop.s_Run(
+                self.m_publish_once, self.__m_period_s, self.__m_clock, wait
+            )
         except Exception:
             return False
         finally:

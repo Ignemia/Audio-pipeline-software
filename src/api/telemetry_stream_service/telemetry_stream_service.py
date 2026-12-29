@@ -11,7 +11,7 @@ from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
-from src.common import WorkerThread
+from src.common import FixedRateLoop, WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
 from src.visualizer import ITelemetryPacketSource
 
@@ -82,15 +82,9 @@ class TelemetryStreamService(BaseSseStreamService):
     def m_run_loop(self) -> bool:
         """Publish at the configured rate until the wait function reports a stop request."""
         try:
-            next_due = self.__m_clock()
-            while True:
-                self.m_publish_once()
-                next_due += self.__m_period_s
-                now = self.__m_clock()
-                if next_due < now:
-                    next_due = now
-                if self.__m_wait(next_due - now):
-                    return True
+            return FixedRateLoop.s_Run(
+                self.m_publish_once, self.__m_period_s, self.__m_clock, self.__m_wait
+            )
         except Exception:
             return False
         finally:
