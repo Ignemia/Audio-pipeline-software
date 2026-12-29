@@ -8,13 +8,14 @@
   position: relative;
 }
 
-.ra-fader:has(.is-extreme-low) {
+// A band pushed to the bottom removes its range: the whole column turns red.
+.ra-fader.is-extreme {
   border-radius: var(--radius-panel);
   background: token-mix('status-danger', 13%);
   box-shadow: 0 0 0 3px token-mix('status-danger', 13%);
 }
 
-.ra-fader:has(.is-extreme-low) .is-lbl-extreme {
+.ra-fader.is-extreme .ra-fader__freq, .ra-fader.is-extreme .ra-fader__label, .ra-fader.is-extreme .ra-fader__gain {
   color: token-mix('status-danger', 80%, 'text-dim');
 }
 
@@ -44,10 +45,6 @@
   background: var(--bg-surface);
   border-color: var(--warning);
   box-shadow: 0 0 0 1px var(--warning);
-}
-
-.ra-fader__freq.is-lbl-extreme {
-  color: var(--status-danger);
 }
 
 // The word on a band at the end of its range
@@ -100,17 +97,9 @@
   cursor: text;
 }
 
-.ra-fader__gain.is-val-extreme {
-  color: var(--text-dim);
-}
-
-.ra-fader__gain.is-val-extreme:focus {
+.ra-fader.is-extreme .ra-fader__gain:focus {
   border-color: var(--status-danger);
   box-shadow: 0 0 0 1px var(--status-danger);
-}
-
-.ra-fader:has(.is-extreme-low) .ra-fader__gain.is-val-extreme {
-  color: token-mix('status-danger', 80%, 'text-dim');
 }
 
 .ra-fader__label {
@@ -120,18 +109,13 @@
   transition: color 0.15s;
 }
 
-.ra-fader__label.is-lbl-extreme {
-  color: var(--text-dim);
-}
-
 .ra-fader__slider {
   writing-mode: vertical-lr;
   direction: rtl;
   height: 92px;
 }
 
-// A band pushed to the bottom removes its range: the whole column turns red
-input[type=range].ra-fader__slider.is-extreme-low {
+.ra-fader.is-extreme .ra-fader__slider {
   accent-color: token-mix('status-danger', 70%, 'text-dim');
 }
 

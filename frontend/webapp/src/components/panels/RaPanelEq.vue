@@ -201,16 +201,15 @@ function toggleV(): void {
         <span :id="`ra-eq-badge-${i}`" class="ra-fader__filter"
           :class="{ 'ra-fader__filter--shown': gainTag(gains, i) }" :title="gainTagTitle(gains, i)">{{ gainTag(gains, i) ?? '' }}</span>
         <input :id="`ra-eq-slider-${i}`" type="range" class="ra-fader__slider"
-          :class="{ 'is-extreme-low': gainTag(gains, i) }"
           :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="gainAt(i)" :disabled="vLocked"
           :aria-label="`${spokenHz(frequency)} gain`" :aria-valuetext="`${signedText(gainAt(i))} dB`" @input="onFaderInput(i, target($event).value)">
-        <input :id="`ra-eq-val-${i}`" type="text" class="ra-fader__gain" :class="{ 'is-val-extreme': gainTag(gains, i) }"
+        <input :id="`ra-eq-val-${i}`" type="text" class="ra-fader__gain"
           :value="signedText(gainAt(i))" :aria-label="`${spokenHz(frequency)} gain in dB`" :title="vLocked ? GAIN_LOCKED_TITLE : GAIN_TITLE" :disabled="vLocked"
           @focus="selectLater" @blur="onValBlur($event, i)" @keydown="onValKeydown($event, i)">
-        <input v-if="adv" type="text" class="ra-fader__freq" :class="{ 'is-lbl-extreme': gainTag(gains, i) }" :value="formatHz(frequency)" :aria-label="`Frequency of the ${spokenHz(frequency)} band`"
+        <input v-if="adv" type="text" class="ra-fader__freq" :value="formatHz(frequency)" :aria-label="`Frequency of the ${spokenHz(frequency)} band`"
           title="Advanced Mode: Click to type exact frequency in Hz or kHz (e.g. 80Hz, 1.2k)"
           @focus="selectLater" @blur="onFreqBlur($event, i)" @keydown="onFreqKeydown($event, i)">
-        <span v-else class="ra-fader__label" :class="{ 'is-lbl-extreme': gainTag(gains, i) }" :title="`${frequency} Hz`">{{ formatHz(frequency) }}</span>
+        <span v-else class="ra-fader__label" :title="`${frequency} Hz`">{{ formatHz(frequency) }}</span>
       </div>
     </div>
   </div>
