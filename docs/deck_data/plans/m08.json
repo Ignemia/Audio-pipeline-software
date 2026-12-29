@@ -363,7 +363,7 @@
       "change": "existing",
       "layer": "api",
       "module": "src/api/graph_controller/graph_controller.py",
-      "doc": "Exposes the graph and its rewiring. The audition routes moved later to AuditionController and the node routes to NodeController; restoring a node is AudioNode.m_restore_parameter_snapshot.",
+      "doc": "Exposes the graph and its rewiring. The audition routes moved later to AuditionController and the node routes to NodeController; a node takes a refused batch back by itself, in AudioNode.m_apply_parameter_batch.",
       "attributes": [],
       "methods": [
         {

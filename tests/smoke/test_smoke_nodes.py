@@ -10,6 +10,7 @@ from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode, CompressorTelemetryKeys
 from src.dsp_nodes.eq import EqNode, EqParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+from src.dsp_nodes.io_common import IoNodeTelemetryKeys
 from src.dsp_nodes.limiter import LimiterTelemetryKeys, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -47,7 +48,8 @@ class TestSmokeNodes:
                 np.isfinite(out).all()
                 and float(np.max(np.abs(out))) <= SmokeConstants.PEAK_LIMIT
             )
-            assert node.m_get_clipped_samples() > 0
+            metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
+            assert metrics[IoNodeTelemetryKeys.CLIPPED_SAMPLES] > 0
         except Exception:
             raise
         finally:

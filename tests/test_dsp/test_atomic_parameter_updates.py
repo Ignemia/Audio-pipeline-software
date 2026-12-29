@@ -1,7 +1,7 @@
 """A rejected parameter batch leaves parameters AND live DSP state untouched (M12 finding #5).
 
 Covers the validate-then-commit split in AudioNode.m_apply_parameter_batch (compressor, limiter)
-and the value-only restore used by HTTP rollback (the noise gate pre-validates since Task 12-003;
+and the value-only restore after a refused setter (the noise gate pre-validates since Task 12-003;
 the whole-catalog contract lives in test_parameter_batch_atomicity_contract.py).
 """
 
@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.dsp_core import AudioNode, NodeConfigMode
+from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.gate import (
     AmbientNoiseFloorTracker,
@@ -81,7 +81,7 @@ class TestAtomicParameterUpdates:
             test_out: list[np.ndarray] = []
             for idx, block in enumerate(blocks):
                 if idx == AtomicUpdateTestConstants.WARMUP_BLOCKS:
-                    event(test_node)
+                    assert event(test_node)
                 ref_out.append(ref_node.m_process(block.copy()).copy())
                 test_out.append(test_node.m_process(block.copy()).copy())
             return ref_out, test_out
@@ -142,15 +142,11 @@ class TestAtomicParameterUpdates:
         try:
 
             def reject(node: AudioNode) -> bool:
-                """Apply rejected batch and restore snapshot."""
+                """Apply the rejected batch."""
                 try:
-                    assert node.m_apply_parameter_batch(
+                    return node.m_apply_parameter_batch(
                         AtomicUpdateTestConstants.LIMITER_REJECTED
                     ).m_is_err()
-                    assert node.m_restore_parameter_snapshot(
-                        node.m_get_all_parameters(), True, node.m_get_config_mode()
-                    ).m_is_ok()
-                    return True
                 except Exception:
                     raise
                 finally:
@@ -218,15 +214,11 @@ class TestAtomicParameterUpdates:
         try:
 
             def reject(node: AudioNode) -> bool:
-                """Apply rejected compressor batch and restore snapshot."""
+                """Apply the rejected compressor batch."""
                 try:
-                    assert node.m_apply_parameter_batch(
+                    return node.m_apply_parameter_batch(
                         AtomicUpdateTestConstants.COMPRESSOR_REJECTED
                     ).m_is_err()
-                    assert node.m_restore_parameter_snapshot(
-                        node.m_get_all_parameters(), True, node.m_get_config_mode()
-                    ).m_is_ok()
-                    return True
                 except Exception:
                     raise
                 finally:
@@ -261,7 +253,7 @@ class TestAtomicParameterUpdates:
     def test_gate_rejected_batch_restores_values_without_reset(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Verify NoiseGate rollback restores previous parameter values without reset."""
+        """Verify a rejected NoiseGate batch leaves the previous values, without a reset."""
         try:
             node = NoiseGateNode()
             counter = ResetCounter()
@@ -281,8 +273,6 @@ class TestAtomicParameterUpdates:
 
             res = node.m_apply_parameter_batch(AtomicUpdateTestConstants.GATE_REJECTED)
             assert res.m_is_err()
-            restored = node.m_restore_parameter_snapshot(prev_params, prev_enabled, prev_mode)
-            assert restored.m_is_ok()
 
             assert node.m_get_all_parameters() == prev_params
             assert node.m_is_enabled() == prev_enabled
@@ -294,20 +284,15 @@ class TestAtomicParameterUpdates:
             pass
 
     def test_gate_rejected_batch_keeps_state_machine_continuity(self) -> None:
-        """Verify NoiseGate rollback preserves live state-machine envelope."""
+        """Verify a rejected NoiseGate batch preserves the live state-machine envelope."""
         try:
 
             def reject(node: AudioNode) -> bool:
-                """Apply rejected gate batch and restore prior parameter snapshot."""
+                """Apply the rejected gate batch."""
                 try:
-                    prev_params = node.m_get_all_parameters()
-                    prev_mode = node.m_get_config_mode()
-                    assert node.m_apply_parameter_batch(
+                    return node.m_apply_parameter_batch(
                         AtomicUpdateTestConstants.GATE_REJECTED
                     ).m_is_err()
-                    restored = node.m_restore_parameter_snapshot(prev_params, True, prev_mode)
-                    assert restored.m_is_ok()
-                    return True
                 except Exception:
                     raise
                 finally:
@@ -320,19 +305,28 @@ class TestAtomicParameterUpdates:
         finally:
             pass
 
-    def test_restore_snapshot_removes_stray_keys_and_restores_enabled_and_mode(self) -> None:
-        """Verify snapshot restore prunes stray parameter keys and restores flags."""
+    def test_refused_setter_removes_stray_keys_and_restores_enabled_and_mode(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A batch that fails after the check loses its stray keys and flags again."""
         try:
             node = PeakLimiterNode()
             prev_params = node.m_get_all_parameters()
-            node.m_set_enabled(False)
-            node.m_set_config_mode(NodeConfigMode.ADVANCED)
-            node.m_set_parameter(LimiterParamKeys.CEILING, -3.0)
-            node.m_set_parameter("strayKey", 1)
+            monkeypatch.setattr(
+                node, "m_validate_parameter_batch", lambda _params: ServiceResult.s_Ok(True)
+            )
 
-            res = node.m_restore_parameter_snapshot(prev_params, True, NodeConfigMode.BASIC)
+            res = node.m_apply_parameter_batch(
+                {
+                    LimiterParamKeys.CEILING: -3.0,
+                    "strayKey": 1,
+                    LimiterParamKeys.HOLD_MS: AtomicUpdateTestConstants.BAD_HOLD_MS,
+                },
+                enabled=False,
+                mode=NodeConfigMode.ADVANCED,
+            )
 
-            assert res.m_is_ok()
+            assert res.m_is_err()
             assert node.m_get_all_parameters() == prev_params
             assert node.m_is_enabled() is True
             assert node.m_get_config_mode() == NodeConfigMode.BASIC

@@ -153,7 +153,6 @@ class TestVadRunnerContract:
             monkeypatch.setattr(locator, "m_resolve", lambda *_args: ServiceResult.s_Ok(__file__))
             monkeypatch.setattr(host, "m_load", lambda *_args: loaded)
             monkeypatch.setattr(host, "m_get_input_names", lambda _host: names)
-            monkeypatch.setattr(host, "m_get_output_names", lambda _host: ("probs", "state_out"))
             monkeypatch.setattr(host, "m_get_input_shape", lambda *_args: (1, 8))
             monkeypatch.setattr(host, "m_run", run)
             runner = SileroVadRunner()

@@ -278,20 +278,15 @@ class TestAecRecoveryAndHowl:
             mic_dt = echo_dt + near_v
             aec_dt = EchoCancellationNode(sample_rate=sr)
             Dsp_Set_Node_Params(aec_dt, {AecParamKeys.RES_DEPTH_DB: 0.0})
-            jumps = 0
+            estimator = aec_dt.m_get_delay_estimator()
             outs_dt: list[np.ndarray] = []
             for idx in range(0, len(ref_dt), 128):
-                prev_app = aec_dt.m_get_delay_estimator().m_get_applied_delay_samples()
+                delay_before = estimator.m_get_estimated_delay_ms()
                 aec_dt.m_set_reference_buffer(ref_dt[idx : idx + 128], True)
-                y = aec_dt.m_process(mic_dt[idx : idx + 128]).copy()
-                if (
-                    idx >= sr * 2
-                    and aec_dt.m_get_delay_estimator().m_get_applied_delay_samples() != prev_app
-                ):
-                    jumps += 1
-                outs_dt.append(y)
-            assert jumps == 0
-            assert aec_dt.m_get_delay_estimator().m_get_unlock_count() == 0
+                outs_dt.append(aec_dt.m_process(mic_dt[idx : idx + 128]).copy())
+                if idx >= sr * 2:
+                    assert estimator.m_is_locked()
+                    assert estimator.m_get_estimated_delay_ms() == delay_before
             y_dt = np.concatenate(outs_dt)[sr * 2 + 4096 :]
             v_dt = near_v[sr * 2 + 4096 :]
             corr = float(np.dot(y_dt, v_dt)) / (

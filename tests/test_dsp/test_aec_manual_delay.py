@@ -92,8 +92,7 @@ class TestAecManualDelay:
             assert node.m_set_parameter(AecParamKeys.DELAY_MODE, "manual").m_is_ok()
             again = self.c_RemovedDb(node, new_ms + self.MARGIN_MS, seed=2)
             assert again >= self.MIN_REMOVED_DB, again
-            applied = node.m_get_delay_estimator().m_get_applied_delay_samples()
-            assert applied == round(new_ms * self.RATE / 1000.0)
+            assert node.m_get_delay_estimator().m_get_estimated_delay_ms() == pytest.approx(new_ms)
         except Exception:
             raise
         finally:

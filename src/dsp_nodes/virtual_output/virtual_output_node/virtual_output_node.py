@@ -100,15 +100,6 @@ class VirtualOutputNode(IoLevelNode):
         finally:
             pass
 
-    def m_get_clipped_samples(self) -> int:
-        """Return cumulative sample count clipped at +-1.0 hardware boundary."""
-        try:
-            return self.__m_cap.m_get_total_clipped()
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check of m_set_parameter: a batch is checked before any is set."""
         try:

@@ -48,7 +48,8 @@ class TestStateStoreAutosave:
 
             monkeypatch.setattr(repo, "m_save", save)
             assert store.m_flush_now().m_is_ok()
-            assert store.m_get_sync_status().m_get_warnings() == ((notice,) if notice else ())
+            warnings = store.m_get_sync_status().m_to_dict()["warnings"]
+            assert warnings == ([notice] if notice else [])
         except Exception:
             raise
         finally:

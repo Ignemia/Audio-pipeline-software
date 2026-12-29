@@ -20,7 +20,6 @@ class DelayLockSupervisor:
             self.__m_div_anchor: int = 0
             self.__m_cooldown_blocks: int = 0
             self.__m_degraded: bool = False
-            self.__m_unlock_count: int = 0
             if not self.m_configure(sample_rate=sample_rate):
                 raise RuntimeError("Failed configuring DelayLockSupervisor")
         except Exception as exc:
@@ -71,7 +70,6 @@ class DelayLockSupervisor:
             self.__m_div_anchor = 0
             self.__m_cooldown_blocks = 0
             self.__m_degraded = False
-            self.__m_unlock_count = 0
             return True
         except Exception:
             return False
@@ -151,7 +149,6 @@ class DelayLockSupervisor:
                 )
             )
             if trigger_unlock:
-                self.__m_unlock_count += 1
                 self.__m_poor_erle_blocks = 0
                 self.__m_healthy_erle_blocks = 0
                 self.__m_div_anchor = div_count
@@ -169,15 +166,6 @@ class DelayLockSupervisor:
             return self.__m_degraded
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_get_unlock_count(self) -> int:
-        """Return cumulative Tier-2 delay unlock transitions performed since reset."""
-        try:
-            return self.__m_unlock_count
-        except Exception:
-            return 0
         finally:
             pass
 

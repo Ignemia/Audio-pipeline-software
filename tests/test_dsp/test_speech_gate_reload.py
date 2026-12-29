@@ -331,9 +331,23 @@ class TestSpeechGateReload:
             assert node.m_apply_parameter_batch(preview).m_is_ok()
             assert node.m_apply_parameter_batch(saved).m_is_ok()
             assert node.m_parameters[K.KEY_BACKEND] == SILERO
-            assert node.m_apply_parameter_batch(preview).m_is_ok()
-            mode = node.m_get_config_mode()
-            assert node.m_restore_parameter_snapshot(saved, enabled=True, mode=mode).m_is_ok()
+            take = node.m_set_parameter
+
+            def refuse_unknown(name: str, value: object) -> ServiceResult[bool]:
+                """Refuse the last key of the batch, after the detector was switched."""
+                try:
+                    if name == "refused":
+                        assert node.m_parameters[K.KEY_BACKEND] == "heuristic"
+                        return ServiceResult.s_Err("refused", data=False)
+                    return take(name, value)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            with monkeypatch.context() as patch:
+                patch.setattr(node, "m_set_parameter", refuse_unknown)
+                assert node.m_apply_parameter_batch({**preview, "refused": 1}).m_is_err()
             assert node.m_parameters[K.KEY_BACKEND] == SILERO
             assert node.m_clear_parameters()
             assert node.m_set_parameter(K.KEY_BACKEND, "heuristic").m_is_ok()

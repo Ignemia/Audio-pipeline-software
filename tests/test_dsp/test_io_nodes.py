@@ -103,7 +103,7 @@ class TestIoNodes:
             telem = out_node.m_get_telemetry().m_to_dict()["custom_metrics"]
             assert telem[IoNodeTelemetryKeys.IS_CLIPPING] is True
             assert telem[IoNodeTelemetryKeys.CAP_ENGAGED] is True
-            assert out_node.m_get_clipped_samples() == 128
+            assert telem[IoNodeTelemetryKeys.CLIPPED_SAMPLES] == 128
 
             clone = out_node.m_create_audition_clone()
             assert isinstance(clone, VirtualOutputNode)

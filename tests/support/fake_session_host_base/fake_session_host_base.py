@@ -67,15 +67,6 @@ class FakeSessionHostBase(OnnxSessionHost, ABC):
         finally:
             pass
 
-    def m_get_output_names(self) -> tuple[str, ...]:
-        """Return the output names, empty when not loaded."""
-        try:
-            return self.m_script_output_names() if self.m_loaded else ()
-        except Exception:
-            raise
-        finally:
-            pass
-
     def m_get_metadata(self) -> dict[str, str]:
         """Return the model metadata, empty when not loaded."""
         try:
@@ -123,15 +114,6 @@ class FakeSessionHostBase(OnnxSessionHost, ABC):
         """Shape of an input; unknown unless a model says otherwise."""
         try:
             _ = name
-            return ()
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_script_output_names(self) -> tuple[str, ...]:
-        """Output names; none unless a model says otherwise."""
-        try:
             return ()
         except Exception:
             raise

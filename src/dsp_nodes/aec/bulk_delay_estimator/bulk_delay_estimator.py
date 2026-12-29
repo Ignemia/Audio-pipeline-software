@@ -116,30 +116,12 @@ class BulkDelayEstimator:
         finally:
             pass
 
-    def m_get_applied_delay_samples(self) -> int:
-        """Return delay currently applied to reference before PBFDAF."""
-        try:
-            return self.__m_applied_delay
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_is_locked(self) -> bool:
         """Return True once consecutive GCC-PHAT peaks agree."""
         try:
             return self.__m_is_locked
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_get_unlock_count(self) -> int:
-        """Return cumulative adaptive Tier-2 delay unlock transitions."""
-        try:
-            return self.__m_lock_supervisor.m_get_unlock_count()
-        except Exception:
-            return 0
         finally:
             pass
 

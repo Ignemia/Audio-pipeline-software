@@ -56,7 +56,7 @@ class TestLoopbackSkippedPackets:
                 svc.m_read_aligned_block(out, BLOCK, now_s=1.0 + sent * PERIOD_S)
             clock = vars(svc)["_LoopbackReferenceService__m_clock"]
             dll = vars(clock)["_LoopbackClockSynchronizer__m_timing_dll"]
-            assert abs(dll.m_get_period_estimate_s() - PERIOD_S) < 1e-5
+            assert abs(vars(dll)["_PacketTimingDll__m_period_s"] - PERIOD_S) < 1e-5
             assert dll.m_get_packet_frames() == PERIOD
         except Exception:
             raise

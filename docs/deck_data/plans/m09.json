@@ -76,11 +76,6 @@
       "attributes": [],
       "methods": [
         {
-          "name": "m_get_clipped_samples",
-          "signature": "() -> int",
-          "doc": "Return cumulative sample count clipped at +-1.0 hardware boundary."
-        },
-        {
           "name": "m_set_sample_rate",
           "signature": "(sample_rate: int) -> ServiceResult[bool]",
           "doc": "Reconfigure gain and ceiling smoothers on sample rate change."
@@ -265,19 +260,9 @@
           "doc": "Return raw GCC-PHAT estimated bulk delay in milliseconds."
         },
         {
-          "name": "m_get_applied_delay_samples",
-          "signature": "() -> int",
-          "doc": "Return delay currently applied to reference before PBFDAF."
-        },
-        {
           "name": "m_is_locked",
           "signature": "() -> bool",
           "doc": "Return True once consecutive GCC-PHAT peaks agree cleanly."
-        },
-        {
-          "name": "m_get_unlock_count",
-          "signature": "() -> int",
-          "doc": "Return cumulative adaptive Tier-2 delay unlock transitions."
         }
       ]
     },

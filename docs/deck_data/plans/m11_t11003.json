@@ -106,11 +106,6 @@
           "doc": "Return clamped fractional progress within active packet interval."
         },
         {
-          "name": "m_get_period_estimate_s",
-          "signature": "() -> float",
-          "doc": "Return filtered packet period duration in seconds."
-        },
-        {
           "name": "m_get_packet_frames",
           "signature": "() -> int",
           "doc": "Return last observed producer packet size in source frames."
@@ -186,11 +181,6 @@
           "name": "m_is_degraded",
           "signature": "() -> bool",
           "doc": "Return True while supervisor suspects stale alignment pending re-confirmation."
-        },
-        {
-          "name": "m_get_unlock_count",
-          "signature": "() -> int",
-          "doc": "Return cumulative Tier-2 delay unlock transitions performed since reset."
         }
       ]
     },

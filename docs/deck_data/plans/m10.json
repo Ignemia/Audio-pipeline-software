@@ -305,11 +305,6 @@
           "doc": "Return the current smoothed effective Q."
         },
         {
-          "name": "m_get_sos_view",
-          "signature": "() -> np.ndarray",
-          "doc": "Return the live (2, 6) SOS buffer (read-only use)."
-        },
-        {
           "name": "m_process_into",
           "signature": "(src: np.ndarray, dst: np.ndarray, count: int) -> int",
           "doc": "Filter src[:count] into dst[:count], ramping coefficients while targets move."

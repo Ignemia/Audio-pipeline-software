@@ -117,24 +117,6 @@ class StftFrameProcessor:
         finally:
             pass
 
-    def m_get_fft_size(self) -> int:
-        """Return STFT frame size in samples."""
-        try:
-            return self.__m_fft_size
-        except Exception:
-            return DspPrimitiveConstants.DEFAULT_STFT_SIZE
-        finally:
-            pass
-
-    def m_get_hop_size(self) -> int:
-        """Return hop increment in samples."""
-        try:
-            return self.__m_hop_size
-        except Exception:
-            return DspPrimitiveConstants.DEFAULT_STFT_HOP
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Clear analysis history and OLA accumulator."""
         try:

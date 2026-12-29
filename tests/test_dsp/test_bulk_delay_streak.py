@@ -94,7 +94,10 @@ class TestBulkDelayStreak:
                 self.s_Push(estimator, ref[start:stop], mic[start:stop], out)
             assert estimator.m_is_locked()
             expected = LAG - AecConstants.CORR_PRE_MARGIN_SAMPLES
-            assert abs(estimator.m_get_applied_delay_samples() - expected) <= 1
+            assert any(  # the last block that came out is the speaker sound of expected ago
+                np.array_equal(out, ref[start - delay : start - delay + BLOCK])
+                for delay in range(expected - 1, expected + 2)
+            )
         except Exception:
             raise
         finally:

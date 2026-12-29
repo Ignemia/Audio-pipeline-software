@@ -10,7 +10,6 @@ from src.dsp_core.audio_node.utils import (
     Params_Apply_Each,
     Params_Apply_Exact,
     Params_Copy_From,
-    Params_Restore_Snapshot,
 )
 from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.dsp_base_constants import DspBaseConstants
@@ -213,20 +212,6 @@ class AudioNode(ABC):
                 if res.m_is_err():
                     return res
             return ServiceResult.s_Ok(True, AudioNodeConstants.MSG_BATCH_VALIDATED)
-        except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
-        finally:
-            pass
-
-    def m_restore_parameter_snapshot(
-        self,
-        params: dict[str, object],
-        enabled: bool,
-        mode: NodeConfigMode,
-    ) -> ServiceResult[bool]:
-        """Restore parameter values from snapshot without clearing DSP state."""
-        try:
-            return Params_Restore_Snapshot(self, self.__m_store, params, enabled, mode)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

@@ -171,15 +171,6 @@ class SmoothedHighPassCascade:
         finally:
             pass
 
-    def m_get_sos_view(self) -> np.ndarray:
-        """Return the live (2, 6) SOS buffer (read-only use)."""
-        try:
-            return self.__m_sos
-        except Exception as exc:
-            raise RuntimeError("SmoothedHighPassCascade SOS unavailable") from exc
-        finally:
-            pass
-
     def m_process_into(self, src: np.ndarray, dst: np.ndarray, count: int) -> int:
         """Filter src[:count] into dst[:count], ramping coefficients while targets move."""
         try:

@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_math import HighPassSosDesigner, SmoothedHighPassCascade
+from src.dsp_math import SmoothedHighPassCascade
 from tests.support.hpf_response_probe import HpfResponseProbe
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
 from tests.support.m10_review_constants import M10ReviewConstants as R
@@ -67,8 +67,10 @@ class TestSmoothedHighPassCascade:
                 last = now
             assert not engine.m_is_ramping()
             assert abs(last - K.MIN_CUTOFF_HZ) < R.EXACT_ATOL
-            target = HighPassSosDesigner.s_BuildSosMatrix(K.MIN_CUTOFF_HZ, 3, K.MAX_Q, K.FS)
-            assert np.allclose(engine.m_get_sos_view(), target, atol=R.EXACT_ATOL)
+            x = self.c_Noise(K.BLOCK)  # only silence went through before: the filter is at rest
+            engine.m_process_into(x, dst, K.BLOCK)
+            ref = HpfResponseProbe.s_Reference(x, K.MIN_CUTOFF_HZ, 3, K.MAX_Q, K.FS)
+            assert np.allclose(dst, ref, atol=R.EXACT_ATOL)
         except Exception:
             raise
         finally:
@@ -113,11 +115,14 @@ class TestSmoothedHighPassCascade:
     def test_t_shc_05_configure_redesigns_for_new_rate(self) -> None:
         """T-SHC-05: m_configure keeps cutoff and order but redesigns at the new sample rate."""
         try:
-            engine = self.c_Make()
+            x = self.c_Noise(K.BLOCK)
+            y = np.zeros_like(x)
             for fs in (R.RATE_LOW, R.RATE_HIGH):
+                engine = self.c_Make()
                 assert engine.m_configure(fs, K.SMOOTH_TAU_MS)
-                expected = HighPassSosDesigner.s_BuildSosMatrix(85.0, 3, K.BUTTERWORTH_Q, fs)
-                assert np.allclose(engine.m_get_sos_view(), expected, atol=1e-12), fs
+                engine.m_process_into(x, y, K.BLOCK)
+                ref = HpfResponseProbe.s_Reference(x, 85.0, 3, K.BUTTERWORTH_Q, fs)
+                assert np.allclose(y, ref, atol=R.EXACT_ATOL), fs
         except Exception:
             raise
         finally:

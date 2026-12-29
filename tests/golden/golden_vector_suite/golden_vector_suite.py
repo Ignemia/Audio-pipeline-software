@@ -9,6 +9,7 @@ from src.dsp_math import (
     BiquadSosCascade,
     CircularDelayLine,
     DcBlockerFilter,
+    DspPrimitiveConstants,
     DspUnitConverter,
     ParameterSmoother,
     StftFrameProcessor,
@@ -125,7 +126,7 @@ class GoldenVectorSuite:
                 acc.append(delay_out.copy())
             cases["prim_delay_line"] = np.concatenate(acc)
             stft = StftFrameProcessor()
-            hop = stft.m_get_hop_size()
+            hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
             recon = np.zeros(hop, dtype=np.float32)
             spec_mag: list[np.ndarray] = []
             recon_acc: list[np.ndarray] = []

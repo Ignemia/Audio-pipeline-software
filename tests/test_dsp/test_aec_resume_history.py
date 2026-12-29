@@ -54,7 +54,7 @@ class TestEchoCancellationResumeHistory:
             assert node.m_set_parameter(AecParamKeys.DEREVERB_ENABLED, is_toggle).m_is_ok()
             reference = Aec_Make_Far_End_Signal(self.TRAIN_BLOCKS * self.BLOCK, seed=5)
             self.c_Run(node, Aec_Apply_Sparse_Rir(reference, self.ECHO_DELAY), reference)
-            delay = node.m_get_delay_estimator().m_get_applied_delay_samples()
+            delay = node.m_get_delay_estimator().m_get_estimated_delay_ms()
             assert node.m_get_delay_estimator().m_is_locked()
 
             if is_toggle:
@@ -75,7 +75,7 @@ class TestEchoCancellationResumeHistory:
             learned_db = self.c_ReductionDb(echo[first:], out[first:])
             assert learned_db > self.MIN_LEARNED_REDUCTION_DB
             assert node.m_get_delay_estimator().m_is_locked()
-            assert node.m_get_delay_estimator().m_get_applied_delay_samples() == delay
+            assert node.m_get_delay_estimator().m_get_estimated_delay_ms() == delay
         except Exception:
             raise
         finally:

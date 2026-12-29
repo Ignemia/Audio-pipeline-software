@@ -163,15 +163,6 @@ class PacketTimingDll:
         finally:
             pass
 
-    def m_get_period_estimate_s(self) -> float:
-        """Return filtered packet period duration in seconds."""
-        try:
-            return self.__m_period_s
-        except Exception:
-            return self.__m_nominal_period_s
-        finally:
-            pass
-
     def m_get_packet_frames(self) -> int:
         """Return last observed producer packet size in source frames."""
         try:

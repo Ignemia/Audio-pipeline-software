@@ -33,30 +33,12 @@ class SettingsSyncStatus:
         finally:
             pass
 
-    def m_get_origin(self) -> StorageOrigin:
-        """Return load origin enum."""
-        try:
-            return self.__m_origin
-        except Exception:
-            return StorageOrigin.FACTORY_DEFAULTS
-        finally:
-            pass
-
     def m_is_dirty(self) -> bool:
         """Return True if un-flushed layout changes are pending."""
         try:
             return self.__m_dirty
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_get_warnings(self) -> tuple[str, ...]:
-        """Return startup recovery or device fallback warnings."""
-        try:
-            return self.__m_warnings
-        except Exception:
-            return ()
         finally:
             pass
 

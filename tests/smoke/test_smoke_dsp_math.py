@@ -12,6 +12,7 @@ from src.dsp_math import (
     CascadedBoxSmoother,
     CircularDelayLine,
     DcBlockerFilter,
+    DspPrimitiveConstants,
     DspUnitConverter,
     FftEngine,
     FilterKind,
@@ -92,7 +93,7 @@ class TestSmokeDspMath:
         try:
             clip = SmokeSignals.s_Vocal()
             stft = StftFrameProcessor()
-            hop = stft.m_get_hop_size()
+            hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
             recon = np.zeros(hop, dtype=np.float32)
             pieces: list[np.ndarray] = []
             for idx in range(0, hop * 200, hop):
@@ -100,7 +101,7 @@ class TestSmokeDspMath:
                 stft.m_synthesize_block(spec, recon)
                 pieces.append(recon.copy())
             rebuilt = np.concatenate(pieces)
-            delay = stft.m_get_fft_size() - hop
+            delay = DspPrimitiveConstants.DEFAULT_STFT_SIZE - hop
             first = hop * SmokeConstants.STFT_SKIP_BLOCKS
             np.testing.assert_allclose(
                 rebuilt[first:],

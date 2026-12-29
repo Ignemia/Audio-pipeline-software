@@ -23,7 +23,6 @@ class OnnxSessionHost:
             self.__m_session: Any = None
             self.__m_input_names: tuple[str, ...] = ()
             self.__m_input_shapes: dict[str, tuple[int, ...]] = {}
-            self.__m_output_names: tuple[str, ...] = ()
         except Exception as exc:
             raise RuntimeError("Failed to initialize OnnxSessionHost") from exc
         finally:
@@ -151,7 +150,6 @@ class OnnxSessionHost:
                 node.name: tuple(dim if isinstance(dim, int) else 1 for dim in node.shape)
                 for node in session.get_inputs()
             }
-            self.__m_output_names = tuple(node.name for node in session.get_outputs())
             return ServiceResult.s_Ok(True, InferenceConstants.MSG_ONNX_LOADED)
         except Exception as exc:
             self.m_unload()
@@ -188,15 +186,6 @@ class OnnxSessionHost:
         finally:
             pass
 
-    def m_get_output_names(self) -> tuple[str, ...]:
-        """Return the model output names (empty when not loaded)."""
-        try:
-            return self.__m_output_names
-        except Exception:
-            return ()
-        finally:
-            pass
-
     def m_get_metadata(self) -> dict[str, str]:
         """Return the model's custom metadata (empty when not loaded)."""
         try:
@@ -225,7 +214,6 @@ class OnnxSessionHost:
             self.__m_session = None
             self.__m_input_names = ()
             self.__m_input_shapes = {}
-            self.__m_output_names = ()
             return True
         except Exception:
             return False
