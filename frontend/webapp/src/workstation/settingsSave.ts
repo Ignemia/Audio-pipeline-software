@@ -11,7 +11,7 @@ import { micDeviceIndex, micSystemOf } from './micDevices';
 import type { PageValues } from './pageValues';
 import { settingsLine } from './requestLine';
 import { noteWholePage, type SaveAnswer, saveChange } from './savedChange';
-import { savedNotLiveText } from './savedNotLive';
+import { isSaved, tellNotLive } from './savedNotLive';
 import { tellChangeLost } from './saveFailure';
 import { showToast } from './toast';
 import { listening } from './wsAudition';
@@ -159,12 +159,11 @@ export async function sendFullSettings(confirm: () => void = sayPresetSaved): Pr
     };
     const takenChanges = noteWholePage();
     const res = await apiCall('PUT', API_PATHS.settings, { settings: docPayload });
-    const notLive = savedNotLiveText(res);
-    if (!isSuccess(res)) {
-      showToast(notLive ?? `The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
-      return notLive !== null && takenChanges();
+    if (!isSaved(res)) {
+      showToast(`The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
+      return false;
     }
-    if (!tellChangeWarning(res)) confirm();
+    if (!tellNotLive(res)) confirm();
     return takenChanges();
   } catch {
     return tellChangeLost();

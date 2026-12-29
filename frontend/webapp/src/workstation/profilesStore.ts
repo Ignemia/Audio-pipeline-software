@@ -5,10 +5,11 @@ import { applyReplacedSettings } from './applyReplacedSettings';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { postProfileChoice, requestProfiles, type UsageProfile } from './profilesApi';
 import { settingsLine } from './requestLine';
+import { isSaved, tellNotLive } from './savedNotLive';
 import { pollServerState } from './statePoll';
 import { showToast } from './toast';
 import { openAppTab } from './useAppTab';
-import { acceptedData, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
+import { dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 
 export const PROFILE_SKIPPED = 'skipped';
 
@@ -80,8 +81,8 @@ export async function applyProfile(id: string, earbuds: boolean): Promise<boolea
   profileStore.busy = true;
   try {
     const res = await settingsLine(() => postProfileChoice({ profile: id, earbuds }));
-    const data = acceptedData(res);
-    if (!data) {
+    const data = dataOf(res);
+    if (!data || !isSaved(res)) {
       showToast(messageOf(res, 'The profile could not be applied'), 'error', TOAST_LONG_MS);
       return false;
     }
@@ -89,8 +90,8 @@ export async function applyProfile(id: string, earbuds: boolean): Promise<boolea
     void refreshDenoiseStatus();
     void pollServerState(); // the new chain has another total delay
     await loadProfiles();
-    showToast('Your microphone is set up. You can change everything later.', 'success', TOAST_NORMAL_MS);
-    return true;
+    if (!tellNotLive(res)) showToast('Your microphone is set up. You can change everything later.', 'success', TOAST_NORMAL_MS);
+    return isSuccess(res);
   } catch {
     showToast('The profile could not be applied. The app does not answer.', 'error', TOAST_LONG_MS);
     return false;

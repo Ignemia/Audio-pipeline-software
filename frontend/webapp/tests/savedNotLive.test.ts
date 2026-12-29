@@ -1,10 +1,12 @@
-// The app saved new settings, but its sound could not take them: an error answer that carries the settings.
+// The app saved new settings, but its sound could not take all of them: an error answer that carries the
+// settings, or a good one with warnings.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, resetPage, settle } from './appHarness.ts';
 
 const { connection } = await import('../src/workstation/connection.ts');
 const { globalState, nodeStates, ui } = await import('../src/workstation/wsState.ts');
+const { applyProfile } = await import('../src/workstation/profilesStore.ts');
 const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
 const { onSelectGlobalOverarching } = await import('../src/workstation/settingsEdit.ts');
 const { enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
@@ -43,5 +45,41 @@ test('a preset that is saved but not heard is not called unsaved, and stays on t
   await settle();
   assert.equal(nodeStates.gate.thresh, -48);
   assert.equal(globalState.activeOverarching, 'far_quiet');
+  assert.equal(ui.toast.message, `${NOT_LIVE} The sound is busy.`);
+});
+
+const HYDRATION = { buffer_size: 128, warnings: ['The new microphone could not be opened'] };
+const SAVES: Record<string, () => Promise<unknown>> = {
+  'POST /api/settings/reset': () => resetAllSettings(),
+  'POST /api/profiles/apply': () => applyProfile('streaming', false),
+  'PUT /api/settings': async () => {
+    enterSettings();
+    onSelectGlobalOverarching('far_quiet');
+    saveSettings();
+  },
+};
+
+for (const [address, save] of Object.entries(SAVES)) {
+  test(`${address} with a warning shows it in place of the success message`, async () => {
+    answers[address] = { data: { settings: FACTORY, hydration: HYDRATION, warning: 'No speakers were found' } };
+    await save();
+    await settle();
+    assert.equal(nodeStates.gate.thresh, -48, 'the saved values stay on the page');
+    assert.equal(ui.toast.message, `${NOT_LIVE} The new microphone could not be opened. No speakers were found`);
+    assert.equal(ui.toast.variant, 'error');
+  });
+
+  test(`${address} without a warning says that it worked`, async () => {
+    answers[address] = { data: { settings: FACTORY, hydration: { buffer_size: 128, warnings: [] } } };
+    await save();
+    await settle();
+    assert.equal(ui.toast.variant, 'success');
+  });
+}
+
+test('a profile that is saved but not heard shows its values and says why', async () => {
+  answers['POST /api/profiles/apply'] = { isRefused: true, message: 'The sound is busy.', data: { settings: FACTORY, hydration: null } };
+  assert.equal(await applyProfile('streaming', false), false);
+  assert.equal(nodeStates.gate.thresh, -48);
   assert.equal(ui.toast.message, `${NOT_LIVE} The sound is busy.`);
 });
