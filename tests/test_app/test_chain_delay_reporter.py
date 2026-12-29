@@ -5,7 +5,6 @@ from unittest.mock import create_autospec
 
 from src.app import ChainDelayReporter, VoiceDelayReporter
 from src.audio import AudioEngineService
-from src.config import PipelineStateStoreService
 from src.dsp_core import AudioNode, ServiceResult
 from src.dsp_graph import AudioGraphService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -44,18 +43,11 @@ class TestChainDelayReporter:
         finally:
             pass
 
-    @classmethod
-    def c_Delay(cls, graph: AudioGraphService) -> float:
-        """Return the reported delay; the settings still list every node as in use."""
+    @staticmethod
+    def c_Delay(graph: AudioGraphService) -> float:
+        """Return the reported delay."""
         try:
-            store = create_autospec(PipelineStateStoreService, instance=True)
-            document = store.m_get_document_snapshot.return_value
-            document.m_get_active_nodes.return_value = [
-                node.m_get_node_id() for node in graph.m_get_all_nodes()
-            ]
-            settings = document.m_get_global_settings.return_value
-            settings.m_get_sample_rate.return_value = cls.RATE
-            delay_ms = ChainDelayReporter(graph, store).m_get_delay_ms().m_get_data()
+            delay_ms = ChainDelayReporter(graph).m_get_delay_ms().m_get_data()
             assert delay_ms is not None
             return delay_ms
         except Exception:
@@ -124,8 +116,7 @@ class TestChainDelayReporter:
         try:
             graph = self.c_Graph(StubDelayNode(self.FIRST_SAMPLES, "first"))
             assert graph.m_replace_edges([GraphEdge("input", "first")]).m_is_ok()
-            store = create_autospec(PipelineStateStoreService, instance=True)
-            result = ChainDelayReporter(graph, store).m_get_delay_ms()
+            result = ChainDelayReporter(graph).m_get_delay_ms()
             assert result.m_is_ok() and result.m_get_data() is None
         except Exception:
             raise
@@ -137,8 +128,7 @@ class TestChainDelayReporter:
         try:
             graph = create_autospec(AudioGraphService, instance=True)
             graph.m_get_active_plan.side_effect = RuntimeError("plan lock failed")
-            store = create_autospec(PipelineStateStoreService, instance=True)
-            chain_reporter = ChainDelayReporter(graph, store)
+            chain_reporter = ChainDelayReporter(graph)
             chain_result = chain_reporter.m_get_delay_ms()
             assert chain_result.m_is_err()
             assert "plan lock failed" in chain_result.m_get_message()
@@ -184,22 +174,12 @@ class TestChainDelayReporter:
         finally:
             pass
 
-    def test_prefers_node_sample_rate_and_guards_non_positive_rates(self) -> None:
-        """Each node uses its own live sample rate; non-positive rates fall back safely."""
+    def test_each_node_counts_at_its_own_sample_rate(self) -> None:
+        """A node's samples are turned into time at the rate that node runs at."""
         try:
             first = StubDelayNode(self.FIRST_SAMPLES, "first")
             first.m_sample_rate = 96000  # 480 samples at 96 kHz = 5.0 ms
-            graph = self.c_Graph(first)
-            assert self.c_Delay(graph) == 5.0
-
-            first.m_sample_rate = 0
-            store = create_autospec(PipelineStateStoreService, instance=True)
-            document = store.m_get_document_snapshot.return_value
-            settings = document.m_get_global_settings.return_value
-            settings.m_get_sample_rate.return_value = -48000
-            result = ChainDelayReporter(graph, store).m_get_delay_ms()
-            assert result.m_is_ok()
-            assert result.m_get_data() == 10.0  # 480 samples at 48 kHz fallback
+            assert self.c_Delay(self.c_Graph(first)) == 5.0
         except Exception:
             raise
         finally:

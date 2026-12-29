@@ -196,7 +196,7 @@ class ApplicationLauncher:
         """Register all REST controllers onto the shared ApiRouter."""
         try:
             voice_delay = VoiceDelayReporter(
-                ChainDelayReporter(self.__m_graph, self.__m_state_store),
+                ChainDelayReporter(self.__m_graph),
                 self.__m_engine,
                 self.m_telemetry,
             )
