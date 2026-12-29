@@ -74,12 +74,14 @@ class LauncherRig:
         finally:
             pass
 
-    def m_request(self, method: str, path: str) -> dict[str, Any]:
+    def m_request(
+        self, method: str, path: str, payload: dict[str, object] | None = None
+    ) -> dict[str, Any]:
         """Send a request to the running app and return the data of its answer."""
         try:
             assert self.m_server is not None
             url = f"{self.m_server.m_get_server_url()}{path}"
-            body = None if method == "GET" else b"{}"
+            body = None if method == "GET" else json.dumps(payload or {}).encode()
             request = urllib.request.Request(url, data=body, method=method)
             with urllib.request.urlopen(request, timeout=10) as reply:
                 return dict(json.loads(reply.read())["data"])
