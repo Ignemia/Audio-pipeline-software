@@ -11,7 +11,7 @@ class GraphEdgeParser:
 
     @staticmethod
     def s_Parse(data: dict) -> ServiceResult[GraphEdge]:
-        """Return ServiceResult[GraphEdge]; empty or non-string endpoints are rejected."""
+        """Return ServiceResult[GraphEdge]; empty endpoints and unknown ports are rejected."""
         try:
             raw_src = data.get(GraphJsonKeys.SOURCE_ID) or data.get(
                 GraphEdgeParserConstants.FROM_NODE
@@ -30,11 +30,17 @@ class GraphEdgeParser:
                     code=StatusCode.INVALID_PARAMETER,
                 )
 
-            raw_port = str(data.get(GraphJsonKeys.TARGET_PORT, "")).lower()
+            ports = [role.value for role in InputPortRole]
+            raw_port = data.get(GraphJsonKeys.TARGET_PORT)
+            if raw_port is not None and str(raw_port).lower() not in ports:
+                return ServiceResult.s_Err(
+                    GraphEdgeParserConstants.MSG_EDGE_PORT.format(ports=", ".join(ports)),
+                    code=StatusCode.INVALID_PARAMETER,
+                )
             raw_pin = str(data.get(GraphEdgeParserConstants.TO_PIN, "")).lower()
             port = (
                 InputPortRole.ANC_REF
-                if raw_port == InputPortRole.ANC_REF.value
+                if str(raw_port).lower() == InputPortRole.ANC_REF.value
                 or raw_pin == GraphEdgeParserConstants.PIN_ANC
                 else InputPortRole.MAIN
             )

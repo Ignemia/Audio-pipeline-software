@@ -18,6 +18,7 @@ class ControllerConstants:
     MSG_GLOBAL_UPDATED: str = "Global settings updated"
     MSG_MONITOR_UPDATED: str = "Browser monitoring updated"
     MSG_MONITOR_FLAG_REQ: str = "Boolean field 'enabled' is required"
+    MSG_FLAG_NOT_BOOL: str = "Field '{field}' must be true or false"
     MSG_DEVICE_ID_STR_REQ: str = "Field 'device_id' must be a string"
     MSG_GRAPH_RETRIEVED: str = "Graph retrieved"
     MSG_EDGES_LIST_REQ: str = "Field 'edges' must be a list of edge objects"

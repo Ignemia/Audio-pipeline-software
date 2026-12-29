@@ -7,6 +7,8 @@ import pytest
 
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.controller_constants import ControllerConstants
+from src.api.graph_edge_parser_constants import GraphEdgeParserConstants
+from src.config import SettingsSchemaConstants
 from src.dsp_graph.audition_constants import AuditionConstants
 from tests.support.api_harness import ApiHarness
 
@@ -14,6 +16,10 @@ EDGES = "/api/graph/edges"
 AUDITION = "/api/audition"
 MONITOR = "/api/monitor"
 LOOPBACK = "/api/audio/loopback"
+NODE = "/api/nodes/gate"
+GLOBAL = "/api/global"
+EDGE = {"source_id": "input", "target_id": "output"}
+NOT_BOOL = ControllerConstants.MSG_FLAG_NOT_BOOL
 
 
 class TestGraphAndEngineRefusalsApi:
@@ -53,6 +59,15 @@ class TestGraphAndEngineRefusalsApi:
             ),
             ("POST", MONITOR, {}, 400, ControllerConstants.MSG_MONITOR_FLAG_REQ),
             ("POST", MONITOR, {"enabled": "yes"}, 400, ControllerConstants.MSG_MONITOR_FLAG_REQ),
+            ("PUT", NODE, {"enabled": "false"}, 400, NOT_BOOL.format(field="enabled")),
+            ("PUT", NODE, {"bypassed": 1}, 400, NOT_BOOL.format(field="bypassed")),
+            ("PUT", NODE, {"preview": "true"}, 400, NOT_BOOL.format(field="preview")),
+            ("PUT", NODE, {"mode": 5}, 400, SettingsSchemaConstants.MSG_INVALID_APP_MODE),
+            ("PUT", GLOBAL, {"monitor_enabled": 1}, 400, NOT_BOOL.format(field="monitor_enabled")),
+            (
+                "POST", EDGES, {"edges": [{**EDGE, "target_port": "side"}]}, 400,
+                GraphEdgeParserConstants.MSG_EDGE_PORT.format(ports="main, anc"),
+            ),
             ("POST", LOOPBACK, {"enabled": 1}, 400, ControllerConstants.MSG_MONITOR_FLAG_REQ),
             ("POST", LOOPBACK, {"device_id": 3}, 400, ControllerConstants.MSG_DEVICE_ID_STR_REQ),
         ],

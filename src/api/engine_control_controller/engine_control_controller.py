@@ -355,6 +355,14 @@ class EngineControlController(BaseApiController):
             mode_res = self.__m_parse_app_mode(payload)
             if mode_res.m_is_err():
                 return ServiceResult.s_Err(mode_res.m_get_message(), mode_res.m_get_code())
+            raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED, cur.m_is_monitor_enabled())
+            if not isinstance(raw_monitor, bool):
+                return ServiceResult.s_Err(
+                    ControllerConstants.MSG_FLAG_NOT_BOOL.format(
+                        field=ApiResponseKeys.MONITOR_ENABLED
+                    ),
+                    code=StatusCode.INVALID_PARAMETER,
+                )
             sent_preset = buffer_res.m_get_data()
             target_mode = mode_res.m_get_data()
 
@@ -370,15 +378,11 @@ class EngineControlController(BaseApiController):
             recommended_buf = device.m_recommended_buffer
             if sent_preset is None and device_changed and recommended_buf is not None:
                 buffer_preset = recommended_buf
-            raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED)
-            mon_enabled = (
-                raw_monitor if isinstance(raw_monitor, bool) else cur.m_is_monitor_enabled()
-            )
             new_cfg = cur.m_with(
                 input_device_index=device.m_device_index,
                 input_sample_rate=device.m_sample_rate,
                 buffer_size=buffer_preset,
-                monitor_enabled=mon_enabled,
+                monitor_enabled=raw_monitor,
             )
 
             applied = self.__m_apply_config(cur, new_cfg, device.m_name, target_mode)

@@ -22,6 +22,16 @@ class NodeUpdateRequest:
     def s_Parse(payload: dict[str, object]) -> ServiceResult["NodeUpdateRequest"]:
         """Read a payload; node values stand under 'params' or beside the other keys."""
         try:
+            for flag in (
+                SettingsJsonKeys.BYPASSED,
+                SettingsJsonKeys.ENABLED,
+                ApiResponseKeys.PREVIEW,
+            ):
+                if flag in payload and not isinstance(payload[flag], bool):
+                    return ServiceResult.s_Err(
+                        ControllerConstants.MSG_FLAG_NOT_BOOL.format(field=flag),
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
             next_enabled: bool | None = None
             raw_bypassed = payload.get(SettingsJsonKeys.BYPASSED)
             if isinstance(raw_bypassed, bool):
@@ -31,9 +41,8 @@ class NodeUpdateRequest:
                 next_enabled = raw_enabled
 
             parsed_mode: NodeConfigMode | None = None
-            raw_mode = payload.get(SettingsJsonKeys.MODE)
-            if isinstance(raw_mode, str):
-                parsed_mode = GlobalSettingsModel.s_TryParseMode(raw_mode)
+            if SettingsJsonKeys.MODE in payload:
+                parsed_mode = GlobalSettingsModel.s_TryParseMode(payload[SettingsJsonKeys.MODE])
                 if parsed_mode is None:
                     return ServiceResult.s_Err(
                         SettingsSchemaConstants.MSG_INVALID_APP_MODE,
