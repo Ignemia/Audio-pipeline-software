@@ -81,10 +81,13 @@ class ApiHarness:
         mode: RuntimeEnvironmentMode = RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
         backend: MockAudioBackendProvider | None = None,
         write_lock: "threading.RLock | None" = None,
+        env_policy: RuntimeEnvironmentPolicy | None = None,
     ) -> None:
         """Load the settings of config_dir and serve them; recordings go to rec_dir."""
         try:
-            self.m_env_policy: RuntimeEnvironmentPolicy = RuntimeEnvironmentPolicy(mode=mode)
+            self.m_env_policy: RuntimeEnvironmentPolicy = (
+                env_policy or DefaultPipelineCatalog.s_BuildPolicy(mode)
+            )
             self.m_backend: MockAudioBackendProvider = (
                 backend if backend is not None else MockAudioBackendProvider()
             )
@@ -92,7 +95,6 @@ class ApiHarness:
                 backend=self.m_backend
             )
             self.m_discovery.m_scan_devices()
-            DefaultPipelineCatalog.s_RegisterCatalog(self.m_env_policy)
             self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildGraph(
                 self.m_env_policy
             )

@@ -2,7 +2,7 @@
 
 from src.app import DefaultPipelineCatalog
 from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
-from src.dsp_core import NodeImplementationStatus
+from src.dsp_core import NodeImplementationStatus, NodeMeta
 from tests.support.registry_test_constants import RegistryTestConstants
 
 
@@ -40,9 +40,8 @@ class TestGraphTopologySnapshot:
     def test_the_policy_alone_decides_the_chain_and_stays_as_it_was(self) -> None:
         """A test-environment policy gives the test chain; building reads it and changes nothing."""
         try:
-            policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
-            stub = NodeImplementationStatus.PASSTHROUGH_STUB
-            assert policy.m_register_catalog_node("later", stub)
+            later = NodeMeta("later", "Later", NodeImplementationStatus.PASSTHROUGH_STUB)
+            policy = RuntimeEnvironmentPolicy(RuntimeEnvironmentMode.IMPLEMENTED_ONLY, (later,))
             graph = DefaultPipelineCatalog.s_BuildGraph(policy)
             edges = graph.m_get_edges()
             links = {(edge.m_source_id, edge.m_target_id) for edge in edges}

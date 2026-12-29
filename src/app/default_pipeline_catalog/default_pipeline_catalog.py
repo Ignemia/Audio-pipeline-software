@@ -28,16 +28,13 @@ class DefaultPipelineCatalog:
             pass
 
     @staticmethod
-    def s_RegisterCatalog(policy: RuntimeEnvironmentPolicy) -> bool:
-        """Refill the policy's list of catalog nodes, which locks the unimplemented ones."""
+    def s_BuildPolicy(mode: RuntimeEnvironmentMode) -> RuntimeEnvironmentPolicy:
+        """Create the mode's policy with the whole catalog, which locks the unimplemented nodes."""
         try:
             registry = DefaultPipelineCatalog.s_BuildRegistry()
-            policy.m_clear_catalog_tracking()
-            for meta in DefaultPipelineCatalog.c_OrderedMeta(registry):
-                policy.m_register_catalog_node(meta.m_node_id, meta.m_implementation_status)
-            return True
-        except Exception:
-            return False
+            return RuntimeEnvironmentPolicy(mode, DefaultPipelineCatalog.c_OrderedMeta(registry))
+        except Exception as exc:
+            raise RuntimeError("Failed to build the runtime environment policy") from exc
         finally:
             pass
 

@@ -40,8 +40,7 @@ class TestLockedStubsInNormalMode:
     def c_Build() -> tuple[RuntimeEnvironmentPolicy, AudioGraphService]:
         """Build the normal-mode policy and graph as the application does."""
         try:
-            policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
-            assert DefaultPipelineCatalog.s_RegisterCatalog(policy)
+            policy = DefaultPipelineCatalog.s_BuildPolicy(RuntimeEnvironmentMode.FULL_WORKSTATION)
             graph = DefaultPipelineCatalog.s_BuildGraph(policy)
             return policy, graph
         except Exception:

@@ -142,8 +142,7 @@ class TestRuntimeEnvironmentPolicy:
     def test_catalog_build_graph_baseline_and_cli_flags(self) -> None:
         """Verify CLI environment flags and implemented-only catalog filtering."""
         try:
-            policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
-            assert DefaultPipelineCatalog.s_RegisterCatalog(policy)
+            policy = DefaultPipelineCatalog.s_BuildPolicy(RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
             graph = DefaultPipelineCatalog.s_BuildGraph(policy)
             registered_ids = [n.m_get_node_id() for n in graph.m_get_all_nodes()]
             assert registered_ids == [

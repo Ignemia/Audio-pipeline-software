@@ -9,8 +9,8 @@ import numpy as np
 
 from src.api import AudioStreamConstants
 from src.audio import BrowserStreamConstants
-from src.config import RuntimeEnvironmentMode
-from src.dsp_core import NodeImplementationStatus
+from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
+from src.dsp_core import NodeImplementationStatus, NodeMeta
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from tests.support.api_harness import ApiHarness
 
@@ -54,17 +54,24 @@ class TestPhase2LiveHttpApi:
         self, tmp_path: Path
     ) -> None:
         """Verify graph rewire, cycle guard, solo audition, and live f32le HTTP stream."""
-        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION)
+        # ANC is locked until it is built; stand-ins keep its two-input routing covered.
+        anc_ids = ("anc_input", "anc_filter")
+        catalog = tuple(
+            NodeMeta(anc_id, anc_id, NodeImplementationStatus.IMPLEMENTED) for anc_id in anc_ids
+        )
+        mode = RuntimeEnvironmentMode.FULL_WORKSTATION
+        h = ApiHarness(
+            tmp_path / "cfg",
+            tmp_path / "rec",
+            mode,
+            env_policy=RuntimeEnvironmentPolicy(mode, catalog),
+        )
         try:
-            # ANC is locked until it is built; stand-ins keep its two-input routing covered.
-            for anc_id in ("anc_input", "anc_filter"):
+            for anc_id in anc_ids:
                 stand_in = PassthroughAudioNode(
                     anc_id, anc_id, implementation_status=NodeImplementationStatus.IMPLEMENTED
                 )
                 assert h.m_graph.m_register_node(stand_in).m_is_ok()
-                assert h.m_env_policy.m_register_catalog_node(
-                    anc_id, NodeImplementationStatus.IMPLEMENTED
-                )
             anc_edges = [
                 {"fromNode": "node-input", "toNode": "node-anc-filter", "toPin": "pin-in-main"},
                 {"fromNode": "node-anc-input", "toNode": "node-anc-filter", "toPin": "pin-in-anc"},

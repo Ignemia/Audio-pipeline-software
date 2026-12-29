@@ -9,6 +9,7 @@ from src.app.app_restart_constants import AppRestartConstants
 from src.app.application_launcher.utils import App_Freeze_Startup_Heap
 from src.app.console_notice import ConsoleNotice
 from src.app.core_api_wiring import CoreApiWiring
+from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.app.denoise_status_publisher import DenoiseStatusPublisher
 from src.app.device_routing_parts import DeviceRoutingParts
@@ -60,8 +61,8 @@ class ApplicationLauncher:
             StartFailureReporter.s_Check(
                 self.__m_diagnostics.m_configure().m_is_ok(), LauncherConstants.PART_DIAGNOSTICS
             )
-            self.__m_env_policy: RuntimeEnvironmentPolicy = RuntimeEnvironmentPolicy(
-                mode=options.m_environment_mode
+            self.__m_env_policy: RuntimeEnvironmentPolicy = DefaultPipelineCatalog.s_BuildPolicy(
+                options.m_environment_mode
             )
             storage = LaunchStorageFactory(options, repo_root)
             self.__m_sound: SoundParts = SoundParts(

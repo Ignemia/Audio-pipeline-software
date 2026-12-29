@@ -2,7 +2,13 @@
 
 from src.common import RuntimeEnvironmentMode
 from src.config.environment_constants import EnvironmentConstants
-from src.dsp_core import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
+from src.dsp_core import (
+    AudioNode,
+    NodeImplementationStatus,
+    NodeMeta,
+    ServiceResult,
+    StatusCode,
+)
 from src.dsp_graph import GraphEdge, INodeGraphView, InputPortRole
 
 
@@ -12,12 +18,17 @@ class RuntimeEnvironmentPolicy:
     def __init__(
         self,
         mode: RuntimeEnvironmentMode = EnvironmentConstants.DEFAULT_MODE,
+        catalog: tuple[NodeMeta, ...] = (),
     ) -> None:
-        """Initialize runtime environment usability policy."""
+        """Take the mode and the node catalog; what it does not list as built stays locked."""
         try:
             self.__m_mode: RuntimeEnvironmentMode = mode
-            self.__m_locked_nodes: dict[str, None] = {}  # ids, in catalog order
-            self.__m_catalog_nodes: list[str] = []
+            self.__m_catalog_ids: tuple[str, ...] = tuple(meta.m_node_id for meta in catalog)
+            self.__m_locked_ids: tuple[str, ...] = tuple(
+                meta.m_node_id
+                for meta in catalog
+                if meta.m_implementation_status != NodeImplementationStatus.IMPLEMENTED
+            )
         except Exception as exc:
             raise ValueError("Failed to initialize RuntimeEnvironmentPolicy") from exc
         finally:
@@ -41,47 +52,19 @@ class RuntimeEnvironmentPolicy:
         finally:
             pass
 
-    def m_clear_catalog_tracking(self) -> bool:
-        """Reset tracked catalog and locked-node metadata prior to catalog build."""
-        try:
-            self.__m_locked_nodes.clear()
-            self.__m_catalog_nodes.clear()
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_register_catalog_node(
-        self, node_id: str, implementation_status: NodeImplementationStatus
-    ) -> bool:
-        """Record a workstation catalog entry and lock it when it is not implemented."""
-        try:
-            if node_id not in self.__m_catalog_nodes:
-                self.__m_catalog_nodes.append(node_id)
-            if implementation_status != NodeImplementationStatus.IMPLEMENTED:
-                self.__m_locked_nodes[node_id] = None
-            else:
-                self.__m_locked_nodes.pop(node_id, None)
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_get_locked_ids(self) -> tuple[str, ...]:
         """Return the ids of the catalog nodes that are not implemented yet."""
         try:
-            return tuple(self.__m_locked_nodes)
+            return self.__m_locked_ids
         except Exception:
             return ()
         finally:
             pass
 
     def m_get_catalog_ids(self) -> tuple[str, ...]:
-        """Return every node id of the catalog in its order; empty before it was read."""
+        """Return every node id of the catalog in its order; empty without a catalog."""
         try:
-            return tuple(self.__m_catalog_nodes)
+            return self.__m_catalog_ids
         except Exception:
             return ()
         finally:
@@ -99,7 +82,7 @@ class RuntimeEnvironmentPolicy:
     def m_is_node_id_usable(self, node_id: str, graph: INodeGraphView) -> bool:
         """Return True if node_id is not locked; --test-env also refuses unknown ids."""
         try:
-            if node_id in self.__m_locked_nodes:
+            if node_id in self.__m_locked_ids:
                 return False
             res = graph.m_get_node(node_id)
             node = res.m_get_data()
@@ -118,7 +101,7 @@ class RuntimeEnvironmentPolicy:
             if self.m_is_node_id_usable(node_id, graph):
                 return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
             message = f"{EnvironmentConstants.MSG_NODE_LOCKED_PREFIX}: '{node_id}'"
-            if node_id not in self.__m_locked_nodes and graph.m_get_node(node_id).m_is_err():
+            if node_id not in self.__m_locked_ids and graph.m_get_node(node_id).m_is_err():
                 unknown = EnvironmentConstants.MSG_NODE_UNKNOWN.format(node_id=node_id)
                 return ServiceResult.s_Err(unknown, code=StatusCode.NOT_FOUND, data=False)
             return ServiceResult.s_Err(message, code=StatusCode.INVALID_PARAMETER, data=False)
@@ -186,7 +169,7 @@ class RuntimeEnvironmentPolicy:
     def m_is_node_locked(self, node_id: str) -> bool:
         """Return True if the catalog holds node_id as not implemented yet."""
         try:
-            return node_id in self.__m_locked_nodes
+            return node_id in self.__m_locked_ids
         except Exception:
             return False
         finally:
@@ -199,7 +182,7 @@ class RuntimeEnvironmentPolicy:
         """
         try:
             kept = list(edges)
-            for locked_id in self.__m_locked_nodes:
+            for locked_id in self.__m_locked_ids:
                 sources = [
                     edge.m_source_id
                     for edge in kept

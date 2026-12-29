@@ -33,7 +33,6 @@ class SoundParts:
             self.m_discovery: DeviceDiscoveryService = (
                 discovery if discovery is not None else DeviceDiscoveryService()
             )
-            DefaultPipelineCatalog.s_RegisterCatalog(env_policy)
             self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildGraph(env_policy)
             self.m_pipeline: AudioPipelineService = AudioPipelineService(
                 graph_service=self.m_graph
