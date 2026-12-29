@@ -1,5 +1,7 @@
 """OS environment keys, folder and file names, encoding, and storage diagnostic messages."""
 
+from src.dsp_core import DspBaseConstants
+
 
 class StorageConstants:
     """OS environment keys, folder and file names, encoding, and storage diagnostic messages."""
@@ -14,7 +16,7 @@ class StorageConstants:
     ENV_CONFIG_DIR: str = "SIMPLY_VOICE_CONFIG_DIR"
     FORMER_ENV_CONFIG_DIR: str = "RESONANT_AUDIO_CONFIG_DIR"  # read when the new one is not set
     MAX_SETTINGS_FILE_MIB: int = 2
-    MAX_SETTINGS_FILE_BYTES: int = MAX_SETTINGS_FILE_MIB * 1_048_576
+    MAX_SETTINGS_FILE_BYTES: int = MAX_SETTINGS_FILE_MIB * DspBaseConstants.BYTES_PER_MB
     ENV_LOCALAPPDATA: str = "LOCALAPPDATA"
     ENV_APPDATA: str = "APPDATA"
     ENV_XDG_CONFIG_HOME: str = "XDG_CONFIG_HOME"

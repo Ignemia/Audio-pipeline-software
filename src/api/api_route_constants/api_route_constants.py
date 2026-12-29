@@ -2,12 +2,15 @@
 
 from http import HTTPStatus
 
+from src.dsp_core import DspBaseConstants
+
 
 class ApiRouteConstants:
     """Encapsulated route paths, status codes, body size limits, and error strings."""
 
     API_PREFIX: str = "/api/"
-    MAX_BODY_BYTES: int = 1_048_576
+    MAX_BODY_MB: int = 1
+    MAX_BODY_BYTES: int = MAX_BODY_MB * DspBaseConstants.BYTES_PER_MB
     HTTP_OK: int = HTTPStatus.OK
     HTTP_BAD_REQUEST: int = HTTPStatus.BAD_REQUEST
     HTTP_NOT_FOUND: int = HTTPStatus.NOT_FOUND
@@ -47,7 +50,7 @@ class ApiRouteConstants:
     PARAM_PRESET_ID: str = "preset_id"
     PARAM_REC_ID: str = "rec_id"
     MSG_PAYLOAD_TOO_LARGE: str = (
-        f"This is too much data; at most {MAX_BODY_BYTES // 1_048_576} MB are allowed"
+        f"This is too much data; at most {MAX_BODY_MB} MB are allowed"
     )
     MSG_JSON_OBJECT_REQUIRED: str = "The app did not understand the request. Reload the page"
     MSG_MALFORMED_JSON: str = "The request arrived damaged. Reload the page and try again"

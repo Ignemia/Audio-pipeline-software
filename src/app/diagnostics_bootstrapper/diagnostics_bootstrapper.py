@@ -39,7 +39,7 @@ from src.diagnostics import (
     RuntimeLogTailReader,
     TelemetryTraceRecorder,
 )
-from src.dsp_core import DspLog, ServiceResult
+from src.dsp_core import DspBaseConstants, DspLog, ServiceResult
 from src.dsp_graph import AudioPipelineService
 from src.visualizer import ITelemetryPacketSource
 
@@ -162,10 +162,11 @@ class DiagnosticsBootstrapper:
         """Print the multi-line use-at-your-own-risk banner for --telemetry to stderr."""
         try:
             root = self.__m_diag.m_root_dir
+            bytes_per_mb = DspBaseConstants.BYTES_PER_MB
             disk = LauncherConstants.MSG_TELEMETRY_DISK.format(
-                limit_mb=DiagnosticsConstants.SAMPLES_MAX_TOTAL_BYTES // 1_048_576,
+                limit_mb=DiagnosticsConstants.SAMPLES_MAX_TOTAL_BYTES // bytes_per_mb,
                 runs=DiagnosticsConstants.RUNS_KEPT,
-                total_mb=DiagnosticsConstants.DEBUG_MAX_TOTAL_BYTES // 1_048_576,
+                total_mb=DiagnosticsConstants.DEBUG_MAX_TOTAL_BYTES // bytes_per_mb,
             )
             bar = "=" * 78
             lines = (

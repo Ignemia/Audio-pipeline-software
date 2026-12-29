@@ -4,6 +4,7 @@ from http import HTTPStatus
 from typing import ClassVar
 
 from src.diagnostics import LoggedFailure
+from src.dsp_core import DspBaseConstants
 
 
 class HttpServerConstants:
@@ -16,7 +17,8 @@ class HttpServerConstants:
     KEEP_ALIVE_TIMEOUT_SECONDS: float = 15.0
     MIN_KEEP_ALIVE_TIMEOUT_SECONDS: float = 0.05
     REQUEST_TIMEOUT_SECONDS: float = 30.0  # a whole request, from its first bytes
-    MAX_DISCARDED_BODY_BYTES: int = 16 * 1_048_576  # read and forgotten before a refusal
+    # read and forgotten before a refusal
+    MAX_DISCARDED_BODY_BYTES: int = 16 * DspBaseConstants.BYTES_PER_MB
     DISCARD_PIECE_BYTES: int = 65_536
     MAX_OPEN_CONNECTIONS: int = 64  # a page holds a few; the streams stay open
     SHUTDOWN_TIMEOUT_SECONDS: float = 2.0
