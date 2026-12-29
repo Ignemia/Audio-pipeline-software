@@ -102,7 +102,8 @@ Every value in this table is a **project choice**. The sources named in the last
 
 ## 5. Direct Mapping to Simply Voice Classes
 
-- [`DelayLockSupervisor`](../../src/dsp_nodes/aec/delay_lock_supervisor/delay_lock_supervisor.py) *(new single-class internal helper module, intentionally kept out of `aec/__init__.py` `__all__` to honor `LayoutRules.PUBLIC_NAMES["aec"]`)*: Encapsulates sample-rate-invariant hop conversion, dual-tier escalation `(allow_dtd_probe, trigger_unlock)`, healthy decay forgiveness, cooldown hysteresis, and in-tail confirmation reset.
-- [`AecConstants`](../../src/dsp_nodes/aec/aec_constants/aec_constants.py): Declares all 9 Step 2 threshold/timing constants cleanly with zero inline magic numbers.
-- [`BulkDelayEstimator`](../../src/dsp_nodes/aec/bulk_delay_estimator/bulk_delay_estimator.py): Composes `DelayLockSupervisor`, restores read-only probing under `allow_dtd_probe`, uses `target_delay = self._applied_delay` non-destructive hold during re-unlock, enforces `has_ref` gating, and applies the dual-regime `in_tail` guard + `on_in_tail_confirmed` callback.
-- [`EchoCancellationNode`](../../src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py): Passes `has_ref=self._ref_active` and `divergence_resets=self._pbfdaf.get_divergence_resets()` inside `_run_128_hop_pipeline()`, keeping `AecTelemetryKeys` unchanged so frozen golden vectors remain untouched.
+- [`DelayLockSupervisor`](../../src/dsp_nodes/aec/delay_lock_supervisor/delay_lock_supervisor.py): the hop budgets for any sample rate, the two tiers (probing, unlocking), the healthy decay, the cooldown and the in-tail confirmation.
+- [`AecConstants`](../../src/dsp_nodes/aec/aec_constants/aec_constants.py): the thresholds and times of section 4.
+- [`BulkDelayEstimator`](../../src/dsp_nodes/aec/bulk_delay_estimator/bulk_delay_estimator.py): holds `DelayLockSupervisor` and `GccPhatSearch`, judges each found peak (hysteresis, in-tail check), keeps the applied delay while it searches again and delays the reference.
+- [`GccPhatSearch`](../../src/dsp_nodes/aec/gcc_phat_search/gcc_phat_search.py): the GCC-PHAT correlation and its peak-to-sidelobe ratio, spread over several hops.
+- [`EchoHopProcessor`](../../src/dsp_nodes/aec/echo_hop_processor/echo_hop_processor.py): passes whether the speaker plays and how often the canceller has reset itself; the telemetry keys are unchanged.

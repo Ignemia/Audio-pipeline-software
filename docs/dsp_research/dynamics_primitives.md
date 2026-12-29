@@ -1,6 +1,6 @@
 # DSP Research Dossier: Shared Dynamics Primitives & Brickwall `SafetyLimiter` (`Task 12-000`)
 
-> **Target Simply Voice Components**: `src/dsp_math/` (`DspUnitConverter.db_to_linear_into`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`) & `src/dsp_output_controls/` (`SafetyLimiter`) — Milestone 12, Task `12-000`  
+> **Target Simply Voice Components**: `src/dsp_math/` (`DspUnitConverter`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`) & `src/dsp_output_controls/` (`SafetyLimiter`) — Milestone 12, Task `12-000`  
 > **Companion Dossier**: [`compressor_and_limiter.md`](./compressor_and_limiter.md) (Full Vocal Compression, Limiter & Preset Physics)  
 > **Status**: Complete (Numerically Benchmarked & Verified in Python 3.12)
 
@@ -37,7 +37,7 @@ Uses the normative **ITU-R BS.1770-4 / BS.1770-5 Annex 2 Table 3** 48-tap 4-phas
   Because `max(|y_0|, |y_1|, |y_2|, |y_3|)` naturally selects Phase 0/3 on DC (`+0.0138 dBTP`), unmodified normative Table 3 passes EBU Tech 3341 across the entire `0 Hz – 20 kHz` band.
 
 - **Critical Empirical Finding #2 — Include `6`-Sample Aligned Base Sample `|x[n - 6]|`**:
-  Because Table 3's four phases sit at half-step delays `{5.125, 5.375, 5.625, 5.875}` relative to input $x[n]$, the largest single tap weight is `0.9721679687500` (`-0.2452 dB`). Evaluating a `+12 dBFS` single-sample impulse without `|x[n - 6]|` produces an output true peak of `-1.0000 dBTP` yet a discrete sample peak of **`-0.7548 dBFS`** (`+0.245 dB` overshoot above `-1.0 dBFS`!). Including the integer-aligned base sample via carried 6-sample history `_x_hist6`:
+  Because Table 3's four phases sit at half-step delays `{5.125, 5.375, 5.625, 5.875}` relative to input $x[n]$, the largest single tap weight is `0.9721679687500` (`-0.2452 dB`). Evaluating a `+12 dBFS` single-sample impulse without `|x[n - 6]|` produces an output true peak of `-1.0000 dBTP` yet a discrete sample peak of **`-0.7548 dBFS`** (`+0.245 dB` overshoot above `-1.0 dBFS`!). Including the integer-aligned base sample from the 6 samples carried over from the block before:
   $$p_{\text{TP}}[n] = \max\!\left(|x[n - 6]|, \; |y_0[n]|, \; |y_1[n]|, \; |y_2[n]|, \; |y_3[n]|\right)$$
   guarantees **both** `out_TP <= ceiling_db` and `sample_peak <= ceiling_db`:
   - `+12 dBFS` single impulse (`C = -1.0`): `out_TP = -1.2452 dBTP`, `sample_pk = -1.0000 dBFS`.
@@ -62,14 +62,14 @@ Implements ITU-R BS.1770-4 / BS.1770-5 `[DP-1]` two-stage K-weighting (`BiquadSo
 ### 2.3 `SlidingWindowMin` (`src/dsp_math/sliding_window_min/sliding_window_min.py`)
 
 - **Critical Empirical Finding #4 — van Herk-Gil-Werman Block Minimum (`[DP-5]`)**:
-  - **`process_block_into(src, dst, count)` (Block Fast Path)**: Copies `[(W-1) carried history, src[:count]]` into pre-allocated scratch and runs C-speed `scipy.ndimage.minimum_filter1d(work, size=W)` sliced at `[W // 2 : W // 2 + count]`. Empirically verified **bit-exact** against brute-force causal minima $\min_{0 \le k < W} x[n-k]$ for both even and odd window lengths (`W = 4, 5, 72, 73, 96, 97`), executing at **`2.22 µs/block`** (`128` samples, `W = 97`).
+  - **Block path of `SlidingWindowMin`**: copies `[(W-1) carried history, src[:count]]` into pre-allocated scratch and runs C-speed `scipy.ndimage.minimum_filter1d(work, size=W)` sliced at `[W // 2 : W // 2 + count]`. Empirically verified **bit-exact** against brute-force causal minima $\min_{0 \le k < W} x[n-k]$ for both even and odd window lengths (`W = 4, 5, 72, 73, 96, 97`), executing at **`2.22 µs/block`** (`128` samples, `W = 97`).
 
 ### 2.4 `CascadedBoxSmoother` (`src/dsp_math/cascaded_box_smoother/cascaded_box_smoother.py`) & `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`)
 
 - **Cascaded `int64` Fixed-Point Box Smoother (`[DP-4]`)**:
   Splits span $S = L_{\text{sm}} - 1$ across $K=3$ stages ($s_1 = S // 3$, $s_2 = (S - s_1) // 2$, $s_3 = S - s_1 - s_2$, $L_i = s_i + 1$) to form a $C^2$ quadratic B-spline FIR kernel (`-18 dB/oct` sideband rolloff, non-negative weights summing to `1.0`). Each stage quantizes inputs to `int64` (`FIXED_SCALE = 1 << 32`) and computes exact block sliding averages via `np.cumsum` over carried `(L_i - 1)`-sample integer history (`box = (cs[L:] - cs[:n]) // L`).
   - *Conservatism of `// L` on Non-Positive dB Signals*: Because limiter gain targets satisfy $r_{\text{dB}}[n] \le 0$, Python's floor division `// L` truncates downward by at most $1 / 2^{32}\text{ dB} \approx 2.3 \times 10^{-10}\text{ dB}$ toward more attenuation, keeping $\tilde{g}_{\text{dB}}[n] \le g_{\text{true}}[n] \le g_{\text{req,dB}}$ strictly safe without floating-point accumulation drift.
-- **`SafetyLimiter(ILevelStage)`**: Combines (1) `TruePeakOversampler` (or `|x[n]|`), (2) `ParameterSmoother`-ramped ceiling $\to$ required attenuation $g_{\text{req,dB}}[n] \le 0$, (3) `SlidingWindowMin` over $L_{\min} = S + 1 + N_{\text{hold,eff}}$ ($N_{\text{hold,eff}} = \max(N_{\text{hold}}, 4)$ when `true_peak=True`), (4) pre-smooth dual-stage PDR ($\tau_{\text{charge}} = \max(35\text{ ms}, 0.8\,\tau_R)$, $\tau_{R,\text{slow}} = \operatorname{clamp}(5\,\tau_R, 100, 500\text{ ms})$), and (5) `CascadedBoxSmoother` + `DspUnitConverter.db_to_linear_into()` + `CircularDelayLine` ($\Delta = S + 6$ when `true_peak=True`, else $S$). Runs at `~107–147 µs/block` (`< 5.5%` of `2667 µs` 128-sample budget) with **zero hard clipper**.
+- **`SafetyLimiter(ILevelStage)`**: Combines (1) `TruePeakOversampler` (or `|x[n]|`), (2) `ParameterSmoother`-ramped ceiling $\to$ required attenuation $g_{\text{req,dB}}[n] \le 0$, (3) `SlidingWindowMin` over $L_{\min} = S + 1 + N_{\text{hold,eff}}$ ($N_{\text{hold,eff}} = \max(N_{\text{hold}}, 4)$ when `true_peak=True`), (4) pre-smooth dual-stage PDR ($\tau_{\text{charge}} = \max(35\text{ ms}, 0.8\,\tau_R)$, $\tau_{R,\text{slow}} = \operatorname{clamp}(5\,\tau_R, 100, 500\text{ ms})$), and (5) `CascadedBoxSmoother` + `DspUnitConverter` + `CircularDelayLine` ($\Delta = S + 6$ when `true_peak=True`, else $S$). Runs at `~107–147 µs/block` (`< 5.5%` of `2667 µs` 128-sample budget) with **zero hard clipper**.
 
 ---
 
@@ -79,7 +79,7 @@ Implements ITU-R BS.1770-4 / BS.1770-5 `[DP-1]` two-stage K-weighting (`BiquadSo
 2. **EBU Upper-Bound Breach (`+0.28 dBTP` at `12 kHz`)**: Guarded by keeping raw unmodified BS.1770-4 Table 3 coefficients (no per-phase normalization).
 3. **Int64 Overflow in `CascadedBoxSmoother` & `KWeightingLoudnessMeter`**: Clamp input dB range before `FIXED_SCALE` quantization (`[-144.0, +48.0] dB`) and guard extreme signals in squared-energy ring (`1 << 30`, safe up to `> +30 dBFS` for `400 ms` @ `192 kHz`).
 4. **Long-Runtime Drift**: Eliminated by fixed-point integer box prefix sums and fixed-point LUFS energy accumulators (zero cumulative `sum += new - old` float rounding).
-5. **Non-Finite / Degenerate Geometry**: `NaN`/`Inf` scrubbed at entry (`DspUnitConverter.sanitize_into`); `span_samples <= 0` or `window_len <= 1` cleanly pass through as `O(1)` identity without divide-by-zero; `ScratchBuffer.ensure` prevents per-block allocations in steady state.
+5. **Non-Finite / Degenerate Geometry**: `NaN`/`Inf` scrubbed at entry (`SampleSanitizer`); `span_samples <= 0` or `window_len <= 1` cleanly pass through as `O(1)` identity without divide-by-zero; `ScratchBuffer` prevents per-block allocations in steady state.
 
 ---
 

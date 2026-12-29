@@ -54,10 +54,10 @@ With the canonical §7.2 Basic macro formula (`T_down = -16.0 - 0.06·yt`, `R_do
 
 ### 3.3 Reuse, don't duplicate
 
-- RMS detector, dB conversion: `DspUnitConverter.power_to_db_into` (floor `-120`), no new `log10` outside `dsp_math`.
-- Sidechain HPF: `BiquadDesigner.butter_sos(FilterKind.HIGHPASS, 2, wn)` + `BiquadSosCascade` (as the gate does).
-- RMS smoothing: single-pole `scipy.signal.lfilter` with persistent `zi` (no per-sample Python loop).
-- Makeup/total gain to linear: `DspUnitConverter.db_to_linear_into`; LUFS telemetry: `KWeightingLoudnessMeter`.
+- RMS detector, dB conversion: `CompressorLevelDetector` with `OnePoleRmsFollower` and `DspUnitConverter` (floor `-120`), no new `log10` outside `dsp_math`.
+- Sidechain HPF: `CompressorSidechainFilter`, with `BiquadDesigner` and `SwitchableSosFilter`.
+- RMS smoothing: `OnePoleRmsFollower` (no per-sample Python loop).
+- Makeup/total gain to linear: `DspUnitConverter`; LUFS telemetry: `KWeightingLoudnessMeter`.
 - Only the branching ballistics recursion needs a per-sample loop (`20.1 µs` / block measured).
 
 ---

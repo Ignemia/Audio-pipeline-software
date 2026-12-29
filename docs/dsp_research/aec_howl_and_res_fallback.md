@@ -37,10 +37,10 @@
   4. **Sustained Interframe Persistence (`IPMP`)**: Require `emergency_streak[k] >= 18` hops (`48.0 ms` @ `48 kHz` / `128`-hop) — strictly above the `10`-hop (`26.7 ms`) `test_howl_suppressor_notches_feedback_tone_and_preserves_dtd_speech` speech guard while catching feedback oscillations in `< 50 ms`.
 
 ### 2.2 Non-Linear Render-Envelope RES Fallback (`EchoGeneratingPower` + `NonLinearEstimate`) — **[HRF-4, HRF-5, HRF-6, HRF-7]**
-- **Current Defect**: `SpectralPostFilterService._process_128_hop()` currently disables residual echo suppression (`RES`) whenever `echo_energy <= POST_RES_MIN_ECHO_ENERGY (1e-8)`. Thus during cold start, right after a `consume_delay_jump()` reset (`_pbfdaf.reset()`), or when linear ERLE collapses (`< 3.0 dB`), zero linear echo estimate means zero RES attenuation.
+- **Defect before Step 3**: `SpectralPostFilterService` switched residual echo suppression (`RES`) off whenever there was no echo estimate. So at a cold start, right after a delay jump had reset the adaptive filter, or when linear ERLE collapsed (`< 3.0 dB`), a missing linear echo estimate meant no attenuation at all.
 - **WebRTC AEC3 `NonLinearEstimate` Pattern — [HRF-4, HRF-5, HRF-7]**: When `AecState::UsableLinearEstimate()` is `false`, WebRTC AEC3 (`residual_echo_estimator.cc`) switches seamlessly from linear-subtractor ERLE estimation to a protective far-end render envelope (`EchoGeneratingPower * echo_path_gain`).
 - **Simply Voice Pre-Allocated Envelope Formulation**:
-  - Analyze the aligned reference hop `aligned_ref` on a pre-allocated `StftFrameProcessor(512, 128)` (`self._ref_stft`) to compute render PSD $S_{xx}(m, k) = |X_{\text{aligned}}(m, k)|^2$.
+  - Analyze the aligned reference hop `aligned_ref` with a `StftFrameProcessor(512, 128)` of its own to compute render PSD $S_{xx}(m, k) = |X_{\text{aligned}}(m, k)|^2$.
   - Maintain a `22 ms` exponential peak-hold spectral envelope matching WebRTC `EchoGeneratingPower` slack around residual pre-margin/jitter:
     $$S_{\text{hold}}(m, k) = \max\!\left(S_{xx}(m, k), \; 0.88 \, S_{\text{hold}}(m - 1, k)\right)$$
   - Fallback residual PSD estimate (`RES_FALLBACK_PATH_GAIN = 0.50`):
@@ -53,9 +53,9 @@
 
 1. **Preserving the `10`-Hop Speech Unit Test & Golden `node_aec`**:
    - Existing `test_howl_suppressor_notches_feedback_tone_and_preserves_dtd_speech` tests `10` hops (`26.7 ms`) under `dtd_active=True` and asserts zero notching (`cnt == 0`, `out_gain[40] == 1.0`). Setting `HOWL_EMERGENCY_STREAK_HOPS = 18` (`48.0 ms`) preserves this contract completely while reacting fast to real acoustic runaway.
-   - `node_aec` golden vector (`tests/golden/golden_vectors.npz`) has exactly `3` cold zero-echo hops (`hops 0..2`) and zero delay jumps. Gating cold-start fallback engagement at `_cold_echo_hops >= RES_FALLBACK_COLD_HOPS (6)` (`16.0 ms`) plus checking `aligned_ref is not None` preserves `0.00e+00` bit-exact golden parity unless linear reset (`notify_linear_reset()`) explicitly arms `48` hops (`128 ms`) of post-reset protection!
+   - `node_aec` golden vector (`tests/golden/golden_vectors.npz`) has exactly `3` cold zero-echo hops (`hops 0..2`) and zero delay jumps. Gating cold-start fallback engagement at `RES_FALLBACK_COLD_HOPS` (`6`) hops without echo (`16.0 ms`), and only with speaker sound, preserves `0.00e+00` bit-exact golden parity unless a reset of the linear filter arms `48` hops (`128 ms`) of post-reset protection!
 2. **Pre-Allocated Zero-Alloc Real-Time Compliance**:
-   - All harmonic lookup index buffers (`_h2_valid`, `_h2_k`, `_h2_m1`, `_h2_p1`), `_prev_psd`, `_emergency_streak`, and `_psd_ref_hold` are pre-allocated in `configure()`/`__init__()` and reset cleanly in `reset()`.
+   - `ClosedLoopHowlSuppressor` and `ResidualEchoSuppressor` allocate their index and history buffers once, when they are built, and clear them on reset.
 3. **Verified Simulation Benchmarks**:
    - **`pure_howl_1.5k` (even with `dtd_active=True`)**: emergency override catches at hop `18` (`48 ms`), notching `355 / 372` hops (`gain = 0.0625`).
    - **`real_vocal_48k` (5 s real Shure MV7 recording)**: `max_em_streak = 4 < 18` → **`0` false hits**.
@@ -90,7 +90,9 @@ Every value in this table is a **project choice**. The sources named in the last
 
 ## 5. Direct Mapping to Simply Voice Classes
 
-- [`ClosedLoopHowlSuppressor`](../../src/dsp_nodes/aec/closed_loop_howl_suppressor/closed_loop_howl_suppressor.py): Adds pre-allocated vectorized `_h2_*` harmonic indices, `_prev_psd`, and `_emergency_streak` implementing 5-criteria DTD-independent emergency feedback notching (`active = (_streak >= 6) | (_emergency_streak >= 18)`).
-- [`SpectralPostFilterService`](../../src/dsp_nodes/aec/spectral_post_filter_service/spectral_post_filter_service.py): Adds `notify_linear_reset() -> bool`, pre-allocated `self._ref_stft` / `self._psd_ref_hold`, and back-compatible `aligned_ref` / `linear_erle_db` arguments on `process_block()` implementing WebRTC `NonLinearEstimate` fallback seamlessly alongside linear RES.
-- [`AecConstants`](../../src/dsp_nodes/aec/aec_constants/aec_constants.py): Declares all 14 Step 3 constants with zero inline magic numbers.
-- [`EchoCancellationNode`](../../src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py): Calls `self._post.notify_linear_reset()` on delay jump and passes `aligned_ref=aligned_128, linear_erle_db=erle_db` into `self._post.process_block(...)`.
+- [`ClosedLoopHowlSuppressor`](../../src/dsp_nodes/aec/closed_loop_howl_suppressor/closed_loop_howl_suppressor.py): the normal notch (`HOWL_STREAK_HOPS`, held off in double talk) and the emergency notch (`HOWL_EMERGENCY_STREAK_HOPS`, also in double talk).
+- [`ResidualEchoSuppressor`](../../src/dsp_nodes/aec/residual_echo_suppressor/residual_echo_suppressor.py): the residual echo estimate, the render-envelope fallback and its counters, and the gain per bin.
+- [`LateReverbSuppressor`](../../src/dsp_nodes/aec/late_reverb_suppressor/late_reverb_suppressor.py): the dereverberation gain (see [`acoustic_echo_cancellation.md`](./acoustic_echo_cancellation.md) section 2.3).
+- [`SpectralPostFilterService`](../../src/dsp_nodes/aec/spectral_post_filter_service/spectral_post_filter_service.py): runs the STFT and multiplies the three gains; it takes the aligned reference and the linear ERLE with every hop.
+- [`AecConstants`](../../src/dsp_nodes/aec/aec_constants/aec_constants.py): every constant of this file.
+- [`EchoHopProcessor`](../../src/dsp_nodes/aec/echo_hop_processor/echo_hop_processor.py): tells the post filter that the linear filter was reset by a delay jump, and passes the aligned reference and ERLE to it.
