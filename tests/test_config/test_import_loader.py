@@ -384,11 +384,13 @@ class TestTolerantImportMergeMatrix:
         finally:
             pass
 
-    def test_the_report_names_a_list_or_a_group_in_words(self) -> None:
+    def test_the_report_names_the_shape_of_a_value_in_words(self) -> None:
         """The from and to columns of the report show these words."""
         try:
             assert ReportValueFormatter.s_DescribeValue([1, 2]) == "a list of values"
             assert ReportValueFormatter.s_DescribeValue({"a": 1}) == "a group of settings"
+            assert ReportValueFormatter.s_DescribeShape(True) == "on or off"
+            assert ReportValueFormatter.s_DescribeShape(None) == "nothing"
         except Exception:
             raise
         finally:
