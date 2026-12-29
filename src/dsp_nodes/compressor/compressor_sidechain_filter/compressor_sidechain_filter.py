@@ -33,13 +33,13 @@ class CompressorSidechainFilter(SwitchableSosFilter):
                 min(CompressorConstants.MAX_SIDECHAIN_HPF_HZ, float(hpf_hz)),
             )
             if corner_hz < CompressorConstants.SC_HPF_MIN_ACTIVE_HZ:
-                return self.m_switch(False) and self.m_reset()
+                return self.m_set_active(False)
             nyquist = DspConstants.HALF * float(sample_rate)
             normalized_corner = corner_hz / nyquist
             sos = BiquadDesigner.s_ButterSos(
                 FilterKind.HIGHPASS, CompressorConstants.SC_HPF_ORDER, normalized_corner
             )
-            return self.m_switch(True, sos)
+            return self.m_set_sections(sos) and self.m_set_active(True)
         except Exception:
             return False
         finally:

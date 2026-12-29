@@ -77,7 +77,8 @@ class GateSidechainFilter(SwitchableSosFilter):
             sos_lp = BiquadDesigner.s_ButterSos(
                 FilterKind.LOWPASS, GateConstants.SIDECHAIN_LPF_ORDER, lp / nyq
             )
-            return self.m_switch(enabled, np.vstack([sos_hp, sos_lp]))
+            sections = np.vstack([sos_hp, sos_lp])
+            return self.m_set_sections(sections) and self.m_set_active(enabled)
         except Exception:
             return False
         finally:
