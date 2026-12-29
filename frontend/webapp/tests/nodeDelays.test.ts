@@ -50,6 +50,7 @@ test('the total is the measured one, or the sum of the list while no sound runs'
   assert.equal(totalDelayText(237, ROWS), '237 ms');
   assert.equal(totalDelayText(0, ROWS), 'about 92 ms');
   assert.equal(totalDelayText(0, []), NO_VALUE);
+  assert.equal(totalDelayText(0, readNodeDelays([raw('hpf', 0, 0, false), raw('eq', 0, 0, false)])), '0 ms');
 });
 
 test('the dialog of a filter names its delay, its parts only in Advanced', () => {
