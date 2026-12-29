@@ -99,9 +99,9 @@ Implements ITU-R BS.1770-4 / BS.1770-5 `[DP-1]` two-stage K-weighting (`BiquadSo
 
 | Library | Module Path | Class & Contract (`->` non-`None` returns) | Unit Test Target |
 | :--- | :--- | :--- | :--- |
-| `src/dsp_math` | `unit_converter.py` | `DspUnitConverter.db_to_linear_into(db_buf, out) -> bool` | `tests/test_dsp_math/test_dsp_unit_converter.py` |
-| `src/dsp_math` | `sliding_window_min.py` | `SlidingWindowMin` (`configure`, `process_block_into`, `get_window_len`, `reset`) | `tests/test_dsp_math/test_sliding_window_min.py` |
-| `src/dsp_math` | `cascaded_box_smoother.py` | `CascadedBoxSmoother` (`configure`, `process_block_into`, `get_span_samples`, `get_kernel_length`, `reset`) | `tests/test_dsp_math/test_cascaded_box_smoother.py` |
-| `src/dsp_math` | `true_peak_oversampler.py` | `TruePeakOversampler` (`detect_peaks_into`, `get_group_delay_samples`, `reset`) | `tests/test_dsp_math/test_true_peak_oversampler.py` |
-| `src/dsp_math` | `k_weighting_loudness_meter.py` | `KWeightingLoudnessMeter` (`configure`, `process_block`, `get_momentary_lufs`, `reset`) | `tests/test_dsp_math/test_k_weighting_loudness_meter.py` |
-| `src/dsp_output_controls` | `safety_limiter.py` | `SafetyLimiter(ILevelStage)` (setters, `configure`, `process_inplace`, getters, `reset`) | `tests/test_dsp_output_controls/test_safety_limiter.py` |
+| `src/dsp_math` | `dsp_unit_converter/dsp_unit_converter.py` | `DspUnitConverter.s_DbToLinearInto(source, out) -> bool` | `tests/test_dsp_math/test_dsp_unit_converter.py` |
+| `src/dsp_math` | `sliding_window_min/sliding_window_min.py` | `SlidingWindowMin` (`m_configure`, `m_process_block_into`, `m_get_window_len`, `m_reset`) | `tests/test_dsp_math/test_sliding_window_min.py` |
+| `src/dsp_math` | `cascaded_box_smoother/cascaded_box_smoother.py` | `CascadedBoxSmoother` (`m_configure`, `m_process_block_into`, `m_get_span_samples`, `m_get_kernel_length`, `m_reset`) | `tests/test_dsp_math/test_cascaded_box_smoother.py` |
+| `src/dsp_math` | `true_peak_oversampler/true_peak_oversampler.py` | `TruePeakOversampler` (`m_detect_peaks_into`, `m_get_group_delay_samples`, `m_reset`) | `tests/test_dsp_math/test_true_peak_oversampler.py` |
+| `src/dsp_math` | `k_weighting_loudness_meter/k_weighting_loudness_meter.py` | `KWeightingLoudnessMeter` (`m_configure`, `m_process_block`, `m_get_momentary_lufs`, `m_reset`) | `tests/test_dsp_math/test_k_weighting_loudness_meter.py` |
+| `src/dsp_output_controls` | `safety_limiter/safety_limiter.py` | `SafetyLimiter(ILevelStage)` (`m_set_*` setters, `m_configure`, `m_process_inplace`, getters, `m_reset`) | `tests/test_dsp_output_controls/test_safety_limiter.py` |

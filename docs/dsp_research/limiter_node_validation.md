@@ -1,6 +1,6 @@
 # DSP Research Dossier Addendum: `PeakLimiterNode` Online Source Verification & Preset Benchmarks (`Task 12-002`)
 
-> **Target**: `src/dsp_nodes/limiter/` (`PeakLimiterNode`, `LimiterConstants`, `LimiterPresetCatalog`, `keys.py`, `modes.py`, `__init__.py`)
+> **Target**: `src/dsp_nodes/limiter/` (`PeakLimiterNode`, `LimiterConstants`, `LimiterPresetCatalog`, `LimiterParamKeys`, `LimiterTelemetryKeys`, `enums.py`, `__init__.py`)
 > **Parent Dossier**: [`compressor_and_limiter.md`](./compressor_and_limiter.md) (§4, §7.4, §8) · **Core Engine Dossier**: [`dynamics_primitives.md`](./dynamics_primitives.md) (`SafetyLimiter` & `TruePeakOversampler`)
 > **Status**: Complete — online public standards/papers verified and all 5 presets empirically benchmarked against the live `SafetyLimiter` engine at `48 kHz`.
 
@@ -110,4 +110,4 @@ The result is independent of dict key order (defaults are applied before any key
 - The echo test is batch-wide, not per key: a per-key test would silently replace a customised value that happens to equal the previous mode's default when a persisted `smooth` state with `release=35` is re-hydrated or cloned (`sync_from` feeds the full parameter dict into a fresh `fast` node).
 - Residual ambiguity: a batch that changes mode and carries timing identical to the node's current timing is indistinguishable from an echo, so a deliberate "smooth label with exactly the previous timing" request resolves to the smooth preset. Clients wanting that state set the mode first, then the timing in a second request.
 - The controller rollback calls `clear_parameters()` (node returns to `fast` defaults) before re-applying the snapshot, so it is evaluated against fast defaults under the same table.
-- Implementation: `PeakLimiterNode.apply_parameter_batch`, `_is_timing_echo`, and the `REACTION_MODE` branch of `set_parameter`; keys in `LimiterParamKeys.TIMING_KEYS`. Tests: `tests/test_dsp/test_limiter.py` (`test_mode_change_with_full_state_echo_applies_preset`, `test_mode_change_with_explicit_changed_timing_wins_over_preset`, `test_unchanged_mode_does_not_touch_timing`, `test_invalid_mode_in_batch_rejected_without_side_effects`).
+- Implementation: `PeakLimiterNode.m_apply_parameter_batch`, `__m_is_timing_echo`, and the `REACTION_MODE` branch of `m_set_parameter`; keys in `LimiterParamKeys.TIMING_KEYS`. Tests: `tests/test_dsp/test_limiter.py` (`test_mode_change_with_full_state_echo_applies_preset`, `test_mode_change_with_explicit_changed_timing_wins_over_preset`, `test_unchanged_mode_does_not_touch_timing`, `test_invalid_mode_in_batch_rejected_without_side_effects`).

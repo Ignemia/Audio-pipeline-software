@@ -79,7 +79,7 @@
 
 ## 4. Direct Mapping to Simply Voice Classes (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`)
 
-- `GateSidechainFilter`: Implements **[NG-2, NG-6, NG-7]** 4th-order Butterworth HPF (`250 Hz`) + 2nd-order Butterworth LPF (`4500 Hz`) via `BiquadSosCascade` (`3` SOS sections) strictly on `_sc_buf`.
+- `GateSidechainFilter`: Implements **[NG-2, NG-6, NG-7]** 4th-order Butterworth HPF (`250 Hz`) + 2nd-order Butterworth LPF (`4500 Hz`) via `BiquadSosCascade` (`3` SOS sections) strictly on the sidechain scratch buffer.
 - `GateLevelDetector`: Implements **[NG-1, NG-3]** `15.0 ms` causal IIR RMS via `scipy.signal.lfilter` (`float64` `zi`).
 - `AmbientNoiseFloorTracker`: Implements **[NG-4, NG-5]** stationarity-gated sub-window Minimum Statistics (`12 × 200 ms = 2.4 s`, spread `< 9.0 dB`, `<= -30 dBFS`) + startup ramp guard + anti-latch margin guard + 1.5 s P95 room calibration.
 - `NoiseGateStateMachine` & `NoiseGateNode`: Implement **[NG-1, NG-2, NG-7, NG-8]** 5-state hysteresis FSM and specialist Muting Styles (`-18 / -40 / -80 dB`).
