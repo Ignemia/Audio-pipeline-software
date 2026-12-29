@@ -69,14 +69,45 @@ class EqPresetLibraryModel:
     def m_is_title_taken(self, title: str, own_id: str) -> bool:
         """Return True when a preset other than own_id has this name, ignoring case."""
         try:
+            taken = (own.m_get_title() for own in self.__m_own if own.m_get_id() != own_id)
+            return self.s_IsBuiltinTitle(title) or title.casefold() in {
+                name.casefold() for name in taken
+            }
+        except Exception:
+            return True
+        finally:
+            pass
+
+    @staticmethod
+    def s_IsBuiltinTitle(title: str) -> bool:
+        """Return True when the app itself uses this name, ignoring case."""
+        try:
             taken = [
                 *EqPresetLibraryConstants.RESERVED_TITLES,
                 *(preset.m_title for preset in EqPresetCatalog.s_List()),
-                *(own.m_get_title() for own in self.__m_own if own.m_get_id() != own_id),
             ]
             return title.casefold() in {name.casefold() for name in taken}
         except Exception:
             return True
+        finally:
+            pass
+
+    def m_with_free_title(self, preset: EqOwnPreset, later: Iterable[str]) -> EqOwnPreset:
+        """Return preset with a number behind its name; it is not used here nor in later."""
+        try:
+            coming = {name.casefold() for name in later}
+            title = preset.m_get_title()
+            for number in range(2, len(self.__m_own) + len(coming) + 3):
+                suffix = EqPresetLibraryConstants.SECOND_TITLE_SUFFIX.format(number)
+                room = EqPresetLibraryConstants.MAX_TITLE_CHARS - len(suffix)
+                numbered = title[:room].rstrip() + suffix
+                if numbered.casefold() in coming:
+                    continue
+                if not self.m_is_title_taken(numbered, preset.m_get_id()):
+                    return preset.m_with_updates(title=numbered)
+            return preset
+        except Exception as exc:
+            raise ValueError("Failed to find a free preset name") from exc
         finally:
             pass
 

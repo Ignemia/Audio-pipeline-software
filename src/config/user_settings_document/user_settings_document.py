@@ -322,7 +322,9 @@ class UserSettingsDocument:
                 )
             merged_positions, ui_cfg = layout_data
 
-            eq_presets = EqPresetSectionReader.s_ReadSaved(raw.get(SettingsJsonKeys.EQ_PRESETS))
+            eq_presets = EqPresetSectionReader.s_ReadSaved(
+                raw.get(SettingsJsonKeys.EQ_PRESETS), can_rename=not strict
+            )
             if strict and eq_presets.m_get_problems():
                 return ServiceResult.s_Err(
                     "; ".join(eq_presets.m_get_problems()), code=StatusCode.INVALID_PARAMETER

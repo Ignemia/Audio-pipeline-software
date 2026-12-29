@@ -11,6 +11,7 @@ class EqPresetLibraryConstants:
     MAX_TITLE_CHARS: int = 40
     MAX_ID_CHARS: int = 40
     RESERVED_TITLES: tuple[str, ...] = ("Custom",)  # besides the built-in titles
+    SECOND_TITLE_SUFFIX: str = " ({})"  # filled with 2, 3 and so on
     REFUSED_TITLE_CATEGORIES: tuple[str, ...] = ("Cc", "Cs")  # control and lone surrogate
     OWN_ID_PREFIX: str = "p-"
     OWN_ID_PATTERN: str = rf"[a-z0-9-]{{1,{MAX_ID_CHARS}}}"

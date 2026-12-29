@@ -17,24 +17,30 @@ class EqPresetSectionReader:
         self,
         report_refused: Callable[[str, object, str], bool],
         report_applied: Callable[[str, object, object], bool] | None = None,
+        can_rename: bool = False,
     ) -> None:
         """Keep where to report to.
 
         report_refused gets the path, the value and the reason; report_applied gets the path,
         the old and the new value. An entry takes the place of the preset that has its id; a
-        second entry of the list with the same id is refused.
+        second entry of the list with the same id is refused. can_rename gives a preset with
+        the name of a built-in one another name instead of refusing it.
         """
         try:
             self.__m_report_refused: Callable[[str, object, str], bool] = report_refused
             self.__m_report_applied: Callable[[str, object, object], bool] | None = report_applied
+            self.__m_can_rename: bool = can_rename
         except Exception as exc:
             raise ValueError("Failed to initialize EqPresetSectionReader") from exc
         finally:
             pass
 
     @staticmethod
-    def s_ReadSaved(section: object) -> EqPresetLibraryModel:
-        """Read the section of the settings file; the library names what was dropped."""
+    def s_ReadSaved(section: object, can_rename: bool = False) -> EqPresetLibraryModel:
+        """Read the section of the settings file; the library names what was dropped.
+
+        can_rename keeps the presets of the user when a new version of the app takes their name.
+        """
         try:
             problems: list[str] = []
 
@@ -48,7 +54,8 @@ class EqPresetSectionReader:
                 finally:
                     pass
 
-            library = EqPresetSectionReader(note_problem).m_read(section, EqPresetLibraryModel())
+            reader = EqPresetSectionReader(note_problem, can_rename=can_rename)
+            library = reader.m_read(section, EqPresetLibraryModel())
             return EqPresetLibraryModel(
                 library.m_get_own(), library.m_get_hidden_builtins(), problems
             )
@@ -87,6 +94,21 @@ class EqPresetSectionReader:
         finally:
             pass
 
+    @staticmethod
+    def c_ListTitles(entries: list[object]) -> list[str]:
+        """Return the names in a list of saved presets, also of those that cannot be used."""
+        try:
+            titles = (
+                entry.get(EqPresetLibraryConstants.KEY_TITLE)
+                for entry in entries
+                if isinstance(entry, dict)
+            )
+            return [title.strip() for title in titles if isinstance(title, str)]
+        except Exception as exc:
+            raise ValueError("Failed to list the preset names") from exc
+        finally:
+            pass
+
     def __m_add_own(self, entries: object, library: EqPresetLibraryModel) -> EqPresetLibraryModel:
         """Return library with every usable own preset of the list."""
         try:
@@ -109,6 +131,8 @@ class EqPresetSectionReader:
                         entry_path, entry, EqPresetLibraryConstants.MSG_DUPLICATE_ID
                     )
                     continue
+                if self.__m_can_rename and library.s_IsBuiltinTitle(preset.m_get_title()):
+                    preset = library.m_with_free_title(preset, self.c_ListTitles(entries))
                 added = library.m_with_own(preset)
                 grown = added.m_get_data()
                 if added.m_is_err() or grown is None:
