@@ -129,11 +129,9 @@ class UsageProfileCatalog:
         """Return the pitch the equalizer preset in use is for; GENERAL when it names none."""
         try:
             name = active_preset or ""
-            pitch = name.rpartition(":")[2]
-            is_own = name.startswith(EqPresetLibraryConstants.ACTIVE_OWN_PREFIX)
-            if is_own or pitch not in set(VoicePitch):
+            if name.startswith(EqPresetLibraryConstants.ACTIVE_OWN_PREFIX):
                 return VoicePitch.GENERAL
-            return VoicePitch(pitch)
+            return VoicePitch.s_TryFromStr(name.rpartition(":")[2]) or VoicePitch.GENERAL
         except Exception as exc:
             raise ValueError(f"No voice pitch in {active_preset!r}") from exc
         finally:
