@@ -1,6 +1,6 @@
 """Enumerations of the ResonantVAD-CNN training toolchain."""
 
-from enum import Enum
+from enum import Enum, IntEnum
 
 
 class ManifestRole(Enum):
@@ -19,3 +19,11 @@ class VocalStyle(Enum):
     NORMAL = "normal"
     WHISPER = "whisper"
     YELL = "yell"
+
+
+class CheckpointBasis(IntEnum):
+    """What the loss of the kept checkpoint was measured on; a lower member is the stronger one."""
+
+    VALIDATION = 0
+    TRAINING_LOSS = 1
+    NONE = 2
