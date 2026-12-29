@@ -3,8 +3,7 @@ import { HpfUiConstants, type HpfSlope } from '../constants/hpfUiConstants.ts';
 import { HPF_THEME } from '../constants/eqTheme.ts';
 import { scaleCanvas } from './canvasScale.ts';
 import { hpfGainDb } from './hpfResponse.ts';
-
-const PLOT_DECADES = Math.log10(HpfUiConstants.PLOT_MAX_HZ / HpfUiConstants.PLOT_MIN_HZ);
+import { logRatio, logValue } from './logScale.ts';
 
 /** Draw the response of the high-pass over a logarithmic frequency axis. */
 export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff: number, slope: HpfSlope, q: number): void {
@@ -20,13 +19,13 @@ export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff: number, s
   ctx.lineWidth = HpfUiConstants.CURVE_LINE_PX;
   ctx.beginPath();
   for (let x = 0; x <= w; x++) {
-    const frequency = HpfUiConstants.PLOT_MIN_HZ * 10 ** ((x / w) * PLOT_DECADES);
+    const frequency = logValue(x / w, HpfUiConstants.PLOT_MIN_HZ, HpfUiConstants.PLOT_MAX_HZ);
     const gain = hpfGainDb(frequency, cutoff, slope, q);
     const y = ((HpfUiConstants.PLOT_TOP_DB - gain) / (HpfUiConstants.PLOT_TOP_DB - HpfUiConstants.PLOT_BOTTOM_DB)) * h;
     ctx.lineTo(x, y);
   }
   ctx.stroke();
-  const cutoffX = (Math.log10(cutoff / HpfUiConstants.PLOT_MIN_HZ) / PLOT_DECADES) * w;
+  const cutoffX = logRatio(cutoff, HpfUiConstants.PLOT_MIN_HZ, HpfUiConstants.PLOT_MAX_HZ) * w;
   ctx.strokeStyle = HPF_THEME.cutoffLine;
   ctx.setLineDash([HpfUiConstants.CUTOFF_DASH_PX, HpfUiConstants.CUTOFF_DASH_PX]);
   ctx.beginPath();

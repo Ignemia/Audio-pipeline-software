@@ -3,7 +3,7 @@ import { API_PATHS } from '../constants/apiPaths.ts';
 import { PITCH_ORDER, PRESET_TEXT, type VoicePitch } from '../constants/eqPresetConstants.ts';
 import { isEqCurveType } from '../constants/eqCurveTypes.ts';
 import { MAX_BANDS, MIN_BANDS } from '../constants/eqLimits.ts';
-import { list, record, text } from './apiValues.ts';
+import { list, numberList, record, text } from './apiValues.ts';
 import type { EqPresetCurve, EqPresetLibrary } from './eqPresets.ts';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp.ts';
 
@@ -14,9 +14,8 @@ export type LibraryReply =
 
 /** A list of exactly `length` finite numbers, or null. */
 function numbersOf(value: unknown, length: number): number[] | null {
-  return Array.isArray(value) && value.length === length && value.every((item) => Number.isFinite(item))
-    ? (value as number[])
-    : null;
+  const numbers = numberList(value);
+  return numbers?.length === length ? numbers : null;
 }
 
 /** The gains per pitch of a built-in preset; null without any, or with a wrong one. */
@@ -50,7 +49,7 @@ function parseCurve(value: unknown): EqPresetCurve | null {
 /** The `data` of a library reply; null when anything in it cannot be read. */
 export function parseLibrary(data: unknown): EqPresetLibrary | null {
   const raw = record(data);
-  const frequencies = Array.isArray(raw.frequencies) ? numbersOf(raw.frequencies, raw.frequencies.length) : null;
+  const frequencies = numberList(raw.frequencies);
   if (!frequencies || frequencies.length < MIN_BANDS || frequencies.some((hz) => hz <= 0)) return null;
   if (!Array.isArray(raw.presets) || !Array.isArray(raw.own)) return null;
   const library: EqPresetLibrary = { frequencies, presets: [], own: [] };

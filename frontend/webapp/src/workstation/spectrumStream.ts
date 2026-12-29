@@ -2,6 +2,7 @@
 // rebuilt on every preset change. No application state is read here; see spectrumFeed.ts.
 import { API_PATHS } from '../constants/apiPaths.ts';
 import { SPECTRUM_FALL_STEP_DB, SPECTRUM_FALL_STEP_MS, SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS } from '../constants/pollingConstants.ts';
+import { numberList } from './apiValues.ts';
 import { ReconnectingEventSource, type EventStreamDeps } from './reconnectingEventSource.ts';
 import { SPECTRUM_SILENCE_DB } from './spectrumLayer.ts';
 
@@ -30,16 +31,15 @@ export interface SpectrumConditions {
 /** Gets every picture, and whether the connection is refused or lost. */
 export type SpectrumListener = (frame: SpectrumFrame | null, failed: boolean) => void;
 
-/** True for a list of finite numbers only. */
-const isNumberList = (value: unknown): value is number[] => Array.isArray(value) && value.every((item) => Number.isFinite(item));
-
 /** A message of the known version with lists of one length, or null. */
 export function parseSpectrumMessage(raw: string): SpectrumFrame | null {
   try {
     const data = JSON.parse(raw) as Record<string, unknown> | null;
     if (!data || data.v !== SPECTRUM_PACKET_VERSION || typeof data.seq !== 'number' || typeof data.active !== 'boolean') return null;
-    const { freqs_hz: freqs, before_db: before, after_db: after } = data;
-    if (!isNumberList(freqs) || !isNumberList(before) || !isNumberList(after)) return null;
+    const freqs = numberList(data.freqs_hz);
+    const before = numberList(data.before_db);
+    const after = numberList(data.after_db);
+    if (!freqs || !before || !after) return null;
     if (before.length !== freqs.length || after.length !== freqs.length || freqs.some((hz) => hz <= 0)) return null;
     return { seq: data.seq, active: data.active, freqs, before, after };
   } catch {

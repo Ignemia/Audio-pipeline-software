@@ -1,6 +1,7 @@
 // Minimal fetch wrapper for the app's API: no-store GETs, JSON bodies.
 import { CHANGE_TIMEOUT_MS, READ_TIMEOUT_MS } from '../constants/pollingConstants.ts';
 import { NO_ANSWER_PREVIEW_TOAST } from '../constants/toastConstants.ts';
+import { recordOrNull } from './apiValues.ts';
 
 /** The answer to one request. */
 export interface ApiResult {
@@ -30,8 +31,7 @@ export async function apiCall(method: string, path: string, body?: unknown): Pro
 
 /** The data of an answer; null without one. */
 export function dataOf(result: ApiResult): Record<string, unknown> | null {
-  const d = result.json ? result.json.data : null;
-  return d && typeof d === 'object' ? (d as Record<string, unknown>) : null;
+  return recordOrNull(result.json?.data);
 }
 
 /** True when the app did what the request asked for: the one rule for every answer. */
