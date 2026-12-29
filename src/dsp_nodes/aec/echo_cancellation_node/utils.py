@@ -131,23 +131,6 @@ def Aec_Apply_Validated_Param(
         pass
 
 
-def Aec_Held_Db(
-    pbfdaf: PbfdafEchoCanceller,
-    post: SpectralPostFilterService,
-    aec_on: bool,
-    derev_on: bool,
-) -> tuple[float, float]:
-    """Return the (ERLE, dereverb reduction) dB to show while a block completes no new hop."""
-    try:
-        erle_db = pbfdaf.m_get_erle_db() if aec_on else DspConstants.ZERO
-        derev_db = post.m_get_dereverb_reduction_db() if derev_on else DspConstants.ZERO
-        return (erle_db, derev_db)
-    except Exception:
-        return (DspConstants.ZERO, DspConstants.ZERO)
-    finally:
-        pass
-
-
 def Aec_Clear_Reference_History(
     delay_est: BulkDelayEstimator,
     dtd: DoubleTalkDetector,
@@ -215,8 +198,6 @@ def Aec_Publish_Active_Telemetry(
     ref_slice: np.ndarray,
     ref_active: bool,
     aec_effective: bool,
-    erle_db: float,
-    derev_db: float,
     delay_est: BulkDelayEstimator,
     dtd: DoubleTalkDetector,
     pbfdaf: PbfdafEchoCanceller,
@@ -227,6 +208,8 @@ def Aec_Publish_Active_Telemetry(
         ref_dbfs = LevelMeter.s_RmsDbfs(ref_slice)
         locked = delay_est.m_is_locked()
         is_dtd = dtd.m_is_double_talk()
+        erle_db = pbfdaf.m_get_erle_db() if aec_effective else DspConstants.ZERO
+        derev_db = post.m_get_dereverb_reduction_db()
         telemetry.m_set_custom_metric(
             AecTelemetryKeys.LOOPBACK_DBFS, round(ref_dbfs, AecConstants.METRIC_DECIMALS)
         )
