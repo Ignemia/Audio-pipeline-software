@@ -1,4 +1,5 @@
 // Minimal fetch wrapper for the app's API: no-store GETs, JSON bodies.
+import { CHANGE_TIMEOUT_MS, READ_TIMEOUT_MS } from '../constants/pollingConstants.ts';
 import { NO_ANSWER_PREVIEW_TOAST } from '../constants/toastConstants.ts';
 
 /** The answer to one request. */
@@ -8,9 +9,10 @@ export interface ApiResult {
   json: Record<string, unknown> | null;
 }
 
-/** Send one request and read its JSON answer. */
+/** Send one request and read its JSON answer. Throws when nothing answers, or not in time. */
 export async function apiCall(method: string, path: string, body?: unknown): Promise<ApiResult> {
-  const init: RequestInit = { method, cache: 'no-store' };
+  const signal = AbortSignal.timeout(method === 'GET' ? READ_TIMEOUT_MS : CHANGE_TIMEOUT_MS);
+  const init: RequestInit = { method, cache: 'no-store', signal };
   if (body !== undefined) {
     init.headers = { 'Content-Type': 'application/json' };
     init.body = JSON.stringify(body);
@@ -20,6 +22,7 @@ export async function apiCall(method: string, path: string, body?: unknown): Pro
   try {
     json = (await res.json()) as Record<string, unknown>;
   } catch {
+    if (signal.aborted) throw signal.reason; // the rest of the answer never came
     json = null;
   }
   return { ok: res.ok, status: res.status, json };
@@ -55,9 +58,10 @@ export function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Why an action failed, in words for the user: a request that nothing answers throws a TypeError. */
+/** Why an action failed, in words for the user: a request that nothing answers throws a TypeError or runs out of time. */
 export function failureText(err: unknown): string {
-  return err instanceof TypeError ? NO_ANSWER_PREVIEW_TOAST : errorText(err);
+  const isUnanswered = err instanceof TypeError || (err instanceof Error && err.name === 'TimeoutError');
+  return isUnanswered ? NO_ANSWER_PREVIEW_TOAST : errorText(err);
 }
 
 /** Stands in for the reason when the app gives none. */

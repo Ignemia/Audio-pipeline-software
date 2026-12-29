@@ -3,13 +3,28 @@ import { onBeforeUnmount, onMounted } from 'vue';
 
 /** A repeated task that can be started and stopped. */
 export interface Poller {
+  /** Run the task now, unless it still runs. */
+  ask: () => void;
   start: () => void;
   stop: () => void;
 }
 
-/** A timer that runs the task until it is stopped. */
+/** A timer that runs the task until it is stopped; while one run waits for its answer no other starts. */
 export function createPoller(task: () => unknown, intervalMs: number): Poller {
   let timer: number | null = null;
+  let isAsking = false;
+  /** Run the task and wait for its end. */
+  const run = async (): Promise<void> => {
+    if (isAsking) return;
+    isAsking = true;
+    try {
+      await task();
+    } finally {
+      isAsking = false;
+    }
+  };
+  /** Run the task; nobody waits for it. */
+  const ask = (): void => void run();
   /** Stop the timer, if one runs. */
   const stop = (): void => {
     if (timer !== null) window.clearInterval(timer);
@@ -18,9 +33,9 @@ export function createPoller(task: () => unknown, intervalMs: number): Poller {
   /** Start a fresh timer. */
   const start = (): void => {
     stop();
-    timer = window.setInterval(() => void task(), intervalMs);
+    timer = window.setInterval(ask, intervalMs);
   };
-  return { start, stop };
+  return { ask, start, stop };
 }
 
 /** In a component: ask once when it opens, then regularly until it closes. */
@@ -28,7 +43,7 @@ export function usePolling(task: () => unknown, intervalMs: number, isWanted: ()
   const poller = createPoller(task, intervalMs);
   onMounted(() => {
     if (!isWanted()) return;
-    void task();
+    poller.ask();
     poller.start();
   });
   onBeforeUnmount(poller.stop);

@@ -49,7 +49,7 @@ function startTelemetryPolling(): boolean {
   if (isPolling) return true;
   isPolling = true;
   telemetryPoller.start();
-  void pollTelemetry();
+  telemetryPoller.ask();
   return true;
 }
 
