@@ -29,9 +29,9 @@ const detMode = computed(() => props.nodeState.detectMode || GateUiConstants.DET
 const formatWholeHz = (value: number): string => `${Math.round(value)} Hz`;
 
 const sidechainSliders = computed(() => [
-  nodeSlider(props.nodeState, { id: 'val-gate-rms-win', label: 'RMS Integration Window', help: 'gate_rms_window', key: 'rmsWindowMs', min: 2, max: 50, step: 0.5 }, 15, (value) => `${value.toFixed(1)} ms`),
-  nodeSlider(props.nodeState, { id: 'val-gate-sc-hpf', label: 'Sidechain High-Pass', help: 'gate_sc_hpf', key: 'sidechainHpfHz', min: 20, max: 500, step: 10 }, 250, formatWholeHz),
-  nodeSlider(props.nodeState, { id: 'val-gate-sc-lpf', label: 'Sidechain Low-Pass', help: 'gate_sc_lpf', key: 'sidechainLpfHz', min: 1500, max: 20000, step: 100 }, 4500, formatWholeHz),
+  nodeSlider(props.nodeState, { id: 'val-gate-rms-win', label: 'RMS Integration Window', help: 'gate_rms_window', key: 'rmsWindowMs', ...GateUiConstants.RMS_WINDOW_SLIDER }, 15, (value) => `${value.toFixed(1)} ms`),
+  nodeSlider(props.nodeState, { id: 'val-gate-sc-hpf', label: 'Sidechain High-Pass', help: 'gate_sc_hpf', key: 'sidechainHpfHz', ...GateUiConstants.SIDECHAIN_HPF_SLIDER }, 250, formatWholeHz),
+  nodeSlider(props.nodeState, { id: 'val-gate-sc-lpf', label: 'Sidechain Low-Pass', help: 'gate_sc_lpf', key: 'sidechainLpfHz', ...GateUiConstants.SIDECHAIN_LPF_SLIDER }, 4500, formatWholeHz),
 ]);
 
 /** In Basic the close level follows the open level. */
@@ -52,7 +52,7 @@ function onBasicThresh(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Noise Sensitivity (Threshold)</span><HelpBtn help-key="gate_thresh" /></span>
             <span id="val-thresh" class="ra-param-val">{{ n(nodeState.thresh).toFixed(1) }} dB</span>
           </div>
-          <input id="slider-gate-thresh" type="range" class="ra-param-slider" min="-54" max="-30" step="1" :value="nodeState.thresh" @input="onBasicThresh">
+          <input id="slider-gate-thresh" type="range" class="ra-param-slider" v-bind="GateUiConstants.BASIC_THRESH_SLIDER" :value="nodeState.thresh" @input="onBasicThresh">
           <div class="ra-param-scale">
             <span>Quiet Room (-54 dB)</span>
             <span>Normal (-48 dB)</span>
@@ -87,21 +87,21 @@ function onBasicThresh(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Open Threshold</span><HelpBtn help-key="gate_thresh" /></span>
             <span id="val-thresh" class="ra-param-val">{{ n(nodeState.thresh).toFixed(1) }} dB</span>
           </div>
-          <input id="slider-gate-thresh" type="range" class="ra-param-slider" min="-80" max="0" step="0.5" :value="nodeState.thresh" @input="nodeState.thresh = parseFloat(val($event))">
+          <input id="slider-gate-thresh" type="range" class="ra-param-slider" v-bind="GateUiConstants.THRESH_SLIDER" :value="nodeState.thresh" @input="nodeState.thresh = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Close Hysteresis</span><HelpBtn help-key="gate_close_thresh" /></span>
             <span id="val-close-thresh" class="ra-param-val">{{ n(nodeState.closeThresh).toFixed(1) }} dB</span>
           </div>
-          <input id="slider-gate-close-thresh" type="range" class="ra-param-slider" min="-80" max="0" step="0.5" :value="nodeState.closeThresh" @input="nodeState.closeThresh = parseFloat(val($event))">
+          <input id="slider-gate-close-thresh" type="range" class="ra-param-slider" v-bind="GateUiConstants.THRESH_SLIDER" :value="nodeState.closeThresh" @input="nodeState.closeThresh = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Floor Attenuation</span><HelpBtn help-key="gate_floor" /></span>
             <span id="val-floor" class="ra-param-val">{{ nodeState.floor }} dB</span>
           </div>
-          <input type="range" class="ra-param-slider" min="-96" max="0" step="1" :value="nodeState.floor" @input="nodeState.floor = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.FLOOR_SLIDER" :value="nodeState.floor" @input="nodeState.floor = parseInt(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -120,28 +120,28 @@ function onBasicThresh(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Attack Time</span><HelpBtn help-key="gate_attack" /></span>
             <span id="val-attack" class="ra-param-val">{{ n(nodeState.attack).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0.5" max="50" step="0.5" :value="nodeState.attack" @input="nodeState.attack = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.ATTACK_SLIDER" :value="nodeState.attack" @input="nodeState.attack = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Pre-Open (Lookahead)</span><HelpBtn help-key="gate_lookahead" /></span>
             <span id="val-gate-lookahead-adv" class="ra-param-val">{{ n(nodeState.lookaheadMs).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" max="50" step="0.5" :value="n(nodeState.lookaheadMs)" @input="nodeState.lookaheadMs = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.LOOKAHEAD_SLIDER" :value="n(nodeState.lookaheadMs)" @input="nodeState.lookaheadMs = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Hold Duration</span><HelpBtn help-key="gate_hold" /></span>
             <span id="val-hold" class="ra-param-val">{{ nodeState.hold }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" max="500" step="5" :value="nodeState.hold" @input="nodeState.hold = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.HOLD_SLIDER" :value="nodeState.hold" @input="nodeState.hold = parseInt(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Release Time</span><HelpBtn help-key="gate_release" /></span>
             <span id="val-release" class="ra-param-val">{{ nodeState.release }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="10" max="1000" step="5" :value="nodeState.release" @input="nodeState.release = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.RELEASE_SLIDER" :value="nodeState.release" @input="nodeState.release = parseInt(val($event))">
         </div>
       </template>
       <template #detection>

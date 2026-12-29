@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
@@ -52,7 +53,7 @@ function onStrength(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Active Cancellation Depth (Strength)</span><HelpBtn help-key="anc_filter_strength" /></span>
             <span id="val-anc-depth" class="ra-param-val">{{ nodeState.strength }}% ({{ n(nodeState.depthDb).toFixed(1) }} dB)</span>
           </div>
-          <input type="range" class="ra-param-slider" min="20" max="100" step="1" :value="nodeState.strength" @input="onStrength">
+          <input type="range" class="ra-param-slider" v-bind="AncUiConstants.STRENGTH_SLIDER" :value="nodeState.strength" @input="onStrength">
           <div class="ra-param-scale">
             <span>Subtle (-6 dB)</span>
             <span>Balanced (-18 dB)</span>
@@ -76,14 +77,14 @@ function onStrength(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Fine Phase Alignment</span><HelpBtn help-key="anc_filter_phase" /></span>
             <span id="val-anc-phase" class="ra-param-val">{{ signedText(n(nodeState.phaseAlign)) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="-3" max="3" step="0.1" :value="nodeState.phaseAlign" @input="nodeState.phaseAlign = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="AncUiConstants.PHASE_ALIGN_SLIDER" :value="nodeState.phaseAlign" @input="nodeState.phaseAlign = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Voice Bleed Protection</span><HelpBtn help-key="anc_filter_leak" /></span>
             <span id="val-anc-leak" class="ra-param-val">{{ nodeState.leakProtect }}%</span>
           </div>
-          <input type="range" class="ra-param-slider" min="10" max="90" step="5" :value="nodeState.leakProtect" @input="nodeState.leakProtect = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="AncUiConstants.LEAK_PROTECT_SLIDER" :value="nodeState.leakProtect" @input="nodeState.leakProtect = parseInt(val($event))">
         </div>
       </template>
     </SubTabs>
@@ -116,14 +117,14 @@ function onStrength(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Learning Step Size (&mu;)</span><HelpBtn help-key="anc_step" /></span>
             <span id="val-anc-mu" class="ra-param-val">{{ n(nodeState.muStep).toFixed(3) }}</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0.005" max="0.05" step="0.002" :value="nodeState.muStep" @input="nodeState.muStep = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="AncUiConstants.MU_STEP_SLIDER" :value="nodeState.muStep" @input="nodeState.muStep = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Spectral Oversubtraction (&alpha;)</span><HelpBtn help-key="anc_oversubtraction" /></span>
             <span id="val-anc-alpha" class="ra-param-val">{{ alpha.toFixed(2) }}</span>
           </div>
-          <input type="range" class="ra-param-slider" min="1.0" max="2.5" step="0.05" value="1.40" @input="alpha = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="AncUiConstants.ALPHA_SLIDER" value="1.40" @input="alpha = parseFloat(val($event))">
         </div>
       </template>
     </SubTabs>

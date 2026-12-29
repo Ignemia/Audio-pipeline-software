@@ -41,7 +41,7 @@ function setNum(key: string, event: Event): void {
             <span class="ra-param-name-wrap"><span>Ambient Gain Trim</span><HelpBtn help-key="anc_input_trim" /></span>
             <span id="val-ancin-trim" class="ra-param-val">{{ signedText(toNumber(nodeState.trim)) }} dB</span>
           </div>
-          <input type="range" class="ra-param-slider" min="-24" max="18" step="0.5" :value="nodeState.trim" @input="setNum('trim', $event)">
+          <input type="range" class="ra-param-slider" v-bind="AncUiConstants.TRIM_SLIDER" :value="nodeState.trim" @input="setNum('trim', $event)">
         </div>
       </template>
       <template #alignment>
@@ -50,7 +50,7 @@ function setNum(key: string, event: Event): void {
             <span class="ra-param-name-wrap"><span>Physical Delay Compensation</span><HelpBtn help-key="anc_input_delay" /></span>
             <span id="val-ancin-delay" class="ra-param-val">{{ toNumber(nodeState.delayComp).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" :max="AncUiConstants.MAX_DELAY_COMP_MS" step="0.1" :value="nodeState.delayComp" @input="setNum('delayComp', $event)">
+          <input type="range" class="ra-param-slider" v-bind="AncUiConstants.DELAY_COMP_SLIDER" :value="nodeState.delayComp" @input="setNum('delayComp', $event)">
           <div class="ra-form-hint ra-param-note">
             Est. Mic Spacing: <strong id="val-ancin-dist" class="ra-param-note__value">{{ (spacingCm() / 100).toFixed(2) }}m (~{{ Math.round(spacingCm()) }}cm)</strong>
           </div>
@@ -108,7 +108,7 @@ function setNum(key: string, event: Event): void {
             <span class="ra-param-name-wrap"><span>Exact Fine Delay (Samples)</span><HelpBtn help-key="anc_fine_delay" /></span>
             <span id="val-ancin-spl" class="ra-param-val">{{ delaySamples() }} spl</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" :max="AncUiConstants.MAX_DELAY_COMP_MS * AncUiConstants.SAMPLES_PER_MS" step="1" :value="delaySamples()"
+          <input type="range" class="ra-param-slider" v-bind="AncUiConstants.DELAY_SAMPLES_SLIDER" :value="delaySamples()"
             @input="nodeState.delayComp = parseInt(($event.target as HTMLInputElement).value) / AncUiConstants.SAMPLES_PER_MS">
         </div>
         <div class="ra-param-card ra-param-card--wide">
