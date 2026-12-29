@@ -57,19 +57,9 @@
       "change": "existing",
       "layer": "config",
       "module": "src/config/default_settings_factory/default_settings_factory.py",
-      "doc": "Single source of truth for factory-default node params, positions, and topology.",
+      "doc": "Single source of truth for factory-default node params, positions, and topology. s_UtcNowIso was replaced by UtcClock.s_NowIso and s_ToDomNodeId by NodeIdNormalizer.s_ToDomNodeId.",
       "attributes": [],
       "methods": [
-        {
-          "name": "s_UtcNowIso",
-          "signature": "() -> str",
-          "doc": "Return current UTC ISO-8601 timestamp string."
-        },
-        {
-          "name": "s_ToDomNodeId",
-          "signature": "(raw_id: str) -> str",
-          "doc": "Convert canonical node_id (e.g. 'anc_input') into DOM ID ('node-anc-input')."
-        },
         {
           "name": "s_CreateDefaultNodes",
           "signature": "() -> dict[str, NodeSettingsModel]",
@@ -92,7 +82,7 @@
         },
         {
           "name": "s_CreateDefaultDocument",
-          "signature": "() -> 'UserSettingsDocument'",
+          "signature": "() -> UserSettingsDocument",
           "doc": "Build complete factory-default UserSettingsDocument."
         }
       ]
@@ -103,18 +93,13 @@
       "change": "existing",
       "layer": "config",
       "module": "src/config/global_settings_model/global_settings_model.py",
-      "doc": "Validated global workstation settings snapshot.",
+      "doc": "Validated global workstation settings snapshot. m_get_active_overarching was removed later.",
       "attributes": [],
       "methods": [
         {
           "name": "m_get_app_mode",
           "signature": "() -> NodeConfigMode",
           "doc": "Return primary workstation config mode (BASIC or ADVANCED)."
-        },
-        {
-          "name": "m_get_active_overarching",
-          "signature": "() -> OverarchingPresetId",
-          "doc": "Return active overarching pipeline preset identifier."
         },
         {
           "name": "m_get_input_device_name",
@@ -149,7 +134,7 @@
       "change": "existing",
       "layer": "config",
       "module": "src/config/node_settings_model/node_settings_model.py",
-      "doc": "Per-node configuration snapshot.",
+      "doc": "Per-node configuration snapshot. m_is_bypassed and m_clone were removed later.",
       "attributes": [],
       "methods": [
         {
@@ -161,11 +146,6 @@
           "name": "m_is_enabled",
           "signature": "() -> bool",
           "doc": "Return True if node is active (not bypassed)."
-        },
-        {
-          "name": "m_is_bypassed",
-          "signature": "() -> bool",
-          "doc": "Return True if node is bypassed."
         },
         {
           "name": "m_get_mode",
@@ -183,13 +163,8 @@
           "doc": "Return deep copy of node parameter dictionary."
         },
         {
-          "name": "m_clone",
-          "signature": "() -> 'NodeSettingsModel'",
-          "doc": "Return an independent copy of this NodeSettingsModel."
-        },
-        {
           "name": "m_with_updates",
-          "signature": "(enabled: bool | None=None, mode: NodeConfigMode | None=None, params: dict[str, object] | None=None, active_preset: str | None=None, clear_active_preset: bool=False) -> 'NodeSettingsModel'",
+          "signature": "(enabled: bool | None=None, mode: NodeConfigMode | None=None, params: dict[str, object] | None=None, active_preset: str | None | PresetChange=PresetChange.KEEP) -> 'NodeSettingsModel'",
           "doc": "Return updated NodeSettingsModel merging supplied fields."
         }
       ]
@@ -251,7 +226,7 @@
       "change": "existing",
       "layer": "config",
       "module": "src/config/i_settings_repository/i_settings_repository.py",
-      "doc": "Abstract repository contract decoupling state store from storage medium.",
+      "doc": "Abstract repository contract decoupling state store from storage medium. m_exists and m_delete were removed later.",
       "attributes": [],
       "methods": [
         {
@@ -261,18 +236,8 @@
         },
         {
           "name": "m_save",
-          "signature": "(document: UserSettingsDocument) -> ServiceResult[Path | None]",
+          "signature": "(document: UserSettingsDocument) -> ServiceResult[SettingsSaveOutcome]",
           "doc": "Persist settings document cleanly and atomically."
-        },
-        {
-          "name": "m_exists",
-          "signature": "() -> bool",
-          "doc": "Return True if a persisted settings payload currently exists."
-        },
-        {
-          "name": "m_delete",
-          "signature": "() -> ServiceResult[bool]",
-          "doc": "Delete persisted settings payload from storage."
         },
         {
           "name": "m_get_location_descriptor",
@@ -287,7 +252,7 @@
       "change": "existing",
       "layer": "config",
       "module": "src/config/local_json_settings_repository/local_json_settings_repository.py",
-      "doc": "Crash-safe local JSON repository using atomic .tmp + fsync + .bak rotation.",
+      "doc": "Crash-safe local JSON repository using atomic .tmp + fsync + .bak rotation. m_exists and m_delete were removed later.",
       "attributes": [],
       "methods": [
         {
@@ -306,24 +271,14 @@
           "doc": "Return string representation of primary settings.json path."
         },
         {
-          "name": "m_exists",
-          "signature": "() -> bool",
-          "doc": "Return True if primary settings.json exists on disk."
-        },
-        {
           "name": "m_load",
           "signature": "() -> ServiceResult[SettingsLoadOutcome]",
           "doc": "Load primary settings.json, quarantining corruption and recovering from .bak."
         },
         {
           "name": "m_save",
-          "signature": "(document: UserSettingsDocument) -> ServiceResult[Path | None]",
+          "signature": "(document: UserSettingsDocument) -> ServiceResult[SettingsSaveOutcome]",
           "doc": "Atomically persist document to settings.json while rotating valid prior to .bak."
-        },
-        {
-          "name": "m_delete",
-          "signature": "() -> ServiceResult[bool]",
-          "doc": "Remove primary, backup, and temporary settings files from disk."
         }
       ]
     },
@@ -333,7 +288,7 @@
       "change": "existing",
       "layer": "config",
       "module": "src/config/in_memory_settings_repository/in_memory_settings_repository.py",
-      "doc": "Ephemeral thread-safe in-memory repository for unit tests and --no-persist runs.",
+      "doc": "Ephemeral thread-safe in-memory repository for unit tests and --no-persist runs. m_exists and m_delete were removed later.",
       "attributes": [],
       "methods": [
         {
@@ -343,18 +298,8 @@
         },
         {
           "name": "m_save",
-          "signature": "(document: UserSettingsDocument) -> ServiceResult[Path | None]",
+          "signature": "(document: UserSettingsDocument) -> ServiceResult[SettingsSaveOutcome]",
           "doc": "Store a cloned snapshot in memory."
-        },
-        {
-          "name": "m_exists",
-          "signature": "() -> bool",
-          "doc": "Return True if an in-memory settings snapshot has been saved."
-        },
-        {
-          "name": "m_delete",
-          "signature": "() -> ServiceResult[bool]",
-          "doc": "Clear saved in-memory snapshot."
         },
         {
           "name": "m_get_location_descriptor",
@@ -390,7 +335,7 @@
       "change": "existing",
       "layer": "config",
       "module": "src/config/pipeline_state_store_service/pipeline_state_store_service.py",
-      "doc": "Thread-safe workstation state store with debounced layout persistence (zero RT locks).",
+      "doc": "Thread-safe workstation state store with debounced layout persistence (zero RT locks). Its two update methods were replaced by m_update_document and m_store_document.",
       "attributes": [],
       "methods": [
         {
@@ -424,14 +369,14 @@
           "doc": "Flush pending changes only if generation matches and store is not shut down."
         },
         {
-          "name": "m_update_global_settings",
-          "signature": "(patch: dict[str, object], propagate_mode: bool=True) -> ServiceResult[GlobalSettingsModel]",
-          "doc": "Update global settings, optionally propagate app_mode to all nodes, and flush."
+          "name": "m_update_document",
+          "signature": "(change: Callable[[UserSettingsDocument], ServiceResult[UserSettingsDocument]], saving: SettingsSaving=SettingsSaving.NOW) -> ServiceResult[UserSettingsDocument]",
+          "doc": "Change the document in one step and save it; a refused change changes nothing."
         },
         {
-          "name": "m_update_node_settings",
-          "signature": "(node_id: str, enabled: bool | None=None, mode: NodeConfigMode | None=None, params: dict[str, object] | None=None, active_preset: str | None=None, clear_active_preset: bool=False) -> ServiceResult[NodeSettingsModel]",
-          "doc": "Update a single node's local settings (never affects siblings) and flush."
+          "name": "m_store_document",
+          "signature": "(document: UserSettingsDocument, saving: SettingsSaving=SettingsSaving.NOW) -> ServiceResult[UserSettingsDocument]",
+          "doc": "Make a finished document the current one and save it; NOW_OR_NEXT if it is live."
         }
       ]
     },
@@ -462,7 +407,7 @@
       "change": "existing",
       "layer": "api",
       "module": "src/api/settings_controller/settings_controller.py",
-      "doc": "Exposes /api/settings* and /api/layout for full local settings persistence and reset.",
+      "doc": "Exposes /api/settings* and /api/layout for full local settings persistence and reset. Applying an imported document was moved later to SettingsApplyService.",
       "attributes": [],
       "methods": [
         {
@@ -499,7 +444,50 @@
           "name": "m_import_settings",
           "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "Tolerantly merge an exported or hand-edited file onto current settings."
-        },
+        }
+      ]
+    },
+    {
+      "name": "UtcClock",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "common",
+      "module": "src/common/utc_clock/utc_clock.py",
+      "doc": "Reads the current time in UTC as text.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_NowIso",
+          "signature": "() -> str",
+          "doc": "Return current UTC ISO-8601 timestamp string."
+        }
+      ]
+    },
+    {
+      "name": "NodeIdNormalizer",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "common",
+      "module": "src/common/node_id_normalizer/node_id_normalizer.py",
+      "doc": "Converts the web app's node names ('node-anc-input') to canonical ids ('anc_input').",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ToDomNodeId",
+          "signature": "(raw_id: str) -> str",
+          "doc": "Convert a canonical id ('anc_input') into the web app's name ('node-anc-input')."
+        }
+      ]
+    },
+    {
+      "name": "SettingsApplyService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_apply_service/settings_apply_service.py",
+      "doc": "Replaces, resets and imports the settings, live and saved, one request at a time.",
+      "attributes": [],
+      "methods": [
         {
           "name": "m_apply_imported_document",
           "signature": "(document: UserSettingsDocument) -> ServiceResult[dict[str, object]]",
@@ -580,6 +568,30 @@
       "dst": "PipelineStateStoreService",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "DefaultSettingsFactory",
+      "dst": "UtcClock",
+      "kind": "uses",
+      "label": "time of a new document"
+    },
+    {
+      "src": "DefaultSettingsFactory",
+      "dst": "NodeIdNormalizer",
+      "kind": "uses",
+      "label": "page names of nodes"
+    },
+    {
+      "src": "SettingsController",
+      "dst": "SettingsApplyService",
+      "kind": "composes",
+      "label": "imports through"
+    },
+    {
+      "src": "SettingsApplyService",
+      "dst": "PipelineStateStoreService",
+      "kind": "uses",
+      "label": "stores through"
     }
   ],
   "sequences": [

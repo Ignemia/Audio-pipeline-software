@@ -26,7 +26,7 @@
       "change": "existing",
       "layer": "dsp_core",
       "module": "src/dsp_core/audio_node/audio_node.py",
-      "doc": "Base contract and lifecycle management for all DSP audio processing nodes.",
+      "doc": "Base contract and lifecycle management for all DSP audio processing nodes. m_set_implementation_status was removed later.",
       "attributes": [],
       "methods": [
         {
@@ -48,11 +48,6 @@
           "name": "m_is_implemented",
           "signature": "() -> bool",
           "doc": "Return True if this node has a real implemented DSP processor."
-        },
-        {
-          "name": "m_set_implementation_status",
-          "signature": "(status: NodeImplementationStatus) -> bool",
-          "doc": "Update node implementation status classification."
         },
         {
           "name": "m_get_param_version",
@@ -128,23 +123,13 @@
       "change": "existing",
       "layer": "dsp_core",
       "module": "src/dsp_core/node_registry/node_registry.py",
-      "doc": "Open/closed node catalog: new nodes register themselves, nothing else changes.",
+      "doc": "Open/closed node catalog: new nodes register themselves, nothing else changes. m_has and m_get_meta were removed later.",
       "attributes": [],
       "methods": [
         {
           "name": "m_register",
-          "signature": "(meta: NodeMeta, factory: INodeFactory) -> ServiceResult[bool]",
+          "signature": "(meta: NodeMeta, factory: INodeFactory, rules: INodeParameterRules | None=None) -> ServiceResult[bool]",
           "doc": "Add a node kind; duplicate ids are rejected."
-        },
-        {
-          "name": "m_has",
-          "signature": "(node_id: str) -> bool",
-          "doc": "Return True when node_id is registered."
-        },
-        {
-          "name": "m_get_meta",
-          "signature": "(node_id: str) -> ServiceResult[NodeMeta]",
-          "doc": "Return metadata for node_id or an error."
         },
         {
           "name": "m_list_meta",
@@ -164,7 +149,7 @@
       "change": "existing",
       "layer": "dsp_core",
       "module": "src/dsp_core/node_telemetry/node_telemetry.py",
-      "doc": "Thread-safe storage and calculation of per-node micro-benchmarks.",
+      "doc": "Thread-safe storage and calculation of per-node micro-benchmarks. m_get_execution_time_ms was removed later; the time is read in ns or µs.",
       "attributes": [],
       "methods": [
         {
@@ -198,11 +183,6 @@
           "doc": "Return last execution time in microseconds."
         },
         {
-          "name": "m_get_execution_time_ms",
-          "signature": "() -> float",
-          "doc": "Return last execution time in milliseconds."
-        },
-        {
           "name": "m_is_bypassed",
           "signature": "() -> bool",
           "doc": "Return True if node was bypassed on the last processing cycle."
@@ -215,14 +195,9 @@
       "change": "existing",
       "layer": "dsp_core",
       "module": "src/dsp_core/node_fault_state/node_fault_state.py",
-      "doc": "Counts consecutive process failures of one node and trips it at the limit.",
+      "doc": "Counts consecutive process failures of one node and trips it at the limit. m_is_bypassing was removed later; m_is_tripped tells that the node is bypassed.",
       "attributes": [],
       "methods": [
-        {
-          "name": "m_is_bypassing",
-          "signature": "(param_version: int) -> bool",
-          "doc": "Return True while tripped; a changed param_version re-arms to half-open."
-        },
         {
           "name": "m_record_failure",
           "signature": "(exc: BaseException, param_version: int) -> bool",
