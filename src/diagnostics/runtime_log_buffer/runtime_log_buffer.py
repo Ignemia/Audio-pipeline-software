@@ -2,6 +2,7 @@
 
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from typing import Any
 
@@ -28,22 +29,29 @@ class RuntimeLogBuffer:
         self,
         capacity: int = DiagnosticsConstants.BUFFER_CAPACITY,
         early_threshold: int = DiagnosticsConstants.EARLY_FLUSH_THRESHOLD,
+        error_reserve: int = DiagnosticsConstants.BUFFER_ERROR_RESERVE,
         wall_clock_ns: Callable[[], int] = time.time_ns,
         mono_clock_ns: Callable[[], int] = time.perf_counter_ns,
     ) -> None:
-        """Create an empty buffer with a record capacity and an early-sync threshold."""
+        """Create an empty buffer with a record capacity and an early-sync threshold.
+
+        error_reserve is how many ERROR/CRITICAL records more than capacity fit.
+        """
         try:
             self.__m_capacity: int = max(1, capacity)
+            self.__m_hard_capacity: int = self.__m_capacity + max(0, error_reserve)
             self.__m_early_threshold: int = max(1, early_threshold)
             self.__m_wall_clock_ns: Callable[[], int] = wall_clock_ns
             self.__m_mono_clock_ns: Callable[[], int] = mono_clock_ns
             self.__m_lock: threading.Lock = threading.Lock()
-            self.__m_main: list[RuntimeLogRecord] = []
-            self.__m_staging: list[RuntimeLogRecord] = []
+            self.__m_main: deque[RuntimeLogRecord] = deque()
+            self.__m_staging: deque[RuntimeLogRecord] = deque()
             self.__m_batch: list[RuntimeLogRecord] = []  # what is being written, in order
             self.__m_writing: bool = False
             self.__m_seq: int = 0
             self.__m_dropped: int = 0
+            self.__m_unreported_drops: int = 0
+            self.__m_has_write_failed: bool = False
         except Exception:
             raise
         finally:
@@ -62,6 +70,7 @@ class RuntimeLogBuffer:
     ) -> bool:
         """Stamp and store one record; at capacity only ERROR/CRITICAL are still accepted.
 
+        When their reserve is full too, the oldest record makes room.
         event_mono_ns (a perf_counter_ns value) back-dates the record to when the event really
         happened (audio-thread events are drained later); 0 means now.
         """
@@ -69,7 +78,7 @@ class RuntimeLogBuffer:
             with self.__m_lock:
                 total = len(self.__m_main) + len(self.__m_staging)
                 if total >= self.__m_capacity and severity not in self.__KEEP_AT_CAPACITY:
-                    self.__m_dropped += 1
+                    self.__m_count_drop_locked()
                     return False
                 self.__m_seq += 1
                 mono_now = self.__m_mono_clock_ns()
@@ -86,20 +95,59 @@ class RuntimeLogBuffer:
                     fields,
                     stack,
                 )
-                if self.__m_writing:
-                    self.__m_staging.append(record)
-                else:
-                    self.__m_main.append(record)
+                target = self.__m_staging if self.__m_writing else self.__m_main
+                target.append(record)
+                self.__m_trim_locked(target)
                 return True
         except Exception:
             return False
         finally:
             pass
 
-    def m_is_flush_due(self) -> bool:
-        """Return True when enough records are buffered to justify syncing before the interval."""
+    def __m_count_drop_locked(self) -> int:
+        """Count one lost record; return how many no log entry told of yet."""
+        try:
+            self.__m_dropped += 1
+            self.__m_unreported_drops += 1
+            return self.__m_unreported_drops
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def __m_trim_locked(self, records: deque[RuntimeLogRecord]) -> bool:
+        """Drop the oldest records above the hard capacity; True when one had to go."""
+        try:
+            is_too_long = len(records) > self.__m_hard_capacity
+            while len(records) > self.__m_hard_capacity:
+                records.popleft()
+                self.__m_count_drop_locked()
+            return is_too_long
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_take_unreported_drops(self) -> int:
+        """Return how many records were lost since the last call."""
         try:
             with self.__m_lock:
+                drops, self.__m_unreported_drops = self.__m_unreported_drops, 0
+                return drops
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_is_flush_due(self) -> bool:
+        """Return True when enough records are buffered to justify syncing before the interval.
+
+        Never after a failed write: each new record would then start the whole failing write again.
+        """
+        try:
+            with self.__m_lock:
+                if self.__m_has_write_failed:
+                    return False
                 return len(self.__m_main) + len(self.__m_staging) >= self.__m_early_threshold
         except Exception:
             return False
@@ -132,10 +180,13 @@ class RuntimeLogBuffer:
                     self.__m_main = self.__m_staging
                 else:
                     cleared = min(max(0, written_count), len(self.__m_batch))
-                    self.__m_main = self.__m_batch[cleared:] + self.__m_staging
+                    self.__m_main = deque(self.__m_batch[cleared:])
+                    self.__m_main.extend(self.__m_staging)
+                    self.__m_trim_locked(self.__m_main)
                 self.__m_batch = []
-                self.__m_staging = []
+                self.__m_staging = deque()
                 self.__m_writing = False
+                self.__m_has_write_failed = not written_ok
                 return cleared
         except Exception:
             return 0

@@ -309,6 +309,14 @@ class RuntimeLog:
                 buffer.m_end_drain(res.m_is_ok(), res.m_get_data() or 0)
                 if res.m_is_err():
                     return ServiceResult.s_Err(res.m_get_message(), code=StatusCode.ERROR)
+                drops = buffer.m_take_unreported_drops()
+                if drops:
+                    RuntimeLog.s_Write(
+                        DspLogSeverity.ERROR,
+                        DiagnosticsConstants.MSG_ENTRIES_DROPPED,
+                        fields={"dropped": drops},
+                        location=RuntimeLog.LOCATION_UNKNOWN,
+                    )
                 RuntimeLog.__c_last_flush_utc = datetime.now(UTC).isoformat(timespec="seconds")
                 return ServiceResult.s_Ok(len(batch))
         except Exception as exc:

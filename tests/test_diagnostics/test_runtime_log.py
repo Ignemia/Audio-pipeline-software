@@ -4,11 +4,13 @@ import re
 import sys
 import threading
 import time
+from functools import partial
 from pathlib import Path
 
 import pytest
 
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import RuntimeEventCategory, RuntimeLog, RuntimeLogBuffer
+from src.diagnostics.runtime_log import runtime_log
 from src.dsp_core import DspLogSeverity
 
 
@@ -232,6 +234,21 @@ class TestRuntimeLog:
                 if line.endswith("kept for later")
             ]
             assert len(headers) == 1
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_lost_entries_are_counted_in_the_log(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Whoever reads the log later must know that something is missing."""
+        try:
+            monkeypatch.setattr(runtime_log, "RuntimeLogBuffer", partial(RuntimeLogBuffer, 1))
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            assert RuntimeLog.s_Info("fits") and not RuntimeLog.s_Info("does not fit")
+            assert RuntimeLog.s_Flush().m_is_ok() and RuntimeLog.s_Flush().m_is_ok()
+            assert "dropped=1" in self.c_ReadAll(tmp_path / "logs")
         except Exception:
             raise
         finally:

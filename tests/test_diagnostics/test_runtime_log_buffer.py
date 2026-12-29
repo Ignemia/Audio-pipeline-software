@@ -93,6 +93,39 @@ class TestRuntimeLogBuffer:
         finally:
             pass
 
+    def test_errors_have_a_hard_limit_that_drops_the_oldest(self) -> None:
+        """A disk that stays full must not take all the memory; the newest errors stay."""
+        try:
+            buf = RuntimeLogBuffer(capacity=2, early_threshold=100, error_reserve=1)
+            for number in range(5):
+                assert self.c_Add(buf, DspLogSeverity.ERROR, f"e{number}")
+            assert [record.m_message for record in buf.m_begin_drain()] == ["e2", "e3", "e4"]
+            for number in range(5, 9):
+                assert self.c_Add(buf, DspLogSeverity.CRITICAL, f"e{number}")
+            buf.m_end_drain(False)
+            assert [record.m_message for record in buf.m_begin_drain()] == ["e6", "e7", "e8"]
+            assert buf.m_get_counts()[2] == 6
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_write_waits_for_the_interval(self) -> None:
+        """Else each new entry of a full buffer starts the whole failing write once more."""
+        try:
+            buf = RuntimeLogBuffer(capacity=10, early_threshold=1)
+            assert self.c_Add(buf, DspLogSeverity.ERROR, "a") and buf.m_is_flush_due()
+            buf.m_begin_drain()
+            buf.m_end_drain(False)
+            assert self.c_Add(buf, DspLogSeverity.ERROR, "b") and not buf.m_is_flush_due()
+            buf.m_begin_drain()
+            buf.m_end_drain(True)
+            assert self.c_Add(buf, DspLogSeverity.ERROR, "c") and buf.m_is_flush_due()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_capacity_drops_non_errors_only(self) -> None:
         """At capacity DEBUG/INFO/WARNING are dropped and counted; ERROR/CRITICAL still accepted."""
         try:

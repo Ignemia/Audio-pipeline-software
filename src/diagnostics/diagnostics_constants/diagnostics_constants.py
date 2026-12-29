@@ -38,9 +38,11 @@ class DiagnosticsConstants:
 
     FLUSH_INTERVAL_S: float = 10.0
     BUFFER_CAPACITY: int = 100_000
+    BUFFER_ERROR_RESERVE: int = 10_000  # errors that fit above the capacity
     EARLY_FLUSH_THRESHOLD: int = 20_000
     STACK_MAX_FRAMES: int = 16
     FIELD_MAX_CHARS: int = 4096
+    MSG_ENTRIES_DROPPED: str = "The log could not be written for a while and lost entries"
     LOG_MAX_BYTES: int = 10_485_760
     LOG_BACKUP_COUNT: int = 4
 
