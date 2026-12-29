@@ -7,6 +7,7 @@ import type { NodeBaseState, NodeId } from '../src/types/pipeline';
 const { applyTelemetryToCard, buildCardView } = await import('../src/workstation/nodeCardStats.ts');
 const { healthPillView, nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip, summarizeDspHealth } = await import('../src/workstation/dspHealthSummary.ts');
 const { denoiseStore } = await import('../src/workstation/denoiseStore.ts');
+const { createDefaultNodeStates, NODE_CATALOG_META } = await import('../src/constants/pipelineDefaults.ts');
 const { outputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 beforeEach(() => { connection.isOffline = false; });
@@ -49,6 +50,14 @@ test('a card shows the settings of its node', () => {
     const shown = card(type, values);
     assert.deepEqual([shown.badge, shown.rows], [badge, rows], `${type} ${JSON.stringify(values)}`);
   }
+});
+
+test('every card that is switched off says so in its badge', () => {
+  const off = (type: NodeId): (string | undefined)[] => {
+    const { badge, badgeClass, badgeColor } = buildCardView(type, { ...createDefaultNodeStates()[type], bypassed: true });
+    return [badge, badgeClass, badgeColor];
+  };
+  for (const type of Object.keys(NODE_CATALOG_META) as NodeId[]) assert.deepEqual(off(type), ['OFF', 'ra-badge--bypassed', undefined], type);
 });
 
 test('the gate badge follows the live state, but not while the gate is bypassed', () => {

@@ -41,6 +41,9 @@ export interface CardView {
   meter?: CardMeter;
 }
 
+/** The badge of every card that is switched off. */
+const OFF_BADGE = { badge: 'OFF', badgeClass: 'ra-badge--bypassed', badgeColor: undefined };
+
 /** A row that words a saved value, as Compare words it too. */
 function savedRow(label: string, id: string, nodeState: NodeBaseState): CardRow {
   return { label, id, value: SAVED_ROW_TEXTS[id](nodeState as unknown as SavedValues) };
@@ -75,8 +78,8 @@ const DENOISE_CARD_WORDS: Record<DenoiseHealth, { badge: string; status: string 
 };
 
 /** Badge colour: muted when nothing runs, a warning when something is wrong. */
-function denoiseBadgeClass(isInactive: boolean, isTroubled: boolean): string {
-  if (isInactive) return 'ra-badge--bypassed';
+function denoiseBadgeClass(isBuilt: boolean, isTroubled: boolean): string {
+  if (!isBuilt) return OFF_BADGE.badgeClass;
   return isTroubled ? 'ra-badge--warning' : 'ra-badge--active';
 }
 
@@ -91,7 +94,7 @@ function denoiseView(nodeState: NodeBaseState): CardView {
   const liveStatus = resting ? 'Resting' : words?.status;
   return {
     badge: words?.badge ?? '--',
-    badgeClass: denoiseBadgeClass(Boolean(nodeState.bypassed) || !built, troubled),
+    badgeClass: denoiseBadgeClass(built, troubled),
     badgeId: 'ra-stat-denoise-badge',
     rows: [
       { label: 'Model:', value: engine, id: 'ra-stat-denoise-model' },
@@ -103,7 +106,6 @@ function denoiseView(nodeState: NodeBaseState): CardView {
 
 /** The badge of the speech gate as it is set. */
 function speechGateBadge(nodeState: NodeBaseState): string {
-  if (nodeState.bypassed) return 'OFF';
   return settingsOf('speech_gate', nodeState).gateMode === 'observe' ? 'DETECT ONLY' : 'ON';
 }
 
@@ -167,8 +169,8 @@ function ancFilterView(nodeState: NodeBaseState): CardView {
 function gateView(nodeState: NodeBaseState): CardView {
   const lookahead = num(nodeState.lookaheadMs);
   return {
-    badge: nodeState.bypassed ? 'OFF' : 'ON',
-    badgeClass: nodeState.bypassed ? 'ra-badge--bypassed' : 'ra-badge--active',
+    badge: 'ON',
+    badgeClass: 'ra-badge--active',
     badgeId: 'ra-stat-gate-badge',
     rows: [
       savedRow('Threshold:', 'ra-stat-gate-thresh', nodeState),
@@ -186,7 +188,7 @@ function gateView(nodeState: NodeBaseState): CardView {
 function speechGateView(nodeState: NodeBaseState): CardView {
   return {
     badge: speechGateBadge(nodeState),
-    badgeClass: nodeState.bypassed ? 'ra-badge--bypassed' : 'ra-badge--active',
+    badgeClass: 'ra-badge--active',
     badgeId: 'ra-stat-sgate-badge',
     rows: [
       savedRow('Detector:', 'ra-stat-sgate-backend', nodeState),
@@ -281,7 +283,8 @@ const CARD_VIEWS: Record<NodeId, CardBuilder> = {
 
 /** What the graph card of a node shows. */
 export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView {
-  return CARD_VIEWS[type](nodeState);
+  const view = CARD_VIEWS[type](nodeState);
+  return nodeState.bypassed ? { ...view, ...OFF_BADGE } : view;
 }
 
 /** The card with one of its rows changed. */
@@ -299,8 +302,7 @@ function aecLive(view: CardView, _nodeState: NodeBaseState, telem: TelemetryPack
 
 /** The badge of the noise gate follows the gate. */
 function gateLive(view: CardView, nodeState: NodeBaseState, telem: TelemetryPacket): CardView {
-  if (!telem.node_metrics?.gate) return view;
-  if (nodeState.bypassed) return { ...view, badge: 'OFF' };
+  if (!telem.node_metrics?.gate || nodeState.bypassed) return view;
   const { state } = readGate(nodeCustomMetrics(telem, 'gate') ?? {});
   return { ...view, badge: state ? GATE_STATE_LOOKS[state].badge : view.badge };
 }

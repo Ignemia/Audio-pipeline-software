@@ -53,7 +53,7 @@ The processing pipeline is rendered as an interactive 2D node editor on a canvas
 
 Cards are 240 × 150 px. In a window below 960 × 580 px they are drawn at 150 × 92 px and closer together (`workstation/windowLayout.ts`), so the default graph fits 720 × 480 without scrolling. The saved places do not change.
 
-A filled monitor button means the node is heard in the monitor. `LOCKED` or a fault replaces the badge. The two gates read `ON`, `OFF` or (Speech Gate) `DETECT ONLY`, as in their dialogs, until live values say more. A name is never cut off: beside a long badge it takes two lines, and a long value of a card with a free row does the same. Negative numbers on the cards, Stats, the status bar and the take numbers in Compare are written with the minus sign U+2212 (`workstation/minusSign.ts`).
+A filled monitor button means the node is heard in the monitor. `LOCKED` or a fault replaces the badge. Every node that is switched off reads `OFF`. The two gates read `ON` or (Speech Gate) `DETECT ONLY`, as in their dialogs, until live values say more. A name is never cut off: beside a long badge it takes two lines, and a long value of a card with a free row does the same. Negative numbers on the cards, Stats, the status bar and the take numbers in Compare are written with the minus sign U+2212 (`workstation/minusSign.ts`).
 
 **Bypass (Task 10-002)**: the card shows the new state at once. The sound of every working node follows with a 20 ms fade; switching on can first wait for the node's delay to fill, rounded up to whole audio blocks (at most 20 ms for the nodes of the default chain, except AI Denoise, which waits for its own delay). Only the placeholder nodes switch immediately.
 
