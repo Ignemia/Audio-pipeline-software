@@ -8,8 +8,6 @@ export class AncUiConstants {
   static SAMPLES_PER_MS = APP_SAMPLE_RATE / 1000;
   /** The longest delay compensation the sliders offer. */
   static MAX_DELAY_COMP_MS = 15;
-  /** Spectral oversubtraction a new dialog shows. */
-  static DEFAULT_ALPHA = 1.4;
 
   // The sliders of the dialog.
   static readonly TRIM_SLIDER: SliderRange = { min: -24, max: 18, step: 0.5 };
@@ -19,5 +17,4 @@ export class AncUiConstants {
   static readonly PHASE_ALIGN_SLIDER: SliderRange = { min: -3, max: 3, step: 0.1 };
   static readonly LEAK_PROTECT_SLIDER: SliderRange = { min: 10, max: 90, step: 5 };
   static readonly MU_STEP_SLIDER: SliderRange = { min: 0.005, max: 0.05, step: 0.002 };
-  static readonly ALPHA_SLIDER: SliderRange = { min: 1.0, max: 2.5, step: 0.05 };
 }

@@ -116,12 +116,5 @@ export const ANC_CLARIFICATIONS = {
     higher: 'Follows changes faster, but can become restless.',
     lower: 'Steadier, but slow to adapt.',
     suggestions: 'Planned node: it does not process sound yet.'
-  },
-  anc_oversubtraction: {
-    title: 'Spectral Oversubtraction',
-    desc: 'How much more than the measured noise is taken away.',
-    higher: 'Less noise is left, but the voice can sound thin.',
-    lower: 'A more natural voice with some noise left.',
-    suggestions: 'Planned node: it does not process sound yet.'
   }
 } satisfies Record<string, ParamClarification>;

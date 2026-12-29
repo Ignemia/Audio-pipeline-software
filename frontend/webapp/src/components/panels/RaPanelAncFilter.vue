@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { ANC_FILTER_BANDS } from '../../constants/ancChoices';
 import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
@@ -13,7 +13,6 @@ import { inputValue } from '../../workstation/inputEvents';
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
 const settings = computed(() => settingsOf('anc_filter', props.nodeState));
-const alpha = ref(AncUiConstants.DEFAULT_ALPHA);
 
 /** The strength also sets how deep the filter cuts. */
 function onStrength(strength: number): void {
@@ -103,14 +102,10 @@ function onStrength(strength: number): void {
         </div>
       </template>
       <template #tuning>
-        <RaParamSlider :slider="{
+        <RaParamSlider class="ra-param-card--wide" :slider="{
           id: 'ra-val-anc-mu', label: 'Learning Step Size (μ)', help: 'anc_step', value: settings.muStep,
           ...AncUiConstants.MU_STEP_SLIDER, text: settings.muStep.toFixed(3)
         }" @change="nodeState.muStep = $event" />
-        <RaParamSlider :slider="{
-          id: 'ra-val-anc-alpha', label: 'Spectral Oversubtraction (α)', help: 'anc_oversubtraction', value: alpha,
-          ...AncUiConstants.ALPHA_SLIDER, text: alpha.toFixed(2)
-        }" @change="alpha = $event" />
       </template>
     </RaSubTabs>
   </div>
