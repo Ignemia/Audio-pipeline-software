@@ -19,6 +19,7 @@ from src.dsp_core import ServiceResult
 from tests.support.fake_port_audio_stream import FakePortAudioStream
 from tests.support.fake_sound_device_module import FakeSoundDeviceModule
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+from tests.support.wait_reporting_lock import WaitReportingLock
 
 
 class TestPortAudioRefresh:
@@ -26,7 +27,7 @@ class TestPortAudioRefresh:
 
     SAMPLE_RATE: int = 48000
     BLOCK_SIZE: int = 128
-    REFRESH_HEAD_START_S: float = 0.2
+    GUARD_S: float = 10.0  # a refresh that never asks for the lock fails instead of hanging
 
     @staticmethod
     def s_FakeLibrary(
@@ -134,6 +135,8 @@ class TestPortAudioRefresh:
         """A refresh waits for the opening stream, is refused until its close, then works."""
         try:
             library = self.s_FakeLibrary(monkeypatch)
+            lock = WaitReportingLock()
+            monkeypatch.setattr(PortAudioLibrary, "LOCK", lock)
             provider = SoundDeviceBackendProvider()
             answers: list[bool] = []
             refresher = threading.Thread(
@@ -141,9 +144,9 @@ class TestPortAudioRefresh:
             )
 
             def Open_While_Refreshing(**settings: Any) -> SimpleNamespace:
-                """Give a refresh from another thread time to run while the stream is opened."""
+                """Go on once a refresh from another thread waits for the library."""
                 refresher.start()
-                refresher.join(self.REFRESH_HEAD_START_S)
+                assert lock.m_waiting.wait(self.GUARD_S)
                 assert library.m_stop_count == 0
                 return FakePortAudioStream(**settings).m_handle
 

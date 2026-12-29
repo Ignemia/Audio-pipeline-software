@@ -244,14 +244,16 @@ class TestLoopbackReopen:
         try:
             assert m_service.m_start_capture("default").m_is_ok()
             m_speakers.m_default_id = Speakers.CABLE
-            time.sleep(self.SHORT_S * 20)
+            asked = m_speakers.m_default_asks  # the check of the default has to run a few times
+            assert self.c_WaitFor(lambda: m_speakers.m_default_asks >= asked + 4)
             assert self.c_IsRunning(m_service)
             assert len(m_speakers.m_streams) == 1
 
             m_speakers.m_streams[0].m_is_dead = True
             lost = LoopbackCaptureState.LOST.value
             assert self.c_WaitFor(lambda: self.c_State(m_service) == lost)
-            time.sleep(self.SHORT_S * 20)
+            asked = m_speakers.m_default_asks  # and so does each new attempt to open
+            assert self.c_WaitFor(lambda: m_speakers.m_default_asks >= asked + 4)
             assert len(m_speakers.m_streams) == 1
             m_speakers.m_default_id = Speakers.HEADSET
             assert self.c_WaitFor(lambda: self.c_IsRunning(m_service))

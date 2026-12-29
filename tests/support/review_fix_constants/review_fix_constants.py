@@ -10,7 +10,6 @@ class ReviewFixConstants:
     """Timing, ids and parameter values used by the M12 review-fix tests."""
 
     BLOCK: int = 128
-    BLOCKED_WAIT_S: float = 0.15
     RELEASE_WAIT_S: float = 5.0
     RESET_NODE_IDS: ClassVar[tuple[str, ...]] = (NodeIds.INPUT, NodeIds.AEC, NodeIds.OUTPUT)
     PROBE_ID: str = "comp"

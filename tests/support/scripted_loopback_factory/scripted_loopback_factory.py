@@ -25,6 +25,7 @@ class ScriptedLoopbackFactory(ILoopbackStreamFactory):
             self.m_sample_rate: int = 48000
             self.m_default_id: str = ScriptedLoopbackFactory.HEADSET
             self.m_streams: list[ScriptedLoopbackStream] = []
+            self.m_default_asks: int = 0  # how often somebody asked for the default speaker
             self.__m_period_frames: int = period_frames
             self.__m_is_event_driven: bool = is_event_driven
         except Exception:
@@ -35,6 +36,7 @@ class ScriptedLoopbackFactory(ILoopbackStreamFactory):
     def m_list_render_devices(self) -> ServiceResult[list[LoopbackDeviceInfo]]:
         """List the speakers and mark the default one."""
         try:
+            self.m_default_asks += 1
             return ServiceResult.s_Ok(
                 [
                     LoopbackDeviceInfo(
@@ -51,6 +53,7 @@ class ScriptedLoopbackFactory(ILoopbackStreamFactory):
     def m_get_default_endpoint_id(self) -> str:
         """Return the current default speaker."""
         try:
+            self.m_default_asks += 1
             return self.m_default_id
         except Exception:
             raise
