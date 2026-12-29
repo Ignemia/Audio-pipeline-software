@@ -62,7 +62,7 @@ class TestLaunchMigration:
                 if test_env
                 else RuntimeEnvironmentMode.FULL_WORKSTATION
             )
-            options = AppLaunchOptions(config_dir=config_dir, environment_mode=mode)
+            options = AppLaunchOptions(m_config_dir=config_dir, m_environment_mode=mode)
             repo = LaunchStorageFactory(options, tmp_path).m_create_settings_repository()
             return Path(repo.m_get_location_descriptor())
         except Exception:

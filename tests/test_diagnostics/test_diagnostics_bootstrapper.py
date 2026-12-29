@@ -48,7 +48,7 @@ class TestDiagnosticsBootstrapper:
         """--dev keeps INFO; --debug-dir moves the log; the final push happens in m_stop."""
         try:
             target = tmp_path / "custom"
-            options = AppLaunchOptions(dev_mode=True, debug_dir=target)
+            options = AppLaunchOptions(m_is_dev_mode=True, m_debug_dir=target)
             boot = DiagnosticsBootstrapper(options, tmp_path, {})
             assert boot.m_configure().m_is_ok()
             assert boot.m_start()
@@ -74,7 +74,7 @@ class TestDiagnosticsBootstrapper:
             graph.m_register_node(DummyGainNode("output", "Out", 1.0))
             graph.m_replace_edges([GraphEdge("input", "output")])
             pipeline = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=64)
-            options = AppLaunchOptions(telemetry_trace=True, debug_dir=tmp_path / "probes")
+            options = AppLaunchOptions(m_is_telemetry_trace=True, m_debug_dir=tmp_path / "probes")
             boot = DiagnosticsBootstrapper(options, tmp_path, {})
             assert boot.m_configure().m_is_ok()
             router = ApiRouter()
@@ -114,7 +114,7 @@ class TestDiagnosticsBootstrapper:
         try:
             blocked = tmp_path / "probes"
             blocked.write_text("a file stands where the folder should be", encoding="utf-8")
-            options = AppLaunchOptions(telemetry_trace=True, debug_dir=blocked)
+            options = AppLaunchOptions(m_is_telemetry_trace=True, m_debug_dir=blocked)
             boot = DiagnosticsBootstrapper(options, tmp_path, {})
             pipeline = AudioPipelineService(
                 graph_service=AudioGraphService(), sample_rate=48000, buffer_size=64
@@ -130,7 +130,9 @@ class TestDiagnosticsBootstrapper:
     def test_a_capture_of_the_running_chain_finishes_with_log_lines(self, tmp_path: Path) -> None:
         """The wired route knows the chain's nodes, and its manifest carries the log window."""
         probes = tmp_path / "probes"
-        options = AppLaunchOptions(dev_mode=True, telemetry_trace=True, debug_dir=probes)
+        options = AppLaunchOptions(
+            m_is_dev_mode=True, m_is_telemetry_trace=True, m_debug_dir=probes
+        )
         boot = DiagnosticsBootstrapper(options, tmp_path, {})
         try:
             graph = AudioGraphService()
@@ -204,7 +206,7 @@ class TestDiagnosticsBootstrapper:
         stamps = iter(("first", "second", "third"))
         monkeypatch.setattr(RuntimeLog, "s_MakeStamp", lambda: next(stamps))
         probes = tmp_path / "probes"
-        options = AppLaunchOptions(telemetry_trace=True, debug_dir=probes)
+        options = AppLaunchOptions(m_is_telemetry_trace=True, m_debug_dir=probes)
         boot = DiagnosticsBootstrapper(options, tmp_path, {})
         try:
             pipeline = AudioPipelineService(
@@ -276,7 +278,7 @@ class TestDiagnosticsBootstrapper:
         monkeypatch.setattr(AudioPipelineService, "m_add_tap_sink", lambda _self, _sink: False)
         monkeypatch.setattr(TelemetryTraceRecorder, "m_start", lambda _self: False)
         probes = tmp_path / "probes"
-        options = AppLaunchOptions(telemetry_trace=True, debug_dir=probes)
+        options = AppLaunchOptions(m_is_telemetry_trace=True, m_debug_dir=probes)
         boot = DiagnosticsBootstrapper(options, tmp_path, {})
         try:
             pipeline = AudioPipelineService(
@@ -308,10 +310,10 @@ class TestDiagnosticsBootstrapper:
     def test_stopping_an_older_instance_keeps_the_newer_log_alive(self, tmp_path: Path) -> None:
         """Only the instance that installed the current log setup may tear it down."""
         try:
-            one = AppLaunchOptions(debug_dir=tmp_path / "one")
+            one = AppLaunchOptions(m_debug_dir=tmp_path / "one")
             first = DiagnosticsBootstrapper(one, tmp_path, {})
             second = DiagnosticsBootstrapper(
-                AppLaunchOptions(dev_mode=True, debug_dir=tmp_path / "two"), tmp_path, {}
+                AppLaunchOptions(m_is_dev_mode=True, m_debug_dir=tmp_path / "two"), tmp_path, {}
             )
             assert first.m_configure().m_is_ok()
             assert second.m_configure().m_is_ok()

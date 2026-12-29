@@ -63,7 +63,7 @@ class DebugController(BaseApiController):
                     is_polled=True,
                 ),
             ]
-            if self.__m_options.m_is_dev_enabled():
+            if self.__m_options.m_is_dev_enabled:
                 routes += [
                     ApiRoute(
                         HttpMethod.GET,
@@ -86,7 +86,7 @@ class DebugController(BaseApiController):
                         RuntimeEventCategory.PROBE,
                     ),
                 ]
-            if self.__m_options.m_is_telemetry_enabled() and self.__m_capture is not None:
+            if self.__m_options.m_is_telemetry_enabled and self.__m_capture is not None:
                 routes += [
                     ApiRoute(
                         HttpMethod.POST,

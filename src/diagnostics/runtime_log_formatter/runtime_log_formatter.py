@@ -60,17 +60,17 @@ class RuntimeLogFormatter:
     def s_FormatRecord(record: RuntimeLogRecord) -> str:
         """Render one record: a header line followed by indented stack lines."""
         try:
-            message = RuntimeLogFormatter.c_Clip(record.m_get_message())
+            message = RuntimeLogFormatter.c_Clip(record.m_message)
             message = message.replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n")
-            fields_text = RuntimeLogFormatter.c_FormatFields(record.m_get_fields())
+            fields_text = RuntimeLogFormatter.c_FormatFields(record.m_fields)
             header = (
-                f"{RuntimeLogFormatter.c_FormatTime(record.m_get_wall_ns())} "
-                f"{record.m_get_severity().name:<8} [{record.m_get_thread_name()}] "
-                f"{record.m_get_category().value} {record.m_get_location()} - "
+                f"{RuntimeLogFormatter.c_FormatTime(record.m_wall_ns)} "
+                f"{record.m_severity.name:<8} [{record.m_thread_name}] "
+                f"{record.m_category.value} {record.m_location} - "
                 f"{message}{fields_text}"
             )
             lines = [header]
-            for chunk in record.m_get_stack():
+            for chunk in record.m_stack:
                 for line in chunk.splitlines():
                     if line.strip():
                         lines.append(f"{RuntimeLogFormatter.STACK_INDENT}{line.rstrip()}")

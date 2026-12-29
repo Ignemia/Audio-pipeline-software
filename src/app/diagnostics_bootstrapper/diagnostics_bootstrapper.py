@@ -55,10 +55,10 @@ class DiagnosticsBootstrapper:
         try:
             self.__m_options: AppLaunchOptions = options
             root = DebugDirectoryResolver.s_Resolve(
-                options.m_get_debug_dir(), env if env is not None else os.environ, repo_root
+                options.m_debug_dir, env if env is not None else os.environ, repo_root
             )
             self.__m_diag: DiagnosticsOptions = DiagnosticsOptions(
-                options.m_is_dev_mode(), options.m_is_telemetry_trace(), root
+                options.m_is_dev_mode, options.m_is_telemetry_trace, root
             )
             self.__m_run_stamp: str = RuntimeLog.s_MakeStamp()  # log and trace share it
             self.__m_probe: EngineStatusProbe | None = None
@@ -78,9 +78,9 @@ class DiagnosticsBootstrapper:
     def m_configure(self) -> ServiceResult[DiagnosticsOptions]:
         """Configure RuntimeLog (always) and install the DSP log sink; creates no files yet."""
         try:
-            logs_dir = self.__m_diag.m_get_root_dir() / DiagnosticsConstants.LOGS_SUBDIR
+            logs_dir = self.__m_diag.m_root_dir / DiagnosticsConstants.LOGS_SUBDIR
             res = RuntimeLog.s_Configure(
-                self.__m_diag.m_is_dev_enabled(), logs_dir, run_stamp=self.__m_run_stamp
+                self.__m_diag.m_is_dev_enabled, logs_dir, run_stamp=self.__m_run_stamp
             )
             if res.m_is_err():
                 return ServiceResult.s_Err(res.m_get_message(), code=StatusCode.ERROR)
@@ -159,7 +159,7 @@ class DiagnosticsBootstrapper:
     def __m_print_telemetry_banner(self) -> bool:
         """Print the multi-line use-at-your-own-risk banner for --telemetry to stderr."""
         try:
-            root = self.__m_diag.m_get_root_dir()
+            root = self.__m_diag.m_root_dir
             limit_mb = DiagnosticsConstants.SAMPLES_MAX_TOTAL_BYTES // 1_048_576
             bar = "=" * 78
             lines = (
@@ -198,7 +198,7 @@ class DiagnosticsBootstrapper:
             if self.__m_probe is not None:
                 self.__m_probe.m_add_watcher(DeadlineWatcher(telemetry))
             services_ready = True
-            if self.__m_diag.m_is_telemetry_enabled():
+            if self.__m_diag.m_is_telemetry_enabled:
                 services_ready = self.__m_create_telemetry_services(
                     telemetry, pipeline, get_sample_rate
                 )
@@ -219,7 +219,7 @@ class DiagnosticsBootstrapper:
     ) -> bool:
         """Create the trace recorder and the sample capture; False without their folders."""
         try:
-            root = self.__m_diag.m_get_root_dir()
+            root = self.__m_diag.m_root_dir
             subdirs = (DiagnosticsConstants.TELEMETRY_SUBDIR, DiagnosticsConstants.SAMPLES_SUBDIR)
             layout = DebugDirectoryResolver.s_EnsureLayout(root, subdirs)
             if layout.m_is_err():
@@ -310,15 +310,15 @@ class DiagnosticsBootstrapper:
                 app=f"{AppMetadata.NAME} {AppMetadata.VERSION}",
                 python=sys.version.split()[0],
                 platform=platform.platform(),
-                dev=self.__m_diag.m_is_dev_enabled(),
-                telemetry=self.__m_diag.m_is_telemetry_enabled(),
-                http=f"{self.__m_options.m_get_http_host()}:{self.__m_options.m_get_http_port()}",
+                dev=self.__m_diag.m_is_dev_enabled,
+                telemetry=self.__m_diag.m_is_telemetry_enabled,
+                http=f"{self.__m_options.m_http_host}:{self.__m_options.m_http_port}",
                 test_env=self.__m_options.m_is_test_env(),
                 allowed_hosts=self.__m_allowed_hosts,
                 libraries=self.c_LibraryVersions(),
             )
-            if self.__m_diag.m_is_dev_enabled():
-                logs_dir = self.__m_diag.m_get_root_dir() / DiagnosticsConstants.LOGS_SUBDIR
+            if self.__m_diag.m_is_dev_enabled:
+                logs_dir = self.__m_diag.m_root_dir / DiagnosticsConstants.LOGS_SUBDIR
                 ConsoleNotice.s_Info(LauncherConstants.MSG_DEV_LOG.format(logs_dir=logs_dir))
             self.__m_started = True
             return True

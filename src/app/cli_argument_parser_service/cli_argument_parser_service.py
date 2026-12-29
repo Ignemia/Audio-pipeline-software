@@ -29,7 +29,7 @@ class CliArgumentParserService:
                     parser.error(LauncherConstants.MSG_PORT_RANGE.format(port=parsed.http))
             except SystemExit as exc:
                 if exc.code == 0:
-                    shown = AppLaunchOptions(is_help_shown=True)
+                    shown = AppLaunchOptions(m_is_help_shown=True)
                     return ServiceResult.s_Ok(shown, "Help requested and displayed")
                 return ServiceResult.s_Err(
                     f"CLI argument parsing error: exit code {exc.code}",
@@ -154,16 +154,16 @@ class CliArgumentParserService:
                 else RuntimeEnvironmentMode.FULL_WORKSTATION
             )
             return AppLaunchOptions(
-                enable_http=True,
-                http_port=parsed.http,
-                http_host=parsed.http_host,
-                no_gui=parsed.no_gui,
-                config_dir=Path(parsed.config_dir) if parsed.config_dir else None,
-                no_persist=bool(parsed.no_persist),
-                environment_mode=environment_mode,
-                dev_mode=bool(parsed.dev),
-                telemetry_trace=bool(parsed.telemetry),
-                debug_dir=Path(parsed.debug_dir) if parsed.debug_dir else None,
+                m_is_http_enabled=True,
+                m_http_port=parsed.http,
+                m_http_host=parsed.http_host,
+                m_is_headless=parsed.no_gui,
+                m_config_dir=Path(parsed.config_dir) if parsed.config_dir else None,
+                m_is_no_persist=bool(parsed.no_persist),
+                m_environment_mode=environment_mode,
+                m_is_dev_mode=bool(parsed.dev),
+                m_is_telemetry_trace=bool(parsed.telemetry),
+                m_debug_dir=Path(parsed.debug_dir) if parsed.debug_dir else None,
             )
         except Exception as exc:
             raise RuntimeError(f"No launch options: {exc}") from exc

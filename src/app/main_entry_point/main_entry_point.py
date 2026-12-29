@@ -23,11 +23,11 @@ class MainEntryPoint:
             options = parse_res.m_get_data()
             if options is None:
                 return AppExitCode.FAILED
-            if options.m_is_help_shown():
+            if options.m_is_help_shown:
                 return AppExitCode.OK
 
             launcher = ApplicationLauncher(options=options)
-            supervisor = DenoiseSupervisor(launcher, not options.m_is_no_persist())
+            supervisor = DenoiseSupervisor(launcher, not options.m_is_no_persist)
             StartFailureReporter.s_Check(
                 supervisor.m_start(), LauncherConstants.PART_DENOISE_SUPERVISOR
             )

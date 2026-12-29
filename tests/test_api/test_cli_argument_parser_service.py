@@ -19,10 +19,10 @@ class TestCliArgumentParserService:
             assert res.m_is_ok()
             options = res.m_get_data()
             assert options is not None
-            assert options.m_is_http_enabled()
-            assert options.m_get_http_port() == HttpServerConstants.DEFAULT_PORT
-            assert options.m_get_http_host() == HttpServerConstants.DEFAULT_HOST
-            assert not options.m_is_headless()
+            assert options.m_is_http_enabled
+            assert options.m_http_port == HttpServerConstants.DEFAULT_PORT
+            assert options.m_http_host == HttpServerConstants.DEFAULT_HOST
+            assert not options.m_is_headless
         except Exception:
             raise
         finally:
@@ -46,9 +46,9 @@ class TestCliArgumentParserService:
             assert res.m_is_ok()
             options = res.m_get_data()
             assert options is not None
-            assert options.m_get_http_port() == 9123
-            assert options.m_get_http_host() == "0.0.0.0"
-            assert options.m_is_headless()
+            assert options.m_http_port == 9123
+            assert options.m_http_host == "0.0.0.0"
+            assert options.m_is_headless
         except Exception:
             raise
         finally:
@@ -63,9 +63,9 @@ class TestCliArgumentParserService:
             assert res.m_is_ok()
             options = res.m_get_data()
             assert options is not None
-            assert options.m_get_http_port() == 8888
-            assert options.m_get_http_host() == "127.0.0.2"
-            assert options.m_is_headless()
+            assert options.m_http_port == 8888
+            assert options.m_http_host == "127.0.0.2"
+            assert options.m_is_headless
         except Exception:
             raise
         finally:
@@ -78,7 +78,7 @@ class TestCliArgumentParserService:
             assert res.m_is_ok()
             options = res.m_get_data()
             assert options is not None
-            assert options.m_is_headless()
+            assert options.m_is_headless
         except Exception:
             raise
         finally:
@@ -90,7 +90,7 @@ class TestCliArgumentParserService:
             res = CliArgumentParserService.s_ParseArguments(["--help"])
             assert res.m_is_ok()
             options = res.m_get_data()
-            assert options is not None and options.m_is_help_shown()
+            assert options is not None and options.m_is_help_shown
             assert res.m_get_message() == "Help requested and displayed"
         except Exception:
             raise
@@ -102,19 +102,19 @@ class TestCliArgumentParserService:
         try:
             default = CliArgumentParserService.s_ParseArguments([]).m_get_data()
             assert default is not None
-            assert not default.m_is_dev_mode()
-            assert not default.m_is_telemetry_trace()
-            assert default.m_get_debug_dir() is None
+            assert not default.m_is_dev_mode
+            assert not default.m_is_telemetry_trace
+            assert default.m_debug_dir is None
             res = CliArgumentParserService.s_ParseArguments(
                 ["--dev", "--telemetry", "--debug-dir", "probe_out", "-h", "9001"]
             )
             assert res.m_is_ok()
             options = res.m_get_data()
             assert options is not None
-            assert options.m_is_dev_mode()
-            assert options.m_is_telemetry_trace()
-            assert options.m_get_debug_dir() == Path("probe_out")
-            assert options.m_get_http_port() == 9001
+            assert options.m_is_dev_mode
+            assert options.m_is_telemetry_trace
+            assert options.m_debug_dir == Path("probe_out")
+            assert options.m_http_port == 9001
         except Exception:
             raise
         finally:

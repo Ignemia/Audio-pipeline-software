@@ -196,7 +196,7 @@ class TestRuntimeEnvironmentPolicy:
                 opts = parsed.m_get_data()
                 assert opts is not None
                 assert opts.m_is_test_env() is True
-                assert opts.m_get_environment_mode() == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+                assert opts.m_environment_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
 
             default_parsed = CliArgumentParserService.s_ParseArguments(["--no-persist"])
             assert default_parsed.m_is_ok()
@@ -204,7 +204,7 @@ class TestRuntimeEnvironmentPolicy:
             assert default_opts is not None
             assert default_opts.m_is_test_env() is False
             assert (
-                default_opts.m_get_environment_mode() == RuntimeEnvironmentMode.FULL_WORKSTATION
+                default_opts.m_environment_mode == RuntimeEnvironmentMode.FULL_WORKSTATION
             )
         except Exception:
             raise
@@ -215,11 +215,11 @@ class TestRuntimeEnvironmentPolicy:
         """Verify test-env mode isolates recording directories cleanly."""
         try:
             opts = AppLaunchOptions(
-                enable_http=False,
-                no_gui=True,
-                config_dir=tmp_path / "custom_test_cfg",
-                no_persist=False,
-                environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
+                m_is_http_enabled=False,
+                m_is_headless=True,
+                m_config_dir=tmp_path / "custom_test_cfg",
+                m_is_no_persist=False,
+                m_environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
             )
             launcher = ApplicationLauncher(
                 options=opts,

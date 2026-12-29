@@ -98,7 +98,7 @@ def Start_App(home: Path, test_env: bool = False, config_dir: Path | None = None
             if test_env
             else RuntimeEnvironmentMode.FULL_WORKSTATION
         )
-        options = AppLaunchOptions(config_dir=config_dir, environment_mode=mode)
+        options = AppLaunchOptions(m_config_dir=config_dir, m_environment_mode=mode)
         repo = LaunchStorageFactory(options, home).m_create_settings_repository()
         return Path(repo.m_get_location_descriptor())
     except Exception:

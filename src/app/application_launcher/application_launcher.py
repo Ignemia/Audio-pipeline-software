@@ -85,10 +85,10 @@ class ApplicationLauncher:
                 discovery if discovery is not None else DeviceDiscoveryService()
             )
             self.__m_env_policy: RuntimeEnvironmentPolicy = RuntimeEnvironmentPolicy(
-                mode=options.m_get_environment_mode()
+                mode=options.m_environment_mode
             )
             self.__m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=options.m_get_environment_mode(),
+                env_mode=options.m_environment_mode,
                 env_policy=self.__m_env_policy,
             )
             self.__m_pipeline: AudioPipelineService = AudioPipelineService(
@@ -102,13 +102,13 @@ class ApplicationLauncher:
                 self.__m_pipeline
             )
             self.__m_origin_guard: HostOriginGuard = HostOriginGuard.s_Build(
-                options.m_get_http_host()
+                options.m_http_host
             )
             self.__m_browser_stream: BrowserAudioStreamService = BrowserAudioStreamService()
             storage = LaunchStorageFactory(options, repo_root)
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
                 storage_dir=storage.m_get_recordings_dir(),
-                environment_mode=options.m_get_environment_mode(),
+                environment_mode=options.m_environment_mode,
             )
             self.__m_engine: AudioEngineService = AudioEngineService(
                 pipeline=self.__m_pipeline,
@@ -361,10 +361,10 @@ class ApplicationLauncher:
             )
             ConsoleNotice.s_Info(f"{LauncherConstants.MSG_ENV_MODE}: {env_label}")
 
-            if self.__m_options.m_is_http_enabled():
+            if self.__m_options.m_is_http_enabled:
                 self.__m_http_server = HttpControlServerService(
-                    host=self.__m_options.m_get_http_host(),
-                    port=self.__m_options.m_get_http_port(),
+                    host=self.__m_options.m_http_host,
+                    port=self.__m_options.m_http_port,
                     api_router=self.__m_api_router,
                     browser_audio_stream=self.__m_browser_stream,
                     recording_controller=self.__m_recording_controller,
@@ -378,7 +378,7 @@ class ApplicationLauncher:
                     return start_res
 
                 ConsoleNotice.s_Info(start_res.m_get_message())
-                if self.__m_options.m_get_http_host() in HostOriginGuard.WILDCARD_HOSTS:
+                if self.__m_options.m_http_host in HostOriginGuard.WILDCARD_HOSTS:
                     hosts = ", ".join(sorted(self.__m_origin_guard.m_get_allowed_hosts()))
                     ConsoleNotice.s_Info(LauncherConstants.MSG_WILDCARD_HOSTS.format(hosts=hosts))
                 url = self.__m_http_server.m_get_server_url()
@@ -444,7 +444,7 @@ class ApplicationLauncher:
             signal.signal(signal.SIGINT, self.m_signal_handler)  # type: ignore[arg-type]
             signal.signal(signal.SIGTERM, self.m_signal_handler)  # type: ignore[arg-type]
 
-            if self.__m_options.m_is_headless():
+            if self.__m_options.m_is_headless:
                 ConsoleNotice.s_Info(LauncherConstants.MSG_HEADLESS)
 
             while self.__m_running:

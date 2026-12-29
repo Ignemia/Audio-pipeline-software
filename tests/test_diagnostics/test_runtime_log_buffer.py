@@ -43,7 +43,7 @@ class TestRuntimeLogBuffer:
                 batch = log_buffer.m_begin_drain()
                 keys = [record.m_sort_key() for record in batch]
                 assert keys == sorted(keys)
-                written.extend(record.m_get_message() for record in batch)
+                written.extend(record.m_message for record in batch)
                 log_buffer.m_end_drain(True)
                 if stop.is_set():
                     break
@@ -63,12 +63,12 @@ class TestRuntimeLogBuffer:
             log_buffer = RuntimeLogBuffer()
             self.c_Add(log_buffer, RuntimeLogSeverity.INFO, "first")
             batch = log_buffer.m_begin_drain()
-            assert [record.m_get_message() for record in batch] == ["first"]
+            assert [record.m_message for record in batch] == ["first"]
             self.c_Add(log_buffer, RuntimeLogSeverity.INFO, "second")
             assert log_buffer.m_get_counts() == (1, 1, 0)
             assert log_buffer.m_end_drain(False) == 0
             retry = log_buffer.m_begin_drain()
-            assert [record.m_get_message() for record in retry] == ["first", "second"]
+            assert [record.m_message for record in retry] == ["first", "second"]
             assert log_buffer.m_end_drain(True) == 2
             assert log_buffer.m_get_counts() == (0, 0, 0)
         except Exception:
@@ -86,7 +86,7 @@ class TestRuntimeLogBuffer:
             self.c_Add(log_buffer, RuntimeLogSeverity.INFO, "third")
             assert log_buffer.m_end_drain(False, 1) == 1
             retry = log_buffer.m_begin_drain()
-            assert [record.m_get_message() for record in retry] == ["second", "third"]
+            assert [record.m_message for record in retry] == ["second", "third"]
         except Exception:
             raise
         finally:

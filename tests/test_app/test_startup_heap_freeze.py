@@ -36,7 +36,10 @@ class TestStartupHeapFreeze:
         monkeypatch.setattr(AudioEngineService, "m_start", Record_Engine_Start)
         launcher = ApplicationLauncher(
             AppLaunchOptions(
-                enable_http=False, no_gui=True, config_dir=tmp_path, no_persist=True
+                m_is_http_enabled=False,
+                m_is_headless=True,
+                m_config_dir=tmp_path,
+                m_is_no_persist=True,
             ),
             discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
             stream_factory=MockAudioStreamFactory(),

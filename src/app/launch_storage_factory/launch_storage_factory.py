@@ -45,9 +45,9 @@ class LaunchStorageFactory:
     def m_create_settings_repository(self) -> ISettingsRepository:
         """Return the repository the settings are loaded from and saved to."""
         try:
-            if self.__m_options.m_is_no_persist():
+            if self.__m_options.m_is_no_persist:
                 return InMemorySettingsRepository()
-            config_dir = self.__m_options.m_get_config_dir()
+            config_dir = self.__m_options.m_config_dir
             if config_dir is None:
                 config_dir = self.__m_prepare_config_dir()
             return LocalJsonSettingsRepository(config_dir=config_dir)
