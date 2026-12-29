@@ -1,5 +1,6 @@
 """Parent side of the Inworld process: start it, exchange blocks with it, end it."""
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -185,22 +186,55 @@ class InworldChildProcess:
         finally:
             pass
 
-    def m_close(self) -> bool:
-        """Stop the child (kill it after two seconds) and release the channel."""
+    def __m_end_process(self) -> bool:
+        """Ask the child to stop, then end it by force; False when it still runs."""
+        try:
+            if self.__m_process is None:
+                return True
+            self.__m_channel.m_request_stop()
+            if self.__m_wait_for_end():
+                return True
+            DspLog.s_Warning(InferenceConstants.MSG_INWORLD_HUNG, InferenceConstants.LOG_COMPONENT)
+            with contextlib.suppress(OSError):  # it may have ended just now
+                if self.__m_child_pid > 0:
+                    os.kill(self.__m_child_pid, signal.SIGTERM)  # a hung child behind it
+            with contextlib.suppress(OSError):
+                self.__m_process.kill()
+            if self.__m_wait_for_end():
+                return True
+            DspLog.s_Error(
+                InferenceConstants.MSG_INWORLD_NOT_ENDED, InferenceConstants.LOG_COMPONENT
+            )
+            return False
+        except Exception as exc:
+            DspLog.s_Error(
+                InferenceConstants.MSG_INWORLD_NOT_ENDED, InferenceConstants.LOG_COMPONENT, exc=exc
+            )
+            return False
+        finally:
+            pass
+
+    def __m_wait_for_end(self) -> bool:
+        """Wait two seconds for the child; False when it still runs."""
         try:
             if self.__m_process is not None:
-                self.__m_channel.m_request_stop()
-                try:
-                    self.__m_process.wait(timeout=InferenceConstants.INWORLD_STOP_TIMEOUT_S)
-                except subprocess.TimeoutExpired:
-                    DspLog.s_Warning(
-                        InferenceConstants.MSG_INWORLD_HUNG, InferenceConstants.LOG_COMPONENT
-                    )
-                    if self.__m_child_pid > 0:
-                        os.kill(self.__m_child_pid, signal.SIGTERM)  # a hung child behind it
-                    self.__m_process.kill()
-                    self.__m_process.wait(timeout=InferenceConstants.INWORLD_STOP_TIMEOUT_S)
-                self.__m_process = None
+                self.__m_process.wait(timeout=InferenceConstants.INWORLD_STOP_TIMEOUT_S)
+            return True
+        except subprocess.TimeoutExpired:
+            return False
+        except OSError as exc:
+            raise RuntimeError("Waiting for the Inworld process failed") from exc
+        finally:
+            pass
+
+    def m_close(self) -> bool:
+        """Stop the child (kill it after two seconds) and release the channel.
+
+        Log, handle and shared memory are released even when the child cannot be ended (False).
+        """
+        try:
+            ended = self.__m_end_process()
+            self.__m_process = None
             self.__m_child_pid = 0  # Windows reuses ids; a later child reports its own
             if self.__m_gpu_process is not None:
                 self.__m_gpu_process.m_close()
@@ -208,7 +242,7 @@ class InworldChildProcess:
             if self.__m_log is not None:
                 self.__m_log.close()
                 self.__m_log = None
-            return self.__m_channel.m_close()
+            return self.__m_channel.m_close() and ended
         except Exception:
             return False
         finally:

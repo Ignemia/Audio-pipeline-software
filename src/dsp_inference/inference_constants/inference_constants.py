@@ -224,6 +224,7 @@ class InferenceConstants:
     MSG_INWORLD_NOT_FINITE: str = "Inworld produced invalid audio"
     LOG_COMPONENT: str = "inference"
     MSG_INWORLD_HUNG: str = "The Inworld process did not stop and is ended by force"
+    MSG_INWORLD_NOT_ENDED: str = "The Inworld process could not be ended and may still run"
     MSG_INWORLD_START_FAILED: str = "Inworld did not start"
     MSG_INWORLD_STREAM_FAILED: str = "Inworld stream failed"
     MSG_INWORLD_INFERENCE_FAILED: str = "Inworld inference failed"
