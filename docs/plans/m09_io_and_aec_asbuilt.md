@@ -42,6 +42,9 @@ classDiagram
   class WasapiLoopbackStream
   class DefaultPipelineCatalog
   class RuntimeEnvironmentPolicy
+  class AudioEngineService
+  class AudioPipelineService
+  class IReferenceAwareNode
   EchoCancellationNode *-- PbfdafEchoCanceller
   EchoCancellationNode *-- DoubleTalkDetector
   EchoCancellationNode *-- BulkDelayEstimator
@@ -51,7 +54,10 @@ classDiagram
   MicInputNode *-- ParameterSmoother
   VirtualOutputNode *-- ParameterSmoother
   LoopbackReferenceService ..> WasapiLoopbackStream
-  EchoCancellationNode ..> LoopbackReferenceService
+  AudioEngineService ..> LoopbackReferenceService
+  AudioEngineService ..> AudioPipelineService
+  AudioPipelineService ..> IReferenceAwareNode
+  IReferenceAwareNode <|.. EchoCancellationNode
   DefaultPipelineCatalog ..> RuntimeEnvironmentPolicy
 ```
 
@@ -210,11 +216,15 @@ Enforces implemented-only usability rules across graph, API, audition, and UI.
 ```mermaid
 sequenceDiagram
   participant LoopbackReferenceService
+  participant AudioEngineService
+  participant AudioPipelineService
   participant EchoCancellationNode
   participant BulkDelayEstimator
   participant PbfdafEchoCanceller
   participant SpectralPostFilterService
-  LoopbackReferenceService->>EchoCancellationNode: reference block
+  AudioEngineService->>LoopbackReferenceService: m_read_aligned_block
+  AudioEngineService->>AudioPipelineService: m_process_block(raw, far_end_reference)
+  AudioPipelineService->>EchoCancellationNode: m_set_reference_buffer (Pipeline_Inject_Reference)
   EchoCancellationNode->>BulkDelayEstimator: estimate delay
   EchoCancellationNode->>PbfdafEchoCanceller: filter block
   EchoCancellationNode->>SpectralPostFilterService: residual suppression + dereverb
