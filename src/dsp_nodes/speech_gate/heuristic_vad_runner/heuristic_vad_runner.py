@@ -79,10 +79,8 @@ class HeuristicVadRunner(VadModelRunner):
             snr = self.__m_snr_term(power)
             out[0] = min(1.0, max(0.0, tonal * snr))
             return True
-        except Exception:
-            out[0] = 0.0
-            out[1] = math.nan
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"Heuristic detection failed: {exc}") from exc
         finally:
             pass
 
@@ -94,8 +92,8 @@ class HeuristicVadRunner(VadModelRunner):
             sfm = math.exp(float(np.mean(band))) / (power + SpeechGateConstants.POWER_EPS)
             span = SpeechGateConstants.HEURISTIC_SFM_NOISE - SpeechGateConstants.HEURISTIC_SFM_TONAL
             return min(1.0, max(0.0, (SpeechGateConstants.HEURISTIC_SFM_NOISE - sfm) / span))
-        except Exception:
-            return 0.0
+        except Exception as exc:
+            raise RuntimeError("Measuring the tonality failed") from exc
         finally:
             pass
 
@@ -116,8 +114,8 @@ class HeuristicVadRunner(VadModelRunner):
             )
             span = SpeechGateConstants.HEURISTIC_SNR_HI_DB - SpeechGateConstants.HEURISTIC_SNR_LO_DB
             return min(1.0, max(0.0, (snr_db - SpeechGateConstants.HEURISTIC_SNR_LO_DB) / span))
-        except Exception:
-            return 0.0
+        except Exception as exc:
+            raise RuntimeError("Comparing with the noise floor failed") from exc
         finally:
             pass
 

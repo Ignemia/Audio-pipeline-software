@@ -125,8 +125,10 @@ class ResonantCnnRunner(VadModelRunner):
             frame = self.__m_frame
             frame[:keep] = frame[ResonantCnnConstants.HOP_SAMPLES :]
             np.copyto(frame[keep:], hop[: ResonantCnnConstants.HOP_SAMPLES], casting="unsafe")
-            self.__m_mel.m_process_into(frame, self.__m_mel_vec)
-            self.__m_cmvn.m_normalize_into(self.__m_mel_vec, self.__m_features[0])
+            if not self.__m_mel.m_process_into(frame, self.__m_mel_vec):
+                raise RuntimeError("the mel spectrum failed")
+            if not self.__m_cmvn.m_normalize_into(self.__m_mel_vec, self.__m_features[0]):
+                raise RuntimeError("the feature normalisation failed")
             result = self.__m_host.m_run(self.__m_feeds)
             probs = np.asarray(result[self.__m_probs_index]).reshape(-1)
             state = np.asarray(result[self.__m_state_index]).reshape(self.__m_state.shape)

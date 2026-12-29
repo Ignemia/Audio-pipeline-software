@@ -5,7 +5,14 @@ from typing import Any
 import numpy as np
 import pytest
 
-from src.dsp_nodes.speech_gate import SpeechDecisionEngine
+from src.dsp_math import FftEngine, MelFilterbank, ResampledHopSource
+from src.dsp_nodes.speech_gate import (
+    HeuristicVadRunner,
+    ResonantCnnRunner,
+    SpeechDecisionEngine,
+    StreamingCmvn,
+)
+from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
@@ -108,6 +115,40 @@ class TestSpeechGateFault:
             out = H.s_Run(node, H.s_Tone(1.5))
             assert np.isfinite(out).all()
             assert float(np.max(np.abs(out[-K.RATE // 2 :]))) < 1e-3
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("broken", ["heuristic", "mel", "cmvn", "resampler"])
+    def test_a_failing_step_is_a_fault_and_not_silence(
+        self, monkeypatch: pytest.MonkeyPatch, broken: str
+    ) -> None:
+        """Whatever step of the detection breaks, the gate fails open instead of muting."""
+        try:
+
+            def fail(*_args: object) -> np.ndarray:
+                """Break one step."""
+                raise RuntimeError("broken step")
+
+            if broken == "heuristic":
+                node = H.s_Make(HeuristicVadRunner(), BASE)
+                monkeypatch.setattr(FftEngine, "s_Rfft", staticmethod(fail))
+            elif broken == "resampler":
+                node = H.s_Make(ScriptedVadRunner(H.s_Flat(400, 0.02)), BASE)
+                monkeypatch.setattr(ResampledHopSource, "m_hops", fail)
+            else:
+                runner = ResonantCnnRunner(FakeOnnxSessionHost(speech=0.02))
+                assert runner.m_load(__file__).m_is_ok()
+                node = H.s_Make(runner, BASE)
+                step, method = {
+                    "mel": (MelFilterbank, "m_process_into"),
+                    "cmvn": (StreamingCmvn, "m_normalize_into"),
+                }[broken]
+                monkeypatch.setattr(step, method, lambda *_args: False)
+            out = H.s_Run(node, H.s_Tone(1.0))
+            assert H.s_Metric(node, K.TEL_FAULT) is True
+            assert float(np.sqrt(np.mean(out[-K.RATE // 4 :] ** 2))) > 0.15
         except Exception:
             raise
         finally:

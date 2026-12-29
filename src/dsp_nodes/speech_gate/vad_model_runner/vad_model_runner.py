@@ -13,7 +13,7 @@ from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 
 
 class VadModelRunner(ABC):
-    """Stateful detector consuming fixed 16 kHz hops; never raises from m_infer_into."""
+    """Stateful detector consuming fixed 16 kHz hops (failures: see m_infer_into)."""
 
     BACKEND_ID: ClassVar[VadBackendId]  # the backend identity
     MODEL_SAMPLE_RATE: ClassVar[int] = SpeechGateConstants.MODEL_SAMPLE_RATE  # input rate
@@ -108,6 +108,8 @@ class VadModelRunner(ABC):
         """Write out[0] = P(speech), out[1] = P(singing) or NaN for one hop.
 
         False: this hop has no usable answer, the state is clean again and the next hop may work.
+        Raises when the detector is broken. Never an invented 0: that would mute speech, while
+        the worker turns both cases into a fault and the fail policy applies.
         """
         ...
 
