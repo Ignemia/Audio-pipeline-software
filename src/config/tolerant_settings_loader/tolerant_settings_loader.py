@@ -2,8 +2,8 @@
 
 from src.config.eq_curve_import_rules import EqCurveImportRules
 from src.config.global_settings_model import GlobalSettingsModel
+from src.config.i_import_field_domain import IImportFieldDomain
 from src.config.import_classification import ImportClassification
-from src.config.import_field_domain import ImportFieldDomain
 from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.node_position2_d import NodePosition2D
@@ -333,7 +333,7 @@ class TolerantSettingsLoader:
 
     def m_preview_classification(
         self,
-        domain: ImportFieldDomain,
+        domain: IImportFieldDomain,
         raw: object,
     ) -> ImportClassification:
         """Decide one value's disposition, including its report wording, without recording it."""
@@ -346,7 +346,7 @@ class TolerantSettingsLoader:
 
     def m_classify(
         self,
-        domain: ImportFieldDomain,
+        domain: IImportFieldDomain,
         raw: object,
         path: str,
         report: SettingsImportReport,

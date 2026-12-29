@@ -4,11 +4,11 @@ from src.audio import BufferSizePreset
 from src.config import (
     DefaultSettingsFactory,
     ImportFieldDomain,
-    ImportFieldKind,
     SettingsJsonKeys,
     SettingsSchemaConstants,
     SettingsValueDomainResolver,
 )
+from src.config.import_domain_messages import ImportDomainMessages
 from src.dsp_core import DspBaseConstants, NodeIds
 from src.dsp_nodes.compressor import CompressorConstants
 from src.dsp_nodes.gate import GateConstants
@@ -85,7 +85,7 @@ class TestSettingsValueDomainResolver:
             )
             gate_thresh = self.m_resolver.m_resolve_node_field(NodeIds.GATE, "thresh")
             assert gate_thresh is not None
-            assert gate_thresh.m_get_kind() == ImportFieldKind.FLOAT_RANGE
+            assert gate_thresh.m_describe_expected_type() == ImportDomainMessages.NUMERIC_EXPECTED
             assert gate_thresh.m_get_bounds() == (
                 GateConstants.MIN_THRESH_DB,
                 GateConstants.MAX_THRESH_DB,
@@ -109,7 +109,7 @@ class TestSettingsValueDomainResolver:
         try:
             eq_gains = self.m_resolver.m_resolve_node_field(NodeIds.EQ, "gains")
             assert eq_gains is not None
-            assert eq_gains.m_get_kind() == ImportFieldKind.NUMBER_LIST
+            assert eq_gains.m_describe_expected_type() == ImportDomainMessages.LIST_EXPECTED
             assert eq_gains.m_parse([-14.0, 1]) == [-14.0, 1.0]
             assert eq_gains.m_parse("nope") is None
         except Exception:
@@ -138,7 +138,7 @@ class TestSettingsValueDomainResolver:
         try:
             buffer_size = self.m_resolver.m_resolve_global_field(SettingsJsonKeys.BUFFER_SIZE)
             assert buffer_size is not None
-            assert buffer_size.m_is_discrete()
+            assert buffer_size.m_is_enumerated()
             assert buffer_size.m_parse(str(BufferSizePreset.BALANCED.value)) == (
                 BufferSizePreset.BALANCED.value
             )

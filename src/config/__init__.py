@@ -22,6 +22,7 @@ from src.config.eq_preset_rules import EqPresetRules
 from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.global_settings_patch import GlobalSettingsPatch
+from src.config.i_import_field_domain import IImportFieldDomain
 from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.i_settings_reader import ISettingsReader
 from src.config.i_settings_repository import ISettingsRepository
@@ -29,7 +30,6 @@ from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.import_classification import ImportClassification
 from src.config.import_domain_messages import ImportDomainMessages
 from src.config.import_field_domain import ImportFieldDomain
-from src.config.import_field_domain.enums import ImportFieldKind
 from src.config.import_report_constants import ImportReportConstants
 from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_json_keys import ImportReportJsonKeys
@@ -110,7 +110,7 @@ __all__ = [
     "EqPresetSectionReader",
     "StorageOrigin",
     "ImportAction",
-    "ImportFieldKind",
+    "IImportFieldDomain",
     "EnvironmentConstants",
     "EnvironmentJsonKeys",
     "RuntimeEnvironmentPolicy",

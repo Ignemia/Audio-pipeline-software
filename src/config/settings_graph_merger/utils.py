@@ -2,8 +2,8 @@
 
 from collections.abc import Callable
 
+from src.config.i_import_field_domain import IImportFieldDomain
 from src.config.import_classification import ImportClassification
-from src.config.import_field_domain import ImportFieldDomain
 from src.config.import_report_constants.enums import ImportAction
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.report_value_formatter import ReportValueFormatter
@@ -133,7 +133,7 @@ def Config_Describe_Edge_Rejection(
 
 
 def Config_Preview_Classification(
-    domain: ImportFieldDomain,
+    domain: IImportFieldDomain,
     raw: object,
 ) -> ImportClassification:
     """Decide one value's disposition, including its report wording, without recording it."""
