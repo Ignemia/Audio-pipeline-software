@@ -170,13 +170,13 @@ class NodeSettingsModel:
 
             next_preset: str | None | PresetChange = PresetChange.KEEP
             if SettingsJsonKeys.ACTIVE_PRESET in data:
-                raw_p = data[SettingsJsonKeys.ACTIVE_PRESET]
-                named = isinstance(raw_p, str) and raw_p.strip()
-                next_preset = raw_p.strip() if named else None
+                raw_preset = data[SettingsJsonKeys.ACTIVE_PRESET]
+                named = isinstance(raw_preset, str) and raw_preset.strip()
+                next_preset = raw_preset.strip() if named else None
 
             raw_params = data.get(SettingsJsonKeys.PARAMS)
             parsed_params: dict[str, object] | None = (
-                {str(k): v for k, v in raw_params.items()}
+                {str(key): value for key, value in raw_params.items()}
                 if isinstance(raw_params, dict)
                 else None
             )

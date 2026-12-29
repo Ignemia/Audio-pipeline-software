@@ -24,11 +24,11 @@ def Config_Create_Environment_Default_Document(
             return base_doc
 
         usable_ids = tuple(
-            n.m_get_node_id()
-            for n in graph.m_get_all_nodes()
-            if env_policy.m_is_node_usable(n)
-            and n.m_get_node_id() in DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS
-            and n.m_get_node_id() not in EnvironmentConstants.OPT_IN_NODES
+            node.m_get_node_id()
+            for node in graph.m_get_all_nodes()
+            if env_policy.m_is_node_usable(node)
+            and node.m_get_node_id() in DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS
+            and node.m_get_node_id() not in EnvironmentConstants.OPT_IN_NODES
         )
         edges = env_policy.m_build_default_edges(
             usable_ids,

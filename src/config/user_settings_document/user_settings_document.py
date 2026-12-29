@@ -45,13 +45,13 @@ class UserSettingsDocument:
             self.__m_saved_at_iso: str = saved_at_iso
             self.__m_global_settings: GlobalSettingsModel = global_settings
             self.__m_nodes: dict[str, NodeSettingsModel] = {
-                k: v.m_clone() for k, v in nodes.items()
+                node_id: model.m_clone() for node_id, model in nodes.items()
             }
             self.__m_active_nodes: list[str] = list(dict.fromkeys(active_nodes))
             self.__m_edges: list[GraphEdge] = list(edges)
             self.__m_node_positions: dict[str, NodePosition2D] = {
-                k: NodePosition2D(v.m_get_x(), v.m_get_y())
-                for k, v in node_positions.items()
+                dom_id: NodePosition2D(place.m_get_x(), place.m_get_y())
+                for dom_id, place in node_positions.items()
             }
             self.__m_audition: AuditionSelection = audition
             self.__m_ui: UiWindowSettings = UiWindowSettings(ui.m_get_width(), ui.m_get_height())
@@ -100,7 +100,7 @@ class UserSettingsDocument:
     def m_get_nodes(self) -> dict[str, NodeSettingsModel]:
         """Return cloned map of node_id -> NodeSettingsModel."""
         try:
-            return {k: v.m_clone() for k, v in self.__m_nodes.items()}
+            return {node_id: model.m_clone() for node_id, model in self.__m_nodes.items()}
         except Exception:
             return {}
         finally:
@@ -128,8 +128,8 @@ class UserSettingsDocument:
         """Return copy of 2D canvas positions keyed by DOM node ID."""
         try:
             return {
-                k: NodePosition2D(v.m_get_x(), v.m_get_y())
-                for k, v in self.__m_node_positions.items()
+                dom_id: NodePosition2D(place.m_get_x(), place.m_get_y())
+                for dom_id, place in self.__m_node_positions.items()
             }
         except Exception:
             return {}
@@ -243,15 +243,18 @@ class UserSettingsDocument:
                 SettingsJsonKeys.APP_VERSION: self.__m_app_version,
                 SettingsJsonKeys.SAVED_AT_ISO: self.__m_saved_at_iso,
                 SettingsJsonKeys.GLOBAL: self.__m_global_settings.m_to_dict(),
-                SettingsJsonKeys.NODES: {k: v.m_to_dict() for k, v in self.__m_nodes.items()},
+                SettingsJsonKeys.NODES: {
+                    node_id: model.m_to_dict() for node_id, model in self.__m_nodes.items()
+                },
                 SettingsJsonKeys.GRAPH: {
                     SettingsJsonKeys.ACTIVE_NODES: list(self.__m_active_nodes),
-                    SettingsJsonKeys.EDGES: [e.m_to_dict() for e in self.__m_edges],
+                    SettingsJsonKeys.EDGES: [edge.m_to_dict() for edge in self.__m_edges],
                     SettingsJsonKeys.AUDITION: self.__m_audition.m_to_dict(),
                 },
                 SettingsJsonKeys.LAYOUT: {
                     SettingsJsonKeys.NODE_POSITIONS: {
-                        k: v.m_to_dict() for k, v in self.__m_node_positions.items()
+                        dom_id: place.m_to_dict()
+                        for dom_id, place in self.__m_node_positions.items()
                     }
                 },
                 SettingsJsonKeys.UI: self.__m_ui.m_to_dict(),
@@ -304,13 +307,13 @@ class UserSettingsDocument:
             if SettingsJsonKeys.GLOBAL in raw:
                 raw_global = raw[SettingsJsonKeys.GLOBAL]
                 if strict:
-                    g_res = GlobalSettingsModel.s_FromDict(raw_global)
-                    g_obj = g_res.m_get_data()
-                    if g_res.m_is_err() or g_obj is None:
+                    global_result = GlobalSettingsModel.s_FromDict(raw_global)
+                    parsed_global = global_result.m_get_data()
+                    if global_result.m_is_err() or parsed_global is None:
                         return ServiceResult.s_Err(
-                            g_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
+                            global_result.m_get_message(), code=StatusCode.INVALID_PARAMETER
                         )
-                    global_cfg = g_obj
+                    global_cfg = parsed_global
                 else:
                     global_cfg, _ = GlobalSettingsModel.s_FromDictLenient(raw_global)
 

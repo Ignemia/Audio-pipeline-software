@@ -350,7 +350,7 @@ class PipelineStateStoreService:
                 self.__m_replace_internal_locked(next_doc)
                 self.__m_schedule_debounced_flush_locked()
                 return ServiceResult.s_Ok(
-                    {k: v.m_to_dict() for k, v in merged.items()},
+                    {dom_id: place.m_to_dict() for dom_id, place in merged.items()},
                     StateStoreConstants.MSG_LAYOUT_UPDATED,
                 )
         except Exception as exc:

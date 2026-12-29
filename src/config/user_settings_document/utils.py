@@ -190,20 +190,26 @@ def Config_Parse_Graph_Section(
                 active_nodes = Config_Normalize_Active_Nodes(raw_active)
 
         if SettingsJsonKeys.EDGES in raw_graph:
-            e_res = Config_Parse_Edges_List(raw_graph[SettingsJsonKeys.EDGES], edges, strict)
-            e_data = e_res.m_get_data()
-            if e_res.m_is_err() or e_data is None:
-                return ServiceResult.s_Err(e_res.m_get_message(), code=StatusCode.INVALID_PARAMETER)
-            edges = e_data
+            edges_result = Config_Parse_Edges_List(
+                raw_graph[SettingsJsonKeys.EDGES], edges, strict
+            )
+            parsed_edges = edges_result.m_get_data()
+            if edges_result.m_is_err() or parsed_edges is None:
+                return ServiceResult.s_Err(
+                    edges_result.m_get_message(), code=StatusCode.INVALID_PARAMETER
+                )
+            edges = parsed_edges
 
         if SettingsJsonKeys.AUDITION in raw_graph:
-            a_res = Config_Parse_Audition_Section(
+            audition_result = Config_Parse_Audition_Section(
                 raw_graph[SettingsJsonKeys.AUDITION], audition, strict
             )
-            a_data = a_res.m_get_data()
-            if a_res.m_is_err() or a_data is None:
-                return ServiceResult.s_Err(a_res.m_get_message(), code=StatusCode.INVALID_PARAMETER)
-            audition = a_data
+            parsed_audition = audition_result.m_get_data()
+            if audition_result.m_is_err() or parsed_audition is None:
+                return ServiceResult.s_Err(
+                    audition_result.m_get_message(), code=StatusCode.INVALID_PARAMETER
+                )
+            audition = parsed_audition
 
         return ServiceResult.s_Ok((active_nodes, edges, audition))
     except Exception as exc:
