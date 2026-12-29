@@ -64,7 +64,7 @@ class DualTrackRecorderService(ITakeBlockSink):
                 RecorderConstants.DISK_CHUNK_FRAMES, dtype=np.float32
             )
             self.__m_wav_writer: WavTrackWriter = WavTrackWriter()
-            self.__m_stop_event: threading.Event = threading.Event()
+            self.__m_stop_event: threading.Event = threading.Event()  # one for each take
             self.__m_all_written: threading.Event = threading.Event()  # one for each take
             self.__m_lifecycle_lock: threading.Lock = threading.Lock()
             self.__m_active_id: str = ""
@@ -73,6 +73,8 @@ class DualTrackRecorderService(ITakeBlockSink):
             self.__m_active_params: dict[str, object] = {}
             self.__m_active_input_device_name: str = ""
             self.__m_active_input_device_index: int | None = None
+            self.__m_active_echo_db: float | None = None
+            self.__m_active_speaker_name: str = ""
             self.__m_raw_levels: TrackLevelAccumulator = TrackLevelAccumulator()
             self.__m_proc_levels: TrackLevelAccumulator = TrackLevelAccumulator()
         except Exception as exc:
@@ -170,6 +172,10 @@ class DualTrackRecorderService(ITakeBlockSink):
                         RecorderConstants.MSG_ALREADY_RECORDING,
                         code=StatusCode.INVALID_PARAMETER,
                     )
+                if self.__m_status == RecorderStatus.FINALIZING:  # its thread uses rings and files
+                    return ServiceResult.s_Err(
+                        RecorderConstants.MSG_STILL_SAVING, code=StatusCode.CONFLICT
+                    )
 
                 rec_id = RecordingLibrary.s_MakeRecordingId(audition)
 
@@ -202,7 +208,7 @@ class DualTrackRecorderService(ITakeBlockSink):
                 self.__m_evened_delay = 0
                 self.__m_dropped_frames = 0
                 self.__m_unwritten_frames = 0
-                self.__m_stop_event.clear()
+                self.__m_stop_event = threading.Event()  # an old thread keeps its own, set one
                 self.__m_all_written = threading.Event()
 
                 self.__m_active_id = rec_id
@@ -214,13 +220,13 @@ class DualTrackRecorderService(ITakeBlockSink):
                 self.__m_raw_levels = TrackLevelAccumulator()
                 self.__m_proc_levels = TrackLevelAccumulator()
 
-                self.__m_status = RecorderStatus.RECORDING
                 threading.Thread(
                     target=self.__m_write_take,
-                    args=(rec_id, self.__m_all_written, end_full_take),
+                    args=(rec_id, self.__m_stop_event, self.__m_all_written, end_full_take),
                     name=RecorderConstants.WRITER_THREAD_NAME,
                     daemon=True,
                 ).start()
+                self.__m_status = RecorderStatus.RECORDING
                 return ServiceResult.s_Ok(rec_id, RecorderConstants.MSG_STARTED)
         except Exception as exc:
             RuntimeLog.s_Error(
@@ -290,14 +296,28 @@ class DualTrackRecorderService(ITakeBlockSink):
     def __m_write_take(
         self,
         take_id: str,
+        stop_event: threading.Event,
         all_written: threading.Event,
         end_full_take: Callable[[str], object] | None,
     ) -> bool:
-        """Writer thread: write one take; True when it ended the take because it is full."""
+        """Writer thread: write one take; True when it ended the take because it is full.
+
+        Only this thread touches the files, so a stalled disk holds nobody else. A stop that
+        did not wait so long leaves the saving to this thread.
+        """
         try:
-            is_full = self.__m_writer_loop()
+            is_full = self.__m_writer_loop(stop_event)
+            closed = self.__m_wav_writer.m_close_pair()
+            if closed.m_is_err():
+                self.__m_note_write_failure(closed.m_get_message())
             all_written.set()  # before the end: a stop by the user must not wait for this thread
-            if not is_full or self.__m_stop_event.is_set():
+            if stop_event.is_set():
+                with self.__m_lifecycle_lock:  # after the stop, which has saved the take or not
+                    is_owed = self.__m_status == RecorderStatus.FINALIZING
+                    if is_owed and take_id == self.__m_active_id:
+                        self.__m_save_take()
+                return False
+            if not is_full:
                 return False
             if end_full_take is not None:
                 end_full_take(take_id)
@@ -310,7 +330,7 @@ class DualTrackRecorderService(ITakeBlockSink):
         finally:
             all_written.set()
 
-    def __m_writer_loop(self) -> bool:
+    def __m_writer_loop(self, stop_event: threading.Event) -> bool:
         """Drain both rings to the WAV files until stopped; True when the take is full."""
         try:
             is_full = False
@@ -342,7 +362,7 @@ class DualTrackRecorderService(ITakeBlockSink):
                         )
                     continue
 
-                if is_full or self.__m_stop_event.is_set():
+                if is_full or stop_event.is_set():
                     break
                 time.sleep(RecorderConstants.WRITER_POLL_SEC)
             return is_full
@@ -394,8 +414,9 @@ class DualTrackRecorderService(ITakeBlockSink):
         notice: str = "",
         take_id: str = "",
     ) -> ServiceResult[RecordingManifest]:
-        """Flush rings, finalize WAV headers, write manifest JSON, and return manifest.
+        """End the take once all its sound is on the disk, and return its manifest.
 
+        With a disk that stalls this is an error; the writer thread then saves the take later.
         A notice says why the take ends without the user; one it has already stays.
         With a take_id only that take is ended, never one that was started after it.
         """
@@ -410,38 +431,50 @@ class DualTrackRecorderService(ITakeBlockSink):
 
                 self.__m_status = RecorderStatus.FINALIZING
                 self.__m_take_notice = self.__m_take_notice or notice
+                self.__m_active_echo_db = aec_avg_erle_db
+                self.__m_active_speaker_name = loopback_device_name
                 self.__m_stop_event.set()
-                self.__m_all_written.wait(timeout=RecorderConstants.WRITER_JOIN_TIMEOUT_SEC)
+                if self.__m_all_written.wait(timeout=RecorderConstants.WRITER_JOIN_TIMEOUT_SEC):
+                    return self.__m_save_take()
+                saved_later = RecorderConstants.MSG_SAVED_LATER
+                RuntimeLog.s_Error(saved_later, RuntimeEventCategory.RECORDING)
+                return ServiceResult.s_Err(saved_later)
+        except Exception as exc:
+            self.__m_status = RecorderStatus.ERROR
+            RuntimeLog.s_Error(
+                RecorderConstants.MSG_STOP_FAILED, RuntimeEventCategory.RECORDING, exc=exc
+            )
+            return ServiceResult.s_Err(f"Stop recording failed: {exc}", code=StatusCode.ERROR)
+        finally:
+            pass
 
-                close_res = self.__m_wav_writer.m_close_pair()
-                if close_res.m_is_err():
-                    self.__m_note_write_failure(close_res.m_get_message())
-                total_frames = close_res.m_get_data() or 0
+    def __m_save_take(self) -> ServiceResult[RecordingManifest]:
+        """Describe the take whose files are closed; the recorder is free again (lock held)."""
+        try:
+            manifest = RecordingManifest(
+                m_recording_id=self.__m_active_id,
+                m_created_iso=self.__m_active_created_iso,
+                m_sample_rate=self.__m_take_rate,
+                m_frame_count=self.__m_wav_writer.m_get_frames_written(),
+                m_audition_mode=self.__m_active_audition.m_mode,
+                m_audition_label=self.__m_active_audition.m_get_display_label(),
+                m_selected_node_ids=self.__m_active_audition.m_selected_ids,
+                m_node_params_snapshot=self.__m_active_params,
+                m_raw_levels=self.__m_raw_levels.m_measure(),
+                m_processed_levels=self.__m_proc_levels.m_measure(),
+                m_environment_mode=self.__m_environment_mode,
+                m_aec_avg_erle_db=self.__m_active_echo_db,
+                m_loopback_device_name=self.__m_active_speaker_name,
+                m_input_device_name=self.__m_active_input_device_name,
+                m_input_device_index=self.__m_active_input_device_index,
+                m_notice=self.__m_describe_take(),
+                m_dropped_frames=self.__m_dropped_frames + self.__m_unwritten_frames,
+            )
 
-                manifest = RecordingManifest(
-                    m_recording_id=self.__m_active_id,
-                    m_created_iso=self.__m_active_created_iso,
-                    m_sample_rate=self.__m_take_rate,
-                    m_frame_count=total_frames,
-                    m_audition_mode=self.__m_active_audition.m_mode,
-                    m_audition_label=self.__m_active_audition.m_get_display_label(),
-                    m_selected_node_ids=self.__m_active_audition.m_selected_ids,
-                    m_node_params_snapshot=self.__m_active_params,
-                    m_raw_levels=self.__m_raw_levels.m_measure(),
-                    m_processed_levels=self.__m_proc_levels.m_measure(),
-                    m_environment_mode=self.__m_environment_mode,
-                    m_aec_avg_erle_db=aec_avg_erle_db,
-                    m_loopback_device_name=loopback_device_name,
-                    m_input_device_name=self.__m_active_input_device_name,
-                    m_input_device_index=self.__m_active_input_device_index,
-                    m_notice=self.__m_describe_take(),
-                    m_dropped_frames=self.__m_dropped_frames + self.__m_unwritten_frames,
-                )
-
-                self.__m_status = RecorderStatus.IDLE
-                if not self.__m_library.m_save_manifest(manifest):
-                    return ServiceResult.s_Err(RecorderConstants.MSG_MANIFEST_NOT_SAVED)
-                return ServiceResult.s_Ok(manifest, RecorderConstants.MSG_STOPPED)
+            self.__m_status = RecorderStatus.IDLE
+            if not self.__m_library.m_save_manifest(manifest):
+                return ServiceResult.s_Err(RecorderConstants.MSG_MANIFEST_NOT_SAVED)
+            return ServiceResult.s_Ok(manifest, RecorderConstants.MSG_STOPPED)
         except Exception as exc:
             self.__m_status = RecorderStatus.ERROR
             RuntimeLog.s_Error(

@@ -55,6 +55,12 @@ class RecorderConstants:
         "The app was closed during this recording; which nodes and settings it used is unknown."
     )
     MSG_ALREADY_RECORDING: str = "Recording is already in progress"
+    MSG_STILL_SAVING: str = (
+        "The disk is still busy with the last recording; start again when that is saved"
+    )
+    MSG_SAVED_LATER: str = (
+        "The disk does not answer; the recording is saved, and listed in Compare, once it does"
+    )
     MSG_NOT_RECORDING: str = "No active recording to stop"
     MSG_NOT_FOUND: str = "Recording not found"
     MSG_INVALID_ID: str = "Invalid recording identifier"

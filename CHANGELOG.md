@@ -52,6 +52,12 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - When a noise removal model is ready while you talk, your voice goes on and is blended into the cleaned one.
 - A failed block in a part of the chain is covered without a click and without changing the delay (`KD-077`).
 
+## Recordings on a slow disk (2026-12-29)
+
+- When the disk stalls as a recording ends, the recording is no longer saved empty or cut short. The page says that the
+  disk does not answer, and offers the recording once it is saved. Until then no new recording starts: before, two
+  recordings could write into the same files.
+
 ## A lost or late microphone (2026-12-29)
 
 - When no microphone is there at the start, the sound starts by itself once one is plugged in.

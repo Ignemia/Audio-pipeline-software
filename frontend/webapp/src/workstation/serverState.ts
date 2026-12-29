@@ -14,6 +14,8 @@ export interface ServerState {
   instance: number | null;
   engineStatus: EngineStatus | '';
   isRecording: boolean;
+  /** The last recording has ended, but the disk has not taken all of it yet. */
+  isSavingRecording: boolean;
   /** How much sound the running recording holds. */
   recordedSec: number;
   isMonitorOn: boolean;
@@ -43,6 +45,7 @@ export function readServerState(data: Record<string, unknown>): ServerState {
     instance: numOrNull(data.instance),
     engineStatus: text(data.engine_status) as EngineStatus | '',
     isRecording: Boolean(data.is_recording),
+    isSavingRecording: data.recorder_status === 'FINALIZING',
     recordedSec: num(data.recording_sec),
     isMonitorOn: Boolean(engine.monitor_enabled),
     voiceDelayMs: num(data.voice_delay_ms),

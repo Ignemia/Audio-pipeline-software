@@ -141,6 +141,38 @@ test('a stop that comes just after the app ended the recording is no failure', a
   assert.match(ui.toast.message, /microphone stopped/);
 });
 
+/** The disk stalls: the recording has ended, but is not saved yet. */
+function appStillSaves(): void {
+  answers[STATE] = { data: { is_recording: false, recording_sec: 0, recorder_status: 'FINALIZING' } };
+}
+
+test('a take that a slow disk held back is offered once it is saved', async () => {
+  await toggleRecord();
+  appStillSaves();
+  answers[STOP] = { isRefused: true, message: 'The disk does not answer' };
+  assert.equal(await toggleRecord(), false);
+  assert.match(ui.toast.message, /The disk does not answer/);
+  await pollServerState();
+  await settle();
+  assert.equal(ui.toast.variant, 'error', 'nothing new while the disk is busy');
+  appRecords(false);
+  answers[TAKES] = { data: { count: recording.recCount + 1, recordings: [{ ...ENDED, notice: undefined }] } };
+  await pollServerState();
+  await settle();
+  assert.match(ui.toast.message, /^✓ Saved .* \(3\.2s\)$/);
+});
+
+test('a recording that the app ended on a slow disk says so, and also when it is never listed', async () => {
+  await toggleRecord();
+  appStillSaves();
+  await pollServerState();
+  assert.match(ui.toast.message, /slow to save it/);
+  appRecords(false);
+  await pollServerState();
+  await settle();
+  assert.match(ui.toast.message, /could not be listed/);
+});
+
 test('a poll asked before the click does not switch the button back', async () => {
   const release = holdNext(STATE);
   const poll = pollServerState();

@@ -22,6 +22,7 @@ export const recording = reactive({
   recCount: 0,
 });
 let recTimerId: number | null = null;
+let isTakeOwed = false; // the app still saves the last recording, because the disk is slow
 let isRequestOpen = false;
 let requestChanges = 0; // counts requests when sent and when answered, so that older states are dropped
 
@@ -44,8 +45,13 @@ export function recordingMark(): number {
 export function adoptRecordingState(state: ServerState, mark: number): boolean {
   if (isRequestOpen || mark !== requestChanges) return false;
   const hasEnded = recording.isRecording && !state.isRecording;
+  const wasTakeOwed = isTakeOwed;
   showRecording(state.isRecording, state.recordedSec);
-  if (hasEnded) void showEndedTake();
+  isTakeOwed = state.isSavingRecording;
+  if (isTakeOwed) {
+    if (hasEnded) showToast('The recording has ended; the disk is slow to save it.');
+  } else if (wasTakeOwed) void showLateTake();
+  else if (hasEnded) void showEndedTake();
   return true;
 }
 
@@ -55,6 +61,7 @@ async function reviewRecording(): Promise<void> {
   if (!data) return;
   const state = readServerState(data);
   showRecording(state.isRecording, state.recordedSec);
+  isTakeOwed = state.isSavingRecording;
 }
 
 /** Show how many takes there are. */
@@ -125,16 +132,23 @@ function showSavedTake(take: Record<string, unknown>): void {
   });
 }
 
-/** Offer the take that the app ended and saved by itself, with its reason; false when there is none. */
-async function showEndedTake(): Promise<boolean> {
+/** Offer the take that the app ended and saved by itself; false when there is none, or none with a reason. */
+async function showEndedTake(isReasonNeeded = true): Promise<boolean> {
   const known = recording.recCount;
   const data = await fetchData(API_PATHS.recordings);
   if (!data) return false;
   showRecordingCount(Number(data.count || 0));
   const newest = Array.isArray(data.recordings) ? recordOrNull(data.recordings[0]) : null;
-  if (recording.recCount <= known || typeof newest?.notice !== 'string') return false;
+  if (recording.recCount <= known || !newest) return false;
+  if (isReasonNeeded && typeof newest.notice !== 'string') return false;
   showSavedTake(newest);
   return true;
+}
+
+/** Offer the take that a slow disk held back, or say that it did not come. */
+async function showLateTake(): Promise<void> {
+  if (await showEndedTake(false)) return;
+  showToast('The last recording could not be listed in Compare.', 'error');
 }
 
 /** Stop the recording and offer the take. */
