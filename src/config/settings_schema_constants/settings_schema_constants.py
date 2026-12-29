@@ -66,6 +66,7 @@ class SettingsSchemaConstants:
     )
     MSG_INVALID_GAME_WARNING: str = "game_warning must be true or false"
     MSG_INVALID_PROFILE: str = "Unknown usage profile"
+    MSG_PROFILE_FAILED: str = "The usage profile could not be built"
     MSG_INVALID_HARDWARE_TIER: str = "Unsupported hardware_tier; expected {}, or {}".format(
         ", ".join(tier.value for tier in list(HardwareTier)[:-1]),
         list(HardwareTier)[-1].value,

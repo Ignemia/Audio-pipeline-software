@@ -9,7 +9,6 @@ from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.settings_json_keys import SettingsJsonKeys
-from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.usage_profile_catalog import UsageProfileCatalog
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
@@ -59,11 +58,10 @@ class UsageProfileService:
     ) -> ServiceResult[UserSettingsDocument]:
         """Return the current settings with the chain of the profile."""
         try:
-            nodes = UsageProfileCatalog.s_Get(profile)
-            if not nodes:
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_PROFILE, StatusCode.INVALID_PARAMETER
-                )
+            chosen = UsageProfileCatalog.s_Get(profile)
+            nodes = chosen.m_get_data()
+            if chosen.m_is_err() or nodes is None:
+                return ServiceResult.s_Err(chosen.m_get_message(), chosen.m_get_code())
             if has_earbuds and UsageProfileCatalog.s_AsksForEarbuds(profile):
                 nodes.pop(NodeIds.AEC, None)
             document = self.__m_store.m_get_document_snapshot()

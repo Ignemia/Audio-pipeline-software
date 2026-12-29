@@ -15,7 +15,7 @@ from src.config import (
     UsageProfileCatalog,
 )
 from src.config.settings_runtime_hydrator.utils import Config_Resolve_Saved_Input_Device
-from src.dsp_core import NodeIds
+from src.dsp_core import NodeIds, StatusCode
 from src.dsp_nodes.speech_gate import SpeechGatePresetCatalog
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
@@ -101,7 +101,10 @@ class TestHydrationFailures:
         try:
             monkeypatch.setattr(SpeechGatePresetCatalog, "c_GetPreset", lambda _name: None)
 
-            assert UsageProfileCatalog.s_Get(UsageProfile.LIGHT_GAMING) == {}
+            result = UsageProfileCatalog.s_Get(UsageProfile.LIGHT_GAMING)
+
+            assert result.m_get_code() == StatusCode.ERROR
+            assert "Speech gate preset missing" in result.m_get_message()
         except Exception:
             raise
         finally:

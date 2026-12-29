@@ -77,7 +77,8 @@ class TestUsageProfiles:
         """Natural for the studio, Strong for meetings, Balanced for the rest."""
         try:
             limits = {
-                item: UsageProfileCatalog.s_Get(item)["denoise"]["limit"] for item in PROFILES
+                item: (UsageProfileCatalog.s_Get(item).m_get_data() or {})["denoise"]["limit"]
+                for item in PROFILES
             }
             assert limits.pop(UsageProfile.STUDIO_STREAMING) == 12.0
             assert limits.pop(UsageProfile.MEETINGS) == 42.0

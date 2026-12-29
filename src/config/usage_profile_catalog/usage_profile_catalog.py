@@ -5,8 +5,9 @@ from typing import ClassVar
 
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import UsageProfile
+from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.usage_profile_entry import UsageProfileEntry
-from src.dsp_core import NodeIds
+from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.compressor import (
     CompressorParamKeys,
@@ -152,19 +153,26 @@ class UsageProfileCatalog:
             pass
 
     @staticmethod
-    def s_Get(profile: UsageProfile) -> dict[str, dict[str, object]]:
+    def s_Get(profile: UsageProfile) -> ServiceResult[dict[str, dict[str, object]]]:
         """Return the full parameters of each node between microphone and output, in order."""
         try:
             entry = UsageProfileCatalog.s_Profiles().get(profile)
             if entry is None:
-                return {}
+                return ServiceResult.s_Err(
+                    SettingsSchemaConstants.MSG_INVALID_PROFILE, StatusCode.INVALID_PARAMETER
+                )
             defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
-            return {
-                node_id: {**deepcopy(defaults[node_id]), **deepcopy(values)}
-                for node_id, values in entry.m_overrides.items()
-            }
-        except Exception:
-            return {}
+            return ServiceResult.s_Ok(
+                {
+                    node_id: {**deepcopy(defaults[node_id]), **deepcopy(values)}
+                    for node_id, values in entry.m_overrides.items()
+                }
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{SettingsSchemaConstants.MSG_PROFILE_FAILED}: {exc.__cause__ or exc}",
+                StatusCode.ERROR,
+            )
         finally:
             pass
 

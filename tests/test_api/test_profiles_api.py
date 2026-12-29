@@ -149,7 +149,9 @@ class TestProfilesApi:
         try:
             for profile in UsageProfileCatalog.s_Profiles():
                 if profile.value == profile_id:
-                    return UsageProfileCatalog.s_Get(profile)
+                    nodes = UsageProfileCatalog.s_Get(profile).m_get_data()
+                    assert nodes is not None
+                    return nodes
             pytest.fail(profile_id)
         except Exception:
             raise
