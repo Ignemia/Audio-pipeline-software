@@ -27,10 +27,12 @@ export class AecEchoTestBurstPlayer {
   static STOP_MARGIN_SEC = 0.1;
 
   private audioCtx: AudioContext | null = null;
-  private active = false;
+  private active = false; // from the click on, also while the monitor is still being paused
+  private playCount = 0;
   private stopTimerId: number | null = null;
   private resumeMonitorAfter = false;
   private sources: AudioBufferSourceNode[] = [];
+  private queue: Promise<unknown> = Promise.resolve(); // starts and stops run one after another
 
   private readonly host: AecBurstMonitorHost;
 
@@ -39,7 +41,7 @@ export class AecEchoTestBurstPlayer {
     this.host = host;
   }
 
-  /** True while the test sound plays. */
+  /** True while the test sound plays or is about to. */
   public isPlaying(): boolean {
     return this.active;
   }
@@ -55,27 +57,51 @@ export class AecEchoTestBurstPlayer {
 
   /** Play the test sound, with the monitor waiting; false when this browser cannot make a sound. */
   public async play(): Promise<boolean> {
-    if (!this.audioCtx || this.audioCtx.state === 'closed') this.audioCtx = openAudioContext();
+    if (this.active) return true;
+    this.active = true;
+    this.playCount += 1;
+    const playId = this.playCount;
+    return this.enqueue(async () => {
+      try {
+        if (await this.startSound(() => this.active && playId === this.playCount)) return true;
+      } catch {
+        /* no sound: the stop below puts everything back */
+      }
+      if (this.active && playId === this.playCount) void this.stop();
+      return false;
+    });
+  }
+
+  /** Run one start or stop after those before it. */
+  private enqueue(step: () => Promise<boolean>): Promise<boolean> {
+    const next = this.queue.then(step);
+    this.queue = next.catch(() => false);
+    return next;
+  }
+
+  /** Pause the monitor and start the sound; false when it was stopped meanwhile or cannot be played. */
+  private async startSound(isWanted: () => boolean): Promise<boolean> {
+    if (!isWanted()) return false;
+    if (!this.audioCtx) this.audioCtx = openAudioContext();
     const audioCtx = this.audioCtx;
     if (!audioCtx) return false;
-    this.resumeMonitorAfter = this.host.isMonitorPlaying();
-    if (this.resumeMonitorAfter) {
+    if (this.host.isMonitorPlaying()) {
+      this.resumeMonitorAfter = true;
       await this.host.pauseMonitor();
     }
     await resumeAudioContext(audioCtx);
+    if (!isWanted()) return false;
     const sampleRate = audioCtx.sampleRate || APP_SAMPLE_RATE;
     const samples = AecEchoTestBurstPlayer.renderBurst(sampleRate);
     const buffer = audioCtx.createBuffer(1, samples.length, sampleRate);
     buffer.getChannelData(0).set(samples);
     const src = this.connectThroughBand(audioCtx, buffer);
     this.sources = [src];
-    this.active = true;
     this.host.onBurstStateChange(true);
     src.onended = () => {
       if (this.active) void this.stop();
     };
     src.start();
-    if (this.stopTimerId) window.clearTimeout(this.stopTimerId);
     this.stopTimerId = window.setTimeout(() => {
       void this.stop();
     }, Math.round((AecEchoTestBurstPlayer.DURATION_SEC + AecEchoTestBurstPlayer.STOP_MARGIN_SEC) * 1000));
@@ -123,7 +149,7 @@ export class AecEchoTestBurstPlayer {
     return src;
   }
 
-  /** Stop the test sound and let the monitor go on. */
+  /** Stop the test sound, give the sound device back and let the monitor go on. */
   public async stop(): Promise<boolean> {
     if (this.stopTimerId) {
       window.clearTimeout(this.stopTimerId);
@@ -140,11 +166,18 @@ export class AecEchoTestBurstPlayer {
     }
     this.sources = [];
     this.host.onBurstStateChange(false);
+    return this.enqueue(() => this.release());
+  }
+
+  /** Close the audio context and resume a paused monitor, unless the next test sound already waits. */
+  private async release(): Promise<boolean> {
+    if (this.active) return true;
+    const audioCtx = this.audioCtx;
+    this.audioCtx = null;
+    if (audioCtx) await audioCtx.close();
     const shouldResume = this.resumeMonitorAfter;
     this.resumeMonitorAfter = false;
-    if (shouldResume) {
-      await this.host.resumeMonitorIfAllowed();
-    }
+    if (shouldResume) await this.host.resumeMonitorIfAllowed();
     return true;
   }
 }

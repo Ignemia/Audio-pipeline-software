@@ -199,5 +199,5 @@ test('the echo test pauses the monitor and lets it go on after the last sample',
   await burst.toggle();
   assert.equal(await burst.toggle(), false, 'a second press stops it');
   assert.equal(burst.isPlaying(), false);
-  assert.equal(log.at(-1), 'burst stopped');
+  assert.deepEqual(log.slice(-2), ['burst stopped', 'closed'], 'the sound device is free again');
 });
