@@ -18,6 +18,7 @@ class TestPublicApi:
                     "GraphEdge",
                     "CompiledExecutionPlan",
                     "ExecutionPlanCompiler",
+                    "FilterMessage",
                     "AudioGraphService",
                     "AuditionMode",
                     "AuditionConstants",

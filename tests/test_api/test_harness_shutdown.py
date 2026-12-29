@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from src.app.launcher_constants import LauncherConstants
 from src.dsp_core import ServiceResult
 from tests.support.api_harness import ApiHarness
 from tests.support.output_routing_rig import OutputRoutingRig
@@ -39,7 +40,11 @@ class TestHarnessShutdown:
 
     @pytest.mark.parametrize("raises", [False, True])
     def test_a_stuck_engine_fails_the_shutdown_of_the_api_harness(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raises: bool
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        logged_failures: list[str],
+        raises: bool,
     ) -> None:
         """The failure is named, and what comes after the engine is stopped all the same."""
         try:
@@ -47,8 +52,10 @@ class TestHarnessShutdown:
             monkeypatch.setattr(
                 harness.m_engine, "m_stop", self.c_Stuck(harness.m_engine.m_stop, raises)
             )
-            with pytest.raises(AssertionError, match="still running"):
+            told = LauncherConstants.MSG_INNER_ERROR if raises else "still running"
+            with pytest.raises(AssertionError, match=f"engine .{told}"):
                 harness.m_shutdown()
+            assert any("still running" in line for line in logged_failures)
             assert harness.m_output_routing.m_is_shut_down()
         except Exception:
             raise
