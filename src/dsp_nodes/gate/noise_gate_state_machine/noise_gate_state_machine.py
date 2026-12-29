@@ -107,63 +107,48 @@ class NoiseGateStateMachine:
             open_snap = GateConstants.OPEN_SNAP_GAIN
             close_eps = GateConstants.CLOSE_SNAP_EPSILON
             unity = DspConstants.UNITY
+            closed, attacking = GateState.CLOSED, GateState.ATTACK
+            opened, holding = GateState.OPEN, GateState.HOLD
+            releasing = GateState.RELEASE
 
-            for idx in range(count):
-                lvl = float(env_view[idx])
-                if state in (GateState.CLOSED, GateState.RELEASE) and lvl >= open_db:
-                    state = GateState.ATTACK
+            for idx, lvl in enumerate(env_view.tolist()):
+                # First the state for this sample, then one ballistics step in that state.
+                if state is opened:
+                    if lvl < close_eff:
+                        if hold_total > 0:
+                            state = holding
+                            hold_rem = hold_total - 1
+                        else:
+                            state = releasing
+                elif state is holding:
+                    if lvl >= open_db:
+                        state = opened
+                        hold_rem = 0
+                    elif hold_rem > 0:
+                        hold_rem -= 1
+                    else:
+                        state = releasing
+                elif state is attacking:
+                    if lvl < close_eff:
+                        state = releasing
+                elif lvl >= open_db:  # closed or releasing
+                    state = attacking
+
+                if state is attacking:
                     gain = alpha_atk * gain + one_minus_atk * unity
                     if gain >= open_snap:
                         gain = unity
-                        state = GateState.OPEN
-                elif state == GateState.CLOSED:
-                    gain = floor_lin
-                elif state == GateState.ATTACK:
-                    if lvl < close_eff:
-                        state = GateState.RELEASE
-                        gain = alpha_rel * gain + one_minus_rel * floor_lin
-                        if abs(gain - floor_lin) <= close_eps:
-                            gain = floor_lin
-                            state = GateState.CLOSED
-                    else:
-                        gain = alpha_atk * gain + one_minus_atk * unity
-                        if gain >= open_snap:
-                            gain = unity
-                            state = GateState.OPEN
-                elif state == GateState.OPEN:
-                    if lvl < close_eff:
-                        if hold_total > 0:
-                            state = GateState.HOLD
-                            hold_rem = hold_total - 1
-                            gain = unity
-                        else:
-                            state = GateState.RELEASE
-                            gain = alpha_rel * gain + one_minus_rel * floor_lin
-                            if abs(gain - floor_lin) <= close_eps:
-                                gain = floor_lin
-                                state = GateState.CLOSED
-                    else:
-                        gain = unity
-                elif state == GateState.HOLD:
-                    if lvl >= open_db:
-                        state = GateState.OPEN
-                        hold_rem = 0
-                        gain = unity
-                    elif hold_rem > 0:
-                        hold_rem -= 1
-                        gain = unity
-                    else:
-                        state = GateState.RELEASE
-                        gain = alpha_rel * gain + one_minus_rel * floor_lin
-                        if abs(gain - floor_lin) <= close_eps:
-                            gain = floor_lin
-                            state = GateState.CLOSED
-                else:
+                        state = opened
+                elif state is releasing:
                     gain = alpha_rel * gain + one_minus_rel * floor_lin
                     if abs(gain - floor_lin) <= close_eps:
                         gain = floor_lin
-                        state = GateState.CLOSED
-                out_view[idx] = np.float32(gain)
+                        state = closed
+                elif state is closed:
+                    gain = floor_lin
+                else:  # open or hold
+                    gain = unity
+                out_view[idx] = gain
 
             self.__m_state = state
             self.__m_gain = gain
