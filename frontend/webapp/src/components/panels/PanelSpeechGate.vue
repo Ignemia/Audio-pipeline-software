@@ -8,7 +8,7 @@ import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopu
 import { releaseSlider } from '../../workstation/releaseSlider';
 import {
   closeThresholdLimit, durationText, lookaheadToPlace, LOG_SLIDER_STEPS, LOOKAHEAD_DEFAULT_MS, onsetToPlace,
-  placeToLookahead, placeToOnset, sensitivityThresholds,
+  placeToLookahead, placeToOnset, sensitivityOf, sensitivityThresholds,
 } from '../../workstation/speechGateParams';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
@@ -23,6 +23,9 @@ import { numberOr } from '../../workstation/apiValues';
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The same settings, with the values of a set typed. */
 const settings = computed(() => props.nodeState as SpeechGateNodeState);
+
+/** The Basic sensitivity that gives the open probability in use. */
+const sensitivity = computed(() => sensitivityOf(numberOr(props.nodeState.onThresh, 0.5)));
 
 /** The look-ahead as its slider shows it while dragged. */
 const lookahead = releaseSlider(() => numberOr(props.nodeState.lookaheadMs, LOOKAHEAD_DEFAULT_MS), lookaheadToPlace, placeToLookahead);
@@ -87,9 +90,9 @@ function setOpenThreshold(ev: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Speech Sensitivity</span><HelpBtn help-key="sgate_sensitivity" /></span>
-            <span id="val-sgate-sens" class="ra-param-val">{{ Math.round(numberOr(nodeState.sensitivity, 50)) }}</span>
+            <span id="val-sgate-sens" class="ra-param-val">{{ sensitivity }}</span>
           </div>
-          <input id="slider-sgate-sens" type="range" class="ra-param-slider" v-bind="SpeechGateUiConstants.SENSITIVITY_SLIDER" :value="numberOr(nodeState.sensitivity, 50)" @input="onSensitivity">
+          <input id="slider-sgate-sens" type="range" class="ra-param-slider" v-bind="SpeechGateUiConstants.SENSITIVITY_SLIDER" :value="sensitivity" @input="onSensitivity">
           <div class="ra-param-scale">
             <span>Clear Speech Only</span><span>Balanced</span><span>Whispers Too</span>
           </div>

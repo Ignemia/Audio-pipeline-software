@@ -33,6 +33,14 @@ export function sensitivityThresholds(sensitivity: number): { onThresh: number; 
   };
 }
 
+/**
+ * The sensitivity an open probability stands for. The node runs the probability; a preset or the Advanced
+ * view sets it without a sensitivity, so the slider reads it from here.
+ */
+export function sensitivityOf(onThresh: number): number {
+  return Math.round(clampNumber(((SENS_ON_AT_ZERO - onThresh) / SENS_ON_SPAN) * 100, 0, 100));
+}
+
 /** The highest close probability an open probability allows. */
 export function closeThresholdLimit(onThresh: number): number {
   return Math.max(OFF_FLOOR, onThresh - THRESH_GAP_MIN);
