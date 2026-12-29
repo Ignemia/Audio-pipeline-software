@@ -4,16 +4,17 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pytest
 
-from src.api import BrowserAudioStreamService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
+    BrowserAudioStreamService,
     BufferSizePreset,
     DeviceDiscoveryService,
     DeviceJsonKeys,
     HardwareOutputStreamService,
-    MasterOutputConstants,
+    OutputSinkJsonKeys,
 )
 from src.config import GlobalSettingsModel, SettingsJsonKeys
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
@@ -21,7 +22,6 @@ from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
-from tests.support.persistent_api_harness import PersistentApiHarness
 from tests.support.virtual_clock import VirtualClock
 
 
@@ -54,6 +54,21 @@ class TestBufferSizePresets:
         finally:
             pass
 
+    def test_deadline_follows_the_microphone_rate(self) -> None:
+        """A 16 kHz microphone block of 512 samples lasts 32 ms, whatever the engine rate is."""
+        try:
+            config = AudioEngineConfig(
+                m_sample_rate=48000,
+                m_input_sample_rate=16000,
+                m_buffer_size=BufferSizePreset.STABLE,
+            )
+            assert config.m_get_buffer_size_samples() == 512
+            assert config.m_get_deadline_us() == pytest.approx(32000.0)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_audio_engine_scales_input_ring_and_streams_8192_without_deadlock(
         self, tmp_path: Path
     ) -> None:
@@ -74,39 +89,42 @@ class TestBufferSizePresets:
                 browser_stream=browser_stream,
                 stream_factory=factory,
                 config=AudioEngineConfig(
-                    input_device_index=1,
-                    buffer_size=BufferSizePreset.EXTREME,
-                    monitor_enabled=True,
+                    m_input_device_index=1,
+                    m_buffer_size=BufferSizePreset.EXTREME,
+                    m_monitor_enabled=True,
                 ),
             )
-            assert engine.m_start().m_is_ok()
-            metrics = engine.m_get_ring_metrics()
-            assert metrics["input_ring"].m_get_capacity() == 32768
-            assert factory.m_last_stream is not None
+            try:
+                assert engine.m_start().m_is_ok()
+                metrics = engine.m_get_ring_metrics()
+                assert metrics["input_ring"].m_get_capacity() == 32768
+                assert factory.m_last_stream is not None
 
-            chunk = np.full((1024, 1), 0.25, dtype=np.float32)
-            for _ in range(16):
-                factory.m_last_stream.m_inject_samples(chunk)
+                chunk = np.full((1024, 1), 0.25, dtype=np.float32)
+                for _ in range(16):
+                    factory.m_last_stream.m_inject_samples(chunk)
 
-            deadline = time.monotonic() + 2.0
-            while engine.m_get_blocks_processed() < 2 and time.monotonic() < deadline:
-                time.sleep(0.005)
+                deadline = time.monotonic() + 2.0
+                while engine.m_get_blocks_processed() < 2 and time.monotonic() < deadline:
+                    time.sleep(0.005)
 
-            assert engine.m_get_blocks_processed() >= 2
-            end_metrics = engine.m_get_ring_metrics()
-            assert end_metrics["input_ring"].m_get_overrun_count() == 0
-            assert end_metrics["browser_monitor_ring"].m_get_overrun_count() == 0
+                assert engine.m_get_blocks_processed() >= 2
+                end_metrics = engine.m_get_ring_metrics()
+                assert end_metrics["input_ring"].m_get_overrun_count() == 0
+                assert end_metrics["browser_monitor_ring"].m_get_overrun_count() == 0
 
-            reconf = engine.m_reconfigure(
-                AudioEngineConfig(
-                    input_device_index=1,
-                    buffer_size=BufferSizePreset.MAX_STABILITY,
-                    monitor_enabled=True,
+                reconf = engine.m_reconfigure(
+                    AudioEngineConfig(
+                        m_input_device_index=1,
+                        m_buffer_size=BufferSizePreset.MAX_STABILITY,
+                        m_monitor_enabled=True,
+                    )
                 )
-            )
-            assert reconf.m_is_ok()
-            assert engine.m_get_ring_metrics()["input_ring"].m_get_capacity() == 16384
-            assert engine.m_stop().m_is_ok()
+                assert reconf.m_is_ok()
+                assert engine.m_get_ring_metrics()["input_ring"].m_get_capacity() == 16384
+                assert engine.m_stop().m_is_ok()
+            finally:
+                engine.m_stop()
         except Exception:
             raise
         finally:
@@ -135,41 +153,13 @@ class TestBufferSizePresets:
                 t_cb += dev / rate
 
             status = svc.m_get_status_dict()
-            assert status[MasterOutputConstants.KEY_OVERRUNS] == 0, status
-            assert status[MasterOutputConstants.KEY_UNDERRUNS] == 0, status
-            assert status[MasterOutputConstants.KEY_HARD_SKIPS] == 0, status
+            assert status[OutputSinkJsonKeys.OVERRUNS] == 0, status
+            assert status[OutputSinkJsonKeys.UNDERRUNS] == 0, status
+            assert status[OutputSinkJsonKeys.HARD_SKIPS] == 0, status
         except Exception:
             raise
         finally:
             pass
-
-    def test_api_global_accepts_expanded_presets_and_persists_8192(self, tmp_path: Path) -> None:
-        """PUT /api/global accepts all expanded buffer presets, rejects invalid, and persists."""
-        cfg_dir = tmp_path / "cfg"
-        rec_dir = tmp_path / "rec"
-        h1 = PersistentApiHarness(cfg_dir, rec_dir)
-        try:
-            for size in (512, 1024, 2048, 4096, 8192):
-                code, resp = h1.m_request_json("PUT", "/api/global", {"buffer": size})
-                assert code == 200, (size, resp)
-                assert resp["data"]["engine_config"]["buffer_size"] == size
-
-            bad_code, _ = h1.m_request_json("PUT", "/api/global", {"buffer": 384})
-            assert bad_code == 400
-        except Exception:
-            raise
-        finally:
-            h1.m_shutdown()
-
-        h2 = PersistentApiHarness(cfg_dir, rec_dir)
-        try:
-            code, state = h2.m_request_json("GET", "/api/state")
-            assert code == 200
-            assert state["data"]["engine_config"]["buffer_size"] == 8192
-        except Exception:
-            raise
-        finally:
-            h2.m_shutdown()
 
     def test_latency_to_buffer_preset_and_device_payload_fields(self) -> None:
         """BufferSizePreset.s_ForLatency maps native device periods; discovery exposes them."""
@@ -177,10 +167,10 @@ class TestBufferSizePresets:
             assert BufferSizePreset.s_ForLatency(0.0, 48000) is None
             assert BufferSizePreset.s_ForLatency(-0.01, 48000) is None
             assert BufferSizePreset.s_ForLatency(0.0013, 48000) == BufferSizePreset.ULTRA_LOW
-            assert BufferSizePreset.s_ForLatency(0.0025, 48000) == BufferSizePreset.BALANCED
-            assert BufferSizePreset.s_ForLatency(0.010, 48000) == BufferSizePreset.SAFE
+            assert BufferSizePreset.s_ForLatency(0.0025, 48000) == BufferSizePreset.LOW_LATENCY
+            assert BufferSizePreset.s_ForLatency(0.010, 48000) == BufferSizePreset.STABLE
             assert BufferSizePreset.s_ForLatency(0.020, 48000) == BufferSizePreset.HIGH_STABILITY
-            assert BufferSizePreset.s_ForLatency(0.040, 48000) == BufferSizePreset.VERY_HIGH
+            assert BufferSizePreset.s_ForLatency(0.040, 48000) == BufferSizePreset.HEAVY_LOAD
             assert BufferSizePreset.s_ForLatency(0.085, 48000) == BufferSizePreset.MAX_STABILITY
             assert BufferSizePreset.s_ForLatency(0.200, 48000) == BufferSizePreset.EXTREME
 
@@ -195,7 +185,7 @@ class TestBufferSizePresets:
             mv7 = svc.m_find_device_by_index(1).m_get_data()
             legacy = svc.m_find_device_by_index(2).m_get_data()
             assert mv7 is not None and legacy is not None
-            assert mv7.m_get_recommended_buffer_size(48000) == BufferSizePreset.SAFE
+            assert mv7.m_get_recommended_buffer_size(48000) == BufferSizePreset.STABLE
             assert legacy.m_get_recommended_buffer_size(48000) == BufferSizePreset.HIGH_STABILITY
 
             payload = svc.m_build_api_payload()
@@ -210,46 +200,3 @@ class TestBufferSizePresets:
             raise
         finally:
             pass
-
-    def test_api_global_auto_matches_buffer_on_mic_change_and_allows_override(
-        self, tmp_path: Path
-    ) -> None:
-        """Switching mic auto-selects its recommended buffer; explicit user buffer overrides."""
-        backend = MockAudioBackendProvider()
-        backend.m_devices[1][DeviceJsonKeys.DEFAULT_HIGH_INPUT_LATENCY] = 0.010
-        backend.m_devices[2][DeviceJsonKeys.DEFAULT_HIGH_INPUT_LATENCY] = 0.020
-        h = PersistentApiHarness(tmp_path / "cfg", tmp_path / "rec", backend=backend)
-        try:
-            # Verify /api/devices exposes latency and recommended buffer size
-            dev_code, dev_resp = h.m_request_json("GET", "/api/devices")
-            assert dev_code == 200
-            inputs = dev_resp["data"][DeviceJsonKeys.INPUTS]
-            by_idx = {int(d[DeviceJsonKeys.INDEX]): d for d in inputs}
-            assert by_idx[1][DeviceJsonKeys.RECOMMENDED_BUFFER_SIZE] == 512
-            assert by_idx[2][DeviceJsonKeys.RECOMMENDED_BUFFER_SIZE] == 1024
-
-            # Switching to device 2 without explicit buffer auto-sets 1024
-            code, resp = h.m_request_json("PUT", "/api/global", {"input_device_index": 2})
-            assert code == 200, resp
-            assert resp["data"]["engine_config"]["buffer_size"] == 1024
-
-            # User overrides buffer manually afterward; override must stick
-            code, resp = h.m_request_json("PUT", "/api/global", {"buffer": 256})
-            assert code == 200, resp
-            assert resp["data"]["engine_config"]["buffer_size"] == 256
-
-            # Switching back to device 1 without explicit buffer auto-sets 512
-            code, resp = h.m_request_json("PUT", "/api/global", {"input_device_index": 1})
-            assert code == 200, resp
-            assert resp["data"]["engine_config"]["buffer_size"] == 512
-
-            # Switching to device 2 WITH explicit buffer honors the user's explicit value
-            code, resp = h.m_request_json(
-                "PUT", "/api/global", {"input_device_index": 2, "buffer": 2048}
-            )
-            assert code == 200, resp
-            assert resp["data"]["engine_config"]["buffer_size"] == 2048
-        except Exception:
-            raise
-        finally:
-            h.m_shutdown()

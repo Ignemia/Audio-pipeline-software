@@ -2,7 +2,12 @@
 
 import numpy as np
 
-from src.audio import HardwareOutputStreamService, MasterOutputConstants
+from src.audio import (
+    HardwareOutputStreamService,
+    MasterOutputConstants,
+    OutputSinkJsonKeys,
+    OutputSinkState,
+)
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.mock_managed_stream import MockManagedStream
 from tests.support.virtual_clock import VirtualClock
@@ -35,19 +40,19 @@ class TestHardwareOutputStreamConfirm:
         """T-HOS-17: an inactive read reports error + retryable but never closes the stream."""
         try:
             svc, stream = self.s_Open()
-            assert svc.m_get_status_dict()[K.KEY_RETRYABLE] is False
+            assert svc.m_get_status_dict()[OutputSinkJsonKeys.RETRYABLE] is False
             stream.m_stop()
             for _ in range(5):
                 status = svc.m_get_status_dict()
-                assert status[K.KEY_STATE] == K.STATE_ERROR
-                assert status[K.KEY_MESSAGE] == K.MSG_STREAM_STOPPED
-                assert status[K.KEY_RETRYABLE] is True
+                assert status[OutputSinkJsonKeys.STATE] == OutputSinkState.ERROR.value
+                assert status[OutputSinkJsonKeys.MESSAGE] == K.MSG_STREAM_STOPPED
+                assert status[OutputSinkJsonKeys.RETRYABLE] is True
             assert not stream.m_closed
             assert svc.m_is_active() and not svc.m_is_retryable()
             stream.m_start()
             status = svc.m_get_status_dict()
-            assert status[K.KEY_STATE] == K.STATE_STREAMING
-            assert status[K.KEY_RETRYABLE] is False
+            assert status[OutputSinkJsonKeys.STATE] == OutputSinkState.STREAMING.value
+            assert status[OutputSinkJsonKeys.RETRYABLE] is False
         except Exception:
             raise
         finally:
@@ -60,9 +65,9 @@ class TestHardwareOutputStreamConfirm:
             for _ in range(4):
                 stream.m_stop()
                 for _ in range(K.STOPPED_CONFIRM_CHECKS - 1):
-                    assert not svc.m_check_stream()
+                    assert not svc.m_close_if_stopped()
                 stream.m_start()
-                assert not svc.m_check_stream()
+                assert not svc.m_close_if_stopped()
             assert not stream.m_closed and not svc.m_is_retryable()
             assert svc.m_push_block(np.zeros(BLOCK, dtype=np.float32)) > 0
         except Exception:
@@ -75,13 +80,13 @@ class TestHardwareOutputStreamConfirm:
         try:
             svc, stream = self.s_Open()
             stream.m_stop()
-            results = [svc.m_check_stream() for _ in range(K.STOPPED_CONFIRM_CHECKS + 2)]
+            results = [svc.m_close_if_stopped() for _ in range(K.STOPPED_CONFIRM_CHECKS + 2)]
             assert results.count(True) == 1
             assert results[K.STOPPED_CONFIRM_CHECKS - 1]
             assert stream.m_closed and svc.m_is_retryable()
             status = svc.m_get_status_dict()
-            assert status[K.KEY_STATE] == K.STATE_ERROR
-            assert status[K.KEY_RETRYABLE] is True
+            assert status[OutputSinkJsonKeys.STATE] == OutputSinkState.ERROR.value
+            assert status[OutputSinkJsonKeys.RETRYABLE] is True
             assert svc.m_push_block(np.zeros(BLOCK, dtype=np.float32)) == 0
         except Exception:
             raise

@@ -2,6 +2,7 @@
 
 import threading
 import time
+from unittest.mock import MagicMock
 
 from src.audio import CommandExecutorConstants, PendingCommand, WorkerCommandExecutor
 from src.dsp_core import ServiceResult
@@ -239,11 +240,24 @@ class TestOwnershipAwareDetach:
                 target=lambda: results.append(executor.m_resolve_timeout(PendingCommand(command)))
             )
             new_worker = threading.Thread(target=lambda: None)
+            queued = threading.Event()
+            lock = vars(executor)["_WorkerCommandExecutor__m_inline_lock"]
+            watched = MagicMock()
+
+            def enter() -> bool:
+                """Report that the caller has reached the inline lock, then take it."""
+                if threading.current_thread() is caller:
+                    queued.set()
+                return lock.acquire()
+
+            watched.__enter__.side_effect = enter
+            watched.__exit__.side_effect = lambda *_: lock.release()
+            vars(executor)["_WorkerCommandExecutor__m_inline_lock"] = watched
 
             def restart() -> bool:
                 """Let the caller queue for the inline lock, then attach the next worker."""
                 caller.start()
-                time.sleep(0.1)
+                assert queued.wait(ExecutorTestConstants.JOIN_S)
                 return executor.m_attach_worker(new_worker)
 
             assert executor.m_run_exclusive(restart)

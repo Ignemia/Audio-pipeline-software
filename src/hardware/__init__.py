@@ -1,4 +1,4 @@
-"""Simply Voice hardware tier profiling and AI policy switcher package."""
+"""Placeholder for the planned hardware tier profiling; it holds only package information."""
 
 from src.hardware.hardware_package_info import HardwarePackageInfo
 

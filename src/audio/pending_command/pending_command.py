@@ -7,19 +7,19 @@ from typing import Generic, TypeVar
 from src.audio.command_executor_constants import CommandExecutorConstants
 from src.dsp_core import ServiceResult, StatusCode
 
-T = TypeVar("T")
+CommandResult = TypeVar("CommandResult")
 
 
-class PendingCommand(Generic[T]):
+class PendingCommand(Generic[CommandResult]):
     """A command that exactly one thread may claim and run cleanly without blocking."""
 
-    def __init__(self, command: Callable[[], ServiceResult[T]]) -> None:
+    def __init__(self, command: Callable[[], ServiceResult[CommandResult]]) -> None:
         """Bind command callback and initialize atomic claim/completion primitives."""
         try:
-            self.__m_command: Callable[[], ServiceResult[T]] = command
+            self.__m_command: Callable[[], ServiceResult[CommandResult]] = command
             self.__m_claim: threading.Lock = threading.Lock()
             self.__m_done: threading.Event = threading.Event()
-            self.__m_result: ServiceResult[T] | None = None
+            self.__m_result: ServiceResult[CommandResult] | None = None
         except Exception as exc:
             raise RuntimeError(f"Failed initializing PendingCommand: {exc}") from exc
         finally:
@@ -48,6 +48,17 @@ class PendingCommand(Generic[T]):
         finally:
             self.__m_done.set()
 
+    def m_run_now(self) -> ServiceResult[CommandResult]:
+        """Claim and run a command that was never queued, on the calling thread."""
+        try:
+            if self.m_try_claim():
+                self.m_run_claimed()
+            return self.m_get_result()
+        except Exception as exc:
+            return ServiceResult.s_Err(f"PendingCommand failed: {exc}", code=StatusCode.ERROR)
+        finally:
+            pass
+
     def m_fail_claimed(self, message: str) -> bool:
         """Publish an error result without running the command (caller owns claim)."""
         try:
@@ -67,7 +78,7 @@ class PendingCommand(Generic[T]):
         finally:
             pass
 
-    def m_get_result(self) -> ServiceResult[T]:
+    def m_get_result(self) -> ServiceResult[CommandResult]:
         """Return published result, or an error if the command produced none."""
         try:
             if self.__m_result is None:

@@ -22,8 +22,9 @@ class RecordingManifestKeys:
     RAW_AUDIO_URL: str = "raw_audio_url"
     PROC_AUDIO_URL: str = "processed_audio_url"
     ENVIRONMENT_MODE: str = "environment_mode"
-    DEFAULT_ENVIRONMENT_MODE: str = "full_workstation"
     AEC_AVG_ERLE_DB: str = "aec_avg_erle_db"
     LOOPBACK_DEVICE_NAME: str = "loopback_device_name"
     INPUT_DEVICE_NAME: str = "input_device_name"
     INPUT_DEVICE_INDEX: str = "input_device_index"
+    DROPPED_FRAMES: str = "dropped_frames"
+    NOTICE: str = "notice"  # what the user should know about a take that is not complete

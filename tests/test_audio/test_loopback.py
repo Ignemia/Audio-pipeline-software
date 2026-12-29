@@ -3,8 +3,16 @@
 import time
 
 import numpy as np
+import pytest
 
-from src.audio import LoopbackPacket, LoopbackReferenceService, WasapiLoopbackStream
+from src.audio import (
+    LoopbackJsonKeys,
+    LoopbackPacket,
+    LoopbackReadState,
+    LoopbackReferenceService,
+    WasapiMixFormat,
+)
+from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
@@ -13,28 +21,34 @@ from tests.support.reference_echo_probe_node import ReferenceEchoProbeNode
 
 
 class TestLoopbackReferenceService:
-    """Verifies non-blocking reads, PCM decoding, drift regulation, and shadow injection."""
+    """Verifies non-blocking reads, PCM decoding, backlog trimming, and shadow injection."""
 
     def test_pcm_decoding_formats_and_multichannel_mixdown(self) -> None:
         """Verify float32, int16, and int24 WASAPI PCM frame decoding."""
         try:
             f32_raw = np.array([[0.5, -0.1], [0.2, 0.4]], dtype="<f4").tobytes()
             np.testing.assert_allclose(
-                WasapiLoopbackStream.s_DecodePcmBytes(f32_raw, 2, 2, 32, True),
+                Audio_Decode_Loopback_Bytes(
+                    f32_raw, 2, WasapiMixFormat(48000, 2, 32, 8, True)
+                ),
                 np.array([0.2, 0.3], dtype=np.float32),
                 atol=1e-6,
             )
 
             i16_raw = np.array([[16384, 16384], [-16384, -16384]], dtype="<i2").tobytes()
             np.testing.assert_allclose(
-                WasapiLoopbackStream.s_DecodePcmBytes(i16_raw, 2, 2, 16, False),
+                Audio_Decode_Loopback_Bytes(
+                    i16_raw, 2, WasapiMixFormat(48000, 2, 16, 4, False)
+                ),
                 np.array([0.5, -0.5], dtype=np.float32),
                 atol=1e-4,
             )
 
             i24_raw = bytes([0x00, 0x00, 0x40])
             np.testing.assert_allclose(
-                WasapiLoopbackStream.s_DecodePcmBytes(i24_raw, 1, 1, 24, False),
+                Audio_Decode_Loopback_Bytes(
+                    i24_raw, 1, WasapiMixFormat(48000, 1, 24, 3, False)
+                ),
                 np.array([0.5], dtype=np.float32),
                 atol=1e-5,
             )
@@ -43,32 +57,52 @@ class TestLoopbackReferenceService:
         finally:
             pass
 
-    def test_nonblocking_silent_fallback_and_drift_regulation(self) -> None:
-        """Verify disabled zero-fill and backlog trimming on nonblocking loopback reads."""
+    def test_nonblocking_silent_fallback_and_backlog_trimming(self) -> None:
+        """Verify disabled zero-fill and both backlog trims of a device with a period."""
         try:
-            factory = MockLoopbackFactory(sample_rate=48000)
+            factory = MockLoopbackFactory(sample_rate=48000, period_frames=480)
             svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
-            dst = np.ones(128, dtype=np.float32)
+            try:
+                dst = np.ones(128, dtype=np.float32)
 
-            assert svc.m_read_aligned_block(dst, 128) is False
-            np.testing.assert_allclose(dst, 0.0)
+                assert svc.m_read_aligned_block(dst, 128) is LoopbackReadState.OFF
+                np.testing.assert_allclose(dst, 0.0)
 
-            assert svc.m_set_target_device("default", enabled=True).m_is_ok()
-            for idx in range(10):
-                factory.m_stream.m_push_packet(
-                    np.full(128, 0.1 * (idx + 1), dtype=np.float32), is_silent=False
-                )
+                assert svc.m_start_capture("default").m_is_ok()
+                for idx in range(8):
+                    factory.m_stream.m_push_packet(
+                        np.full(480, 0.1 * (idx + 1), dtype=np.float32), is_silent=False
+                    )
 
-            deadline = time.monotonic() + 1.5
-            while svc.m_ring.m_available_read() < 10 * 128 and time.monotonic() < deadline:
-                time.sleep(0.01)
+                deadline = time.monotonic() + 10.0
+                while svc.m_get_ring().m_available_read() < 8 * 480 and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                assert svc.m_get_ring().m_available_read() == 8 * 480
 
-            has_sig = svc.m_read_aligned_block(dst, 128)
-            assert has_sig is True
-            assert svc.m_ring.m_available_read() <= 6 * 128
-            assert float(np.mean(dst)) > 0.5
-            assert svc.m_get_loopback_level_dbfs() > -30.0
-            svc.m_stop()
+                # First read: the backlog is cut to the start fill (at most 848) before playing.
+                assert svc.m_read_aligned_block(dst, 128) is LoopbackReadState.ACTIVE
+                assert svc.m_get_ring().m_available_read() <= 848
+                assert float(np.mean(dst)) > 0.5
+                assert svc.m_get_diagnostics().m_primed is True
+                assert svc.m_get_diagnostics().m_hard_skip_count == 0
+                level_dbfs = svc.m_get_status_dict()[LoopbackJsonKeys.LEVEL_DBFS]
+                assert float(str(level_dbfs)) > -30.0
+
+                # While playing: more than 4096 queued is skipped down to the prime fill of 608.
+                queued = svc.m_get_ring().m_available_read()
+                for _ in range(10):
+                    factory.m_stream.m_push_packet(np.full(480, 0.9, dtype=np.float32))
+                deadline = time.monotonic() + 10.0
+                filled = queued + 10 * 480
+                while svc.m_get_ring().m_available_read() < filled and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                assert svc.m_get_ring().m_available_read() == filled
+
+                assert svc.m_read_aligned_block(dst, 128) is LoopbackReadState.ACTIVE
+                assert svc.m_get_diagnostics().m_hard_skip_count == 1
+                assert svc.m_get_ring().m_available_read() == 608
+            finally:
+                svc.m_stop()
         except Exception:
             raise
         finally:
@@ -106,8 +140,8 @@ class TestLoopbackReferenceService:
                     mic_block, far_end_reference=ref_block, ref_has_signal=True
                 )
 
-            np.testing.assert_allclose(blk.m_get_master_buffer(), 0.0, atol=1e-5)
-            np.testing.assert_allclose(blk.m_get_monitor_buffer(), 0.0, atol=1e-5)
+            np.testing.assert_allclose(blk.m_master_buffer, 0.0, atol=1e-5)
+            np.testing.assert_allclose(blk.m_monitor_buffer, 0.0, atol=1e-5)
             assert len(aec_node.m_seen_refs) == 5
             assert all(aec_node.m_seen_sig)
         except Exception:
@@ -124,7 +158,9 @@ class TestLoopbackReferenceService:
             stereo = (0.4 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
             buf[:, 0] = stereo
             buf[:, 1] = stereo
-            decoded = WasapiLoopbackStream.s_DecodePcmBytes(buf.tobytes(), frames, 8, 32, True)
+            decoded = Audio_Decode_Loopback_Bytes(
+                buf.tobytes(), frames, WasapiMixFormat(48000, 8, 32, 32, True)
+            )
             np.testing.assert_allclose(decoded, stereo, atol=1e-5)
         except Exception:
             raise
@@ -136,22 +172,50 @@ class TestLoopbackReferenceService:
         try:
             factory = MockLoopbackFactory(sample_rate=48000)
             svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
-            assert svc.m_set_target_device("{mock-spk-1}", enabled=True).m_is_ok()
-            assert svc.m_is_enabled() is True
+            try:
+                assert svc.m_start_capture(MockLoopbackFactory.SPEAKERS).m_is_ok()
+                assert svc.m_is_enabled() is True
 
-            assert svc.m_update_sample_rate(sample_rate=48000, block_size=256) is True
-            assert svc.m_is_enabled() is True
-            assert svc.m_get_active_endpoint_id() == "{mock-spk-1}"
+                assert svc.m_update_sample_rate(sample_rate=48000, block_size=256).m_is_ok()
+                assert svc.m_is_enabled() is True
+                assert svc.m_get_active_endpoint_id() == MockLoopbackFactory.SPEAKERS
 
-            factory.m_stream.m_push_packet(np.full(256, 0.3, dtype=np.float32), is_silent=False)
-            deadline = time.monotonic() + 1.5
-            while svc.m_ring.m_available_read() < 256 and time.monotonic() < deadline:
-                time.sleep(0.01)
+                for _ in range(4):
+                    factory.m_stream.m_push_packet(np.full(480, 0.3, dtype=np.float32))
+                deadline = time.monotonic() + 10.0
+                while svc.m_get_ring().m_available_read() < 4 * 480 and time.monotonic() < deadline:
+                    time.sleep(0.01)
 
-            dst = np.zeros(256, dtype=np.float32)
-            assert svc.m_read_aligned_block(dst, 256) is True
-            np.testing.assert_allclose(dst, 0.3, atol=1e-5)
-            svc.m_stop()
+                dst = np.zeros(256, dtype=np.float32)
+                # The converter starts up in the first block.
+                assert svc.m_read_aligned_block(dst, 256) is LoopbackReadState.ACTIVE
+                assert svc.m_read_aligned_block(dst, 256) is LoopbackReadState.ACTIVE
+                np.testing.assert_allclose(dst, 0.3, atol=1e-5)
+            finally:
+                svc.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("endpoint_id", "refusal"),
+        [("{unplugged}", ""), ("default", "m_can_open"), ("default", "m_can_start")],
+    )
+    def test_a_speaker_that_cannot_be_captured_is_reported(
+        self, endpoint_id: str, refusal: str
+    ) -> None:
+        """An unknown speaker, a refused open and a refused start leave the capture off."""
+        try:
+            factory = MockLoopbackFactory()
+            if refusal:
+                setattr(factory, refusal, False)
+            svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
+            try:
+                assert svc.m_start_capture(endpoint_id).m_is_err()
+                assert svc.m_is_enabled() is False
+            finally:
+                svc.m_stop()
         except Exception:
             raise
         finally:
@@ -161,22 +225,21 @@ class TestLoopbackReferenceService:
         """Verify LoopbackPacket frame count, discontinuity flag, and timestamp fallback."""
         try:
             pkt = LoopbackPacket(
-                samples=np.full(480, 0.2, dtype=np.float32),
-                is_silent=False,
-                is_discontinuity=True,
-                dev_pos=960,
-                qpc_ns=123_456_000,
-                arrival_s=0.0,
+                m_samples=np.full(480, 0.2, dtype=np.float32),
+                m_is_silent=False,
+                m_is_discontinuity=True,
+                m_qpc_ns=123_456_000,
+                m_arrival_s=0.0,
             )
             assert pkt.m_frame_count() == 480
             assert pkt.m_is_discontinuity is True
             assert abs(pkt.m_effective_timestamp_s() - 0.123456) < 1e-9
 
             pkt_wall = LoopbackPacket(
-                samples=np.zeros(480, dtype=np.float32),
-                is_silent=True,
-                qpc_ns=999_000_000,
-                arrival_s=5.5,
+                m_samples=np.zeros(480, dtype=np.float32),
+                m_is_silent=True,
+                m_qpc_ns=999_000_000,
+                m_arrival_s=5.5,
             )
             assert pkt_wall.m_effective_timestamp_s() == 5.5
         except Exception:

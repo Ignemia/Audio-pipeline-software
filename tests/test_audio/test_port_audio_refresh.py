@@ -1,0 +1,113 @@
+"""Re-initialising PortAudio survives one failure and never happens around an open stream."""
+
+import sys
+import threading
+import weakref
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from src.audio import (
+    DeviceDiscoveryService,
+    SoundDeviceBackendProvider,
+    SoundDeviceManagedStream,
+    SoundDeviceStreamFactory,
+)
+from tests.support.fake_port_audio_stream import FakePortAudioStream
+from tests.support.fake_sound_device_module import FakeSoundDeviceModule
+from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+
+
+class TestPortAudioRefresh:
+    """PortAudio frees every stream and every device record while it is re-initialised."""
+
+    SAMPLE_RATE: int = 48000
+    BLOCK_SIZE: int = 128
+    REFRESH_HEAD_START_S: float = 0.2
+
+    @staticmethod
+    def s_FakeLibrary(
+        monkeypatch: pytest.MonkeyPatch, failing_starts: int = 0
+    ) -> FakeSoundDeviceModule:
+        """Install a sounddevice stand-in that is up and fails its next failing_starts starts."""
+        try:
+            library = FakeSoundDeviceModule()
+            library.m_failing_starts = failing_starts
+            monkeypatch.setitem(sys.modules, "sounddevice", library.m_package)
+            monkeypatch.setattr(SoundDeviceManagedStream, "OPEN_STREAMS", weakref.WeakSet())
+            return library
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_refresh_works_again_after_a_failed_start(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The second refresh starts PortAudio although it is already down."""
+        try:
+            library = self.s_FakeLibrary(monkeypatch, failing_starts=1)
+            provider = SoundDeviceBackendProvider()
+            assert not provider.m_refresh_backend()
+            assert provider.m_refresh_backend()
+            assert library.m_is_up
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("broken_call", ["m_refresh_backend", "m_query_host_apis"])
+    def test_failed_scan_keeps_the_device_list(
+        self, monkeypatch: pytest.MonkeyPatch, broken_call: str
+    ) -> None:
+        """A failed refresh and a backend without an answer are errors, not an empty list."""
+        try:
+            backend = MockAudioBackendProvider()
+            discovery = DeviceDiscoveryService(backend=backend)
+            assert discovery.m_scan_devices().m_is_ok()
+            names = [device.m_name for device in discovery.m_get_cached_devices()]
+            monkeypatch.setattr(backend, broken_call, list)
+            assert discovery.m_restart_backend_and_scan().m_is_err()
+            assert [device.m_name for device in discovery.m_get_cached_devices()] == names
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_no_refresh_while_a_stream_is_opened_or_open(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A refresh waits for the opening stream, is refused until its close, then works."""
+        try:
+            library = self.s_FakeLibrary(monkeypatch)
+            provider = SoundDeviceBackendProvider()
+            answers: list[bool] = []
+            refresher = threading.Thread(
+                target=lambda: answers.append(provider.m_refresh_backend())
+            )
+
+            def Open_While_Refreshing(**settings: Any) -> SimpleNamespace:
+                """Give a refresh from another thread time to run while the stream is opened."""
+                refresher.start()
+                refresher.join(self.REFRESH_HEAD_START_S)
+                assert library.m_stop_count == 0
+                return FakePortAudioStream(**settings).m_handle
+
+            library.m_package.InputStream = Open_While_Refreshing
+            stream = (
+                SoundDeviceStreamFactory()
+                .m_open_input_stream(0, self.SAMPLE_RATE, self.BLOCK_SIZE, lambda *_: True)
+                .m_get_data()
+            )
+            assert stream is not None
+            refresher.join()
+            assert answers == [False]
+            assert library.m_stop_count == 0
+            assert stream.m_close()
+            assert provider.m_refresh_backend()
+            assert library.m_stop_count == 1
+        except Exception:
+            raise
+        finally:
+            pass

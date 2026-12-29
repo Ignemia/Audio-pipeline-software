@@ -1,36 +1,36 @@
 """Concrete PortAudio / WASAPI adapter backed by sounddevice."""
 
-from typing import Any
+from contextlib import suppress
 
 from src.audio.device_constants import DeviceConstants
 from src.audio.i_audio_backend_provider import IAudioBackendProvider
+from src.audio.port_audio_library import PortAudioLibrary
+from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.win32 import WindowsComApartmentScope
 
 
 class SoundDeviceBackendProvider(IAudioBackendProvider):
     """Concrete PortAudio / WASAPI adapter backed by the sounddevice package."""
 
-    def __m_import_sounddevice(self) -> Any | None:
-        """Lazily import sounddevice so environments without PortAudio degrade cleanly."""
+    def __init__(self) -> None:
+        """Reach PortAudio through the shared late import."""
         try:
-            import sounddevice as sd
-
-            return sd
-        except Exception:
-            return None
+            self.__m_library: PortAudioLibrary = PortAudioLibrary()
+        except Exception as exc:
+            raise RuntimeError(f"Failed initializing SoundDeviceBackendProvider: {exc}") from exc
         finally:
             pass
 
     def m_query_host_apis(self) -> list[dict[str, object]]:
         """Return PortAudio host API records."""
         try:
-            sd = self.__m_import_sounddevice()
-            if sd is None:
-                return []
+            sd = self.__m_library.m_load()
             with WindowsComApartmentScope():
-                raw_apis = sd.query_hostapis()  # type: ignore[attr-defined]
+                raw_apis = sd.query_hostapis()
                 return [dict(item) for item in raw_apis]
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(DeviceConstants.MSG_NO_BACKEND, RuntimeEventCategory.DEVICE, exc=exc)
             return []
         finally:
             pass
@@ -38,13 +38,14 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
     def m_query_devices(self) -> list[dict[str, object]]:
         """Return PortAudio device records."""
         try:
-            sd = self.__m_import_sounddevice()
-            if sd is None:
-                return []
+            sd = self.__m_library.m_load()
             with WindowsComApartmentScope():
-                raw_devs = sd.query_devices()  # type: ignore[attr-defined]
+                raw_devs = sd.query_devices()
                 return [dict(item) for item in raw_devs]
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                DeviceConstants.MSG_NO_DEVICE_RECORDS, RuntimeEventCategory.DEVICE, exc=exc
+            )
             return []
         finally:
             pass
@@ -52,14 +53,9 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
     def m_get_default_indices(self) -> tuple[int, int]:
         """Return PortAudio default (input, output) device indices."""
         try:
-            sd = self.__m_import_sounddevice()
-            if sd is None:
-                return (
-                    DeviceConstants.INVALID_DEVICE_INDEX,
-                    DeviceConstants.INVALID_DEVICE_INDEX,
-                )
+            sd = self.__m_library.m_load()
             with WindowsComApartmentScope():
-                pair = sd.default.device  # type: ignore[attr-defined]
+                pair = sd.default.device
                 in_idx = (
                     int(pair[0]) if pair[0] is not None else DeviceConstants.INVALID_DEVICE_INDEX
                 )
@@ -67,7 +63,10 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
                     int(pair[1]) if pair[1] is not None else DeviceConstants.INVALID_DEVICE_INDEX
                 )
                 return (in_idx, out_idx)
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                DeviceConstants.MSG_NO_DEFAULT_DEVICES, RuntimeEventCategory.DEVICE, exc=exc
+            )
             return (
                 DeviceConstants.INVALID_DEVICE_INDEX,
                 DeviceConstants.INVALID_DEVICE_INDEX,
@@ -84,18 +83,16 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
     ) -> bool:
         """Probe whether PortAudio accepts specified device, channel count, and rate."""
         try:
-            sd = self.__m_import_sounddevice()
-            if sd is None:
-                return False
+            sd = self.__m_library.m_load()
             with WindowsComApartmentScope():
                 if is_input:
-                    sd.check_input_settings(  # type: ignore[attr-defined]
+                    sd.check_input_settings(
                         device=device_index,
                         channels=channels,
                         samplerate=sample_rate,
                     )
                 else:
-                    sd.check_output_settings(  # type: ignore[attr-defined]
+                    sd.check_output_settings(
                         device=device_index,
                         channels=channels,
                         samplerate=sample_rate,
@@ -107,16 +104,27 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
             pass
 
     def m_refresh_backend(self) -> bool:
-        """Terminate and re-initialize PortAudio to pick up newly attached hardware."""
+        """Terminate and re-initialize PortAudio to pick up newly attached hardware.
+
+        Refused while a stream is open: PortAudio would free it under its owner.
+        """
         try:
-            sd = self.__m_import_sounddevice()
-            if sd is None:
-                return False
-            with WindowsComApartmentScope():
-                sd._terminate()  # type: ignore[attr-defined]
-                sd._initialize()  # type: ignore[attr-defined]
+            sd = self.__m_library.m_load()
+            with PortAudioLibrary.LOCK, WindowsComApartmentScope():
+                if SoundDeviceManagedStream.s_HasOpenStream():
+                    RuntimeLog.s_Warning(
+                        DeviceConstants.MSG_RESTART_REFUSED, RuntimeEventCategory.DEVICE
+                    )
+                    return False
+                # Fails when the last _initialize failed: PortAudio is then already down.
+                with suppress(Exception):
+                    sd._terminate()
+                sd._initialize()
                 return True
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                DeviceConstants.MSG_RESTART_FAILED, RuntimeEventCategory.DEVICE, exc=exc
+            )
             return False
         finally:
             pass
