@@ -103,6 +103,56 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - Changing where you hear yourself, or switching the monitor, no longer restarts the sound. The voice you send goes on
   without a gap, and a running recording goes on too. Before, the microphone closed and opened again.
 
+## Wires, usage profiles and settings files (2026-12-29)
+
+- A wire can be clicked again: point at it to see it in red with a hint, click it to remove it. Until now only the
+  input pin and the right-click menu removed a wire.
+- Changing the wires while you talk no longer clicks: the sound fades from the old chain to the new one in 5 ms.
+- The add node menu puts a new card into the path that your voice takes. Before, it could end up beside it when a wire had
+  been drawn past a card.
+- A usage profile, an import or a reset during a call touches only the filters whose settings change. The others go on,
+  so the echo canceller keeps what it has learned about your room.
+- A usage profile keeps the speech detector you chose and what happens when it fails.
+- The microphone and output levels in older export files are taken over. Before, the import refused them.
+- A limiter speed that a settings file names brings its own times with it.
+- An equalizer preset of your own that an imported file names but does not hold is shown as **Custom**, and the import
+  report says so.
+- Exported files no longer hold the names of your microphone, speakers and outputs. In older files they are skipped, and
+  the import report says so.
+- Saved values or wires that the app cannot use at the start are still replaced, but the settings file is copied first
+  and the message names the copy.
+- Quick changes made just before an import, a reset or a usage profile no longer overwrite a part of it.
+- A preset, a reset or a usage profile that the app could use only in part says what was left out.
+- `PUT /api/settings` with only some sections keeps the others. Before, it put filters, wires and card places back to the
+  defaults. A document without `schema_version` is read as one of today.
+
+## Devices, echo cancelling and AI Denoise (2026-12-29)
+
+- When DPDFNet-2 is chosen but not downloaded, AI Denoise takes another model and says so. Before, it stayed off from the
+  next start on.
+- After a model failed to load, a reset or an import that changes the model or the processor lets AI Denoise try again.
+  Before, it stayed at fault until the app was restarted.
+- A noise removal model that starts again while you talk no longer leaves a short hole in your voice.
+- The echo canceller keeps the sound of your speakers through a stall of the computer of about 100 ms.
+- The echo canceller no longer listens to a virtual cable that is the default speaker of Windows: it carries your own
+  voice, which would then be removed.
+- Changing between **Basic** and **Advanced** also starts or stops listening to the speakers when the echo canceller
+  needs it.
+- While your microphone is unplugged, a usage profile, an import or a preset no longer switches to another microphone.
+- A recording of **Microphone without filters** stands at the same moment as the raw track.
+- Without WASAPI (Linux) a microphone that is listed twice can be chosen in both places.
+
+## Smaller fixes on the page (2026-12-29)
+
+- A choice in a node dialog keeps the keyboard focus. **Lock gain** of the equalizer also locks the faders and number
+  boxes.
+- Messages appear over the title bar and no longer cover buttons and sliders.
+- A double click on a button that asks first no longer confirms it at once.
+- The keys of Compare also work after the volume slider was used, and Space presses a button chosen with Tab.
+- Filters that are switched off show no old readings. With a silent microphone the live card says **No sound arrives.**
+- With a lost microphone the monitor says that you will hear it once the microphone is back.
+- The curves of the equalizer and the high-pass filter are sharp at 125 and 150 % Windows scaling.
+
 ## Recordings on a slow disk (2026-12-29)
 
 - When the disk stalls as a recording ends, the recording is no longer saved empty or cut short. The page says that the
@@ -366,8 +416,7 @@ unchanged; later work above recorded the echo canceller's anew.
 - Changes you make while an import, a reset or a usage profile is applied are no longer lost. A reset or an output
   choice that cannot be saved is refused and changes nothing.
 - An import whose wiring would cut your voice off keeps the current wiring.
-- The path of the speech detector's model is no longer exported or imported, and a path outside `assets/models` is
-  refused.
+- The path of the speech detector's model is no longer a setting. Older files that hold it load as before.
 - An own equalizer preset whose name the app now uses is kept with a number, such as **Name (2)**.
 - A saved microphone that is not connected stays saved. Limiter times set by hand survive a restart.
 
