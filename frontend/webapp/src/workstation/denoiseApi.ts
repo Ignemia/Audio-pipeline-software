@@ -58,7 +58,6 @@ export interface DenoiseNodeStatus {
   speech_gate_first: boolean;
   infer_ms: number;
   late_percent: number;
-  latency_ms: number;
   reduction_db: number;
   gpu_priority_message: string;
   restart_required: boolean;
@@ -103,7 +102,7 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
       device: text(node.device), device_name: text(node.device_name), on_game_card: Boolean(node.on_game_card),
       asleep: Boolean(node.asleep), speech_gate_first: Boolean(node.speech_gate_first),
       infer_ms: num(node.infer_ms), late_percent: num(node.late_percent),
-      latency_ms: num(node.latency_ms), reduction_db: num(node.reduction_db),
+      reduction_db: num(node.reduction_db),
       gpu_priority_message: text(node.gpu_priority_message),
       restart_required: Boolean(node.restart_required),
       restart_problem: text(node.restart_problem),

@@ -665,7 +665,7 @@ Setup already downloads the DPDFNet and FastEnhancer models. For the steps that 
 **Part B (noise removal)**
 1. Add **AI Denoise** with the round **+** button (it lands directly after the speech gate) and download a model. Within a few seconds the panel says **Running DPDFNet-8** (or the model you chose) without a restart.
 2. Speak with a fan or keyboard running and listen on headphones. Compare **Natural** and **Maximum**, switch the node off and on: no clicks, and your voice keeps its level.
-3. Note **Processing time**, **Late audio** and **Added delay** in the panel (Advanced mode, live card above the tabs or on the **Live** tab). Late audio should stay near 0%.
+3. Note **Processing time** and **Late audio** in the panel (Advanced mode, live card above the tabs or on the **Live** tab) and **Estimated node delay** at the bottom of the panel. Late audio should stay near 0%.
 4. Pick another engine and press **OK**. The app restarts by itself, the page says **The app restarted**, and the new model runs. Pick another engine and press **Cancel**: nothing restarts.
 5. Repeat step 2 with Inworld if it is installed.
 

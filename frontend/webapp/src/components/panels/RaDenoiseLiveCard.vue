@@ -20,7 +20,6 @@ const running = computed(() => status.value?.node.health === 'running');
     <div v-if="running && status" class="ra-gate-meter__foot ra-denoise-stats">
       <span v-if="adv">Processing time <strong>{{ status.node.infer_ms.toFixed(1) }} ms</strong></span>
       <span v-if="adv">Late audio <strong>{{ status.node.late_percent.toFixed(1) }}%</strong></span>
-      <span>Added delay <strong>{{ status.node.latency_ms.toFixed(0) }} ms</strong></span>
       <span>Noise removed <strong>-{{ status.node.reduction_db.toFixed(0) }} dB</strong></span>
     </div>
   </div>

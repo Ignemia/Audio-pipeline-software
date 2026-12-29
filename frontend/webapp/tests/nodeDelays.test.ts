@@ -71,3 +71,15 @@ test('a click on Total delay opens the list, the longest delay first', () => {
   bar.unmount();
   list.unmount();
 });
+
+test('the AI Denoise dialog names its delay once, in the line at the bottom', async () => {
+  const { default: RaDenoiseLiveCard } = await import('../src/components/panels/RaDenoiseLiveCard.vue');
+  const { denoiseStore } = await import('../src/workstation/denoiseStore.ts');
+  const node = { health: 'running', message: '', infer_ms: 3, late_percent: 0, latency_ms: 71, reduction_db: 28 };
+  denoiseStore.status = { devices: [], models: [], inworld: {}, npu: {}, node } as never;
+  const { page, unmount } = mountComponent(RaDenoiseLiveCard, { adv: true, isMuted: false });
+  assert.match(page.textContent, /Noise removed -28 dB/);
+  assert.doesNotMatch(page.textContent, /delay/i);
+  unmount();
+  denoiseStore.status = null;
+});
