@@ -183,8 +183,8 @@ class OutputRoutingController(BaseApiController):
             cfg = self.__m_engine.m_get_config()
             is_moved = True
             if cfg.m_get_monitor_target() != target:
-                moved = self.__m_engine.m_reconfigure(
-                    cfg.m_with_monitor_target(target), is_saved=True
+                moved = self.__m_engine.m_reconfigure_saved(
+                    cfg.m_with_monitor_target(target)
                 )
                 is_moved = moved.m_is_ok()
                 if not is_moved:

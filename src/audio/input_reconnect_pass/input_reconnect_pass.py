@@ -261,6 +261,7 @@ class InputReconnectPass:
                 InputReconnectConstants.MSG_REOPEN_FAILED,
                 RuntimeEventCategory.DEVICE,
                 device=device.m_get_name(),
+                outcome=res.m_get_data(),
                 reason=res.m_get_message(),
             )
             return False

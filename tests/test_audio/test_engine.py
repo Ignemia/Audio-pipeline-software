@@ -13,6 +13,7 @@ from src.audio import (
     BrowserAudioStreamService,
     BufferSizePreset,
     DualTrackRecorderService,
+    ReconfigureOutcome,
     RecordingManifestKeys,
     SoundDeviceStreamFactory,
 )
@@ -131,7 +132,7 @@ class TestAudioEngineService:
                 ok_cfg = AudioEngineConfig(
                     input_device_index=1, buffer_size=BufferSizePreset.ULTRA_LOW
                 )
-                assert engine.m_reconfigure(ok_cfg).m_is_ok()
+                assert engine.m_reconfigure(ok_cfg).m_get_data() == ReconfigureOutcome.APPLIED
                 assert engine.m_is_running() is True
                 preset = engine.m_get_config().m_get_buffer_size_preset()
                 assert preset == BufferSizePreset.ULTRA_LOW
@@ -140,8 +141,11 @@ class TestAudioEngineService:
                 bad_cfg = AudioEngineConfig(
                     input_device_index=99, buffer_size=BufferSizePreset.BALANCED
                 )
+                unusable = AudioEngineConfig(input_device_index=1, sample_rate=1)
+                assert engine.m_reconfigure(unusable).m_get_data() == ReconfigureOutcome.REFUSED
                 res = engine.m_reconfigure(bad_cfg)
                 assert res.m_is_err()
+                assert res.m_get_data() == ReconfigureOutcome.ROLLED_BACK
                 assert engine.m_is_running() is True
                 assert engine.m_get_config().m_get_input_device_index() == 1
                 preset = engine.m_get_config().m_get_buffer_size_preset()
@@ -169,7 +173,7 @@ class TestAudioEngineService:
             )
             try:
                 staged = AudioEngineConfig(1, buffer_size=BufferSizePreset.STABLE)
-                assert engine.m_reconfigure(staged).m_is_ok()
+                assert engine.m_reconfigure(staged).m_get_data() == ReconfigureOutcome.STAGED
                 assert blocks == [512]
                 assert engine.m_start().m_is_ok()
                 blocks.clear()

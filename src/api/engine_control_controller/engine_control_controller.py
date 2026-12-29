@@ -209,7 +209,7 @@ class EngineControlController(BaseApiController):
         try:
             result = self.__m_engine.m_reconfigure(config)
             if result.m_is_err():
-                return result
+                return result.m_as_error(False)
             message = self.m_add_warnings(result.m_get_message(), self.__m_notify_reconfigured())
             return ServiceResult.s_Ok(True, message)
         except Exception as exc:

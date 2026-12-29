@@ -6,7 +6,13 @@ from typing import Any
 
 import pytest
 
-from src.audio import AudioDeviceInfo, AudioEngineConfig, AudioEngineConstants, AudioEngineStatus
+from src.audio import (
+    AudioDeviceInfo,
+    AudioEngineConfig,
+    AudioEngineConstants,
+    AudioEngineStatus,
+    ReconfigureOutcome,
+)
 from src.dsp_core import ServiceResult
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.mic_reconnect_rig import MicReconnectRig
@@ -198,7 +204,9 @@ class TestInputReconnectPass:
                 if d.m_get_name() != MicReconnectRig.MIC_NAME
             )
             cfg = AudioEngineConfig(input_device_index=other.m_get_index())
-            assert rig.m_engine.m_reconfigure(cfg, is_saved=is_saved).m_is_err()
+            engine = rig.m_engine
+            change = engine.m_reconfigure_saved if is_saved else engine.m_reconfigure
+            assert change(cfg).m_get_data() == ReconfigureOutcome.DEFERRED
             assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
             gate.set()
             worker.join(timeout=EngineCommandTestConstants.WAIT_S)
@@ -370,6 +378,7 @@ class TestInputReconnectPass:
             res = rig.m_engine.m_reconfigure(AudioEngineConfig(input_device_index=2))
 
             assert res.m_is_err()
+            assert res.m_get_data() == ReconfigureOutcome.STOPPED
             assert res.m_get_message().startswith(AudioEngineConstants.MSG_ROLLBACK_FAILED)
             assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
             assert rig.m_engine.m_get_config().m_equals_engine_settings(old_config)

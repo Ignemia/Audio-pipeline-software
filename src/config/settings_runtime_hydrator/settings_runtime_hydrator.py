@@ -346,7 +346,7 @@ class SettingsRuntimeHydrator:
             )
             engine_applied = True
             if not engine_cfg.m_equals_engine_settings(cur_engine_cfg):
-                reconf_res = self.__m_engine.m_reconfigure(engine_cfg, is_saved=True)
+                reconf_res = self.__m_engine.m_reconfigure_saved(engine_cfg)
                 engine_applied = reconf_res.m_is_ok()
                 if reconf_res.m_is_err():
                     warnings.append(

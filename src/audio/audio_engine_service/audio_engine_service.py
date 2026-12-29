@@ -21,7 +21,7 @@ from src.audio.audio_engine_service.utils import (
 )
 from src.audio.browser_audio_stream_service import BrowserAudioStreamService
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
-from src.audio.enums import AudioEngineStatus
+from src.audio.enums import AudioEngineStatus, ReconfigureOutcome
 from src.audio.hardware_output_bus import HardwareOutputBus
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
@@ -62,11 +62,9 @@ class AudioEngineService:
             self.m_browser_stream: BrowserAudioStreamService = browser_stream
             self.__m_recorder: DualTrackRecorderService | None = recorder
             self.__m_stream_factory: IAudioStreamFactory = (
-                stream_factory if stream_factory is not None else SoundDeviceStreamFactory()
+                stream_factory or SoundDeviceStreamFactory()
             )
-            self.__m_config: AudioEngineConfig = (
-                config if config is not None else AudioEngineConfig()
-            )
+            self.__m_config: AudioEngineConfig = config or AudioEngineConfig()
             self.m_output_bus: HardwareOutputBus = HardwareOutputBus(self.__m_stream_factory)
             self.__m_loopback: LoopbackReferenceService = (
                 loopback_service
@@ -229,12 +227,9 @@ class AudioEngineService:
                 if self.m_is_running() and target.m_should_run:
                     return self.__m_loopback.m_start_capture(target.m_device)
                 self.__m_loopback.m_stop()
-                return ServiceResult.s_Ok(
-                    True,
-                    AudioEngineConstants.MSG_LOOPBACK_ARMED
-                    if target.m_should_run
-                    else AudioEngineConstants.MSG_LOOPBACK_OFF,
-                )
+                if target.m_should_run:
+                    return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_LOOPBACK_ARMED)
+                return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_LOOPBACK_OFF)
         except Exception as exc:
             return ServiceResult.s_Err(f"Set loopback target failed: {exc}", data=False)
         finally:
@@ -268,11 +263,7 @@ class AudioEngineService:
             pass
 
     def __m_on_input_callback(
-        self,
-        indata: np.ndarray,
-        _frames: int,
-        _time_info: object,
-        _status: object,
+        self, indata: np.ndarray, _frames: int, _time_info: object, _status: object
     ) -> bool:
         """Hard real-time audio callback: converts to mono float32 lock-free."""
         try:
@@ -333,10 +324,8 @@ class AudioEngineService:
                     self.__m_input_stream = stream_handle
                     self.__m_stop_event.clear()
                     new_worker = threading.Thread(
-                        target=Audio_Run_At_Audio_Priority,
-                        args=(self.__m_dsp_worker_loop,),
-                        name=AudioEngineConstants.WORKER_THREAD_NAME,
-                        daemon=True,
+                        target=Audio_Run_At_Audio_Priority, args=(self.__m_dsp_worker_loop,),
+                        name=AudioEngineConstants.WORKER_THREAD_NAME, daemon=True,
                     )
                     self.m_worker_thread = new_worker
                     if not self.__m_command_executor.m_attach_worker(new_worker):
@@ -395,47 +384,72 @@ class AudioEngineService:
         finally:
             pass
 
-    def m_reconfigure(
-        self, new_config: AudioEngineConfig, is_saved: bool = False
-    ) -> ServiceResult[bool]:
-        """Apply a config or roll back; a saved one is kept for a late restart (KD-047)."""
+    def m_reconfigure(self, new_config: AudioEngineConfig) -> ServiceResult[ReconfigureOutcome]:
+        """Apply a config or go back; a restart that comes late uses the config of before."""
         try:
             with self.__m_lifecycle_lock:
-                val_res = new_config.m_validate()
-                if val_res.m_is_err():
-                    return val_res
-                prev_config = self.__m_config
-                was_running = self.__m_status.m_owes_audio()  # a lost mic restarts here
-                owed_config = new_config if is_saved else prev_config
-                if not was_running and Audio_Is_Worker_Alive(self.m_worker_thread):
-                    self.__m_config = owed_config
-                    return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
-                self.__m_status = AudioEngineStatus.RECONFIGURING
-                if was_running and (stop_res := self.m_stop()).m_is_err():
-                    self.__m_status = AudioEngineStatus.INPUT_LOST  # restart still owed (KD-027)
-                    self.__m_config = owed_config
-                    return stop_res
+                return self.__m_change_config(new_config, late_config=self.__m_config)
+        except Exception:
+            raise
+        finally:
+            pass
 
-                self.__m_config = new_config
-                if not was_running:
-                    staged = self.__m_reallocate_buffers(new_config)  # a start does it otherwise
-                    self.__m_status = AudioEngineStatus.STOPPED
-                    if staged.m_is_err():
-                        self.__m_config = prev_config
-                        return staged
-                    return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STAGED)
+    def m_reconfigure_saved(self, config: AudioEngineConfig) -> ServiceResult[ReconfigureOutcome]:
+        """Apply a config the settings already hold, so a late restart uses it too (KD-047)."""
+        try:
+            with self.__m_lifecycle_lock:
+                return self.__m_change_config(config, late_config=config)
+        except Exception:
+            raise
+        finally:
+            pass
 
-                start_res = self.m_start()
-                if start_res.m_is_err():
+    def __m_change_config(
+        self, new_config: AudioEngineConfig, late_config: AudioEngineConfig
+    ) -> ServiceResult[ReconfigureOutcome]:
+        """Restart with new_config, or with the present one when that fails (lock held)."""
+        try:
+            valid = new_config.m_validate()
+            if valid.m_is_err():
+                return valid.m_as_error(ReconfigureOutcome.REFUSED)
+            prev_config = self.__m_config
+            was_running = self.__m_status.m_owes_audio()  # a lost mic restarts here
+            if not was_running and Audio_Is_Worker_Alive(self.m_worker_thread):
+                self.__m_config = late_config
+                return ServiceResult.s_Err(
+                    AudioEngineConstants.MSG_WORKER_STUCK, data=ReconfigureOutcome.DEFERRED
+                )
+            self.__m_status = AudioEngineStatus.RECONFIGURING
+            if was_running and (stopped := self.m_stop()).m_is_err():
+                self.__m_status = AudioEngineStatus.INPUT_LOST  # restart still owed (KD-027)
+                self.__m_config = late_config
+                return stopped.m_as_error(ReconfigureOutcome.DEFERRED)
+
+            self.__m_config = new_config
+            if not was_running:
+                staged = self.__m_reallocate_buffers(new_config)  # a start does it otherwise
+                self.__m_status = AudioEngineStatus.STOPPED
+                if staged.m_is_err():
                     self.__m_config = prev_config
-                    reason = AudioEngineConstants.MSG_ROLLBACK
-                    if self.m_start().m_is_err():
-                        self.__m_status = AudioEngineStatus.INPUT_LOST  # still owed (KD-027)
-                        reason = AudioEngineConstants.MSG_ROLLBACK_FAILED
-                    return ServiceResult.s_Err(f"{reason}: {start_res.m_get_message()}", data=False)
-                return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_RECONFIGURED)
+                    return staged.m_as_error(ReconfigureOutcome.REFUSED)
+                return ServiceResult.s_Ok(
+                    ReconfigureOutcome.STAGED, AudioEngineConstants.MSG_STAGED
+                )
+            started = self.m_start()
+            if started.m_is_ok():
+                return ServiceResult.s_Ok(
+                    ReconfigureOutcome.APPLIED, AudioEngineConstants.MSG_RECONFIGURED
+                )
+            self.__m_config = prev_config
+            outcome, reason = ReconfigureOutcome.ROLLED_BACK, AudioEngineConstants.MSG_ROLLBACK
+            if self.m_start().m_is_err():
+                self.__m_status = AudioEngineStatus.INPUT_LOST  # still owed (KD-027)
+                outcome = ReconfigureOutcome.STOPPED
+                reason = AudioEngineConstants.MSG_ROLLBACK_FAILED
+            return ServiceResult.s_Err(f"{reason}: {started.m_get_message()}", data=outcome)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Reconfigure failed: {exc}", data=False)
+            message = f"Reconfigure failed: {exc}"
+            return ServiceResult.s_Err(message, data=ReconfigureOutcome.STOPPED)
         finally:
             pass
 
@@ -468,18 +482,10 @@ class AudioEngineService:
                     continue
                 try:
                     self.__m_scratch_ref = Audio_Process_Engine_Block(
-                        self.__m_config,
-                        self.__m_in_ring,
-                        self.__m_scratch_in,
-                        self.__m_scratch_ref,
-                        self.__m_resampler,
-                        self.__m_loopback,
-                        self.__m_pipeline,
-                        self.__m_recorder,
-                        self.m_browser_stream,
-                        self.m_output_bus,
-                        self.m_telemetry,
-                        self.m_get_ring_metrics,
+                        self.__m_config, self.__m_in_ring, self.__m_scratch_in,
+                        self.__m_scratch_ref, self.__m_resampler, self.__m_loopback,
+                        self.__m_pipeline, self.__m_recorder, self.m_browser_stream,
+                        self.m_output_bus, self.m_telemetry, self.m_get_ring_metrics,
                     )
                     self.__m_blocks_processed += 1
                     self.__m_dsp_consecutive_errors = 0
