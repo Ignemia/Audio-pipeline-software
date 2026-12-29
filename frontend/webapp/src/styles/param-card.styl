@@ -123,9 +123,10 @@
   font-size: var(--size-small);
 }
 
-// Every mark in the same cell; RaSliderScale.vue moves each to its value.
+// Every mark in the same cell, which is as wide as the slider; RaSliderScale.vue moves each to its value.
 .ra-param-scale--placed {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .ra-param-scale--placed > span {

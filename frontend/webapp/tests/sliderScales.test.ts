@@ -55,3 +55,8 @@ test('the dialogs of the gates and the compressor place their marks', () => {
   for (const panel of ['RaPanelSpeechGate', 'RaPanelGate', 'RaPanelComp']) assert.doesNotMatch(read(panel), /class="ra-param-scale/);
   assert.match(read('RaSliderScale'), /left: share, transform: `translateX\(-\$\{share\}\)`/);
 });
+
+test('the cell of the marks is as wide as the slider, so their shares count from there', () => {
+  const style = readFileSync(new URL('../src/styles/param-card.styl', import.meta.url), 'utf8');
+  assert.match(style, /\.ra-param-scale--placed \{\s+display: grid;\s+grid-template-columns: minmax\(0, 1fr\);/);
+});
