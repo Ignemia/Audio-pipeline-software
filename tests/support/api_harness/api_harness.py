@@ -38,7 +38,6 @@ from src.audio import (
     LoopbackReferenceService,
 )
 from src.config import (
-    LocalJsonSettingsRepository,
     PipelineStateStoreService,
     RuntimeEnvironmentMode,
     RuntimeEnvironmentPolicy,
@@ -51,6 +50,7 @@ from src.visualizer import TelemetryCollectorService
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.mock_loopback_factory import MockLoopbackFactory
+from tests.support.refusing_settings_repository import RefusingSettingsRepository
 
 
 class ApiHarness:
@@ -106,9 +106,7 @@ class ApiHarness:
                 stream_factory=self.m_stream_factory,
                 config=AudioEngineConfig(input_device_index=self.MIC_INDEX),
             )
-            self.m_repo: LocalJsonSettingsRepository = LocalJsonSettingsRepository(
-                config_dir=config_dir
-            )
+            self.m_repo: RefusingSettingsRepository = RefusingSettingsRepository(config_dir)
             self.m_state_store: PipelineStateStoreService = PipelineStateStoreService(
                 repository=self.m_repo,
                 debounce_sec=0.05,
