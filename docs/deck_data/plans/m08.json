@@ -593,7 +593,7 @@
       "tests": [
         "T-M08-01"
       ],
-      "gate": "pytest tests/test_dsp/test_graph.py -q"
+      "gate": "pytest tests/test_dsp_graph/test_graph.py -q"
     },
     {
       "id": "S2",
@@ -608,7 +608,7 @@
         "T-M08-02",
         "T-M08-03"
       ],
-      "gate": "pytest tests/test_dsp/test_audition_shadow_pool.py tests/test_dsp/test_crossfade_mixer.py -q"
+      "gate": "pytest tests/test_dsp_graph/test_audition_shadow_pool.py tests/test_dsp_math/test_crossfade_mixer.py -q"
     },
     {
       "id": "S3",
@@ -641,7 +641,7 @@
   "tests": [
     {
       "id": "T-M08-01",
-      "file": "tests/test_dsp/test_graph.py",
+      "file": "tests/test_dsp_graph/test_graph.py",
       "name": "test_cycle_and_self_loop_rejected_with_transactional_rollback",
       "verifies": "Graph ordering and cycle guard",
       "threshold": "",
@@ -649,7 +649,7 @@
     },
     {
       "id": "T-M08-02",
-      "file": "tests/test_dsp/test_audition_shadow_pool.py",
+      "file": "tests/test_dsp_graph/test_audition_shadow_pool.py",
       "name": "test_stateful_master_is_isolated_during_solo_audition",
       "verifies": "Shadow pool",
       "threshold": "",
@@ -657,7 +657,7 @@
     },
     {
       "id": "T-M08-03",
-      "file": "tests/test_dsp/test_crossfade_mixer.py",
+      "file": "tests/test_dsp_math/test_crossfade_mixer.py",
       "name": "test_raised_cosine_multi_block_continuity_zero_click",
       "verifies": "Crossfade mixer",
       "threshold": "",

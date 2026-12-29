@@ -178,17 +178,17 @@ sequenceDiagram
 ## 5. Implementation Steps (bottom-up, as built)
 | Step | Title | Layer | Gate |
 |---|---|---|---|
-| S1 | Graph topology: edges, compiled execution plan, Kahn order with cycle guard | dsp_graph | `pytest tests/test_dsp/test_graph.py -q` |
-| S2 | Audition: shadow pool, selection, 5 ms crossfade (`ParametricCrossfader`) | dsp_graph | `pytest tests/test_dsp/test_audition_shadow_pool.py tests/test_dsp/test_crossfade_mixer.py -q` |
+| S1 | Graph topology: edges, compiled execution plan, Kahn order with cycle guard | dsp_graph | `pytest tests/test_dsp_graph/test_graph.py -q` |
+| S2 | Audition: shadow pool, selection, 5 ms crossfade (`ParametricCrossfader`) | dsp_graph | `pytest tests/test_dsp_graph/test_audition_shadow_pool.py tests/test_dsp_math/test_crossfade_mixer.py -q` |
 | S3 | Dual-track recorder and WAV writer | audio | `pytest tests/test_audio/test_recorder.py -q` |
 | S4 | Graph and recording API | api | `pytest tests/test_api/test_live_graph_commands_api.py tests/test_api/test_phase3_audition_and_ui_api.py -q` |
 
 ## 6. Tests (existing)
 | Id | File | Verifies |
 |---|---|---|
-| T-M08-01 | `tests/test_dsp/test_graph.py` | Graph ordering and cycle guard |
-| T-M08-02 | `tests/test_dsp/test_audition_shadow_pool.py` | Shadow pool |
-| T-M08-03 | `tests/test_dsp/test_crossfade_mixer.py` | Crossfade (`ParametricCrossfader`) |
+| T-M08-01 | `tests/test_dsp_graph/test_graph.py` | Graph ordering and cycle guard |
+| T-M08-02 | `tests/test_dsp_graph/test_audition_shadow_pool.py` | Shadow pool |
+| T-M08-03 | `tests/test_dsp_math/test_crossfade_mixer.py` | Crossfade (`ParametricCrossfader`) |
 | T-M08-04 | `tests/test_audio/test_recorder.py` | Dual-track recorder |
 | T-M08-05 | `tests/test_api/test_live_graph_commands_api.py` | Live graph commands |
 | T-M08-06 | `tests/test_api/test_phase3_audition_and_ui_api.py` | Audition API |

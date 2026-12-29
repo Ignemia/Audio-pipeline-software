@@ -145,7 +145,7 @@ sequenceDiagram
 | S1 | Clock-drift control and resampling | dsp_math | `pytest tests/test_dsp_math/test_clock_drift.py tests/test_dsp_math/test_packet_timing_dll.py tests/test_dsp_math/test_variable_rate_resampler.py -q` |
 | S2 | Delay re-unlock and lifecycle | dsp_nodes | `pytest tests/test_dsp/test_delay_lock_supervisor.py -q` |
 | S3 | Howl override and RES fallback | dsp_nodes | `pytest tests/test_dsp/test_aec_recovery_and_howl.py -q` |
-| S4 | Loopback periodic drift and shadow reset (KD-003) | audio | `pytest tests/test_audio/test_periodic_clock_drift_loopback.py tests/test_dsp/test_audition_shadow_pool.py -q` |
+| S4 | Loopback periodic drift and shadow reset (KD-003) | audio | `pytest tests/test_audio/test_periodic_clock_drift_loopback.py tests/test_dsp_graph/test_audition_shadow_pool.py -q` |
 
 ## 6. Tests (existing)
 | Id | File | Verifies |
@@ -156,7 +156,7 @@ sequenceDiagram
 | T-M112-04 | `tests/test_dsp/test_delay_lock_supervisor.py` | Delay lock supervisor |
 | T-M112-05 | `tests/test_dsp/test_aec_recovery_and_howl.py` | Recovery and howl |
 | T-M112-06 | `tests/test_audio/test_periodic_clock_drift_loopback.py` | Periodic drift |
-| T-M112-07 | `tests/test_dsp/test_audition_shadow_pool.py` | Shadow pool reset |
+| T-M112-07 | `tests/test_dsp_graph/test_audition_shadow_pool.py` | Shadow pool reset |
 
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: KD-003 resolved via Step 4; KD-001/KD-002 resolved 2026-12-12 (live `-6.0 dB` verified); only the live `0.0 dB` / `+10 dB` speaker check is left (`BACKLOG.md`).
