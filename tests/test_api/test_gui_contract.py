@@ -33,8 +33,8 @@ class TestGuiBackendContract:
     @classmethod
     def c_ServedPatterns(
         cls, folder: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> list[re.Pattern[str]]:
-        """Matchers for the routes and streams the app itself would serve."""
+    ) -> list[list[str]]:
+        """The segments of the routes and streams the app itself would serve."""
         try:
             served = HttpServerCapture()
             monkeypatch.setattr(application_launcher, "HttpControlServerService", served)
@@ -55,7 +55,7 @@ class TestGuiBackendContract:
             routes.extend(stream.m_get_route() for stream in served.m_streams)
             routes.append(AudioStreamConstants.ROUTE_MONITOR_STREAM)  # the handler's own
             assert served.m_router.m_routes and served.m_streams
-            return [re.compile("^" + re.sub(r"<[^>]+>", "[^/]+", r) + "$") for r in routes]
+            return [route.split("/") for route in routes]
         except Exception:
             raise
         finally:
@@ -63,19 +63,73 @@ class TestGuiBackendContract:
 
     @classmethod
     def c_GuiPaths(cls) -> set[str]:
-        """Scan frontend/webapp/src TS and Vue files for API endpoint string literals."""
+        """Every address the page asks for; a `${...}` part stands for a filled-in name."""
         try:
-            found: set[str] = set()
             src_dir = GuiContractConstants.WEBAPP_SRC_DIR
+            table_file = src_dir / GuiContractConstants.API_PATHS_TS_REL
+            table = dict(
+                re.findall(
+                    GuiContractConstants.API_PATHS_ENTRY_PATTERN,
+                    table_file.read_text(encoding="utf-8"),
+                )
+            )
+            found: set[str] = set()
+            whole: set[str] = set()  # table names asked for without anything behind them
+            prefixes: set[str] = set()
             for ext in ("*.ts", "*.vue"):
                 for path in sorted(src_dir.rglob(ext)):
-                    found.update(
-                        re.findall(
-                            GuiContractConstants.PATH_PATTERN,
-                            path.read_text(encoding="utf-8"),
-                        )
-                    )
+                    if path == table_file:
+                        continue
+                    source = path.read_text(encoding="utf-8")
+                    for literal in re.findall(GuiContractConstants.PATH_PATTERN, source):
+                        found.update(cls.c_Filled(literal, source))
+                    for use in re.finditer(GuiContractConstants.API_PATHS_USE_PATTERN, source):
+                        name, rest = use.group(1), use.group(2)
+                        (prefixes if rest else whole).add(name)
+                        found.update(cls.c_Filled(table[name] + rest, source))
+            found.update(table[name] for name in table if name in whole or name not in prefixes)
             return found
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @classmethod
+    def c_Filled(cls, address: str, source: str) -> list[str]:
+        """The address once for each value of a `${name}` that the file lists as a choice."""
+        try:
+            for name in re.findall(r"\$\{(\w+)\}", address):
+                choice = re.search(
+                    GuiContractConstants.CHOICE_PATTERN.replace("NAME", name), source
+                )
+                if choice is not None:
+                    return [
+                        filled
+                        for value in re.findall(r"'([^']+)'", choice.group(1))
+                        for filled in cls.c_Filled(
+                            address.replace("${" + name + "}", value), source
+                        )
+                    ]
+            return [address]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @classmethod
+    def c_IsServed(cls, address: str, route: list[str]) -> bool:
+        """Whether this route answers the address, segment by segment."""
+        try:
+            asked = re.sub(r"\$\{[^}]*\}", "${}", address).split("/")
+            if len(asked) != len(route):
+                return False
+            for part, served in zip(asked, route, strict=True):
+                is_parameter = served.startswith("<")
+                if part == "${}" and not is_parameter:
+                    return False
+                if part not in ("${}", served) and served != GuiContractConstants.NODE_PARAMETER:
+                    return False
+            return True
         except Exception:
             raise
         finally:
@@ -84,20 +138,14 @@ class TestGuiBackendContract:
     def test_every_gui_path_is_served(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Verify every /api/* URL referenced by frontend matches a served backend route."""
+        """Verify every address the frontend asks for matches a served backend route."""
         try:
-            served = self.c_ServedPatterns(tmp_path, monkeypatch)
-            unknown: list[str] = []
-            for gui_path in sorted(self.c_GuiPaths()):
-                candidate = gui_path.rstrip("/")
-                if any(
-                    p.match(candidate)
-                    or p.match(candidate + "/x")
-                    or p.match(candidate + "/x/y")
-                    for p in served
-                ):
-                    continue
-                unknown.append(gui_path)
+            routes = self.c_ServedPatterns(tmp_path, monkeypatch)
+            unknown = [
+                address
+                for address in sorted(self.c_GuiPaths())
+                if not any(self.c_IsServed(address, route) for route in routes)
+            ]
             assert unknown == []
         except Exception:
             raise

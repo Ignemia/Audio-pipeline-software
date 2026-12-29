@@ -21,4 +21,12 @@ class GuiContractConstants:
     CUSTOM_NAME_PATTERN: str = r"custom:\s*'([^']*)',"
     SECTION_LABELS_PATTERN: str = r"SECTION_LABELS:[^=]*=\s*\{(.*?)\};"
     OBJECT_KEY_PATTERN: str = r"(?m)^\s*([A-Za-z_$][\w$]*):"
-    PATH_PATTERN: str = r"""['"`](/api/[A-Za-z0-9_/\-]*)"""
+    PATH_PATTERN: str = r"""['"`](/api(?:/(?:\$\{[^}]*\}|[A-Za-z0-9_\-]+))*)"""
+    API_PATHS_TS_REL: str = "constants/apiPaths.ts"
+    API_PATHS_ENTRY_PATTERN: str = r"(?m)^\s*(\w+):\s*'(/api/[^']*)',"
+    # a use of a table entry, with the segments put behind it in the same template
+    API_PATHS_USE_PATTERN: str = (
+        r"API_PATHS\.(\w+)\}?((?:/(?:\$\{[^}]*\}|[A-Za-z0-9_\-]+))*)"
+    )
+    CHOICE_PATTERN: str = r"\bNAME:\s*('[\w-]+'(?:\s*\|\s*'[\w-]+')+)"
+    NODE_PARAMETER: str = "<node_id>"  # the page also writes node ids out, e.g. /api/nodes/eq
