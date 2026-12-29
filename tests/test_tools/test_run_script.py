@@ -5,6 +5,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -107,6 +108,23 @@ class TestRunScript:
             pass
 
     @staticmethod
+    def c_WaitUntilListening(port: str) -> bool:
+        """Wait for a server on this port."""
+        try:
+            deadline = time.monotonic() + SCRIPT_TIMEOUT_S
+            while time.monotonic() < deadline:
+                try:
+                    socket.create_connection(("127.0.0.1", int(port)), 1).close()
+                    return True
+                except OSError:
+                    time.sleep(0.1)
+            raise TimeoutError(f"nothing listens on port {port}")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
     def c_Arguments(checkout: Path) -> list[str]:
         """What the stand-in server got."""
         try:
@@ -144,6 +162,31 @@ class TestRunScript:
             assert done.returncode == 1
             assert "cannot be passed on" in " ".join((done.stdout + done.stderr).split())
             assert not (m_checkout / "arguments.json").exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_stop_ends_a_server_started_by_hand(self, m_checkout: Path) -> None:
+        """"python main.py" typed in the folder names no path, and stop still finds it."""
+        try:
+            port = self.c_FreePort()
+            python = "Scripts/python.exe" if WINDOWS else "bin/python"
+            server = subprocess.Popen(
+                [str(m_checkout / ".venv" / python), "main.py", "-w", port],
+                cwd=m_checkout,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            try:
+                self.c_WaitUntilListening(port)
+                done = self.c_Call(m_checkout, "stop", "--port", port)
+                assert done.returncode == 0, done.stdout + done.stderr
+                assert "Server stopped" in done.stdout
+                server.wait(timeout=SCRIPT_TIMEOUT_S)
+            finally:
+                server.kill()
         except Exception:
             raise
         finally:

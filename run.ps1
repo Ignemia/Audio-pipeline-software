@@ -7,7 +7,8 @@
 
     Commands
       start     (default) start the server in the background and wait until it answers
-      stop      stop the server (also one started by hand from this folder)
+      stop      stop the server (also one started by hand from this folder; add --port N when it
+                listens on another port than 8765)
       restart   stop, re-run setup if requirements changed or a model is missing, start again
                 with the same flags as last time (or with the flags given now). Use after git pull.
       status    show whether it runs, its flags, URL and which speech-gate backend is active
@@ -87,13 +88,35 @@ function Get-ServerProcesses {
     # Every python process running this folder's main.py (launcher and real interpreter).
     $pattern = [regex]::Escape($MainPy)
     $found = @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" -ErrorAction SilentlyContinue |
-            Where-Object { $_.CommandLine -and $_.CommandLine -match $pattern })
+            Where-Object { $_.CommandLine -and $_.CommandLine.Replace('/', '\') -match $pattern })
     $state = Read-State
     if ($state -and $state.pid -and -not ($found | Where-Object { $_.ProcessId -eq $state.pid })) {
         $process = Get-CimInstance Win32_Process -Filter "ProcessId = $($state.pid)" -ErrorAction SilentlyContinue
         if ($process -and $process.Name -like 'python*') { $found += $process }
     }
+    if ($found.Count -eq 0) { $found = Get-HandStartedServer }
     return , $found
+}
+
+function Get-HandStartedServer {
+    # "python main.py" typed in this folder has no path in its command line. Such a server listens on
+    # a known port, answers there and runs from this .venv (python.exe there starts the real one).
+    $state = Read-State
+    $ports = @($Port, $(if ($state) { [int]$state.port }), $DefaultPort) | Where-Object { $_ } | Select-Object -Unique
+    foreach ($portNumber in $ports) {
+        $owners = Get-NetTCPConnection -State Listen -LocalPort $portNumber -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty OwningProcess -Unique
+        foreach ($owner in $owners) {
+            $server = Get-CimInstance Win32_Process -Filter "ProcessId = $owner" -ErrorAction SilentlyContinue
+            if (-not $server -or $server.CommandLine -notmatch '[\s"''](\.[\\/])?main\.py(["''\s]|$)') { continue }
+            $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($server.ParentProcessId)" -ErrorAction SilentlyContinue
+            $launcher = @($server, $parent) | Where-Object { $_ -and $_.ExecutablePath -eq $VenvPython }
+            if ($launcher -and (Get-Health $portNumber)) {
+                return , @(@($launcher) + $server | Sort-Object ProcessId -Unique)
+            }
+        }
+    }
+    return , @()
 }
 
 function Get-RequirementsHash {
@@ -222,6 +245,7 @@ function Show-Status {
     }
     $portNumber = $DefaultPort
     if ($state -and $state.port) { $portNumber = [int]$state.port }
+    elseif ($Port -gt 0) { $portNumber = $Port }
     Write-Host "Status : running (pid $(($procs | ForEach-Object { $_.ProcessId }) -join ', '))"
     if ($state) {
         $mainArgs = Get-MainArgs ([int]$state.port) ([bool]$state.test_env) @($state.extra)

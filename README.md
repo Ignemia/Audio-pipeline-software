@@ -174,7 +174,7 @@ The server runs in the background. Its console output goes to the git-ignored `.
 | `.\run.ps1 --test-env` | Starts the usual test setup: `main.py -w 8765 -hl --test-env` (isolated settings and recordings). Open http://127.0.0.1:8765/ |
 | `.\run.ps1` | Starts with all nodes: `main.py -w 8765 -hl` |
 | `.\run.ps1 restart` | Use after `git pull`. Stops the server, re-runs setup if the requirements changed or a model is missing, then starts again with the previous flags. |
-| `.\stop.ps1` (= `.\run.ps1 stop`) | Stops the background server, including one started by hand from this folder. |
+| `.\stop.ps1` (= `.\run.ps1 stop`) | Stops the background server, including one started by hand from this folder (on Windows, name its port when it is not 8765: `.\run.ps1 stop --port N`). |
 | `.\run.ps1 install-inworld` / `remove-inworld` | Optional, high-end NVIDIA only: installs the Inworld noise remover (several GB) into `.venv-inworld`, or deletes it. |
 | `.\run.ps1 install-npu` / `remove-npu` | Optional, not tried yet: lets noise removal use an Intel NPU (Core Ultra 200 or newer, Windows 11 24H2), or goes back to the normal packages. Stop the server first. |
 | `.\run.ps1 status` / `logs [--follow]` | `status` shows the URL, the flags and the speech-gate backend, which should be `silero_onnx (model_loaded: true)`. |

@@ -5,7 +5,8 @@
 #
 # Commands
 #   start     (default) start the server in the background and wait until it answers
-#   stop      stop the server (SIGINT for a clean shutdown, then SIGTERM/SIGKILL)
+#   stop      stop the server, also one started by hand from this folder (SIGINT for a clean
+#             shutdown, then SIGTERM/SIGKILL)
 #   restart   stop, re-run setup if requirements changed or a model is missing, start again
 #             with the same flags as last time (or with the flags given now). Use after git pull.
 #   status    show whether it runs, its flags, URL and which speech-gate backend is active
@@ -30,6 +31,7 @@ case "$(uname -s 2>/dev/null)" in
 esac
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+REAL_ROOT=$(cd -- "$ROOT" && pwd -P)
 MAIN_PY="$ROOT/main.py"
 STATE_DIR="$ROOT/.run"
 PID_FILE="$STATE_DIR/server.pid"
@@ -92,8 +94,21 @@ server_pids() {
             pid=$(cat "$PID_FILE")
             if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then echo "$pid"; fi
         fi
-        if command -v pgrep >/dev/null 2>&1; then pgrep -f -- "$MAIN_PY" 2>/dev/null; fi
+        if command -v pgrep >/dev/null 2>&1; then
+            # pgrep reads a pattern: "(copy)" in a folder name must not count as a group.
+            pgrep -f -- "$(printf '%s' "$MAIN_PY" | sed 's/[][\.*^$+?(){}|]/\\&/g')" 2>/dev/null
+            hand_started_pids
+        fi
     } | sort -u
+}
+
+hand_started_pids() {
+    # "python main.py" typed in this folder has no path in its command line: look where it runs.
+    for candidate in $(pgrep -f -- '[Pp]ython[^ ]* (.* )?(\./)?main\.py( |$)' 2>/dev/null); do
+        if [ -e "/proc/$candidate/cwd" ]; then folder=$(readlink "/proc/$candidate/cwd" 2>/dev/null)
+        else folder=$(lsof -a -p "$candidate" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'); fi
+        [ "$folder" = "$REAL_ROOT" ] && echo "$candidate"
+    done
 }
 
 http_get() {
