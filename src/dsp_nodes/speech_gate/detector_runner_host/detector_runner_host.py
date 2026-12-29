@@ -183,6 +183,21 @@ class DetectorRunnerHost:
         finally:
             pass
 
+    def m_repair_runner(self, config: SpeechGateParameterConfig) -> bool:
+        """Install the chosen detector where another one runs, once it was loaded ahead.
+
+        Nothing is loaded here: a stand-in stays, and no warm-up starts over for nothing.
+        """
+        try:
+            if self.__m_pinned or self.m_is_model_loaded(config):
+                return True
+            loaded = self.__m_supply.m_take_loaded(config.m_backend, config.m_model_path)
+            return loaded is None or self.m_install_runner(loaded, config)
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_rebuild(self, config: SpeechGateParameterConfig) -> bool:
         """Install the runner for the current backend/path.
 
@@ -233,7 +248,7 @@ class DetectorRunnerHost:
             first = (defaults.m_backend, defaults.m_model_path) if from_defaults else present
             target = DetectorRunnerHost.c_ReadChoice(config, wanted, first)
             if present == first == target:
-                return True
+                return self.__m_supply.m_stock_missed()  # for a solo copy that missed a change
             choices = [first] if first != present else []
             if target != first:
                 choices += [target, (target[0], SpeechGateConstants.DEFAULT_MODEL_PATH)]

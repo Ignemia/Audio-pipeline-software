@@ -126,6 +126,38 @@ class TestSpeechGateDetectorChange:
         finally:
             assert node.m_stop_async_worker().m_is_ok()
 
+    def test_a_solo_copy_that_missed_a_change_takes_the_detector_at_the_next_one(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The copy is built between loading and storing the change, so nothing is loaded for it."""
+        node = self.c_Node(monkeypatch, ScriptedVadRunner(Harness.s_Flat(1000, 0.95)))
+        copies: list[SpeechGateNode] = []
+        try:
+            assert node.m_start_async_worker().m_is_ok()
+            wanted: dict[str, object] = {Keys.KEY_BACKEND: Keys.BACKEND_HEURISTIC}
+            assert node.m_prepare_vad_change(wanted)
+            own = ScriptedVadRunner(Harness.s_Flat(1000, 0.95))
+            with monkeypatch.context() as patched:
+                patched.setattr(VadRunnerFactory, "m_create_with_fallback", lambda *_args: own)
+                clone = node.m_create_audition_clone()
+                assert isinstance(clone, SpeechGateNode)
+                copies.append(clone)
+            assert copies[0].m_start_async_worker().m_is_ok()
+            assert node.m_apply_parameter_batch(wanted).m_is_ok()
+            copies[0].m_sync_from(node)
+            assert not copies[0].m_get_vad_status().m_model_loaded
+            later: dict[str, object] = {Keys.KEY_HANGOVER: 400.0}
+            assert node.m_prepare_vad_change(later)
+            assert node.m_apply_parameter_batch(later).m_is_ok()
+            assert copies[0].m_sync_from(node)
+            assert copies[0].m_get_vad_status().m_model_loaded
+        except Exception:
+            raise
+        finally:
+            for built in copies:
+                assert built.m_stop_async_worker().m_is_ok()
+            assert node.m_stop_async_worker().m_is_ok()
+
     def test_a_missing_model_gets_its_stand_in_and_is_loaded_after_the_download(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

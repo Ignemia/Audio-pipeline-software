@@ -79,11 +79,15 @@ class GateDetectorSettings:
             pass
 
     def m_sync(self, wanted: Mapping[str, object]) -> bool:
-        """Take over another gate's detector settings when they differ; True when they hold."""
+        """Take over another gate's detector settings when they differ; True when they hold.
+
+        Equal settings can still run another detector (a change missed while audio ran): that
+        is made good here.
+        """
         try:
             keys = GateDetectorSettings.KEYS
             if all(wanted.get(key) == self.__m_stored.get(key) for key in keys):
-                return True
+                return self.__m_engine.m_get_host().m_repair_runner(self.__m_cfg)
             return self.m_switch(wanted, is_restored=True).m_is_ok()
         except Exception:
             return False
