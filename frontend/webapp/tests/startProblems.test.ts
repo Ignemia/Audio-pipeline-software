@@ -13,6 +13,7 @@ const { default: RaAppStatusBar } = await import('../src/components/RaAppStatusB
 const { connection, setOffline } = await import('../src/workstation/connection.ts');
 const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
 const { loadInitialState, noteServerGone, pollServerState } = await import('../src/workstation/statePoll.ts');
+const { showToast } = await import('../src/workstation/toast.ts');
 const { ui } = await import('../src/workstation/wsState.ts');
 
 const NO_MIC = 'Audio engine did not start: no microphone';
@@ -53,6 +54,46 @@ test('a warning is told when it is new, and again after it was gone', async () =
   assert.equal(await toldByPoll(), '');
   assert.equal(await toldByPoll(NO_MIC), `${NO_MIC}.`);
   assert.equal(await toldByPoll('a', 'b', 'c', 'd', 'e'), 'a. b. c. And 2 more.');
+});
+
+test('a plain message waits for a start warning, an error does not', async () => {
+  await toldByPoll();
+  await toldByPoll(NO_MIC);
+  showToast('Settings saved', 'success');
+  assert.deepEqual([ui.toast.message, ui.toast.variant], [`${NO_MIC}.`, 'error'], 'a click does not take it away');
+  appSays([]);
+  await pollServerState();
+  assert.deepEqual([ui.toast.visible, ui.toast.message], [true, 'Settings saved'], 'the microphone is back');
+  await toldByPoll(NO_MIC);
+  showToast('Settings saved', 'success');
+  showToast('It failed', 'error');
+  assert.equal(ui.toast.message, 'It failed');
+  await pollServerState();
+  assert.equal(ui.toast.message, 'It failed', 'what waited is older than the error');
+  await toldByPoll(NO_MIC, 'Another one.');
+  appSays([]);
+  await pollServerState();
+  assert.equal(ui.toast.visible, false, 'nothing waited');
+});
+
+test('a warning stays readable in the status bar until it is no longer true', async () => {
+  const { page, unmount } = mountComponent(RaAppStatusBar);
+  const pill = page.find('#ra-dsp-health-pill');
+  /** The text of the entry after this answer of the app; its explanation has to hold every warning. */
+  const seen = async (warnings: string[], engineStatus?: string): Promise<string> => {
+    appSays(warnings, engineStatus);
+    await pollServerState();
+    showToast('Settings saved', 'success');
+    await nextTick();
+    for (const warning of warnings) assert.ok((pill.attr('aria-description') ?? '').includes(warning), warning);
+    return pill.textContent;
+  };
+  assert.equal(await seen([NO_MIC, 'Another one.']), 'Notice');
+  assert.ok(pill.matches('.is-warn'));
+  assert.equal(await seen([NO_MIC], 'ERROR'), 'No Sound', 'what is worse comes first');
+  assert.equal(await seen([]), 'All OK');
+  assert.doesNotMatch(pill.attr('title') ?? '', /no microphone/);
+  unmount();
 });
 
 test('the status bar says that the page connects, and later that the app does not answer', async () => {

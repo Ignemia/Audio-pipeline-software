@@ -22,6 +22,9 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - The health text in the status bar reads **All OK**, **Errors: 2** or **Filter problem**. A card with a problem says
   **PROBLEM** or **SWITCHED OFF** instead of **FAULT** or **AUTO-BYPASS**.
 - The cards of the two gates read **ON**, **OFF** and **DETECT ONLY**, like their dialogs.
+- A warning from the start, for example about a missing microphone, no longer disappears with the next message. The
+  status bar shows **Notice**, and resting the mouse on it shows the warning until it is no longer true.
+- A screen reader now says the short messages at the top of the window.
 - A message about a locked filter names the filter by its title, not by its internal name.
 - Messages about the monitor say **You now hear yourself through…** and **You no longer hear yourself**. The sound
   without any filter is called **Microphone without filters** (was **Raw Bypass**).

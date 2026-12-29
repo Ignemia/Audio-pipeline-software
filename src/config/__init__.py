@@ -50,6 +50,7 @@ from src.config.pipeline_state_store_service import PipelineStateStoreService
 from src.config.report_value_formatter import ReportValueFormatter
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.saved_eq_preset import SavedEqPreset
+from src.config.saved_input_device_resolver import SavedInputDeviceResolver
 from src.config.settings_answer_builder import SettingsAnswerBuilder
 from src.config.settings_apply_service import SettingsApplyService
 from src.config.settings_document_editor import SettingsDocumentEditor
@@ -171,6 +172,7 @@ __all__ = [
     "LocalJsonSettingsRepository",
     "InMemorySettingsRepository",
     "SavedEqPreset",
+    "SavedInputDeviceResolver",
     "SettingsAnswerBuilder",
     "SettingsApplyService",
     "SettingsGraphChecker",

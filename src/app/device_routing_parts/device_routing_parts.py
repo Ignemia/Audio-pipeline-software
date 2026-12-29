@@ -2,6 +2,7 @@
 
 import threading
 
+from src.app.solved_warning_cleaner import SolvedWarningCleaner
 from src.audio import (
     AudioEngineService,
     DeviceDiscoveryService,
@@ -52,10 +53,24 @@ class DeviceRoutingParts:
                 is_shut_down=self.m_output_routing.m_is_shut_down,
                 write_lock=self.m_write_lock,
             )
+            self.__m_warnings: SolvedWarningCleaner = SolvedWarningCleaner(
+                engine, discovery, state_store, self.m_write_lock
+            )
             self.m_input_reconnect: ReconnectSupervisor = ReconnectSupervisor(
-                self.m_input_pass.m_run, thread_name=InputReconnectConstants.THREAD_NAME
+                self.__m_run_input_pass, thread_name=InputReconnectConstants.THREAD_NAME
             )
         except Exception as exc:
             raise RuntimeError(f"No device routing: {exc}") from exc
+        finally:
+            pass
+
+    def __m_run_input_pass(self) -> int:
+        """Look after the microphone, then take back the warnings that this or a user solved."""
+        try:
+            attempted = self.m_input_pass.m_run()
+            self.__m_warnings.m_run()
+            return attempted
+        except Exception:
+            raise
         finally:
             pass

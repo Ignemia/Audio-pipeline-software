@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { recording } from '../workstation/abRecording';
 import { connection } from '../workstation/connection';
 import { healthPillView } from '../workstation/dspHealthSummary';
+import { openWarnings } from '../workstation/settingsNotice';
 import { engineHealth } from '../workstation/statePoll';
 import { delayHelp } from '../workstation/statsView';
 import { CONNECTING_TEXT, filterTimeText, NO_ANSWER_HELP, NO_ANSWER_TEXT, outputPeakText, totalDelayText } from '../workstation/statusBarTexts';
@@ -12,7 +13,7 @@ import { auditionPillText, resetAuditionToMaster } from '../workstation/wsAuditi
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { ui } from '../workstation/wsState';
 
-const health = computed(() => healthPillView(engineHealth.dspHealth, engineHealth.hasFailed));
+const health = computed(() => healthPillView(engineHealth.dspHealth, engineHealth.hasFailed, openWarnings.value));
 const outputHelp = 'Peak level of the sound you are monitoring';
 const filterHelp = 'How long your PC needs to calculate the filters for one block of audio. This is not the delay of your voice.';
 const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'streaming'));

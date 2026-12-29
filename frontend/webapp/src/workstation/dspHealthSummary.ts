@@ -116,8 +116,8 @@ export function nodeFaultBadgeText(state: NodeFaultState): string {
   return '';
 }
 
-/** The health mark for this report; hidden without one. An engine that failed runs no filter, so that comes first. */
-export function healthPillView(summary: DspHealthSummary | null, hasEngineFailed = false): HealthPillView {
+/** The health mark for the filters alone. */
+function filterPillView(summary: DspHealthSummary | null, hasEngineFailed: boolean): HealthPillView {
   if (hasEngineFailed) {
     return { visible: true, stateClass: 'is-degraded', label: DspHealthUiConstants.LABEL_NO_SOUND, title: DspHealthUiConstants.TOOLTIP_NO_SOUND };
   }
@@ -150,4 +150,16 @@ export function healthPillView(summary: DspHealthSummary | null, hasEngineFailed
     };
   }
   return { visible: true, stateClass: 'is-ok', label: DspHealthUiConstants.LABEL_HEALTHY, title: DspHealthUiConstants.TOOLTIP_HEALTHY };
+}
+
+/**
+ * The health mark for this report; hidden without one. An engine that failed runs no filter, so that comes first.
+ * The warnings of the app stand in its explanation, and give it its text while there is nothing worse.
+ */
+export function healthPillView(summary: DspHealthSummary | null, hasEngineFailed = false, warnings: string[] = []): HealthPillView {
+  const view = filterPillView(summary, hasEngineFailed);
+  if (!view.visible || warnings.length === 0) return view;
+  const title = [view.title, DspHealthUiConstants.TOOLTIP_WARNINGS, ...warnings].join('\n');
+  if (view.stateClass !== 'is-ok') return { ...view, title };
+  return { ...view, stateClass: 'is-warn', label: DspHealthUiConstants.LABEL_WARNING, title };
 }

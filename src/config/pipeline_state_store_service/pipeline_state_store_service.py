@@ -108,6 +108,19 @@ class PipelineStateStoreService(ISettingsDocumentStore):
         finally:
             pass
 
+    def m_drop_warnings(self, beginnings: tuple[str, ...]) -> bool:
+        """Remove the warnings that begin like this: they are no longer true."""
+        try:
+            with self.__m_lock:
+                self.__m_warnings = [
+                    text for text in self.__m_warnings if not text.startswith(beginnings)
+                ]
+                return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_keep_before_repair(self) -> str:
         """Keep a copy of the saved settings before a repair; return the note for the user."""
         try:
@@ -207,7 +220,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 return True
             failed, reason = StateStoreConstants.MSG_AUTOSAVE_FAILED, flushed.m_get_message()
             RuntimeLog.s_Error(failed, RuntimeEventCategory.SETTINGS, reason=reason)
-            self.__m_drop_autosave_warning_locked()
+            self.m_drop_warnings((StateStoreConstants.MSG_AUTOSAVE_FAILED,))
             self.m_add_warning(f"{failed}: {reason}")
             is_final = flushed.m_get_code() == StatusCode.INVALID_PARAMETER
             if is_final:  # no repeat can save it, so the wait that m_flush_now restarted ends
@@ -218,17 +231,6 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                     self.__m_retry_sec * 2, StateStoreConstants.AUTOSAVE_RETRY_MAX_SEC
                 )
             return False
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_drop_autosave_warning_locked(self) -> bool:
-        """Remove the warning about changes that were not saved yet."""
-        try:
-            failed = StateStoreConstants.MSG_AUTOSAVE_FAILED
-            self.__m_warnings = [text for text in self.__m_warnings if not text.startswith(failed)]
-            return True
         except Exception:
             return False
         finally:
@@ -338,7 +340,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 self.__m_save_count += 1
                 self.__m_last_saved_iso = now_iso
                 self.__m_retry_sec = StateStoreConstants.AUTOSAVE_RETRY_SEC
-                self.__m_drop_autosave_warning_locked()
+                self.m_drop_warnings((StateStoreConstants.MSG_AUTOSAVE_FAILED,))
                 self.__m_add_notice_locked(self.__m_notice_after_save)
                 self.__m_notice_after_save = ""
                 outcome = save_res.m_get_data()
