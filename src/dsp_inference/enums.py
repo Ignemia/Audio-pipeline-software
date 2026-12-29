@@ -60,20 +60,3 @@ class HopChannelWord(IntEnum):
     RESET = 4
     CHILD_PID = 5
     RESET_DONE = 6
-
-
-class GpuSchedulingLevel(IntEnum):
-    """Windows GPU scheduling class of a process; Realtime is never used."""
-
-    UNKNOWN = -1
-    NORMAL = 2
-    HIGH = 4
-
-
-class InworldChildExit(IntEnum):
-    """Exit code of the Inworld process."""
-
-    OK = 0
-    USAGE = 1
-    NOT_READY = 2
-    FAILED = 3

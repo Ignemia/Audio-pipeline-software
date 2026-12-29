@@ -6,19 +6,18 @@ is created.
 
 from src.dsp_inference.delayed_hop_handler import DelayedHopHandler
 from src.dsp_inference.enums import (
-    GpuSchedulingLevel,
     GpuVendor,
     HopChannelStatus,
     HopChannelWord,
     InferenceDevice,
     InferenceDeviceKey,
-    InworldChildExit,
     ModelAssetId,
 )
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_adapter_probe import GpuAdapterProbe
 from src.dsp_inference.gpu_bus_locator import GpuBusLocator
 from src.dsp_inference.gpu_scheduling_priority import GpuSchedulingPriority
+from src.dsp_inference.gpu_scheduling_priority.enums import GpuSchedulingLevel
 from src.dsp_inference.hop_channel_child import HopChannelChild
 from src.dsp_inference.hop_channel_parent import HopChannelParent
 from src.dsp_inference.i_hop_handler import IHopHandler
@@ -60,7 +59,6 @@ __all__ = [
     "InferenceDeviceCatalog",
     "InferenceDeviceInfo",
     "InferenceDeviceKey",
-    "InworldChildExit",
     "InworldChildProcess",
     "InworldHopHandler",
     "InworldRuntimeLocator",

@@ -19,7 +19,7 @@ from src.audio import (
     LoopbackReferenceService,
     WasapiLoopbackConstants,
 )
-from src.audio.enums import LoopbackCaptureState
+from src.audio.loopback_reference_service.enums import LoopbackCaptureState
 from src.dsp_core import ServiceResult
 from tests.support.reconfigure_race_constants import ReconfigureRaceConstants as C
 from tests.support.tone_loopback_factory import ToneLoopbackFactory

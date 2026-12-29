@@ -13,10 +13,10 @@ from src.dsp_inference import (
     HopChannelChild,
     HopChannelStatus,
     InferenceConstants,
-    InworldChildExit,
     InworldHopHandler,
 )
 from src.dsp_inference.inworld_child_main import inworld_child_main
+from src.dsp_inference.inworld_child_main.enums import InworldChildExit
 from src.dsp_inference.inworld_child_main.inworld_child_main import InworldChildMain
 
 

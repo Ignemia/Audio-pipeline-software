@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.audio.enums import RecorderStatus
+from src.audio.dual_track_recorder_service.enums import RecorderStatus
 from src.audio.i_take_block_sink import ITakeBlockSink
 from src.audio.interrupted_take_restorer import InterruptedTakeRestorer
 from src.audio.recorder_constants import RecorderConstants

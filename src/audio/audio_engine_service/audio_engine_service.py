@@ -7,13 +7,14 @@ from dataclasses import replace
 
 from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
+from src.audio.audio_engine_service.enums import ReconfigureOutcome
 from src.audio.audio_engine_service.utils import Audio_Log_Error_Result
 from src.audio.browser_audio_stream_service import BrowserAudioStreamService
 from src.audio.dsp_error_tracker import DspErrorTracker
 from src.audio.dsp_worker_thread import DspWorkerThread
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.engine_block_processor import EngineBlockProcessor
-from src.audio.enums import AudioEngineStatus, ReconfigureOutcome
+from src.audio.enums import AudioEngineStatus
 from src.audio.hardware_output_bus import HardwareOutputBus
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_node_command_executor import INodeCommandExecutor

@@ -22,7 +22,7 @@ from src.dsp_inference import (
     ModelAssetLocator,
     PinnedModelFetcher,
 )
-from src.dsp_inference.enums import GpuSchedulingLevel
+from src.dsp_inference.gpu_scheduling_priority.enums import GpuSchedulingLevel
 from src.dsp_nodes.denoise import DenoiseHardwareAdvisor, DenoiseNode, DenoiseParamKeys
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine

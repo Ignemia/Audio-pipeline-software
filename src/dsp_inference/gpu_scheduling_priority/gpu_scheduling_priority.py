@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference.enums import GpuSchedulingLevel
+from src.dsp_inference.gpu_scheduling_priority.enums import GpuSchedulingLevel
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.win32 import GraphicsKernel
 

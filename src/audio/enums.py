@@ -38,15 +38,6 @@ class HostApiType(Enum):
             pass
 
 
-class RecorderStatus(Enum):
-    """Lifecycle states of DualTrackRecorderService."""
-
-    IDLE = "IDLE"
-    RECORDING = "RECORDING"
-    FINALIZING = "FINALIZING"
-    ERROR = "ERROR"
-
-
 class TrackKind(TextEnum):
     """Dual-track identifiers for raw vs. filtered A/B review."""
 
@@ -105,18 +96,6 @@ class AudioEngineStatus(Enum):
             pass
 
 
-class ReconfigureOutcome(Enum):
-    """What a change of the engine config led to; all but the first three are errors."""
-
-    APPLIED = "applied"  # the engine runs with the new config
-    STAGED = "staged"  # the engine is off and starts with the new config
-    WAITING = "waiting"  # the microphone is lost; its return starts the engine with the new config
-    REFUSED = "refused"  # the config cannot work; nothing was changed
-    DEFERRED = "deferred"  # the old worker is still busy; the restart comes later
-    ROLLED_BACK = "rolled_back"  # the engine runs with the config it had before
-    STOPPED = "stopped"  # not even the old config started; the reconnect pass tries again
-
-
 class OutputSinkState(Enum):
     """What one hardware output (master or monitor) is doing."""
 
@@ -124,14 +103,6 @@ class OutputSinkState(Enum):
     STREAMING = "streaming"
     MISSING = "missing"
     ERROR = "error"
-
-
-class LoopbackCaptureState(Enum):
-    """What the speaker capture for the echo canceller is doing."""
-
-    OFF = "off"
-    RUNNING = "running"
-    LOST = "lost"  # speaker gone or not startable; the capture thread keeps trying
 
 
 class LoopbackReadState(Enum):
@@ -217,12 +188,9 @@ class VirtualOutputSource(Enum):
 __all__ = [
     "AudioDeviceDirection",
     "HostApiType",
-    "RecorderStatus",
     "TrackKind",
     "AudioEngineStatus",
-    "ReconfigureOutcome",
     "OutputSinkState",
-    "LoopbackCaptureState",
     "LoopbackReadState",
     "BufferSizePreset",
     "MonitorOutputTarget",

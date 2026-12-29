@@ -6,7 +6,7 @@ from functools import partial
 
 import numpy as np
 
-from src.audio.enums import LoopbackCaptureState, LoopbackReadState
+from src.audio.enums import LoopbackReadState
 from src.audio.i_loopback_stream import ILoopbackStream
 from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
 from src.audio.i_reference_block_source import IReferenceBlockSource
@@ -15,6 +15,7 @@ from src.audio.loopback_clock_synchronizer import LoopbackClockSynchronizer
 from src.audio.loopback_device_info import LoopbackDeviceInfo
 from src.audio.loopback_diagnostics import LoopbackDiagnostics
 from src.audio.loopback_json_keys import LoopbackJsonKeys
+from src.audio.loopback_reference_service.enums import LoopbackCaptureState
 from src.audio.loopback_reference_service.utils import Audio_Resolve_Friendly_Name
 from src.audio.loopback_sync_constants import LoopbackSyncConstants
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants

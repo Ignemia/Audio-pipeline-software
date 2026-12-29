@@ -3,9 +3,10 @@
 import json
 import sys
 
-from src.dsp_inference.enums import HopChannelStatus, InworldChildExit
+from src.dsp_inference.enums import HopChannelStatus
 from src.dsp_inference.hop_channel_child import HopChannelChild
 from src.dsp_inference.inference_constants import InferenceConstants
+from src.dsp_inference.inworld_child_main.enums import InworldChildExit
 from src.dsp_inference.inworld_hop_handler import InworldHopHandler
 from src.win32 import ProcessHandle
 

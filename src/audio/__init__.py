@@ -5,6 +5,7 @@ from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.audio_engine_json_keys import AudioEngineJsonKeys
 from src.audio.audio_engine_service import AudioEngineService
+from src.audio.audio_engine_service.enums import ReconfigureOutcome
 from src.audio.audio_package_info import AudioPackageInfo
 from src.audio.browser_audio_stream_service import BrowserAudioStreamService
 from src.audio.browser_stream_constants import BrowserStreamConstants
@@ -16,18 +17,16 @@ from src.audio.drift_corrected_output_feed import DriftCorrectedOutputFeed
 from src.audio.dsp_error_tracker import DspErrorTracker
 from src.audio.dsp_worker_thread import DspWorkerThread
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
+from src.audio.dual_track_recorder_service.enums import RecorderStatus
 from src.audio.engine_block_processor import EngineBlockProcessor
 from src.audio.enums import (
     AudioDeviceDirection,
     AudioEngineStatus,
     BufferSizePreset,
     HostApiType,
-    LoopbackCaptureState,
     LoopbackReadState,
     MonitorOutputTarget,
     OutputSinkState,
-    ReconfigureOutcome,
-    RecorderStatus,
     TrackKind,
     VirtualOutputSource,
 )
@@ -55,6 +54,7 @@ from src.audio.loopback_diagnostics import LoopbackDiagnostics
 from src.audio.loopback_json_keys import LoopbackJsonKeys
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.loopback_reference_service import LoopbackReferenceService
+from src.audio.loopback_reference_service.enums import LoopbackCaptureState
 from src.audio.loopback_sync_constants import LoopbackSyncConstants
 from src.audio.loopback_target import LoopbackTarget
 from src.audio.loopback_target_controller import LoopbackTargetController

@@ -13,8 +13,9 @@ import numpy as np
 import pytest
 
 from src.dsp_core import ServiceResult
-from src.dsp_inference import HopChannelChild, HopChannelParent, HopChannelStatus, InworldChildExit
+from src.dsp_inference import HopChannelChild, HopChannelParent, HopChannelStatus
 from src.dsp_inference.inworld_child_main import InworldChildMain
+from src.dsp_inference.inworld_child_main.enums import InworldChildExit
 from src.win32 import ProcessHandle
 from tests.support.echo_hop_handler import EchoHopHandler
 
