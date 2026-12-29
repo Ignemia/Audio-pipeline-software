@@ -16,6 +16,7 @@ export const outputRouting = reactive({
   userFlags: [] as string[],
   virtualOutputs: [] as ServerAudioDevice[],
   serverOutputs: [] as ServerAudioDevice[],
+  devicesRead: null as boolean | null, // the outcome of the last read of the devices; null before one
   master: null as SinkStatus | null,
   monitor: null as SinkStatus | null,
   addOpen: false,
@@ -65,7 +66,15 @@ export async function loadOutputRouting(): Promise<boolean> {
 export async function loadServerDevices(): Promise<boolean> {
   const data = await fetchData(API_PATHS.devices);
   if (data) applyDevices(data);
+  outputRouting.devicesRead = data !== null;
   return data !== null;
+}
+
+/** What the add dialog says when it has no playback device to offer. */
+export function noPlaybackText(): string {
+  if (outputRouting.devicesRead === null) return 'Looking for devices…';
+  if (!outputRouting.devicesRead) return 'The devices could not be read. Check that the app is running, then open this again.';
+  return 'Every playback device is already listed as a virtual input.';
 }
 
 /** Change the output routing. */

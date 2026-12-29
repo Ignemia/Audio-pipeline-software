@@ -5,7 +5,7 @@ import { APP_NAME } from '../constants/appInfo';
 import type { ServerAudioDevice } from '../types/outputRouting';
 import { activeTab } from '../workstation/useAppTab';
 import { showsGraph } from '../workstation/viewRules';
-import { flagVirtualInput, loadServerDevices, outputRouting } from '../workstation/wsOutputRouting';
+import { flagVirtualInput, loadServerDevices, noPlaybackText, outputRouting } from '../workstation/wsOutputRouting';
 import { bridge } from '../workstation/wsState';
 import DialogCloseButton from './DialogCloseButton.vue';
 
@@ -73,7 +73,7 @@ function close(): void {
           <button v-for="d in playback" :key="`o-${d.index}`" type="button" class="ra-vout-item" :disabled="busy" @click="pick(d.name)">
             <span>🔈 {{ d.name }}</span><span class="ra-vout-item-tag">Use as virtual input</span>
           </button>
-          <div v-if="playback.length === 0" class="ra-vout-hint">Every playback device is already listed as a virtual input.</div>
+          <div v-if="playback.length === 0" class="ra-vout-hint">{{ noPlaybackText() }}</div>
         </div>
         <div class="ra-settings-section-title">Recording devices (cannot receive the stream)</div>
         <div class="ra-vout-list">
