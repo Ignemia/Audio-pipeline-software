@@ -1,10 +1,10 @@
 """Helper of AuditionController: the order of a selection."""
 
-from src.dsp_graph import AudioGraphService
+from src.dsp_graph import INodeGraphView
 
 
 def Api_Order_Audition_Ids(
-    graph: AudioGraphService,
+    graph: INodeGraphView,
     normalized_ids: list[str],
 ) -> list[str]:
     """Order multi-node audition selections according to active execution plan order."""

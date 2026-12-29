@@ -16,7 +16,7 @@ from src.common import JsonNumber, NodeIdNormalizer
 from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy
 from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import AudioNode, ICalibratable, NodeIds, ServiceResult, StatusCode
-from src.dsp_graph import AudioGraphService
+from src.dsp_graph import INodeGraphView
 
 
 class NodeController(BaseApiController):
@@ -24,7 +24,7 @@ class NodeController(BaseApiController):
 
     def __init__(
         self,
-        graph: AudioGraphService,
+        graph: INodeGraphView,
         env_policy: RuntimeEnvironmentPolicy,
         command_executor: INodeCommandExecutor,
         speaker_capture: SpeakerCaptureSwitch,
@@ -32,7 +32,7 @@ class NodeController(BaseApiController):
     ) -> None:
         """command_executor runs the changes between two audio blocks; no store saves nothing."""
         try:
-            self.__m_graph: AudioGraphService = graph
+            self.__m_graph: INodeGraphView = graph
             self.__m_env_policy: RuntimeEnvironmentPolicy = env_policy
             self.__m_executor: INodeCommandExecutor = command_executor
             self.__m_speaker_capture: SpeakerCaptureSwitch = speaker_capture

@@ -12,11 +12,13 @@ from src.dsp_graph.enums import AuditionMode, InputPortRole
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.graph_edge import GraphEdge
 from src.dsp_graph.graph_json_keys import GraphJsonKeys
+from src.dsp_graph.i_node_graph_view import INodeGraphView
 from src.dsp_graph.pipeline_block_output import PipelineBlockOutput
 from src.dsp_graph.pipeline_fault_summary import PipelineFaultSummary
 from src.dsp_graph.shadow_slot import ShadowSlot
 
 __all__ = [
+    "INodeGraphView",
     "DspPackageInfo",
     "InputPortRole",
     "GraphConstants",

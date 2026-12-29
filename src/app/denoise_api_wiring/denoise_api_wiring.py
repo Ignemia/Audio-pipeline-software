@@ -3,7 +3,7 @@
 from src.api import ApiRouter, DenoiseController
 from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.dsp_core import DenoiseStatus
-from src.dsp_graph import AudioGraphService
+from src.dsp_graph import INodeGraphView
 from src.dsp_inference import InferenceDeviceCatalog, InworldRuntimeProbe
 from src.dsp_nodes.denoise import DenoiseConstants, DenoiseHealth
 
@@ -12,7 +12,7 @@ class DenoiseApiWiring:
     """Binds the device list and the Inworld runtime probe to GET /api/denoise/status."""
 
     @staticmethod
-    def s_RetryLoadAndGetNodeStatus(graph: AudioGraphService) -> dict[str, object]:
+    def s_RetryLoadAndGetNodeStatus(graph: INodeGraphView) -> dict[str, object]:
         """Let the live node retry a missing model, then return its report or "not built"."""
         try:
             node = DenoiseNodeLookup(graph).m_get_status_source()
@@ -28,7 +28,7 @@ class DenoiseApiWiring:
             pass
 
     @staticmethod
-    def s_Register(router: ApiRouter, graph: AudioGraphService) -> bool:
+    def s_Register(router: ApiRouter, graph: INodeGraphView) -> bool:
         """Register the route."""
         try:
             controller = DenoiseController(

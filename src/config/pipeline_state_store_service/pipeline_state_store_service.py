@@ -26,7 +26,7 @@ from src.config.state_store_constants import StateStoreConstants
 from src.config.ui_window_settings import UiWindowSettings
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
-from src.dsp_graph import AudioGraphService, AuditionSelection, GraphEdge
+from src.dsp_graph import AuditionSelection, GraphEdge, INodeGraphView
 
 
 class PipelineStateStoreService(ISettingsDocumentStore):
@@ -37,13 +37,13 @@ class PipelineStateStoreService(ISettingsDocumentStore):
         repository: ISettingsRepository,
         debounce_sec: float = StateStoreConstants.AUTOSAVE_DEBOUNCE_SEC,
         env_policy: RuntimeEnvironmentPolicy | None = None,
-        graph: AudioGraphService | None = None,
+        graph: INodeGraphView | None = None,
     ) -> None:
         """Initialize thread-safe pipeline state store."""
         try:
             self.__m_repository: ISettingsRepository = repository
             self.__m_env_policy: RuntimeEnvironmentPolicy | None = env_policy
-            self.__m_graph: AudioGraphService | None = graph
+            self.__m_graph: INodeGraphView | None = graph
             self.__m_lock: threading.RLock = threading.RLock()
             self.__m_document: UserSettingsDocument = (
                 Config_Create_Environment_Default_Document(self.__m_env_policy, self.__m_graph)

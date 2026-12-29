@@ -3,7 +3,7 @@
 from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.config import PipelineStateStoreService, SettingsJsonKeys
 from src.dsp_core import NodeIds
-from src.dsp_graph import AudioGraphService
+from src.dsp_graph import INodeGraphView
 from src.dsp_inference import (
     InferenceDeviceKey,
     ModelAssetCatalog,
@@ -18,7 +18,7 @@ class GameWarningActions:
 
     def __init__(
         self,
-        graph: AudioGraphService,
+        graph: INodeGraphView,
         state_store: PipelineStateStoreService,
         models: ModelAssetLocator | None = None,
     ) -> None:

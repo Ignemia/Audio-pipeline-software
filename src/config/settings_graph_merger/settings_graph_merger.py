@@ -23,7 +23,7 @@ from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_graph import GraphEdge, INodeGraphView
 
 
 class SettingsGraphMerger:
@@ -32,13 +32,13 @@ class SettingsGraphMerger:
     def __init__(
         self,
         domains: SettingsValueDomainResolver,
-        graph: AudioGraphService | None = None,
+        graph: INodeGraphView | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
     ) -> None:
         """Initialize graph and position section merger."""
         try:
             self.__m_domains: SettingsValueDomainResolver = domains
-            self.__m_graph: AudioGraphService | None = graph
+            self.__m_graph: INodeGraphView | None = graph
             self.__m_env_policy: RuntimeEnvironmentPolicy | None = env_policy
         except Exception as exc:
             raise ValueError("Failed to initialize SettingsGraphMerger") from exc

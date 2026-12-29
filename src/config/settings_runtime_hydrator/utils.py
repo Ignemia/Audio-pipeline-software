@@ -6,7 +6,7 @@ from src.config.node_settings_model import NodeSettingsModel
 from src.config.state_store_constants import StateStoreConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import AudioNode, ILinkedParameterNode
-from src.dsp_graph import AudioGraphService
+from src.dsp_graph import INodeGraphView
 
 
 def Config_Resolve_Saved_Input_Device(
@@ -127,7 +127,7 @@ def Config_Split_Saved_Params(
 
 
 def Config_Strip_Invalid_Node_Params(
-    graph: AudioGraphService,
+    graph: INodeGraphView,
     document: UserSettingsDocument,
 ) -> tuple[UserSettingsDocument, int]:
     """Drop saved parameters that the matching live node rejects, alone or together.

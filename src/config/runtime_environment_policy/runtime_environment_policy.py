@@ -4,7 +4,7 @@ from src.common import RuntimeEnvironmentMode
 from src.config.environment_constants import EnvironmentConstants
 from src.config.environment_json_keys import EnvironmentJsonKeys
 from src.dsp_core import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
-from src.dsp_graph import AudioGraphService, GraphEdge, InputPortRole
+from src.dsp_graph import GraphEdge, INodeGraphView, InputPortRole
 
 
 class RuntimeEnvironmentPolicy:
@@ -79,7 +79,7 @@ class RuntimeEnvironmentPolicy:
         finally:
             pass
 
-    def m_is_node_id_usable(self, node_id: str, graph: AudioGraphService) -> bool:
+    def m_is_node_id_usable(self, node_id: str, graph: INodeGraphView) -> bool:
         """Return True if node_id is not locked; --test-env also refuses unknown ids."""
         try:
             if node_id in self.__m_locked_nodes:
@@ -95,7 +95,7 @@ class RuntimeEnvironmentPolicy:
         finally:
             pass
 
-    def m_validate_node_id(self, node_id: str, graph: AudioGraphService) -> ServiceResult[bool]:
+    def m_validate_node_id(self, node_id: str, graph: INodeGraphView) -> ServiceResult[bool]:
         """Validate single node access for API endpoints."""
         try:
             if self.m_is_node_id_usable(node_id, graph):
@@ -117,7 +117,7 @@ class RuntimeEnvironmentPolicy:
     def m_validate_edges(
         self,
         edges: list[GraphEdge],
-        graph: AudioGraphService,
+        graph: INodeGraphView,
     ) -> ServiceResult[bool]:
         """Refuse edges that reach a locked node."""
         try:
@@ -145,7 +145,7 @@ class RuntimeEnvironmentPolicy:
     def m_validate_audition_ids(
         self,
         node_ids: list[str] | tuple[str, ...],
-        graph: AudioGraphService,
+        graph: INodeGraphView,
     ) -> ServiceResult[bool]:
         """Refuse locked Solo/Multi audition target node IDs."""
         try:
@@ -230,7 +230,7 @@ class RuntimeEnvironmentPolicy:
         finally:
             pass
 
-    def m_to_dict(self, graph: AudioGraphService) -> dict[str, object]:
+    def m_to_dict(self, graph: INodeGraphView) -> dict[str, object]:
         """Serialize environment metadata for REST responses and UI gating."""
         try:
             implemented_ids: list[str] = []

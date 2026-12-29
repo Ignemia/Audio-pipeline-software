@@ -15,10 +15,10 @@ from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy
 from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import (
-    AudioGraphService,
     AudioPipelineService,
     AuditionConstants,
     AuditionSelection,
+    INodeGraphView,
 )
 
 
@@ -27,7 +27,7 @@ class AuditionController(BaseApiController):
 
     def __init__(
         self,
-        graph: AudioGraphService,
+        graph: INodeGraphView,
         pipeline: AudioPipelineService,
         env_policy: RuntimeEnvironmentPolicy,
         command_executor: INodeCommandExecutor,
@@ -36,7 +36,7 @@ class AuditionController(BaseApiController):
     ) -> None:
         """command_executor runs the changes between two audio blocks; no store saves nothing."""
         try:
-            self.__m_graph: AudioGraphService = graph
+            self.__m_graph: INodeGraphView = graph
             self.__m_pipeline: AudioPipelineService = pipeline
             self.__m_env_policy: RuntimeEnvironmentPolicy = env_policy
             self.__m_executor: INodeCommandExecutor = command_executor

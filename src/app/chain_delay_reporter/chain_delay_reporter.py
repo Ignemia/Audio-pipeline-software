@@ -1,17 +1,17 @@
 """How long the nodes the sound runs through hold the voice back."""
 
 from src.dsp_core import ILatencyReportingNode, ServiceResult
-from src.dsp_graph import AudioGraphService
+from src.dsp_graph import INodeGraphView
 from src.dsp_math import DspUnitConverter
 
 
 class ChainDelayReporter:
     """Counts the nodes of the running plan; sound devices are not included."""
 
-    def __init__(self, graph: AudioGraphService) -> None:
+    def __init__(self, graph: INodeGraphView) -> None:
         """Read the running plan from graph."""
         try:
-            self.__m_graph: AudioGraphService = graph
+            self.__m_graph: INodeGraphView = graph
         except Exception as exc:
             raise RuntimeError("Failed to initialize ChainDelayReporter") from exc
         finally:

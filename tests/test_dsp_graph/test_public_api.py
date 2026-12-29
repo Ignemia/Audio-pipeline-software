@@ -24,6 +24,7 @@ class TestPublicApi:
                     "ShadowSlot",
                     "AuditionShadowPool",
                     "PipelineBlockOutput",
+                    "INodeGraphView",
                     "PipelineFaultSummary",
                     "AudioPipelineService",
                     "AudioTapFanOut",

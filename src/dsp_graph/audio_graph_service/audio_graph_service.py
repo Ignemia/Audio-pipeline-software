@@ -13,9 +13,10 @@ from src.dsp_graph.enums import InputPortRole
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.graph_edge import GraphEdge
 from src.dsp_graph.graph_json_keys import GraphJsonKeys
+from src.dsp_graph.i_node_graph_view import INodeGraphView
 
 
-class AudioGraphService:
+class AudioGraphService(INodeGraphView):
     """Manages audio node topology, cycle rejection, and Kahn's compilation."""
 
     def __init__(self) -> None:

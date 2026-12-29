@@ -13,7 +13,7 @@ from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.state_store_constants import StateStoreConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_graph import AudioGraphService, AuditionSelection, GraphConstants
+from src.dsp_graph import AuditionSelection, GraphConstants, INodeGraphView
 
 ResultData = TypeVar("ResultData")
 
@@ -35,7 +35,7 @@ def Config_Failed(
 
 def Config_Create_Environment_Default_Document(
     env_policy: RuntimeEnvironmentPolicy | None,
-    graph: AudioGraphService | None,
+    graph: INodeGraphView | None,
 ) -> UserSettingsDocument:
     """Create factory defaults filtered to implemented nodes when in test env mode."""
     try:

@@ -10,12 +10,12 @@ from src.audio import (
 from src.common import JsonNumber
 from src.config import PipelineStateStoreService, SettingsJsonKeys
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
-from src.dsp_graph import AudioGraphService, GraphConstants
+from src.dsp_graph import GraphConstants, INodeGraphView
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
 
 def Api_Get_Present_Mic_Names(
-    graph: AudioGraphService, state_store: PipelineStateStoreService | None
+    graph: INodeGraphView, state_store: PipelineStateStoreService | None
 ) -> tuple[str, ...]:
     """Return the names the present microphone has in the input node and in the settings."""
     try:

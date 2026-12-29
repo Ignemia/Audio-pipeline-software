@@ -9,7 +9,7 @@ from src.app.first_error_log import FirstErrorLog
 from src.config import PipelineStateStoreService
 from src.diagnostics import RuntimeLog
 from src.dsp_core import AudioNode, NodeIds
-from src.dsp_graph import AudioGraphService
+from src.dsp_graph import INodeGraphView
 from src.dsp_nodes.denoise import DenoiseParamKeys
 
 
@@ -21,7 +21,7 @@ class ModelChangeRestarter:
 
     def __init__(
         self,
-        graph: AudioGraphService,
+        graph: INodeGraphView,
         state_store: PipelineStateStoreService,
         restart: AppRestartService,
         can_restart: bool = True,

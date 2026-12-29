@@ -3,16 +3,16 @@
 from enum import Enum
 
 from src.dsp_core import AudioNode, IDenoiseStatusSource, IFixedModelNode, NodeIds
-from src.dsp_graph import AudioGraphService
+from src.dsp_graph import INodeGraphView
 
 
 class DenoiseNodeLookup:
     """Looks at the live graph each time; None when there is no such node or capability."""
 
-    def __init__(self, graph: AudioGraphService) -> None:
+    def __init__(self, graph: INodeGraphView) -> None:
         """graph holds the live nodes."""
         try:
-            self.__m_graph: AudioGraphService = graph
+            self.__m_graph: INodeGraphView = graph
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseNodeLookup") from exc
         finally:

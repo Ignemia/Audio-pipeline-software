@@ -27,7 +27,7 @@ from src.config.tolerant_settings_loader.utils import (
 )
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_graph import GraphEdge, INodeGraphView
 
 
 class TolerantSettingsLoader:
@@ -35,7 +35,7 @@ class TolerantSettingsLoader:
 
     def __init__(
         self,
-        graph: AudioGraphService | None = None,
+        graph: INodeGraphView | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
     ) -> None:
         """Initialize tolerant settings loader."""
