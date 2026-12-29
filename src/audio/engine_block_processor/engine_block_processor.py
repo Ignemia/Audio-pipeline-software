@@ -16,7 +16,7 @@ from src.audio.i_take_block_sink import ITakeBlockSink
 from src.audio.microphone_link import MicrophoneLink
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_graph import AudioPipelineService, PipelineBlockOutput
-from src.dsp_math import RingBufferMetrics, StreamingResampler
+from src.dsp_math import RingBufferMetrics, ScratchBuffer, StreamingResampler
 from src.visualizer import TelemetryCollectorService
 
 
@@ -53,7 +53,9 @@ class EngineBlockProcessor:
                 src_rate=config.m_input_sample_rate, dst_rate=config.m_sample_rate
             )
             self.__m_scratch_in: np.ndarray = np.zeros(block_size, dtype=np.float32)
-            self.__m_scratch_ref: np.ndarray = np.zeros(block_size * 2, dtype=np.float32)
+            self.__m_scratch_ref: np.ndarray = np.zeros(
+                self.__m_resampler.m_get_output_limit(block_size), dtype=np.float32
+            )
         except Exception as exc:
             raise RuntimeError(f"Failed initializing EngineBlockProcessor: {exc}") from exc
         finally:
@@ -74,7 +76,9 @@ class EngineBlockProcessor:
             self.__m_microphone.m_prepare(block_size, config.m_input_sample_rate)
             self.__m_monitor.m_set_sample_rate(sample_rate)
             self.__m_scratch_in = np.zeros(block_size, dtype=np.float32)
-            self.__m_scratch_ref = np.zeros(block_size * 2, dtype=np.float32)
+            self.__m_scratch_ref = np.zeros(
+                self.__m_resampler.m_get_output_limit(block_size), dtype=np.float32
+            )
             captured = self.__m_reference.m_update_sample_rate(
                 sample_rate=sample_rate, block_size=block_size
             )
@@ -117,8 +121,7 @@ class EngineBlockProcessor:
             # As the scratch array: valid for this block only.
             raw_norm = self.__m_resampler.m_process_shared(self.__m_scratch_in)
             ref_len = int(raw_norm.shape[0])
-            if self.__m_scratch_ref.shape[0] < ref_len:
-                self.__m_scratch_ref = np.zeros(ref_len, dtype=np.float32)
+            self.__m_scratch_ref = ScratchBuffer.s_Ensure(self.__m_scratch_ref, ref_len)
             ref_view = self.__m_scratch_ref[:ref_len]
             ref_state = self.__m_reference.m_read_aligned_block(ref_view, ref_len)
 

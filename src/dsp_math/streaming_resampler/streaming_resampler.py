@@ -105,13 +105,13 @@ class StreamingResampler:
         finally:
             pass
 
-    def __m_output_limit(self, block_length: int) -> int:
+    def m_get_output_limit(self, block_length: int) -> int:
         """Return the most samples a block of this length can give."""
         try:
             pending = block_length * self.__m_up_factor
             return math.ceil(pending / self.__m_down_factor) + ResamplerConstants.OUTPUT_MARGIN
         except Exception as exc:
-            raise RuntimeError("StreamingResampler.__m_output_limit failed") from exc
+            raise RuntimeError("StreamingResampler.m_get_output_limit failed") from exc
         finally:
             pass
 
@@ -121,7 +121,7 @@ class StreamingResampler:
             needed_input = self.__m_taps_per_phase - 1 + block_length
             if self.__m_input.shape[0] < needed_input:
                 self.__m_input = np.zeros(needed_input, dtype=np.float32)
-            needed_output = self.__m_output_limit(block_length)
+            needed_output = self.m_get_output_limit(block_length)
             if self.__m_output.shape[0] < needed_output:
                 self.__m_output = np.zeros(needed_output, dtype=np.float32)
             return needed_output
@@ -211,7 +211,7 @@ class StreamingResampler:
                 self.__m_input, hist_len + chunk_len, hist_len
             )
             self.__m_output = ScratchBuffer.s_Ensure(
-                self.__m_output, self.__m_output_limit(chunk_len)
+                self.__m_output, self.m_get_output_limit(chunk_len)
             )
             block = self.__m_input[hist_len : hist_len + chunk_len]
             SampleSanitizer.s_SanitizeInto(chunk, block)
