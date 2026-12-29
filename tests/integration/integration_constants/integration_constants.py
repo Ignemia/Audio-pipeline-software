@@ -33,11 +33,12 @@ class IntegrationConstants:
     PEAK_LIMIT: float = 1.0
     # Speech gate run: the near-end voice, then room noise; the spans (s) leave room for the
     # lookahead, the hangover and the release.
+    # The open one starts after a pause between two sentences.
     VOICE_MIX: float = 0.5
     PAUSE_SECONDS: float = 2.0
     PAUSE_NOISE_DBFS: float = -50.0
     NOISE_SEED: int = 0
-    OPEN_SPAN_S: tuple[float, float] = (3.25, 5.9)
+    OPEN_SPAN_S: tuple[float, float] = (4.5, 5.9)
     CLOSED_SPAN_S: tuple[float, float] = (6.75, 8.0)
     MIC_TRIM_DB: float = 3.0
     OUT_GAIN_DB: float = 2.0
