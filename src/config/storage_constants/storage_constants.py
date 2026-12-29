@@ -94,6 +94,14 @@ class StorageConstants:
         "Some saved equalizer settings could not be read, and the file with them could not be "
         "copied."
     )
+    MSG_DAMAGED_BACKUP_USED: str = (
+        "Your settings file was damaged and is kept as {name}. "
+        "Your settings from before the last change are used."
+    )
+    MSG_DAMAGED_DEFAULTS_USED: str = (
+        "Your settings file was damaged and is kept as {name}. "
+        "The app starts with the default settings."
+    )
     MSG_NEWER_OLD_USED: str = (
         "Your settings were saved by a newer version of the app and are kept as {name}. "
         "Your last settings from before that are used."

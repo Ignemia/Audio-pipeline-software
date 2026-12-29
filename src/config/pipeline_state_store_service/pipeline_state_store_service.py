@@ -24,6 +24,7 @@ from src.config.settings_sync_status import SettingsSyncStatus
 from src.config.state_store_constants import StateStoreConstants
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection, GraphEdge, INodeGraphView
 
@@ -70,6 +71,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 load_res = self.__m_repository.m_load()
                 outcome = load_res.m_get_data()
                 if load_res.m_is_err() or outcome is None:
+                    RuntimeLog.s_Error(load_res.m_get_message(), RuntimeEventCategory.SETTINGS)
                     return load_res.m_as_error()
 
                 if (
@@ -87,6 +89,8 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 self.__m_origin = outcome.m_get_origin()
                 dropped = self.__m_document.m_get_eq_presets().m_get_problems()
                 self.__m_warnings = [*outcome.m_get_warnings(), *dropped]
+                for warning in self.__m_warnings:
+                    RuntimeLog.s_Warning(warning, RuntimeEventCategory.SETTINGS)
                 self.__m_notice = outcome.m_get_notice()
                 self.__m_last_saved_iso = self.__m_document.m_get_saved_at_iso()
                 self.__m_dirty = False

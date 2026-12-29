@@ -81,14 +81,17 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         try:
             with self.__m_io_lock:
                 warnings: list[str] = []
-                had_primary = SettingsFileProbe.s_IsFile(self.__m_settings_path)
-                if had_primary:
-                    found = self.__m_load_primary(warnings)
-                    if found is not None:
-                        return found
-                # A primary that was there and gave no result was corrupt.
-                found = self.__m_load_backup(warnings, had_primary)
-                return found if found is not None else self.__m_load_defaults(warnings)
+                damaged = ""
+                if SettingsFileProbe.s_IsFile(self.__m_settings_path):
+                    primary = self.__m_load_primary(warnings)
+                    if not isinstance(primary, str):
+                        return primary
+                    damaged = primary
+                found = self.__m_load_backup(warnings, damaged)
+                if found is not None:
+                    return found
+                notice = StorageConstants.MSG_DAMAGED_DEFAULTS_USED.format(name=damaged)
+                return self.__m_load_defaults(warnings, notice if damaged else "")
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
@@ -98,8 +101,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
 
     def __m_load_primary(
         self, warnings: list[str]
-    ) -> ServiceResult[SettingsLoadOutcome] | None:
-        """Load settings.json; None when it was corrupt and is quarantined now."""
+    ) -> ServiceResult[SettingsLoadOutcome] | str:
+        """Load settings.json, or return the name under which the corrupt file is kept."""
         try:
             parsed = SettingsFileReader.s_Read(self.__m_settings_path)
             content = parsed.m_get_data()
@@ -133,7 +136,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 quarantined.m_get_message()  # it stays, and m_save refuses to replace it
                 or f"{StorageConstants.PREFIX_QUARANTINED} '{quarantined.m_get_data()}'"
             )
-            return None
+            return quarantined.m_get_data() or self.__m_settings_path.name
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
@@ -142,9 +145,12 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             pass
 
     def __m_load_backup(
-        self, warnings: list[str], primary_was_corrupt: bool
+        self, warnings: list[str], damaged: str
     ) -> ServiceResult[SettingsLoadOutcome] | None:
-        """Load the .bak file; None when there is no usable one."""
+        """Load the .bak file; None when there is no usable one.
+
+        damaged names the corrupt settings.json, empty when there was none.
+        """
         try:
             if not SettingsFileProbe.s_IsFile(self.__m_backup_path):
                 return None
@@ -158,16 +164,20 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             migrated, raw = content.m_was_migrated(), content.m_get_raw_text()
             recovery_msg = (
                 StorageConstants.MSG_LOADED_BACKUP_AFTER_CORRUPT
-                if primary_was_corrupt
+                if damaged
                 else StorageConstants.MSG_LOADED_BACKUP_PRIMARY_MISSING
             )
             warnings.append(recovery_msg)
+            notice = StorageConstants.MSG_DAMAGED_BACKUP_USED.format(name=damaged)
             return ServiceResult.s_Ok(
                 SettingsLoadOutcome(
                     document=content.m_get_document(),
                     origin=StorageOrigin.DISK_BACKUP,
                     migrated=migrated,
-                    notice=self.__m_keep_refused_content(content, warnings),
+                    notice=Config_Join_Notes(
+                        notice if damaged else "",
+                        self.__m_keep_refused_content(content, warnings),
+                    ),
                     warnings=tuple(warnings),
                     notice_after_save=self.__m_keep_before_upgrade(raw, migrated),
                 ),

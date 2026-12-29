@@ -14,6 +14,7 @@ from src.config import (
     StorageConstants,
     StorageOrigin,
 )
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 
 CURRENT = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
 
@@ -178,6 +179,41 @@ class TestSettingsFileSafety:
                 assert kept.name in str(status["notice"])
                 assert ("settings.v" in str(status["notice"])) == (version < CURRENT)
                 assert kept.read_text(encoding="utf-8") == text
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("has_backup", [True, False])
+    def test_the_user_is_told_about_a_damaged_file(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, has_backup: bool
+    ) -> None:
+        """The notice names the kept file and what is used now; the log has every warning."""
+        try:
+            logged: list[str] = []
+
+            def Take_Warning(message: str, _category: RuntimeEventCategory) -> bool:
+                """Remember what would go to the log."""
+                logged.append(message)
+                return True
+
+            monkeypatch.setattr(RuntimeLog, "s_Warning", Take_Warning)
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            repo.m_get_settings_path().write_text("{,", encoding="utf-8")
+            if has_backup:
+                repo.m_get_backup_path().write_text(self.c_Text(256), encoding="utf-8")
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+
+            (kept,) = tmp_path.glob("settings.json.corrupt.*")
+            status = store.m_get_sync_status().m_to_dict()
+            message = (
+                StorageConstants.MSG_DAMAGED_BACKUP_USED
+                if has_backup
+                else StorageConstants.MSG_DAMAGED_DEFAULTS_USED
+            )
+            assert status["notice"] == message.format(name=kept.name)
+            assert logged and logged == status["warnings"]
         except Exception:
             raise
         finally:
