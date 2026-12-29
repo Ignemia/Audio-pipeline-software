@@ -303,10 +303,7 @@ class TolerantSettingsLoader:
                 section, base_map, known_nodes, report
             )
         except Exception:
-            return {
-                key: NodePosition2D(pos.m_get_x(), pos.m_get_y())
-                for key, pos in base_map.items()
-            }
+            return dict(base_map)
         finally:
             pass
 
