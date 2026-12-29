@@ -12,7 +12,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <g class="ra-modcanvas-uml">
+  <g>
     <path
       v-for="link in links"
       :key="link.key"

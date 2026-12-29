@@ -54,8 +54,10 @@ export default defineConfig({
   },
   css: {
     preprocessorOptions: {
-      stylus: {
-        imports: [resolve(__dirname, '../shared/src/styles/tokens.styl')],
+      // the key is the file ending, not the name of the language
+      styl: {
+        // without the mixins Stylus drops a call such as ra-flex-row() and says nothing
+        imports: ['tokens.styl', 'mixins.styl'].map((name) => resolve(__dirname, '../shared/src/styles', name)),
       },
     },
   },
