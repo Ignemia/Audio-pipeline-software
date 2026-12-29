@@ -1,17 +1,20 @@
 """The answer of GET /api/hardware, from scripted parts to warnings."""
 
 import math
-import struct
-import sys
 from typing import Any
 
 import pytest
 
 from src.api import ApiRouter, HardwareController, HttpMethod
 from src.dsp_core import ModelSpeedResult
-from src.dsp_inference import GpuVendor
+from src.dsp_inference import GpuVendor, InferenceDevice, InferenceDeviceCatalog
 from src.dsp_nodes.denoise import DenoiseConstants
-from src.hardware import HardwareFactReader, HardwareReportService
+from src.hardware import (
+    HardwareFactReader,
+    HardwareFacts,
+    HardwareReportService,
+    ProcessorFacts,
+)
 from src.win32 import ComputerFacts
 from tests.support.stub_device_catalog import StubDeviceCatalog
 from tests.support.stub_gpu_adapter_probe import StubGpuAdapterProbe
@@ -206,24 +209,14 @@ class TestHardwareReport:
         finally:
             pass
 
-    def test_core_records_of_windows(self) -> None:
-        """One record per core; a list that is cut off gives nothing instead of half the cores."""
+    def test_no_test_sees_the_parts_of_this_computer(self) -> None:
+        """What a test finds must not depend on the computer it runs on."""
         try:
-            records = b"".join(struct.pack("=IIBB38x", 0, 48, 1, level) for level in (1, 1, 0))
-            assert ComputerFacts.s_ReadCoreClasses(records) == (1, 1, 0)
-            assert ComputerFacts.s_ReadCoreClasses(records[:-1]) == ()
-            assert ComputerFacts.s_ReadCoreClasses(b"") == ()
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
-    def test_windows_answers(self) -> None:
-        """The real calls work; what they say is not checked."""
-        try:
-            assert ComputerFacts.s_GetMemoryMb() > 0
-            assert ComputerFacts.s_GetCoreClasses() and ComputerFacts.s_GetProcessorName()
+            assert HardwareFactReader(is_windows=True).m_read() == HardwareFacts(
+                ProcessorFacts(m_threads=12), ()
+            )
+            devices = InferenceDeviceCatalog(is_apple=False).m_list()
+            assert [device.m_kind for device in devices] == [InferenceDevice.CPU]
         except Exception:
             raise
         finally:

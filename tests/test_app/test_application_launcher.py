@@ -20,8 +20,14 @@ from src.config import (
     SettingsRuntimeHydrator,
 )
 from src.diagnostics import RuntimeLog
-from src.dsp_core import ServiceResult
-from src.hardware import HardwareFacts, HardwareReportService
+from src.dsp_core import (
+    DenoiseStatus,
+    IDenoiseStatusSource,
+    ModelSpeedResult,
+    NodeIds,
+    ServiceResult,
+)
+from src.hardware import HardwareFacts, HardwareReportService, ProcessorFacts
 from tests.support.launcher_rig import LauncherRig
 
 
@@ -82,6 +88,42 @@ class TestApplicationLauncher:
                 assert reader.m_read.call_count == 0
                 assert rig.m_launcher.m_start().m_is_ok()
                 assert reader.m_read.call_count == 1
+            finally:
+                rig.m_launcher.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_page_gets_the_parts_and_the_speeds_that_were_measured(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without the thread the page checks for ever; without the speeds it shows guesses."""
+        try:
+            reader = MagicMock()
+            reader.m_read.return_value = HardwareFacts(ProcessorFacts("Ryzen 5 3600", 6, 6, 12))
+            rig = LauncherRig(tmp_path / "second", monkeypatch, hardware_reader=reader)
+            try:
+                node = rig.m_launcher.m_get_graph().m_get_node(NodeIds.DENOISE).m_get_data()
+                assert isinstance(node, IDenoiseStatusSource)
+                speeds = (ModelSpeedResult("dpdfnet8", "cpu", 8.2),)
+                monkeypatch.setattr(
+                    type(node),
+                    "m_get_denoise_status",
+                    lambda _node: DenoiseStatus("ok", speed_results=speeds),
+                )
+                assert rig.m_launcher.m_start().m_is_ok()
+                deadline = time.monotonic() + LauncherRig.WAIT_S
+                while (report := rig.m_request("GET", "/api/hardware"))["state"] == "checking":
+                    assert time.monotonic() < deadline, "the parts are never read"
+                    time.sleep(0.01)
+                assert (report["state"], report["processor"]["name"]) == ("ready", "Ryzen 5 3600")
+                measured = [
+                    (fit["model"], fit["device"], fit["p95_ms"])
+                    for fit in report["fits"]
+                    if fit["basis"] == "measured"
+                ]
+                assert measured == [("dpdfnet8", "cpu", 8.2)]
             finally:
                 rig.m_launcher.m_stop()
         except Exception:

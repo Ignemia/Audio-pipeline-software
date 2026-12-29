@@ -5,6 +5,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -14,8 +15,14 @@ from src.audio.loopback_reference_service import loopback_reference_service
 from src.common import RepositoryRoot
 from src.config import StorageConstants
 from src.diagnostics import DiagnosticsConstants
-from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator
-from src.win32 import ProcessPriorityClass
+from src.dsp_inference import (
+    GpuAdapterProbe,
+    ModelAssetCatalog,
+    ModelAssetLocator,
+    NpuProbe,
+)
+from src.hardware.hardware_fact_reader import hardware_fact_reader
+from src.win32 import ComputerFacts, ProcessPriorityClass
 from tests.support.mock_loopback_factory import MockLoopbackFactory
 from tests.support.node_fault_watch import NodeFaultWatch
 from tests.support.real_file_guard import RealFileGuard
@@ -117,6 +124,28 @@ def Refuse_Real_Sound_Devices() -> Iterator[None]:
     patch = pytest.MonkeyPatch()
     try:
         patch.setitem(sys.modules, "sounddevice", None)
+        yield
+    except Exception:
+        raise
+    finally:
+        patch.undo()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def Read_No_Real_Hardware() -> Iterator[None]:
+    """An app that a test starts finds a processor without a name and no cards on any computer.
+
+    A test that wants parts scripts them; one that tests the reading itself keeps the real
+    function in a class attribute, which is set before this runs, and scripts Windows.
+    """
+    patch = pytest.MonkeyPatch()
+    try:
+        patch.setattr(ComputerFacts, "s_GetMemoryMb", staticmethod(lambda: 0))
+        patch.setattr(ComputerFacts, "s_GetProcessorName", staticmethod(lambda: ""))
+        patch.setattr(ComputerFacts, "s_GetCoreClasses", staticmethod(lambda: ()))
+        patch.setattr(GpuAdapterProbe, "m_list_adapters", lambda _probe: ())
+        patch.setattr(NpuProbe, "c_ReadRegistry", staticmethod(lambda: ()))
+        patch.setattr(hardware_fact_reader, "os", SimpleNamespace(cpu_count=lambda: 12))
         yield
     except Exception:
         raise

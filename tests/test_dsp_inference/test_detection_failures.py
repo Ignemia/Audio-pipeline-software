@@ -17,6 +17,8 @@ from src.dsp_inference import (
 class TestDetectionFailures:
     """The Windows calls are replaced."""
 
+    READ_REGISTRY = staticmethod(NpuProbe.c_ReadRegistry)  # before the tests' own answer
+
     @pytest.mark.parametrize(("error", "logged"), [(PermissionError, 1), (FileNotFoundError, 0)])
     def test_npu_registry_failure_is_logged_but_absence_is_not(
         self, monkeypatch: pytest.MonkeyPatch, error: type[Exception], logged: int
@@ -29,7 +31,7 @@ class TestDetectionFailures:
             monkeypatch.setattr(sys, "platform", "win32")
             monkeypatch.setattr(importlib, "import_module", Mock(return_value=registry))
             monkeypatch.setattr(DspLog, "s_Warning", warning)
-            assert NpuProbe.c_ReadRegistry() == ()
+            assert self.READ_REGISTRY() == ()
             assert warning.call_count == logged
         except Exception:
             raise
