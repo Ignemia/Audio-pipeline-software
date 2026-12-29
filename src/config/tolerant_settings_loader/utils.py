@@ -5,7 +5,6 @@ from src.config.eq_preset_library_model import EqPresetLibraryModel
 from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
-from src.config.node_settings_model import NodeSettingsModel
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_constants import SettingsImportConstants
@@ -136,31 +135,6 @@ def Config_Drop_Added_Params(raw_id: str, raw_entry: object, entry: object) -> o
         }
     except Exception as exc:
         raise ValueError(f"Failed to read the upgraded node '{raw_id}'") from exc
-    finally:
-        pass
-
-
-def Config_Put_File_Values_Last(
-    node: NodeSettingsModel, entry: dict[str, object]
-) -> NodeSettingsModel:
-    """Return node with the parameters of the file after the kept ones, both in their old order.
-
-    A node applies values in order, and a preset or a macro replaces the values before it.
-    """
-    try:
-        named = entry.get(SettingsJsonKeys.PARAMS)
-        if not isinstance(named, dict):
-            return node
-        params = node.m_get_params()
-        return NodeSettingsModel(
-            node_id=node.m_get_node_id(),
-            enabled=node.m_is_enabled(),
-            mode=node.m_get_mode(),
-            active_preset=node.m_get_active_preset(),
-            params=dict(sorted(params.items(), key=lambda item: item[0] in named)),
-        )
-    except Exception as exc:
-        raise ValueError("Failed to order the parameters of an import") from exc
     finally:
         pass
 

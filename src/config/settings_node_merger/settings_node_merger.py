@@ -1,0 +1,175 @@
+"""Merges the nodes section of an imported settings file onto the current nodes."""
+
+from src.common import NodeIdNormalizer
+from src.config.eq_curve_import_rules import EqCurveImportRules
+from src.config.import_report_constants.enums import ImportAction
+from src.config.import_report_paths import ImportReportPaths
+from src.config.import_value_classifier import ImportValueClassifier
+from src.config.node_settings_model import NodeSettingsModel
+from src.config.report_value_formatter import ReportValueFormatter
+from src.config.settings_import_constants import SettingsImportConstants
+from src.config.settings_import_report import SettingsImportReport
+from src.config.settings_json_keys import SettingsJsonKeys
+from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
+
+
+class SettingsNodeMerger:
+    """Takes over each valid value on its own; an equalizer curve only as a whole."""
+
+    def __init__(self, domains: SettingsValueDomainResolver) -> None:
+        """Bind the accepted values of every setting."""
+        try:
+            self.__m_domains: SettingsValueDomainResolver = domains
+            self.__m_eq_curve_rules: EqCurveImportRules = EqCurveImportRules(domains)
+        except Exception as exc:
+            raise ValueError("Failed to initialize SettingsNodeMerger") from exc
+        finally:
+            pass
+
+    def m_merge(
+        self,
+        section: object,
+        base_map: dict[str, NodeSettingsModel],
+        report: SettingsImportReport,
+    ) -> dict[str, NodeSettingsModel]:
+        """Merge each referenced node onto its current model without touching siblings."""
+        try:
+            merged = dict(base_map)
+            if section is None:
+                return merged
+            entries = report.m_take_object(
+                ImportReportPaths.NODES,
+                section,
+                SettingsImportConstants.MSG_INVALID_NODES_SECTION,
+            )
+            if entries is None:
+                return merged
+            for raw_id, raw_entry in entries.items():
+                nid = NodeIdNormalizer.s_Normalize(str(raw_id))
+                path = ImportReportPaths.s_Join(ImportReportPaths.NODES, nid)
+                anchor = merged.get(nid)
+                if anchor is None:
+                    report.m_record(
+                        path,
+                        ImportAction.REJECTED,
+                        ReportValueFormatter.s_DescribeShape(raw_entry),
+                        None,
+                        SettingsImportConstants.MSG_NODE_UNRECOGNISED,
+                    )
+                    continue
+                entry = report.m_take_object(
+                    path, raw_entry, SettingsImportConstants.MSG_INVALID_NODE_ENTRY
+                )
+                if entry is None:
+                    continue
+                refusals = self.__m_eq_curve_rules.m_find_refusals(nid, entry, anchor)
+                cleaned = self.__m_clean_node_entry(nid, entry, path, report, refusals)
+                if not cleaned:
+                    continue
+                if self.__m_eq_curve_rules.m_is_preset_outdated(nid, cleaned, anchor):
+                    cleaned[SettingsJsonKeys.ACTIVE_PRESET] = None
+                merge_res = NodeSettingsModel.s_FromDict(nid, cleaned, base=anchor)
+                parsed_node = merge_res.m_get_data()
+                if merge_res.m_is_err() or parsed_node is None:
+                    report.m_reject(path, None, merge_res.m_get_message())
+                    continue
+                merged[nid] = self.c_PutFileValuesLast(parsed_node, cleaned)
+            return merged
+        except Exception as exc:
+            report.m_reject(
+                ImportReportPaths.NODES,
+                None,
+                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+            )
+            return dict(base_map)
+        finally:
+            pass
+
+    def __m_clean_node_entry(
+        self,
+        node_id: str,
+        entry: dict[str, object],
+        path: str,
+        report: SettingsImportReport,
+        refusals: dict[str, str],
+    ) -> dict[str, object]:
+        """Keep only in-domain control keys and parameters that refusals does not name."""
+        try:
+            cleaned: dict[str, object] = {}
+            for control_key in (
+                SettingsJsonKeys.ENABLED,
+                SettingsJsonKeys.BYPASSED,
+                SettingsJsonKeys.MODE,
+                SettingsJsonKeys.ACTIVE_PRESET,
+            ):
+                if control_key not in entry:
+                    continue
+                domain = self.__m_domains.m_resolve_node_control(control_key)
+                if domain is None:
+                    continue
+                control_path = ImportReportPaths.s_Join(path, control_key)
+                outcome = ImportValueClassifier.s_Classify(
+                    domain, entry[control_key], control_path, report, refusals.get(control_key, "")
+                )
+                if outcome.m_is_accepted():
+                    cleaned[control_key] = outcome.m_get_value()
+
+            raw_params = entry.get(SettingsJsonKeys.PARAMS)
+            if raw_params is None:
+                return cleaned
+            params_path = ImportReportPaths.s_Join(path, SettingsJsonKeys.PARAMS)
+            params = report.m_take_object(
+                params_path, raw_params, SettingsImportConstants.MSG_INVALID_PARAMS_SECTION
+            )
+            if params is None:
+                return cleaned
+            accepted: dict[str, object] = {}
+            for raw_key, raw_value in params.items():
+                key = str(raw_key)
+                field_path = ImportReportPaths.s_Join(params_path, key)
+                domain = self.__m_domains.m_resolve_node_field(node_id, key)
+                if domain is None:
+                    report.m_reject(field_path, raw_value, SettingsImportConstants.MSG_UNKNOWN_KEY)
+                    continue
+                outcome = ImportValueClassifier.s_Classify(
+                    domain, raw_value, field_path, report, refusals.get(key, "")
+                )
+                if outcome.m_is_accepted():
+                    accepted[key] = outcome.m_get_value()
+            if accepted:
+                cleaned[SettingsJsonKeys.PARAMS] = accepted
+            return cleaned
+        except Exception as exc:
+            report.m_reject(
+                path,
+                None,
+                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+            )
+            return {}
+        finally:
+            pass
+
+    @staticmethod
+    def c_PutFileValuesLast(
+        node: NodeSettingsModel, entry: dict[str, object]
+    ) -> NodeSettingsModel:
+        """Return node with the parameters of the file after the kept ones, both in their old order.
+
+        A node applies values in order, and a preset or a macro replaces the values before it.
+        """
+        try:
+            named = entry.get(SettingsJsonKeys.PARAMS)
+            if not isinstance(named, dict):
+                return node
+            params = node.m_get_params()
+            return NodeSettingsModel(
+                node_id=node.m_get_node_id(),
+                enabled=node.m_is_enabled(),
+                mode=node.m_get_mode(),
+                active_preset=node.m_get_active_preset(),
+                params=dict(sorted(params.items(), key=lambda item: item[0] in named)),
+            )
+        except Exception as exc:
+            raise ValueError("Failed to order the parameters of an import") from exc
+        finally:
+            pass
