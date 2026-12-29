@@ -372,7 +372,7 @@ export class CompressorMacroUiMapper {
 export class CompressorPresetUiCatalog {
   static PRESETS: Record<string, PresetOption> = {
     balanced: {
-      label: '⚖️ Balanced Streamer · Natural Speaking Dynamics',
+      label: 'Balanced Streamer · Natural Speaking Dynamics',
       values: {
         thresh: -20.0, ratio: 3.5, knee: 6.0, attack: 12.0, release: 100.0, lookahead: 0.0,
         makeup: 2.5, whisperBoost: 4.5, yellTame: 45.0, targetVol: 0.0,
@@ -380,7 +380,7 @@ export class CompressorPresetUiCatalog {
       }
     },
     uniform: {
-      label: '🎙️ Uniform Vocal · Boost Whispers & Cap Yells',
+      label: 'Uniform Vocal · Boost Whispers & Cap Yells',
       values: {
         thresh: -24.0, ratio: 4.5, knee: 8.0, attack: 8.0, release: 90.0, lookahead: 0.0,
         makeup: 4.0, whisperBoost: 7.0, yellTame: 70.0, targetVol: 0.0,
@@ -388,7 +388,7 @@ export class CompressorPresetUiCatalog {
       }
     },
     whispers: {
-      label: '🌙 Boost Whispers · Late Night & Quiet Speech',
+      label: 'Boost Whispers · Late Night & Quiet Speech',
       values: {
         thresh: -26.0, ratio: 3.5, knee: 10.0, attack: 12.0, release: 110.0, lookahead: 0.0,
         makeup: 4.5, whisperBoost: 9.0, yellTame: 35.0, targetVol: 0.0,
@@ -396,7 +396,7 @@ export class CompressorPresetUiCatalog {
       }
     },
     yells: {
-      label: '🛡️ Limit Yells · Rage Screams & Laugh Tamer',
+      label: 'Limit Yells · Rage Screams & Laugh Tamer',
       values: {
         thresh: -16.0, ratio: 7.0, knee: 4.0, attack: 4.0, release: 65.0, lookahead: 0.0,
         makeup: 1.5, whisperBoost: 1.5, yellTame: 90.0, targetVol: 0.0,
@@ -404,7 +404,7 @@ export class CompressorPresetUiCatalog {
       }
     },
     broadcast: {
-      label: '📻 Pro Broadcast Radio · Tight FM Presence',
+      label: 'Pro Broadcast Radio · Tight FM Presence',
       values: {
         thresh: -21.0, ratio: 4.0, knee: 8.0, attack: 10.0, release: 110.0, lookahead: 0.0,
         makeup: 3.5, whisperBoost: 4.0, yellTame: 60.0, targetVol: 0.0,
@@ -412,7 +412,7 @@ export class CompressorPresetUiCatalog {
       }
     },
     gentle: {
-      label: '🍃 Gentle Natural Voice · Minimal Leveling',
+      label: 'Gentle Natural Voice · Minimal Leveling',
       values: {
         thresh: -15.0, ratio: 2.2, knee: 6.0, attack: 18.0, release: 130.0, lookahead: 0.0,
         makeup: 1.0, whisperBoost: 0.0, yellTame: 15.0, targetVol: 0.0,
@@ -426,35 +426,35 @@ export class CompressorPresetUiCatalog {
 export class LimiterPresetUiCatalog {
   static PRESETS: Record<string, PresetOption> = {
     gamer_scream: {
-      label: '🎮 Gamer Scream Shield (-1.0 dBTP · Fast 35 ms)',
+      label: 'Gamer Scream Shield (-1.0 dBTP · Fast 35 ms)',
       values: {
         ceiling: -1.0, lookahead: 1.5, holdMs: 0.5, release: 35.0,
         reactionMode: LimiterUiConstants.REACTION_FAST, truePeak: true, autoRelease: true
       }
     },
     opus_discord_safe: {
-      label: '💬 Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)',
+      label: 'Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)',
       values: {
         ceiling: -1.5, lookahead: 1.5, holdMs: 0.75, release: 40.0,
         reactionMode: LimiterUiConstants.REACTION_FAST, truePeak: true, autoRelease: true
       }
     },
     headphone_safe: {
-      label: '🎧 Headphone / IEM Ear Guard (-3.0 dBTP · Ultra-Safe)',
+      label: 'Headphone / IEM Ear Guard (-3.0 dBTP · Ultra-Safe)',
       values: {
         ceiling: -3.0, lookahead: 2.0, holdMs: 1.0, release: 50.0,
         reactionMode: LimiterUiConstants.REACTION_FAST, truePeak: true, autoRelease: true
       }
     },
     broadcast_master: {
-      label: '📻 Uniform Broadcast Master (-1.0 dBTP · Smooth 75 ms)',
+      label: 'Uniform Broadcast Master (-1.0 dBTP · Smooth 75 ms)',
       values: {
         ceiling: -1.0, lookahead: 3.0, holdMs: 1.0, release: 75.0,
         reactionMode: LimiterUiConstants.REACTION_SMOOTH, truePeak: true, autoRelease: true
       }
     },
     loud_max: {
-      label: '⚡ Maximum Digital Loudness (-0.3 dBTP · True Peak)',
+      label: 'Maximum Digital Loudness (-0.3 dBTP · True Peak)',
       values: {
         ceiling: -0.3, lookahead: 1.0, holdMs: 0.5, release: 40.0,
         reactionMode: LimiterUiConstants.REACTION_FAST, truePeak: true, autoRelease: true
