@@ -28,6 +28,7 @@ class HttpHandlerDependencies:
     m_origin_guard: HostOriginGuard | None = None
     m_streams: tuple[ISseStreamService, ...] = ()
     m_request_gate: RequestGate = field(default_factory=RequestGate)
+    m_refusal_logged: threading.Event = field(default_factory=threading.Event)  # slots full
     m_connection_slots: threading.BoundedSemaphore = field(  # one per open connection
         default_factory=lambda: threading.BoundedSemaphore(
             HttpServerConstants.MAX_OPEN_CONNECTIONS

@@ -3,10 +3,12 @@
 import http.server
 
 from src.api.api_route_constants import ApiRouteConstants
+from src.api.enums import HttpMethod
 from src.api.http_answer_sender import HttpAnswerSender
 from src.api.http_handler_dependencies import HttpHandlerDependencies
 from src.api.http_server_constants import HttpServerConstants
 from src.api.mime_type_catalog import MimeTypeCatalog
+from src.diagnostics import ApiActionLogger
 
 
 class RecordingAudioResponder:
@@ -54,7 +56,8 @@ class RecordingAudioResponder:
                 )
             try:
                 wav_bytes = wav_path.read_bytes()
-            except OSError:
+            except OSError as exc:
+                ApiActionLogger.s_LogFailure(HttpMethod.GET.value, clean_path, exc)
                 return self.__m_answers.m_send_error(
                     HttpServerConstants.HTTP_INTERNAL_ERROR, HttpServerConstants.MSG_WAV_UNREADABLE
                 )
@@ -64,6 +67,7 @@ class RecordingAudioResponder:
                 data=wav_bytes,
             )
         except Exception as exc:
+            ApiActionLogger.s_LogFailure(HttpMethod.GET.value, clean_path, exc)
             return self.__m_answers.m_send_error(
                 HttpServerConstants.HTTP_INTERNAL_ERROR, f"Recording audio error: {exc}"
             )

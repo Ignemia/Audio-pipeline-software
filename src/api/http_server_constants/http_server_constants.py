@@ -54,6 +54,7 @@ class HttpServerConstants:
         ("X-Content-Type-Options", "nosniff"),
     )
     MSG_STOPPING: str = "The app is closing"
+    MSG_CONNECTIONS_FULL: str = "A connection was refused: all connection slots are taken"
     MSG_REQUEST_STILL_RUNS: str = "A request was still in progress when the HTTP server stopped"
     MSG_ANSWER_NOT_JSON: str = "The app could not put its answer together"
     MSG_FORBIDDEN: str = "Host or Origin not allowed"

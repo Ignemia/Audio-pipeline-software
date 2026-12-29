@@ -18,7 +18,7 @@ from src.api.monitor_stream_responder import MonitorStreamResponder
 from src.api.recording_audio_responder import RecordingAudioResponder
 from src.api.request_body_reader import RequestBodyReader
 from src.common import UrlPath
-from src.diagnostics import ApiActionLogger, RuntimeEventCategory
+from src.diagnostics import ApiActionLogger, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import DspBaseConstants
 
 
@@ -49,6 +49,11 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                     super().__init__(request, *address_and_server)
                 finally:
                     dependencies.m_connection_slots.release()
+            elif not dependencies.m_refusal_logged.is_set():
+                dependencies.m_refusal_logged.set()  # once: a flood must not fill the log
+                RuntimeLog.s_Error(
+                    HttpServerConstants.MSG_CONNECTIONS_FULL, RuntimeEventCategory.API
+                )
         except Exception:
             raise
         finally:
@@ -190,7 +195,11 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             ):
                 return RecordingAudioResponder(self, self.m_dependencies).m_answer(clean_path)
             return self.__m_handle_api_dispatch(method)
-        except Exception:
+        except (ConnectionError, TimeoutError):  # the client left
+            self.close_connection = True
+            return False
+        except Exception as exc:
+            ApiActionLogger.s_LogFailure(self.command, self.path, exc)
             self.close_connection = True
             return False
         finally:
@@ -231,7 +240,11 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 content_type=mime_type,
                 data=content_bytes,
             )
-        except Exception:
+        except (ConnectionError, TimeoutError):  # the client left
+            self.close_connection = True
+            return False
+        except Exception as exc:
+            ApiActionLogger.s_LogFailure(self.command, self.path, exc)
             self.close_connection = True
             return False
         finally:
