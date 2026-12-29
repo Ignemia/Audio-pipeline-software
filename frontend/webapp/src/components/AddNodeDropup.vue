@@ -3,22 +3,15 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { addNodeSections } from '../constants/addNodeMenu';
 import { GRAPH_TOOL_LABELS } from '../constants/contextMenu';
 import type { NodeId } from '../types/pipeline';
-import { autoArrangeNodes, resetDefaultWiring, toggleNode } from '../workstation/wsGraph';
+import { addBlockedReason, autoArrangeNodes, resetDefaultWiring, toggleNode } from '../workstation/wsGraph';
 import { isNodeActive, isNodeLocked, ui } from '../workstation/wsState';
 
 const wrapperRef = ref<HTMLElement | null>(null);
 
-/** Why a node cannot be added now, or null. */
-function blockedReason(id: NodeId): string | null {
-  if (isNodeLocked(id)) return 'Not yet implemented.';
-  const needsReference = id === 'anc_filter' && !isNodeActive('anc_input');
-  return needsReference ? 'Locked: Requires ANC Mic Input first as reference stream.' : null;
-}
-
-const sections = computed(() => addNodeSections(blockedReason));
+const sections = computed(() => addNodeSections((id) => addBlockedReason(id)?.menu ?? null));
 
 function badge(id: NodeId): { cls: string; text: string; disabled: boolean } {
-  if (blockedReason(id) !== null) return { cls: 'ra-btn-locked', text: '🔒 Locked', disabled: true };
+  if (addBlockedReason(id) !== null) return { cls: 'ra-btn-locked', text: '🔒 Locked', disabled: true };
   return isNodeActive(id)
     ? { cls: 'ra-btn-remove', text: '✓ Active', disabled: false }
     : { cls: 'ra-btn-add', text: '+ Add', disabled: false };

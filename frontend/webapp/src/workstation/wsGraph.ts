@@ -146,14 +146,29 @@ function addChainNodeWiring(type: NodeId, edges: GraphEdge[]): GraphEdge[] {
   return next;
 }
 
+/** Why a node cannot be added now: the line in the add node menu and the toast. */
+export interface AddBlock {
+  menu: string;
+  toast: string;
+}
+
+/** The one rule which node may be added; null when it may. */
+export function addBlockedReason(id: NodeId): AddBlock | null {
+  if (isNodeLocked(id)) return { menu: 'Not yet implemented.', toast: `'${id}' is locked: it is not implemented yet.` };
+  if (id === 'anc_filter' && !isNodeActive('anc_input')) {
+    return {
+      menu: 'Locked: Requires ANC Mic Input first as reference stream.',
+      toast: 'Add the ANC Mic Input first. The ANC Filter needs it to hear the room noise.',
+    };
+  }
+  return null;
+}
+
 /** Add a node to the canvas and wire it. */
 export function addNode(type: NodeId): void {
-  if (isNodeLocked(type)) {
-    showToast(`'${type}' is locked: it is not implemented yet.`, 'error');
-    return;
-  }
-  if (type === 'anc_filter' && !isNodeActive('anc_input')) {
-    showToast('Add the ANC Mic Input first. The ANC Filter needs it to hear the room noise.', 'error');
+  const blocked = addBlockedReason(type);
+  if (blocked) {
+    showToast(blocked.toast, 'error');
     return;
   }
   const previousEdges = cloneEdges();
