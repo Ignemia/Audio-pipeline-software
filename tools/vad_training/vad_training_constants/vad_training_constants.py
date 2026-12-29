@@ -6,7 +6,7 @@ from src.dsp_nodes.speech_gate import ResonantCnnConstants
 
 
 class VadTrainingConstants:
-    """Shared literals; the audio geometry is the one of the runtime (ResonantCnnConstants)."""
+    """Shared literals; the model contract is the one of the runtime (ResonantCnnConstants)."""
 
     SAMPLE_RATE: int = ResonantCnnConstants.SAMPLE_RATE
     HOP_SAMPLES: int = ResonantCnnConstants.HOP_SAMPLES
@@ -70,8 +70,8 @@ class VadTrainingConstants:
     EXIT_FAILED: int = 1
     EXIT_USAGE: int = 2
     EXIT_NOT_ACCEPTED: int = 3
-    PARAMETER_BUDGET: int = 100_000
-    PARITY_TOLERANCE: float = 1e-4
+    PARAMETER_BUDGET: int = ResonantCnnConstants.PARAMETER_BUDGET
+    PARITY_TOLERANCE: float = ResonantCnnConstants.PARITY_TOLERANCE
     # Augmentation: the chance of each step and its strength.
     PITCH_PROBABILITY: float = 0.3
     WHISPER_PROBABILITY: float = 0.2
