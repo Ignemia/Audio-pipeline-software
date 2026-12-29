@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from tests.support.implemented_env_api_harness import ImplementedEnvApiHarness
+from tests.support.api_harness import ApiHarness
 
 
 class TestEqApi:
@@ -14,7 +14,7 @@ class TestEqApi:
     def test_node_is_available_and_reports_its_response(self, tmp_path: Path) -> None:
         """8.6: flat by default; a boost shows in the report; bad input changes nothing."""
         try:
-            h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
+            h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
             try:
                 code, node = h.m_request_json("GET", "/api/nodes/eq")
                 assert code == 200

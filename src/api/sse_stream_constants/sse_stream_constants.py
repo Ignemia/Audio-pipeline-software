@@ -9,3 +9,8 @@ class SseStreamConstants:
     KEEPALIVE_S: float = 15.0
     CHANNEL_CAPACITY: int = 2
     STOP_JOIN_TIMEOUT_S: float = 1.0
+    DRAIN_POLL_S: float = 0.005
+    MAX_CLIENTS: int = 8
+    SLOW_CLIENT_TIMEOUT_S: float = 5.0
+    KEEPALIVE_COMMENT: str = "ping"
+    MSG_CAPACITY: str = "Stream client limit reached"

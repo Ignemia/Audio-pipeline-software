@@ -5,8 +5,9 @@ from pathlib import Path
 
 import numpy as np
 
+from src.api import ApiResponseKeys
 from src.config import EnvironmentJsonKeys
-from tests.support.implemented_env_api_harness import ImplementedEnvApiHarness
+from tests.support.api_harness import ApiHarness
 
 
 class TestPhase3EnvAndRecordingApi:
@@ -16,15 +17,11 @@ class TestPhase3EnvAndRecordingApi:
         self, tmp_path: Path
     ) -> None:
         """Verify stubbed nodes are rejected cleanly across PUT nodes, graph, and settings."""
-        h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, state = h.m_request_json("GET", "/api/state")
             assert code == 200
-            env = (
-                state["data"][EnvironmentJsonKeys.MODE]
-                if EnvironmentJsonKeys.MODE in state["data"]
-                else state["data"]["environment"]
-            )
+            env = state["data"][ApiResponseKeys.ENVIRONMENT]
             assert env[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
             assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
                 "input",
@@ -96,7 +93,7 @@ class TestPhase3EnvAndRecordingApi:
         self, tmp_path: Path
     ) -> None:
         """Verify preview=True applies transiently and invalid batch preserves last valid state."""
-        h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, _ = h.m_request_json("POST", "/api/settings/save", {})
             assert code == 200
@@ -111,7 +108,6 @@ class TestPhase3EnvAndRecordingApi:
             assert code == 200
             assert upd["data"]["params"]["trim"] == 6.0
             assert h.m_state_store.m_get_sync_status().m_is_dirty() is False
-            time.sleep(0.09)
             _, st1 = h.m_request_json("GET", "/api/state")
             assert st1["data"]["settings_status"]["save_count"] == save_count_before
 
@@ -133,8 +129,14 @@ class TestPhase3EnvAndRecordingApi:
                 {"preview": False, "params": {"trim": -3.0}},
             )
             assert code == 200
-            time.sleep(0.12)
+            deadline = time.monotonic() + 5.0  # the save waits for a quiet moment first
             _, st2 = h.m_request_json("GET", "/api/state")
+            while (
+                st2["data"]["settings_status"]["save_count"] == save_count_before
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.02)
+                _, st2 = h.m_request_json("GET", "/api/state")
             assert st2["data"]["settings_status"]["save_count"] > save_count_before
         except Exception:
             raise
@@ -145,11 +147,11 @@ class TestPhase3EnvAndRecordingApi:
         self, tmp_path: Path
     ) -> None:
         """Verify A/B recording captures environment_mode and input device tags in manifest."""
-        h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_request_json("PUT", "/api/global", {"input_device_index": 2})[0] == 200
             assert (
-                h.m_request_json("PUT", "/api/nodes/output", {"params": {"trim": -6.0}})[0] == 200
+                h.m_request_json("PUT", "/api/nodes/output", {"params": {"gain": -6.0}})[0] == 200
             )
             assert (
                 h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[0]
@@ -157,20 +159,19 @@ class TestPhase3EnvAndRecordingApi:
             )
             assert h.m_request_json("POST", "/api/recordings/start", {})[0] == 200
 
-            t = np.arange(128, dtype=np.float32) / 48000.0
-            mic_block = (0.4 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
-            assert h.m_stream_factory.m_last_stream is not None
-            for _ in range(8):
-                h.m_stream_factory.m_last_stream.m_inject_samples(mic_block)
-            deadline = time.monotonic() + 2.0
-            while h.m_engine.m_get_blocks_processed() < 8 and time.monotonic() < deadline:
-                time.sleep(0.005)
-            time.sleep(0.03)
+            # Longer than the filters hold the voice back: before that a take has no sound.
+            t = np.arange(12 * 1024, dtype=np.float32) / 48000.0
+            sound = (0.4 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(-1, 1)
+            for part in np.split(sound, 12):
+                assert h.m_feed(part)
 
             code, stop_resp = h.m_request_json("POST", "/api/recordings/stop", {})
             assert code == 200
             manifest = stop_resp["data"]
             assert manifest["environment_mode"] == "implemented_only"
+            audio_base = f"/api/recordings/{manifest['recording_id']}/audio/"
+            assert manifest["raw_audio_url"] == f"{audio_base}raw"
+            assert manifest["processed_audio_url"] == f"{audio_base}processed"
             assert manifest["frame_count"] > 0
             assert manifest["rms_delta_db"] < -5.0
             assert manifest["input_device_name"] == "Legacy Headset Mic"

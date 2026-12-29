@@ -4,18 +4,20 @@ import threading
 import time
 from collections.abc import Callable
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.base_sse_stream_service import BaseSseStreamService
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
-from src.api.vad_hook_constants import VadHookConstants as K
+from src.api.vad_hook_constants import VadHookConstants
 from src.common import WorkerThread
+from src.diagnostics import FirstErrorLog, RuntimeEventCategory
 from src.dsp_core import (
+    DspBaseConstants,
     IVoiceActivitySource,
     ServiceResult,
     StatusCode,
-    VadStatusKeys,
     VoiceActivityEvent,
     VoiceActivityReason,
     VoiceActivityState,
@@ -39,23 +41,37 @@ class VadHookBroadcasterService(BaseSseStreamService):
         try:
             self.__m_provider: Callable[[], list[IVoiceActivitySource]] = source_provider
             self.__m_registry: SseClientRegistry = (
-                registry if registry is not None else SseClientRegistry(K.MAX_CLIENTS)
+                registry
+                if registry is not None
+                else SseClientRegistry(VadHookConstants.MAX_CLIENTS)
             )
-            self.__m_worker: WorkerThread = WorkerThread(K.THREAD_NAME, self.m_run_loop)
+            self.__m_worker: WorkerThread = WorkerThread(
+                VadHookConstants.THREAD_NAME, self.m_run_loop
+            )
             self.__m_lock: threading.RLock = threading.RLock()
             self.__m_active: dict[str, bool] = {}
             self.__m_last_seq: dict[str, int] = {}
             self.__m_last_event_s: float = -1.0
-            self.__m_test_seq: int = 0
             self.__m_test_release_s: float = -1.0
+            self.__m_failures: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.API)
         except Exception:
             raise
+        finally:
+            pass
+
+    def m_get_route(self) -> str:
+        """Return the GET path the stream is served at."""
+        try:
+            return VadHookConstants.ROUTE_VAD_STREAM
+        except Exception:
+            return ""
         finally:
             pass
 
     def m_start(self) -> bool:
         """Start the broadcaster daemon thread (idempotent)."""
         try:
+            self.__m_failures.m_forget()
             return self.__m_worker.m_start().m_is_ok()
         except Exception:
             return False
@@ -63,12 +79,13 @@ class VadHookBroadcasterService(BaseSseStreamService):
             pass
 
     def m_run_loop(self) -> bool:
-        """Poll the sources every POLL_MS until a stop is requested."""
+        """Poll the sources until a stop is requested, rarely while no client listens."""
         try:
-            period_s = K.POLL_MS / 1000.0
-            while self.__m_worker.m_should_run():
+            while self.__m_worker.m_begin_round():
                 self.m_poll_once()
-                self.__m_worker.m_wait_for_stop(period_s)
+                is_heard = self.__m_registry.m_get_client_count() > 0
+                period_ms = VadHookConstants.POLL_MS if is_heard else VadHookConstants.IDLE_POLL_MS
+                self.__m_worker.m_wait_for_stop(period_ms / DspBaseConstants.MS_PER_SEC)
             return True
         except Exception:
             return False
@@ -78,21 +95,46 @@ class VadHookBroadcasterService(BaseSseStreamService):
     def m_poll_once(self) -> int:
         """Broadcast every pending edge, release vanished sources and expire the test hold."""
         try:
-            sources = self.__m_provider()
             sent = 0
             seen: set[str] = set()
-            for source in sources:
-                pending: list[VoiceActivityEvent] = []
-                source.m_consume_vad_events(pending, K.MAX_EVENTS_PER_POLL)
-                for event in pending:
-                    seen.add(event.m_node_id)
-                    sent += int(self.__m_broadcast_event(event))
-                seen.add(source.m_get_vad_snapshot().m_node_id)
+            for source in self.__m_list_sources():
+                sent += self.__m_poll_source(source, seen)
             sent += self.__m_release_vanished(seen)
             sent += self.__m_expire_test_hold()
             return sent
-        except Exception:
+        except Exception as exc:
+            self.__m_failures.m_report(VadHookConstants.MSG_POLL_FAILED, exc)
             return 0
+        finally:
+            pass
+
+    def __m_list_sources(self) -> list[IVoiceActivitySource]:
+        """Return the present sources; none when they cannot be listed, so all keys go up."""
+        try:
+            return self.__m_provider()
+        except Exception as exc:
+            self.__m_failures.m_report(VadHookConstants.MSG_POLL_FAILED, exc)
+            return []
+        finally:
+            pass
+
+    def __m_poll_source(self, source: IVoiceActivitySource, seen: set[str]) -> int:
+        """Broadcast the edges of one source and note its node as seen; return how many.
+
+        A source that fails is not seen, so its key goes up and the others work on.
+        """
+        sent = 0
+        try:
+            node_id = source.m_get_vad_snapshot().m_node_id
+            pending: list[VoiceActivityEvent] = []
+            source.m_consume_vad_events(pending, VadHookConstants.MAX_EVENTS_PER_POLL)
+            for event in pending:
+                sent += int(self.__m_broadcast_event(event))
+            seen.update({node_id, *(event.m_node_id for event in pending)})
+            return sent
+        except Exception as exc:
+            self.__m_failures.m_report(VadHookConstants.MSG_POLL_FAILED, exc)
+            return sent
         finally:
             pass
 
@@ -103,7 +145,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
                 stale = [
                     nid
                     for nid, active in self.__m_active.items()
-                    if active and nid != K.TEST_NODE_ID and nid not in present
+                    if active and nid != VadHookConstants.TEST_NODE_ID and nid not in present
                 ]
             return sum(
                 int(self.__m_force_release(nid, VoiceActivityReason.BYPASS)) for nid in stale
@@ -120,7 +162,9 @@ class VadHookBroadcasterService(BaseSseStreamService):
                 due = self.__m_test_release_s
             if due < 0.0 or time.monotonic() < due:
                 return 0
-            return int(self.__m_force_release(K.TEST_NODE_ID, VoiceActivityReason.TEST))
+            return int(
+                self.__m_force_release(VadHookConstants.TEST_NODE_ID, VoiceActivityReason.TEST)
+            )
         except Exception:
             return 0
         finally:
@@ -131,7 +175,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
         try:
             with self.__m_lock:
                 seq = self.__m_last_seq.get(node_id, 0) + 1
-                if node_id == K.TEST_NODE_ID:
+                if node_id == VadHookConstants.TEST_NODE_ID:
                     self.__m_test_release_s = -1.0
             return self.__m_broadcast_event(self.c_Release(node_id, reason, seq))
         except Exception:
@@ -163,7 +207,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
         try:
             with self.__m_lock:
                 last = self.__m_last_seq.get(event.m_node_id, 0)
-                if event.m_seq <= last and event.m_node_id != K.TEST_NODE_ID:
+                if event.m_seq <= last and event.m_node_id != VadHookConstants.TEST_NODE_ID:
                     event = self.c_Renumber(event, last + 1)
                 self.__m_active[event.m_node_id] = event.m_active
                 self.__m_last_seq[event.m_node_id] = event.m_seq
@@ -202,24 +246,25 @@ class VadHookBroadcasterService(BaseSseStreamService):
         """Broadcast a synthetic PTT test edge; an active edge auto-releases after hold_ms."""
         try:
             with self.__m_lock:
-                self.__m_test_seq = self.__m_last_seq.get(K.TEST_NODE_ID, 0) + 1
+                test_seq = self.__m_last_seq.get(VadHookConstants.TEST_NODE_ID, 0) + 1
+                hold_s = hold_ms / DspBaseConstants.MS_PER_SEC
                 self.__m_test_release_s = (
-                    time.monotonic() + hold_ms / 1000.0 if active and hold_ms > 0 else -1.0
+                    time.monotonic() + hold_s if active and hold_ms > 0 else -1.0
                 )
                 event = VoiceActivityEvent(
                     active=active,
                     probability=1.0 if active else 0.0,
-                    seq=self.__m_test_seq,
+                    seq=test_seq,
                     state=VoiceActivityState.ACTIVE if active else VoiceActivityState.SILENT,
                     reason=VoiceActivityReason.TEST,
                     backend="test",
                     timestamp_ns=time.time_ns(),
-                    node_id=K.TEST_NODE_ID,
+                    node_id=VadHookConstants.TEST_NODE_ID,
                 )
                 sent = self.__m_broadcast_event(event)
             if not sent:
                 return ServiceResult.s_Err("Test edge could not be serialized", StatusCode.ERROR)
-            return ServiceResult.s_Ok(True, K.MSG_TEST_SENT)
+            return ServiceResult.s_Ok(True, VadHookConstants.MSG_TEST_SENT)
         except Exception as exc:
             return ServiceResult.s_Err(f"Test edge failed: {exc}", StatusCode.ERROR)
         finally:
@@ -234,7 +279,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
                 held = [nid for nid, active in self.__m_active.items() if active]
             for node_id in held:
                 self.__m_force_release(node_id, VoiceActivityReason.STOP)
-            self.__m_registry.m_wait_drained(K.DRAIN_TIMEOUT_S)
+            self.__m_registry.m_wait_drained(VadHookConstants.DRAIN_TIMEOUT_S)
             self.__m_registry.m_close_all()
             return stopped.m_is_ok()
         except Exception:
@@ -246,7 +291,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
         """Register a client and seed it with one snapshot frame of every node's state."""
         try:
             with self.__m_lock:
-                res = self.__m_registry.m_register(K.CHANNEL_CAPACITY)
+                res = self.__m_registry.m_register(VadHookConstants.CHANNEL_CAPACITY)
                 channel = res.m_get_data()
                 if res.m_is_err() or channel is None:
                     return ServiceResult.s_Err(self.m_get_capacity_message(), StatusCode.ERROR)
@@ -272,7 +317,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
                 self.c_Release(nid, VoiceActivityReason.BYPASS, seq)
                 for nid, seq in self.__m_last_seq.items()
                 if nid not in present
-                and not (nid == K.TEST_NODE_ID and self.__m_active.get(nid, False))
+                and not (nid == VadHookConstants.TEST_NODE_ID and self.__m_active.get(nid, False))
             ]
             return [
                 self.c_Renumber(event, self.__m_last_seq.get(event.m_node_id, 0))
@@ -295,25 +340,25 @@ class VadHookBroadcasterService(BaseSseStreamService):
     def m_get_keepalive_s(self) -> float:
         """Return the idle interval after which a heartbeat comment is written."""
         try:
-            return K.HEARTBEAT_S
+            return VadHookConstants.HEARTBEAT_S
         except Exception:
-            return 1.0
+            return VadHookConstants.HEARTBEAT_S
         finally:
             pass
 
     def m_get_retry_ms(self) -> int:
         """Return the reconnect hint sent to the client as the SSE retry field."""
         try:
-            return K.RETRY_MS
+            return VadHookConstants.RETRY_MS
         except Exception:
-            return 500
+            return VadHookConstants.RETRY_MS
         finally:
             pass
 
     def m_get_capacity_message(self) -> str:
         """Return the 503 message used when the client cap is reached."""
         try:
-            return K.MSG_CAPACITY
+            return VadHookConstants.MSG_CAPACITY
         except Exception:
             return ""
         finally:
@@ -325,22 +370,24 @@ class VadHookBroadcasterService(BaseSseStreamService):
             clients = self.__m_registry.m_get_client_count()
             nodes: list[dict[str, object]] = []
             for source in self.__m_provider():
-                entry = source.m_get_vad_status()
-                entry[VadStatusKeys.CLIENTS] = clients
+                entry = source.m_get_vad_status().m_to_dict()
+                entry[VadHookConstants.KEY_CLIENTS] = clients
                 nodes.append(entry)
             with self.__m_lock:
                 last = self.__m_last_event_s
             return {
-                "nodes": nodes,
-                "clients": clients,
-                "max_clients": K.MAX_CLIENTS,
-                "dropped": self.__m_registry.m_get_total_dropped(),
-                "last_event_age_ms": (
-                    None if last < 0.0 else round((time.monotonic() - last) * 1000.0, 1)
+                ApiResponseKeys.NODES: nodes,
+                VadHookConstants.KEY_CLIENTS: clients,
+                ApiResponseKeys.MAX_CLIENTS: VadHookConstants.MAX_CLIENTS,
+                ApiResponseKeys.DROPPED: self.__m_registry.m_get_total_dropped(),
+                ApiResponseKeys.LAST_EVENT_AGE_MS: (
+                    None
+                    if last < 0.0
+                    else round((time.monotonic() - last) * DspBaseConstants.MS_PER_SEC, 1)
                 ),
-                "running": self.__m_worker.m_is_running(),
+                ApiResponseKeys.RUNNING: self.__m_worker.m_is_running(),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"Speech hook status unavailable: {exc}") from exc
         finally:
             pass

@@ -8,52 +8,34 @@ import numpy as np
 from src.api import ApiResponseKeys
 from src.config import EnvironmentJsonKeys
 from src.dsp_core import NodeConfigMode
+from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.gate import (
     GateConstants,
-    GateDetectMode,
     GateParamKeys,
     GateState,
     GateTelemetryKeys,
 )
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
+from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
 
 
 class TestM11NoiseGateApi:
     """End-to-end HTTP integration coverage for Milestone 11 Noise Gate."""
 
     def test_fresh_test_env_boot_chain_and_gate_defaults(self, tmp_path: Path) -> None:
-        """Fresh --test-env boot chains input->aec->gate->comp->limiter->output with defaults."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        """Fresh --test-env boot chains the finished nodes and sets the gate defaults."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code_g, graph_resp = h.m_request_json("GET", "/api/graph")
             assert code_g == 200
-            assert graph_resp["data"]["ordered_ids"] == [
-                "input",
-                "gate",
-                "aec",
-                "hpf",
-                "speech_gate",
-                "eq",
-                "limiter",
-                "comp",
-                "output",
-            ]
+            assert graph_resp["data"]["ordered_ids"] == list(CompLimiterApiConstants.V4_CHAIN)
 
             code_s, state_resp = h.m_request_json("GET", "/api/state")
             assert code_s == 200
             env = state_resp["data"][ApiResponseKeys.ENVIRONMENT]
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
-                "input",
-                "gate",
-                "aec",
-                "hpf",
-                "speech_gate",
-                "denoise",
-                "eq",
-                "limiter",
-                "comp",
-                "output",
-            ]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == list(
+                CompLimiterApiConstants.IMPLEMENTED_NODES
+            )
 
             code_n, node_resp = h.m_request_json("GET", "/api/nodes/gate")
             assert code_n == 200
@@ -61,7 +43,7 @@ class TestM11NoiseGateApi:
             assert params[GateParamKeys.THRESH] == GateConstants.DEFAULT_THRESH_DB
             assert params[GateParamKeys.CLOSE_THRESH] == GateConstants.DEFAULT_CLOSE_THRESH_DB
             assert params[GateParamKeys.FLOOR] == GateConstants.DEFAULT_FLOOR_DB
-            assert params[GateParamKeys.DETECT_MODE] == GateDetectMode.RMS.value
+            assert params[GateParamKeys.DETECT_MODE] == LevelDetectMode.RMS.value
         except Exception:
             raise
         finally:
@@ -71,7 +53,7 @@ class TestM11NoiseGateApi:
         self, tmp_path: Path
     ) -> None:
         """PUT /api/nodes/gate supports Basic/Advanced updates, presets, preview, and rollback."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_request_json("POST", "/api/settings/save", {})[0] == 200
             _, st0 = h.m_request_json("GET", "/api/state")
@@ -90,7 +72,6 @@ class TestM11NoiseGateApi:
             assert code == 200
             assert resp["data"]["params"][GateParamKeys.THRESH] == -36.0
             assert h.m_state_store.m_get_sync_status().m_is_dirty() is False
-            time.sleep(0.08)
             _, st1 = h.m_request_json("GET", "/api/state")
             assert st1["data"]["settings_status"]["save_count"] == save_count_before
 
@@ -108,7 +89,7 @@ class TestM11NoiseGateApi:
                         GateParamKeys.HOLD: 80.0,
                         GateParamKeys.RELEASE: 150.0,
                         GateParamKeys.FLOOR: -72.0,
-                        GateParamKeys.DETECT_MODE: GateDetectMode.PEAK.value,
+                        GateParamKeys.DETECT_MODE: LevelDetectMode.PEAK.value,
                     },
                 },
             )
@@ -120,7 +101,7 @@ class TestM11NoiseGateApi:
             assert adv_params[GateParamKeys.HOLD] == 80.0
             assert adv_params[GateParamKeys.RELEASE] == 150.0
             assert adv_params[GateParamKeys.FLOOR] == -72.0
-            assert adv_params[GateParamKeys.DETECT_MODE] == GateDetectMode.PEAK.value
+            assert adv_params[GateParamKeys.DETECT_MODE] == LevelDetectMode.PEAK.value
 
             invalid_payloads: list[dict[str, object] | str] = [
                 {"params": {GateParamKeys.THRESH: 5.0}},
@@ -142,7 +123,7 @@ class TestM11NoiseGateApi:
             cur_params = cur["data"]["params"]
             assert cur_params[GateParamKeys.THRESH] == -38.0
             assert cur_params[GateParamKeys.CLOSE_THRESH] == -46.0
-            assert cur_params[GateParamKeys.DETECT_MODE] == GateDetectMode.PEAK.value
+            assert cur_params[GateParamKeys.DETECT_MODE] == LevelDetectMode.PEAK.value
         except Exception:
             raise
         finally:
@@ -152,7 +133,7 @@ class TestM11NoiseGateApi:
         self, tmp_path: Path
     ) -> None:
         """Live mock stream suppresses -70 dBFS idle noise (~ -40 dB) and passes speech."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             # The default chain now runs speech_gate after the noise gate; a sine tone is not
             # speech, so observe mode (bit-exact, zero latency) keeps this a noise-gate test.
@@ -217,7 +198,7 @@ class TestM11NoiseGateApi:
 
     def test_gate_new_sidechain_and_auto_floor_params_via_api(self, tmp_path: Path) -> None:
         """PUT /api/nodes/gate validates sidechain bandpass, RMS window, & autoFloorMargin."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code_ok, resp_ok = h.m_request_json(
                 "PUT",

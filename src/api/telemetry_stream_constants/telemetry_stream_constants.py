@@ -1,22 +1,20 @@
 """Route, event names, timing and capacity constants of the SSE telemetry stream."""
 
+from src.visualizer.telemetry_constants import TelemetryConstants
+
 
 class TelemetryStreamConstants:
     """Route, event names, timing and capacity constants of the SSE telemetry stream."""
 
     ROUTE_TELEMETRY_STREAM: str = "/api/telemetry/stream"
     ROUTE_TELEMETRY_STREAM_STATUS: str = "/api/telemetry/stream/status"
-    STREAM_RATE_HZ: float = 30.0
+    STREAM_RATE_HZ: float = TelemetryConstants.PAGE_RATE_HZ
     MAX_CLIENTS: int = 8
-    SLOW_CLIENT_TIMEOUT_S: float = 5.0
     EVENT_NAME: str = "telemetry"
     PACKET_VERSION: int = 1
-    KEEPALIVE_COMMENT: str = "ping"
     THREAD_NAME: str = "SimplyVoiceTelemetryStreamPublisher"
-    HTTP_OK: int = 200
-    HTTP_FORBIDDEN: int = 403
-    HTTP_SERVICE_UNAVAILABLE: int = 503
-    MSG_FORBIDDEN: str = "Host or Origin not allowed for streaming endpoints"
     MSG_CAPACITY: str = "Telemetry stream client limit reached"
-    MSG_CLOSED: str = "Telemetry stream channel closed"
-    MSG_TIMEOUT: str = "No telemetry frame within the keep-alive window"
+    MSG_NOT_MEASURED: str = "The live values could not be read"
+    MSG_NOT_SERIALIZED: str = "The live values could not be put into a message"
+    MSG_UNAVAILABLE: str = "Telemetry stream unavailable"
+    MSG_STATUS: str = "Telemetry stream status"

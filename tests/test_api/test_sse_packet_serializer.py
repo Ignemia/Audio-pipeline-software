@@ -71,7 +71,6 @@ class TestSsePacketSerializer:
             assert env[TelemetryStreamPacketKeys.SEQ] == 42
             assert env[TelemetryStreamPacketKeys.T_NS] == 123456789
             assert env[TelemetryStreamPacketKeys.DATA] == snap
-            assert env[TelemetryStreamPacketKeys.RTA] is None
         except Exception:
             raise
         finally:

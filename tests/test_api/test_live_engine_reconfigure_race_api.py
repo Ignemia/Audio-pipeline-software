@@ -7,21 +7,22 @@ the gate calibration hand-off, all driven over HTTP while the mock mic keeps fee
 
 import threading
 import time
+from http import HTTPStatus
 from pathlib import Path
 
 import numpy as np
 
 from src.api import ApiResponseKeys
 from src.config import SettingsJsonKeys
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 from tests.support.reconfigure_race_constants import ReconfigureRaceConstants as C
 
 
 class TestLiveEngineReconfigureRaceApi:
-    """Repeated engine reconfigure while audio flows never costs a DSP block or the worker."""
+    """Repeated engine reconfigure while audio flows raises no DSP error and keeps the worker."""
 
     @staticmethod
-    def c_FeedLoop(h: M11GateApiHarness, stop: threading.Event) -> bool:
+    def c_FeedLoop(h: ApiHarness, stop: threading.Event) -> bool:
         """Feed tone blocks into whichever mock input stream is current (it changes per restart)."""
         try:
             idx = 0
@@ -40,7 +41,7 @@ class TestLiveEngineReconfigureRaceApi:
             pass
 
     @staticmethod
-    def c_WaitForBlocks(h: M11GateApiHarness, after: int) -> bool:
+    def c_WaitForBlocks(h: ApiHarness, after: int) -> bool:
         """Wait until the worker has processed blocks beyond ``after``."""
         try:
             deadline = time.monotonic() + C.SETTLE_S
@@ -54,9 +55,11 @@ class TestLiveEngineReconfigureRaceApi:
         finally:
             pass
 
-    def test_reconfigure_under_live_audio_loses_no_blocks(self, tmp_path: Path) -> None:
+    def test_reconfigure_under_live_audio_keeps_processing_without_errors(
+        self, tmp_path: Path
+    ) -> None:
         """T-M12-003-03: reconfigure + loopback arming + calibration under audio: 0 DSP errors."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         stop = threading.Event()
         feeder = threading.Thread(target=self.c_FeedLoop, args=(h, stop), daemon=True)
         try:
@@ -87,7 +90,7 @@ class TestLiveEngineReconfigureRaceApi:
                 codes.add(h.m_request_json("GET", C.GATE_NODE_PATH)[0])
                 assert self.c_WaitForBlocks(h, h.m_engine.m_get_blocks_processed())
 
-            assert codes == {C.HTTP_OK}
+            assert codes == {HTTPStatus.OK}
             assert h.m_engine.m_is_running()
             worker = h.m_engine.m_worker_thread
             assert worker is not None and worker.is_alive()

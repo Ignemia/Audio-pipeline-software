@@ -6,7 +6,15 @@ from typing import Any
 
 import pytest
 
-from src.audio import AudioEngineConfig, AudioEngineConstants, AudioEngineStatus
+from src.audio import (
+    AudioDeviceInfo,
+    AudioEngineConfig,
+    AudioEngineConstants,
+    AudioEngineStatus,
+    ReconfigureOutcome,
+)
+from src.config import SettingsDocumentEditor
+from src.dsp_core import ServiceResult
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.mic_reconnect_rig import MicReconnectRig
 
@@ -44,13 +52,50 @@ class TestInputReconnectPass:
         finally:
             rig.m_close()
 
+    def test_a_fault_in_every_block_is_not_a_lost_mic(self, tmp_path: Path) -> None:
+        """The mic delivers and the processing fails: the engine goes on and shows the fault."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            assert rig.m_engine.m_start().m_is_ok()
+            for _ in range(5):
+                assert rig.m_engine.m_record_dsp_error(ValueError("broken block"))
+                assert rig.m_pass.m_run() == 0
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
     def test_stalled_mic_is_reported_lost(self, tmp_path: Path) -> None:
         """Two passes without a processed block stop the engine with status INPUT_LOST."""
         rig = MicReconnectRig(tmp_path)
         try:
             assert self.s_LoseMic(rig)
             assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
-            assert rig.m_pass.m_get_lost_device_name() == MicReconnectRig.MIC_NAME
+            assert rig.m_pass.m_run() == 1  # reopens the microphone it remembered
+            index = rig.m_engine.m_get_config().m_input_device_index
+            assert index is not None
+            device = rig.m_discovery.m_find_device_by_index(index).m_get_data()
+            assert device is not None and device.m_name == MicReconnectRig.MIC_NAME
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
+    def test_the_mic_comes_back_through_its_own_sound_system(self, tmp_path: Path) -> None:
+        """Without WASAPI a mic is listed once per system; the first one is not always its own."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            rig.m_backend.m_host_apis = [{"name": "MME"}, {"name": "Windows DirectSound"}]
+            rig.m_backend.m_devices = [
+                {"name": MicReconnectRig.MIC_NAME, "hostapi": system, "max_input_channels": 1}
+                for system in (0, 1)
+            ]
+            assert rig.m_discovery.m_scan_devices().m_is_ok()
+            assert self.s_LoseMic(rig)  # the one with index 1
+            assert rig.m_pass.m_run() == 1
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
+            assert rig.m_engine.m_get_config().m_input_device_index == 1
         except Exception:
             raise
         finally:
@@ -82,8 +127,7 @@ class TestInputReconnectPass:
             new_idx = rig.m_replug_shifted()
             assert rig.m_pass.m_run() == 1
             assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
-            assert rig.m_engine.m_get_config().m_get_input_device_index() == new_idx
-            assert rig.m_pass.m_get_lost_device_name() == ""
+            assert rig.m_engine.m_get_config().m_input_device_index == new_idx
             assert rig.m_feed_block()
             assert rig.m_pass.m_run() == 0
         except Exception:
@@ -135,20 +179,19 @@ class TestInputReconnectPass:
             other = next(
                 d
                 for d in rig.m_discovery.m_get_input_devices()
-                if d.m_get_name() != MicReconnectRig.MIC_NAME
+                if d.m_name != MicReconnectRig.MIC_NAME
             )
-            cfg = AudioEngineConfig(input_device_index=other.m_get_index())
+            cfg = AudioEngineConfig(m_input_device_index=other.m_index)
             assert rig.m_engine.m_reconfigure(cfg).m_is_ok()
             assert rig.m_feed_block()
             assert rig.m_pass.m_run() == 0
-            assert rig.m_pass.m_get_lost_device_name() == ""
             rig.m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
             assert rig.m_pass.m_run() == 1
             assert rig.m_engine.m_is_running()
-            current = rig.m_engine.m_get_config().m_get_input_device_index()
+            current = rig.m_engine.m_get_config().m_input_device_index
             assert current is not None
             found = rig.m_discovery.m_find_device_by_index(current).m_get_data()
-            assert found is not None and found.m_get_name() == other.m_get_name()
+            assert found is not None and found.m_name == other.m_name
         except Exception:
             raise
         finally:
@@ -175,25 +218,26 @@ class TestInputReconnectPass:
             if already_lost:
                 rig.m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
                 assert rig.m_pass.m_run() == 1
-                assert rig.m_pass.m_get_lost_device_name() == MicReconnectRig.MIC_NAME
             other = next(
                 d
                 for d in rig.m_discovery.m_get_input_devices()
-                if d.m_get_name() != MicReconnectRig.MIC_NAME
+                if d.m_name != MicReconnectRig.MIC_NAME
             )
-            cfg = AudioEngineConfig(input_device_index=other.m_get_index())
-            assert rig.m_engine.m_reconfigure(cfg, is_saved=is_saved).m_is_err()
+            cfg = AudioEngineConfig(m_input_device_index=other.m_index)
+            engine = rig.m_engine
+            change = engine.m_reconfigure_saved if is_saved else engine.m_reconfigure
+            assert change(cfg).m_get_data() == ReconfigureOutcome.DEFERRED
             assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
             gate.set()
             worker.join(timeout=EngineCommandTestConstants.WAIT_S)
             assert rig.m_pass.m_run() == 1
             assert rig.m_engine.m_is_running()
-            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            index = rig.m_engine.m_get_config().m_input_device_index
             assert index is not None
             device = rig.m_discovery.m_find_device_by_index(index).m_get_data()
             assert device is not None
-            expected = other.m_get_name() if is_saved else MicReconnectRig.MIC_NAME
-            assert device.m_get_name() == expected
+            expected = other.m_name if is_saved else MicReconnectRig.MIC_NAME
+            assert device.m_name == expected
         except Exception:
             raise
         finally:
@@ -205,7 +249,7 @@ class TestInputReconnectPass:
         """A forced device scan that first changes the world the way a refresh may find it."""
         try:
 
-            def scan() -> object:
+            def scan() -> ServiceResult[list[AudioDeviceInfo]]:
                 """Unplug or shift the mic, then rescan like POST /api/devices/refresh does."""
                 if change == "unplug":
                     rig.m_unplug()
@@ -213,7 +257,7 @@ class TestInputReconnectPass:
                     rig.m_replug_shifted()
                 elif change == "crash":
                     raise OSError("scan failed")
-                return rig.m_discovery.m_scan_devices(force_refresh=True)
+                return rig.m_discovery.m_restart_backend_and_scan()
 
             return scan
         except Exception:
@@ -229,14 +273,56 @@ class TestInputReconnectPass:
         rig = MicReconnectRig(tmp_path)
         try:
             assert rig.m_engine.m_start().m_is_ok() and rig.m_feed_block()
-            old_index = rig.m_engine.m_get_config().m_get_input_device_index()
+            old_index = rig.m_engine.m_get_config().m_input_device_index
             rig.m_pass.m_run_refresh(self.c_Scan(rig, "shift" if change == "shift" else "same"))
             assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
-            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            index = rig.m_engine.m_get_config().m_input_device_index
             assert index is not None and (index != old_index) is (change == "shift")
             found = rig.m_discovery.m_find_device_by_index(index).m_get_data()
-            assert found is not None and found.m_get_name() == MicReconnectRig.MIC_NAME
+            assert found is not None and found.m_name == MicReconnectRig.MIC_NAME
             assert rig.m_feed_block()
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
+    @pytest.mark.parametrize("was_lost", [False, True])
+    def test_mic_chosen_during_the_scan_is_kept(self, tmp_path: Path, was_lost: bool) -> None:
+        """PUT /api/global does not wait for the scan: its microphone wins over the old one."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            if was_lost:
+                assert self.s_LoseMic(rig)
+            else:
+                assert rig.m_engine.m_start().m_is_ok() and rig.m_feed_block()
+            other = next(
+                d
+                for d in rig.m_discovery.m_get_input_devices()
+                if d.m_name != MicReconnectRig.MIC_NAME
+            )
+
+            def Choose_During_Scan() -> ServiceResult[list[AudioDeviceInfo]]:
+                """Open and save the other microphone while the devices are scanned."""
+                try:
+                    found = rig.m_discovery.m_restart_backend_and_scan()
+                    cfg = AudioEngineConfig(m_input_device_index=other.m_index)
+                    assert rig.m_engine.m_reconfigure(cfg).m_is_ok()
+                    patch: dict[str, object] = {"input_device_name": other.m_name}
+                    assert rig.m_store.m_update_document(
+                        lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, patch)
+                    ).m_is_ok()
+                    return found
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            rig.m_pass.m_run_refresh(Choose_During_Scan)
+            assert rig.m_engine.m_is_running()
+            index = rig.m_engine.m_get_config().m_input_device_index
+            assert index is not None
+            device = rig.m_discovery.m_find_device_by_index(index).m_get_data()
+            assert device is not None and device.m_name == other.m_name
         except Exception:
             raise
         finally:
@@ -252,6 +338,24 @@ class TestInputReconnectPass:
             assert rig.m_pass.m_run() == 1 and not rig.m_engine.m_is_running()
             rig.m_replug_shifted()
             assert rig.m_pass.m_run() == 1 and rig.m_engine.m_is_running()
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
+    def test_refresh_reopens_a_lost_mic_that_is_back(self, tmp_path: Path) -> None:
+        """The list shows the mic again, so its sound comes back now, not after the next wait."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            assert self.s_LoseMic(rig)
+            rig.m_unplug()
+            assert rig.m_pass.m_run() == 1 and not rig.m_engine.m_is_running()
+            rig.m_pass.m_run_refresh(self.c_Scan(rig, "shift"))
+            assert rig.m_engine.m_is_running() and rig.m_feed_block()
+            index = rig.m_engine.m_get_config().m_input_device_index
+            assert index is not None
+            found = rig.m_discovery.m_find_device_by_index(index).m_get_data()
+            assert found is not None and found.m_name == MicReconnectRig.MIC_NAME
         except Exception:
             raise
         finally:
@@ -277,6 +381,60 @@ class TestInputReconnectPass:
             with pytest.raises(RuntimeError, match="scan failed"):
                 rig.m_pass.m_run_refresh(self.c_Scan(rig, "crash"))
             assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
+    def test_failed_switch_without_a_way_back_is_retried(self, tmp_path: Path) -> None:
+        """New mic refused and the old one busy: say so, keep waiting and reopen the old one."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            assert rig.m_engine.m_start().m_is_ok()
+            old_config = rig.m_engine.m_get_config()
+            old_index = old_config.m_input_device_index
+            assert old_index is not None
+            refused = rig.m_stack.m_factory.m_fail_device_indices
+            refused.update((old_index, 2))
+
+            res = rig.m_engine.m_reconfigure(AudioEngineConfig(m_input_device_index=2))
+
+            assert res.m_is_err()
+            assert res.m_get_data() == ReconfigureOutcome.STOPPED
+            assert res.m_get_message().startswith(AudioEngineConstants.MSG_ROLLBACK_FAILED)
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
+            assert rig.m_engine.m_get_config() == old_config
+            assert rig.m_pass.m_run() == 1
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
+
+            refused.clear()
+            assert rig.m_pass.m_run() == 1
+            assert rig.m_engine.m_is_running()
+            assert rig.m_engine.m_get_config().m_input_device_index == old_index
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
+    def test_a_crashing_pass_raises(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A pass that fails must not answer 0, or the supervisor never backs off."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+
+            def Break_Status() -> object:
+                """Fail where the pass reads the engine."""
+                try:
+                    raise OSError("engine gone")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(rig.m_engine, "m_get_status", Break_Status)
+            with pytest.raises(RuntimeError, match="engine gone"):
+                rig.m_pass.m_run()
         except Exception:
             raise
         finally:

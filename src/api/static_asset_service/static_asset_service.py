@@ -4,6 +4,7 @@ from pathlib import Path
 
 from src.api.http_server_constants import HttpServerConstants
 from src.api.mime_type_catalog import MimeTypeCatalog
+from src.common import UrlPath
 
 
 class StaticAssetService:
@@ -18,20 +19,11 @@ class StaticAssetService:
         finally:
             pass
 
-    def m_get_root_dir(self) -> Path:
-        """Return the resolved root directory."""
-        try:
-            return self.__m_root_dir
-        except Exception:
-            return self.__m_root_dir
-        finally:
-            pass
-
     def m_resolve_asset_path(self, url_path: str) -> Path | None:
         """Sanitize url_path and resolve to an absolute path within root_dir, or return None."""
         try:
-            clean_path = url_path.split("?")[0].split("#")[0].strip()
-            if clean_path in ("", "/"):
+            clean_path = UrlPath.s_Clean(url_path.strip())
+            if clean_path == "/":
                 clean_path = HttpServerConstants.DEFAULT_INDEX_FILE
 
             rel_path = clean_path.lstrip("/\\")
@@ -60,14 +52,5 @@ class StaticAssetService:
             return MimeTypeCatalog.s_GetMimeForExtension(asset_path.suffix)
         except Exception:
             return MimeTypeCatalog.DEFAULT_MIME
-        finally:
-            pass
-
-    def m_asset_exists(self, url_path: str) -> bool:
-        """Check whether an asset exists without loading its contents."""
-        try:
-            return self.m_resolve_asset_path(url_path) is not None
-        except Exception:
-            return False
         finally:
             pass

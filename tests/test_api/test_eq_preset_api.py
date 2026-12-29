@@ -7,7 +7,8 @@ from typing import Any
 import pytest
 
 from src.config import EqPresetLibraryConstants as Rules
-from tests.support.eq_preset_api_harness import EqPresetApiHarness
+from src.config import RuntimeEnvironmentMode
+from tests.support.api_harness import ApiHarness
 from tests.support.eq_preset_library_rig import EqPresetLibraryRig as Rig
 from tests.support.eq_preset_plan_table import EqPresetPlanTable as Plan
 
@@ -21,9 +22,11 @@ class TestEqPresetApi:
     @pytest.fixture(autouse=True)
     def m_serve(self, tmp_path: Path) -> Iterator[bool]:
         """One server per test."""
-        started = EqPresetApiHarness(tmp_path)
+        started = ApiHarness(
+            tmp_path / "config", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+        )
         try:
-            self.m_harness: EqPresetApiHarness = started
+            self.m_harness: ApiHarness = started
             yield True
         except Exception:
             raise
@@ -31,10 +34,10 @@ class TestEqPresetApi:
             started.m_shutdown()
 
     @staticmethod
-    def c_Save(harness: EqPresetApiHarness, title: str) -> tuple[str, Any]:
+    def c_Save(harness: ApiHarness, title: str) -> tuple[str, Any]:
         """POST a curve; return the new id and the data."""
         try:
-            status, reply = harness.m_call(
+            status, reply = harness.m_request_json(
                 "POST", ROUTE, {"title": title, "curve": Rig.s_Curve()}
             )
             assert status == 200, reply
@@ -48,7 +51,7 @@ class TestEqPresetApi:
         """Order, titles, the note, the curves and the fifteen frequencies."""
         try:
             harness = self.m_harness
-            status, reply = harness.m_call("GET", ROUTE)
+            status, reply = harness.m_request_json("GET", ROUTE)
             data = reply["data"]
             assert status == 200
             assert set(data) == {"frequencies", "presets", "own"}
@@ -84,16 +87,16 @@ class TestEqPresetApi:
             ]
             assert len(data["presets"]) == 10
             item = f"{ROUTE}/{preset_id}"
-            status, reply = harness.m_call("PUT", item, {"title": "Ours", "hidden": True})
+            status, reply = harness.m_request_json("PUT", item, {"title": "Ours", "hidden": True})
             assert status == 200
             assert reply["data"]["own"][0]["title"] == "Ours"
             assert reply["data"]["own"][0]["hidden"] is True
-            status, reply = harness.m_call("PUT", f"{ROUTE}/walkie", {"hidden": True})
+            status, reply = harness.m_request_json("PUT", f"{ROUTE}/walkie", {"hidden": True})
             assert status == 200
             assert [p["id"] for p in reply["data"]["presets"] if p["hidden"]] == ["walkie"]
-            status, reply = harness.m_call("DELETE", item)
+            status, reply = harness.m_request_json("DELETE", item)
             assert status == 200 and reply["data"]["own"] == []
-            assert harness.m_call("GET", ROUTE)[1]["data"]["own"] == []
+            assert harness.m_request_json("GET", ROUTE)[1]["data"]["own"] == []
         except Exception:
             raise
         finally:
@@ -129,7 +132,7 @@ class TestEqPresetApi:
         """Plain English errors, 400 or 404."""
         try:
             harness = self.m_harness
-            got, reply = harness.m_call(method, path, body)
+            got, reply = harness.m_request_json(method, path, body)
             assert (got, reply["message"]) == (status, message)
         except Exception:
             raise
@@ -140,8 +143,8 @@ class TestEqPresetApi:
         """The router's own answers apply."""
         try:
             harness = self.m_harness
-            assert harness.m_call("POST", ROUTE, b"{nope")[0] == 400
-            assert harness.m_call("DELETE", ROUTE)[0] == 405
+            assert harness.m_request_json("POST", ROUTE, b"{nope")[0] == 400
+            assert harness.m_request_json("DELETE", ROUTE)[0] == 405
         except Exception:
             raise
         finally:
@@ -153,7 +156,7 @@ class TestEqPresetApi:
             harness = self.m_harness
             for number in range(50):
                 self.c_Save(harness, f"Preset {number}")
-            status, reply = harness.m_call(
+            status, reply = harness.m_request_json(
                 "POST", ROUTE, {"title": "More", "curve": Rig.s_Curve()}
             )
             assert (status, reply["message"]) == (400, Rules.MSG_LIMIT)
@@ -174,8 +177,8 @@ class TestEqPresetApi:
                 ("DELETE", item, None),
             )
             for method, path, body in calls:
-                assert harness.m_call(method, path, body, origin=FOREIGN)[0] == 403
-            own = harness.m_call("GET", ROUTE)[1]["data"]["own"]
+                assert harness.m_request_json(method, path, body, origin=FOREIGN)[0] == 403
+            own = harness.m_request_json("GET", ROUTE)[1]["data"]["own"]
             assert [p["title"] for p in own] == ["Mine"]
         except Exception:
             raise
@@ -187,24 +190,24 @@ class TestEqPresetApi:
         try:
             harness = self.m_harness
             preset_id, _ = self.c_Save(harness, "Mine")
-            document = harness.m_call("GET", "/api/settings")[1]["data"]["settings"]
+            document = harness.m_request_json("GET", "/api/settings")[1]["data"]["settings"]
             assert document["eq_presets"]["own"][0]["id"] == preset_id
             del document["eq_presets"]
-            status, reply = harness.m_call("PUT", "/api/settings", document)
+            status, reply = harness.m_request_json("PUT", "/api/settings", document)
             assert status == 200, reply
-            assert harness.m_call("GET", ROUTE)[1]["data"]["own"][0]["id"] == preset_id
+            assert harness.m_request_json("GET", ROUTE)[1]["data"]["own"][0]["id"] == preset_id
             document["eq_presets"] = {"own": ["junk"]}
-            assert harness.m_call("PUT", "/api/settings", document)[0] == 400
-            exported = harness.m_call("GET", "/api/settings/export")[1]["data"]["document"]
-            assert harness.m_call("PUT", f"{ROUTE}/walkie", {"hidden": True})[0] == 200
-            assert harness.m_call("POST", "/api/settings/reset")[0] == 200
-            kept = harness.m_call("GET", ROUTE)[1]["data"]
+            assert harness.m_request_json("PUT", "/api/settings", document)[0] == 400
+            exported = harness.m_request_json("GET", "/api/settings/export")[1]["data"]["document"]
+            assert harness.m_request_json("PUT", f"{ROUTE}/walkie", {"hidden": True})[0] == 200
+            assert harness.m_request_json("POST", "/api/settings/reset")[0] == 200
+            kept = harness.m_request_json("GET", ROUTE)[1]["data"]
             assert [own["id"] for own in kept["own"]] == [preset_id]
             assert [p["id"] for p in kept["presets"] if p["hidden"]] == ["walkie"]
-            assert harness.m_call("DELETE", f"{ROUTE}/{preset_id}")[0] == 200
-            status, reply = harness.m_call("POST", "/api/settings/import", exported)
+            assert harness.m_request_json("DELETE", f"{ROUTE}/{preset_id}")[0] == 200
+            status, reply = harness.m_request_json("POST", "/api/settings/import", exported)
             assert status == 200, reply
-            assert harness.m_call("GET", ROUTE)[1]["data"]["own"][0]["id"] == preset_id
+            assert harness.m_request_json("GET", ROUTE)[1]["data"]["own"][0]["id"] == preset_id
         except Exception:
             raise
         finally:
@@ -215,12 +218,12 @@ class TestEqPresetApi:
         try:
             harness = self.m_harness
             for reference in ("radio:low", None):
-                status, _ = harness.m_base.m_request_json(
+                status, _ = harness.m_request_json(
                     "PUT", "/api/nodes/eq", {"active_preset": reference}
                 )
                 assert status == 200
-                nodes = harness.m_call("GET", "/api/settings")[1]["data"]["settings"]["nodes"]
-                assert nodes["eq"]["active_preset"] == reference
+                saved = harness.m_request_json("GET", "/api/settings")[1]["data"]["settings"]
+                assert saved["nodes"]["eq"]["active_preset"] == reference
         except Exception:
             raise
         finally:

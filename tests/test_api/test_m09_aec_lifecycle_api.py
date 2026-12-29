@@ -1,60 +1,48 @@
-"""M09 AEC lifecycle, basic-mode override, telemetry state, and static UI contract tests."""
+"""M09 AEC lifecycle, basic-mode override and telemetry state tests."""
 
 import time
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pytest
 
 from src.dsp_core import NodeIds
-from src.dsp_graph import GraphConstants
 from src.dsp_nodes.aec import (
     AecOperatingState,
     AecParamKeys,
     AecTelemetryKeys,
     EchoCancellationNode,
 )
-from tests.support.m09_api_harness import M09ApiHarness
+from src.dsp_nodes.mic_input import MicInputNode
+from tests.support.api_harness import ApiHarness
 
 
 class TestM09AecLifecycleApi:
-    """Lifecycle, basic macro override, telemetry idle state, and UI contracts for M09 AEC."""
-
-    def test_ui_static_contracts_for_m09_aec_and_live_toggles(self) -> None:
-        """Verify Vue/TS webapp exposes #node-aec, echo burst player, and live toggle hooks."""
-        try:
-            src_dir = Path(__file__).resolve().parents[2] / "frontend" / "webapp" / "src"
-            combined = "\n".join(
-                p.read_text(encoding="utf-8")
-                for ext in ("*.ts", "*.vue")
-                for p in sorted(src_dir.rglob(ext))
-            )
-
-            for token in (
-                "node-aec",
-                "mon-btn-${meta.id}",
-                "stat-aec-erle",
-                "class AecEchoTestBurstPlayer",
-                "syncLoopbackDevice(",
-                "cancelSpeakerLoop",
-                "dereverbEnabled",
-                "gainSmoothMs",
-                "btn-aec-echo-burst",
-                "MonitorRingProcessor",
-                "aecStrength",
-            ):
-                assert token in combined, f"Missing frontend token: {token}"
-        except Exception:
-            raise
-        finally:
-            pass
+    """Lifecycle, basic macro override, telemetry idle state for M09 AEC."""
 
     def test_basic_mode_zero_strength_overrides_stale_adv_keys_and_bypasses_cleanly(
-        self, tmp_path: Path
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Basic mode aecStrength=0 overrides stale Advanced keys & stops loopback."""
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        heard: list[np.ndarray] = []  # what the mic input handed on, block by block
+        run_core = MicInputNode.m_process_core
+
+        def record_core(node: MicInputNode, audio_buffer: np.ndarray) -> np.ndarray:
+            """Run the mic input and keep a copy of its output."""
+            try:
+                output = run_core(node, audio_buffer)
+                heard.append(output.copy())
+                return output
+            except Exception:
+                raise
+            finally:
+                pass
+
+        monkeypatch.setattr(MicInputNode, "m_process_core", record_core)
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
+            assert h.m_engine.m_start().m_is_ok()
             assert (
                 h.m_request_json(
                     "POST",
@@ -78,7 +66,7 @@ class TestM09AecLifecycleApi:
                 "params": {
                     AecParamKeys.CANCEL_SPEAKER_LOOP: True,
                     AecParamKeys.AEC_STRENGTH: 0.0,
-                    AecParamKeys.STEP_SIZE: 0.45,
+                    AecParamKeys.STEP_SIZE: 0.7425,
                     AecParamKeys.DTD_SENSITIVITY: 0.55,
                     AecParamKeys.RES_DEPTH_DB: 18.0,
                     AecParamKeys.DEREVERB_ENABLED: False,
@@ -98,13 +86,7 @@ class TestM09AecLifecycleApi:
             t = np.arange(128, dtype=np.float32) / 48000.0
             sig = (0.3 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
             out = h.m_pipeline.m_process_block(sig, far_end_reference=sig, ref_has_signal=True)
-            in_node: Any = h.m_graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
-            assert in_node is not None
-            np.testing.assert_allclose(
-                out.m_get_master_buffer(),
-                in_node.m_get_last_output_buffer()[:128],
-                atol=1e-7,
-            )
+            np.testing.assert_allclose(out.m_master_buffer, heard[-1][:128], atol=1e-7)
         except Exception:
             raise
         finally:
@@ -114,7 +96,7 @@ class TestM09AecLifecycleApi:
         self, tmp_path: Path
     ) -> None:
         """Changing global buffer size or restarting engine re-arms WASAPI loopback."""
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
                 h.m_request_json(
@@ -130,7 +112,8 @@ class TestM09AecLifecycleApi:
                 )[0]
                 == 200
             )
-            assert h.m_loopback_service.m_is_enabled() is True
+            assert h.m_engine.m_is_loopback_wanted() is True
+            assert h.m_loopback_service.m_is_enabled() is False  # not before the engine runs
 
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.m_engine.m_is_running() is True
@@ -149,11 +132,41 @@ class TestM09AecLifecycleApi:
         finally:
             h.m_shutdown()
 
+    def test_solo_of_an_unwired_aec_keeps_its_reference_over_a_settings_save(
+        self, tmp_path: Path
+    ) -> None:
+        """A full save, an import or a restart decides about speaker capture like the solo did."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            bare = {
+                "edges": [{"source_id": "input", "target_id": "output"}],
+                "active_nodes": ["input", "aec", "output"],
+            }
+            assert h.m_request_json("POST", "/api/graph/edges", bare)[0] == 200
+            assert h.m_loopback_service.m_is_enabled() is False
+            assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
+            solo = {"selected_node_ids": ["aec"]}
+            assert h.m_request_json("POST", "/api/audition", solo)[0] == 200
+            assert h.m_loopback_service.m_is_enabled() is True
+
+            document = h.m_request_json("GET", "/api/settings")[1]["data"]["settings"]
+            assert h.m_request_json("PUT", "/api/settings", document)[0] == 200
+            assert h.m_loopback_service.m_is_enabled() is True
+
+            assert h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[
+                0
+            ] == 200
+            assert h.m_loopback_service.m_is_enabled() is False
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
     def test_aec_telemetry_exposes_idle_no_ref_state_and_howl_metric(
         self, tmp_path: Path
     ) -> None:
         """Telemetry reports IDLE_NO_REF and howl_bins_suppressed=0 when speaker loopback silent."""
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.m_stream_factory.m_last_stream is not None

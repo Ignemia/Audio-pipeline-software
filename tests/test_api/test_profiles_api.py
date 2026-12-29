@@ -2,7 +2,6 @@
 
 import json
 import threading
-import time
 from pathlib import Path
 from typing import Any
 
@@ -11,12 +10,19 @@ import pytest
 from src.api import ApiRouter
 from src.api.enums import HttpMethod
 from src.app import SettingsApiWiring
-from src.config import EqPresetLibraryService, RuntimeEnvironmentPolicy, UsageProfileCatalog
+from src.config import (
+    EqPresetLibraryService,
+    RuntimeEnvironmentMode,
+    RuntimeEnvironmentPolicy,
+    UsageProfileCatalog,
+)
+from src.dsp_core import NodeIds
+from tests.support.api_harness import ApiHarness
 from tests.support.eq_preset_library_rig import EqPresetLibraryRig
-from tests.support.persistent_api_harness import PersistentApiHarness
+from tests.support.wait_reporting_lock import WaitReportingLock
 
 APPLY: str = "/api/profiles/apply"
-HEAD_START_SEC: float = 0.3
+WAIT_SEC: float = 5.0
 
 
 class TestProfilesApi:
@@ -24,10 +30,13 @@ class TestProfilesApi:
 
     def test_a_profile_never_undoes_a_change_made_meanwhile(self, tmp_path: Path) -> None:
         """A preset saved by the writer before it must still be there after the profile."""
-        harness = PersistentApiHarness(tmp_path / "config", tmp_path / "rec")
+        harness = ApiHarness(
+            tmp_path / "config", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+        )
         try:
             router = ApiRouter()
-            write_lock = threading.RLock()
+            write_lock = WaitReportingLock()
+            shared_lock: Any = write_lock
             assert SettingsApiWiring.s_Register(
                 router,
                 harness.m_state_store,
@@ -35,9 +44,9 @@ class TestProfilesApi:
                 harness.m_graph,
                 RuntimeEnvironmentPolicy(),
                 lambda: True,
-                write_lock,
+                shared_lock,
             )
-            profile = UsageProfileCatalog.s_List()[0]["id"]
+            profile = next(iter(UsageProfileCatalog.s_Profiles())).value
             statuses: list[int] = []
 
             def apply_profile() -> bool:
@@ -54,7 +63,7 @@ class TestProfilesApi:
             worker = threading.Thread(target=apply_profile)
             with write_lock:
                 worker.start()
-                time.sleep(HEAD_START_SEC)
+                assert write_lock.m_waiting.wait(WAIT_SEC), "the profile did not wait its turn"
                 library = EqPresetLibraryService(harness.m_state_store)
                 assert library.m_save("Mine", EqPresetLibraryRig.s_Curve()).m_is_ok()
             worker.join(timeout=10)
@@ -68,7 +77,9 @@ class TestProfilesApi:
 
     def test_profiles_apply_to_the_live_chain(self, tmp_path: Path) -> None:
         """Every profile passes the checks of the real nodes; wrong input changes nothing."""
-        harness = PersistentApiHarness(tmp_path / "config", tmp_path / "rec")
+        harness = ApiHarness(
+            tmp_path / "config", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+        )
         try:
             router = ApiRouter()
             assert SettingsApiWiring.s_Register(
@@ -86,8 +97,12 @@ class TestProfilesApi:
             for item in listed["profiles"]:
                 status, _ = self.c_Send(router, HttpMethod.POST, APPLY, {"profile": item["id"]})
                 assert status == 200, item["id"]
-                edges = harness.m_graph.m_get_edges()
-                assert len(edges) == len(self.c_Chain(item["id"])) + 1
+                nodes = list(self.c_Chain(item["id"]))
+                assert self.c_AssertApplied(router, harness, item["id"], nodes)
+            earbuds: dict[str, object] = {"profile": "calls_and_care", "earbuds": True}
+            assert self.c_Send(router, HttpMethod.POST, APPLY, earbuds)[0] == 200
+            without_echo = [n for n in self.c_Chain("calls_and_care") if n != NodeIds.AEC]
+            assert self.c_AssertApplied(router, harness, "calls_and_care", without_echo)
             before = harness.m_state_store.m_get_state_dict()
             wrong: tuple[dict[str, object], ...] = (
                 {},
@@ -102,6 +117,25 @@ class TestProfilesApi:
             raise
         finally:
             harness.m_shutdown()
+
+    @staticmethod
+    def c_AssertApplied(
+        router: ApiRouter, harness: ApiHarness, profile_id: str, nodes: list[str]
+    ) -> bool:
+        """The profile is named as current and its nodes are wired in a row, in this order."""
+        try:
+            listed = TestProfilesApi.c_Send(router, HttpMethod.GET, "/api/profiles")[1]
+            assert listed["current"] == profile_id
+            order = [NodeIds.INPUT, *nodes, NodeIds.OUTPUT]
+            edges = harness.m_graph.m_get_edges()
+            wires = {(edge.m_source_id, edge.m_target_id) for edge in edges}
+            assert len(edges) == len(order) - 1, profile_id
+            assert wires == set(zip(order, order[1:], strict=False)), profile_id
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
 
     @staticmethod
     def c_Send(
@@ -122,9 +156,11 @@ class TestProfilesApi:
     def c_Chain(profile_id: str) -> dict[str, dict[str, object]]:
         """Return the nodes a profile puts between microphone and output."""
         try:
-            for profile in UsageProfileCatalog.TEXTS:
+            for profile in UsageProfileCatalog.s_Profiles():
                 if profile.value == profile_id:
-                    return UsageProfileCatalog.s_Get(profile)
+                    nodes = UsageProfileCatalog.s_Get(profile).m_get_data()
+                    assert nodes is not None
+                    return nodes
             pytest.fail(profile_id)
         except Exception:
             raise

@@ -1,11 +1,13 @@
 """Central REST route registry and dispatcher returning (http_status, response_dict)."""
 
 import json
+import math
 
 from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.enums import HttpMethod
 from src.api.http_status_mapper import HttpStatusMapper
+from src.common import UrlPath
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -31,24 +33,6 @@ class ApiRouter:
         finally:
             pass
 
-    def m_get_routes(self) -> list[ApiRoute]:
-        """Return shallow copy of registered ApiRoute entries."""
-        try:
-            return list(self.m_routes)
-        except Exception:
-            return []
-        finally:
-            pass
-
-    def m_get_route_count(self) -> int:
-        """Return number of registered API routes."""
-        try:
-            return len(self.m_routes)
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_has_path(self, clean_path: str) -> bool:
         """Return True if any registered route matches clean_path under any HTTP method."""
         try:
@@ -58,11 +42,37 @@ class ApiRouter:
         finally:
             pass
 
+    def m_find_route(self, method: HttpMethod, raw_path: str) -> ApiRoute | None:
+        """Return the route that answers ``method`` on ``raw_path``, or None without one."""
+        try:
+            clean_path = UrlPath.s_Clean(raw_path)
+            for route in self.m_routes:
+                if route.m_match(method, clean_path) is not None:
+                    return route
+            return None
+        except Exception:
+            return None
+        finally:
+            pass
+
     @staticmethod
     def c_RejectNonFiniteConstant(raw_token: str) -> object:
         """Reject non-standard NaN/Infinity JSON constants cleanly."""
         try:
             raise ValueError(f"{ApiRouteConstants.MSG_NON_FINITE_JSON}: {raw_token}")
+        except ValueError:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_ParseFiniteFloat(raw_token: str) -> float:
+        """Read a JSON number; one too large for a float (1e999) is refused like Infinity."""
+        try:
+            number = float(raw_token)
+            if not math.isfinite(number):
+                raise ValueError(f"{ApiRouteConstants.MSG_NON_FINITE_JSON}: {raw_token}")
+            return number
         except ValueError:
             raise
         finally:
@@ -86,6 +96,7 @@ class ApiRouter:
                 decoded = json.loads(
                     body_bytes.decode("utf-8"),
                     parse_constant=self.c_RejectNonFiniteConstant,
+                    parse_float=self.c_ParseFiniteFloat,
                 )
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
                 return ServiceResult.s_Err(
@@ -114,7 +125,7 @@ class ApiRouter:
     ) -> tuple[int, dict[str, object]]:
         """Match route, parse JSON payload, invoke controller, and map result to HTTP status."""
         try:
-            clean_path = raw_path.split("?")[0].split("#")[0].rstrip("/") or "/"
+            clean_path = UrlPath.s_Clean(raw_path)
 
             decode_res = self.__m_decode_json_body(method, body_bytes)
             payload = decode_res.m_get_data()
@@ -144,7 +155,7 @@ class ApiRouter:
 
             err_404: ServiceResult[dict[str, object]] = ServiceResult.s_Err(
                 f"{ApiRouteConstants.MSG_ENDPOINT_NOT_FOUND}: {clean_path}",
-                code=StatusCode.ERROR,
+                code=StatusCode.NOT_FOUND,
             )
             return (ApiRouteConstants.HTTP_NOT_FOUND, err_404.m_to_dict())
         except Exception as exc:
