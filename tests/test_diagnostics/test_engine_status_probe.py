@@ -1,6 +1,8 @@
 """Unit tests for EngineStatusProbe (audio-side visibility through public engine getters)."""
 
 import gc
+import threading
+import time
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import create_autospec
@@ -181,16 +183,27 @@ class TestEngineStatusProbe:
             pass
 
     def test_thread_start_and_stop_are_clean(self, tmp_path: Path) -> None:
-        """The probe thread starts once and joins within a second."""
+        """One probe thread starts, polls on its own and is gone after the stop."""
+        probe = self.c_Probe(FakeEngineStatusView(), interval_s=0.02)
         try:
-            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
-            probe = self.c_Probe(FakeEngineStatusView(), interval_s=0.02)
+            logs = tmp_path / "logs"
+            RuntimeLog.s_Configure(True, logs, flush_interval_s=300.0)
             assert probe.m_start()
             assert probe.m_start()
+            deadline = time.monotonic() + 10.0
+            while "engine baseline" not in self.c_Text(logs) and time.monotonic() < deadline:
+                time.sleep(0.01)
+                RuntimeLog.s_Flush()
+            assert "engine baseline" in self.c_Text(logs)
+            names = [thread.name for thread in threading.enumerate()]
+            assert names.count(EngineStatusProbe.THREAD_NAME) == 1
             assert probe.m_stop()
+            names = [thread.name for thread in threading.enumerate()]
+            assert EngineStatusProbe.THREAD_NAME not in names
         except Exception:
             raise
         finally:
+            probe.m_stop()
             RuntimeLog.s_Shutdown()
 
     def test_output_sink_underruns_deadline_misses_and_device_changes_are_logged(

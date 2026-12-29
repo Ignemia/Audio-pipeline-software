@@ -1,6 +1,8 @@
 """Unit tests for TelemetryTraceRecorder (10 Hz JSON-lines trace and recent-packet buffer)."""
 
 import json
+import threading
+import time
 from pathlib import Path
 
 from src.diagnostics import DiagnosticsConstants, ProcessLoadSample, TelemetryTraceRecorder
@@ -54,15 +56,23 @@ class TestTelemetryTraceRecorder:
             pass
 
     def test_thread_start_and_stop(self, tmp_path: Path) -> None:
-        """The recorder thread starts once and joins within a second."""
+        """One recorder thread starts, records on its own and records nothing after the stop."""
+        rec = TelemetryTraceRecorder(FakeTelemetrySource(fresh=True), tmp_path, rate_hz=200.0)
         try:
-            rec = TelemetryTraceRecorder(FakeTelemetrySource(fresh=True), tmp_path, rate_hz=200.0)
             assert rec.m_start() and rec.m_start()
+            deadline = time.monotonic() + 10.0
+            while len(rec.m_get_recent_packets(0)) < 2 and time.monotonic() < deadline:
+                time.sleep(0.005)
+            assert len(rec.m_get_recent_packets(0)) >= 2
+            names = [thread.name for thread in threading.enumerate()]
+            assert names.count(TelemetryTraceRecorder.THREAD_NAME) == 1
             assert rec.m_stop()
+            names = [thread.name for thread in threading.enumerate()]
+            assert TelemetryTraceRecorder.THREAD_NAME not in names
         except Exception:
             raise
         finally:
-            pass
+            rec.m_stop()
 
     def test_extra_provider_adds_a_load_block_to_every_line(self, tmp_path: Path) -> None:
         """The optional provider (process load) is stored as 'load' in the trace line."""
