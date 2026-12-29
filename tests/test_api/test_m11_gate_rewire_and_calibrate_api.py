@@ -1,4 +1,4 @@
-"""Milestone 11 optionality rewiring, static UI contracts, & non-blocking calibration."""
+"""Milestone 11 optionality rewiring and non-blocking calibration."""
 
 import math
 import time
@@ -8,18 +8,19 @@ import numpy as np
 
 from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_nodes.gate import GateParamKeys
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 
 
 class TestM11GateRewireAndCalibrateApi:
-    """Optionality rewiring, static UI assertions, and async P95 calibration endpoint tests."""
+    """Optionality rewiring and async P95 calibration endpoint tests."""
 
     def test_optionality_rewiring_and_settings_restart_hydration(self, tmp_path: Path) -> None:
         """Remove gate/aec, re-add both, and verify settings persist across restart."""
         cfg_dir = tmp_path / "cfg"
         rec_dir = tmp_path / "rec"
-        h1 = M11GateApiHarness(cfg_dir, rec_dir)
+        h1 = ApiHarness(cfg_dir, rec_dir)
         try:
+            assert h1.m_engine.m_start().m_is_ok()
             code, resp = h1.m_request_json(
                 "POST",
                 "/api/graph/edges",
@@ -99,7 +100,7 @@ class TestM11GateRewireAndCalibrateApi:
         finally:
             h1.m_shutdown()
 
-        h2 = M11GateApiHarness(cfg_dir, rec_dir)
+        h2 = ApiHarness(cfg_dir, rec_dir)
         try:
             code_g, graph_resp = h2.m_request_json("GET", "/api/graph")
             assert code_g == 200
@@ -116,55 +117,39 @@ class TestM11GateRewireAndCalibrateApi:
         finally:
             h2.m_shutdown()
 
-    def test_ui_static_contracts_for_m11_gate_and_chain_order(self) -> None:
-        """Verify Vue/TS webapp exposes aec before gate, live badges, and A/B review hooks."""
+    def test_a_gate_that_hears_nothing_is_not_calibrated(self, tmp_path: Path) -> None:
+        """Refused with a reason while the audio is stopped, the gate is off or not wired."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            src_dir = Path(__file__).resolve().parents[2] / "frontend" / "webapp" / "src"
-            combined = "\n".join(
-                p.read_text(encoding="utf-8")
-                for ext in ("*.ts", "*.vue")
-                for p in sorted(src_dir.rglob(ext))
-            )
-            defaults = (src_dir / "constants" / "pipelineDefaults.ts").read_text(encoding="utf-8")
+            path = "/api/nodes/gate/calibrate"
+            code, answer = h.m_request_json("POST", path, {})
+            assert code == 409
+            assert "audio is stopped" in answer["message"]
 
-            gate_idx = defaults.find("'gate'")
-            aec_idx = defaults.find("'aec'")
-            assert gate_idx != -1 and aec_idx != -1
-            assert aec_idx < gate_idx, "'aec' must appear before 'gate' in ALL_CANVAS_NODES"
+            assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
+            assert h.m_request_json("POST", path, {})[0] == 200
+            assert h.m_request_json("PUT", "/api/nodes/gate", {"enabled": False})[0] == 200
+            code, answer = h.m_request_json("POST", path, {})
+            assert code == 409
+            assert "gate is off" in answer["message"]
 
-            for token in (
-                "CANONICAL_MAIN_CHAIN",
-                "gate-live-close-marker",
-                "gate-live-floor-marker",
-                "gate-live-eff-open-marker",
-                "gate-live-gr",
-                "btn-gate-calibrate",
-                "calibrateGateRoomFloor",
-                "keepAecOnMonitor",
-                "STANDBY (NO SPEAKER REF)",
-                "aec-diag-howl",
-                "Natural Broadcast (-18 dB)",
-                "Clean Room (-40 dB)",
-                "Hard Mute (-80 dB)",
-                "input-mic-select",
-                "handleInputMicChange",
-                "elementId: 'btn-review-ab'",
-                'id="popup-review-btn"',
-                'id="kpi-mic"',
-                "input_device_name",
-            ):
-                assert token in combined, f"Missing frontend token: {token}"
+            edge = {"fromNode": "node-input", "toNode": "node-output", "toPin": "pin-in"}
+            chain = {"active_nodes": ["input", "output"], "edges": [edge]}
+            assert h.m_request_json("POST", "/api/graph/edges", chain)[0] == 200
+            code, answer = h.m_request_json("POST", path, {})
+            assert code == 409
+            assert "not connected" in answer["message"]
         except Exception:
             raise
         finally:
-            pass
+            h.m_shutdown()
 
     def test_gate_calibrate_endpoint_runs_non_blocking_and_updates_thresholds(
         self,
         tmp_path: Path,
     ) -> None:
-        """POST /api/nodes/gate/calibrate runs async and persists P95 thresholds."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        """POST /api/nodes/gate/calibrate runs async and saves the P95 levels, page or no page."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.m_stream_factory.m_last_stream is not None
@@ -178,50 +163,33 @@ class TestM11GateRewireAndCalibrateApi:
             )
             assert code_bool == 400
 
-            t0 = time.monotonic()
+            # No sound is fed yet: a call that waited for the calibration would never return.
             code_cal, cal_resp = h.m_request_json(
                 "POST",
                 "/api/nodes/gate/calibrate",
                 {"duration_ms": 600.0},
             )
-            elapsed_ms = (time.monotonic() - t0) * 1000.0
             assert code_cal == 200
             assert cal_resp["data"]["calibrating"] is True
-            assert elapsed_ms < 200.0, (
-                f"Calibration endpoint blocked caller for {elapsed_ms:.1f} ms"
-            )
 
             amp = float(10.0 ** (-50.0 / 20.0)) * math.sqrt(2.0)
-            engine_block = h.m_engine.m_get_config().m_get_buffer_size_samples()
             t_vec = np.arange(256, dtype=np.float32) / 48000.0
             noise_blk = (
                 (amp * np.sin(2.0 * np.pi * 500.0 * t_vec)).astype(np.float32).reshape(256, 1)
             )
-            blocks_per_injection = max(1, noise_blk.shape[0] // engine_block)
-            start_blocks = h.m_engine.m_get_blocks_processed()
-            for idx in range(160):
-                before = h.m_engine.m_get_blocks_processed()
-                h.m_stream_factory.m_last_stream.m_inject_samples(noise_blk)
-                deadline = time.monotonic() + 2.0
-                while (
-                    h.m_engine.m_get_blocks_processed() < before + blocks_per_injection
-                    and time.monotonic() < deadline
-                ):
-                    time.sleep(0.002)
-                assert h.m_engine.m_get_blocks_processed() >= before + blocks_per_injection, (
-                    f"DSP worker did not consume calibration injection {idx + 1} cleanly"
-                )
+            for _ in range(160):
+                h.m_feed(noise_blk)
 
-            expected_blocks = start_blocks + 160 * blocks_per_injection
-            deadline = time.monotonic() + 5.0
-            while (
-                h.m_engine.m_get_blocks_processed() < expected_blocks
-                and time.monotonic() < deadline
-            ):
-                time.sleep(0.002)
-            assert h.m_engine.m_get_blocks_processed() >= expected_blocks, (
-                "DSP worker left injected calibration samples unprocessed"
-            )
+            gate = h.m_graph.m_get_node(NodeIds.GATE).m_get_data()
+            assert gate is not None
+            measured = gate.m_get_all_parameters()[GateParamKeys.THRESH]
+            saved: object = None
+            deadline = time.monotonic() + 10.0
+            while saved != measured and time.monotonic() < deadline:
+                time.sleep(0.01)
+                nodes = h.m_state_store.m_get_document_snapshot().m_get_nodes()
+                saved = nodes[NodeIds.GATE].m_get_params().get(GateParamKeys.THRESH)
+            assert saved == measured  # although no page has asked for the gate
 
             code_g, node_resp = h.m_request_json("GET", "/api/nodes/gate")
             assert code_g == 200

@@ -1,21 +1,25 @@
 """Embedded HTTP server lifecycle manager, socket binding, and daemon thread."""
 
+import errno
 import http.server
+import socket
+import sys
 import threading
+from functools import partial
 from pathlib import Path
-from typing import cast
 
 from src.api.api_router import ApiRouter
-from src.api.browser_audio_stream_service import BrowserAudioStreamService
 from src.api.enums import HttpServerStatus
 from src.api.host_origin_guard import HostOriginGuard
+from src.api.http_handler_dependencies import HttpHandlerDependencies
 from src.api.http_server_constants import HttpServerConstants
 from src.api.i_recording_file_resolver import IRecordingFileResolver
+from src.api.i_sse_stream_service import ISseStreamService
 from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHandler
-from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.static_asset_service import StaticAssetService
-from src.api.telemetry_stream_service import TelemetryStreamService
-from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
+from src.audio import BrowserAudioStreamService
+from src.common import RepositoryRoot, WorkerThread
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -26,62 +30,45 @@ class HttpControlServerService:
         self,
         host: str = HttpServerConstants.DEFAULT_HOST,
         port: int = HttpServerConstants.DEFAULT_PORT,
-        mockup_dir: Path | None = None,
+        webapp_dir: Path | None = None,
         api_router: ApiRouter | None = None,
         browser_audio_stream: BrowserAudioStreamService | None = None,
         recording_controller: IRecordingFileResolver | None = None,
         keep_alive_timeout_s: float = HttpServerConstants.KEEP_ALIVE_TIMEOUT_SECONDS,
-        telemetry_stream: TelemetryStreamService | None = None,
         origin_guard: HostOriginGuard | None = None,
-        vad_hook: VadHookBroadcasterService | None = None,
-        spectrum_stream: SpectrumStreamService | None = None,
+        streams: tuple[ISseStreamService, ...] = (),
     ) -> None:
-        """Configure bind address, static root, router, PCM and telemetry streams, and guard."""
+        """Configure bind address, static root, router, PCM and event streams, and guard."""
         try:
             self.__m_host: str = host
+            self.__m_requested_port: int = port  # 0: the system picks a free one
             self.__m_port: int = port
             self.__m_status: HttpServerStatus = HttpServerStatus.NOT_INITIATED
 
-            if mockup_dir is None:
-                repo_root = Path(__file__).resolve().parents[3]
-                self.__m_mockup_dir: Path = repo_root / HttpServerConstants.MOCKUP_REL_DIR
+            if webapp_dir is None:
+                self.__m_webapp_dir: Path = (
+                    RepositoryRoot.s_Find() / HttpServerConstants.WEBAPP_REL_DIR
+                )
             else:
-                self.__m_mockup_dir = mockup_dir.resolve()
+                self.__m_webapp_dir = webapp_dir.resolve()
 
             self.__m_static_service: StaticAssetService = StaticAssetService(
-                root_dir=self.__m_mockup_dir
+                root_dir=self.__m_webapp_dir
             )
             self.__m_api_router: ApiRouter | None = api_router
             self.__m_browser_audio_stream: BrowserAudioStreamService | None = browser_audio_stream
             self.__m_recording_controller: IRecordingFileResolver | None = recording_controller
-            self.__m_keep_alive_timeout_s: float = max(0.05, float(keep_alive_timeout_s))
-            self.__m_telemetry_stream: TelemetryStreamService | None = telemetry_stream
+            self.__m_keep_alive_timeout_s: float = max(
+                HttpServerConstants.MIN_KEEP_ALIVE_TIMEOUT_SECONDS, float(keep_alive_timeout_s)
+            )
             self.__m_origin_guard: HostOriginGuard | None = origin_guard
-            self.__m_vad_hook: VadHookBroadcasterService | None = vad_hook
-            self.__m_spectrum_stream: SpectrumStreamService | None = spectrum_stream
+            self.__m_streams: tuple[ISseStreamService, ...] = tuple(streams)
             self.__m_shutdown_flag: threading.Event = threading.Event()
+            self.__m_dependencies: HttpHandlerDependencies | None = None
             self.__m_server: http.server.ThreadingHTTPServer | None = None
-            self.__m_thread: threading.Thread | None = None
+            self.__m_thread: WorkerThread | None = None
         except Exception:
             raise
-        finally:
-            pass
-
-    def m_get_host(self) -> str:
-        """Return server host IP."""
-        try:
-            return self.__m_host
-        except Exception:
-            return HttpServerConstants.DEFAULT_HOST
-        finally:
-            pass
-
-    def m_get_port(self) -> int:
-        """Return server listening port."""
-        try:
-            return self.__m_port
-        except Exception:
-            return HttpServerConstants.DEFAULT_PORT
         finally:
             pass
 
@@ -103,6 +90,15 @@ class HttpControlServerService:
         finally:
             pass
 
+    def m_get_port(self) -> int:
+        """Return the port the server listens on; before the first start, the requested one."""
+        try:
+            return self.__m_port
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_get_server_url(self) -> str:
         """Return complete HTTP base URL."""
         try:
@@ -112,117 +108,202 @@ class HttpControlServerService:
         finally:
             pass
 
-    def m_get_static_service(self) -> StaticAssetService:
-        """Return static asset service."""
+    def __m_bind_dependencies(self) -> HttpHandlerDependencies:
+        """Return what the request handlers of this server work with."""
         try:
-            return self.__m_static_service
-        except Exception:
-            return self.__m_static_service
-        finally:
-            pass
-
-    def __m_create_bound_handler_class(self) -> type[SimplyVoiceHttpRequestHandler]:
-        """Create an isolated handler subclass bound to this server instance's dependencies."""
-        try:
-            bound_cls = type(
-                "BoundSimplyVoiceHandler",
-                (SimplyVoiceHttpRequestHandler,),
-                {
-                    "static_service": self.__m_static_service,
-                    "api_router": self.__m_api_router,
-                    "browser_audio_stream": self.__m_browser_audio_stream,
-                    "recording_controller": self.__m_recording_controller,
-                    "shutdown_flag": self.__m_shutdown_flag,
-                    "telemetry_stream": self.__m_telemetry_stream,
-                    "origin_guard": self.__m_origin_guard,
-                    "vad_hook": self.__m_vad_hook,
-                    "spectrum_stream": self.__m_spectrum_stream,
-                    "timeout": self.__m_keep_alive_timeout_s,
-                },
+            return HttpHandlerDependencies(
+                m_static_service=self.__m_static_service,
+                m_shutdown_flag=self.__m_shutdown_flag,
+                m_timeout_s=self.__m_keep_alive_timeout_s,
+                m_api_router=self.__m_api_router,
+                m_browser_audio_stream=self.__m_browser_audio_stream,
+                m_recording_controller=self.__m_recording_controller,
+                m_origin_guard=self.__m_origin_guard,
+                m_streams=self.__m_streams,
             )
-            return cast(type[SimplyVoiceHttpRequestHandler], bound_cls)
         except Exception as exc:
             raise RuntimeError(f"Failed to bind HTTP request handler: {exc}") from exc
         finally:
             pass
 
-    def m_start(self) -> ServiceResult[bool]:
-        """Bind port, configure handler, and launch server on a background daemon thread."""
+    def __m_start_streams(self) -> tuple[str, ...]:
+        """Start every stream; return a text for each that did not start (the page works on)."""
         try:
-            if self.__m_status == HttpServerStatus.RUNNING:
-                return ServiceResult.s_Ok(True, "Server is already running")
+            missing = tuple(
+                HttpServerConstants.MSG_STREAM_NOT_STARTED.format(route=stream.m_get_route())
+                for stream in self.__m_streams
+                if not stream.m_start()
+            )
+            for text in missing:
+                RuntimeLog.s_Error(text, RuntimeEventCategory.API)
+            return missing
+        except Exception:
+            raise
+        finally:
+            pass
 
+    def __m_stop_streams(self) -> bool:
+        """Stop every stream; one that hangs is logged and does not keep the others alive."""
+        try:
+            hanging = [
+                stream.m_get_route() for stream in self.__m_streams if not stream.m_stop()
+            ]
+            if hanging:
+                RuntimeLog.s_Warning(
+                    HttpServerConstants.MSG_STREAM_NOT_STOPPED,
+                    RuntimeEventCategory.API,
+                    routes=", ".join(hanging),
+                )
+            return not hanging
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_open_port(
+        self, dependencies: HttpHandlerDependencies
+    ) -> http.server.ThreadingHTTPServer:
+        """Return a server that listens on the port as its only owner; raises when it is taken.
+
+        On Windows the address reuse of the standard library lets a second program share the port.
+        Elsewhere it only frees the port of a server that has just ended.
+        """
+        server: http.server.ThreadingHTTPServer | None = None
+        try:
+            server = http.server.ThreadingHTTPServer(
+                (self.__m_host, self.__m_requested_port),
+                partial(SimplyVoiceHttpRequestHandler, dependencies),
+                bind_and_activate=False,
+            )
+            if sys.platform == "win32":
+                server.allow_reuse_address = False
+                server.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            server.server_bind()
+            server.server_activate()
+            return server
+        except Exception:
+            if server is not None:
+                server.server_close()
+            raise
+        finally:
+            pass
+
+    def __m_describe_failure(self, exc: Exception) -> str:
+        """Return why the server did not start; a taken port gets the way out as well."""
+        try:
+            if isinstance(exc, OSError) and exc.errno == errno.EADDRINUSE:
+                return HttpServerConstants.MSG_PORT_IN_USE.format(
+                    port=self.__m_requested_port, url=self.m_get_server_url()
+                )
+            return f"Failed to start HTTP server on {self.__m_host}:{self.__m_port}: {exc}"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_bind(self) -> ServiceResult[bool]:
+        """Take the port without answering yet; callers wait until m_start.
+
+        A second app fails here, before it opens a sound device or touches a file.
+        """
+        try:
+            if self.__m_server is not None:
+                return ServiceResult.s_Ok(True)
             self.__m_status = HttpServerStatus.STARTING
             self.__m_shutdown_flag.clear()
-
-            handler_cls = self.__m_create_bound_handler_class()
-            self.__m_server = http.server.ThreadingHTTPServer(
-                (self.__m_host, self.__m_port),
-                handler_cls,
-            )
+            self.__m_dependencies = self.__m_bind_dependencies()
+            self.__m_server = self.__m_open_port(self.__m_dependencies)
+            self.__m_port = self.__m_server.server_address[1]
             self.__m_server.daemon_threads = True
-            # Only opens the door; allowed before serving, so no early viewer gets a 503.
-            if self.__m_spectrum_stream is not None:
-                self.__m_spectrum_stream.m_start()
-
-            self.__m_thread = threading.Thread(
-                target=self.__m_server.serve_forever,
-                name=HttpServerConstants.SERVER_THREAD_NAME,
-                daemon=True,
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:  # also OverflowError for a port outside the range
+            self.__m_status = HttpServerStatus.ERROR
+            return ServiceResult.s_Err(
+                self.__m_describe_failure(exc), code=StatusCode.ERROR, data=False
             )
-            self.__m_thread.start()
-            if self.__m_telemetry_stream is not None:
-                self.__m_telemetry_stream.m_start()
-            if self.__m_vad_hook is not None:
-                self.__m_vad_hook.m_start()
+        finally:
+            pass
+
+    def m_start(self) -> ServiceResult[bool]:
+        """Take the port unless m_bind has, then answer requests on a background daemon thread."""
+        try:
+            if self.__m_status == HttpServerStatus.RUNNING:
+                return ServiceResult.s_Ok(True, HttpServerConstants.MSG_ALREADY_RUNNING)
+
+            bound = self.m_bind()
+            if self.__m_server is None:
+                return bound
+            # Before serving, so no early viewer is refused.
+            missing = self.__m_start_streams()
+
+            self.__m_thread = WorkerThread(
+                HttpServerConstants.SERVER_THREAD_NAME, self.__m_server.serve_forever
+            )
+            started = self.__m_thread.m_start()
+            if started.m_is_err():
+                raise RuntimeError(started.m_get_message())
 
             self.__m_status = HttpServerStatus.RUNNING
-            return ServiceResult.s_Ok(
-                True,
-                f"HTTP Server successfully started at {self.m_get_server_url()} "
-                f"serving {self.__m_mockup_dir}",
+            started_text = HttpServerConstants.MSG_STARTED.format(
+                url=self.m_get_server_url(), directory=self.__m_webapp_dir
             )
-        except OSError as exc:
-            if self.__m_spectrum_stream is not None:
-                self.__m_spectrum_stream.m_stop()
+            return ServiceResult.s_Ok(True, ". ".join((started_text, *missing)))
+        except Exception as exc:
+            self.__m_stop_streams()
             if self.__m_server is not None:
+                if self.__m_thread is not None and self.__m_thread.m_is_running():
+                    self.__m_server.shutdown()
                 self.__m_server.server_close()
                 self.__m_server = None
             self.__m_status = HttpServerStatus.ERROR
             return ServiceResult.s_Err(
-                f"Failed to start HTTP server on {self.__m_host}:{self.__m_port}: {exc}",
-                code=StatusCode.ERROR,
-                data=False,
+                self.__m_describe_failure(exc), code=StatusCode.ERROR, data=False
             )
         finally:
             pass
 
     def m_stop(self) -> ServiceResult[bool]:
-        """Gracefully shut down server, abort active audio streams, and join daemon thread."""
+        """Finish the requests in progress, refuse new ones, end the streams and the server.
+
+        No request reaches a controller after this returns, unless one took too long.
+        """
         try:
             if self.__m_server is None or self.__m_status != HttpServerStatus.RUNNING:
+                if self.__m_server is not None and self.__m_status == HttpServerStatus.STARTING:
+                    self.__m_server.server_close()  # the port was taken, but nothing served
+                    self.__m_server = None
                 self.__m_status = HttpServerStatus.STOPPED
-                return ServiceResult.s_Ok(True, "Server is not running")
+                return ServiceResult.s_Ok(True, HttpServerConstants.MSG_NOT_RUNNING)
 
             self.__m_status = HttpServerStatus.STOPPING
-            if self.__m_vad_hook is not None:
-                self.__m_vad_hook.m_stop()
+            if self.__m_dependencies is not None and not (
+                self.__m_dependencies.m_request_gate.m_close(
+                    HttpServerConstants.REQUEST_DRAIN_TIMEOUT_SECONDS
+                )
+            ):
+                RuntimeLog.s_Warning(
+                    HttpServerConstants.MSG_REQUEST_STILL_RUNS, RuntimeEventCategory.API
+                )
+            # Before the shutdown flag: the speech hook still has to send its release edge.
+            self.__m_stop_streams()
             self.__m_shutdown_flag.set()
-            if self.__m_telemetry_stream is not None:
-                self.__m_telemetry_stream.m_stop()
-            if self.__m_spectrum_stream is not None:
-                self.__m_spectrum_stream.m_stop()
 
             self.__m_server.shutdown()
             self.__m_server.server_close()
 
-            if self.__m_thread is not None and self.__m_thread.is_alive():
-                self.__m_thread.join(timeout=HttpServerConstants.SHUTDOWN_TIMEOUT_SECONDS)
+            if self.__m_thread is not None:
+                ended = self.__m_thread.m_stop(HttpServerConstants.SHUTDOWN_TIMEOUT_SECONDS)
+                if ended.m_is_err():
+                    RuntimeLog.s_Warning(
+                        HttpServerConstants.MSG_THREAD_NOT_STOPPED,
+                        RuntimeEventCategory.API,
+                        reason=ended.m_get_message(),
+                    )
 
             self.__m_server = None
             self.__m_thread = None
             self.__m_status = HttpServerStatus.STOPPED
-            return ServiceResult.s_Ok(True, "HTTP Server successfully stopped")
+            return ServiceResult.s_Ok(True, HttpServerConstants.MSG_STOPPED)
         except Exception as exc:
             self.__m_status = HttpServerStatus.ERROR
             return ServiceResult.s_Err(

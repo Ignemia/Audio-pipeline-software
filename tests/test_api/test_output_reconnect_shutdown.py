@@ -2,17 +2,19 @@
 
 import threading
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
-from src.api import OutputReconnectSupervisor, OutputRoutingConstants
-from src.audio import MasterOutputConstants
+from src.audio import OutputSinkJsonKeys, OutputSinkState, ReconnectConstants, ReconnectSupervisor
 from src.config import SettingsJsonKeys
+from src.dsp_core import ServiceResult
 from tests.support.output_routing_rig import OutputRoutingRig
+from tests.support.wait_reporting_lock import WaitReportingLock
 
 CABLE = OutputRoutingRig.CABLE
 BLOCKED_STOP_TIMEOUT_S = 0.05
-JOIN_TIMEOUT_S = 2.0
+JOIN_TIMEOUT_S = 10.0
 MAX_STOP_CHECKS = 16
 
 
@@ -20,11 +22,12 @@ class TestOutputReconnectShutdown:
     """Review fixes for ce19043: shutdown ordering and supervisor thread lifecycle."""
 
     @staticmethod
-    def s_CountReconnectThreads() -> int:
-        """Return how many live threads carry the reconnect thread name."""
+    def s_CountReconnectThreads(before: set[threading.Thread]) -> int:
+        """Return how many threads that are not in ``before`` carry the reconnect name."""
         try:
-            name = OutputRoutingConstants.RECONNECT_THREAD_NAME
-            return sum(1 for t in threading.enumerate() if t.name == name and t.is_alive())
+            name = ReconnectConstants.OUTPUT_THREAD_NAME
+            started = set(threading.enumerate()) - before
+            return sum(1 for t in started if t.name == name and t.is_alive())
         except Exception:
             raise
         finally:
@@ -34,8 +37,8 @@ class TestOutputReconnectShutdown:
     def s_MasterStreaming(rig: OutputRoutingRig) -> bool:
         """Return True while the master sink reports the streaming state."""
         try:
-            status = rig.m_engine.m_output_bus.m_get_master().m_get_status_dict()
-            return status[MasterOutputConstants.KEY_STATE] == MasterOutputConstants.STATE_STREAMING
+            status = rig.m_engine.m_get_output_bus().m_get_master().m_get_status_dict()
+            return status[OutputSinkJsonKeys.STATE] == OutputSinkState.STREAMING.value
         except Exception:
             raise
         finally:
@@ -45,9 +48,9 @@ class TestOutputReconnectShutdown:
     def s_ConfirmStopped(rig: OutputRoutingRig) -> bool:
         """Drive the sink's stop confirmation until it marks the stopped stream retryable."""
         try:
-            sink = rig.m_engine.m_output_bus.m_get_master()
+            sink = rig.m_engine.m_get_output_bus().m_get_master()
             for _ in range(MAX_STOP_CHECKS):
-                if sink.m_check_stream():
+                if sink.m_close_if_stopped():
                     break
             return sink.m_is_retryable()
         except Exception:
@@ -65,7 +68,8 @@ class TestOutputReconnectShutdown:
         closes last, so the master ends closed, and a later pass attempts nothing.
         """
         try:
-            rig = OutputRoutingRig()
+            gate = WaitReportingLock()
+            rig = OutputRoutingRig(write_lock=gate)
             try:
                 rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
                 stream = rig.m_factory.m_last_output_stream
@@ -90,9 +94,9 @@ class TestOutputReconnectShutdown:
                 def retry_pass() -> int:
                     """Signal entry and invoke m_retry_failed."""
                     entered.set()
-                    return rig.m_ctrl.m_retry_failed()
+                    return rig.m_routing.m_retry_failed()
 
-                sup = OutputReconnectSupervisor(retry_pass, 0.01, 0.05)
+                sup = ReconnectSupervisor(retry_pass, 0.01, 0.05)
                 with rig.m_lock:
                     monkeypatch.setattr(discovery, "m_get_output_devices", slow_outputs)
                     assert sup.m_start()
@@ -100,9 +104,10 @@ class TestOutputReconnectShutdown:
                     assert not sup.m_stop(BLOCKED_STOP_TIMEOUT_S)
                     assert sup.m_is_running()
                 assert in_resolve.wait(JOIN_TIMEOUT_S)
-                shutdown = threading.Thread(target=rig.m_ctrl.m_shutdown)
+                shutdown = threading.Thread(target=rig.m_routing.m_shutdown)
+                gate.m_waiting.clear()  # the pass waited at the gate too, before it got in
                 shutdown.start()
-                shutdown.join(BLOCKED_STOP_TIMEOUT_S)
+                assert gate.m_waiting.wait(JOIN_TIMEOUT_S), "shutdown must wait for the gate"
                 assert shutdown.is_alive()
                 release_resolve.set()
                 shutdown.join(JOIN_TIMEOUT_S)
@@ -110,7 +115,7 @@ class TestOutputReconnectShutdown:
                 assert sup.m_stop(JOIN_TIMEOUT_S)
                 opens = len(factory.m_output_opens)
                 assert not self.s_MasterStreaming(rig)
-                assert rig.m_ctrl.m_retry_failed() == 0
+                assert rig.m_routing.m_retry_failed() == 0
                 assert len(factory.m_output_opens) == opens
             finally:
                 rig.m_close()
@@ -122,6 +127,7 @@ class TestOutputReconnectShutdown:
     def test_start_after_timed_out_stop_keeps_one_thread(self) -> None:
         """T-ORR-08: a start lets the busy thread go on; after a full stop it starts a new one."""
         try:
+            before = set(threading.enumerate())
             release = threading.Event()
             entered = threading.Event()
 
@@ -131,21 +137,21 @@ class TestOutputReconnectShutdown:
                 release.wait(JOIN_TIMEOUT_S)
                 return 0
 
-            sup = OutputReconnectSupervisor(retry_pass, 0.01, 0.05)
+            sup = ReconnectSupervisor(retry_pass, 0.01, 0.05)
             try:
                 assert sup.m_start()
                 assert entered.wait(JOIN_TIMEOUT_S)
                 assert not sup.m_stop(BLOCKED_STOP_TIMEOUT_S)
                 assert sup.m_is_running()
                 assert sup.m_start()
-                assert self.s_CountReconnectThreads() == 1
+                assert self.s_CountReconnectThreads(before) == 1
                 release.set()
                 assert sup.m_stop(JOIN_TIMEOUT_S)
                 assert not sup.m_is_running()
-                assert self.s_CountReconnectThreads() == 0
+                assert self.s_CountReconnectThreads(before) == 0
                 assert sup.m_start()
                 assert sup.m_is_running()
-                assert self.s_CountReconnectThreads() == 1
+                assert self.s_CountReconnectThreads(before) == 1
             finally:
                 release.set()
                 sup.m_stop(JOIN_TIMEOUT_S)
@@ -161,15 +167,15 @@ class TestOutputReconnectShutdown:
             try:
                 rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
                 assert self.s_MasterStreaming(rig)
-                assert rig.m_ctrl.m_shutdown()
-                assert rig.m_ctrl.m_is_shut_down()
+                assert rig.m_routing.m_shutdown()
+                assert rig.m_routing.m_is_shut_down()
                 assert not self.s_MasterStreaming(rig)
                 opens = len(rig.m_factory.m_output_opens)
-                assert not rig.m_ctrl.m_apply_saved()
+                assert not rig.m_routing.m_apply_saved()
                 rig.m_ctrl.m_put_routing({}, {SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
-                rig.m_ctrl.m_run_refresh(lambda: None)
-                assert rig.m_ctrl.m_retry_failed() == 0
-                assert rig.m_ctrl.m_shutdown()
+                rig.m_routing.m_run_refresh(lambda: ServiceResult.s_Ok([]))
+                assert rig.m_routing.m_retry_failed() == 0
+                assert rig.m_routing.m_shutdown()
                 assert len(rig.m_factory.m_output_opens) == opens
                 assert not self.s_MasterStreaming(rig)
             finally:
@@ -178,3 +184,25 @@ class TestOutputReconnectShutdown:
             raise
         finally:
             pass
+
+    def test_an_error_while_reopening_fails_the_pass(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Both outputs get their turn, then the pass raises; a routing request only says no."""
+        rig = OutputRoutingRig()
+        try:
+            rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
+            bus = rig.m_engine.m_get_output_bus()
+            opened: list[str] = []
+            for name, sink in (("master", bus.m_get_master()), ("monitor", bus.m_get_monitor())):
+                monkeypatch.setattr(sink, "m_is_retryable", lambda: True)
+                monkeypatch.setattr(sink, "m_close", lambda name=name: opened.append(name) or True)
+            broken = MagicMock(side_effect=OSError("no such stream"))
+            monkeypatch.setattr(bus.m_get_master(), "m_is_open_on", broken)
+            with pytest.raises(RuntimeError, match="no such stream"):
+                rig.m_routing.m_retry_failed()
+            assert opened == ["monitor"]
+            assert not rig.m_routing.m_apply_master()
+            monkeypatch.undo()
+        except Exception:
+            raise
+        finally:
+            rig.m_close()

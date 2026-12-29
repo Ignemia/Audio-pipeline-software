@@ -1,5 +1,6 @@
 """HTTP side that every SSE stream service has in common."""
 
+from src.api.http_server_constants import HttpServerConstants
 from src.api.sse_stream_constants import SseStreamConstants
 
 
@@ -7,13 +8,13 @@ class BaseSseStreamService:
     """Headers, keep-alive interval and reconnect hint; a stream overrides what differs."""
 
     def m_get_stream_headers(self) -> dict[str, str]:
-        """Return the response headers of the SSE stream (no CORS header by decision D7)."""
+        """Return the SSE headers; without a CORS header other origins cannot read the stream."""
         try:
             return {
-                "Content-Type": SseStreamConstants.CONTENT_TYPE,
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-                "Connection": "close",
-                "X-Accel-Buffering": "no",
+                HttpServerConstants.HEADER_CONTENT_TYPE: SseStreamConstants.CONTENT_TYPE,
+                HttpServerConstants.HEADER_CACHE_CONTROL: HttpServerConstants.CACHE_POLICY_NONE,
+                HttpServerConstants.HEADER_CONNECTION: HttpServerConstants.CONNECTION_CLOSE,
+                HttpServerConstants.HEADER_ACCEL_BUFFERING: HttpServerConstants.ACCEL_BUFFERING_OFF,
             }
         except Exception:
             return {}

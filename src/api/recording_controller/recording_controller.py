@@ -1,5 +1,6 @@
-"""Dual-track A/B recording REST controller with automatic browser monitor mute interlock."""
+"""Dual-track A/B recording REST controller; the live monitor keeps playing."""
 
+import threading
 from pathlib import Path
 
 from src.api.api_response_keys import ApiResponseKeys
@@ -7,41 +8,52 @@ from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
-from src.api.browser_audio_stream_service import BrowserAudioStreamService
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.audio import (
     AudioEngineService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
+    RecordingLibrary,
+    RecordingManifest,
+    RecordingManifestKeys,
+    TakeFinisher,
     TrackKind,
 )
-from src.common import JsonNumber
 from src.config import SettingsJsonKeys
-from src.dsp_core import NodeIds, ServiceResult, StatusCode, TelemetryKeys
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService, GraphConstants
-from src.dsp_nodes.aec import AecTelemetryKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
 
 class RecordingController(BaseApiController):
-    """Exposes dual-track A/B recording controls with automatic live-monitor mute interlock."""
+    """Exposes dual-track A/B recording controls; the live monitor is not muted."""
 
     def __init__(
         self,
         recorder: DualTrackRecorderService,
         engine: AudioEngineService,
         pipeline: AudioPipelineService,
-        browser_stream: BrowserAudioStreamService,
         discovery: DeviceDiscoveryService | None = None,
+        *,
+        write_lock: threading.RLock,
     ) -> None:
-        """Bind dual-track recorder, engine, pipeline, monitor stream, and device discovery."""
+        """Bind recorder, engine, pipeline, device discovery and the write gate.
+
+        write_lock is shared with everything that opens or renumbers sound devices: Record may
+        start the engine, which must not happen in the middle of a device scan.
+        """
         try:
             self.__m_recorder: DualTrackRecorderService = recorder
+            self.__m_library: RecordingLibrary = recorder.m_get_library()
             self.__m_engine: AudioEngineService = engine
+            self.__m_write_lock: threading.RLock = write_lock
             self.__m_pipeline: AudioPipelineService = pipeline
-            self.__m_browser_stream: BrowserAudioStreamService = browser_stream
             self.__m_discovery: DeviceDiscoveryService | None = discovery
+            self.__m_take_finisher: TakeFinisher = TakeFinisher(
+                recorder, pipeline, engine.m_get_loopback_service()
+            )
         except Exception:
             raise
         finally:
@@ -49,18 +61,18 @@ class RecordingController(BaseApiController):
 
     def __m_resolve_active_input_device(self) -> tuple[str, int | None]:
         """Resolve the actual active hardware microphone name and index for manifest metadata."""
-        dev_idx = self.__m_engine.m_get_config().m_get_input_device_index()
+        dev_idx: int | None = None
         try:
+            dev_idx = self.__m_engine.m_get_config().m_input_device_index
             if self.__m_discovery is not None:
-                if not self.__m_discovery.m_get_cached_devices():
-                    self.__m_discovery.m_scan_devices(force_refresh=False)
+                self.__m_discovery.m_ensure_scanned()  # without a list the node has the name
                 if dev_idx is not None:
                     found = self.__m_discovery.m_find_device_by_index(dev_idx).m_get_data()
                     if found is not None:
-                        return (found.m_get_name(), found.m_get_index())
+                        return (found.m_name, found.m_index)
                 def_in = self.__m_discovery.m_get_default_input().m_get_data()
                 if def_in is not None:
-                    return (def_in.m_get_name(), def_in.m_get_index())
+                    return (def_in.m_name, def_in.m_index)
             in_res = self.__m_pipeline.m_get_graph().m_get_node(GraphConstants.INPUT_NODE_ID)
             in_node = in_res.m_get_data()
             if in_res.m_is_ok() and in_node is not None:
@@ -73,54 +85,64 @@ class RecordingController(BaseApiController):
         finally:
             pass
 
+    def __m_to_payload(self, manifest: RecordingManifest) -> dict[str, object]:
+        """Serialize a take for the page, adding the addresses of its two audio tracks."""
+        try:
+            payload = manifest.m_to_dict()
+            prefix = (
+                f"{ApiRouteConstants.ROUTE_RECORDING_AUDIO_PREFIX}{manifest.m_recording_id}"
+                f"{ApiRouteConstants.ROUTE_RECORDING_AUDIO_SEGMENT}"
+            )
+            payload[RecordingManifestKeys.RAW_AUDIO_URL] = f"{prefix}{TrackKind.RAW_INPUT.value}"
+            payload[RecordingManifestKeys.PROC_AUDIO_URL] = (
+                f"{prefix}{TrackKind.PROCESSED_MONITOR.value}"
+            )
+            return payload
+        except Exception as exc:
+            raise RuntimeError(f"A take could not be described: {exc}") from exc
+        finally:
+            pass
+
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register recording lifecycle and catalog endpoints."""
         try:
-            router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_RECORDINGS, self.m_list_recordings)
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_RECORDINGS,
+                        self.m_list_recordings,
+                        RuntimeEventCategory.RECORDING,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_RECORDINGS_START,
+                        self.m_start_recording,
+                        RuntimeEventCategory.RECORDING,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_RECORDINGS_STOP,
+                        self.m_stop_recording,
+                        RuntimeEventCategory.RECORDING,
+                    ),
+                    ApiRoute(
+                        HttpMethod.DELETE,
+                        ApiRouteConstants.ROUTE_RECORDING_ITEM,
+                        self.m_delete_recording,
+                        RuntimeEventCategory.RECORDING,
+                    ),
+                ),
             )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_RECORDINGS_START,
-                    self.m_start_recording,
-                )
-            )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_RECORDINGS_STOP,
-                    self.m_stop_recording,
-                )
-            )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.DELETE,
-                    ApiRouteConstants.ROUTE_RECORDING_ITEM,
-                    self.m_delete_recording,
-                )
-            )
-            return True
         except Exception:
             return False
         finally:
             pass
 
-    def m_start_recording(
-        self,
-        _params: dict[str, str],
-        payload: dict[str, object],
-    ) -> ServiceResult[dict[str, object]]:
-        """Suppress live page monitoring, ensure mic engine runs, and capture Raw+Selected."""
+    def __m_build_params_snapshot(self, mic_name: str) -> dict[str, object]:
+        """Return the settings of every node, the input node naming the microphone in use."""
         try:
-            if not self.__m_engine.m_is_running():
-                start_eng = self.__m_engine.m_start()
-                if start_eng.m_is_err():
-                    return ServiceResult.s_Err(
-                        start_eng.m_get_message(), code=start_eng.m_get_code()
-                    )
-
-            mic_name, mic_idx = self.__m_resolve_active_input_device()
             params_snapshot: dict[str, object] = {}
             for node in self.__m_pipeline.m_get_graph().m_get_all_nodes():
                 node_params = node.m_get_all_parameters()
@@ -131,34 +153,49 @@ class RecordingController(BaseApiController):
                     SettingsJsonKeys.MODE: node.m_get_config_mode().value,
                     SettingsJsonKeys.PARAMS: node_params,
                 }
-            if isinstance(payload.get(ApiResponseKeys.NOTE), str):
-                params_snapshot[ApiResponseKeys.USER_NOTE] = payload[ApiResponseKeys.NOTE]
+            return params_snapshot
+        except Exception:
+            raise
+        finally:
+            pass
 
-            # D6 (Task 21-002A): the live monitor keeps playing while A/B recording runs.
-            self.__m_browser_stream.m_set_recording_mute(False)
-            audition = self.__m_pipeline.m_get_audition_selection()
-            res = self.__m_recorder.m_start_recording(
-                audition=audition,
-                node_params_snapshot=params_snapshot,
-                input_device_name=mic_name,
-                input_device_index=mic_idx,
-            )
-            rec_id = res.m_get_data()
-            if res.m_is_err() or rec_id is None:
-                self.__m_browser_stream.m_set_recording_mute(False)
-                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+    def m_start_recording(
+        self,
+        _params: dict[str, str],
+        _payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Ensure the mic engine runs and capture Raw+Selected; the live monitor keeps playing."""
+        try:
+            with self.__m_write_lock:
+                if not self.__m_engine.m_is_running():
+                    start_eng = self.__m_engine.m_start()
+                    if start_eng.m_is_err():
+                        return start_eng.m_as_error()
 
-            return ServiceResult.s_Ok(
-                {
-                    ApiResponseKeys.RECORDING_ID: rec_id,
-                    ApiResponseKeys.AUDITION: audition.m_to_dict(),
-                    ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: False,
-                },
-                res.m_get_message(),
-            )
+                mic_name, mic_idx = self.__m_resolve_active_input_device()
+                params_snapshot = self.__m_build_params_snapshot(mic_name)
+
+                audition = self.__m_pipeline.m_get_audition_selection()
+                res = self.__m_recorder.m_start_recording(
+                    audition=audition,
+                    node_params_snapshot=params_snapshot,
+                    input_device_name=mic_name,
+                    input_device_index=mic_idx,
+                    end_full_take=self.__m_take_finisher.m_end_full_take,
+                )
+                rec_id = res.m_get_data()
+                if res.m_is_err() or rec_id is None:
+                    return res.m_as_error()
+
+                return ServiceResult.s_Ok(
+                    {
+                        ApiResponseKeys.RECORDING_ID: rec_id,
+                        ApiResponseKeys.AUDITION: audition.m_to_dict(),
+                    },
+                    res.m_get_message(),
+                )
         except Exception as exc:
-            self.__m_browser_stream.m_set_recording_mute(False)
-            return ServiceResult.s_Err(f"Failed to start recording: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass
 
@@ -167,32 +204,15 @@ class RecordingController(BaseApiController):
         _params: dict[str, str],
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Stop dual-track capture, finalize WAV files, and release recording mute."""
+        """Stop dual-track capture and finalize the WAV files."""
         try:
-            aec_erle: float | None = None
-            loopback_name = ""
-            aec_res = self.__m_pipeline.m_get_graph().m_get_node(NodeIds.AEC)
-            aec_node = aec_res.m_get_data()
-            if aec_res.m_is_ok() and aec_node is not None and aec_node.m_is_enabled():
-                custom = aec_node.m_get_telemetry().m_to_dict().get(TelemetryKeys.CUSTOM_METRICS)
-                if isinstance(custom, dict):
-                    aec_erle = JsonNumber.s_Float(custom.get(AecTelemetryKeys.ERLE_DB))
-                loopback_name = (
-                    self.__m_engine.m_get_loopback_service().m_get_active_device_name()
-                )
-
-            res = self.__m_recorder.m_stop_recording(
-                aec_avg_erle_db=aec_erle,
-                loopback_device_name=loopback_name,
-            )
-            self.__m_browser_stream.m_set_recording_mute(False)
+            res = self.__m_take_finisher.m_finish()
             manifest = res.m_get_data()
             if res.m_is_err() or manifest is None:
-                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
-            return ServiceResult.s_Ok(manifest.m_to_dict(), res.m_get_message())
+                return res.m_as_error()
+            return ServiceResult.s_Ok(self.__m_to_payload(manifest), res.m_get_message())
         except Exception as exc:
-            self.__m_browser_stream.m_set_recording_mute(False)
-            return ServiceResult.s_Err(f"Failed to stop recording: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass
 
@@ -203,7 +223,8 @@ class RecordingController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return newest-first list of saved dual-track recording manifests."""
         try:
-            manifests = [m.m_to_dict() for m in self.__m_recorder.m_list_recordings()]
+            takes = self.__m_library.m_list_recordings()
+            manifests = [self.__m_to_payload(take) for take in takes]
             return ServiceResult.s_Ok(
                 {
                     ApiResponseKeys.RECORDINGS: manifests,
@@ -212,7 +233,7 @@ class RecordingController(BaseApiController):
                 ControllerConstants.MSG_RECORDINGS_LISTED,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to list recordings: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass
 
@@ -223,30 +244,27 @@ class RecordingController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Delete WAV files and manifest for rec_id."""
         try:
-            rec_id = params.get("rec_id", "")
-            res = self.__m_recorder.m_delete_recording(rec_id)
+            rec_id = params.get(ApiRouteConstants.PARAM_REC_ID, "")
+            res = self.__m_library.m_delete_recording(rec_id)
             if res.m_is_err():
-                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+                return res.m_as_error()
             return ServiceResult.s_Ok({ApiResponseKeys.DELETED_ID: rec_id}, res.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to delete recording: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass
 
     def m_resolve_audio_file(self, rec_id: str, track_name: str) -> ServiceResult[Path]:
         """Resolve validated WAV file path for GET /api/recordings/<rec_id>/audio/<track>."""
         try:
-            if track_name == TrackKind.RAW_INPUT.value:
-                track = TrackKind.RAW_INPUT
-            elif track_name == TrackKind.PROCESSED_MONITOR.value:
-                track = TrackKind.PROCESSED_MONITOR
-            else:
+            track = TrackKind.s_TryFromStr(track_name)
+            if track is None:
                 return ServiceResult.s_Err(
                     f"Track '{track_name}' not found",
-                    code=StatusCode.INVALID_PARAMETER,
+                    code=StatusCode.NOT_FOUND,
                 )
-            return self.__m_recorder.m_get_audio_file_path(recording_id=rec_id, track=track)
+            return self.__m_library.m_get_audio_file_path(recording_id=rec_id, track=track)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to resolve recording file: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass

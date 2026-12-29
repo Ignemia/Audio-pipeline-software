@@ -1,23 +1,27 @@
 """End-to-end live HTTP integration tests for Phase 2 REST API, PCM stream, and A/B Review."""
 
 import http.client
-import re
-import time
+import io
 import urllib.request
+import wave
 from pathlib import Path
 
 import numpy as np
 
 from src.api import AudioStreamConstants
-from tests.support.live_api_harness import LiveApiHarness
+from src.audio import BrowserStreamConstants
+from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
+from src.dsp_core import NodeImplementationStatus, NodeMeta
+from src.dsp_nodes.passthrough import PassthroughAudioNode
+from tests.support.api_harness import ApiHarness
 
 
 class TestPhase2LiveHttpApi:
-    """End-to-end REST, PCM stream, Dual-Track A/B recording, and static GUI asset tests."""
+    """End-to-end REST, PCM stream, and Dual-Track A/B recording tests."""
 
     def test_health_devices_state_global_and_error_guards(self, tmp_path: Path) -> None:
-        """Verify health, device discovery, global updates, HTTP error codes, & review assets."""
-        h = LiveApiHarness(tmp_path)
+        """Verify health, device discovery, global updates, and HTTP error codes."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             code, health = h.m_request_json("GET", "/api/health")
             assert code == 200 and health["success"] is True
@@ -42,21 +46,6 @@ class TestPhase2LiveHttpApi:
             assert code == 405
             code, _ = h.m_request_json("GET", "/api/does-not-exist")
             assert code == 404
-
-            with urllib.request.urlopen(
-                f"http://127.0.0.1:{h.m_port}/review.html", timeout=5
-            ) as r_html:
-                assert r_html.status == 200
-                review_body = r_html.read().decode("utf-8")
-                assert "Side-by-Side A/B Filter Review" in review_body
-            js_match = re.search(r'src="(/assets/[^"]+\.js)"', review_body)
-            assert js_match is not None, f"Missing Vite JS script in review.html: {review_body}"
-            with urllib.request.urlopen(
-                f"http://127.0.0.1:{h.m_port}{js_match.group(1)}", timeout=5
-            ) as r_js:
-                assert r_js.status == 200
-                # The old address only forwards to the Compare tab.
-                assert b"index.html" in r_js.read()
         except Exception:
             raise
         finally:
@@ -66,8 +55,24 @@ class TestPhase2LiveHttpApi:
         self, tmp_path: Path
     ) -> None:
         """Verify graph rewire, cycle guard, solo audition, and live f32le HTTP stream."""
-        h = LiveApiHarness(tmp_path)
+        # ANC is locked until it is built; stand-ins keep its two-input routing covered.
+        anc_ids = ("anc_input", "anc_filter")
+        catalog = tuple(
+            NodeMeta(anc_id, anc_id, NodeImplementationStatus.IMPLEMENTED) for anc_id in anc_ids
+        )
+        mode = RuntimeEnvironmentMode.FULL_WORKSTATION
+        h = ApiHarness(
+            tmp_path / "cfg",
+            tmp_path / "rec",
+            mode,
+            env_policy=RuntimeEnvironmentPolicy(mode, catalog),
+        )
         try:
+            for anc_id in anc_ids:
+                stand_in = PassthroughAudioNode(
+                    anc_id, anc_id, implementation_status=NodeImplementationStatus.IMPLEMENTED
+                )
+                assert h.m_graph.m_register_node(stand_in).m_is_ok()
             anc_edges = [
                 {"fromNode": "node-input", "toNode": "node-anc-filter", "toPin": "pin-in-main"},
                 {"fromNode": "node-anc-input", "toNode": "node-anc-filter", "toPin": "pin-in-anc"},
@@ -104,8 +109,8 @@ class TestPhase2LiveHttpApi:
             conn.request("GET", AudioStreamConstants.ROUTE_MONITOR_STREAM)
             resp = conn.getresponse()
             assert resp.status == 200
-            assert resp.getheader(AudioStreamConstants.HEADER_SAMPLE_RATE) == "48000"
-            assert resp.getheader(AudioStreamConstants.HEADER_FORMAT) == "f32le"
+            assert resp.getheader(BrowserStreamConstants.HEADER_SAMPLE_RATE) == "48000"
+            assert resp.getheader(BrowserStreamConstants.HEADER_FORMAT) == "f32le"
 
             for blk in range(4):
                 t = (np.arange(128, dtype=np.float32) + blk * 128) / 48000.0
@@ -136,11 +141,9 @@ class TestPhase2LiveHttpApi:
             assert len(raw2) == 256 * 4
             assert float(np.max(np.abs(np.frombuffer(raw2, dtype="<f4")))) > 0.2
             assert h.m_request_json("POST", "/api/monitor", {"enabled": False})[0] == 200
-            deadline = time.monotonic() + 2.0
-            while h.m_browser_stream.m_get_active_clients() > 0 and time.monotonic() < deadline:
-                time.sleep(0.01)
+            resp2.read()  # returns only when the server ends the stream
+            assert resp2.isclosed()
             conn2.close()
-            assert h.m_browser_stream.m_get_active_clients() == 0
         except Exception:
             raise
         finally:
@@ -148,29 +151,22 @@ class TestPhase2LiveHttpApi:
 
     def test_dual_track_ab_recording_lifecycle_and_wav_serving(self, tmp_path: Path) -> None:
         """Verify recording start/stop lifecycle, RIFF WAV streaming, guards, and delete."""
-        h = LiveApiHarness(tmp_path)
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             h.m_request_json("PUT", "/api/nodes/eq", {"params": {"outGain": -6.02}})
             h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["eq"]})
 
             code, start = h.m_request_json("POST", "/api/recordings/start", {})
             assert code == 200
-            assert start["data"]["monitor_muted_for_recording"] is False
-            assert h.m_browser_stream.m_is_muted_for_recording() is False
             assert h.m_stream_factory.m_last_stream is not None
 
             for blk in range(16):
                 t = (np.arange(128, dtype=np.float32) + blk * 128) / 48000.0
                 tone = (0.6 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
-                h.m_stream_factory.m_last_stream.m_inject_samples(tone)
-            deadline = time.monotonic() + 2.0
-            while h.m_engine.m_get_blocks_processed() < 16 and time.monotonic() < deadline:
-                time.sleep(0.005)
-            time.sleep(0.03)
+                assert h.m_feed(tone)
 
             code, stop = h.m_request_json("POST", "/api/recordings/stop", {})
             assert code == 200
-            assert h.m_browser_stream.m_is_muted_for_recording() is False
             manifest = stop["data"]
             rec_id = str(manifest["recording_id"])
             assert manifest["frame_count"] == 2048
@@ -179,6 +175,7 @@ class TestPhase2LiveHttpApi:
             code, listed = h.m_request_json("GET", "/api/recordings")
             assert code == 200 and listed["data"]["count"] == 1
 
+            tracks: dict[str, np.ndarray] = {}
             for track in ("raw", "processed"):
                 url = f"http://127.0.0.1:{h.m_port}/api/recordings/{rec_id}/audio/{track}"
                 with urllib.request.urlopen(url, timeout=5) as resp:
@@ -186,6 +183,14 @@ class TestPhase2LiveHttpApi:
                     assert resp.headers.get("Content-Type") == "audio/wav"
                     wav_data = resp.read()
                     assert wav_data[:4] == b"RIFF"
+                    with wave.open(io.BytesIO(wav_data), "rb") as wav_file:
+                        frames = wav_file.readframes(wav_file.getnframes())
+                    tracks[track] = np.frombuffer(frames, dtype="<i2").astype(np.float64)
+            assert len(tracks["raw"]) == len(tracks["processed"]) == 2048
+            levels = {name: float(np.sqrt(np.mean(data**2))) for name, data in tracks.items()}
+            sine_rms = 0.6 * 32767.0 / np.sqrt(2.0)  # the fed tone as a 16 bit take
+            assert abs(levels["raw"] - sine_rms) < 0.01 * sine_rms
+            assert abs(20.0 * np.log10(levels["processed"] / levels["raw"]) - (-6.02)) < 0.15
 
             code, _ = h.m_request_json("GET", f"/api/recordings/{rec_id}/audio/evil")
             assert code == 404

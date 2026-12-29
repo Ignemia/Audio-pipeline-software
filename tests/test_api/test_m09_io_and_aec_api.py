@@ -1,21 +1,22 @@
 """End-to-end HTTP integration tests for M09 I/O Conditioning, WASAPI Loopback, and AEC."""
 
-import time
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from src.api import ApiResponseKeys
-from src.audio import WasapiLoopbackConstants
+from src.audio import LoopbackJsonKeys
 from src.config import (
     EnvironmentJsonKeys,
     SettingsJsonKeys,
-    UserSettingsDocument,
 )
-from src.dsp_core import NodeConfigMode, NodeIds
+from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult
 from src.dsp_graph import AuditionMode, GraphConstants
 from src.dsp_nodes.aec import AecDelayMode, AecParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
-from tests.support.m09_api_harness import M09ApiHarness
+from tests.support.api_harness import ApiHarness
+from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
 
 
 class TestM09IoAndAecApi:
@@ -23,18 +24,19 @@ class TestM09IoAndAecApi:
 
     def test_devices_and_loopback_endpoint_and_state(self, tmp_path: Path) -> None:
         """GET /api/devices exposes playback_outputs; POST /api/audio/loopback switches targets."""
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, devs = h.m_request_json("GET", "/api/devices")
             assert code == 200
             outputs = devs["data"][ApiResponseKeys.PLAYBACK_OUTPUTS]
             assert isinstance(outputs, list) and len(outputs) == 2
-            assert outputs[0][WasapiLoopbackConstants.KEY_ID] == "{mock-render-spk}"
+            assert outputs[0][LoopbackJsonKeys.ID] == "{mock-render-spk}"
 
             code_st, st0 = h.m_request_json("GET", "/api/state")
             assert code_st == 200
             lb0 = st0["data"][ApiResponseKeys.LOOPBACK]
-            assert lb0[WasapiLoopbackConstants.KEY_ENABLED] is False
+            assert lb0[LoopbackJsonKeys.ENABLED] is False
+            assert h.m_engine.m_start().m_is_ok()
 
             code_lb, lb_resp = h.m_request_json(
                 "POST",
@@ -42,8 +44,8 @@ class TestM09IoAndAecApi:
                 {ApiResponseKeys.DEVICE_ID: "{mock-render-usb}", SettingsJsonKeys.ENABLED: True},
             )
             assert code_lb == 200
-            assert lb_resp["data"][WasapiLoopbackConstants.KEY_ENABLED] is True
-            assert lb_resp["data"][WasapiLoopbackConstants.KEY_ID] == "{mock-render-usb}"
+            assert lb_resp["data"][LoopbackJsonKeys.ENABLED] is True
+            assert lb_resp["data"][LoopbackJsonKeys.ID] == "{mock-render-usb}"
 
             code_bad, _ = h.m_request_json(
                 "POST",
@@ -58,7 +60,25 @@ class TestM09IoAndAecApi:
                 {ApiResponseKeys.DEVICE_ID: "default", SettingsJsonKeys.ENABLED: False},
             )
             assert code_off == 200
-            assert off_resp["data"][WasapiLoopbackConstants.KEY_ENABLED] is False
+            assert off_resp["data"][LoopbackJsonKeys.ENABLED] is False
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
+    def test_a_failed_speaker_scan_is_not_an_empty_list(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """ARCH-AUDIO-03: the answer names the reason and leaves the page its last list."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            monkeypatch.setattr(
+                h.m_loopback_service, "m_list_devices", lambda: ServiceResult.s_Err("refused")
+            )
+            code, devs = h.m_request_json("GET", "/api/devices")
+            assert code == 200
+            assert devs["data"][ApiResponseKeys.PLAYBACK_PROBLEM] == "refused"
+            assert ApiResponseKeys.PLAYBACK_OUTPUTS not in devs["data"]
         except Exception:
             raise
         finally:
@@ -69,35 +89,17 @@ class TestM09IoAndAecApi:
         tmp_path: Path,
     ) -> None:
         """Fresh --test-env boot chains AEC, supports re-splicing, solo, and preview."""
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             _, st0 = h.m_request_json("GET", "/api/state")
             active0 = st0["data"]["settings"]["graph"]["active_nodes"]
             env = st0["data"][ApiResponseKeys.ENVIRONMENT]
-            assert active0 == [
-                "input",
-                "gate",
-                "aec",
-                "hpf",
-                "speech_gate",
-                "eq",
-                "limiter",
-                "comp",
-                "output",
-            ]
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
-                "input",
-                "gate",
-                "aec",
-                "hpf",
-                "speech_gate",
-                "denoise",
-                "eq",
-                "limiter",
-                "comp",
-                "output",
-            ]
-            assert h.m_engine.m_is_loopback_armed() is True
+            assert active0 == list(CompLimiterApiConstants.V4_CHAIN)
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == list(
+                CompLimiterApiConstants.IMPLEMENTED_NODES
+            )
+            assert h.m_engine.m_is_loopback_wanted() is True
+            assert h.m_engine.m_start().m_is_ok()
 
             code_rem, rem_resp = h.m_request_json(
                 "POST",
@@ -191,8 +193,8 @@ class TestM09IoAndAecApi:
             h.m_shutdown()
 
     def test_settings_roundtrip_hydrates_aec_and_io_params(self, tmp_path: Path) -> None:
-        """Persisted AEC + MicInput + VirtualOutput settings survive reload & hydration."""
-        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        """AEC, input and output settings of one run are back on the nodes after a restart."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
                 h.m_request_json(
@@ -258,14 +260,13 @@ class TestM09IoAndAecApi:
                 )[0]
                 == 200
             )
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
 
-            doc_res = UserSettingsDocument.s_FromDict(
-                h.m_state_store.m_get_state_dict(), strict=True
-            )
-            doc = doc_res.m_get_data()
-            assert doc_res.m_is_ok() and doc is not None
-            assert h.m_hydrator.m_hydrate_runtime(doc, preserve_monitor=True).m_is_ok()
-
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
             in_node: Any = h.m_graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
             out_node = h.m_graph.m_get_node(GraphConstants.OUTPUT_NODE_ID).m_get_data()
             aec_node = h.m_graph.m_get_node(NodeIds.AEC).m_get_data()
@@ -283,13 +284,15 @@ class TestM09IoAndAecApi:
             aec_params = aec_node.m_get_all_parameters()
             assert aec_params[AecParamKeys.REF_DEVICE] == "{mock-render-usb}"
             assert aec_params[AecParamKeys.TAIL_MS] == 192.0
+            assert aec_params[AecParamKeys.AEC_STRENGTH] == 90.0
+            assert aec_params[AecParamKeys.ROOM_RT60_MS] == 700.0
             assert aec_params[AecParamKeys.DEREVERB_ENABLED] is True
+            assert h.m_engine.m_start().m_is_ok()  # opens the armed speaker capture
             assert (
-                h.m_loopback_service.m_get_status_dict()[WasapiLoopbackConstants.KEY_ID]
+                h.m_loopback_service.m_get_status_dict()[LoopbackJsonKeys.ID]
                 == "{mock-render-usb}"
             )
             assert h.m_loopback_service.m_is_enabled() is True
-            time.sleep(0.08)
         except Exception:
             raise
         finally:

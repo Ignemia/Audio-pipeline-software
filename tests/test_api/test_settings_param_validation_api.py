@@ -1,16 +1,18 @@
 """Invalid saved node parameters: PUT rejects them, hydration keeps the rest (M12 review item 2)."""
 
 import copy
+from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from src.api import ApiResponseKeys, ApiRouteConstants
 from src.config import SettingsJsonKeys, StateStoreConstants, StateStoreJsonKeys
 from src.config.node_settings_model import NodeSettingsModel
-from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import NodeConfigMode, ServiceResult
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from src.dsp_core import DspLog, NodeConfigMode, ServiceResult
+from tests.support.api_harness import ApiHarness
+from tests.support.parsed_document import ParsedDocument
 from tests.support.review_fix_constants import ReviewFixConstants as C
 
 
@@ -18,11 +20,11 @@ class TestSettingsParamValidationApi:
     """One bad value must never silently discard a node's whole saved config."""
 
     @staticmethod
-    def c_DocWithBadGate(h: M11GateApiHarness) -> dict[str, object]:
+    def c_DocWithBadGate(h: ApiHarness) -> dict[str, object]:
         """Return the live settings document with a bad gate hold and good attack, disabled."""
         try:
             code, resp = h.m_request_json("GET", C.SETTINGS_PATH)
-            assert code == C.HTTP_OK
+            assert code == HTTPStatus.OK
             doc = copy.deepcopy(resp["data"][ApiResponseKeys.SETTINGS])
             gate = doc[SettingsJsonKeys.NODES][C.GATE_ID]
             gate[SettingsJsonKeys.PARAMS][C.GOOD_KEY] = C.GOOD_VALUE
@@ -36,7 +38,7 @@ class TestSettingsParamValidationApi:
 
     def test_put_settings_rejects_invalid_parameter_before_saving(self, tmp_path: Path) -> None:
         """Verify PUT /api/settings answers 400 and leaves saved and live state unchanged."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             gate = h.m_graph.m_get_node(C.GATE_ID).m_get_data()
             assert gate is not None
@@ -44,7 +46,7 @@ class TestSettingsParamValidationApi:
             code, _ = h.m_request_json(
                 "PUT", C.SETTINGS_PATH, {"settings": self.c_DocWithBadGate(h)}
             )
-            assert code == C.HTTP_BAD_REQUEST
+            assert code == HTTPStatus.BAD_REQUEST
             assert gate.m_get_all_parameters() == before and gate.m_is_enabled()
             saved = h.m_state_store.m_get_document_snapshot().m_get_nodes()[C.GATE_ID]
             assert saved.m_get_params().get(C.BAD_KEY) != C.BAD_VALUE
@@ -53,13 +55,63 @@ class TestSettingsParamValidationApi:
         finally:
             h.m_shutdown()
 
+    def test_put_settings_upgrades_a_document_of_an_older_version(self, tmp_path: Path) -> None:
+        """Verify an old document is checked after its upgrade, when its keys have today's names."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            doc = h.m_state_store.m_get_state_dict()
+            doc[SettingsJsonKeys.SCHEMA_VERSION] = 5
+            nodes = doc[SettingsJsonKeys.NODES]
+            assert isinstance(nodes, dict)
+            params = nodes["denoise"][SettingsJsonKeys.PARAMS]
+            params.pop("device")
+            params["adapter"] = 1
+            code, resp = h.m_request_json("PUT", C.SETTINGS_PATH, {"settings": doc})
+            assert code == HTTPStatus.OK, resp
+            saved = h.m_state_store.m_get_document_snapshot().m_get_nodes()["denoise"]
+            assert "adapter" not in saved.m_get_params()
+            assert "device" in saved.m_get_params()
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
+    def test_put_settings_keeps_every_section_the_document_leaves_out(
+        self, tmp_path: Path
+    ) -> None:
+        """A document with the global values alone changes no node, wire, card or window."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            doc: dict[str, Any] = h.m_state_store.m_get_state_dict()
+            doc[SettingsJsonKeys.NODES][C.GATE_ID][SettingsJsonKeys.ENABLED] = False
+            doc[SettingsJsonKeys.GRAPH][SettingsJsonKeys.EDGES].pop(0)
+            doc[SettingsJsonKeys.LAYOUT][SettingsJsonKeys.NODE_POSITIONS]["node-eq"]["x"] = 7.0
+            doc[SettingsJsonKeys.UI][SettingsJsonKeys.WINDOW_WIDTH] = 1601
+            code, resp = h.m_request_json("PUT", C.SETTINGS_PATH, {"settings": doc})
+            assert code == HTTPStatus.OK, resp
+            before = h.m_state_store.m_get_state_dict()
+            partial = {SettingsJsonKeys.GLOBAL: {SettingsJsonKeys.BUFFER_SIZE: 256}}
+            code, resp = h.m_request_json("PUT", C.SETTINGS_PATH, partial)
+            assert code == HTTPStatus.OK, resp
+            after: dict[str, Any] = h.m_state_store.m_get_state_dict()
+            assert after[SettingsJsonKeys.GLOBAL][SettingsJsonKeys.BUFFER_SIZE] == 256
+            for section in (
+                SettingsJsonKeys.NODES,
+                SettingsJsonKeys.GRAPH,
+                SettingsJsonKeys.LAYOUT,
+                SettingsJsonKeys.UI,
+            ):
+                assert after[section] == before[section], section
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
     def test_hydration_drops_only_the_invalid_key_and_warns(self, tmp_path: Path) -> None:
         """Verify a saved file with one bad value keeps the node's other params and enabled."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            doc_res = UserSettingsDocument.s_FromDict(self.c_DocWithBadGate(h))
-            doc = doc_res.m_get_data()
-            assert doc_res.m_is_ok() and doc is not None, doc_res.m_get_message()
+            doc = ParsedDocument.s_Of(self.c_DocWithBadGate(h))
             hyd = h.m_hydrator.m_hydrate_runtime(doc)
             data = hyd.m_get_data()
             assert hyd.m_is_ok() and isinstance(data, dict), hyd.m_get_message()
@@ -86,7 +138,7 @@ class TestSettingsParamValidationApi:
         self, tmp_path: Path, case: tuple[str, dict[str, object], dict[str, object]]
     ) -> None:
         """KD-028: one bad key gives the same other values as a saved node without that key."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             nid, good, bad = case
             node = h.m_graph.m_get_node(nid).m_get_data()
@@ -106,23 +158,21 @@ class TestSettingsParamValidationApi:
 
     def test_import_stores_no_rejected_value_so_later_saves_work(self, tmp_path: Path) -> None:
         """Verify an import with a bad value does not lock out the next full PUT."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, exported = h.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)
-            assert code == C.HTTP_OK
+            assert code == HTTPStatus.OK
             document = exported["data"][ApiResponseKeys.DOCUMENT]
             params = document[SettingsJsonKeys.NODES][C.GATE_ID][SettingsJsonKeys.PARAMS]
             params[C.BAD_KEY] = C.BAD_VALUE
-            code, body = h.m_request_json(
-                "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, document
-            )
-            assert code == C.HTTP_OK, body
+            code, body = h.m_request_json("POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, document)
+            assert code == HTTPStatus.OK, body
             saved = h.m_state_store.m_get_document_snapshot().m_get_nodes()[C.GATE_ID]
             assert saved.m_get_params().get(C.BAD_KEY) != C.BAD_VALUE
             code, resp = h.m_request_json("GET", C.SETTINGS_PATH)
-            assert code == C.HTTP_OK
+            assert code == HTTPStatus.OK
             live = resp["data"][ApiResponseKeys.SETTINGS]
-            assert h.m_request_json("PUT", C.SETTINGS_PATH, {"settings": live})[0] == C.HTTP_OK
+            assert h.m_request_json("PUT", C.SETTINGS_PATH, {"settings": live})[0] == HTTPStatus.OK
         except Exception:
             raise
         finally:
@@ -130,10 +180,9 @@ class TestSettingsParamValidationApi:
 
     def test_strip_removes_only_rejected_keys(self, tmp_path: Path) -> None:
         """Verify the startup/import cleanup keeps valid values, enabled and mode."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            doc = UserSettingsDocument.s_FromDict(self.c_DocWithBadGate(h)).m_get_data()
-            assert doc is not None
+            doc = ParsedDocument.s_Of(self.c_DocWithBadGate(h))
             cleaned, removed = h.m_hydrator.m_strip_invalid_params(doc)
             gate = cleaned.m_get_nodes()[C.GATE_ID]
             assert removed == 1 and C.BAD_KEY not in gate.m_get_params()
@@ -149,7 +198,7 @@ class TestSettingsParamValidationApi:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Verify an apply-time failure drops one key, not every key after it."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             gate = h.m_graph.m_get_node(C.GATE_ID).m_get_data()
             assert gate is not None
@@ -191,7 +240,7 @@ class TestSettingsParamValidationApi:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Verify a raising node is reported and the remaining nodes are still applied."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             aec = h.m_graph.m_get_node(C.AEC_ID).m_get_data()
             gate = h.m_graph.m_get_node(C.GATE_ID).m_get_data()
@@ -206,6 +255,10 @@ class TestSettingsParamValidationApi:
                 finally:
                     pass
 
+            logged: list[str] = []
+            monkeypatch.setattr(
+                DspLog, "s_Error", lambda *_args, exc=None: not logged.append(str(exc))
+            )
             monkeypatch.setattr(aec, "m_reset", explode)
             res = h.m_hydrator.m_apply_node_settings(
                 {
@@ -216,7 +269,8 @@ class TestSettingsParamValidationApi:
                 NodeConfigMode.BASIC,
             )
             assert res.m_is_err()
-            assert res.m_get_data() == [f"{C.AEC_ID}: {C.BOOM}"]
+            assert res.m_get_data() == [f"{C.AEC_ID}: {StateStoreConstants.MSG_NODE_BROKE}"]
+            assert logged == [C.BOOM]
             assert gate.m_get_all_parameters()[C.GOOD_KEY] == C.GOOD_VALUE
         except Exception:
             raise

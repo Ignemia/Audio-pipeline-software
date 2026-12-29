@@ -1,17 +1,19 @@
 """Encapsulated route paths, status codes, body size limits, and error strings."""
 
+from http import HTTPStatus
+
 
 class ApiRouteConstants:
     """Encapsulated route paths, status codes, body size limits, and error strings."""
 
     API_PREFIX: str = "/api/"
     MAX_BODY_BYTES: int = 1_048_576
-    HTTP_OK: int = 200
-    HTTP_BAD_REQUEST: int = 400
-    HTTP_NOT_FOUND: int = 404
-    HTTP_CONFLICT: int = 409
-    HTTP_METHOD_NOT_ALLOWED: int = 405
-    HTTP_INTERNAL_ERROR: int = 500
+    HTTP_OK: int = HTTPStatus.OK
+    HTTP_BAD_REQUEST: int = HTTPStatus.BAD_REQUEST
+    HTTP_NOT_FOUND: int = HTTPStatus.NOT_FOUND
+    HTTP_CONFLICT: int = HTTPStatus.CONFLICT
+    HTTP_METHOD_NOT_ALLOWED: int = HTTPStatus.METHOD_NOT_ALLOWED
+    HTTP_INTERNAL_ERROR: int = HTTPStatus.INTERNAL_SERVER_ERROR
     ROUTE_HEALTH: str = "/api/health"
     ROUTE_STATE: str = "/api/state"
     ROUTE_GLOBAL: str = "/api/global"
@@ -25,8 +27,6 @@ class ApiRouteConstants:
     ROUTE_AUDITION: str = "/api/audition"
     ROUTE_NODE: str = "/api/nodes/<node_id>"
     ROUTE_GATE_CALIBRATE: str = "/api/nodes/gate/calibrate"
-    ROUTE_MODEL_STATUS: str = "/api/models/silero"
-    ROUTE_MODEL_DOWNLOAD: str = "/api/models/silero/download"
     ROUTE_TELEMETRY_SNAPSHOT: str = "/api/telemetry/snapshot"
     ROUTE_RECORDINGS: str = "/api/recordings"
     ROUTE_RECORDINGS_START: str = "/api/recordings/start"
@@ -45,16 +45,19 @@ class ApiRouteConstants:
     ROUTE_EQ_PRESETS: str = "/api/eq/presets"
     ROUTE_EQ_PRESET_ITEM: str = "/api/eq/presets/<preset_id>"
     PARAM_PRESET_ID: str = "preset_id"
-    MSG_PAYLOAD_TOO_LARGE: str = "JSON payload exceeds maximum 1 MiB limit"
-    MSG_JSON_OBJECT_REQUIRED: str = "JSON body root must be an object"
-    MSG_MALFORMED_JSON: str = "Malformed JSON request payload"
-    MSG_NON_FINITE_JSON: str = "JSON payload cannot contain NaN or Infinity"
-    MSG_METHOD_NOT_ALLOWED: str = "HTTP method not allowed for this endpoint"
-    MSG_ENDPOINT_NOT_FOUND: str = "API endpoint not found"
-    NOT_FOUND_TOKEN: str = "not found"
-    ROUTE_MODEL_PREFIX: str = "/api/models"
+    PARAM_REC_ID: str = "rec_id"
+    MSG_PAYLOAD_TOO_LARGE: str = (
+        f"This is too much data; at most {MAX_BODY_BYTES // 1_048_576} MB are allowed"
+    )
+    MSG_JSON_OBJECT_REQUIRED: str = "The app did not understand the request. Reload the page"
+    MSG_MALFORMED_JSON: str = "The request arrived damaged. Reload the page and try again"
+    MSG_NON_FINITE_JSON: str = "The request contains a number that is not valid"
+    MSG_METHOD_NOT_ALLOWED: str = "The app cannot do this. Reload the page"
+    MSG_ENDPOINT_NOT_FOUND: str = "The app does not know this request. Reload the page"
     ROUTE_MODELS: str = "/api/models"
     ROUTE_MODEL_BY_ID: str = "/api/models/<id>"
     ROUTE_MODEL_DOWNLOAD_BY_ID: str = "/api/models/<id>/download"
+    ROUTE_MODEL_CANCEL_BY_ID: str = "/api/models/<id>/cancel"
     ROUTE_DENOISE_STATUS: str = "/api/denoise/status"
+    ROUTE_HARDWARE: str = "/api/hardware"
     PARAM_MODEL_ID: str = "id"
