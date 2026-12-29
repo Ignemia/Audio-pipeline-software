@@ -531,11 +531,11 @@ simply-voice/
     ├── app_metadata/           # AppMetadata: name and version of the application
     ├── package_info_base/      # PackageInfoBase: base of the package descriptors
     ├── version_constants/      # VersionConstants: the release version
-    ├── api/                    # one class per directory (70): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory (68): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, audition_controller,
     │   base_api_controller, base_sse_stream_service, calibration_saver, controller_constants, deadline_socket_reader, debug_controller,
     │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, environment_report, eq_preset_controller, event_stream_responder, graph_controller,
-    │   graph_edge_parser, graph_edge_parser_constants, health_controller, host_origin_guard, http_answer_sender,
+    │   health_controller, host_origin_guard, http_answer_sender,
     │   http_control_server_service, http_handler_dependencies, http_server_constants, http_status_mapper, i_recording_file_resolver,
     │   i_sse_stream_service, mime_type_catalog, model_controller,
     │   model_download_constants, model_download_record, model_download_service, model_download_source, monitor_stream_responder, node_controller, node_update_request, output_routing_constants, output_routing_controller,
@@ -690,11 +690,11 @@ simply-voice/
     │   game_warning_window, graph_api_wiring, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   model_change_restarter, part_stopper, running_game_detector, saved_settings_applier, settings_api_wiring, settings_parts, sound_parts, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   stop_signal_listener, voice_delay_reporter
-    ├── config/                 # one class per directory (97):
+    ├── config/                 # one class per directory (99):
     │   boolean_domain, canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_document_source, default_settings_factory, environment_constants, environment_json_keys,
     │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
     │   eq_preset_rules, eq_preset_section_reader,
-    │   global_settings_model, global_settings_patch, i_import_field_domain, i_settings_document_store, i_settings_reader, i_settings_repository, i_settings_upgrade_step, import_classification, import_domain_messages,
+    │   global_settings_model, global_settings_patch, graph_edge_parser, graph_edge_parser_constants, i_import_field_domain, i_settings_document_store, i_settings_reader, i_settings_repository, i_settings_upgrade_step, import_classification, import_domain_messages,
     │   import_field_domain, import_report_constants, import_report_json_keys, import_report_paths, import_value_classifier, list_domain, member_domain, number_range_domain, text_domain,
     │   in_memory_settings_repository, local_json_settings_repository, node_position2_d, node_settings_model,
     │   numeric_clamp_helper, output_routing_service, output_routing_settings, parsed_settings, pipeline_state_store_service, report_value_formatter,

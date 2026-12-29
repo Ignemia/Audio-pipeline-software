@@ -22,8 +22,6 @@ from src.api.environment_report import EnvironmentReport
 from src.api.eq_preset_controller import EqPresetController
 from src.api.event_stream_responder import EventStreamResponder
 from src.api.graph_controller import GraphController
-from src.api.graph_edge_parser import GraphEdgeParser
-from src.api.graph_edge_parser_constants import GraphEdgeParserConstants
 from src.api.health_controller import HealthController
 from src.api.host_origin_guard import HostOriginGuard
 from src.api.http_answer_sender import HttpAnswerSender
@@ -65,7 +63,6 @@ from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
 from src.api.vad_hook_constants import VadHookConstants
 from src.api.vad_hook_controller import VadHookController
 from src.api.wire_json_encoder import WireJsonEncoder
-from src.common import NodeIdNormalizer
 
 __all__ = [
     "DenoiseController",
@@ -87,8 +84,6 @@ __all__ = [
     "EngineControlController",
     "EqPresetController",
     "GraphController",
-    "GraphEdgeParser",
-    "GraphEdgeParserConstants",
     "HealthController",
     "HostOriginGuard",
     "ISseStreamService",
@@ -105,7 +100,6 @@ __all__ = [
     "IRecordingFileResolver",
     "MimeTypeCatalog",
     "NodeController",
-    "NodeIdNormalizer",
     "NodeUpdateRequest",
     "OutputRoutingConstants",
     "OutputRoutingController",

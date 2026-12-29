@@ -1,5 +1,7 @@
 """Merges the graph section of an imported settings file onto the current wiring."""
 
+from src.common import NodeIdNormalizer
+from src.config.graph_edge_parser import GraphEdgeParser
 from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.node_settings_model import NodeSettingsModel
@@ -160,8 +162,6 @@ class SettingsGraphMerger:
     ) -> list[str]:
         """Normalize the requested canvas set, dropping ids this build cannot host."""
         try:
-            from src.api import NodeIdNormalizer
-
             path = ImportReportPaths.s_Join(ImportReportPaths.GRAPH, SettingsJsonKeys.ACTIVE_NODES)
             items = report.m_take_list(
                 path, raw_active, SettingsImportConstants.MSG_INVALID_ACTIVE_NODES
@@ -207,8 +207,6 @@ class SettingsGraphMerger:
     ) -> list[GraphEdge]:
         """Parse, deduplicate, and topologically guard the requested edge list."""
         try:
-            from src.api import GraphEdgeParser
-
             path = ImportReportPaths.s_Join(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES)
             items = report.m_take_list(
                 path, raw_edges, SettingsImportConstants.MSG_INVALID_EDGES_LIST

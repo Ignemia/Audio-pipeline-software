@@ -2,8 +2,7 @@
 
 from typing import ClassVar
 
-from src.api import GraphEdgeParserConstants
-from src.config import SettingsSchemaConstants
+from src.config import GraphEdgeParserConstants, SettingsSchemaConstants
 
 
 class StrictRefusalCases:

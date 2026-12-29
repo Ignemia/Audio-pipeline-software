@@ -5,6 +5,7 @@ from src.common import NodeIdNormalizer
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.global_settings_model import GlobalSettingsModel
+from src.config.graph_edge_parser import GraphEdgeParser
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.parsed_settings import ParsedSettings
@@ -203,8 +204,6 @@ class SettingsDocumentReader:
     def c_ReadEdges(graph: dict[str, object], refused: list[str]) -> list[GraphEdge] | None:
         """Read the wires; one bad wire refuses them all, since the rest would not connect."""
         try:
-            from src.api import GraphEdgeParser
-
             key = SettingsJsonKeys.EDGES
             if key not in graph:
                 return None

@@ -1,7 +1,7 @@
 """Helper of GraphController: the wires of a payload."""
 
 from src.api.controller_constants import ControllerConstants
-from src.api.graph_edge_parser import GraphEdgeParser
+from src.config.graph_edge_parser import GraphEdgeParser
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge
 

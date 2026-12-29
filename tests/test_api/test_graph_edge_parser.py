@@ -1,6 +1,6 @@
 """Unit tests for GraphEdgeParser (refactor stage S3.4)."""
 
-from src.api import GraphEdgeParser
+from src.config import GraphEdgeParser
 from src.dsp_core import StatusCode
 from src.dsp_graph import InputPortRole
 

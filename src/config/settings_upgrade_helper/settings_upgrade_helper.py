@@ -5,6 +5,7 @@ from copy import deepcopy
 from itertools import pairwise
 
 from src.common import JsonNumber, NodeIdNormalizer
+from src.config.graph_edge_parser import GraphEdgeParser
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
@@ -157,8 +158,6 @@ class SettingsUpgradeHelper:
     def c_EdgePairs(raw_edges: object) -> tuple[tuple[str, str], ...] | None:
         """Normalize raw JSON edge list into canonical (src, dst) tuples."""
         try:
-            from src.api import GraphEdgeParser
-
             if not isinstance(raw_edges, list):
                 return None
             pairs: list[tuple[str, str]] = []

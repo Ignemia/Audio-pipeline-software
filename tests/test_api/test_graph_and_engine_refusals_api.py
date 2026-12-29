@@ -7,8 +7,8 @@ import pytest
 
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.controller_constants import ControllerConstants
-from src.api.graph_edge_parser_constants import GraphEdgeParserConstants
 from src.config import SettingsSchemaConstants
+from src.config.graph_edge_parser_constants import GraphEdgeParserConstants
 from src.dsp_graph.audition_constants import AuditionConstants
 from tests.support.api_harness import ApiHarness
 

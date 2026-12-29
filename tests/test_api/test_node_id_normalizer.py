@@ -1,6 +1,6 @@
 """Unit tests for NodeIdNormalizer (refactor stage S3.4)."""
 
-from src.api import NodeIdNormalizer
+from src.common import NodeIdNormalizer
 
 
 class TestNodeIdNormalizer:

@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.api import GraphEdgeParser
+from src.config import GraphEdgeParser
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, GraphConstants, GraphEdge, InputPortRole
 from src.dsp_nodes.passthrough import PassthroughAudioNode

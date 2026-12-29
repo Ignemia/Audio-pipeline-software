@@ -1,7 +1,7 @@
 """REST edge payload parser (API keys or keys of the page) into typed GraphEdge objects."""
 
-from src.api.graph_edge_parser_constants import GraphEdgeParserConstants
 from src.common import NodeIdNormalizer
+from src.config.graph_edge_parser_constants import GraphEdgeParserConstants
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge, GraphJsonKeys, InputPortRole
 
