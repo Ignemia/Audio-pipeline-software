@@ -60,6 +60,13 @@ test('the buttons of the title bar are named after the size they set', async () 
   assert.deepEqual(buttons.map((button) => button.attr('title')), names);
 });
 
+test('every curve is a picture with a name', async () => {
+  const curves = (await openPanels()).flatMap(({ page }) => page.findAll('canvas'))
+    .filter((curve) => curve.attr('aria-hidden') !== 'true'); // the live spectrum behind a curve
+  assert.ok(curves.length > 1);
+  assert.deepEqual(curves.filter((curve) => curve.attr('role') !== 'img' || !curve.attr('aria-label')).map((curve) => curve.attrs), []);
+});
+
 test('"Lock gain" also locks the faders and number boxes of the bands', async () => {
   for (const lockVertical of [false, true]) {
     const { page } = await openPanel('eq', false, { lockVertical });

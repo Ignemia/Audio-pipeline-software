@@ -58,7 +58,7 @@ watch(() => [settings.value.cutoff, settings.value.slope, settings.value.qFactor
   </div>
 
   <div v-else class="ra-param-stack">
-    <div class="ra-hpf-curve"><canvas id="ra-hpf-canvas" ref="canvas"></canvas></div>
+    <div class="ra-hpf-curve"><canvas id="ra-hpf-canvas" ref="canvas" role="img" aria-label="High-pass filter curve. The controls below change it."></canvas></div>
     <div class="ra-param-grid">
       <RaParamSlider :slider="{
         id: 'ra-val-hpf-cut', label: 'Cutoff Frequency', help: 'hpf_cutoff', value: settings.cutoff,

@@ -44,6 +44,7 @@ function selectBufferPreset(samples: number): void {
           type="button"
           class="ra-buffer__tick"
           :class="{ 'is-active': idx === bufferSliderIndex }"
+          :aria-pressed="idx === bufferSliderIndex"
           @click="selectBufferPreset(opt.samples)"
         >{{ opt.samples }}</button>
       </div>

@@ -89,6 +89,8 @@ test('the slider picks the block sizes in their order', async () => {
   const last = page.find('.ra-buffer__ticks').findAll('button').at(-1) as PageNode;
   assert.equal(settingsDraft.buffer, last.textContent);
   assert.ok(last.matches('.is-active'));
+  const pressed = page.find('.ra-buffer__ticks').findAll('button').filter((tick) => tick.attr('aria-pressed') === 'true');
+  assert.deepEqual(pressed.map((tick) => tick.textContent), [last.textContent]);
 });
 
 test('an output of the app plays the monitor after OK', async () => {
