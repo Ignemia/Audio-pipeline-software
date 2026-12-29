@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { NodeBaseState, NodeId, SpeechGateNodeState } from '../../types/pipeline';
-import { clampNumber } from '../../../../shared/src/types/common';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { isCompact } from '../../workstation/windowLayout';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import { releaseSlider } from '../../workstation/releaseSlider';
+import {
+  closeThresholdLimit, durationText, lookaheadToPlace, LOG_SLIDER_STEPS, LOOKAHEAD_DEFAULT_MS, onsetToPlace,
+  placeToLookahead, placeToOnset, sensitivityThresholds,
+} from '../../workstation/speechGateParams';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
 import SpeechGateLiveCard from './SpeechGateLiveCard.vue';
@@ -22,45 +25,8 @@ const n = (v: unknown, d = 0): number => (v === undefined || v === null ? d : Nu
 /** The number of the slider or field an event came from. */
 const val = (ev: Event): number => parseFloat((ev.target as HTMLInputElement).value);
 
-// Lookahead (pre-roll), plan 13-001c: log-scaled 20 ms .. 4 s, default 120 ms (SpeechGateConstants).
-const LOOKAHEAD_MIN_MS = 20;
-const LOOKAHEAD_MAX_MS = 4000;
-const LOOKAHEAD_DEFAULT_MS = 120;
-// Mirrors SpeechGateConstants: on = 0.80 - 0.60 s/100 (clamped 0.06..0.95), off = max(0.01, on - 0.15).
-const SENS_ON_AT_ZERO = 0.8;
-const SENS_ON_SPAN = 0.6;
-const SENS_OFF_GAP = 0.15;
-const THRESH_GAP_MIN = 0.05;
-// Minimum Speech Time (onsetMs): log-scaled 20 ms .. 3 s so the short end stays precise.
-const ONSET_MIN_MS = 20;
-const ONSET_MAX_MS = 3000;
-const LOG_SLIDER_STEPS = 1000;
-/** The place of the Minimum Speech Time on its logarithmic slider. */
-const onsetToPos = (ms: number): number =>
-  Math.round((Math.log(Math.max(ONSET_MIN_MS, ms) / ONSET_MIN_MS) / Math.log(ONSET_MAX_MS / ONSET_MIN_MS)) * LOG_SLIDER_STEPS);
-/** The Minimum Speech Time of a slider place, in round steps. */
-const posToOnset = (pos: number): number => {
-  const ms = ONSET_MIN_MS * Math.pow(ONSET_MAX_MS / ONSET_MIN_MS, pos / LOG_SLIDER_STEPS);
-  return clampNumber(ms < 200 ? Math.round(ms / 5) * 5 : Math.round(ms / 10) * 10, ONSET_MIN_MS, ONSET_MAX_MS);
-};
-/** The place of the look-ahead on its logarithmic slider. */
-const lookaheadToPos = (ms: number): number =>
-  Math.round((Math.log(Math.max(LOOKAHEAD_MIN_MS, ms) / LOOKAHEAD_MIN_MS) / Math.log(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS)) * LOG_SLIDER_STEPS);
-/** The step the look-ahead is rounded to: finer for short times. */
-function lookaheadStep(ms: number): number {
-  if (ms < 200) return 5;
-  return ms < 1000 ? 10 : 50;
-}
-/** The look-ahead of a slider place, in round steps. */
-const posToLookahead = (pos: number): number => {
-  const ms = LOOKAHEAD_MIN_MS * Math.pow(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS, pos / LOG_SLIDER_STEPS);
-  const step = lookaheadStep(ms);
-  return clampNumber(Math.round(ms / step) * step, LOOKAHEAD_MIN_MS, LOOKAHEAD_MAX_MS);
-};
 /** The look-ahead as its slider shows it while dragged. */
-const lookahead = releaseSlider(() => n(props.nodeState.lookaheadMs, LOOKAHEAD_DEFAULT_MS), lookaheadToPos, posToLookahead);
-/** A time as milliseconds or seconds. */
-const durationText = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
+const lookahead = releaseSlider(() => n(props.nodeState.lookaheadMs, LOOKAHEAD_DEFAULT_MS), lookaheadToPlace, placeToLookahead);
 
 /** A value set by hand leaves the preset. */
 function markCustom(): void {
@@ -77,16 +43,16 @@ function setOwned(key: string, value: number): void {
 /** The one Basic slider sets both probability thresholds. */
 function onSensitivity(ev: Event): void {
   const sens = val(ev);
-  const on = clampNumber(SENS_ON_AT_ZERO - (SENS_ON_SPAN * sens) / 100, 0.06, 0.95);
+  const { onThresh, offThresh } = sensitivityThresholds(sens);
   props.nodeState.sensitivity = sens;
-  props.nodeState.onThresh = Math.round(on * 1000) / 1000;
-  props.nodeState.offThresh = Math.round(Math.max(0.01, on - SENS_OFF_GAP) * 1000) / 1000;
+  props.nodeState.onThresh = onThresh;
+  props.nodeState.offThresh = offThresh;
   markCustom();
 }
 
 /** Take the Minimum Speech Time from its slider. */
 function setMinimumSpeech(ev: Event): void {
-  props.nodeState.onsetMs = posToOnset(val(ev));
+  props.nodeState.onsetMs = placeToOnset(val(ev));
 }
 
 /** Applied on release (change), not while dragging: every new lookahead re-arms the delay line. */
@@ -97,10 +63,9 @@ function onLookahead(ev: Event): void {
 /** Set the open threshold and keep the close threshold below it. */
 function setOpenThreshold(ev: Event): void {
   setOwned('onThresh', val(ev));
-  const maxOff = Math.max(0.01, n(props.nodeState.onThresh) - THRESH_GAP_MIN);
+  const maxOff = closeThresholdLimit(n(props.nodeState.onThresh));
   if (n(props.nodeState.offThresh) > maxOff) props.nodeState.offThresh = Math.round(maxOff * 100) / 100;
 }
-
 </script>
 
 <template>
@@ -156,7 +121,7 @@ function setOpenThreshold(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Minimum Speech Time</span><HelpBtn help-key="sgate_min_speech" /></span>
             <span id="val-sgate-min-speech" class="ra-param-val">{{ durationText(n(nodeState.onsetMs, 40)) }}</span>
           </div>
-          <input id="slider-sgate-min-speech" type="range" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="onsetToPos(n(nodeState.onsetMs, 40))" @input="setMinimumSpeech">
+          <input id="slider-sgate-min-speech" type="range" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="onsetToPlace(n(nodeState.onsetMs, 40))" @input="setMinimumSpeech">
           <div class="ra-param-scale">
             <span>20 ms</span><span>Ignore Clicks (40–80 ms)</span><span>3 s</span>
           </div>
@@ -209,7 +174,7 @@ function setOpenThreshold(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Close Probability</span><HelpBtn help-key="sgate_thresholds" /></span>
             <span id="val-sgate-off" class="ra-param-val">{{ n(nodeState.offThresh, 0.35).toFixed(2) }}</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0.01" :max="Math.max(0.01, n(nodeState.onThresh, 0.5) - THRESH_GAP_MIN)" step="0.01" :value="n(nodeState.offThresh, 0.35)" @input="setOwned('offThresh', val($event))">
+          <input type="range" class="ra-param-slider" min="0.01" :max="closeThresholdLimit(n(nodeState.onThresh, 0.5))" step="0.01" :value="n(nodeState.offThresh, 0.35)" @input="setOwned('offThresh', val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -256,7 +221,7 @@ function setOpenThreshold(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Minimum Speech Time</span><HelpBtn help-key="sgate_min_speech" /></span>
             <span class="ra-param-val">{{ durationText(n(nodeState.onsetMs, 40)) }}</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="onsetToPos(n(nodeState.onsetMs, 40))" @input="setMinimumSpeech">
+          <input type="range" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="onsetToPlace(n(nodeState.onsetMs, 40))" @input="setMinimumSpeech">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
