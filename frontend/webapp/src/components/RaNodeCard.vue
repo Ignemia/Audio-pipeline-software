@@ -128,7 +128,7 @@ function onCardOpen(ev: MouseEvent | KeyboardEvent): void {
     tabindex="0"
     role="group"
     :aria-label="meta.title"
-    aria-description="Enter opens the settings. With Shift the filter goes into or out of the monitor."
+    aria-description="Enter opens the settings. With Shift the filter goes into or out of the monitor. The menu key or Shift+F10 opens a menu to connect the filter and more."
     @click="onCardOpen"
     @keydown.enter.self="onCardOpen"
     @keydown.space.self.prevent="onCardOpen"

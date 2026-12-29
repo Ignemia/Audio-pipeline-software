@@ -7,6 +7,7 @@ import { mountComponent } from './mountComponent.ts';
 const { default: RaHelpBtn } = await import('../src/components/panels/RaHelpBtn.vue');
 const { default: RaPipelineCanvas } = await import('../src/components/RaPipelineCanvas.vue');
 const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
+const { closeContextMenu, contextMenu } = await import('../src/workstation/contextMenu.ts');
 const { popup, ui } = await import('../src/workstation/wsState.ts');
 
 const { default: RaAddNodeDropup } = await import('../src/components/RaAddNodeDropup.vue');
@@ -32,6 +33,13 @@ test('Enter and Space open the settings of the card that has the focus', () => {
     assert.equal(popup.nodeType, 'gate', code);
     cancelNodePopup();
   }
+});
+
+test('a card says that its menu opens with a key, and the menu offers connecting', () => {
+  assert.match(card.attr('aria-description') ?? '', /menu key or Shift\+F10.*connect/);
+  card.fire('contextmenu', { clientX: 0, clientY: 0 });
+  assert.ok(contextMenu.items.some((item) => item.action === 'connect'));
+  closeContextMenu();
 });
 
 test('a key pressed on a button of the card belongs to the button', () => {
