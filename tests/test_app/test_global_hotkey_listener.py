@@ -7,7 +7,12 @@ from functools import partial
 
 import pytest
 
-from src.app import GameWarningButton, GameWarningConstants
+from src.app import (
+    GameWarningAction,
+    GameWarningButton,
+    GameWarningConstants,
+    GameWarningPainter,
+)
 from src.win32 import GlobalHotkeyListener, WindowMessage
 from tests.support.fake_hotkey_library import FakeHotkeyLibrary
 
@@ -61,3 +66,33 @@ class TestGlobalHotkeyListener:
             raise
         finally:
             listener.m_stop()
+
+    def test_a_key_another_program_owns_is_not_reported_as_ours(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The warning must not name a hotkey that does nothing."""
+        painter = GameWarningPainter()  # before user32 is replaced: it loads GDI+
+        fake = FakeHotkeyLibrary()
+        monkeypatch.setattr(sys, "platform", "win32")
+        monkeypatch.setattr(ctypes, "WinDLL", fake.m_library, raising=False)
+        keys = [button.m_get_key_code() for button in GameWarningConstants.BUTTONS]
+        fake.m_taken = {keys[1]}
+        listener = GlobalHotkeyListener(
+            GameWarningButton.HOTKEY_MODIFIERS,
+            {key: partial(int, key) for key in keys},
+            GameWarningConstants.HOTKEY_THREAD_NAME,
+            GameWarningConstants.HOTKEY_READY_TIMEOUT_S,
+        )
+        try:
+            assert listener.m_start()
+            assert listener.m_get_registered() == {keys[0], keys[2]}
+            painter.m_set_hotkeys(frozenset({GameWarningAction.DISMISS}))
+            first, second, _ = GameWarningConstants.BUTTONS
+            assert painter.m_get_hotkey_label(first) == first.m_get_hotkey_label()
+            assert painter.m_get_hotkey_label(second) == ""
+        except Exception:
+            raise
+        finally:
+            listener.m_stop()
+            painter.m_close()
+

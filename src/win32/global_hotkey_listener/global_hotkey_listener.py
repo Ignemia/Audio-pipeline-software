@@ -29,6 +29,7 @@ class GlobalHotkeyListener:
             self.__m_modifiers: int = modifiers
             self.__m_actions: dict[int, Callable[[], object]] = dict(actions)
             self.__m_thread_id: int = 0
+            self.__m_registered: frozenset[int] = frozenset()
             self.__m_ready: threading.Event = threading.Event()
             self.__m_thread: threading.Thread | None = None
         except Exception as exc:
@@ -48,6 +49,15 @@ class GlobalHotkeyListener:
             return self.__m_ready.wait(self.__m_ready_timeout_s)
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_get_registered(self) -> frozenset[int]:
+        """Return the key codes Windows gave to this listener; another program owns the rest."""
+        try:
+            return self.__m_registered
+        except Exception:
+            return frozenset()
         finally:
             pass
 
@@ -74,8 +84,11 @@ class GlobalHotkeyListener:
             message = wintypes.MSG()
             user.PeekMessageW(ctypes.byref(message), None, 0, 0, 0)  # creates the queue
             self.__m_thread_id = int(ctypes.WinDLL("kernel32").GetCurrentThreadId())
-            for key in self.__m_actions:
-                user.RegisterHotKey(None, key, self.__m_modifiers, key)
+            self.__m_registered = frozenset(
+                key
+                for key in self.__m_actions
+                if user.RegisterHotKey(None, key, self.__m_modifiers, key)
+            )
             self.__m_ready.set()
             while user.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
                 action = self.__m_actions.get(message.wParam)  # the id is the key code
@@ -86,4 +99,5 @@ class GlobalHotkeyListener:
             return False
         finally:
             for key in self.__m_actions:
-                user.UnregisterHotKey(None, key)
+                if key in self.__m_registered:
+                    user.UnregisterHotKey(None, key)

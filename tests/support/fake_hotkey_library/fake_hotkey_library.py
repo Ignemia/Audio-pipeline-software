@@ -17,6 +17,7 @@ class FakeHotkeyLibrary:
         try:
             self.m_registered: list[tuple[int, int, int]] = []
             self.m_released: list[int] = []
+            self.m_taken: set[int] = set()  # keys another program owns
             self.m_messages: queue.Queue[tuple[int, int]] = queue.Queue()
         except Exception:
             raise
@@ -60,8 +61,10 @@ class FakeHotkeyLibrary:
             pass
 
     def __m_register(self, _window: object, key_id: int, modifiers: int, key: int) -> int:
-        """Record one registered key."""
+        """Record one registered key; refuse one that is taken."""
         try:
+            if key in self.m_taken:
+                return 0
             self.m_registered.append((key_id, modifiers, key))
             return 1
         except Exception:

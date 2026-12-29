@@ -12,6 +12,7 @@ from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_message_handler import GameWarningMessageHandler
 from src.app.game_warning_painter import GameWarningPainter
 from src.app.game_warning_theme_constants import GameWarningThemeConstants
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 from src.win32 import GlobalHotkeyListener, WindowMessage
 
@@ -111,6 +112,7 @@ class GameWarningWindow:
                 GameWarningConstants.HOTKEY_READY_TIMEOUT_S,
             )
             hotkeys.m_start()
+            self.__m_label_hotkeys(painter, hotkeys.m_get_registered())
             user.SetTimer(ctypes.c_void_p(window), 1, GameWarningConstants.TIMER_MS, None)
             user.ShowWindow(ctypes.c_void_p(window), self.SHOW_WITHOUT_FOCUS)
             self.__m_window = window
@@ -130,6 +132,26 @@ class GameWarningWindow:
                 hotkeys.m_stop()
             if painter is not None:
                 painter.m_close()
+
+    def __m_label_hotkeys(self, painter: GameWarningPainter, registered: frozenset[int]) -> bool:
+        """Name only the hotkeys Windows gave us, and log the ones another program owns."""
+        try:
+            owned: list[GameWarningAction] = []
+            taken: list[str] = []
+            for button in GameWarningConstants.BUTTONS:
+                if button.m_get_key_code() in registered:
+                    owned.append(button.m_action)
+                else:
+                    taken.append(button.m_get_hotkey_label())
+            painter.m_set_hotkeys(frozenset(owned))
+            if taken:
+                message = f"Warning hotkeys not available: {', '.join(taken)}"
+                RuntimeLog.s_Warning(message, RuntimeEventCategory.LIFECYCLE)
+            return not taken
+        except Exception:
+            return False
+        finally:
+            pass
 
     def __m_make_command(self, window: int, index: int) -> Callable[[], bool]:
         """A hotkey does what a click on its button does."""

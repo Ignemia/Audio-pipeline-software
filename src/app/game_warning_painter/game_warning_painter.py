@@ -22,6 +22,7 @@ class GameWarningPainter:
         try:
             self.__m_scale: float = scale
             self.__m_token: ctypes.c_void_p = ctypes.c_void_p()
+            self.__m_hotkeys: frozenset[GameWarningAction] = frozenset(GameWarningAction)
             if sys.platform == "win32":
                 self.__m_library: ctypes.CDLL = ctypes.WinDLL("gdiplus")
                 startup = (ctypes.c_uint64 * 3)(1, 0, 0)
@@ -41,6 +42,27 @@ class GameWarningPainter:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_set_hotkeys(self, actions: frozenset[GameWarningAction]) -> bool:
+        """actions are the buttons whose hotkey works; only they are labelled with it."""
+        try:
+            self.__m_hotkeys = actions
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_hotkey_label(self, button: GameWarningButton) -> str:
+        """Return the hotkey text of a button; empty when its hotkey does not work."""
+        try:
+            if button.m_action not in self.__m_hotkeys:
+                return ""
+            return button.m_get_hotkey_label()
+        except Exception:
+            return ""
         finally:
             pass
 
@@ -162,7 +184,7 @@ class GameWarningPainter:
                 row = (left, top + Theme.HOTKEY_TOP, width, Theme.HOTKEY_ROW_HEIGHT)
                 self.__m_text(
                     canvas,
-                    button.m_get_hotkey_label(),
+                    self.m_get_hotkey_label(button),
                     row,
                     Theme.HOTKEY_SIZE,
                     dim,
