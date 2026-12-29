@@ -72,8 +72,8 @@ def Aec_Apply_Res_Spectral_Gain(
         np.clip(g_term, eff_floor, DspConstants.UNITY, out=g_term)
         g_total *= g_term
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError(f"Residual echo gain failed: {exc}") from exc
     finally:
         pass
 

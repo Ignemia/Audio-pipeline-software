@@ -439,14 +439,14 @@ class EchoCancellationNode(
                 self.__m_post.m_reset()
                 self.__m_hop_echo.fill(DspConstants.ZERO)
                 self.__m_was_active = True
-            if aec_on and not self.__m_was_aec_on:
-                Aec_Clear_Reference_History(
-                    self.__m_delay_est, self.__m_dtd, self.__m_pbfdaf, self.__m_post
-                )
+            if aec_on and not self.__m_was_aec_on and not Aec_Clear_Reference_History(
+                self.__m_delay_est, self.__m_dtd, self.__m_pbfdaf, self.__m_post
+            ):
+                raise RuntimeError("old speaker sound could not be cleared")
             self.__m_was_aec_on = aec_on
 
             if not self.__m_bank.m_ensure(block_length):
-                return audio_buffer
+                raise RuntimeError("scratch buffers cannot be grown")
             SampleSanitizer.s_SanitizeInto(audio_buffer, self.__m_bank.m_mic_clean)
             if self.__m_ref_len < block_length:
                 self.__m_bank.m_ref_buf[:block_length].fill(DspConstants.ZERO)

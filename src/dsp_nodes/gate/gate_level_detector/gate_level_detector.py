@@ -92,7 +92,7 @@ class GateLevelDetector:
                 return DspBaseConstants.SILENCE_DBFS
 
             if not self.__m_ensure_capacity(count):
-                return DspBaseConstants.SILENCE_DBFS
+                raise RuntimeError("scratch buffers cannot be grown")
             src_view = samples[:count]
             out_view = out_db[:count]
 

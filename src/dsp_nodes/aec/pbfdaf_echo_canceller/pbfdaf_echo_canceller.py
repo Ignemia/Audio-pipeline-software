@@ -273,8 +273,8 @@ class PbfdafEchoCanceller:
                 np.complex64, copy=False
             )
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF adaptation failed: {exc}") from exc
         finally:
             pass
 

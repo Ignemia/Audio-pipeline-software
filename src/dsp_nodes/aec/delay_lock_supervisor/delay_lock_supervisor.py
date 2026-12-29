@@ -158,8 +158,8 @@ class DelayLockSupervisor:
                 self.__m_cooldown_blocks = self.__m_cooldown_hops
                 self.__m_degraded = True
             return (allow_dtd_probe, trigger_unlock)
-        except Exception:
-            return (self.__m_degraded, False)
+        except Exception as exc:
+            raise RuntimeError(f"Delay lock check failed: {exc}") from exc
         finally:
             pass
 

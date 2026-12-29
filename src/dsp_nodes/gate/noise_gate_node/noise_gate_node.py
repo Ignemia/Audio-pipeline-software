@@ -426,8 +426,10 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         """Sanitize input, filter sidechain, track floor, run gate FSM, and emit telemetry."""
         try:
             block_length = int(audio_buffer.shape[0])
-            if block_length <= 0 or not self.__m_bank.m_ensure(block_length):
+            if block_length <= 0:
                 return audio_buffer
+            if not self.__m_bank.m_ensure(block_length):
+                raise RuntimeError("scratch buffers cannot be grown")
             was_open = self.__m_state_machine.m_is_open()
             calibrated_pair = Gate_Run_Block(
                 audio_buffer,

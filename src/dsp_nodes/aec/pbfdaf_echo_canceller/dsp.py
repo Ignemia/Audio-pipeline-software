@@ -36,8 +36,8 @@ def Aec_Project_Non_Amplifying(
             np.subtract(mic_hop[:blk], scaled_echo, out=err_out[:blk])
             np.copyto(echo_out[:blk], scaled_echo, casting="unsafe")
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError(f"Echo subtraction guard failed: {exc}") from exc
     finally:
         pass
 
@@ -60,8 +60,8 @@ def Aec_Foreground_Diverged(
                 > AecConstants.FG_DIV_RATIO * mic_energy_erle + AecConstants.DIV_ENERGY_EPS
             )
         )
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError(f"Echo divergence check failed: {exc}") from exc
     finally:
         pass
 

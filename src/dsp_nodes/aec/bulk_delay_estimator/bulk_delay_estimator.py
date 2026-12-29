@@ -157,8 +157,8 @@ class BulkDelayEstimator:
             self.__m_prev_candidate_lag = -1
             self.__m_cand_streak = 0
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"Missed-peak count failed: {exc}") from exc
         finally:
             pass
 
@@ -243,8 +243,8 @@ class BulkDelayEstimator:
                     self.__m_lock_supervisor.m_on_in_tail_confirmed(divergence_resets)
             self.__m_is_locked = True
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"GCC-PHAT delay search failed: {exc}") from exc
         finally:
             pass
 

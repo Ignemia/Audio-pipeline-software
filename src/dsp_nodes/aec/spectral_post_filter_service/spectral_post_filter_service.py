@@ -160,8 +160,8 @@ class SpectralPostFilterService:
             suppresses = aec_in_use and self.__m_res_depth_db > DspConstants.ZERO
             dereverbs = self.__m_dereverb_strength > DspConstants.ZERO
             return (self.__m_dereverb_enabled and dereverbs) or suppresses
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"Post-filter path choice failed: {exc}") from exc
         finally:
             pass
 
@@ -238,8 +238,8 @@ class SpectralPostFilterService:
             ctr_w = AecConstants.POST_SPEC_CENTER_WEIGHT
             dst_psd[1:-1] = side_w * src_psd[:-2] + ctr_w * src_psd[1:-1] + side_w * src_psd[2:]
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"Post-filter spectrum smoothing failed: {exc}") from exc
         finally:
             pass
 
@@ -291,8 +291,8 @@ class SpectralPostFilterService:
                 self.__m_dereverb_reduction_db, inst_red, AecConstants.DEREVERB_TELEM_SMOOTH
             )
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"Dereverb gain failed: {exc}") from exc
         finally:
             pass
 

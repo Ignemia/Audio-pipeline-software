@@ -45,8 +45,8 @@ def Aec_Compute_Gcc_Phat_Peak(
             sq_sum, count_other, min_power=DspPrimitiveConstants.EPSILON
         )
         return (peak_idx, peak_val / noise_rms)
-    except Exception:
-        return None
+    except Exception as exc:
+        raise RuntimeError(f"GCC-PHAT correlation failed: {exc}") from exc
     finally:
         pass
 

@@ -155,9 +155,9 @@ class AmbientNoiseFloorTracker:
             self.__m_cal_result = (open_cal, close_cal)
             self.__m_calibrating = False
             return True
-        except Exception:
+        except Exception as exc:
             self.__m_calibrating = False
-            return False
+            raise RuntimeError(f"Room calibration result failed: {exc}") from exc
         finally:
             pass
 
@@ -205,8 +205,8 @@ class AmbientNoiseFloorTracker:
             self.__m_cur_sub_sum = DspConstants.ZERO
             self.__m_cur_sub_n = 0
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"Noise floor window failed: {exc}") from exc
         finally:
             pass
 
@@ -279,8 +279,7 @@ class AmbientNoiseFloorTracker:
             )
             t_close = DspUnitConverter.s_Clamp(t_close, GateConstants.MIN_THRESH_DB, t_open)
             return (t_open, t_close)
-        except Exception:
-            base = min(float(user_open_db), float(user_close_db))
-            return (float(user_open_db), base)
+        except Exception as exc:
+            raise RuntimeError(f"Gate threshold guard failed: {exc}") from exc
         finally:
             pass
