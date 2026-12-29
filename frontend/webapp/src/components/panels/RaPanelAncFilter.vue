@@ -24,24 +24,24 @@ function onStrength(strength: number): void {
 
 <template>
   <div class="ra-param-grid">
-    <div class="ra-anc-diagram-card">
-      <div class="ra-anc-diagram-flow">
-        <div class="ra-anc-flow-in ra-main-in">
-          <span class="ra-anc-flow-badge">{{ adv ? 'CH 1' : 'INPUT 1' }}</span>
-          <span class="ra-anc-flow-title">{{ adv ? 'Primary Vocal' : 'Main Mic' }}</span>
-          <span class="ra-anc-flow-desc">{{ adv ? 'x(t) Signal' : 'Voice + Room Noise' }}</span>
+    <div class="ra-anc-flow">
+      <div class="ra-anc-flow__row">
+        <div class="ra-anc-flow__in ra-anc-flow__in--main">
+          <span class="ra-anc-flow__badge">{{ adv ? 'CH 1' : 'INPUT 1' }}</span>
+          <span class="ra-anc-flow__title">{{ adv ? 'Primary Vocal' : 'Main Mic' }}</span>
+          <span class="ra-anc-flow__desc">{{ adv ? 'x(t) Signal' : 'Voice + Room Noise' }}</span>
         </div>
-        <div class="ra-anc-flow-math">−</div>
-        <div class="ra-anc-flow-in ra-anc-in">
-          <span class="ra-anc-flow-badge">{{ adv ? 'CH 2' : 'INPUT 2' }}</span>
-          <span class="ra-anc-flow-title">{{ adv ? 'Noise Reference' : 'ANC Aux Mic' }}</span>
-          <span class="ra-anc-flow-desc">{{ adv ? 'd(t) Signal' : 'Ambient Noise Reference' }}</span>
+        <div class="ra-anc-flow__math">−</div>
+        <div class="ra-anc-flow__in ra-anc-flow__in--anc">
+          <span class="ra-anc-flow__badge">{{ adv ? 'CH 2' : 'INPUT 2' }}</span>
+          <span class="ra-anc-flow__title">{{ adv ? 'Noise Reference' : 'ANC Aux Mic' }}</span>
+          <span class="ra-anc-flow__desc">{{ adv ? 'd(t) Signal' : 'Ambient Noise Reference' }}</span>
         </div>
-        <div class="ra-anc-flow-math">=</div>
-        <div class="ra-anc-flow-out">
-          <span class="ra-anc-flow-badge">{{ adv ? 'RES' : 'OUTPUT' }}</span>
-          <span class="ra-anc-flow-title">{{ adv ? 'Cleaned Error e(t)' : 'Subtracted Vocal' }}</span>
-          <span class="ra-anc-flow-desc">{{ adv ? 'y(t) = x(t) - W^T d(t)' : 'Acoustically Cleaned Voice' }}</span>
+        <div class="ra-anc-flow__math">=</div>
+        <div class="ra-anc-flow__out">
+          <span class="ra-anc-flow__badge">{{ adv ? 'RES' : 'OUTPUT' }}</span>
+          <span class="ra-anc-flow__title">{{ adv ? 'Cleaned Error e(t)' : 'Subtracted Vocal' }}</span>
+          <span class="ra-anc-flow__desc">{{ adv ? 'y(t) = x(t) - W^T d(t)' : 'Acoustically Cleaned Voice' }}</span>
         </div>
       </div>
     </div>

@@ -25,13 +25,13 @@ function buttonLabel(title: string, state: DownloadState): string {
 <template>
   <div id="ra-denoise-model-card" class="ra-param-card ra-param-card--wide">
     <div class="ra-param-label-row"><span class="ra-param-name-wrap"><span>Models</span></span></div>
-    <div v-for="model in models" :key="model.id" class="ra-denoise-model-row" :class="{ 'has-download': !model.installed }">
+    <div v-for="model in models" :key="model.id" class="ra-denoise-model" :class="{ 'has-download': !model.installed }">
       <span class="ra-param-name-wrap"><span>{{ model.title }} · {{ modelSize(model.download_bytes) }} · {{ model.license }}</span></span>
       <span v-if="model.installed" :id="`ra-denoise-model-${model.id}`" class="ra-param-val">Installed</span>
-      <RaModelDownloadButton v-else :id="`ra-btn-denoise-download-${model.id}`" class="ra-denoise-download-btn" :aria-label="buttonLabel(model.title, model.state)" :state="model.state" @start="startDenoiseDownload(model.id)" @cancel="cancelDenoiseDownload(model.id)" />
+      <RaModelDownloadButton v-else :id="`ra-btn-denoise-download-${model.id}`" class="ra-denoise-model__download" :aria-label="buttonLabel(model.title, model.state)" :state="model.state" @start="startDenoiseDownload(model.id)" @cancel="cancelDenoiseDownload(model.id)" />
     </div>
     <div v-if="failed.length" class="ra-aec-loop-warning">
-      <span><span v-for="line in failed" :key="line" class="ra-denoise-failed-line">{{ line }}</span></span>
+      <span><span v-for="line in failed" :key="line" class="ra-denoise-model__failed">{{ line }}</span></span>
     </div>
     <div v-if="denoiseStore.message" class="ra-aec-loop-warning"><span>{{ denoiseStore.message }}</span></div>
     <div v-if="showsNpuCommand" id="ra-denoise-npu-install" class="ra-form-hint">

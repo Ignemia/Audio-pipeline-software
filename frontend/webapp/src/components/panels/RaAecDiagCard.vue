@@ -17,7 +17,7 @@ const view = computed(() => aecDiagView(liveTelemetry.value));
       <span>Live Speaker Loopback &amp; Echo Telemetry</span>
       <span id="ra-aec-diag-loop-led" class="ra-diag-led" :class="view.loopClass">{{ view.loopLed }}</span>
     </div>
-    <div v-if="adv" class="ra-aec-diag-grid">
+    <div v-if="adv" class="ra-aec-diag__grid">
       <div class="ra-live-card__tile">
         <span class="ra-live-card__label"><span>Loopback Level</span></span>
         <span id="ra-aec-diag-loopback" class="ra-live-card__value">{{ view.loop }}</span>
@@ -43,11 +43,11 @@ const view = computed(() => aecDiagView(liveTelemetry.value));
         <span id="ra-aec-diag-dereverb" class="ra-live-card__value">{{ view.dereverb }}</span>
       </div>
     </div>
-    <div class="ra-aec-diag-actions">
-      <button id="ra-btn-aec-echo-burst" type="button" class="ra-btn-echo-burst" :class="{ 'is-playing': liveMonitor.burstPlaying }" @click="burstPlayer.toggle()">
+    <div class="ra-aec-diag__actions">
+      <button id="ra-btn-aec-echo-burst" type="button" class="ra-aec-diag__burst" :class="{ 'is-playing': liveMonitor.burstPlaying }" @click="burstPlayer.toggle()">
         {{ liveMonitor.burstPlaying ? 'Stop Speaker Echo Test Burst' : 'Play Speaker Echo Test Burst' }}
       </button>
-      <span class="ra-aec-diag-actions__hint">Plays 2.5 seconds of test sound through your speakers. The card then shows whether its echo is removed.</span>
+      <span class="ra-aec-diag__hint">Plays 2.5 seconds of test sound through your speakers. The card then shows whether its echo is removed.</span>
     </div>
   </div>
 </template>

@@ -197,11 +197,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="ra-eq-canvas-box">
-    <canvas ref="spectrumCanvas" class="ra-eq-spectrum" aria-hidden="true"></canvas>
-    <canvas id="ra-eq-canvas" ref="canvas" class="ra-eq-curve"
+  <div class="ra-plot">
+    <canvas ref="spectrumCanvas" class="ra-plot__spectrum" aria-hidden="true"></canvas>
+    <canvas id="ra-eq-canvas" ref="canvas" class="ra-plot__curve"
       role="img" aria-label="Equalizer curve. The gain sliders below change it with the keyboard."
       @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp" @mouseleave="hovered = -1"></canvas>
-    <span v-if="notice" class="ra-eq-plot-notice">{{ notice }}</span>
+    <span v-if="notice" class="ra-plot__notice">{{ notice }}</span>
   </div>
 </template>

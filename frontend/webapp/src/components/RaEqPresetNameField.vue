@@ -18,11 +18,11 @@ onMounted(() => field.value?.select());
 
 <template>
   <!-- Typing a name changes no setting, so it must not reach the popup's preview handlers. -->
-  <div class="ra-eq-preset-name" @input.stop @change.stop @keydown.esc.stop.prevent="emit('cancel')">
-    <input id="ra-eq-preset-name-input" ref="field" v-model="title" type="text" class="ra-eq-preset-name__input"
+  <div class="ra-voice-preset-name" @input.stop @change.stop @keydown.esc.stop.prevent="emit('cancel')">
+    <input id="ra-eq-preset-name-input" ref="field" v-model="title" type="text" class="ra-voice-preset-name__input"
       :maxlength="PRESET_NAME_MAX" placeholder="Preset name" aria-label="Preset name" @keydown.enter.prevent="submit">
-    <button type="button" class="ra-eq-chip-btn" :disabled="busy || !title.trim()" @click="submit">Save</button>
-    <button type="button" class="ra-eq-chip-btn" @click="emit('cancel')">Cancel</button>
-    <span v-if="error" class="ra-eq-preset-name__error" role="alert">{{ error }}</span>
+    <button type="button" class="ra-eq__chip" :disabled="busy || !title.trim()" @click="submit">Save</button>
+    <button type="button" class="ra-eq__chip" @click="emit('cancel')">Cancel</button>
+    <span v-if="error" class="ra-voice-preset-name__error" role="alert">{{ error }}</span>
   </div>
 </template>

@@ -1,0 +1,48 @@
+// The picture of the equalizer: the curve over the spectrum.
+
+.ra-plot {
+  width: 100%;
+  height: 155px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  position: relative;
+  box-shadow: var(--shadow-inset-plot);
+  border-radius: var(--radius-box);
+}
+
+.ra-plot canvas {
+  position: relative; // above the spectrum layer
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.ra-plot canvas.ra-plot__curve {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ra-plot canvas.ra-plot__spectrum {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+// Why a curve or the spectrum is missing: one line inside the plot, so nothing moves.
+.ra-plot__notice {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.is-compact .ra-plot {
+  height: 100px;
+}

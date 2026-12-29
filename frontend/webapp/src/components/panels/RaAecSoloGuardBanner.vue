@@ -14,12 +14,12 @@ const visible = computed(
 </script>
 
 <template>
-  <div v-if="visible" id="ra-aec-solo-guard-bar" class="ra-aec-solo-guard-bar">
+  <div v-if="visible" id="ra-aec-solo-guard-bar" class="ra-aec-solo-guard">
     <label for="ra-chk-keep-aec-monitor">
       <input id="ra-chk-keep-aec-monitor" type="checkbox" :checked="listening.keepAecOnMonitor !== false"
         @change="toggleKeepAecOnMonitor(($event.target as HTMLInputElement).checked)">
       <span>Keep echo cancelling on while previewing on speakers</span>
     </label>
-    <span class="ra-aec-solo-guard-bar__note">Prevents speaker loopback howl</span>
+    <span class="ra-aec-solo-guard__note">Prevents speaker loopback howl</span>
   </div>
 </template>

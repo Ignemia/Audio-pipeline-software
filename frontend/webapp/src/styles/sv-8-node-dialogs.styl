@@ -251,21 +251,6 @@
   font-size: 11px;
 }
 
-.ra-aec-diag-actions {
-  ra-flex-row(10px)
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-
-.ra-aec-diag-actions__hint {
-  color: var(--text-dim);
-  font-size: 10px;
-}
-
-.ra-btn-echo-burst {
-  flex: none;
-}
-
 .ra-live-card--gate .ra-aec-loop-warning {
   margin-top: 8px;
 }
@@ -308,11 +293,7 @@
 }
 
 // Equalizer
-.ra-eq-preset-bar .ra-preset-select {
-  height: 26px;
-}
-
-.ra-eq-preset-bar__select {
+.ra-voice-presets .ra-preset-select {
   height: 26px;
 }
 
@@ -328,17 +309,6 @@
 .ra-node-dialog .ra-param-card > .ra-aec-loop-warning {
   min-height: 60px;
   margin-top: 4px;
-}
-
-// Speech Gate model card: its notices and the download button sit a little lower
-.ra-node-dialog .ra-param-card > .ra-sgate-model__block {
-  margin-top: 6px;
-}
-
-.ra-sgate-model__done {
-  margin-top: 4px;
-  font-size: 9.5px;
-  color: var(--text-dim);
 }
 
 // The name alone needs less room above its control than a name with a value below the control
@@ -365,20 +335,6 @@
   font-size: 12px;
 }
 
-// Boxes too narrow for device and curve names: these lists are as wide as they need, at least as the box.
-.ra-aec-ref-select::picker(select) {
-  width: max-content;
-}
-
-.ra-eq-curve-select::picker(select) {
-  width: max-content;
-}
-
-// In Advanced the box is in the right column: its list hangs on the right edge.
-.ra-param-card:not(.ra-param-card--wide) > .ra-aec-ref-select::picker(select) {
-  position-area: block-end span-inline-start;
-}
-
 // The second line of these choices is a little smaller
 .ra-seg-options--detect .ra-two-line small, .ra-lim-reaction-group .ra-two-line small {
   font-size: 10px;
@@ -402,7 +358,7 @@
 }
 
 // Small window and sub-tabs: a live card is a card of the panel, not darker than it
-.ra-subtabs__panel :is(.ra-live-card, .ra-vocal-normalizer-card, .ra-scream-guard-card, .ra-anc-diagram-card) {
+.ra-subtabs__panel :is(.ra-live-card, .ra-vocal-normalizer-card, .ra-scream-guard-card, .ra-anc-flow) {
   background: var(--bg-chip);
 }
 

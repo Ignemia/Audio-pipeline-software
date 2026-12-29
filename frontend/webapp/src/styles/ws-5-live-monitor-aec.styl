@@ -14,76 +14,6 @@
   cursor: not-allowed;
 }
 
-// 2-Input ANC Modal Visual Flow Card
-.ra-anc-diagram-card {
-  grid-column: span 2;
-  border: 1px solid var(--border);
-  padding: 9px 16px;
-  margin-bottom: 2px;
-}
-
-.ra-anc-diagram-flow {
-  ra-flex-row(8px)
-  justify-content: space-between;
-}
-
-.ra-anc-flow-in, .ra-anc-flow-out {
-  --flow: var(--accent);
-  flex: 1 1 0%;
-  background: var(--flow);
-  padding: 9px 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.ra-anc-flow-in.ra-anc-in {
-  --flow: var(--category-dynamics);
-}
-
-.ra-anc-flow-out {
-  --flow: var(--accent-sky);
-}
-
-.ra-anc-flow-badge {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  height: 16px;
-  padding: 0 8px;
-  margin-bottom: 1px;
-  border-radius: var(--radius-pill);
-  background: var(--text-on-tile);
-  font-size: 8.5px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--flow);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.ra-anc-in .ra-anc-flow-badge {
-  border: 1px solid token-mix('status-amber', 40%);
-}
-
-.ra-anc-flow-title {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-on-tile);
-}
-
-.ra-anc-flow-desc {
-  font-size: 9.5px;
-  font-weight: 500;
-  color: var(--text-on-tile);
-}
-
-.ra-anc-flow-math {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
 .ra-live-dot {
   width: 7px;
   height: 7px;
@@ -302,40 +232,6 @@
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
   pointer-events: auto;
-}
-
-.ra-aec-diag-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
-  margin-bottom: 9px;
-}
-
-.ra-btn-echo-burst {
-  background: token-mix('category-echo', 20%);
-  border: 1px solid token-mix('category-echo', $tint-edge);
-  color: var(--status-success);
-  font-size: 11px;
-  font-weight: 700;
-  padding: 6px 12px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ra-btn-echo-burst:hover {
-  background: token-mix('category-echo', 30%);
-  border-color: var(--accent-cyan);
-  color: var(--text-on-accent);
-}
-
-.ra-btn-echo-burst.is-playing {
-  background: token-mix('status-amber', 24%);
-  border-color: var(--status-amber);
-  color: var(--status-yellow);
-  box-shadow: 0 0 12px token-mix('status-amber', 35%);
 }
 
 .ra-io-meter-track {

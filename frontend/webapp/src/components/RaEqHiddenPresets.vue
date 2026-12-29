@@ -16,16 +16,16 @@ function showChosen(select: HTMLSelectElement): void {
 </script>
 
 <template>
-  <select v-if="isTightDialog" v-select-face class="ra-preset-select ra-eq-preset-bar__hidden" value=""
+  <select v-if="isTightDialog" v-select-face class="ra-preset-select ra-voice-presets__hidden" value=""
     :aria-label="PRESET_TEXT.showHidden" :disabled="busy" @input.stop @change.stop="showChosen($event.target as HTMLSelectElement)">
     <option value="">{{ PRESET_TEXT.hiddenCount }}: {{ items.length }}</option>
     <option v-for="item in items" :key="item.id" :value="item.id">{{ item.title }}</option>
   </select>
-  <div v-else class="ra-eq-preset-hidden">
-    <span class="ra-eq-preset-hidden__label">Hidden presets:</span>
-    <span v-for="item in items" :key="item.id" class="ra-eq-preset-hidden__item">
-      <span class="ra-eq-preset-hidden__title">{{ item.title }}</span>
-      <button type="button" class="ra-eq-chip-btn" :disabled="busy" @click="emit('show', item.id)">Show again</button>
+  <div v-else class="ra-voice-preset-hidden">
+    <span class="ra-voice-preset-hidden__label">Hidden presets:</span>
+    <span v-for="item in items" :key="item.id" class="ra-voice-preset-hidden__item">
+      <span class="ra-voice-preset-hidden__title">{{ item.title }}</span>
+      <button type="button" class="ra-eq__chip" :disabled="busy" @click="emit('show', item.id)">Show again</button>
     </span>
   </div>
 </template>

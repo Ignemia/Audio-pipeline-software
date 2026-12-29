@@ -1,0 +1,281 @@
+// The equalizer: its bar and the row of bands.
+
+.ra-eq {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ra-eq__bar {
+  ra-flex-row(10px)
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 2px 0;
+}
+
+.ra-eq__title-group {
+  ra-flex-row(12px)
+}
+
+.ra-eq__title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-on-accent);
+  ra-flex-row(6px)
+}
+
+.ra-eq__band-count {
+  ra-flex-row(6px)
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq__band-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.ra-eq__band-input {
+  width: 38px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-hover);
+  color: var(--text-on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  padding: 2px;
+  -moz-appearance: textfield;
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq__band-input::-webkit-outer-spin-button, .ra-eq__band-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.ra-eq__band-input:focus {
+  border-color: var(--accent);
+}
+
+.ra-eq__chips {
+  display: flex;
+  gap: 3px;
+}
+
+.ra-eq__chip {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 5px;
+  cursor: pointer;
+  transition: all 0.12s;
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq__chip:hover:where(:not(:disabled)) {
+  color: var(--text-on-accent);
+  border-color: var(--accent);
+}
+
+.ra-eq__chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-tile);
+}
+
+.ra-voice-presets .ra-eq__chip {
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.ra-eq__actions {
+  ra-flex-row(8px)
+}
+
+.ra-eq__reset {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hover);
+  color: var(--text-main);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: all 0.15s;
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq__reset:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-tile);
+}
+
+.ra-eq__curve-box {
+  ra-flex-row(5px)
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq__curve-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.ra-eq__curve-select {
+  background: var(--bg-input);
+  border: 1px solid var(--border-hover);
+  color: var(--text-main);
+  font-size: 10px;
+  font-weight: 600;
+  width: 190px;
+  height: 20px;
+  padding: 0 14px;
+  cursor: pointer;
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq__curve-select:focus {
+  border-color: var(--accent);
+}
+
+.ra-eq__curve-select::picker(select) {
+  width: max-content;
+}
+
+.ra-eq__locks {
+  ra-flex-row(3px)
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  padding: 2px 4px;
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq__lock {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq__lock:hover {
+  color: var(--text-on-accent);
+  border-color: var(--border-hover);
+  background: var(--bg-control);
+}
+
+.ra-eq__lock.is-locked {
+  background: token-mix('status-warning', 14%);
+  border-color: token-mix('status-warning', 35%);
+  color: var(--status-warning);
+}
+
+.ra-eq__lock.is-locked:hover {
+  background: token-mix('status-warning', 22%);
+  border-color: var(--status-warning);
+  color: var(--text-on-accent);
+}
+
+.ra-eq__lock.is-unlocked {
+  background: token-mix('status-success', 12%);
+  border-color: token-mix('status-success', 30%);
+  color: var(--status-success);
+}
+
+.ra-eq__lock.is-unlocked:hover {
+  background: token-mix('status-success', 20%);
+  border-color: var(--status-success);
+  color: var(--text-on-accent);
+}
+
+.ra-eq__lock-state {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--status-warning);
+  padding: 2px 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ra-eq__faders {
+  display: flex;
+  justify-content: space-between;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  gap: 4px;
+  overflow-x: auto;
+  border-radius: var(--radius-box);
+}
+
+.ra-eq__faders::-webkit-scrollbar {
+  height: 6px;
+}
+
+.ra-eq__faders::-webkit-scrollbar-thumb {
+  background: var(--border-hover);
+  border-radius: var(--radius-bar);
+}
+
+.ra-eq__output {
+  width: 140px;
+  margin: 0 6px;
+  vertical-align: middle;
+}
+
+.is-compact .ra-eq {
+  gap: 6px;
+}
+
+.is-compact .ra-eq__bar {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.is-compact .ra-eq__title {
+  display: none;
+}
+
+.is-compact .ra-eq__band-label {
+  white-space: nowrap;
+}
+
+.is-compact .ra-eq__actions {
+  gap: 6px;
+}
+
+.is-compact .ra-eq__reset {
+  white-space: nowrap;
+}
+
+.is-compact .ra-eq__curve-label {
+  white-space: nowrap;
+}
+
+.is-compact .ra-eq__curve-select {
+  width: 116px;
+}
+
+.is-compact .ra-eq__lock {
+  white-space: nowrap;
+}
+
+.is-compact .ra-eq__faders {
+  padding: 6px 8px;
+}

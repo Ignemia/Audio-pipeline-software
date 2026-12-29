@@ -88,72 +88,6 @@
   height: 110px;
 }
 
-.is-compact .ra-eq-main-title {
-  display: none;
-}
-
-.is-compact .ra-eq-preset-bar {
-  padding: 3px 12px;
-}
-
-// One line of presets: the notes are the list's tooltip, and the name field stands where the list is.
-.is-compact .ra-eq-preset-bar__note {
-  display: none;
-}
-
-.is-compact .ra-eq-preset-bar:has(.ra-eq-preset-name) .ra-eq-preset-bar__row {
-  display: none;
-}
-
-.is-compact .ra-eq-box-wrap {
-  gap: 6px;
-}
-
-.is-compact .ra-eq-faders-row {
-  padding: 6px 8px;
-}
-
-.is-compact .ra-fader-slider-v {
-  height: 40px;
-}
-
-.is-compact .ra-eq-top-controls-bar {
-  flex-wrap: nowrap;
-  gap: 6px;
-}
-
-.is-compact .ra-eq-top-actions {
-  gap: 6px;
-}
-
-.is-compact .ra-eq-curve-select {
-  width: 116px;
-}
-
-.is-compact .ra-eq-band-label {
-  white-space: nowrap;
-}
-
-.is-compact .ra-eq-curve-label {
-  white-space: nowrap;
-}
-
-.is-compact .ra-eq-toggle-btn {
-  white-space: nowrap;
-}
-
-.is-compact .ra-btn-adv-reset-log {
-  white-space: nowrap;
-}
-
-.is-compact .ra-eq-canvas-box {
-  height: 100px;
-}
-
-.is-compact .ra-fader-col {
-  gap: 1px;
-}
-
 .is-compact .ra-live-card--gate {
   padding: 8px 12px;
   gap: 6px;
@@ -178,7 +112,7 @@
 }
 
 // AI Denoise: the device list is in half a card, too narrow for why a device is not a good choice.
-.is-compact .ra-denoise-device-card > .ra-form-select:not(.ra-denoise-device-card__model)::picker(select) {
+.is-compact .ra-denoise-device > .ra-form-select:not(.ra-denoise-device__model)::picker(select) {
   width: max-content;
 }
 
@@ -199,73 +133,26 @@
   line-height: 26px;
 }
 
-// The "keep echo cancelling" bar takes one line, so that the page below it still fits
-.is-compact .ra-node-dialog .ra-aec-solo-guard-bar {
-  height: 19px;
-  padding: 0 10px;
-  font-size: 10px;
-  white-space: nowrap;
-}
-
-.is-compact .ra-node-dialog .ra-aec-solo-guard-bar input[type=checkbox] {
-  transform: scale(0.75);
-}
-
-// Device and model side by side, and "Use it" beside its text: the card with a suggestion still fits.
-.is-compact .ra-node-dialog .ra-denoise-device-card {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-auto-flow: row dense;
-  column-gap: 12px;
-}
-
-.is-compact .ra-node-dialog .ra-denoise-device-card > * {
-  grid-column: 1 / -1;
-}
-
-.is-compact .ra-node-dialog .ra-denoise-device-card > .ra-param-label-row {
+.is-compact .ra-node-dialog .ra-denoise-device > .ra-param-label-row {
   grid-column: 1;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device-card > select {
-  grid-column: 1;
-  grid-row: 2;
-}
-
-.is-compact .ra-node-dialog .ra-denoise-device-card > .ra-param-label-row--spaced {
+.is-compact .ra-node-dialog .ra-denoise-device > .ra-param-label-row--spaced {
   grid-column: 2;
   grid-row: 1;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device-card > .ra-denoise-device-card__model {
-  grid-column: 2;
-}
-
-.is-compact .ra-node-dialog .ra-denoise-device-card > .ra-param-label-row:first-child {
+.is-compact .ra-node-dialog .ra-denoise-device > .ra-param-label-row:first-child {
   grid-row: 1;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device-card > .ra-param-label-row--spaced > .ra-param-name-wrap {
+.is-compact .ra-node-dialog .ra-denoise-device > .ra-param-label-row--spaced > .ra-param-name-wrap {
   margin-top: 0;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device-card .ra-denoise-device-card__tip {
-  ra-flex-row(8px)
-}
-
-.is-compact .ra-node-dialog .ra-denoise-device-card .ra-denoise-use-btn {
-  margin-top: 0;
-}
-
-.is-compact .ra-denoise-model-row > .ra-param-name-wrap {
+.is-compact .ra-denoise-model > .ra-param-name-wrap {
   font-size: 12px;
   line-height: 15px;
-}
-
-// Small window: the download button stays beside the model's name
-.is-compact .ra-denoise-model-row.has-download {
-  flex-direction: row;
-  align-items: center;
 }
 
 // The value is beside the name here: each of the three cards gets the width its own name and longest value need.

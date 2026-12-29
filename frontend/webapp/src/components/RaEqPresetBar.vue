@@ -73,10 +73,10 @@ async function submitName(title: string): Promise<void> {
 </script>
 
 <template>
-  <div class="ra-eq-preset-bar">
-    <div class="ra-eq-preset-bar__row">
+  <div class="ra-voice-presets">
+    <div class="ra-voice-presets__row">
       <label class="ra-preset-bar-label" for="ra-eq-preset-select">Preset:</label>
-      <select v-select-face id="ra-eq-preset-select" class="ra-preset-select ra-eq-preset-bar__select" :value="selected"
+      <select v-select-face id="ra-eq-preset-select" class="ra-preset-select ra-voice-presets__select" :value="selected"
         :title="listTitle" :disabled="!options" @change.stop="choosePreset(($event.target as HTMLSelectElement).value)">
         <option v-if="!active" value="">{{ placeholder }}</option>
         <template v-if="options">
@@ -89,9 +89,9 @@ async function submitName(title: string): Promise<void> {
         </template>
       </select>
 
-      <button v-if="canRetry" type="button" class="ra-eq-chip-btn" @click="loadEqLibrary()">{{ PRESET_TEXT.retry }}</button>
+      <button v-if="canRetry" type="button" class="ra-eq__chip" @click="loadEqLibrary()">{{ PRESET_TEXT.retry }}</button>
 
-      <div v-if="active && active.pitches.length" class="ra-eq-preset-bar__pitch" role="group"
+      <div v-if="active && active.pitches.length" class="ra-voice-presets__pitch" role="group"
         aria-labelledby="ra-eq-preset-pitch-label" :title="PRESET_TEXT.pitchHint">
         <span id="ra-eq-preset-pitch-label" class="ra-preset-bar-label">{{ PRESET_TEXT.pitchLabel }}:</span>
         <div class="ra-mode-switch-wrap">
@@ -102,14 +102,14 @@ async function submitName(title: string): Promise<void> {
         </div>
       </div>
 
-      <button v-if="library && !active && naming !== 'save'" id="ra-eq-preset-save" type="button" class="ra-eq-chip-btn"
+      <button v-if="library && !active && naming !== 'save'" id="ra-eq-preset-save" type="button" class="ra-eq__chip"
         :disabled="eqPresetState.busy" @click="openField('save')">Save as preset</button>
       <template v-if="active?.own">
-        <button type="button" class="ra-eq-chip-btn" :disabled="eqPresetState.busy" @click="openField('rename')">Rename</button>
-        <RaConfirmButton :key="active.id" class="ra-eq-chip-btn ra-eq-preset-bar__delete" label="Delete" question="Really delete?"
+        <button type="button" class="ra-eq__chip" :disabled="eqPresetState.busy" @click="openField('rename')">Rename</button>
+        <RaConfirmButton :key="active.id" class="ra-eq__chip ra-voice-presets__delete" label="Delete" question="Really delete?"
           :disabled="eqPresetState.busy" @confirm="deletePreset(active.id)" />
       </template>
-      <button v-if="active && canHide" type="button" class="ra-eq-chip-btn" :disabled="eqPresetState.busy"
+      <button v-if="active && canHide" type="button" class="ra-eq__chip" :disabled="eqPresetState.busy"
         title="Take this preset off the list. Advanced mode brings it back." @click="setPresetHidden(active.id, true)">
         Hide
       </button>
@@ -119,9 +119,9 @@ async function submitName(title: string): Promise<void> {
 
     <RaEqPresetNameField v-if="naming" :key="naming" :initial="naming === 'rename' ? (active?.title ?? '') : ''"
       :error="nameError" :busy="eqPresetState.busy" @submit="submitName" @cancel="closeField" />
-    <p v-if="eqPresetState.error && errorAt === 'line'" class="ra-eq-preset-bar__error" role="alert">{{ eqPresetState.error }}</p>
-    <p v-if="note" class="ra-eq-preset-bar__note">{{ note }}</p>
-    <p v-if="active?.hidden" class="ra-eq-preset-bar__note">{{ PRESET_TEXT.hiddenActive }}</p>
+    <p v-if="eqPresetState.error && errorAt === 'line'" class="ra-voice-presets__error" role="alert">{{ eqPresetState.error }}</p>
+    <p v-if="note" class="ra-voice-presets__note">{{ note }}</p>
+    <p v-if="active?.hidden" class="ra-voice-presets__note">{{ PRESET_TEXT.hiddenActive }}</p>
     <RaEqHiddenPresets v-if="!isTightDialog && adv && hidden.length" :items="hidden" :busy="eqPresetState.busy"
       @show="setPresetHidden($event, false)" />
   </div>

@@ -129,54 +129,54 @@ function toggleV(): void {
 </script>
 
 <template>
-  <div class="ra-eq-box-wrap">
-    <div class="ra-eq-top-controls-bar">
-      <div class="ra-eq-title-info">
-        <span class="ra-eq-main-title">
+  <div class="ra-eq">
+    <div class="ra-eq__bar">
+      <div class="ra-eq__title-group">
+        <span class="ra-eq__title">
           <span>Graphic EQ</span>
           <RaHelpBtn help-key="eq_faders" />
         </span>
-        <div class="ra-eq-band-count-group">
-          <label class="ra-eq-band-label" for="ra-eq-band-count">Bands:</label>
-          <input id="ra-eq-band-count" type="text" inputmode="numeric" pattern="[0-9]*" class="ra-eq-band-input" :value="count"
+        <div class="ra-eq__band-count">
+          <label class="ra-eq__band-label" for="ra-eq-band-count">Bands:</label>
+          <input id="ra-eq-band-count" type="text" inputmode="numeric" pattern="[0-9]*" class="ra-eq__band-input" :value="count"
             :title="BAND_COUNT_TITLE"
             @focus="target($event).select()"
             @change="changeEqBandCount(target($event).value)"
             @keydown.enter="target($event).blur()">
-          <div class="ra-eq-quick-chips" role="group" aria-label="Number of bands">
-            <button v-for="n in BAND_COUNT_CHOICES" :key="n" type="button" class="ra-eq-chip-btn" :class="{ 'is-active': count === n }" :aria-pressed="count === n" @click="changeEqBandCount(n)">{{ n }}</button>
+          <div class="ra-eq__chips" role="group" aria-label="Number of bands">
+            <button v-for="n in BAND_COUNT_CHOICES" :key="n" type="button" class="ra-eq__chip" :class="{ 'is-active': count === n }" :aria-pressed="count === n" @click="changeEqBandCount(n)">{{ n }}</button>
           </div>
         </div>
       </div>
 
-      <div class="ra-eq-top-actions">
+      <div class="ra-eq__actions">
         <template v-if="adv">
-          <div class="ra-eq-curve-select-wrap">
-            <label class="ra-eq-curve-label" for="ra-eq-curve-select" title="Interpolation curve algorithm between EQ band points">Curve:</label>
-            <select v-select-face id="ra-eq-curve-select" class="ra-eq-curve-select" :value="curveType" @change="nodeState.curveType = target($event).value">
+          <div class="ra-eq__curve-box">
+            <label class="ra-eq__curve-label" for="ra-eq-curve-select" title="Interpolation curve algorithm between EQ band points">Curve:</label>
+            <select v-select-face id="ra-eq-curve-select" class="ra-eq__curve-select" :value="curveType" @change="nodeState.curveType = target($event).value">
               <option v-for="c in EQ_CURVE_CHOICES" :key="c.value" :value="c.value">{{ c.label }}</option>
             </select>
           </div>
-          <div class="ra-eq-lock-group">
-            <button id="ra-btn-eq-lock-freq" type="button" class="ra-eq-toggle-btn" :class="hLocked ? 'is-locked' : 'is-unlocked'" :aria-pressed="hLocked"
+          <div class="ra-eq__locks">
+            <button id="ra-btn-eq-lock-freq" type="button" class="ra-eq__lock" :class="hLocked ? 'is-locked' : 'is-unlocked'" :aria-pressed="hLocked"
               :title="hLocked ? H_LOCKED_TITLE : H_FREE_TITLE" @click="toggleH">
               Lock frequency
             </button>
-            <button id="ra-btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'is-locked': vLocked }" :aria-pressed="vLocked"
+            <button id="ra-btn-eq-lock-gain" type="button" class="ra-eq__lock" :class="{ 'is-locked': vLocked }" :aria-pressed="vLocked"
               :title="vLocked ? V_LOCKED_TITLE : V_FREE_TITLE" @click="toggleV">
               Lock gain
             </button>
           </div>
-          <button type="button" class="ra-btn-adv-reset-log" title="Reset all band frequencies to standard logarithmic octave distribution" @click="resetEqFrequenciesToLog">
+          <button type="button" class="ra-eq__reset" title="Reset all band frequencies to standard logarithmic octave distribution" @click="resetEqFrequenciesToLog">
             ↺ Reset Spacing
           </button>
         </template>
         <template v-else>
-          <div class="ra-eq-lock-group">
-            <span class="ra-eq-toggle-status-badge" title="Basic Mode: Frequencies are fixed at standard logarithmic intervals. Switch to Advanced Mode to drag or customize frequencies.">
+          <div class="ra-eq__locks">
+            <span class="ra-eq__lock-state" title="Basic Mode: Frequencies are fixed at standard logarithmic intervals. Switch to Advanced Mode to drag or customize frequencies.">
               Freq Fixed (Log)
             </span>
-            <button id="ra-btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'is-locked': vLocked }" :aria-pressed="vLocked"
+            <button id="ra-btn-eq-lock-gain" type="button" class="ra-eq__lock" :class="{ 'is-locked': vLocked }" :aria-pressed="vLocked"
               :title="vLocked ? V_LOCKED_TITLE : V_FREE_TITLE" @click="toggleV">
               Lock gain
             </button>
@@ -187,29 +187,29 @@ function toggleV(): void {
 
     <RaEqCanvas :node-state="nodeState" :adv="adv" />
 
-    <label class="ra-eq-band-label">
+    <label class="ra-eq__band-label">
       Output gain
-      <input type="range" class="ra-eq-output-slider" :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="settings.outGain"
+      <input type="range" class="ra-eq__output" :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="settings.outGain"
         aria-label="Output gain" :aria-valuetext="`${signedText(settings.outGain)} dB`"
         @input="nodeState.outGain = Number(target($event).value)">
       {{ signedText(settings.outGain) }} dB
     </label>
 
-    <div class="ra-eq-faders-row">
-      <div v-for="(frequency, i) in freqs" :key="i" class="ra-fader-col" :class="{ 'is-extreme': gainTag(gains, i) }">
-        <span :id="`ra-eq-badge-${i}`" class="ra-fader-filter-badge"
-          :class="{ 'ra-badge-lp': gainTag(gains, i) }" :title="gainTagTitle(gains, i)">{{ gainTag(gains, i) ?? '' }}</span>
-        <input :id="`ra-eq-slider-${i}`" type="range" class="ra-fader-slider-v"
+    <div class="ra-eq__faders">
+      <div v-for="(frequency, i) in freqs" :key="i" class="ra-fader" :class="{ 'is-extreme': gainTag(gains, i) }">
+        <span :id="`ra-eq-badge-${i}`" class="ra-fader__filter"
+          :class="{ 'ra-fader__filter--shown': gainTag(gains, i) }" :title="gainTagTitle(gains, i)">{{ gainTag(gains, i) ?? '' }}</span>
+        <input :id="`ra-eq-slider-${i}`" type="range" class="ra-fader__slider"
           :class="{ 'is-extreme-low': gainTag(gains, i) }"
           :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="gainAt(i)"
           :aria-label="`${spokenHz(frequency)} gain`" :aria-valuetext="`${signedText(gainAt(i))} dB`" @input="onFaderInput(i, target($event).value)">
-        <input :id="`ra-eq-val-${i}`" type="text" class="ra-fader-val-input" :class="{ 'is-val-extreme': gainTag(gains, i) }"
+        <input :id="`ra-eq-val-${i}`" type="text" class="ra-fader__gain" :class="{ 'is-val-extreme': gainTag(gains, i) }"
           :value="signedText(gainAt(i))" :aria-label="`${spokenHz(frequency)} gain in dB`" :title="GAIN_TITLE"
           @focus="selectLater" @blur="onValBlur($event, i)" @keydown="onValKeydown($event, i)">
-        <input v-if="adv" type="text" class="ra-fader-freq-input" :class="{ 'is-lbl-extreme': gainTag(gains, i) }" :value="formatHz(frequency)" :aria-label="`Frequency of the ${spokenHz(frequency)} band`"
+        <input v-if="adv" type="text" class="ra-fader__freq" :class="{ 'is-lbl-extreme': gainTag(gains, i) }" :value="formatHz(frequency)" :aria-label="`Frequency of the ${spokenHz(frequency)} band`"
           title="Advanced Mode: Click to type exact frequency in Hz or kHz (e.g. 80Hz, 1.2k)"
           @focus="selectLater" @blur="onFreqBlur($event, i)" @keydown="onFreqKeydown($event, i)">
-        <span v-else class="ra-fader-lbl" :class="{ 'is-lbl-extreme': gainTag(gains, i) }" :title="`${frequency} Hz`">{{ formatHz(frequency) }}</span>
+        <span v-else class="ra-fader__label" :class="{ 'is-lbl-extreme': gainTag(gains, i) }" :title="`${frequency} Hz`">{{ formatHz(frequency) }}</span>
       </div>
     </div>
   </div>
