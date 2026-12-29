@@ -191,7 +191,7 @@ class GainStage(ILevelStage):
             block = audio_buffer[:sample_count]
             np.multiply(block, self.__m_ramp[:sample_count], out=block)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("GainStage could not process the block") from exc
         finally:
             pass

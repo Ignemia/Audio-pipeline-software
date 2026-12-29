@@ -151,14 +151,7 @@ def Limiter_Run_Block(
         in_db = DspUnitConverter.s_LinearToDb(in_peak, floor_db=DspBaseConstants.SILENCE_DBFS)
         out_db = DspUnitConverter.s_LinearToDb(out_peak, floor_db=DspBaseConstants.SILENCE_DBFS)
         return (True, fast_env_db, slow_env_db, gr_db, in_db, out_db)
-    except Exception:
-        return (
-            False,
-            fast_env_db,
-            slow_env_db,
-            DspConstants.ZERO,
-            DspBaseConstants.SILENCE_DBFS,
-            DspBaseConstants.SILENCE_DBFS,
-        )
+    except Exception as exc:
+        raise RuntimeError("Limiter_Run_Block failed") from exc
     finally:
         pass

@@ -307,8 +307,8 @@ class SafetyLimiter(ILevelStage):
                     if not self.__m_geom.m_advance_phase(self.__m_in_tp, self.__m_out_tp):
                         return False
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("SafetyLimiter could not process the block") from exc
         finally:
             pass
 
@@ -350,8 +350,8 @@ class SafetyLimiter(ILevelStage):
             self.__m_last_output_tp_dbtp = output_tp_dbtp
             self.__m_has_processed = True
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("A limiting step failed") from exc
         finally:
             pass
 

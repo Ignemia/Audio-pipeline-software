@@ -192,7 +192,7 @@ class CeilingCap(ILevelStage):
             block = audio_buffer[:sample_count]
             np.clip(block, -cap_ramp, cap_ramp, out=block)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("CeilingCap could not process the block") from exc
         finally:
             pass
