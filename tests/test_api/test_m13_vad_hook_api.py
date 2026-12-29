@@ -27,23 +27,24 @@ class TestM13VadHookApi:
             pass
 
     def test_status_shape(self, tmp_path: Path) -> None:
-        """GET status lists nodes with the documented keys."""
+        """GET status lists the speech gate with the documented keys and its idle values."""
         h = self.c_Harness(tmp_path)
         try:
             code, body = h.m_request_json("GET", K.ROUTE_STATUS)
             assert code == 200
-            for node in body["data"]["nodes"]:
-                for key in (
-                    "node_id",
-                    "active",
-                    "probability",
-                    "state",
-                    "backend",
-                    "model_loaded",
-                    "vad_fault",
-                    "clients",
-                ):
-                    assert key in node
+            nodes = body["data"]["nodes"]
+            assert [node["node_id"] for node in nodes] == ["speech_gate"]
+            idle = dict(nodes[0])
+            assert isinstance(idle.pop("model_loaded"), bool)
+            assert idle == {
+                "node_id": "speech_gate",
+                "active": False,
+                "probability": 0.0,
+                "state": "SILENT",
+                "backend": "",
+                "vad_fault": False,
+                "clients": 0,
+            }
         except Exception:
             raise
         finally:
