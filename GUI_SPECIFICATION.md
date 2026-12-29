@@ -94,7 +94,7 @@ Many panels group their cards in a second row of tabs (`RaSubTabs.vue`; the tabs
 
 | Node | Basic | Advanced |
 |---|---|---|
-| Mic Input | Input, Signal | Input, Signal |
+| Mic Input | no tabs (the Signal cards are Advanced only) | Input, Signal |
 | Noise Gate | no tabs | Levels, Timing, Detection |
 | Echo Cancelling | Echo, Reverb | Echo, Suppression, Reverb |
 | Speech Gate | Detection, Timing | Detection, Timing, Output |
@@ -382,7 +382,7 @@ Implemented across M08–M09 to turn the interactive mockup into a live hardware
   - Slider drags emit non-persisting `"preview": true` updates via `PUT /api/nodes/<id>`, while segmented toggle buttons call `applyPopupToggle()` for instant acoustic feedback; clicking **Cancel** restores the prior backend snapshot cleanly.
 - **Optional Echo Cancelling Card (`#ra-node-aec` & `#ra-mon-btn-aec`)**:
   - Is in the default chain, after the Noise Gate ([`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3), and is unlocked under `--test-env` too. Removing it cleanly re-bridges `src -> dst`; adding it again auto-splices `src -> aec -> dst`.
-  - **Basic Mode**: Primary *"Echo Cancelling"* toggle, Speaker Loopback Reference Device picker (`GET /api/devices` `playback_outputs`), *"Echo Cancelling Strength"* (`0–100%`), and toggleable *"Room Echo / Dereverb"* (`dereverbStrength`).
+  - **Basic Mode**: Primary *"Echo Cancelling"* toggle, *"Speakers to listen to"* picker (`GET /api/devices` `playback_outputs`), *"Echo Cancelling Strength"* (`0–100%`), and toggleable *"Room Echo / Dereverb"* (`dereverbStrength`).
   - **Advanced Mode**: Full parameter grid (`tailMs`, `delayMode` Auto/Manual, `manualDelayMs`, `stepSize`, `dtdSensitivity`, `resDepthDb`, `gainFloorDb`, `divergenceGuard`, `roomRt60Ms`, `earlyReflectMs`).
   - **Diagnostics, Feedback Safety & Built-In Test Burst**: Live telemetry card (Loopback dBFS + `LOOP ACTIVE` LED, Auto Delay + `LOCKED`, `ERLE dB`, `Double-Talk` protection pill, Room Dereverb dB), amber browser-monitor self-loopback warning banner (`.ra-warning`), and **`AecEchoTestBurstPlayer`** button (`2.5 s` alignment chirp + modulated speech-band speaker burst that temporarily pauses browser headphone monitoring to avoid howl).
 

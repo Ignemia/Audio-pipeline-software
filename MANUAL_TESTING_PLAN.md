@@ -249,7 +249,7 @@ Run the DSP contract test suite:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`.
 2. Open `http://127.0.0.1:8765/` and inspect the test environment bar and canvas.
 3. Click the round **+** button (bottom left) and try clicking any node that is still locked (they are in the **Not available** group) (as of 2026-12-09 `Noise Gate`, `High-Pass Filter` and `Speech Gate` are implemented and unlocked, `AI Denoise` since 2026-12-22, `Graphic EQ` since M14; `ANC` stays locked).
-4. Open **`Mic Input`** (`input`), verify the **5 Hz DC Offset Blocker** and **Polarity (180° Phase Invert)** controls appear on the **Signal** tab, drag the Gain slider on the **Input** tab, then click **Cancel**.
+4. Open **`Mic Input`** (`input`), verify the **5 Hz DC Offset Blocker** and **Polarity (180° Phase Invert)** controls appear on the **Signal** tab in **Advanced** only, drag the gain slider (tab **Input** in Advanced), then click **Cancel**.
 5. Re-open **`Virtual Output`** (`output`) or **`Mic Input`** (`input`), enable monitoring or adjust Gain, click **Rec Solo A/B** *inside the popup header*, speak for 3 seconds, click the same button (now **Stop** with the time) inside the popup, then click **Compare ↗** (opens the **Compare** tab).
 
 ### Expected Results:
@@ -268,7 +268,7 @@ Run the DSP contract test suite:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`.
 2. Turn on **Monitor** (round headphones button) (using headphones).
 3. Click **`Mic Input`** (`input`), verify the **Live Meter Card** (above the tabs, or on the **Live** tab) displays Peak dBFS, RMS dBFS, `SAFE` LED, and live **DC Offset Est**.
-4. On the **Input** tab, drag **Microphone gain** cleanly from `-12 dB` to `+12 dB` and verify smooth click-free volume change; on the **Signal** tab toggle **5 Hz DC Offset Blocker** (`On` ↔ `Off`) and **Polarity (180° Phase Invert)** (`Normal` ↔ `Invert`), then switch to **Advanced** mode inside the modal (tab **Input**) to test **Gain Smoothing Time (`gainSmoothMs`)** (`0.0–30.0 ms`).
+4. Drag **Microphone gain** cleanly from `-12 dB` to `+12 dB` and verify smooth click-free volume change; then switch to **Advanced** mode inside the modal and on the **Signal** tab toggle **5 Hz DC Offset Blocker** (`On` ↔ `Off`) and **Polarity (180° Phase Invert)** (`Normal` ↔ `Invert`), and on the tab **Input** test **Gain Smoothing Time (`gainSmoothMs`)** (`0.0–30.0 ms`).
 5. Click **`Virtual Output`** (`output`; in Advanced mode open its **Levels** tab) and drag **Output Master Gain** up while lowering **Output Volume Cap (Ceiling)** (e.g. `-12.0 dBFS` or `-18.0 dBFS`), then speak loudly.
 6. Click **Cancel** without saving to confirm settings revert cleanly, or click **OK** and refresh the page to verify persistence.
 
@@ -289,7 +289,7 @@ Run the DSP contract test suite:
 3. Click **`+ Add`** on **Echo Cancelling**: confirm the `#ra-node-aec` card appears and auto-splices back between the Noise Gate and the High-Pass Filter (`Mic Input → Noise Gate → Echo Cancelling → High-Pass Filter → …`), and notice its top-left **Headphones** toggle button (`#ra-mon-btn-aec`).
 4. Open **`Echo Cancelling`** (auto-soloing the chain up to `aec`). The live card is above the tabs, or on the **Live** tab.
 5. In **Basic** mode (tabs **Echo** and **Reverb**):
-   - Confirm **Echo Cancelling** is **ON** and select your active Windows speakers in **Speaker Loopback Reference Device** (or leave on `Windows Default Playback Speakers (Auto)`).
+   - Confirm **Echo Cancelling** is **ON** and select your active Windows speakers in **Speakers to listen to** (or leave on `Windows Default Playback Speakers (Auto)`).
    - Turn on your desktop speakers (not headphones) or click **Play Speaker Echo Test Burst** inside the **Live Speaker Loopback & Echo Telemetry** card (or play music/speech out of speakers while recording).
    - Observe **Loopback Level (dBFS)**, **LOOP ACTIVE** LED, **Auto Delay (`xx.x ms · LOCKED`)**, **ERLE (`dB`)**, and **Double-Talk Detector** (`VOICE PROTECTED (DOUBLE-TALK)` while speaking over the speaker burst).
    - Toggle **Room Echo / Dereverb** **ON** and sweep **Dereverb Strength** while speaking farther from the mic in an untreated room.
