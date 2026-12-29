@@ -301,9 +301,9 @@ Run the DSP contract test suite:
 - Playing the built-in **Speaker Echo Test Burst** or external speaker audio light ups **`LOOP ACTIVE`**, locks **Auto Delay (ms)**, and raises **ERLE (dB)** while suppressing speaker bleed in Track B (processed) vs. Track A (`Raw Microphone Input`) in the **Compare** tab.
 - Removing `Echo Cancelling` (right-click → **Remove**) cleanly bridges `Noise Gate → High-Pass Filter` again.
 
-### Observed Hardware Verification Notes (`2026-11-29`) & Known Defect (`KD-001`)
+### Observed Hardware Verification Notes (`2026-11-29`) & Resolved Defect (`KD-001`)
 - **Live Result**: `Mic Input → Echo Cancelling` was verified on real Windows hardware and works decently across normal operating trim (`<= -8 dB`), continuous `AudioWorklet` monitoring (`MonitorRingProcessor`), and `44.1 kHz` / `96 kHz` audio endpoints.
-- **Known Defect (`KD-001` — Deferred Room for Improvement)**: When **`Mic Input` gain (`trim`) is raised above `-8.0 dB`** during live `input → aec` monitoring over open speakers, ambient room noise triggers an audible acoustic feedback tail even without external audio playback. See [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) for workaround and planned follow-up alongside **Milestone 11 (`Noise Gate`)**.
+- **`KD-001` (resolved 2026-12-12)**: In this test, **`Mic Input` gain (`trim`) above `-8.0 dB`** during live `input → aec` monitoring over open speakers let ambient room noise build up an audible feedback tail, even without other audio playing. This is fixed; Test Case 14 step 7 checks it. The live check at `0 dB` and `+10 dB` is still open in [`BACKLOG.md`](./BACKLOG.md). Details: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
 - **Browser Cache Tip**: After pulling frontend updates (the next start builds the web interface again), perform a hard refresh (`Ctrl+Shift+R`) so the latest inline `MonitorRingProcessor` `AudioWorklet` loads cleanly.
 
 ---
