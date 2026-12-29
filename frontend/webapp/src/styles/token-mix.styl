@@ -4,6 +4,21 @@ token-mix(name, share, base = 'transparent') {
   unquote('color-mix(in srgb, var(--' + name + ') ' + share + ', ' + under + ')')
 }
 
+// The frame of a card: its edge shows only once a rule colours it, and in a sub-tab the card is not
+// darker than its panel.
+card-frame(is-wide = false) {
+  if is-wide {
+    grid-column: span 2
+  }
+  border: 1px solid transparent
+  background: var(--bg-surface)
+  border-radius: var(--radius-card)
+
+  .ra-subtabs__panel & {
+    background: var(--bg-chip)
+  }
+}
+
 // The three shares a status colour is mixed with: behind the text, on the edge and as the glow around it.
 $tint-fill = 18%
 $tint-edge = 55%

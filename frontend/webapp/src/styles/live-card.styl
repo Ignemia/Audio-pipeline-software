@@ -1,16 +1,8 @@
 // The card of a node's live readouts: its frame, its head line and its values.
 
 .ra-live-card {
-  grid-column: span 2;
-  border: 1px solid transparent;
+  card-frame(true)
   padding: 10px 12px;
-  background: var(--bg-surface);
-  border-radius: var(--radius-card);
-}
-
-// Small window and sub-tabs: a live card is a card of the panel, not darker than it
-.ra-subtabs__panel :is(.ra-live-card, .ra-loudness, .ra-scream-guard, .ra-anc-flow) {
-  background: var(--bg-chip);
 }
 
 .ra-live-card__head {

@@ -5,15 +5,12 @@ $target-zone-left = 32%
 $target-zone-width = 40%
 
 .ra-loudness {
-  grid-column: span 2;
-  border: 1px solid transparent;
+  card-frame(true)
   padding: 12px 14px;
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--bg-surface);
-  border-radius: var(--radius-card);
 }
 
 .ra-loudness__header {
@@ -139,14 +136,11 @@ $target-zone-width = 40%
 
 // The yell guard
 .ra-scream-guard {
-  grid-column: span 2;
-  border: 1px solid transparent;
+  card-frame(true)
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--bg-surface);
-  border-radius: var(--radius-card);
 }
 
 .ra-scream-guard__lane {

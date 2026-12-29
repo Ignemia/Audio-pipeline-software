@@ -2,17 +2,11 @@
 
 // A setting: its name on top, the control, and the value at the bottom right
 .ra-param-card {
-  border: 1px solid transparent;
+  card-frame()
   position: relative;
-  background: var(--bg-surface);
-  border-radius: var(--radius-card);
   display: flex;
   flex-direction: column;
   padding: 8px 14px 7px;
-}
-
-.ra-subtabs__panel .ra-param-card {
-  background: var(--bg-chip);
 }
 
 .ra-subtabs__panel > .ra-param-card:only-child {
