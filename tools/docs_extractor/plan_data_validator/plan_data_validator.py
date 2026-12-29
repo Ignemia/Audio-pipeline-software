@@ -61,10 +61,12 @@ class PlanDataValidator:
             errors: list[str] = []
             if index.get("schema") != self.SCHEMA_VERSION:
                 errors.append(f"{index_name}: schema must be {self.SCHEMA_VERSION}")
-            known_milestones = self.__m_load_milestone_ids()
+            tasks_by_milestone = self.__m_load_tasks()
+            listed_files: set[str] = set()
             seen_tasks: set[tuple[str, str]] = set()
             for entry in index.get("plans", []):
                 rel = str(entry.get("file", ""))
+                listed_files.add(rel)
                 path = deck_dir / rel
                 if not path.is_file():
                     errors.append(f"{index_name}: missing plan file '{rel}'")
@@ -73,13 +75,20 @@ class PlanDataValidator:
                 milestone_id = str(entry.get("milestone_id", ""))
                 if doc.get("milestone_id") != milestone_id:
                     errors.append(f"{rel}: milestone_id does not match index entry")
-                if known_milestones and milestone_id not in known_milestones:
+                if tasks_by_milestone and milestone_id not in tasks_by_milestone:
                     errors.append(f"{rel}: unknown milestone '{milestone_id}'")
+                elif tasks_by_milestone:
+                    tasks = tasks_by_milestone[milestone_id]
+                    errors.extend(f"{rel}: {err}" for err in self.__m_check_progress(doc, tasks))
                 task_key = (milestone_id, str(doc.get("task_id", "")))
                 if task_key in seen_tasks:
                     errors.append(f"{rel}: duplicate plan for {task_key[0]} task {task_key[1]}")
                 seen_tasks.add(task_key)
                 errors.extend(f"{rel}: {err}" for err in self.m_validate_doc(doc))
+            for path in sorted(index_path.parent.glob("*.json")):
+                rel = path.relative_to(deck_dir).as_posix()
+                if path != index_path and rel not in listed_files:
+                    errors.append(f"{index_name}: '{rel}' is not listed")
             if errors:
                 invalid = f"plan data invalid: {len(errors)} errors"
                 return ServiceResult.s_Err(invalid, StatusCode.ERROR, errors)
@@ -116,17 +125,44 @@ class PlanDataValidator:
         finally:
             pass
 
-    def __m_load_milestone_ids(self) -> set[str]:
-        """Return the milestone ids in milestones.json (empty when the file is absent)."""
+    def __m_load_tasks(self) -> dict[str, dict[str, bool]]:
+        """Return per milestone its task ids in order, True when every box of a task is ticked.
+
+        The result is empty when milestones.json is absent.
+        """
         try:
             deck_dir = self.__m_root / ExtractorConstants.DECK_DATA_REL
             path = deck_dir / ExtractorConstants.MILESTONES_FILE
             if not path.is_file():
-                return set()
+                return {}
             data = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(data, list):
-                return set()
-            return {str(item.get("id", "")) for item in data if isinstance(item, dict)}
+                return {}
+            return {
+                str(item.get("id", "")): {
+                    str(task["id"]): 0 < task["total"] == task["done"] for task in item["tasks"]
+                }
+                for item in data
+            }
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_progress(self, doc: dict[str, Any], tasks: dict[str, bool]) -> list[str]:
+        """The plan names tasks of the roadmap and is done once all of them are ticked."""
+        try:
+            order = list(tasks)
+            covered: list[str] = []
+            for part in str(doc.get("task_id", "")).split("/"):
+                first, _, last = part.partition("..")
+                ends = (first, last or first)
+                if not all(task_id in tasks for task_id in ends):
+                    return [f"task '{part}' is not in the roadmap"]
+                covered.extend(order[order.index(ends[0]) : order.index(ends[1]) + 1])
+            if doc.get("status") != PlanStatus.DONE and all(tasks[one] for one in covered):
+                return [f"status is '{doc.get('status')}', but every task of it is ticked"]
+            return []
         except Exception:
             raise
         finally:

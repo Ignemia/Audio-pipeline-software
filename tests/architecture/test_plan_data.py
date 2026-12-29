@@ -49,6 +49,45 @@ class TestPlanData:
         finally:
             pass
 
+    def test_a_plan_that_lags_the_roadmap_is_rejected(self, tmp_path: Path) -> None:
+        """An unlisted plan file and an unfinished plan with only ticked tasks are errors."""
+        try:
+            deck = tmp_path / "docs" / "deck_data"
+            (deck / "plans").mkdir(parents=True)
+            tasks = [
+                {"id": "1-001", "done": 2, "total": 2},
+                {"id": "1-002", "done": 1, "total": 1},
+                {"id": "1-003", "done": 0, "total": 1},
+            ]
+            files = {
+                "milestones.json": [{"id": "m01", "tasks": tasks}],
+                "plans/index.json": {
+                    "schema": 1,
+                    "plans": [
+                        {"milestone_id": "m01", "file": "plans/ticked.json"},
+                        {"milestone_id": "m01", "file": "plans/open.json"},
+                        {"milestone_id": "m01", "file": "plans/other.json"},
+                    ],
+                },
+                "plans/forgotten.json": {},
+                "plans/ticked.json": {"task_id": "1-001..1-002", "status": "implementing"},
+                "plans/open.json": {"task_id": "1-001/1-003", "status": "plan"},
+                "plans/other.json": {"task_id": "9-001", "status": "done"},
+            }
+            for name, content in files.items():
+                (deck / name).write_text(json.dumps(content), encoding="utf-8")
+            errors = PlanDataValidator(tmp_path).m_validate_all().m_get_data()
+            assert errors is not None
+            lagging = "status is 'implementing', but every task of it is ticked"
+            assert f"plans/ticked.json: {lagging}" in errors
+            assert "index.json: 'plans/forgotten.json' is not listed" in errors
+            assert "plans/other.json: task '9-001' is not in the roadmap" in errors
+            assert not [error for error in errors if "open.json: status" in error]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_dangling_relation_is_rejected(self) -> None:
         """Verify a relation to an undeclared class is reported."""
         try:
