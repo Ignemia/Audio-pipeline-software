@@ -195,6 +195,9 @@ class LayoutRules:
                 "VadInferenceWorker",
                 "DetectorRunnerHost",
                 "SpeechDecisionEngine",
+                "SpeechGateBlockReading",
+                "SpeechGateStatusReporter",
+                "GateOutputStage",
                 "SpeechGateNode",
             }
         ),

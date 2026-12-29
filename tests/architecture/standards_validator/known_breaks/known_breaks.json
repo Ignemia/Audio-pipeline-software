@@ -305,9 +305,6 @@
     "tests/test_dsp_math/test_high_pass_slope_crossfader.py": 1,
     "tests/test_dsp_math/test_smoothed_high_pass_cascade.py": 1
   },
-  "Import alias 'T' must be a readable name": {
-    "src/dsp_nodes/speech_gate/speech_gate_node/utils.py": 1
-  },
   "Import alias 'V' must be a readable name": {
     "tests/integration/test_vad_hook_topology_integration.py": 1
   },

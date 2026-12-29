@@ -32,12 +32,14 @@ from src.dsp_nodes.speech_gate.enums import (
     VadExecutionMode,
 )
 from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
+from src.dsp_nodes.speech_gate.gate_output_stage import GateOutputStage
 from src.dsp_nodes.speech_gate.heuristic_vad_runner import HeuristicVadRunner
 from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
 from src.dsp_nodes.speech_gate.resonant_cnn_constants import ResonantCnnConstants
 from src.dsp_nodes.speech_gate.resonant_cnn_runner import ResonantCnnRunner
 from src.dsp_nodes.speech_gate.silero_vad_runner import SileroVadRunner
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
+from src.dsp_nodes.speech_gate.speech_gate_block_reading import SpeechGateBlockReading
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.speech_gate_event_ring import SpeechGateEventRing
 from src.dsp_nodes.speech_gate.speech_gate_node import SpeechGateNode
@@ -45,6 +47,7 @@ from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.speech_gate_preset_catalog import SpeechGatePresetCatalog
 from src.dsp_nodes.speech_gate.speech_gate_state_machine import SpeechGateStateMachine
+from src.dsp_nodes.speech_gate.speech_gate_status_reporter import SpeechGateStatusReporter
 from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys
 from src.dsp_nodes.speech_gate.speech_level_gate import SpeechLevelGate
 from src.dsp_nodes.speech_gate.speech_probability_smoother import SpeechProbabilitySmoother
@@ -82,6 +85,9 @@ __all__ = [
     "VadInferenceWorker",
     "DetectorRunnerHost",
     "SpeechDecisionEngine",
+    "SpeechGateBlockReading",
+    "SpeechGateStatusReporter",
+    "GateOutputStage",
     "SpeechGateNode",
 ]
 
