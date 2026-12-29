@@ -56,7 +56,7 @@ class TestRouteRegistration:
         """A route the app gains must reach ApiHarness too, or the API tests miss it."""
         app_router = ApiRouter()
         monkeypatch.setattr(
-            "src.app.application_launcher.application_launcher.ApiRouter", lambda: app_router
+            "src.app.core_api_wiring.core_api_wiring.ApiRouter", lambda: app_router
         )
         launcher = ApplicationLauncher(
             AppLaunchOptions(m_config_dir=tmp_path / "app", m_is_no_persist=True),

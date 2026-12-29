@@ -167,7 +167,7 @@ class TestOutputRoutingBufferChange:
             return routers[-1]
 
         monkeypatch.setattr(
-            "src.app.application_launcher.application_launcher.ApiRouter", Build_Router
+            "src.app.core_api_wiring.core_api_wiring.ApiRouter", Build_Router
         )
         launcher = ApplicationLauncher(
             AppLaunchOptions(
