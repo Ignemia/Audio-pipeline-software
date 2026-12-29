@@ -14,8 +14,6 @@ let nowMs = 1000; // the page's clock: with the real one a slow start would age 
 performance.now = () => nowMs;
 Object.assign(globalThis, { document: page, EventSource: FakeEventSource });
 Object.assign(window, {
-  setTimeout: (run: () => void, delayMs: number) => waits.set(run, delayMs),
-  clearTimeout: (id: number) => waits.clear(id),
   setInterval: (run: () => void, delayMs: number) => repeats.set(run, delayMs),
   clearInterval: (id: number) => repeats.clear(id),
   requestAnimationFrame: (run: () => void) => frames.push(run),
@@ -54,6 +52,10 @@ function draw(): void {
 }
 
 beforeEach(() => {
+  Object.assign(window, {
+    setTimeout: (run: () => void, delayMs: number) => waits.set(run, delayMs),
+    clearTimeout: (id: number) => waits.clear(id),
+  });
   disposeBridge();
   checkTelemetryAge();
   resetPage();

@@ -46,7 +46,7 @@ const REPLACEMENTS: Record<string, () => unknown> = {
   },
 };
 
-const runTimers = holdPageTimers();
+let runTimers: () => Promise<boolean>;
 
 /** What was sent about nodes and settings; which node is listened to does not count. */
 function valueWrites(): SentRequest[] {
@@ -78,6 +78,7 @@ async function gateWrite(button: () => void): Promise<Record<string, unknown>> {
 }
 
 beforeEach(async () => {
+  runTimers = holdPageTimers();
   cancelNodePopup();
   discardSettings();
   await settle();

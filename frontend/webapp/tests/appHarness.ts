@@ -197,9 +197,10 @@ const AT_LOAD = JSON.stringify({ connection, popup, ui });
 
 /**
  * Every test starts from the page as it was loaded, whatever ran before it: no connection, no toast, no
- * dialog, and the built-in settings, cards and wires. A file's own beforeEach runs after this one.
+ * dialog, the built-in settings, cards and wires, and timers that run. A file's own beforeEach runs after this one.
  */
 beforeEach(() => {
+  Object.assign(window, { setTimeout: later, clearTimeout });
   const start = JSON.parse(AT_LOAD);
   Object.assign(connection, start.connection);
   Object.assign(popup, start.popup);

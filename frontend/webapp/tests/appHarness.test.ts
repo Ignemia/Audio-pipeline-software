@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, test } from 'node:test';
-import { REFUSAL, answers, holdNext, resetPage, samples, sentTo, takeMistakes } from './appHarness.ts';
+import { REFUSAL, answers, holdNext, holdPageTimers, resetPage, samples, sentTo, takeMistakes } from './appHarness.ts';
 import * as fake from './fakePlayers.ts';
 
 const { AecEchoTestBurstPlayer } = await import('../src/audio/AecEchoTestBurstPlayer.ts');
@@ -18,6 +18,8 @@ const pageNow = (): unknown => JSON.parse(JSON.stringify({
   places: state.nodePositions, wires: state.graphEdges.value, cards: [...state.activeNodes],
 }));
 const loaded = pageNow();
+const timersNow = (): unknown[] => [window.setTimeout, window.clearTimeout];
+const loadedTimers = timersNow();
 
 const ONLY_IN_TESTS = ['constructor', 'endStream'];
 const methodsOf = (type: { prototype: object }): string[] => Object.getOwnPropertyNames(type.prototype);
@@ -97,8 +99,10 @@ test('a test changes the page', () => {
   state.nodePositions.gate = { x: 1, y: 2 };
   state.graphEdges.value = [];
   state.activeNodes.clear();
+  holdPageTimers();
 });
 
 test('every test starts from the page as it was loaded', () => {
   assert.deepEqual(pageNow(), loaded);
+  assert.ok(timersNow().every((timer, index) => timer === loadedTimers[index]), 'the timers run again');
 });

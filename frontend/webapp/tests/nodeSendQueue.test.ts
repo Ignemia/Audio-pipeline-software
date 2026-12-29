@@ -15,9 +15,10 @@ const sentValues = (key: string): unknown[] => sentTo(GATE).map((body) => (body.
 const previews = (): unknown[] => sentTo(GATE).map((body) => body.preview);
 
 /** Let a preview that was scheduled go out. */
-const previewSent = holdPageTimers();
+let previewSent: () => Promise<boolean>;
 
 beforeEach(async () => {
+  previewSent = holdPageTimers();
   cancelNodePopup();
   await settle();
   resetPage();
