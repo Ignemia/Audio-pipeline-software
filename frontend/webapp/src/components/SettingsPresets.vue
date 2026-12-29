@@ -1,20 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CUSTOM_PRESET_ID, OVERARCHING_PRESETS } from '../constants/overarchingPresets';
+import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import { shownGameWarning } from '../workstation/settingsDraft';
 import { askForUsage } from '../workstation/settingsSession';
 import { settingsDraft, onSelectGlobalOverarching, setGameWarning } from '../workstation/settingsEdit';
 import { globalState } from '../workstation/wsState';
 
-const OVERARCHING_OPTIONS = [
-  { value: 'close_balanced', label: '🎙️ Mic Closer to Face · Balanced Room' },
-  { value: 'close_noisy', label: '🔊 Mic Closer to Face · Noisy Room / Mechanical Keyboard' },
-  { value: 'close_construction', label: '🪟 Mic Closer to Face · Construction Behind Closed Window' },
-  { value: 'far_quiet', label: '📏 Mic Further from Face (30–50 cm) · Quiet Room' },
-  { value: 'far_noisy', label: '🚗 Mic Further from Face (30–50 cm) · Noisy / Street Traffic' },
-  { value: 'broadcast_pro', label: '📻 Pro Broadcast Studio · Warm & Crisp Dynamic Control' },
-  { value: CUSTOM_PRESET_ID, label: '✨ Custom (Per-Node Tweaked)' },
-];
+const OVERARCHING_OPTIONS = Object.entries(OVERARCHING_PRESETS).map(([value, preset]) => ({ value, label: preset.label }));
 
 const summary = computed(() => OVERARCHING_PRESETS[settingsDraft.overarching]?.summary ?? '');
 </script>

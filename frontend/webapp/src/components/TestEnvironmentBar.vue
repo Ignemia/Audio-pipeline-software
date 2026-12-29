@@ -34,7 +34,7 @@ function pickSize(id: string): void {
   if (size) setWindowSize(size.width, size.height);
 }
 const tierLabel = computed(() => TIERS.find((option) => option.tier === globalState.hardwareTier)?.label ?? 'High-Tier Rig');
-const presetLabel = computed(() => OVERARCHING_PRESETS[globalState.activeOverarching]?.label ?? 'Mic Close · Balanced');
+const presetLabel = computed(() => OVERARCHING_PRESETS[globalState.activeOverarching]?.label ?? OVERARCHING_PRESETS.close_balanced.label);
 const envLabel = computed(() => bridge.environment.label || TEST_ENVIRONMENT_NAME);
 </script>
 

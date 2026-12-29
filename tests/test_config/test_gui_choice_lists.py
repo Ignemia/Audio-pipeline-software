@@ -21,11 +21,8 @@ class TestGuiChoiceLists:
             assert set(re.findall(r"^  (\w+): \{", block, re.MULTILINE)) == expected
 
             tab = (SOURCE / "components" / "SettingsPresets.vue").read_text(encoding="utf-8")
-            options = tab[tab.index("const OVERARCHING_OPTIONS") :]
-            options = options[: options.index("];")]
-            shown = set(re.findall(r"value: '(\w+)'", options))
-            assert "value: CUSTOM_PRESET_ID" in options
-            assert shown | {OverarchingPresetId.CUSTOM.value} == expected
+            # The choices of the settings tab are the table itself, so they cannot differ from it.
+            assert "OVERARCHING_OPTIONS = Object.entries(OVERARCHING_PRESETS).map(" in tab
         except Exception:
             raise
         finally:

@@ -12,7 +12,7 @@ export interface OverarchingPreset {
 
 export const OVERARCHING_PRESETS = {
   close_balanced: {
-    label: 'Mic Close · Balanced',
+    label: '🎙️ Mic Closer to Face · Balanced Room',
     summary: 'Tuned for microphones 5–10 cm from mouth. Rolls off low proximity boom (85 Hz HPF), sets Gate threshold to -40 dB, applies AI denoise (strength 28 dB), gentle 3.2:1 compression, and the Balanced equalizer preset.',
     eqPreset: 'balanced',
     /** Set the node values of this preset. */
@@ -27,7 +27,7 @@ export const OVERARCHING_PRESETS = {
     }
   },
   close_noisy: {
-    label: 'Mic Close · Noisy Room / Keyboard',
+    label: '🔊 Mic Closer to Face · Noisy Room / Mechanical Keyboard',
     summary: 'For close mic speech near mechanical keyboards, mouse clicks, or heavy fan noise. Fast-chatter Gate (-36 dB), AI denoise at strength 35 dB, punchy 3.5:1 compression, and the Balanced equalizer preset.',
     eqPreset: 'balanced',
     /** Set the node values of this preset. */
@@ -42,7 +42,7 @@ export const OVERARCHING_PRESETS = {
     }
   },
   close_construction: {
-    label: 'Mic Close · Construction Outside',
+    label: '🪟 Mic Closer to Face · Construction Behind Closed Window',
     summary: 'Heavy environmental disturbance. The AI denoiser (strength 44 dB) removes drills and street rumbles, 100 Hz HPF brickwall roll-off, tight gate floor (-90 dB), and the Voice Clarity equalizer preset, which also removes sub-rumble.',
     eqPreset: 'clarity',
     /** Set the node values of this preset. */
@@ -57,7 +57,7 @@ export const OVERARCHING_PRESETS = {
     }
   },
   far_quiet: {
-    label: 'Mic Further (30–50cm) · Quiet Room',
+    label: '📏 Mic Further from Face (30–50 cm) · Quiet Room',
     summary: 'For desk stand mics 30–50 cm away in a quiet room. Adds +5.0 dB digital preamp lift, sensitive -48 dB Gate, gentle 65 Hz HPF to preserve chest tone, makeup leveling (+6.5 dB), and the Radio Host equalizer preset for warmth and clarity.',
     eqPreset: 'radio',
     /** Set the node values of this preset. */
@@ -72,7 +72,7 @@ export const OVERARCHING_PRESETS = {
     }
   },
   far_noisy: {
-    label: 'Mic Further (30–50cm) · Noisy / Traffic',
+    label: '🚗 Mic Further from Face (30–50 cm) · Noisy / Street Traffic',
     summary: 'For desk mics further away in rooms with street traffic or air conditioning. Balances high digital lift (+4.5 dB) with AI noise removal (40 dB), tighter gate hysteresis, and the Voice Clarity equalizer preset.',
     eqPreset: 'clarity',
     /** Set the node values of this preset. */
@@ -87,7 +87,7 @@ export const OVERARCHING_PRESETS = {
     }
   },
   broadcast_pro: {
-    label: 'Pro Broadcast Studio',
+    label: '📻 Pro Broadcast Studio · Warm & Crisp Dynamic Control',
     summary: 'Pristine broadcast radio tone. Gentle 75 Hz Butterworth HPF, transparent AI denoise, 4:1 soft-knee broadcast compression, screaming protection (-1.0 dBFS), and the Radio Host equalizer preset.',
     eqPreset: 'radio',
     /** Set the node values of this preset. */
@@ -102,7 +102,7 @@ export const OVERARCHING_PRESETS = {
     }
   },
   custom: {
-    label: 'Custom',
+    label: '✨ Custom (Per-Node Tweaked)',
     summary: 'Custom per-node tuning is active. Select any overarching preset above to replace node parameters across the chain.',
     eqPreset: null,
     apply: null
