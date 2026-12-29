@@ -117,9 +117,7 @@ class DenoiseParameterConfig:
                 return False
             parameters[name] = checked.m_get_data()
             if name == DenoiseParamKeys.PRESET:
-                preset = DenoisePresetCatalog.s_Get(str(checked.m_get_data()))
-                if preset.m_is_ok():
-                    parameters.update(preset.m_get_data() or {})
+                parameters.update(DenoisePresetCatalog.c_GetPreset(checked.m_get_data()) or {})
             if name == DenoiseParamKeys.LIMIT:
                 match = DenoisePresetCatalog.s_Match(float(str(checked.m_get_data())))
                 parameters[DenoiseParamKeys.PRESET] = match.value

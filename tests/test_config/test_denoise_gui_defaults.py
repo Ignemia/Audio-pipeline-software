@@ -12,6 +12,7 @@ from src.dsp_nodes.denoise import (
     DenoiseHealth,
     DenoiseModelMatrix,
     DenoiseParameterConfig,
+    DenoiseParamKeys,
     DenoisePresetCatalog,
 )
 
@@ -69,7 +70,8 @@ class TestDenoiseGuiDefaults:
                 assert found is not None and float(found.group(1)) == value, name
             presets = dict(re.findall(r"id: '(\w+)', label: '\w+', limit: (\d+)", constants))
             assert {key: float(value) for key, value in presets.items()} == {
-                preset.value: limit for preset, limit in DenoisePresetCatalog.LIMITS_DB.items()
+                key: values[DenoiseParamKeys.LIMIT]
+                for key, values in DenoisePresetCatalog.PRESETS.items()
             }
             engines = re.findall(r"\{ value: '(\w+)', label:", constants)
             assert tuple(engines) == DenoiseParameterConfig.USER_ENGINES

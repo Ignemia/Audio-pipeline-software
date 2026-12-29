@@ -13,7 +13,7 @@ from src.dsp_nodes.compressor import (
     CompressorPresetCatalog,
     CompressorPresetId,
 )
-from src.dsp_nodes.denoise import DenoiseParamKeys, DenoisePresetCatalog, DenoisePresetId
+from src.dsp_nodes.denoise import DenoisePresetCatalog, DenoisePresetId
 from src.dsp_nodes.speech_gate import (
     SpeechGateParamKeys,
     SpeechGatePresetCatalog,
@@ -83,10 +83,10 @@ class UsageProfileCatalog:
     def c_Denoise(preset: DenoisePresetId) -> dict[str, object]:
         """Return the limit and the name of a denoise preset."""
         try:
-            return {
-                DenoiseParamKeys.LIMIT: DenoisePresetCatalog.LIMITS_DB[preset],
-                DenoiseParamKeys.PRESET: preset.value,
-            }
+            values = DenoisePresetCatalog.c_GetPreset(preset.value)
+            if values is None:
+                raise ValueError(f"No denoise preset: {preset.value}")
+            return values
         except Exception as exc:
             raise RuntimeError("Denoise preset missing") from exc
         finally:
