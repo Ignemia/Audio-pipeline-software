@@ -18,4 +18,6 @@ class GuiContractConstants:
     OWN_PREFIX_PATTERN: str = r"OWN_PRESET_PREFIX\s*=\s*'([^']*)';"
     KEY_SEPARATOR_PATTERN: str = r"PRESET_KEY_SEPARATOR\s*=\s*'([^']*)';"
     CUSTOM_NAME_PATTERN: str = r"custom:\s*'([^']*)',"
+    SECTION_LABELS_PATTERN: str = r"SECTION_LABELS:[^=]*=\s*\{(.*?)\};"
+    OBJECT_KEY_PATTERN: str = r"(?m)^\s*([A-Za-z_$][\w$]*):"
     PATH_PATTERN: str = r"""['"`](/api/[A-Za-z0-9_/\-]*)"""

@@ -14,6 +14,7 @@ class ImportReportPaths:
     GRAPH: str = SettingsImportConstants.PATH_GRAPH
     LAYOUT: str = SettingsImportConstants.PATH_LAYOUT
     UI: str = SettingsImportConstants.PATH_UI
+    EQ_PRESETS: str = SettingsImportConstants.PATH_EQ_PRESETS
     AUDITION: str = (
         f"{SettingsImportConstants.PATH_GRAPH}{SettingsImportConstants.PATH_SEPARATOR}"
         f"{SettingsJsonKeys.AUDITION}"

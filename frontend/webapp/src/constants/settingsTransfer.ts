@@ -20,6 +20,7 @@ export class SettingsTransferConstants {
     nodes: 'Node parameters',
     graph: 'Graph wiring',
     layout: 'Canvas layout',
+    eq_presets: 'Equalizer presets',
     ui: 'Window state',
     live: 'Live runtime',
     persist: 'Local storage',

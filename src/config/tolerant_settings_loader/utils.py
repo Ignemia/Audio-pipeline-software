@@ -141,9 +141,7 @@ def Config_Merge_Eq_Presets(
         reader = EqPresetSectionReader(record_refused, record_applied)
         return reader.m_read(section, base)
     except Exception as exc:
-        report.m_record(
-            SettingsImportConstants.PATH_EQ_PRESETS, ImportAction.REJECTED, None, None, str(exc)
-        )
+        report.m_reject(ImportReportPaths.EQ_PRESETS, None, str(exc))
         return base
     finally:
         pass

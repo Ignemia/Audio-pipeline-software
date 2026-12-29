@@ -12,8 +12,10 @@ from src.audio import DeviceDiscoveryService
 from src.config import (
     EqPresetLibraryConstants,
     SettingsExportConstants,
+    SettingsImportConstants,
     SettingsSchemaConstants,
 )
+from src.config.import_report_paths import ImportReportPaths
 from src.dsp_nodes.eq import EqPresetCatalog
 from tests.support.gui_contract_constants import GuiContractConstants
 from tests.support.http_server_capture import HttpServerCapture
@@ -167,6 +169,28 @@ class TestGuiBackendContract:
             own_reference = prefix.group(1) + separator.group(1)
             assert own_reference == EqPresetLibraryConstants.ACTIVE_OWN_PREFIX
             assert (custom.group(1),) == EqPresetLibraryConstants.RESERVED_TITLES
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_gui_names_every_section_of_an_import_report(self) -> None:
+        """No section of the report appears under its raw key."""
+        try:
+            source = (
+                GuiContractConstants.WEBAPP_SRC_DIR / GuiContractConstants.SETTINGS_TRANSFER_TS_REL
+            ).read_text(encoding="utf-8")
+            table = re.search(GuiContractConstants.SECTION_LABELS_PATTERN, source, re.DOTALL)
+            assert table is not None
+            named = set(re.findall(GuiContractConstants.OBJECT_KEY_PATTERN, table.group(1)))
+            paths = [
+                value
+                for name, value in vars(ImportReportPaths).items()
+                if name.isupper() and isinstance(value, str)
+            ]
+            paths += [SettingsImportConstants.PATH_LIVE, SettingsImportConstants.PATH_PERSIST]
+            sections = {path.split(SettingsImportConstants.PATH_SEPARATOR)[0] for path in paths}
+            assert sections <= named
         except Exception:
             raise
         finally:
