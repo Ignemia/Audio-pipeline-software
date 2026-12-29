@@ -76,7 +76,7 @@ class SettingsValueDomainConstants:
         ),
         SettingsJsonKeys.MASTER_OUTPUT_DEVICE: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.MONITOR_OUTPUT_TARGET: ImportFieldDomain.s_Enumerated(
-            OutputRoutingSettings.MONITOR_TARGETS
+            OutputRoutingSettings.SAVABLE_MONITOR_TARGETS
         ),
         SettingsJsonKeys.USER_VIRTUAL_OUTPUTS: ImportFieldDomain.s_TextList(),
         SettingsJsonKeys.MIC_ALIAS: ImportFieldDomain.s_Text(),
