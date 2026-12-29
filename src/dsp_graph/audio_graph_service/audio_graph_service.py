@@ -209,8 +209,8 @@ class AudioGraphService:
         try:
             with self.__m_lock:
                 return Graph_Kahn_Sort(self.__m_nodes, candidate_edges) is None
-        except Exception:
-            return True
+        except Exception as exc:
+            raise RuntimeError("Failed to check the edges for a cycle") from exc
         finally:
             pass
 

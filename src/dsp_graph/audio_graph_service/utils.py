@@ -9,7 +9,10 @@ def Graph_Kahn_Sort(
     nodes: dict[str, AudioNode],
     edges: list[GraphEdge],
 ) -> list[str] | None:
-    """Execute deterministic Kahn's topological sort O(V + E); returns None on cycle."""
+    """Execute deterministic Kahn's topological sort O(V + E).
+
+    Returns None for edges that are no DAG over the nodes: a cycle, a self-loop or an unknown end.
+    """
     try:
         in_degree: dict[str, int] = dict.fromkeys(nodes, 0)
         adjacency: dict[str, list[str]] = {nid: [] for nid in nodes}
@@ -33,8 +36,8 @@ def Graph_Kahn_Sort(
         if len(ordered) != len(nodes):
             return None
         return ordered
-    except Exception:
-        return None
+    except Exception as exc:  # a programming error, not a wiring mistake
+        raise RuntimeError("Graph_Kahn_Sort failed") from exc
     finally:
         pass
 
@@ -82,8 +85,8 @@ def Graph_Find_Active_Nodes(
             return (frozenset(), False)
         to_output = Graph_Collect_Reachable(GraphConstants.OUTPUT_NODE_ID, rev)
         return (frozenset(to_output), True)
-    except Exception:
-        return (frozenset(), False)
+    except Exception as exc:  # "no path" would compile cleanly and mute the output
+        raise RuntimeError("Graph_Find_Active_Nodes failed") from exc
     finally:
         pass
 

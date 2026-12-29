@@ -6,9 +6,10 @@ import numpy as np
 import pytest
 
 from src.dsp_cli import ConfiguredNodeFactory, NodeSettings
-from src.dsp_core import DspLog, IReferenceAwareNode, IVoiceActivitySource
+from src.dsp_core import AudioNode, DspLog, IReferenceAwareNode, IVoiceActivitySource
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_graph.audio_graph_service import audio_graph_service
+from src.dsp_graph.audio_graph_service.utils import Graph_Find_Active_Nodes, Graph_Kahn_Sort
 from src.dsp_graph.audio_pipeline_service.utils import Pipeline_Inject_Reference
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -68,6 +69,25 @@ class TestGraphFailureResults:
 
             reported = [str(event[-1]) for event in ring.m_drain(ring.DEFAULT_CAPACITY)]
             assert reported == ["reference", "release"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_broken_edge_is_an_error_not_a_wiring_answer(self) -> None:
+        """An exception in the sort or the path search is raised, never "cycle" or "no path"."""
+        try:
+            ids = ("input", "output")
+            nodes: dict[str, AudioNode] = {name: PassthroughAudioNode(name, name) for name in ids}
+            broken = Mock()
+            broken.m_get_source_id.side_effect = AttributeError("broken edge")
+            with pytest.raises(RuntimeError, match="Graph_Kahn_Sort"):
+                Graph_Kahn_Sort(nodes, [broken])
+            with pytest.raises(RuntimeError, match="Graph_Find_Active_Nodes"):
+                Graph_Find_Active_Nodes(nodes, [broken])
+            graph = AudioGraphService()
+            with pytest.raises(RuntimeError, match="cycle"):
+                graph.m_has_cycle([broken])
         except Exception:
             raise
         finally:
