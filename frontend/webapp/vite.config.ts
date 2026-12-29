@@ -11,7 +11,8 @@ export default defineConfig({
   plugins: [vue({ template: { compilerOptions: { whitespace: 'preserve' } } })],
   base: '/',
   server: {
-    proxy: { '/api': APP_ADDRESS },
+    // The app takes requests only from its own address, so the forwarded ones carry that.
+    proxy: { '/api': { target: APP_ADDRESS, changeOrigin: true, headers: { origin: APP_ADDRESS } } },
   },
   resolve: {
     alias: shortNames(__dirname),

@@ -4,13 +4,16 @@ from urllib.parse import urlsplit
 
 
 class HostOriginGuard:
-    """Hostname-only allow-list: loopback names plus the configured bind host."""
+    """Allow-list of hostnames (loopback, configured bind host); Origin also needs our port."""
 
     LOOPBACK_HOSTS: frozenset[str] = frozenset({"localhost", "127.0.0.1", "::1"})
     WILDCARD_HOSTS: frozenset[str] = frozenset({"", "0.0.0.0", "::"})  # noqa: S104
     # What a browser sends as Sec-Fetch-Site for the app's own page and for an address the user
     # typed.
     OWN_FETCH_SITES: frozenset[str] = frozenset({"same-origin", "none"})
+
+    OWN_SCHEME: str = "http"
+    DEFAULT_PORT: int = 80  # a browser leaves it out of Host and Origin
 
     def __init__(self, allowed_hosts: frozenset[str]) -> None:
         """Store the immutable set of allowed lower-case hostnames."""
@@ -49,11 +52,26 @@ class HostOriginGuard:
         finally:
             pass
 
+    @staticmethod
+    def c_IsOwnAddress(host: str, origin: str) -> bool:
+        """Whether an Origin has the scheme and the port under which this server was called."""
+        try:
+            own_port = urlsplit("//" + host.strip()).port or HostOriginGuard.DEFAULT_PORT
+            page = urlsplit(origin.strip())
+            if page.scheme != HostOriginGuard.OWN_SCHEME:
+                return False
+            return (page.port or HostOriginGuard.DEFAULT_PORT) == own_port
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_is_allowed(
         self, host: str | None, origin: str | None, fetch_site: str | None = None
     ) -> bool:
         """Host must be allowed, and so must Origin and Sec-Fetch-Site where they are sent.
 
+        The page of another local web server has our hostname, but not our port.
         Browsers send no Origin for the <img> and <audio> of a foreign page, only Sec-Fetch-Site.
         """
         try:
@@ -65,6 +83,8 @@ class HostOriginGuard:
                 return False
             if origin is None:
                 return True
+            if not HostOriginGuard.c_IsOwnAddress(host, origin):
+                return False
             return HostOriginGuard.c_ParseHostname(origin) in self.__m_allowed_hosts
         except Exception:
             return False
