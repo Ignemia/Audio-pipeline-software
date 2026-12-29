@@ -134,7 +134,7 @@ class ApplicationLauncher:
             pass
 
     def m_get_audio_engine(self) -> AudioEngineService:
-        """Return composed real-time AudioEngineService."""
+        """Return the composed AudioEngineService; only tests use it, to see it run."""
         try:
             return self.__m_engine
         except Exception:
