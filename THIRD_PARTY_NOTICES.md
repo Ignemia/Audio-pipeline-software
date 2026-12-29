@@ -41,10 +41,9 @@ The app does not install or load them; they train the project's own speech detec
 
 | Package | Licence |
 |---|---|
-| PyTorch, torchaudio | BSD-style |
+| PyTorch | BSD-style |
 | ONNX | Apache-2.0 |
 | ONNX Script | MIT |
-| silero-vad | MIT |
 | webrtcvad-wheels (and the WebRTC code inside it) | MIT, BSD-3-Clause |
 | soundfile | BSD-3-Clause |
 

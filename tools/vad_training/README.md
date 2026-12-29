@@ -24,7 +24,7 @@ Datasets are downloaded to `data/vad/` (git-ignored; never committed).
 ```powershell
 py -m venv .venv-train
 # Only for --device cuda, before the requirements: the CUDA build of PyTorch comes from its own index
-.\.venv-train\Scripts\pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
+.\.venv-train\Scripts\pip install torch --index-url https://download.pytorch.org/whl/cu128
 .\.venv-train\Scripts\pip install -r requirements-training.txt
 .\.venv-train\Scripts\python tools\vad_training\__init__.py smoke                         # synthetic end-to-end check (CPU, ~10 s)
 .\.venv-train\Scripts\python tools\vad_training\__init__.py attribution --manifest data\vad\manifest.json
