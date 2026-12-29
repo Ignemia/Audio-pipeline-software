@@ -12,8 +12,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 - A second app on the same port ends at once and says that the port is in use, before it opens the microphone or
   touches a file. On Windows both ran side by side until now and wrote the same settings.
-- With Docker only your own computer reaches the app. Until now every device in the network could control it and listen;
-  `README.md` says how to allow that again.
+- With Docker only your own computer reaches the app. Until now a program on any device in the network could
+  control it and listen.
 - `stop` and `restart` of the run scripts end only this folder's app. Before, they could end another program that had its
   old process number or had `main.py` open.
 
