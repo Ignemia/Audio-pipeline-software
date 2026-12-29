@@ -1,5 +1,12 @@
-// Shared formatting helpers for the live readouts of the node popups.
-import { AecUiConstants, CompressorUiConstants, SILENCE_TEXT } from '../constants/dspUiConstants.ts';
+// Shared readers and formatting helpers for the live readouts of the cards and node popups.
+import { clampNumber } from '../../../shared/src/types/common.ts';
+import {
+  AecUiConstants,
+  CompressorUiConstants,
+  LevelMeterUiConstants,
+  SILENCE_TEXT,
+} from '../constants/dspUiConstants.ts';
+import { num, record } from './apiValues.ts';
 import { withMinusSign } from './minusSign.ts';
 
 /** The values one node reports. */
@@ -11,6 +18,31 @@ export function nodeCustomMetrics(telem: Record<string, unknown> | null, nodeId:
   const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
   const node = map[nodeId];
   return node && node.custom_metrics ? (node.custom_metrics as Metrics) : null;
+}
+
+/** The ends of the pipeline, which have level meters. */
+export type LevelSide = 'input' | 'output';
+
+/** One level of an end: the node's own value, else the packet's, else the floor for none. */
+function sideDbfs(telem: Record<string, unknown> | null, side: LevelSide, kind: 'peak' | 'rms'): number {
+  const overallDb = num(telem?.[`${side}_${kind}_dbfs`], LevelMeterUiConstants.NO_LEVEL_DBFS);
+  return num(record(record(telem?.node_metrics)[side])[`${kind}_dbfs`], overallDb);
+}
+
+/** The peak level of the input or output. */
+export function peakDbfs(telem: Record<string, unknown> | null, side: LevelSide): number {
+  return sideDbfs(telem, side, 'peak');
+}
+
+/** The average (RMS) level of the input or output. */
+export function rmsDbfs(telem: Record<string, unknown> | null, side: LevelSide): number {
+  return sideDbfs(telem, side, 'rms');
+}
+
+/** How much of a level bar a level fills, from 0 to 100. */
+export function levelPercent(db: number): number {
+  const floorDb = LevelMeterUiConstants.FLOOR_DBFS;
+  return clampNumber(((db - floorDb) / -floorDb) * 100, 0, 100);
 }
 
 /** True while the echo canceller has no speaker sound to work against. */

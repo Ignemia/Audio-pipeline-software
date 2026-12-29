@@ -1,16 +1,15 @@
 // Badge text and class and the parameter rows of each canvas node, derived from the
 // committed node state.
-import { clampNumber } from '../../../shared/src/types/common.ts';
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
 import { GATE_STATE_LOOKS } from '../constants/gateStates';
-import { AecUiConstants, AncUiConstants, LevelMeterUiConstants } from '../constants/dspUiConstants';
+import { AecUiConstants, AncUiConstants } from '../constants/dspUiConstants';
 import type { GateState, NodeBaseState, NodeId } from '../types/pipeline';
 import { num, numOrNull, record, text } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
 import type { DenoiseHealth } from './denoiseApi';
 import { denoiseStore } from './denoiseStore';
 import { eqPresetName } from './eqPresets';
-import { isEchoIdle, nodeCustomMetrics } from './liveTelemetry';
+import { isEchoIdle, levelPercent, nodeCustomMetrics, peakDbfs, type LevelSide } from './liveTelemetry';
 import { numberText } from './minusSign';
 import { outputRouting } from './wsOutputRouting';
 
@@ -43,19 +42,9 @@ function savedRow(label: string, id: string, nodeState: NodeBaseState): CardRow 
 }
 
 type Telemetry = Record<string, unknown>;
-type LevelSide = 'input' | 'output';
 type CardBuilder = (nodeState: NodeBaseState) => CardView;
 /** Lays the latest telemetry over a card and returns the new card. */
 type CardOverlay = (view: CardView, nodeState: NodeBaseState, telem: Telemetry) => CardView;
-
-/** Same peak source and scale as the popup IoLiveMeter. */
-function levelPercent(telem: Telemetry, key: LevelSide): number {
-  const nodeMetrics = record(record(telem.node_metrics)[key]);
-  const overallDb = num(telem[`${key}_peak_dbfs`], LevelMeterUiConstants.NO_LEVEL_DBFS);
-  const peakDb = num(nodeMetrics.peak_dbfs, overallDb);
-  const floorDb = LevelMeterUiConstants.FLOOR_DBFS;
-  return clampNumber(((peakDb - floorDb) / -floorDb) * 100, 0, 100);
-}
 
 /** The card of the echo canceller. */
 function aecView(nodeState: NodeBaseState): CardView {
@@ -346,7 +335,7 @@ function speechGateLive(view: CardView, nodeState: NodeBaseState, telem: Telemet
 /** The level bar of the input or output card follows the peak. */
 function levelLive(side: LevelSide): CardOverlay {
   return (view, _nodeState, telem) => {
-    const meter: CardMeter = { kind: 'level', percent: levelPercent(telem, side) };
+    const meter: CardMeter = { kind: 'level', percent: levelPercent(peakDbfs(telem, side)) };
     return { ...view, meter };
   };
 }

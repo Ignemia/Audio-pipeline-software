@@ -2,6 +2,7 @@
 // Live level meter of the input and output nodes.
 import { computed, ref, watch } from 'vue';
 import { LevelMeterUiConstants } from '../../constants/dspUiConstants';
+import { levelPercent, nodeCustomMetrics, peakDbfs, rmsDbfs } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';
 
 const props = defineProps<{ isOut: boolean }>();
@@ -10,17 +11,11 @@ const headText = ref('0.0 dB');
 
 const view = computed(() => {
   const telem = bridge.latestTelemetry;
-  const { FLOOR_DBFS: floorDb, NO_LEVEL_DBFS: noLevelDb } = LevelMeterUiConstants;
-  const noLevel = `${noLevelDb.toFixed(1)} dBFS`;
+  const noLevel = `${LevelMeterUiConstants.NO_LEVEL_DBFS.toFixed(1)} dBFS`;
   if (!telem) return { peak: noLevel, rms: noLevel, width: '', led: 'SAFE', cls: 'is-active' };
   const key = props.isOut ? 'output' : 'input';
-  const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
-  const m = map[key] || {};
-  const custom = (m.custom_metrics as Record<string, unknown>) || {};
-  const fallbackPeak = telem[`${key}_peak_dbfs`];
-  const fallbackRms = telem[`${key}_rms_dbfs`];
-  const peakDb = typeof m.peak_dbfs === 'number' ? m.peak_dbfs : typeof fallbackPeak === 'number' ? fallbackPeak : noLevelDb;
-  const rmsDb = typeof m.rms_dbfs === 'number' ? m.rms_dbfs : typeof fallbackRms === 'number' ? fallbackRms : noLevelDb;
+  const custom = nodeCustomMetrics(telem, key) ?? {};
+  const peakDb = peakDbfs(telem, key);
   const clipCount = Number(custom.clipped_samples || 0);
   let led = 'SAFE';
   let cls = 'is-active';
@@ -33,8 +28,8 @@ const view = computed(() => {
   }
   return {
     peak: `${peakDb.toFixed(1)} dBFS`,
-    rms: `${rmsDb.toFixed(1)} dBFS`,
-    width: `${Math.max(0, Math.min(100, ((peakDb - floorDb) / -floorDb) * 100)).toFixed(1)}%`,
+    rms: `${rmsDbfs(telem, key).toFixed(1)} dBFS`,
+    width: `${levelPercent(peakDb).toFixed(1)}%`,
     led,
     cls,
   };
