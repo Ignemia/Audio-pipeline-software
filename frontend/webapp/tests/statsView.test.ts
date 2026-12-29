@@ -6,7 +6,7 @@ import { sinkDropouts } from '../src/workstation/sinkDropouts.ts';
 import { buildStatsTiles, NO_VALUE, type StatsInput, type StatsTile } from '../src/workstation/statsView.ts';
 
 const STREAM: SinkStatus = {
-  device: 'Cable', device_index: 1, state: 'streaming', message: '', drift_ppm: -40.2, fill_ms: 19.8, underruns: 12, overruns: 0, retryable: false,
+  device: 'Cable', state: 'streaming', message: '', drift_ppm: -40.2, fill_ms: 19.8, underruns: 12, overruns: 0, retryable: false,
 };
 const TELEMETRY = {
   node_metrics: {

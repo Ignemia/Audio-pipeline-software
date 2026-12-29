@@ -4,10 +4,8 @@ import type { EnvironmentState } from '../types/pipeline';
 
 export const appFacts = reactive({
   environment: {
-    mode: 'full_workstation',
     label: 'Full Workstation',
     implemented_only: false,
-    implemented_nodes: [],
     locked_nodes: [],
   } as EnvironmentState,
 });

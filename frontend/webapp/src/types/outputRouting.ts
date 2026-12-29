@@ -23,7 +23,6 @@ export interface ServerAudioDevice {
 /** What the app reports about one of its output streams. */
 export interface SinkStatus {
   device: string;
-  device_index: number;
   state: SinkState;
   message: string;
   drift_ppm: number;

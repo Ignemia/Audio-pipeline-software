@@ -71,10 +71,8 @@ export type NodePositionMap = Record<NodeId, NodePosition>;
 
 /** Which environment the app runs in, and which nodes it locks. */
 export interface EnvironmentState {
-  mode: string;
   label: string;
   implemented_only: boolean;
-  implemented_nodes: string[];
   locked_nodes: string[];
 }
 
