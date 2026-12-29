@@ -147,7 +147,9 @@ export class PageNode {
     let isPrevented = false;
     const event = {
       type, target: this as PageNode, currentTarget: this as PageNode, button: 0, ...fields,
-      stopPropagation: () => (isStopped = true), preventDefault: () => (isPrevented = true),
+      // Both return nothing, as in a browser; Vue looks at that.
+      stopPropagation: () => void (isStopped = true),
+      preventDefault: () => void (isPrevented = true),
     };
     const name = `on${type[0].toUpperCase()}${type.slice(1)}`;
     for (let node: PageNode | null = this; node && !isStopped; node = node.parent) {

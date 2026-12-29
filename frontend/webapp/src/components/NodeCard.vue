@@ -96,8 +96,8 @@ const meterTitle = computed((): string => {
   return m.open ? 'Gate open' : 'Gate closed';
 });
 
-/** A click on the card, with Shift or without. */
-function onCardClick(ev: MouseEvent): void {
+/** A click on the card, Enter or Space, with Shift or without. */
+function onCardOpen(ev: MouseEvent | KeyboardEvent): void {
   emit('open', ev.shiftKey);
 }
 </script>
@@ -121,7 +121,13 @@ function onCardClick(ev: MouseEvent): void {
     :data-name="meta.title"
     :data-node-id="meta.id"
     :style="{ left: `${position.x}px`, top: `${position.y}px` }"
-    @click="onCardClick"
+    tabindex="0"
+    role="group"
+    :aria-label="meta.title"
+    aria-description="Enter opens the settings. With Shift the node goes into or out of the monitor."
+    @click="onCardOpen"
+    @keydown.enter.self="onCardOpen"
+    @keydown.space.self.prevent="onCardOpen"
   >
     <div
       v-for="pin in pins"
