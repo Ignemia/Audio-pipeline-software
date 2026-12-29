@@ -14,7 +14,6 @@ from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.app.denoise_supervisor import DenoiseSupervisor
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.enums import AppExitCode, GameSessionState, GameWarningAction
-from src.app.first_error_log import FirstErrorLog
 from src.app.game_activity_probe import GameActivityProbe
 from src.app.game_warning_actions import GameWarningActions
 from src.app.game_warning_button import GameWarningButton
@@ -55,7 +54,6 @@ __all__ = [
     "ModelChangeRestarter",
     "DenoiseApiWiring",
     "DenoiseNodeLookup",
-    "FirstErrorLog",
     "SettingsApiWiring",
     "SpectrumBootstrapper",
     "SpeechGateApiWiring",

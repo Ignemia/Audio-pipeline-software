@@ -202,8 +202,8 @@ class InputReconnectPass:
                 )
             self.__m_reopen_lost()
             return 1
-        except Exception:
-            return 1
+        except Exception as exc:  # logged once by the supervisor, which backs off
+            raise RuntimeError(f"Reopening the microphone failed: {exc}") from exc
         finally:
             pass
 

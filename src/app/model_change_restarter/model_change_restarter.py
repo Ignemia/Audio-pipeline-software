@@ -5,9 +5,8 @@ import time
 from src.app.app_restart_constants import AppRestartConstants
 from src.app.app_restart_service import AppRestartService
 from src.app.denoise_node_lookup import DenoiseNodeLookup
-from src.app.first_error_log import FirstErrorLog
 from src.config import PipelineStateStoreService
-from src.diagnostics import RuntimeLog
+from src.diagnostics import FirstErrorLog, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import AudioNode, NodeIds
 from src.dsp_graph import INodeGraphView
 from src.dsp_nodes.denoise import DenoiseParamKeys
@@ -32,7 +31,7 @@ class ModelChangeRestarter:
             self.__m_store: PipelineStateStoreService = state_store
             self.__m_restart: AppRestartService = restart
             self.__m_can_restart: bool = can_restart
-            self.__m_errors: FirstErrorLog = FirstErrorLog()
+            self.__m_errors: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.LIFECYCLE)
             self.__m_refused: tuple[object, ...] | None = None
             self.__m_refusal: str = ""  # why the refused choice could not restart
         except Exception as exc:

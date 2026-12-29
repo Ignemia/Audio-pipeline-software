@@ -14,6 +14,7 @@ from src.diagnostics.dsp_event_drain import DspEventDrain
 from src.diagnostics.engine_state_watcher import EngineStateWatcher
 from src.diagnostics.engine_status_probe import EngineStatusProbe
 from src.diagnostics.enums import RuntimeEventCategory, SampleCaptureState
+from src.diagnostics.first_error_log import FirstErrorLog
 from src.diagnostics.i_engine_status_view import IEngineStatusView
 from src.diagnostics.i_probe_watcher import IProbeWatcher
 from src.diagnostics.output_sink_watcher import OutputSinkWatcher
@@ -40,6 +41,7 @@ __all__ = [
     "ProcessLoadWatcher",
     "ApiActionLogger",
     "EngineStatusProbe",
+    "FirstErrorLog",
     "IEngineStatusView",
     "DebugDirectoryResolver",
     "DebugRetentionPolicy",

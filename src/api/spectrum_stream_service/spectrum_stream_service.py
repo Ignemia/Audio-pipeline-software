@@ -11,7 +11,7 @@ from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
 from src.common import FixedRateLoop, WorkerThread
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import FirstErrorLog, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 from src.visualizer import ISpectrumSource
 
@@ -46,21 +46,9 @@ class SpectrumStreamService(BaseSseStreamService):
             self.__m_publishing: bool = False
             self.__m_accepting: bool = False
             self.__m_seq: int = 0
-            self.__m_failure_logged: bool = False
+            self.__m_failures: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.API)
         except Exception:
             raise
-        finally:
-            pass
-
-    def __m_log_failure(self, message: str, exc: BaseException | None = None) -> bool:
-        """Log the first failed picture of a run; the following ones would flood the log."""
-        try:
-            if self.__m_failure_logged:
-                return False
-            self.__m_failure_logged = True
-            return RuntimeLog.s_Error(message, RuntimeEventCategory.API, exc=exc)
-        except Exception:
-            return False
         finally:
             pass
 
@@ -72,13 +60,13 @@ class SpectrumStreamService(BaseSseStreamService):
                 return False
             message = SsePacketSerializer.s_SpectrumFrame(spectrum, self.__m_seq + 1)
             if not message:
-                self.__m_log_failure(SpectrumStreamConstants.MSG_NOT_SERIALIZED)
+                self.__m_failures.m_report(SpectrumStreamConstants.MSG_NOT_SERIALIZED)
                 return False
             self.__m_seq += 1
             self.__m_registry.m_broadcast(message)
             return True
         except Exception as exc:
-            self.__m_log_failure(SpectrumStreamConstants.MSG_NOT_MEASURED, exc)
+            self.__m_failures.m_report(SpectrumStreamConstants.MSG_NOT_MEASURED, exc)
             return False
         finally:
             pass
@@ -102,7 +90,7 @@ class SpectrumStreamService(BaseSseStreamService):
                 if self.__m_worker is not None and self.__m_worker.m_is_running():
                     return ServiceResult.s_Ok(True)
                 self.__m_halt()
-            self.__m_failure_logged = False
+            self.__m_failures.m_forget()
             if not self.__m_source.m_start():
                 return ServiceResult.s_Err(
                     SpectrumStreamConstants.MSG_SOURCE_FAILED, StatusCode.ERROR

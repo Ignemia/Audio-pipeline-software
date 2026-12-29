@@ -4,11 +4,11 @@ from collections.abc import Callable
 
 from src.app.app_restart_constants import AppRestartConstants
 from src.app.denoise_node_lookup import DenoiseNodeLookup
-from src.app.first_error_log import FirstErrorLog
 from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_service import GameWarningService
 from src.app.model_change_restarter import ModelChangeRestarter
 from src.common import PeriodicWorker
+from src.diagnostics import FirstErrorLog, RuntimeEventCategory
 
 
 class DenoiseSupervisor:
@@ -31,7 +31,7 @@ class DenoiseSupervisor:
             self.__m_restarter: ModelChangeRestarter = restarter
             self.__m_warning: GameWarningService = warning
             self.__m_is_running: Callable[[], bool] = is_running
-            self.__m_errors: FirstErrorLog = FirstErrorLog()
+            self.__m_errors: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.LIFECYCLE)
             self.__m_thread: PeriodicWorker = PeriodicWorker(
                 AppRestartConstants.SUPERVISOR_THREAD_NAME,
                 GameWarningConstants.POLL_INTERVAL_S,

@@ -664,21 +664,21 @@ simply-voice/
     │   audio_clip, cli_argument_parser, cli_constants, cli_dsp_log_sink, cli_report_keys,
     │   cli_report_writer, cli_request, configured_node_factory, level_summary, node_cli_runner, node_settings, node_settings_loader,
     │   offline_block_renderer, render_result, wav_file_io
-    ├── diagnostics/            # one class per directory (28): runtime log, probes, telemetry trace and debug captures (section 6c;
+    ├── diagnostics/            # one class per directory (29): runtime log, probes, telemetry trace and debug captures (section 6c;
     │                           #   docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
     │   api_action_logger, debug_directory_resolver, debug_retention_policy, debug_sample_capture_service,
     │   debug_sample_manifest, deadline_watcher, device_facts_watcher, diagnostics_constants, diagnostics_options,
-    │   diagnostics_package_info, dsp_event_drain, engine_state_watcher, engine_status_probe, i_engine_status_view,
+    │   diagnostics_package_info, dsp_event_drain, engine_state_watcher, engine_status_probe, first_error_log, i_engine_status_view,
     │   i_probe_watcher, output_sink_watcher, process_load_probe, process_load_sample, process_load_watcher,
     │   ring_watcher, runtime_log, runtime_log_buffer, runtime_log_dsp_sink, runtime_log_file_writer,
     │   runtime_log_formatter, runtime_log_record, runtime_log_tail_reader, telemetry_trace_recorder
     ├── hardware/, scripting/, mcp/  # placeholders that hold only package information (planned: profiler,
     │                           #   sandbox API, MCP server): hardware_package_info/, scripting_package_info/,
     │                           #   mcp_package_info/
-    ├── app/                    # one class per directory (37): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
+    ├── app/                    # one class per directory (36): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, console_notice, default_pipeline_catalog, denoise_api_wiring,
-    │   denoise_node_lookup, denoise_supervisor, first_error_log,
+    │   denoise_node_lookup, denoise_supervisor,
     │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_button, game_warning_constants,
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
     │   game_warning_theme_constants,

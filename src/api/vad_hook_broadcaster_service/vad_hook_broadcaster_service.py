@@ -12,6 +12,7 @@ from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
 from src.api.vad_hook_constants import VadHookConstants
 from src.common import WorkerThread
+from src.diagnostics import FirstErrorLog, RuntimeEventCategory
 from src.dsp_core import (
     DspBaseConstants,
     IVoiceActivitySource,
@@ -52,6 +53,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
             self.__m_last_seq: dict[str, int] = {}
             self.__m_last_event_s: float = -1.0
             self.__m_test_release_s: float = -1.0
+            self.__m_failures: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.API)
         except Exception:
             raise
         finally:
@@ -69,6 +71,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
     def m_start(self) -> bool:
         """Start the broadcaster daemon thread (idempotent)."""
         try:
+            self.__m_failures.m_forget()
             return self.__m_worker.m_start().m_is_ok()
         except Exception:
             return False
@@ -91,21 +94,46 @@ class VadHookBroadcasterService(BaseSseStreamService):
     def m_poll_once(self) -> int:
         """Broadcast every pending edge, release vanished sources and expire the test hold."""
         try:
-            sources = self.__m_provider()
             sent = 0
             seen: set[str] = set()
-            for source in sources:
-                pending: list[VoiceActivityEvent] = []
-                source.m_consume_vad_events(pending, VadHookConstants.MAX_EVENTS_PER_POLL)
-                for event in pending:
-                    seen.add(event.m_node_id)
-                    sent += int(self.__m_broadcast_event(event))
-                seen.add(source.m_get_vad_snapshot().m_node_id)
+            for source in self.__m_list_sources():
+                sent += self.__m_poll_source(source, seen)
             sent += self.__m_release_vanished(seen)
             sent += self.__m_expire_test_hold()
             return sent
-        except Exception:
+        except Exception as exc:
+            self.__m_failures.m_report(VadHookConstants.MSG_POLL_FAILED, exc)
             return 0
+        finally:
+            pass
+
+    def __m_list_sources(self) -> list[IVoiceActivitySource]:
+        """Return the present sources; none when they cannot be listed, so all keys go up."""
+        try:
+            return self.__m_provider()
+        except Exception as exc:
+            self.__m_failures.m_report(VadHookConstants.MSG_POLL_FAILED, exc)
+            return []
+        finally:
+            pass
+
+    def __m_poll_source(self, source: IVoiceActivitySource, seen: set[str]) -> int:
+        """Broadcast the edges of one source and note its node as seen; return how many.
+
+        A source that fails is not seen, so its key goes up and the others work on.
+        """
+        sent = 0
+        try:
+            node_id = source.m_get_vad_snapshot().m_node_id
+            pending: list[VoiceActivityEvent] = []
+            source.m_consume_vad_events(pending, VadHookConstants.MAX_EVENTS_PER_POLL)
+            for event in pending:
+                sent += int(self.__m_broadcast_event(event))
+            seen.update({node_id, *(event.m_node_id for event in pending)})
+            return sent
+        except Exception as exc:
+            self.__m_failures.m_report(VadHookConstants.MSG_POLL_FAILED, exc)
+            return sent
         finally:
             pass
 

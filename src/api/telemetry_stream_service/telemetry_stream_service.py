@@ -12,6 +12,7 @@ from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.common import FixedRateLoop, WorkerThread
+from src.diagnostics import FirstErrorLog, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.visualizer import ITelemetryPacketSource
 
@@ -48,6 +49,7 @@ class TelemetryStreamService(BaseSseStreamService):
             self.__m_seq: int = 0
             self.__m_last_timestamp_ns: int = -1
             self.__m_last_frame: bytes = b""
+            self.__m_failures: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.API)
         except Exception:
             raise
         finally:
@@ -67,6 +69,7 @@ class TelemetryStreamService(BaseSseStreamService):
                 packet.m_to_dict(), stamp, self.__m_seq + 1
             )
             if not frame:
+                self.__m_failures.m_report(TelemetryStreamConstants.MSG_NOT_SERIALIZED)
                 return False
             with self.__m_lock:
                 self.__m_seq += 1
@@ -74,7 +77,8 @@ class TelemetryStreamService(BaseSseStreamService):
                 self.__m_last_frame = frame
             self.__m_registry.m_broadcast(frame)
             return True
-        except Exception:
+        except Exception as exc:
+            self.__m_failures.m_report(TelemetryStreamConstants.MSG_NOT_MEASURED, exc)
             return False
         finally:
             pass
@@ -102,6 +106,7 @@ class TelemetryStreamService(BaseSseStreamService):
     def m_start(self) -> bool:
         """Start the publisher daemon thread (idempotent)."""
         try:
+            self.__m_failures.m_forget()
             return self.__m_worker.m_start().m_is_ok()
         except Exception:
             return False

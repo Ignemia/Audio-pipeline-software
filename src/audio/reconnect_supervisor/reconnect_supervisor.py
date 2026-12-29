@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from src.audio.reconnect_constants import ReconnectConstants
 from src.common import WorkerThread
+from src.diagnostics import FirstErrorLog, RuntimeEventCategory
 
 
 class ReconnectSupervisor:
@@ -38,6 +39,7 @@ class ReconnectSupervisor:
             )
             self.__m_max_s: float = max(self.__m_base_s, float(max_interval_s))
             self.__m_wait_s: float = self.__m_base_s
+            self.__m_failures: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.DEVICE)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing ReconnectSupervisor: {exc}") from exc
         finally:
@@ -51,12 +53,14 @@ class ReconnectSupervisor:
         """
         try:
             attempted = self.__m_retry_pass()
+            self.__m_failures.m_forget()
             if attempted <= 0:
                 self.__m_wait_s = self.__m_base_s
             else:
                 self.__m_wait_s = self.__m_backed_off()
             return self.__m_wait_s
-        except Exception:
+        except Exception as exc:
+            self.__m_failures.m_report(ReconnectConstants.MSG_PASS_FAILED, exc)
             self.__m_wait_s = self.__m_backed_off()
             return self.__m_wait_s
         finally:

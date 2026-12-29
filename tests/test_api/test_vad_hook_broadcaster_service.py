@@ -2,11 +2,13 @@
 
 import threading
 import time
+from unittest.mock import MagicMock
 
 import pytest
 
 from src.api import SseClientRegistry, SsePopOutcome, VadHookBroadcasterService
 from src.api.vad_hook_constants import VadHookConstants as K
+from src.diagnostics import RuntimeLog
 from src.dsp_core import VoiceActivityEvent
 from tests.support.fake_voice_activity_source import FakeVoiceActivitySource
 from tests.support.vad_hook_test_helpers import VadHookTestHelpers as H
@@ -69,6 +71,32 @@ class TestVadHookBroadcasterService:
             svc.m_poll_once()
             H.s_Drain(ch)
             assert svc.m_stop() is True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("broken", ["m_consume_vad_events", "m_get_vad_snapshot"])
+    def test_a_failing_source_goes_up_and_the_others_work_on(
+        self, monkeypatch: pytest.MonkeyPatch, broken: str
+    ) -> None:
+        """Its key must not stay pressed, and the failure is logged once."""
+        try:
+            log_error = MagicMock()
+            monkeypatch.setattr(RuntimeLog, "s_Error", log_error)
+            bad, good = FakeVoiceActivitySource("bad"), FakeVoiceActivitySource("good")
+            svc = VadHookBroadcasterService(lambda: [bad, good])
+            ch = H.s_Open(svc)
+            bad.m_push_edge(True)
+            svc.m_poll_once()
+            H.s_Drain(ch)
+            monkeypatch.setattr(bad, broken, MagicMock(side_effect=RuntimeError("broken")))
+            good.m_push_edge(True)
+            for _ in range(3):
+                svc.m_poll_once()
+            sent = [(p["node_id"], p["active"]) for p in H.s_Payloads(H.s_Drain(ch))]
+            assert sorted(sent) == [("bad", False), ("good", True)]
+            log_error.assert_called_once()
         except Exception:
             raise
         finally:

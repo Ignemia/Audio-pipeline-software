@@ -2,6 +2,9 @@
 
 import threading
 import time
+from unittest.mock import MagicMock
+
+import pytest
 
 from src.api import (
     SseClientRegistry,
@@ -9,6 +12,7 @@ from src.api import (
     TelemetryStreamConstants,
     TelemetryStreamService,
 )
+from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult
 from src.visualizer import PipelineTelemetryPacket
 from tests.support.fake_telemetry_source import FakeTelemetrySource
@@ -50,6 +54,22 @@ class TestTelemetryStreamService:
             for _ in range(10):
                 svc2.m_publish_once()
             assert svc2.m_get_status_dict()["seq"] == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failing_source_is_logged_once(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Without the entry the page only shows values that stand still."""
+        try:
+            log_error = MagicMock()
+            monkeypatch.setattr(RuntimeLog, "s_Error", log_error)
+            source = MagicMock()
+            source.m_get_latest.side_effect = RuntimeError("no packet")
+            service = TelemetryStreamService(source, SseClientRegistry())
+            for _ in range(3):
+                assert service.m_publish_once() is False
+            log_error.assert_called_once()
         except Exception:
             raise
         finally:

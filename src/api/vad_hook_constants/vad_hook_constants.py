@@ -25,6 +25,7 @@ class VadHookConstants:
     KEY_CLIENTS: str = "clients"
     KEY_HOLD_MS: str = "hold_ms"
     KEY_HOLD_MS_ALIAS: str = "holdMs"
+    MSG_POLL_FAILED: str = "The speech detection could not be read for the push-to-talk hook"
     MSG_STATUS: str = "VAD hook status"
     MSG_TEST_SENT: str = "Test edge broadcast"
     MSG_ACTIVE_BOOL: str = "active must be a boolean"

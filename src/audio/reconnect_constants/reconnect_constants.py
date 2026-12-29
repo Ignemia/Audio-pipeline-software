@@ -10,3 +10,4 @@ class ReconnectConstants:
     BACKOFF_FACTOR: float = 2.0
     OUTPUT_THREAD_NAME: str = "output-reconnect"
     STOP_TIMEOUT_S: float = 2.0
+    MSG_PASS_FAILED: str = "Looking after the audio devices failed"
