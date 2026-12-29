@@ -35,6 +35,8 @@ export class PageNode {
   offsetHeight = 0;
   clientWidth = 0;
   clientHeight = 0;
+  /** True for the picked entry of a list with v-model. */
+  selected = false;
 
   /** Not a plain object, so that Vue keeps the node itself in a ref, as it does with an element. */
   readonly [Symbol.toStringTag] = 'PageNode';
@@ -78,6 +80,11 @@ export class PageNode {
   /** The choices of a list; Vue asks for them when a v-model fills it. */
   get options(): PageNode[] {
     return this.findAll('option');
+  }
+
+  /** What v-model takes as the value of an entry; it can be an object. */
+  get _value(): unknown {
+    return this.attrs.value;
   }
 
   focus(): void {
