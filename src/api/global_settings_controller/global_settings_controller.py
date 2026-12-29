@@ -124,9 +124,12 @@ class GlobalSettingsController(BaseApiController):
                 changed.append((node, node.m_get_config_mode()))
                 if not node.m_set_config_mode(target_mode):
                     message = ControllerConstants.MSG_MODE_REFUSED.format(node.m_get_name())
+                    stuck: list[str] = []
                     if in_node is not None and former_name is not None:
-                        in_node.m_set_parameter(IoNodeParamKeys.DEV, former_name)
-                    message = self.m_add_warnings(message, self.__m_revert_modes(changed))
+                        put_back = in_node.m_set_parameter(IoNodeParamKeys.DEV, former_name)
+                        if put_back.m_is_err():
+                            stuck.append(in_node.m_get_name())
+                    message = self.m_add_warnings(message, self.__m_revert_modes(changed, stuck))
                     return ServiceResult.s_Err(message, data=False)
             return ServiceResult.s_Ok(True)
         except Exception as exc:
@@ -135,14 +138,19 @@ class GlobalSettingsController(BaseApiController):
             pass
 
     def __m_revert_modes(
-        self, changed: list[tuple[AudioNode, NodeConfigMode]]
+        self, changed: list[tuple[AudioNode, NodeConfigMode]], stuck: list[str]
     ) -> ServiceResult[bool]:
-        """Give every node its former mode again; the error names those that refuse that too."""
+        """Give every node its former mode again; the error names those that refuse that too.
+
+        stuck holds the nodes that already refused to take another former value back.
+        """
         try:
-            stuck = [
+            stuck = stuck + [
                 node.m_get_name()
                 for node, former in changed
-                if node.m_get_config_mode() != former and not node.m_set_config_mode(former)
+                if node.m_get_config_mode() != former
+                and not node.m_set_config_mode(former)
+                and node.m_get_name() not in stuck
             ]
             if not stuck:
                 return ServiceResult.s_Ok(True)

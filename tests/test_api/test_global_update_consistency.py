@@ -9,6 +9,7 @@ from src.api import ControllerConstants
 from src.audio import AudioEngineConfig, BufferSizePreset, CommandExecutorConstants
 from src.config import SettingsJsonKeys
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_graph import GraphConstants
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.global_consistency_constants import GlobalConsistencyConstants
 from tests.support.global_consistency_harness import GlobalConsistencyHarness
@@ -207,6 +208,52 @@ class TestGlobalUpdateConsistency:
             )
             assert g.m_live_modes() == live_before
             assert g.m_persisted_mode() == mode_before
+        except Exception:
+            raise
+        finally:
+            g.m_harness.m_shutdown()
+
+    def test_a_microphone_name_that_cannot_go_back_is_reported(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The input node keeps the new name after a refused mode: the answer names that node."""
+        g = GlobalConsistencyHarness(tmp_path, None)
+        try:
+            graph = g.m_harness.m_graph
+            in_node = graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
+            assert in_node is not None
+            take_value = in_node.m_set_parameter
+            asked: list[object] = []
+
+            def Refuse_The_Former_Name(name: str, value: object) -> ServiceResult[bool]:
+                """Take the new name once; after that refuse every value."""
+                try:
+                    asked.append(value)
+                    if len(asked) == 1:
+                        return take_value(name, value)
+                    return ServiceResult.s_Err("refused", data=False)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(in_node, "m_set_parameter", Refuse_The_Former_Name)
+            refusing = graph.m_get_all_nodes()[-1]
+            monkeypatch.setattr(refusing, "m_set_config_mode", lambda _mode: False)
+
+            res = g.m_put_global(
+                {
+                    SettingsJsonKeys.APP_MODE: GlobalConsistencyConstants.NEW_MODE,
+                    SettingsJsonKeys.INPUT_DEVICE_NAME: (
+                        GlobalConsistencyConstants.NEW_DEVICE_NAME
+                    ),
+                }
+            )
+
+            assert res.m_is_err()
+            assert len(asked) == 2
+            warning = ControllerConstants.WARN_NODES_NOT_REVERTED.format(in_node.m_get_name())
+            assert warning in res.m_get_message()
         except Exception:
             raise
         finally:
