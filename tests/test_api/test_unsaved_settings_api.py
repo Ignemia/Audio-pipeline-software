@@ -62,3 +62,39 @@ class TestUnsavedSettingsApi:
             raise
         finally:
             pass
+
+    @pytest.mark.parametrize("action", ["save", "reset", "replace"])
+    def test_settings_action_that_is_not_saved_is_reported(self, action: str) -> None:
+        """Save, reset and a full replacement answer with the reason; the file stays."""
+        try:
+            h = self.m_harness
+            if action == "replace":
+                document = h.m_request_json("GET", "/api/settings")[1]["data"]["settings"]
+                request: tuple[str, str, object] = ("PUT", "/api/settings", document)
+            else:
+                request = ("POST", f"/api/settings/{action}", {})
+            code, reply = h.m_request_json(*request)
+            assert (code, reply["message"]) == (500, RefusingSettingsRepository.REFUSAL)
+            assert self.m_file.read_bytes() == self.m_saved
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_import_that_is_not_saved_says_that_it_is_live(self) -> None:
+        """The page can tell "applied but not saved" from "nothing happened"."""
+        try:
+            h = self.m_harness
+            settings_file = {"nodes": {"gate": {"params": {"thresh": -31.0}}}}
+            code, reply = h.m_request_json("POST", "/api/settings/import", settings_file)
+            assert code == 500
+            assert reply["data"]["live_applied"] is True
+            assert reply["data"]["persisted"] is False
+            assert reply["data"]["settings"]["nodes"]["gate"]["params"]["thresh"] == -31.0
+            live = h.m_request_json("GET", "/api/nodes/gate")[1]["data"]["params"]
+            assert live["thresh"] == -31.0
+            assert self.m_file.read_bytes() == self.m_saved
+        except Exception:
+            raise
+        finally:
+            pass
