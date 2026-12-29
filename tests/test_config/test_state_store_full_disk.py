@@ -14,9 +14,13 @@ from src.config import (
     SettingsSaving,
     UserSettingsDocument,
 )
+from src.config.debounced_flush_timer import debounced_flush_timer
 from src.config.node_settings_model import node_settings_model
+from src.config.state_store_constants import StateStoreConstants
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import NodeIds, ServiceResult
 from src.dsp_graph import AuditionSelection, GraphEdge
+from tests.support.manual_timer import ManualTimer
 from tests.support.refusing_settings_repository import RefusingSettingsRepository
 
 
@@ -153,6 +157,79 @@ class TestStateStoreFullDisk:
             loaded = LocalJsonSettingsRepository(config_dir=tmp_path).m_load().m_get_data()
             assert loaded is not None
             assert self.c_Buffer(loaded.m_get_document()) == self.USER_BUFFER
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_save_that_fails_at_the_shutdown_is_reported(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The last chance of the change: the user's files stay whole and the log says why."""
+        try:
+            timers = ManualTimer.s_Install(monkeypatch, debounced_flush_timer)
+            errors: list[tuple[str, object]] = []
+
+            def Keep_Error(
+                message: str, _category: RuntimeEventCategory, /, **fields: object
+            ) -> bool:
+                """Note the message and its reason."""
+                try:
+                    errors.append((message, fields.get("reason")))
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(RuntimeLog, "s_Error", Keep_Error)
+            repo = RefusingSettingsRepository(tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            for samples in (self.USER_BUFFER, 128):  # the second save leaves a backup
+                choice: dict[str, object] = {SettingsJsonKeys.BUFFER_SIZE: samples}
+                assert store.m_update_document(
+                    lambda document, values=choice: SettingsDocumentEditor.s_ChangeGlobal(
+                        document, values
+                    )
+                ).m_is_ok()
+            files = (repo.m_get_settings_path(), repo.m_get_backup_path())
+            before = [file.read_bytes() for file in files]
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                    document, {SettingsJsonKeys.BUFFER_SIZE: 256}
+                ),
+                SettingsSaving.SOON,
+            ).m_is_ok()
+
+            repo.m_is_full = True
+            stopped = store.m_shutdown()
+            assert stopped.m_is_err() and stopped.m_get_message() == repo.REFUSAL
+            assert (StateStoreConstants.MSG_SHUTDOWN_FAILED, repo.REFUSAL) in errors
+            assert [file.read_bytes() for file in files] == before
+            assert timers and all(timer.m_cancelled for timer in timers)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_shutdown_writes_what_could_not_be_saved_before(self, tmp_path: Path) -> None:
+        """There is room again when the app is closed."""
+        try:
+            repo = RefusingSettingsRepository(tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            repo.m_is_full = True
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                    document, {SettingsJsonKeys.BUFFER_SIZE: 256}
+                ),
+                SettingsSaving.NOW_OR_NEXT,
+            ).m_is_err()
+            repo.m_is_full = False
+            assert store.m_shutdown().m_is_ok()
+            loaded = LocalJsonSettingsRepository(config_dir=tmp_path).m_load().m_get_data()
+            assert loaded is not None and self.c_Buffer(loaded.m_get_document()) == 256
         except Exception:
             raise
         finally:
