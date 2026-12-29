@@ -27,6 +27,12 @@ before(async () => {
   }
 });
 
+test('the top bar grows with tabs that wrap', () => {
+  const bar = /\.ra-deck-nav \{[^}]*\}/.exec(css)?.[0] ?? '';
+  assert.match(bar, /min-height: 54px/);
+  assert.doesNotMatch(bar, /\sheight:/);
+});
+
 test('every class of a template has a rule', () => {
   const values = [...components(join(DECK, 'src')).matchAll(/class="([^"]*)"/g)].map((found) => found[1]!);
   const used = new Set(values.flatMap((value) => value.match(/\bra-[\w-]+/g) ?? []));
