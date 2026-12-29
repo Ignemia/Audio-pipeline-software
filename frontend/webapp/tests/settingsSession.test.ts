@@ -5,7 +5,8 @@ import { answers, requests, resetPage, settle, writes } from './appHarness.ts';
 
 const { bridge, globalState, popup } = await import('../src/workstation/wsState.ts');
 const { loadInitialState, pollServerState } = await import('../src/workstation/wsBridge.ts');
-const { askForUsage, discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
+const { askForUsage } = await import('../src/workstation/profilesStore.ts');
+const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { voiceDelayText } = await import('../src/workstation/statusBarTexts.ts');
 const { onSelectGlobalMic, onSelectGlobalOverarching, setGameWarning } = await import('../src/workstation/settingsEdit.ts');
 const { applyProfile } = await import('../src/workstation/profilesStore.ts');

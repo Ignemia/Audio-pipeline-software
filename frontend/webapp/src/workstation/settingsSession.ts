@@ -1,5 +1,4 @@
 // Changes on the settings page wait for OK. Looking at another view keeps them.
-import { openProfiles } from './profilesStore';
 import { openAppTab } from './useAppTab';
 import { applySettingsDraft, cancelSettingsDraft, openSettingsDraft, refreshSettingsDraft } from './settingsEdit';
 import { ui } from './wsState';
@@ -31,10 +30,4 @@ export function refillSettings(keepsEdits = false): boolean {
   if (keepsEdits) refreshSettingsDraft();
   else openSettingsDraft();
   return true;
-}
-
-/** Leave the settings and ask what the app is used for. Unsaved changes wait until a profile is applied. */
-export function askForUsage(): void {
-  openAppTab('graph');
-  void openProfiles();
 }

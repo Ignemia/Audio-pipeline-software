@@ -7,7 +7,7 @@ import { AUDITION_MODES } from '../types/pipeline';
 import type { AuditionMode, AuditionState, NodeId } from '../types/pipeline';
 import { formatAuditionSelectionLabel } from './auditionLabel';
 import { signalOrder, wiredChain } from './graphOrder';
-import { showToast } from './wsBridge';
+import { showToast } from './toast';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 import {
   activeNodes,

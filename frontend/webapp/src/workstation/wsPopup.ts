@@ -12,7 +12,8 @@ import { CompressorUiConstants } from '../constants/compressorUiConstants.ts';
 import { LimiterUiConstants } from '../constants/limiterUiConstants.ts';
 import type { ConfigMode, NodeBaseState, NodeId } from '../types/pipeline';
 import { enterPopupAudition, restoreGeneralMonitor } from './wsAudition';
-import { micDeviceIndex, showToast } from './wsBridge';
+import { micDeviceIndex } from './micDevices';
+import { showToast } from './toast';
 import { loadEqLibrary } from './eqPresetStore';
 import {
   cancelNodePreview, markPresetCustom, refreshEqResponse, saveGlobalSettingsAndSay, scheduleNodePreview,

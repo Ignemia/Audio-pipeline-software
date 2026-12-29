@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answers, resetPage } from './appHarness.ts';
 
-const { resetAllSettings, syncGraphEdges, syncNodeParams } = await import('../src/workstation/wsSync.ts');
+const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
+const { syncGraphEdges, syncNodeParams } = await import('../src/workstation/wsSync.ts');
 const { putOutputRouting, refreshDevices } = await import('../src/workstation/wsOutputRouting.ts');
 const { toggleRecord } = await import('../src/workstation/wsTransport.ts');
 const { bridge, nodeStates, ui } = await import('../src/workstation/wsState.ts');

@@ -2,7 +2,7 @@
 import { API_PATHS } from '../constants/apiPaths';
 import { TOAST_NOTICE_MS } from '../constants/toastConstants';
 import { readStored, writeStored } from './safeStorage';
-import { showToast } from './wsBridge';
+import { showToast } from './toast';
 import { fetchData } from './wsHttp';
 
 const SEEN_KEY = 'ra.settings.notice';

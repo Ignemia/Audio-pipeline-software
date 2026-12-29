@@ -1,16 +1,18 @@
-// Bridge core: boot, hydration, devices, toast, environment, telemetry and DSP health polling.
+// Bridge core: boot, hydration, devices, environment, telemetry and DSP health polling.
 import { API_PATHS } from '../constants/apiPaths';
 import { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } from '../constants/pollingConstants';
 import { DspHealthUiConstants } from '../constants/dspHealthUiConstants.ts';
 import { LevelMeterUiConstants } from '../constants/levelMeterUiConstants.ts';
 import { isOverarchingPresetId } from '../constants/overarchingPresets';
-import { TOAST_DEFAULT_MS, TOAST_MIC_LOST_MS } from '../constants/toastConstants';
+import { TOAST_MIC_LOST_MS } from '../constants/toastConstants';
 import type { EngineStatus } from '../types/engineStatus';
 import { HARDWARE_TIERS } from '../types/pipeline';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, InputPortRole, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
 import { list, num, numOrNull, record, recordOrNull, text } from './apiValues';
 import { refreshDenoiseStatus } from './denoiseStore';
+import { refreshRecordingCount } from './recordingCount';
+import { showToast } from './toast';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { refillSettings } from './settingsSession';
 import { TelemetryStreamClient } from './telemetryStreamClient';
@@ -33,14 +35,11 @@ import {
   nodeStates,
   popup,
   ui,
-  type ToastLink,
-  type ToastVariant,
 } from './wsState';
 import { adoptBufferSize, player, syncPlayerFlag } from './wsTransport';
 
 let serverInstance: number | null = null;
 
-let toastTimerId: number | null = null;
 let telemetryTimerId: number | null = null;
 let healthTimerId: number | null = null;
 let lastEngineStatus: EngineStatus | '' = ''; // KD-017: toast when the mic is lost and when it comes back
@@ -50,19 +49,6 @@ let stopDeviceWatch: (() => void) | null = null;
 const telemetryStream = new TelemetryStreamClient();
 let pendingPacket: Record<string, unknown> | null = null;
 let packetFrameId: number | null = null;
-
-/** Show a short message. */
-export function showToast(message: string, variant: ToastVariant = 'plain', durationMs = TOAST_DEFAULT_MS, link: ToastLink | null = null): boolean {
-  ui.toast.message = String(message);
-  ui.toast.variant = variant;
-  ui.toast.link = link;
-  ui.toast.visible = true;
-  if (toastTimerId) window.clearTimeout(toastTimerId);
-  toastTimerId = window.setTimeout(() => {
-    ui.toast.visible = false;
-  }, durationMs);
-  return true;
-}
 
 /** Say in the status bar that there is no app. */
 export function setOfflineBadge(label: string): boolean {
@@ -79,26 +65,6 @@ export function applyEnvironmentState(env: EnvironmentState | null | undefined):
     if (isNodeLocked(nid)) bridge.generalMonitorIds.delete(nid);
   }
   return true;
-}
-
-/** The app's number of a microphone; null when it is not listed. */
-export function micDeviceIndex(name: string): number | null {
-  const dev = bridge.inputDevices.find((device) => device.name === name);
-  return dev ? dev.index : null;
-}
-
-/** The block size that suits a microphone; null when the app names none. */
-export function micRecommendedBufferSize(name: string): number | null {
-  const dev = bridge.inputDevices.find((device) => device.name === name);
-  const rec = num(dev?.recommended_buffer_size);
-  return rec > 0 ? rec : null;
-}
-
-/** The delay of a microphone itself; null when the app names none. */
-export function micDefaultLatencyMs(name: string): number | null {
-  const dev = bridge.inputDevices.find((device) => device.name === name);
-  const lat = num(dev?.default_input_latency_ms);
-  return lat > 0 ? lat : null;
 }
 
 /** Find the saved microphone in the list, or take the default one. */
@@ -233,14 +199,6 @@ export async function loadInitialState(): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/** Read how many takes there are. */
-export async function refreshRecordingCount(): Promise<number> {
-  const data = await fetchData(API_PATHS.recordings);
-  if (!data) return 0;
-  bridge.recCount = Number(data.count || 0);
-  return bridge.recCount;
 }
 
 /** Say when the microphone stream stops and when it is back. */

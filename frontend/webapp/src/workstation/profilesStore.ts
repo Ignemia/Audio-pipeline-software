@@ -4,7 +4,9 @@ import { reactive } from 'vue';
 import { applyReplacedSettings } from './applyReplacedSettings';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { postProfileChoice, requestProfiles, type UsageProfile } from './profilesApi';
-import { pollServerState, showToast } from './wsBridge';
+import { showToast } from './toast';
+import { openAppTab } from './useAppTab';
+import { pollServerState } from './wsBridge';
 import { dataOf, isSuccess, messageOf } from './wsHttp';
 
 export const PROFILE_SKIPPED = 'skipped';
@@ -33,6 +35,12 @@ export async function openProfiles(): Promise<boolean> {
   }
   profileStore.open = true;
   return true;
+}
+
+/** Leave the settings and ask what the app is used for. Unsaved changes wait until a profile is applied. */
+export function askForUsage(): void {
+  openAppTab('graph');
+  void openProfiles();
 }
 
 /** Called once after the first load; asks only when the question was never answered. */

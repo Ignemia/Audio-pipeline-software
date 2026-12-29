@@ -415,7 +415,7 @@ the settings-file surface. It shows the resolved `settings.json` path in `#setti
   parsed file to `/api/settings/import`, **always** opens the report dialog when a `data.report` came back, and on
   success re-renders through the existing `applyHydratedSettings(data.settings, data.settings_status)` path —
   the same one reset-to-defaults uses, so no second state model was introduced.
-- **`↺ Reset Defaults`** (`resetAllSettings()`, `workstation/wsSync.ts`) — unchanged M03 behaviour
+- **`↺ Reset Defaults`** (`resetAllSettings()`, `workstation/settingsReset.ts`) — unchanged M03 behaviour
   (`POST /api/settings/reset`).
 
 **Offline / unreachable backend:** while `bridge.online` is false, **both** new buttons are

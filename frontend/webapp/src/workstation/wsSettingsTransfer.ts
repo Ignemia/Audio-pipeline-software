@@ -4,7 +4,7 @@ import { applyReplacedSettings } from './applyReplacedSettings';
 import { SettingsTransferConstants } from '../constants/settingsTransfer';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { triggerBrowserDownload } from './browserDownload';
-import { showToast } from './wsBridge';
+import { showToast } from './toast';
 import { record, text } from './apiValues';
 import { apiCall, dataOf, failureText, isSuccess, messageOf } from './wsHttp';
 import { bridge, ui } from './wsState';

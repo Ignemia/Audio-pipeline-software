@@ -4,7 +4,7 @@ import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
 import { unreadText, type ReadOutcome } from './deviceOptions';
-import { showToast } from './wsBridge';
+import { showToast } from './toast';
 import { record, recordOrNull, text } from './apiValues';
 import { apiCall, dataOf, failureText, fetchData, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { bridge } from './wsState';

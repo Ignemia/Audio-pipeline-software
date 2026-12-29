@@ -10,7 +10,7 @@ import {
   setPresetHidden,
 } from '../workstation/eqPresetStore';
 import { isTightDialog } from '../workstation/windowLayout';
-import { showToast } from '../workstation/wsBridge';
+import { showToast } from '../workstation/toast';
 import { bridge } from '../workstation/wsState';
 import EqHiddenPresets from './EqHiddenPresets.vue';
 import EqPresetNameField from './EqPresetNameField.vue';

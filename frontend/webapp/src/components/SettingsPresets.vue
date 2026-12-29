@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import { shownGameWarning } from '../workstation/settingsDraft';
-import { askForUsage } from '../workstation/settingsSession';
+import { askForUsage } from '../workstation/profilesStore';
 import { settingsDraft, onSelectGlobalOverarching, setGameWarning } from '../workstation/settingsEdit';
 import { globalState } from '../workstation/wsState';
 

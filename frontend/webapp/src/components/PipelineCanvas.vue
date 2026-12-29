@@ -5,7 +5,7 @@ import { CANVAS_MARGIN_PX, DRAG_CLICK_GUARD_MS, WIRE_TITLE } from '../constants/
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { InputPin, NodeId, NodePosition, PinId } from '../types/pipeline';
 import { getAppliedMonitorNodeIds, toggleGeneralMonitorNode } from '../workstation/wsAudition';
-import { showToast } from '../workstation/wsBridge';
+import { showToast } from '../workstation/toast';
 import { nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip, summarizeDspHealth } from '../workstation/dspHealthSummary';
 import { closeContextMenu, contextMenu, openContextMenu, runMenuAction } from '../workstation/contextMenu';
 import { useListener } from '../workstation/listener';

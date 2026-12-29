@@ -4,7 +4,7 @@ import { reactive } from 'vue';
 import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
 import type { MonitorOutputDevice } from '../types/monitorOutput';
 import { readStored, removeStored, sessionStore, writeStored } from './safeStorage';
-import { showToast } from './wsBridge';
+import { showToast } from './toast';
 import { isServerMonitor } from './wsOutputRouting';
 import { globalState } from './wsState';
 import { player } from './wsTransport';

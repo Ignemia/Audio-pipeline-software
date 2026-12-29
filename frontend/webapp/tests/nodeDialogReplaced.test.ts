@@ -11,7 +11,8 @@ const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await
 const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import(
   '../src/workstation/wsPopup.ts'
 );
-const { PREVIEW_DEBOUNCE_MS, resetAllSettings, syncNodeParams } = await import('../src/workstation/wsSync.ts');
+const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
+const { PREVIEW_DEBOUNCE_MS, syncNodeParams } = await import('../src/workstation/wsSync.ts');
 const { eqPresetState } = await import('../src/workstation/eqPresetStore.ts');
 const { API_PATHS } = await import('../src/constants/apiPaths.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');

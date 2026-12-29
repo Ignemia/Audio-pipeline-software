@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { TOAST_NORMAL_MS } from '../constants/toastConstants';
-import { showToast } from '../workstation/wsBridge';
+import { showToast } from '../workstation/toast';
 import { SettingsTransferConstants } from '../constants/settingsTransfer';
 import { exportSettings, importSettingsFile } from '../workstation/wsSettingsTransfer';
 import { bridge, ui } from '../workstation/wsState';
-import { resetAllSettings } from '../workstation/wsSync';
+import { resetAllSettings } from '../workstation/settingsReset';
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const transferTitle = computed(() => (bridge.online ? SettingsTransferConstants.EXPORT_HINT : SettingsTransferConstants.OFFLINE_HINT));

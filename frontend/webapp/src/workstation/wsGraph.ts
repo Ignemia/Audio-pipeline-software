@@ -4,7 +4,7 @@ import { createDefaultNodePositions } from '../constants/pipelineDefaults';
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { GraphEdge, InputPin, NodeId, PinId } from '../types/pipeline';
 import { applyWhenSaved } from './savedChange';
-import { showToast } from './wsBridge';
+import { showToast } from './toast';
 import { layoutPositionsPayload, markPresetCustom, syncGraphEdges, syncLayout, syncNodeParams } from './wsSync';
 import {
   activeNodes,

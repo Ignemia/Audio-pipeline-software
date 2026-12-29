@@ -8,17 +8,15 @@ import { DEFAULT_SPEAKER_ID, NODE_CATALOG_META } from '../constants/pipelineDefa
 import { GATE_TELEMETRY } from '../constants/telemetryKeys';
 import { APP_NOT_RUNNING_TOAST, NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import type { GraphEdge, InputPortRole, NodeBaseState, NodeId } from '../types/pipeline';
-import { num, numOrNull, record, recordOrNull } from './apiValues';
+import { num, numOrNull, record } from './apiValues';
 import { createThrottle } from './eqThrottle';
 import { parseResponse, type EqResponse } from './eqView';
 import { restoreUnlessSaved } from './savedChange';
 import { onGraphTopologyChanged } from './wsAudition';
-import { applyHydratedSettings, micDeviceIndex, showToast } from './wsBridge';
-import { refillSettings } from './settingsSession';
+import { micDeviceIndex } from './micDevices';
+import { showToast } from './toast';
 import { isAncEdge } from './wireGeometry';
-import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
-import { refreshOutputRouting } from './wsOutputRouting';
-import { closeReplacedNodePopup } from './wsPopup';
+import { apiCall, dataOf, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import {
   activeNodes,
   bridge,
@@ -33,7 +31,7 @@ import {
   ui,
   windowSize,
 } from './wsState';
-import { adoptBufferSize, player, syncPlayerFlag } from './wsTransport';
+import { adoptBufferSize } from './wsTransport';
 
 export const PREVIEW_DEBOUNCE_MS = 50;
 let previewTimerId: number | null = null;
@@ -211,36 +209,6 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
     return true;
   } catch {
     return tellChangeLost();
-  }
-}
-
-/** Put the app back to its factory settings and show them. */
-export async function resetAllSettings(): Promise<boolean> {
-  if (!bridge.online) {
-    showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'reset the settings'), 'error');
-    return false;
-  }
-  try {
-    const res = await apiCall('POST', API_PATHS.settingsReset, {});
-    const data = dataOf(res);
-    if (!res.ok || !isSuccess(res) || !data) {
-      showToast(`The settings were not reset. ${messageOf(res, REFUSED_TEXT)}`, 'error');
-      return false;
-    }
-    if (player.isPlaying()) await player.stop();
-    bridge.monitorEnabled = false;
-    syncPlayerFlag();
-    closeReplacedNodePopup();
-    applyHydratedSettings(record(data.settings), recordOrNull(data.settings_status));
-    const bufferSize = numOrNull(record(data.hydration).buffer_size);
-    if (bufferSize !== null) adoptBufferSize(bufferSize);
-    await refreshOutputRouting(); // reset closes the virtual-input stream and the server monitor
-    refillSettings();
-    showToast('↺ Settings reset to factory defaults', 'success', TOAST_BRIEF_MS);
-    return true;
-  } catch (err) {
-    showToast(`The settings were not reset. ${failureText(err)}`, 'error');
-    return false;
   }
 }
 
