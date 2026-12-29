@@ -353,7 +353,7 @@ The workstation supports dual-microphone acoustic cancellation for high-noise en
 
 A circular floating `+` button in the bottom-left canvas corner opens the add node menu (`constants/addNodeMenu.ts`):
 - **Audio Filters**: Categorized list of all available filters; a click on a row adds the filter. A filter with a ✓ is on the canvas, and only its **Remove** button takes it away.
-- **Not available**: nodes that cannot be added now, with the reason. Filters that are not implemented yet (ANC Mic Input, ANC Filter) show **Locked** here, with or without `--test-env`.
+- **Not available**: filters that cannot be added now, with the reason. Filters that are not available yet (ANC Mic Input, ANC Filter) show **Locked** here, with or without `--test-env`.
 - **Canvas & Graph Tools**:
   - **`📐 Auto-Arrange`**: Automatically aligns nodes into clean, logical signal tiers with standardized spacing.
   - **`🔄 Reset Wires`**: Wires the nodes on the canvas in the usual order. It replaces your own wiring, so it asks first, also in the right-click menu.

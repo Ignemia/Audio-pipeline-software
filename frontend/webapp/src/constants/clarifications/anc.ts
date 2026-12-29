@@ -1,8 +1,8 @@
 // The help texts of the two noise cancelling nodes.
 import type { ParamClarification } from '../clarifications.ts';
 
-/** Stands where a tip would be, for the settings that only the planned node has. */
-const PLANNED_NODE_TEXT = 'Planned node: it does not process sound yet.';
+/** Stands where a tip would be, for the settings that only a planned filter has. */
+const PLANNED_NODE_TEXT = 'Not available yet: it does not process sound.';
 
 export const ANC_CLARIFICATIONS = {
   anc_input_dev: {

@@ -45,6 +45,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   status bar shows **Notice**, and resting the mouse on it shows the warning until it is no longer true.
 - A screen reader now says the short messages at the top of the window.
 - A message about a locked filter names the filter by its title, not by its internal name.
+- One thing has one name: the page and its messages say **filter** (no longer also node or chain), **setup** for the
+  ready-made setups (no longer also profile or preset), and **Not available yet** for the filters that are still planned.
 - Messages about the monitor say **You now hear yourself through…** and **You no longer hear yourself**. The sound
   without any filter is called **Microphone without filters** (was **Raw Bypass**).
 

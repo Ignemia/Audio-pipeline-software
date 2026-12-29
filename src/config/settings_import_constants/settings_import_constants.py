@@ -103,7 +103,7 @@ class SettingsImportConstants:
         "This wire goes to a filter that the app does not know, so it was left out"
     )
     MSG_EDGE_DUPLICATE: str = "The file lists this connection twice; the repeat was dropped"
-    MSG_NODE_LOCKED: str = "This filter is not implemented yet; it was left out"
+    MSG_NODE_LOCKED: str = "This filter is not available yet; it was left out"
     MSG_EDGE_NODE_INACTIVE: str = (
         "This wire goes to a filter that is not in use, so it was left out"
     )

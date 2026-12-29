@@ -10,9 +10,9 @@ export const TEST_ENVIRONMENT_TAG = 'Test Env';
 
 /** One sentence for each place that tells of a locked node. */
 export const LOCKED_NODE_TEXT = {
-  card: 'Locked: not implemented yet',
-  menu: 'Not yet implemented.',
-  wire: 'Cannot wire a filter that is not implemented yet.',
+  card: 'Not available yet',
+  menu: 'Not available yet.',
+  wire: 'Cannot wire a filter that is not available yet.',
   /** The toast that refuses to add, open or monitor the node. */
-  refusal: (nodeId: NodeId): string => `${NODE_CATALOG_META[nodeId].title} is locked: it is not implemented yet.`,
+  refusal: (nodeId: NodeId): string => `${NODE_CATALOG_META[nodeId].title} is not available yet.`,
 } as const;

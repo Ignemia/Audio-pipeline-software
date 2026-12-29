@@ -21,7 +21,7 @@ test('a locked filter cannot be added, wired or monitored without the test envir
   assert.equal(listening.generalMonitorIds.has('anc_input'), false);
   addNode('anc_input');
   assert.equal(activeNodes.has('anc_input'), false);
-  assert.equal(ui.toast.message, 'ANC Mic Input is locked: it is not implemented yet.');
+  assert.equal(ui.toast.message, 'ANC Mic Input is not available yet.');
   assert.equal(connectNodes('input', 'pin-out', 'anc_filter', 'pin-in-main'), false);
   assert.equal(graphEdges.value.length, wired);
   appFacts.environment = originalEnvironment;

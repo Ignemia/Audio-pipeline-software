@@ -32,7 +32,7 @@ const envLabel = computed(() => appFacts.environment.label || TEST_ENVIRONMENT_N
 
 <template>
   <header class="ra-test-bar" aria-label="Test environment">
-    <span id="ra-top-bar-env-pill" class="ra-test-bar__env" title="Only filters that are really implemented can be used.">
+    <span id="ra-top-bar-env-pill" class="ra-test-bar__env" title="Only filters that are available already can be used.">
       <span id="ra-top-bar-env-label">{{ envLabel }}</span>
     </span>
     <RaChoiceRow class="ra-choice-row" aria-label="Window size" :options="SIZE_CHOICES" :value="activeSize" @change="pickSize" />

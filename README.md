@@ -92,7 +92,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ Click-to-audition: input, output, single-node solo and shift-click multi-node chains with 5 ms crossfades.
 - ✅ Dual-track A/B recorder (raw vs. processed), compared side by side on the **Compare** tab.
 - ✅ Live meters (peak/RMS, gain reduction, gate state, speech probability) streamed from `/api/telemetry/stream`, with `/api/telemetry/snapshot` polling as fallback.
-- ✅ Settings persistence (atomic `settings.json`, schema migration, export/import) and an isolated `--test-env` mode. Filters that are not implemented yet are locked in every mode.
+- ✅ Settings persistence (atomic `settings.json`, schema migration, export/import) and an isolated `--test-env` mode. Filters that are not available yet are locked in every mode.
 
 ### Documentation deck (`frontend/docs-deck/` → `docs/plans/`)
 - ✅ Six-page Vue deck: phases, milestones, per-milestone **Plan tab**, all classes of the application in one interactive UML graph whose methods open AST-derived flowcharts, and a module data-flow canvas. Its data comes from `tools/docs_extractor/`; setup and start build it, and it is not in git.
