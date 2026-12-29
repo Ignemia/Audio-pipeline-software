@@ -32,6 +32,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
     MSG_NOT_STARTED_HINT: str = (
         " (the reason is in the lines above); the app uses DPDFNet until Inworld starts."
     )
+    MSG_IN_USE_HINT: str = "; close Simply Voice, then remove Inworld again"
 
     def __init__(
         self,
@@ -179,16 +180,25 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             pass
 
     def m_remove(self) -> ServiceResult[bool]:
-        """Delete the runtime folder, only if it is one of ours."""
+        """Delete the runtime folder, only if it is one of ours.
+
+        The stamp goes first: a folder that is only half deleted must not count as installed.
+        """
         try:
             runtime = self.__m_locator.m_get_dir()
             is_ours = (
                 runtime.name == InferenceConstants.INWORLD_RUNTIME_DIR
                 and (runtime / InferenceConstants.VENV_CONFIG_FILE).is_file()
             )
-            return RuntimeInstallSteps.s_RemoveFolder(
+            if is_ours:
+                (runtime / InferenceConstants.INWORLD_STAMP_FILE).unlink(missing_ok=True)
+            removed = RuntimeInstallSteps.s_RemoveFolder(
                 runtime, is_ours, RuntimeInstallSteps.MSG_INWORLD_REMOVED
             )
+            if is_ours and removed.m_is_err():
+                message = f"{removed.m_get_message()}{self.MSG_IN_USE_HINT}"
+                return ServiceResult.s_Err(message, StatusCode.ERROR, False)
+            return removed
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

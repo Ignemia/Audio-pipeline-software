@@ -7,6 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -132,6 +133,29 @@ class TestInworldRuntimeLocator:
             message = installer.m_install().m_get_message()
             assert InferenceConstants.MSG_INWORLD_START_FAILED in message
             assert "speed" not in message
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_half_removed_runtime_is_not_installed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The app holds a file: the rest may stay, but Inworld no longer counts as installed."""
+        try:
+            runtime = tmp_path / InferenceConstants.INWORLD_RUNTIME_DIR
+            locator = InworldRuntimeLocator(str(runtime))
+            locator.m_python_path().parent.mkdir(parents=True)
+            locator.m_python_path().write_bytes(b"")
+            (runtime / InferenceConstants.VENV_CONFIG_FILE).write_bytes(b"")
+            stamp = runtime / InferenceConstants.INWORLD_STAMP_FILE
+            stamp.write_text(json.dumps(InworldRuntimeLocator.s_ExpectedStamp()), encoding="utf-8")
+            assert self.c_Report(runtime)["installed"]
+            monkeypatch.setattr(shutil, "rmtree", Mock(side_effect=PermissionError("torch.dll")))
+            installer = InworldRuntimeInstaller(locator)
+            message = installer.m_remove().m_get_message()
+            assert "torch.dll" in message and message.endswith(installer.MSG_IN_USE_HINT)
+            assert not self.c_Report(runtime)["installed"]
         except Exception:
             raise
         finally:
