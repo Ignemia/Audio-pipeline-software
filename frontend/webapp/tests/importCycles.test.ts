@@ -12,7 +12,7 @@ const IMPORTED = /^(?:import|export)\s+(?!type\s)[^;]*?from\s+'(\.[^']+)'/gm;
 /** The modules of the page that this file loads. */
 function importsOf(file: string): string[] {
   const paths = [...readFileSync(file, 'utf8').matchAll(IMPORTED)].map(([, path]) => resolve(dirname(file), path));
-  return paths.map((path) => (existsSync(path) ? path : `${path}.ts`)).filter((path) => path.startsWith(SOURCES));
+  return paths.map((path) => (existsSync(`${path}.ts`) ? `${path}.ts` : path)).filter((path) => path.startsWith(SOURCES));
 }
 
 /** The first way that leads from a module back to it; empty when there is none. */
