@@ -3,9 +3,9 @@
 import threading
 from collections.abc import Callable
 
+from src.common import UtcClock
 from src.config.debounced_flush_timer import DebouncedFlushTimer
 from src.config.default_document_source import DefaultDocumentSource
-from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import SettingsSaving, StorageOrigin
 from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.i_settings_repository import ISettingsRepository
@@ -284,7 +284,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             with self.__m_lock:
                 was_waiting = self.__m_timer.m_is_waiting()
                 self.__m_timer.m_cancel()
-                now_iso = DefaultSettingsFactory.s_UtcNowIso()
+                now_iso = UtcClock.s_NowIso()
                 stamped = self.__m_document.m_with_saved_timestamp(now_iso)
                 save_res = self.__m_repository.m_save(stamped)
                 if save_res.m_is_err():

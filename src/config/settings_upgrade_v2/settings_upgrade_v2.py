@@ -2,8 +2,8 @@
 
 from typing import ClassVar
 
+from src.common import NodeIdNormalizer
 from src.config.canvas_layout_constants import CanvasLayoutConstants
-from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.node_position2_d import NodePosition2D
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -102,7 +102,7 @@ class SettingsUpgradeV2(ISettingsUpgradeStep):
                         (NodeIds.AEC, CanvasLayoutConstants.LEGACY_AEC_PLACE),
                         (NodeIds.GATE, CanvasLayoutConstants.LEGACY_GATE_PLACE),
                     ):
-                        dom_id = DefaultSettingsFactory.s_ToDomNodeId(node_id)
+                        dom_id = NodeIdNormalizer.s_ToDomNodeId(node_id)
                         raw_positions[dom_id] = NodePosition2D(*place).m_to_dict()
 
             raw_nodes = document.get(SettingsJsonKeys.NODES)
@@ -125,8 +125,8 @@ class SettingsUpgradeV2(ISettingsUpgradeStep):
         """Return True when node-gate and node-aec still sit at untouched V2 coordinates."""
         try:
             dom_ids = (
-                DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE),
-                DefaultSettingsFactory.s_ToDomNodeId(NodeIds.AEC),
+                NodeIdNormalizer.s_ToDomNodeId(NodeIds.GATE),
+                NodeIdNormalizer.s_ToDomNodeId(NodeIds.AEC),
             )
             return all(
                 SettingsUpgradeHelper.s_IsCardAt(raw_positions.get(dom_id), v2_positions[dom_id])

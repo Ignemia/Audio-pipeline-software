@@ -273,7 +273,7 @@ class SettingsDocumentReader:
                 refused,
             )
             for raw_id, place in (saved or {}).items():
-                dom_id = DefaultSettingsFactory.s_ToDomNodeId(raw_id)
+                dom_id = NodeIdNormalizer.s_ToDomNodeId(raw_id)
                 parsed = NodePosition2D.s_FromDict(place)
                 position = parsed.m_get_data()
                 if parsed.m_is_err() or position is None:

@@ -24,3 +24,18 @@ class NodeIdNormalizer:
             return raw_id
         finally:
             pass
+
+    @staticmethod
+    def s_ToDomNodeId(raw_id: str) -> str:
+        """Convert canonical node_id (e.g. 'anc_input') into DOM ID ('node-anc-input')."""
+        try:
+            norm = NodeIdNormalizer.s_Normalize(raw_id)
+            hyphenated = norm.replace(
+                NodeIdNormalizer.ID_SEPARATOR,
+                NodeIdNormalizer.DOM_SEPARATOR,
+            )
+            return f"{NodeIdNormalizer.NODE_DOM_PREFIX}{hyphenated}"
+        except Exception:
+            return f"{NodeIdNormalizer.NODE_DOM_PREFIX}{raw_id}"
+        finally:
+            pass

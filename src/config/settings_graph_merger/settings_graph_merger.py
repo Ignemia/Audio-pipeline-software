@@ -1,6 +1,5 @@
 """Stateless graph and layout section merger helpers."""
 
-from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.import_classification import ImportClassification
 from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
@@ -348,7 +347,7 @@ class SettingsGraphMerger:
                 from src.api import NodeIdNormalizer
 
                 nid = NodeIdNormalizer.s_Normalize(str(raw_key))
-                dom_key = DefaultSettingsFactory.s_ToDomNodeId(nid)
+                dom_key = NodeIdNormalizer.s_ToDomNodeId(nid)
                 path = Config_Join_Path(ImportReportPaths.POSITIONS, str(raw_key))
                 if nid not in known_nodes:
                     report.m_record(

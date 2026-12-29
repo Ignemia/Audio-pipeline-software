@@ -1,5 +1,6 @@
 """Speech Gate settings: factory defaults and DOM id."""
 
+from src.common import NodeIdNormalizer
 from src.config import DefaultSettingsFactory
 from src.config.canvas_layout_constants import CanvasLayoutConstants
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants
@@ -11,7 +12,7 @@ class TestSpeechGateSettings:
     def test_dom_id_and_position_and_factory_defaults(self) -> None:
         """speech_gate -> node-speech-gate, positioned, defaults equal the plan table."""
         try:
-            assert DefaultSettingsFactory.s_ToDomNodeId("speech_gate") == "node-speech-gate"
+            assert NodeIdNormalizer.s_ToDomNodeId("speech_gate") == "node-speech-gate"
             assert "node-speech-gate" in CanvasLayoutConstants.DEFAULT_NODE_POSITIONS
             params = DefaultSettingsFactory.DEFAULT_NODE_PARAMS["speech_gate"]
             assert (

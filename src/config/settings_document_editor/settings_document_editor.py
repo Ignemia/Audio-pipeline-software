@@ -1,7 +1,6 @@
 """How each part of the settings document is changed."""
 
 from src.common import NodeIdNormalizer
-from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.node_settings_model.enums import PresetChange
@@ -108,7 +107,7 @@ class SettingsDocumentEditor:
                 position = place.m_get_data()
                 if place.m_is_err() or position is None:
                     return place.m_as_error()
-                places[DefaultSettingsFactory.s_ToDomNodeId(raw_id)] = position
+                places[NodeIdNormalizer.s_ToDomNodeId(raw_id)] = position
             window = document.m_get_ui().m_with_updates(ui or {})
             if window.m_is_err():
                 return window.m_as_error()

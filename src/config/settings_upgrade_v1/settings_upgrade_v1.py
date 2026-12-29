@@ -2,7 +2,7 @@
 
 from typing import ClassVar
 
-from src.config.default_settings_factory import DefaultSettingsFactory
+from src.common import NodeIdNormalizer
 from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.node_position2_d import NodePosition2D
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -80,7 +80,7 @@ class SettingsUpgradeV1(ISettingsUpgradeStep):
             if not raw_positions:
                 return False
             for raw_key, pos_val in raw_positions.items():
-                dom_key = DefaultSettingsFactory.s_ToDomNodeId(raw_key)
+                dom_key = NodeIdNormalizer.s_ToDomNodeId(raw_key)
                 expected = expected_positions.get(dom_key)
                 if expected is None or not SettingsUpgradeHelper.s_IsCardAt(pos_val, expected):
                     return False

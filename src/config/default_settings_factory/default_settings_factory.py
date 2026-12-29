@@ -1,11 +1,10 @@
 """Single source of truth for factory-default node params, positions, and topology."""
 
 from copy import deepcopy
-from datetime import datetime, timezone
 from typing import ClassVar
 
 from src import AppMetadata
-from src.common import NodeIdNormalizer
+from src.common import UtcClock
 from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
@@ -174,31 +173,6 @@ class DefaultSettingsFactory:
     }
 
     @staticmethod
-    def s_UtcNowIso() -> str:
-        """Return current UTC ISO-8601 timestamp string."""
-        try:
-            return datetime.now(timezone.utc).isoformat()
-        except Exception:
-            return ""
-        finally:
-            pass
-
-    @staticmethod
-    def s_ToDomNodeId(raw_id: str) -> str:
-        """Convert canonical node_id (e.g. 'anc_input') into DOM ID ('node-anc-input')."""
-        try:
-            norm = NodeIdNormalizer.s_Normalize(raw_id)
-            hyphenated = norm.replace(
-                NodeIdNormalizer.ID_SEPARATOR,
-                NodeIdNormalizer.DOM_SEPARATOR,
-            )
-            return f"{NodeIdNormalizer.NODE_DOM_PREFIX}{hyphenated}"
-        except Exception:
-            return f"{NodeIdNormalizer.NODE_DOM_PREFIX}{raw_id}"
-        finally:
-            pass
-
-    @staticmethod
     def s_CreateDefaultNodes() -> dict[str, NodeSettingsModel]:
         """Build all default NodeSettingsModel objects matching UI schema."""
         try:
@@ -261,7 +235,7 @@ class DefaultSettingsFactory:
             return UserSettingsDocument(
                 schema_version=SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
                 app_version=AppMetadata.VERSION,
-                saved_at_iso=DefaultSettingsFactory.s_UtcNowIso(),
+                saved_at_iso=UtcClock.s_NowIso(),
                 global_settings=GlobalSettingsModel(),
                 nodes=DefaultSettingsFactory.s_CreateDefaultNodes(),
                 active_nodes=DefaultSettingsFactory.s_CreateDefaultActiveNodes(),

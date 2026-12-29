@@ -3,9 +3,9 @@
 from itertools import combinations
 from typing import Any
 
+from src.common import NodeIdNormalizer
 from src.config.canvas_layout_arranger import CanvasLayoutArranger
 from src.config.canvas_layout_constants import CanvasLayoutConstants
-from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -45,7 +45,7 @@ class CanvasLayoutUpgrader(ISettingsUpgradeStep):
     ) -> bool:
         """Remove raw node-id keys whose canonical DOM key is present in arranged."""
         try:
-            to_dom_id = DefaultSettingsFactory.s_ToDomNodeId
+            to_dom_id = NodeIdNormalizer.s_ToDomNodeId
             stale_keys = [
                 key
                 for key in list(target)
@@ -65,7 +65,7 @@ class CanvasLayoutUpgrader(ISettingsUpgradeStep):
         try:
             if not isinstance(graph, dict):
                 return []
-            to_dom_id = DefaultSettingsFactory.s_ToDomNodeId
+            to_dom_id = NodeIdNormalizer.s_ToDomNodeId
             raw_active = graph.get(SettingsJsonKeys.ACTIVE_NODES)
             raw_edges = graph.get(SettingsJsonKeys.EDGES)
             if not isinstance(raw_active, list):
@@ -136,7 +136,7 @@ class CanvasLayoutUpgrader(ISettingsUpgradeStep):
     def c_Fits(places: dict[str, dict[str, float]], chain: list[str]) -> bool:
         """Return True when the used cards are inside the default window and do not overlap."""
         try:
-            to_dom_id = DefaultSettingsFactory.s_ToDomNodeId
+            to_dom_id = NodeIdNormalizer.s_ToDomNodeId
             used = [
                 (place[SettingsJsonKeys.X], place[SettingsJsonKeys.Y])
                 for key, place in places.items()

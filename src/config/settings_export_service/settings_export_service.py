@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from src.config.default_settings_factory import DefaultSettingsFactory
+from src.common import UtcClock
 from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
@@ -31,7 +31,7 @@ class SettingsExportService:
                 ),
                 SettingsJsonKeys.SCHEMA_VERSION: document.m_get_schema_version(),
                 SettingsJsonKeys.APP_VERSION: document.m_get_app_version(),
-                SettingsExportConstants.EXPORTED_AT_ISO: DefaultSettingsFactory.s_UtcNowIso(),
+                SettingsExportConstants.EXPORTED_AT_ISO: UtcClock.s_NowIso(),
                 SettingsExportConstants.SECTIONS: list(SettingsExportConstants.SECTION_NAMES),
                 SettingsJsonKeys.GLOBAL: full[SettingsJsonKeys.GLOBAL],
                 SettingsJsonKeys.NODES: full[SettingsJsonKeys.NODES],

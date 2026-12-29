@@ -1,6 +1,7 @@
 """Unit tests for the tolerant settings import loader merge, clamping, and type matrix."""
 
 from src.audio import BufferSizePreset
+from src.common import NodeIdNormalizer
 from src.config import (
     DefaultSettingsFactory,
     ImportAction,
@@ -201,7 +202,7 @@ class TestTolerantImportMergeMatrix:
     def test_out_of_range_numerics_are_clamped_to_the_owning_bound(self) -> None:
         """Verify out-of-range numeric fields clamp to owning bounds and log CLAMPED actions."""
         try:
-            gate_dom = DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE)
+            gate_dom = NodeIdNormalizer.s_ToDomNodeId(NodeIds.GATE)
             _, gate_y = CanvasLayoutConstants.LEGACY_GATE_PLACE
             result = self.__m_merge(
                 {
@@ -337,7 +338,7 @@ class TestTolerantImportMergeMatrix:
                     },
                     SettingsJsonKeys.LAYOUT: {
                         SettingsJsonKeys.NODE_POSITIONS: [
-                            DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE)
+                            NodeIdNormalizer.s_ToDomNodeId(NodeIds.GATE)
                         ]
                     },
                 }
