@@ -41,10 +41,8 @@
 }
 
 .ra-settings-top {
-  display: flex;
+  ra-flex-row(12px)
   flex: none;
-  align-items: center;
-  gap: 12px;
   color: var(--text-muted);
   font-size: 11px;
   font-weight: 600;
@@ -52,9 +50,7 @@
 }
 
 .ra-settings-top__save {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  ra-flex-row(8px)
   margin-left: auto;
 }
 
@@ -154,11 +150,9 @@
 
 // Where the settings are kept
 .ra-storage-card {
-  display: flex;
+  ra-flex-row(14px)
   flex: none;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
   padding: 12px 14px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-card);
@@ -197,9 +191,7 @@
 }
 
 .ra-storage-card__actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  ra-flex-row(8px)
 }
 
 .ra-storage-card__actions button {

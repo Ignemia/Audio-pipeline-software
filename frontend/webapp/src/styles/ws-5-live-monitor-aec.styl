@@ -23,10 +23,8 @@
 }
 
 .ra-anc-diagram-flow {
-  display: flex;
-  align-items: center;
+  ra-flex-row(8px)
   justify-content: space-between;
-  gap: 8px;
 }
 
 .ra-anc-flow-in,
@@ -160,9 +158,7 @@
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
   z-index: var(--z-toast);
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  ra-flex-row(10px)
 }
 
 .ra-live-toast.is-visible {
@@ -210,10 +206,8 @@
 }
 
 .ra-live-card__head {
-  display: flex;
+  ra-flex-row(8px)
   justify-content: space-between;
-  align-items: center;
-  gap: 8px;
   margin-bottom: 8px;
   font-size: 11.5px;
   font-weight: 700;
@@ -233,10 +227,8 @@
 .ra-live-card__label {
   font-size: 9.5px;
   color: var(--text-muted);
-  display: flex;
-  align-items: center;
+  ra-flex-row(4px)
   justify-content: space-between;
-  gap: 4px;
 }
 
 .ra-live-card__value {

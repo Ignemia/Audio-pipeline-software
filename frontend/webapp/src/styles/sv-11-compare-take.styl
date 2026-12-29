@@ -44,18 +44,14 @@
   background: var(--bg-surface);
   border-radius: var(--radius-card);
   padding: 10px 14px;
-  display: flex;
+  ra-flex-row(10px)
   flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: 10px;
   flex: none;
 }
 
 .ra-transport-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  ra-flex-row(8px)
   flex: none;
 }
 
@@ -127,10 +123,8 @@
 }
 
 .ra-vol-wrap {
-  display: flex;
+  ra-flex-row(8px)
   flex: 1 1 120px;
-  align-items: center;
-  gap: 8px;
   color: var(--text-muted);
   font-size: 12px;
 }
@@ -167,16 +161,12 @@
   background: var(--bg-bar);
   border-bottom: 1px solid var(--border);
   padding: 10px 14px;
-  display: flex;
-  align-items: center;
+  ra-flex-row(10px)
   justify-content: space-between;
-  gap: 10px;
 }
 
 .ra-track-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+  ra-flex-row(9px)
   min-width: 0;
 }
 
@@ -277,13 +267,11 @@
 .ra-track-foot {
   padding: 10px 14px;
   border-top: 1px solid var(--border);
-  display: flex;
-  align-items: center;
+  ra-flex-row(8px)
   justify-content: space-between;
   font-size: 12px;
   color: var(--text-muted);
   white-space: nowrap;
-  gap: 8px;
 }
 
 .ra-track-foot b {

@@ -74,11 +74,9 @@
 }
 
 .ra-two-line {
-  display: flex;
+  ra-flex-row(3px)
   flex-direction: column;
-  align-items: center;
   justify-content: center;
-  gap: 3px;
   min-width: 0;
   height: auto;
   padding: 9px 8px;
@@ -243,11 +241,9 @@
 }
 
 .ra-aec-diag-actions {
-  display: flex;
+  ra-flex-row(10px)
   flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: 10px;
 }
 
 .ra-aec-diag-actions__hint {
@@ -264,9 +260,7 @@
 }
 
 .ra-level-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  ra-flex-row(10px)
   color: var(--text-secondary);
   font-size: 10.5px;
   white-space: nowrap;

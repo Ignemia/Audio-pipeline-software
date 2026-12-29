@@ -188,10 +188,8 @@
 }
 
 .ra-dropup-item {
-  display: flex;
-  align-items: center;
+  ra-flex-row(10px)
   justify-content: space-between;
-  gap: 10px;
   padding: 8px 10px;
   border: 1px solid var(--border);
   cursor: pointer;
@@ -229,9 +227,7 @@
   font-size: 11.5px;
   font-weight: 700;
   color: var(--text-on-accent);
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  ra-flex-row(6px)
 }
 
 .ra-dropup-tag {
@@ -274,10 +270,8 @@
 
 /* A model and its state in one line; the download button on the line below */
 .ra-denoise-model-row {
-  display: flex;
+  ra-flex-row(8px)
   justify-content: space-between;
-  align-items: center;
-  gap: 8px;
   margin-top: 4px;
   font-size: 12px;
 }
@@ -295,10 +289,8 @@
 
 .ra-param-label-row.ra-check-row,
 .ra-form-label.ra-check-row {
-  display: flex;
+  ra-flex-row(8px)
   justify-content: flex-start;
-  align-items: center;
-  gap: 8px;
   cursor: pointer;
 }
 

@@ -11,10 +11,8 @@
   padding: 8px 12px;
 
   &__row {
-    display: flex;
+    ra-flex-row(8px)
     flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
   }
 
   // Takes what the buttons leave; long names are cut inside the list box.
@@ -37,9 +35,7 @@
 
   // The label and its buttons wrap to the next line together.
   &__pitch {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    ra-flex-row(8px)
   }
 
   &__pitch .ra-mode-switch-btn {
@@ -64,10 +60,8 @@
 }
 
 .ra-eq-preset-name {
-  display: flex;
+  ra-flex-row(6px)
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
 
   &__input {
     flex: 1 1 160px;
@@ -91,10 +85,8 @@
 }
 
 .ra-eq-preset-hidden {
-  display: flex;
+  ra-flex-row(4px 12px)
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
   font-size: 10.5px;
   color: var(--text-muted);
 

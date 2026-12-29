@@ -45,33 +45,25 @@
 }
 
 .ra-eq-top-controls-bar {
-  display: flex;
+  ra-flex-row(10px)
   justify-content: space-between;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
   padding: 2px 0;
 }
 
 .ra-eq-title-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  ra-flex-row(12px)
 }
 
 .ra-eq-main-title {
   font-size: 11.5px;
   font-weight: 700;
   color: var(--text-on-accent);
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  ra-flex-row(6px)
 }
 
 .ra-eq-band-count-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  ra-flex-row(6px)
   background: var(--bg-panel);
   border: 1px solid var(--border);
   padding: 2px 8px;
@@ -132,9 +124,7 @@
 }
 
 .ra-eq-top-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  ra-flex-row(8px)
 }
 
 .ra-btn-adv-reset-log {
@@ -154,9 +144,7 @@
 }
 
 .ra-eq-curve-select-wrap {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+  ra-flex-row(5px)
   background: var(--bg-panel);
   border: 1px solid var(--border);
   padding: 2px 7px;
@@ -185,9 +173,7 @@
 }
 
 .ra-eq-lock-group {
-  display: flex;
-  align-items: center;
-  gap: 3px;
+  ra-flex-row(3px)
   background: var(--bg-panel);
   border: 1px solid var(--border);
   padding: 2px 4px;
@@ -309,10 +295,8 @@
 }
 
 .ra-fader-col {
-  display: flex;
+  ra-flex-row(3px)
   flex-direction: column;
-  align-items: center;
-  gap: 3px;
   flex: 1;
   min-width: 38px;
   position: relative;
@@ -481,9 +465,7 @@
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--accent-light);
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  ra-flex-row(6px)
 }
 
 .ra-normalizer-status-pill {
@@ -555,11 +537,9 @@ $target-zone-width = 40%
 }
 
 .ra-normalizer-telemetry-row {
-  display: flex;
+  ra-flex-row(8px)
   justify-content: space-between;
-  align-items: center;
   font-size: 10.5px;
-  gap: 8px;
 }
 
 .ra-telem-pill {

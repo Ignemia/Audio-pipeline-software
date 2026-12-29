@@ -1,9 +1,7 @@
 // Base rules of live node readouts, DSP health badges, the import report and the card live strip; sv-*.styl is loaded later and wins.
 .ra-gate-live-foot {
-  display: flex;
-  align-items: center;
+  ra-flex-row(10px)
   justify-content: space-between;
-  gap: 10px;
   margin-top: 8px;
   font-size: 10.5px;
   color: var(--text-dim);
@@ -32,10 +30,8 @@
 
 .ra-aec-solo-guard-bar {
   grid-column: span 2;
-  display: flex;
-  align-items: center;
+  ra-flex-row(10px)
   justify-content: space-between;
-  gap: 10px;
   background: token-mix('accent-cyan', 10%);
   border: 1px solid token-mix('accent-cyan', 38%);
   color: var(--accent-cyan);
