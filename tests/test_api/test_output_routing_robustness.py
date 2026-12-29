@@ -10,6 +10,7 @@ from src.audio import AudioDeviceInfo, MasterOutputConstants, OutputSinkJsonKeys
 from src.config import SettingsJsonKeys
 from src.dsp_core import ServiceResult
 from tests.support.output_routing_rig import OutputRoutingRig
+from tests.support.wait_reporting_lock import WaitReportingLock
 
 CABLE = OutputRoutingRig.CABLE
 SCARLETT = OutputRoutingRig.SCARLETT
@@ -50,7 +51,8 @@ class TestOutputRoutingRobustness:
     def test_routing_put_waits_for_settings_replace(self) -> None:
         """T-ORR-01: a routing PUT issued during a settings replace lands after it, not lost."""
         try:
-            rig = OutputRoutingRig()
+            gate = WaitReportingLock()
+            rig = OutputRoutingRig(write_lock=gate)
             try:
                 doc = rig.m_store.m_get_document_snapshot().m_to_dict()
                 raw_glob = doc[SettingsJsonKeys.GLOBAL]
@@ -70,7 +72,8 @@ class TestOutputRoutingRobustness:
                 worker = threading.Thread(target=put_master_device, daemon=True)
                 with rig.m_lock:
                     worker.start()
-                    assert not put_done.wait(0.2), "routing PUT must wait for the gate"
+                    assert gate.m_waiting.wait(10.0), "routing PUT must wait for the gate"
+                    assert not put_done.is_set()
                     res = rig.m_settings.m_replace_settings({}, {"settings": doc})
                     assert res.m_is_ok(), res.m_get_message()
                     assert self.s_SavedMaster(rig) == ""

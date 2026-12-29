@@ -1,7 +1,8 @@
 """Unit tests for SseClientChannel and SseClientRegistry (bounded drop-oldest fan-out)."""
 
 import threading
-import time
+
+import pytest
 
 from src.api import (
     SseClientChannel,
@@ -88,11 +89,29 @@ class TestSseClientRegistry:
         finally:
             pass
 
-    def test_close_all_wakes_blocked_pop(self) -> None:
+    def test_close_all_wakes_blocked_pop(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """m_close_all releases a thread blocked in m_pop long before its own timeout."""
         try:
             reg = SseClientRegistry()
-            ch = reg.m_register(2).m_get_data()
+            blocked = threading.Event()
+            make_condition = threading.Condition
+
+            def Make_Reporting_Condition() -> threading.Condition:
+                """A condition that tells when a thread goes to sleep on it."""
+                condition = make_condition()
+                sleep_on_it = condition.wait
+
+                def Report_Wait(timeout: float | None = None) -> bool:
+                    """Called with the condition held, so a close runs only after the sleep."""
+                    blocked.set()
+                    return sleep_on_it(timeout)
+
+                monkeypatch.setattr(condition, "wait", Report_Wait)
+                return condition
+
+            with monkeypatch.context() as patch:
+                patch.setattr(threading, "Condition", Make_Reporting_Condition)
+                ch = reg.m_register(2).m_get_data()
             assert ch is not None
             outcomes: list[SsePopOutcome] = []
 
@@ -102,7 +121,7 @@ class TestSseClientRegistry:
 
             thread = threading.Thread(target=waiter, daemon=True)
             thread.start()
-            time.sleep(0.05)
+            assert blocked.wait(20.0)
             assert reg.m_close_all()
             thread.join(20.0)
             assert outcomes == [SsePopOutcome.CLOSED]

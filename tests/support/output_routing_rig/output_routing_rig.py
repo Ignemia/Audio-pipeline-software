@@ -1,6 +1,7 @@
 """Hardware-free output routing rig: mock engine, VB-Cable discovery, in-memory store."""
 
 import threading
+from typing import Any
 
 from src.api import (
     DeviceController,
@@ -40,8 +41,8 @@ class OutputRoutingRig:
     SCARLETT: str = "Scarlett 2i2 Duplex"
     MIC: str = "Legacy Headset Mic"
 
-    def __init__(self) -> None:
-        """Compose the routing controller over mocks."""
+    def __init__(self, write_lock: Any = None) -> None:
+        """Compose the routing controller over mocks; write_lock stands in for the gate."""
         try:
             backend = MockAudioBackendProvider()
             self.m_backend: MockAudioBackendProvider = backend
@@ -79,7 +80,7 @@ class OutputRoutingRig:
                 repository=InMemorySettingsRepository(), debounce_sec=0.01
             )
             self.m_store.m_initialize()
-            self.m_lock: threading.RLock = threading.RLock()
+            self.m_lock: threading.RLock = write_lock or threading.RLock()
             self.m_routing: OutputRoutingService = OutputRoutingService(
                 engine=self.m_engine,
                 discovery=self.m_discovery,

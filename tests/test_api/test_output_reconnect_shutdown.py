@@ -9,10 +9,11 @@ from src.audio import OutputSinkJsonKeys, OutputSinkState, ReconnectConstants, R
 from src.config import SettingsJsonKeys
 from src.dsp_core import ServiceResult
 from tests.support.output_routing_rig import OutputRoutingRig
+from tests.support.wait_reporting_lock import WaitReportingLock
 
 CABLE = OutputRoutingRig.CABLE
 BLOCKED_STOP_TIMEOUT_S = 0.05
-JOIN_TIMEOUT_S = 2.0
+JOIN_TIMEOUT_S = 10.0
 MAX_STOP_CHECKS = 16
 
 
@@ -66,7 +67,8 @@ class TestOutputReconnectShutdown:
         closes last, so the master ends closed, and a later pass attempts nothing.
         """
         try:
-            rig = OutputRoutingRig()
+            gate = WaitReportingLock()
+            rig = OutputRoutingRig(write_lock=gate)
             try:
                 rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
                 stream = rig.m_factory.m_last_output_stream
@@ -102,8 +104,9 @@ class TestOutputReconnectShutdown:
                     assert sup.m_is_running()
                 assert in_resolve.wait(JOIN_TIMEOUT_S)
                 shutdown = threading.Thread(target=rig.m_routing.m_shutdown)
+                gate.m_waiting.clear()  # the pass waited at the gate too, before it got in
                 shutdown.start()
-                shutdown.join(BLOCKED_STOP_TIMEOUT_S)
+                assert gate.m_waiting.wait(JOIN_TIMEOUT_S), "shutdown must wait for the gate"
                 assert shutdown.is_alive()
                 release_resolve.set()
                 shutdown.join(JOIN_TIMEOUT_S)
