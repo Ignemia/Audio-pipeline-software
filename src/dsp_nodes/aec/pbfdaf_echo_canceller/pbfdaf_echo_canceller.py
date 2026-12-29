@@ -178,8 +178,7 @@ class PbfdafEchoCanceller:
         x_ordered: np.ndarray,
         inst_pow: np.ndarray,
         step_size: float,
-        alpha_dtd: float,
-        dtd: DoubleTalkDetector | None,
+        dtd: DoubleTalkDetector,
         has_ref: bool,
         e_ref: float,
         e_mic: float,
@@ -198,8 +197,6 @@ class PbfdafEchoCanceller:
                 if float(step_size) > DspConstants.ZERO
                 else DspConstants.ZERO
             )
-            if alpha_dtd <= DspConstants.ZERO and dtd is None:
-                mu_cap = DspConstants.ZERO
             if not (
                 mu_cap > DspConstants.ZERO
                 and has_ref
@@ -240,14 +237,10 @@ class PbfdafEchoCanceller:
                     falling=AecConstants.VALIN_ETA_DOWN_SMOOTH,
                 )
 
-            g_cold = (
-                DspUnitConverter.s_Clamp(
-                    dtd.m_get_path_gain_estimate(),
-                    AecConstants.VALIN_COLD_GAIN_MIN,
-                    AecConstants.VALIN_COLD_GAIN_MAX,
-                )
-                if dtd is not None
-                else AecConstants.VALIN_COLD_GAIN_MIN
+            g_cold = DspUnitConverter.s_Clamp(
+                dtd.m_get_path_gain_estimate(),
+                AecConstants.VALIN_COLD_GAIN_MIN,
+                AecConstants.VALIN_COLD_GAIN_MAX,
             )
             echo_pow_proxy = np.maximum(
                 self.__m_syy,
@@ -287,12 +280,11 @@ class PbfdafEchoCanceller:
         mic_hop: np.ndarray,
         ref_hop: np.ndarray,
         step_size: float,
-        alpha_dtd: float,
         divergence_guard: bool,
         err_out: np.ndarray,
         echo_out: np.ndarray,
-        dtd: DoubleTalkDetector | None = None,
-        has_ref: bool = True,
+        dtd: DoubleTalkDetector,
+        has_ref: bool,
     ) -> float:
         """Process one exact 128-sample frame through dual-filter shadow/foreground MDF AEC."""
         try:
@@ -318,14 +310,12 @@ class PbfdafEchoCanceller:
             echo_bg = FftEngine.s_Irfft(echo_bg_spec, n=n_fft)[blk:].astype(
                 np.float32, copy=False
             )
-            if dtd is not None:
-                alpha_dtd = dtd.m_evaluate(
-                    mic_blk=mic_hop[:blk],
-                    ref_blk=ref_hop[:blk],
-                    echo_est_blk=echo_fg,
-                    has_ref=has_ref,
-                    erle_db=self.__m_erle_db,
-                )
+            dtd.m_evaluate(
+                mic_blk=mic_hop[:blk],
+                ref_blk=ref_hop[:blk],
+                echo_est_blk=echo_fg,
+                has_ref=has_ref,
+            )
 
             err_fg = mic_hop[:blk] - echo_fg
             err_bg = mic_hop[:blk] - echo_bg
@@ -383,8 +373,7 @@ class PbfdafEchoCanceller:
             )
             self.__m_adapt_shadow(
                 err_bg=err_bg, echo_bg_spec=echo_bg_spec, x_ordered=x_ordered, inst_pow=inst_pow,
-                step_size=step_size, alpha_dtd=alpha_dtd, dtd=dtd, has_ref=has_ref, e_ref=e_ref,
-                e_mic=e_mic,
+                step_size=step_size, dtd=dtd, has_ref=has_ref, e_ref=e_ref, e_mic=e_mic,
             )
 
             if (
@@ -435,12 +424,11 @@ class PbfdafEchoCanceller:
         mic_blk: np.ndarray,
         aligned_ref: np.ndarray,
         step_size: float,
-        alpha_dtd: float,
         divergence_guard: bool,
         err_out: np.ndarray,
         echo_out: np.ndarray,
-        dtd: DoubleTalkDetector | None = None,
-        has_ref: bool = True,
+        dtd: DoubleTalkDetector,
+        has_ref: bool,
     ) -> float:
         """Run PBFDAF across arbitrary multiples/sub-multiples of 128 samples."""
         try:
@@ -451,7 +439,6 @@ class PbfdafEchoCanceller:
                     mic_blk,
                     aligned_ref,
                     step_size,
-                    alpha_dtd,
                     divergence_guard,
                     err_out,
                     echo_out,
@@ -466,7 +453,6 @@ class PbfdafEchoCanceller:
                     mic_blk[offset : offset + blk],
                     aligned_ref[offset : offset + blk],
                     step_size,
-                    alpha_dtd,
                     divergence_guard,
                     err_out[offset : offset + blk],
                     echo_out[offset : offset + blk],

@@ -127,9 +127,6 @@ class AecConstants:
 
     DTD_TAIL_BLOCKS: int = 96
     DTD_HOLD_BLOCKS: int = 10
-    DTD_HOLD_ALPHA: float = 0.08
-    DTD_MIN_ALPHA: float = 0.0
-    DTD_MAX_ALPHA: float = 1.0
     DTD_MIN_REF_ENERGY: float = 1e-7
     DTD_MIN_MIC_ENERGY: float = 1e-5
     DTD_MIN_ECHO_ENERGY: float = 1e-6

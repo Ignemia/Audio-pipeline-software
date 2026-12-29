@@ -370,7 +370,6 @@ class EchoCancellationNode(
                     mic_blk=mic_hop,
                     aligned_ref=aligned_hop,
                     step_size=self.__m_cfg.m_step_size,
-                    alpha_dtd=AecConstants.DTD_MAX_ALPHA,
                     divergence_guard=self.__m_cfg.m_divergence_guard,
                     err_out=error_hop,
                     echo_out=echo_hop,

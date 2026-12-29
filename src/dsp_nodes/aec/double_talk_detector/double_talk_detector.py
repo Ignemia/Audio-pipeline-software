@@ -31,7 +31,6 @@ class DoubleTalkDetector:
             self.__m_path_gain_est: float = DspConstants.UNITY
             self.__m_hold_blocks: int = 0
             self.__m_is_dtd: bool = False
-            self.__m_alpha_dtd: float = AecConstants.DTD_MAX_ALPHA
         except Exception as exc:
             raise RuntimeError(f"Failed initializing DoubleTalkDetector: {exc}") from exc
         finally:
@@ -87,7 +86,6 @@ class DoubleTalkDetector:
             self.__m_corr_smooth = DspConstants.UNITY
             self.__m_hold_blocks = 0
             self.__m_is_dtd = False
-            self.__m_alpha_dtd = AecConstants.DTD_MAX_ALPHA
             return True
         except Exception:
             return False
@@ -100,11 +98,9 @@ class DoubleTalkDetector:
         ref_blk: np.ndarray,
         echo_est_blk: np.ndarray,
         has_ref: bool,
-        erle_db: float = DspConstants.ZERO,
-    ) -> float:
-        """Compute adaptation scaling alpha_dtd in [0.0, 1.0] with gain-invariant echo tracking."""
+    ) -> bool:
+        """Return True for double talk on this block, with gain-invariant echo tracking."""
         try:
-            _ = erle_db
             n_spl = float(max(1, int(mic_blk.shape[0])))
             e_mic = LevelMeter.s_Power(mic_blk)
             e_ref = LevelMeter.s_Power(ref_blk)
@@ -126,8 +122,7 @@ class DoubleTalkDetector:
             if not has_ref or max_ref_tail < AecConstants.DTD_MIN_REF_ENERGY:
                 self.__m_is_dtd = False
                 self.__m_hold_blocks = 0
-                self.__m_alpha_dtd = AecConstants.DTD_MIN_ALPHA
-                return self.__m_alpha_dtd
+                return False
 
             geigel_gain_cap = (
                 AecConstants.DTD_GEIGEL_BASE - AecConstants.DTD_GEIGEL_SLOPE * self.__m_sensitivity
@@ -185,15 +180,12 @@ class DoubleTalkDetector:
             if dtd_trigger:
                 self.__m_hold_blocks = AecConstants.DTD_HOLD_BLOCKS
                 self.__m_is_dtd = True
-                self.__m_alpha_dtd = AecConstants.DTD_MIN_ALPHA
             elif self.__m_hold_blocks > 0:
                 self.__m_hold_blocks -= 1
                 self.__m_is_dtd = True
-                self.__m_alpha_dtd = AecConstants.DTD_HOLD_ALPHA
             else:
                 self.__m_is_dtd = False
-                self.__m_alpha_dtd = AecConstants.DTD_MAX_ALPHA
-            return self.__m_alpha_dtd
+            return self.__m_is_dtd
         except Exception as exc:
             raise RuntimeError(f"DoubleTalkDetector evaluation failed: {exc}") from exc
         finally:

@@ -161,9 +161,9 @@ class BulkDelayEstimator:
 
     def __m_run_gcc_phat(
         self,
-        current_erle_db: float = DspConstants.ZERO,
-        tail_samples: int = 0,
-        divergence_resets: int = 0,
+        current_erle_db: float,
+        tail_samples: int,
+        divergence_resets: int,
     ) -> bool:
         """Evaluate GCC-PHAT peak and apply non-destructive re-lock hysteresis."""
         try:
@@ -252,11 +252,11 @@ class BulkDelayEstimator:
         aligned_out: np.ndarray,
         manual_ms: float,
         auto_mode: bool,
-        current_erle_db: float = DspConstants.ZERO,
-        tail_samples: int = 0,
-        dtd_active: bool = False,
-        has_ref: bool = True,
-        divergence_resets: int = 0,
+        current_erle_db: float,
+        tail_samples: int,
+        dtd_active: bool,
+        has_ref: bool,
+        divergence_resets: int,
     ) -> int:
         """Track reference/mic histories and output delay-aligned reference block."""
         try:

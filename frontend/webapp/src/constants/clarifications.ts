@@ -355,8 +355,8 @@ export const PARAM_CLARIFICATIONS = {
   },
   aec_dtd: {
     title: 'Double-Talk Detector Sensitivity',
-    desc: 'Detects when you speak at the same time your speakers play, freezing adaptive weights to prevent canceling your own voice.',
-    higher: 'More eager voice protection (0.70–0.85) — slower echo adaptation during speech.',
+    desc: 'Detects when you speak at the same time your speakers play. While you do, the leftover-echo cut and the howl guard hold back so your own voice is not taken away.',
+    higher: 'More eager voice protection (0.70–0.85) — more leftover echo may come through while you speak.',
     lower: 'Balanced (0.45–0.55) allows rapid echo convergence while protecting vocal timbre.',
     suggestions: 'Default: 0.55'
   },

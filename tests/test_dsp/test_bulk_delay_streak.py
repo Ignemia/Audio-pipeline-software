@@ -19,6 +19,29 @@ class TestBulkDelayStreak:
     """The correlator is scripted: each entry is the outcome of one evaluation."""
 
     @staticmethod
+    def s_Push(
+        estimator: BulkDelayEstimator, ref: np.ndarray, mic: np.ndarray, out: np.ndarray
+    ) -> int:
+        """One block in automatic mode: speaker playing, nothing cancelled yet, no double talk."""
+        try:
+            return estimator.m_push_and_align(
+                ref,
+                mic,
+                out,
+                0.0,
+                auto_mode=True,
+                current_erle_db=0.0,
+                tail_samples=0,
+                dtd_active=False,
+                has_ref=True,
+                divergence_resets=0,
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
     def s_Run(monkeypatch: pytest.MonkeyPatch, outcomes: list[object]) -> bool:
         """Feed the estimator until every outcome is used; True when it locked."""
         try:
@@ -28,7 +51,7 @@ class TestBulkDelayStreak:
             block = np.full(BLOCK, 0.1, dtype=np.float32)
             out = np.zeros(BLOCK, dtype=np.float32)
             for _ in range(len(outcomes) * INTERVAL):
-                estimator.m_push_and_align(block, block, out, 0.0, auto_mode=True)
+                TestBulkDelayStreak.s_Push(estimator, block, block, out)
             return estimator.m_is_locked()
         except Exception:
             raise
@@ -72,9 +95,7 @@ class TestBulkDelayStreak:
             out = np.zeros(BLOCK, dtype=np.float32)
             for start in range(0, ref.shape[0] - BLOCK, BLOCK):
                 stop = start + BLOCK
-                estimator.m_push_and_align(
-                    ref[start:stop], mic[start:stop], out, 0.0, auto_mode=True
-                )
+                self.s_Push(estimator, ref[start:stop], mic[start:stop], out)
             assert estimator.m_is_locked()
             expected = LAG - AecConstants.CORR_PRE_MARGIN_SAMPLES
             assert abs(estimator.m_get_applied_delay_samples() - expected) <= 1

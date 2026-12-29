@@ -102,20 +102,16 @@ class TestAecClosedLoopFeedback:
             echo = (2.0 * ref).astype(np.float32)
 
             for _ in range(30):
-                alpha = dtd.m_evaluate(
-                    mic_blk=echo, ref_blk=ref, echo_est_blk=echo, has_ref=True, erle_db=10.0
-                )
-                assert alpha == 1.0
+                detected = dtd.m_evaluate(echo, ref, echo, has_ref=True)
+                assert detected is False
                 assert dtd.m_is_double_talk() is False
 
             assert dtd.m_get_path_gain_estimate() > 1.5
 
             near_voice = (0.8 * rng.standard_normal(128)).astype(np.float32)
             mixed = (echo + near_voice).astype(np.float32)
-            alpha_dt = dtd.m_evaluate(
-                mic_blk=mixed, ref_blk=ref, echo_est_blk=echo, has_ref=True, erle_db=10.0
-            )
-            assert alpha_dt == 0.0
+            detected = dtd.m_evaluate(mixed, ref, echo, has_ref=True)
+            assert detected is True
             assert dtd.m_is_double_talk() is True
         except Exception:
             raise
