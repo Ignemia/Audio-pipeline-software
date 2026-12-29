@@ -12,7 +12,9 @@ test('Cancel after a room calibration keeps the levels it found', async () => {
   bridge.online = true;
   Object.assign(nodeStates.gate, { thresh: -48, closeThresh: -54 });
   openNodePopup('gate');
-  answers['GET /api/nodes/gate'] = { data: { params: { thresh: -41.5, closeThresh: -47.5 } } };
+  answers['GET /api/nodes/gate'] = {
+    data: { params: { thresh: -41.5, closeThresh: -47.5 }, telemetry: { custom_metrics: { calibration_result: 'DONE' } } },
+  };
   const awake = setInterval(() => {}, 1000); // the harness lets its timers end the process
   try {
     assert.equal(await calibrateGateRoomFloor(), true);

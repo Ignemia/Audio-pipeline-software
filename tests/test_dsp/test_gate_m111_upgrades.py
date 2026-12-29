@@ -224,6 +224,7 @@ class TestNoiseGateM111Upgrades:
             cm = node.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
             assert isinstance(cm, dict)
             assert cm[GateTelemetryKeys.IS_CALIBRATING] is False
+            assert cm[GateTelemetryKeys.CALIBRATION_RESULT] == "DONE"
             cal = node.m_consume_calibration_result()
             assert cal is not None
             open_cal = cal.m_get_params()[GateParamKeys.THRESH]
@@ -254,6 +255,37 @@ class TestNoiseGateM111Upgrades:
             cm = node.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
             assert isinstance(cm, dict)
             assert cm[GateTelemetryKeys.IS_CALIBRATING] is False
+            assert node.m_consume_calibration_result() is None
+            for key in (GateParamKeys.THRESH, GateParamKeys.CLOSE_THRESH):
+                assert node.m_get_all_parameters()[key] == before[key]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("is_switched_off", [True, False])
+    def test_a_calibration_never_measures_a_later_moment(self, is_switched_off: bool) -> None:
+        """Switched off or unwired half way, the gate drops the calibration and says so."""
+        try:
+            node = NoiseGateNode()
+            before = node.m_get_all_parameters()
+            noise = GateSignalFactory.s_SineRmsDbfs(-30.0, 500.0, 48000)
+            assert node.m_start_calibration(600.0).m_is_ok()
+            for idx in range(0, 100 * 128, 128):
+                node.m_process(noise[idx : idx + 128])
+            if is_switched_off:
+                assert node.m_set_enabled(False)
+                assert node.m_start_calibration(600.0).m_get_code() == StatusCode.CONFLICT
+                assert node.m_set_enabled(True)
+            else:
+                assert node.m_resume_after_gap()
+            for idx in range(0, len(noise) - 128, 128):
+                node.m_process(noise[idx : idx + 128])
+
+            shown = node.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
+            assert isinstance(shown, dict)
+            assert shown[GateTelemetryKeys.CALIBRATION_RESULT] == "CANCELLED"
+            assert shown[GateTelemetryKeys.IS_CALIBRATING] is False
             assert node.m_consume_calibration_result() is None
             for key in (GateParamKeys.THRESH, GateParamKeys.CLOSE_THRESH):
                 assert node.m_get_all_parameters()[key] == before[key]

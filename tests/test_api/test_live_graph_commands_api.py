@@ -59,9 +59,18 @@ class TestLiveGraphAndAuditionCommandsApi:
 
     @classmethod
     def c_ExerciseHttpPaths(cls, h: ApiHarness) -> dict[str, int]:
-        """Issue graph, cycle, audition, calibration, and settings PUT requests."""
+        """Issue calibration, graph, cycle, audition, and settings PUT requests."""
         try:
             codes: dict[str, int] = {}
+            codes[LiveGraphSpyKeys.CALIBRATION], _ = h.m_request_json(
+                "POST",
+                LiveUpdateTestConstants.CALIBRATE_PATH,
+                {
+                    LiveUpdateTestConstants.CAL_DURATION_KEY: (
+                        LiveUpdateTestConstants.CAL_DURATION_MS
+                    )
+                },
+            )
             codes[LiveGraphSpyKeys.EDGES], _ = h.m_request_json(
                 "POST",
                 LiveUpdateTestConstants.GRAPH_EDGES_PATH,
@@ -76,15 +85,6 @@ class TestLiveGraphAndAuditionCommandsApi:
                 "POST",
                 LiveUpdateTestConstants.AUDITION_PATH,
                 LiveTopologyPayloads.c_Audition([LiveUpdateTestConstants.AEC_ID]),
-            )
-            codes[LiveGraphSpyKeys.CALIBRATION], _ = h.m_request_json(
-                "POST",
-                LiveUpdateTestConstants.CALIBRATE_PATH,
-                {
-                    LiveUpdateTestConstants.CAL_DURATION_KEY: (
-                        LiveUpdateTestConstants.CAL_DURATION_MS
-                    )
-                },
             )
             _, resp = h.m_request_json("GET", LiveUpdateTestConstants.SETTINGS_PATH)
             doc = resp["data"][ApiResponseKeys.SETTINGS]
@@ -132,14 +132,16 @@ class TestLiveGraphAndAuditionCommandsApi:
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Verify stopped engine executes graph/audition/calibration mutations inline."""
+        """Stopped, the engine runs graph and audition changes inline and refuses to calibrate."""
         spies = self.c_InstallSpies(monkeypatch)
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             for spy in spies.values():
                 spy.m_thread_names.clear()
 
-            assert self.c_ExerciseHttpPaths(h) == self.EXPECTED_CODES
+            refused = {LiveGraphSpyKeys.CALIBRATION: HTTPStatus.CONFLICT}
+            assert self.c_ExerciseHttpPaths(h) == self.EXPECTED_CODES | refused
+            assert not spies.pop(LiveGraphSpyKeys.CALIBRATION).m_thread_names
 
             worker = AudioEngineConstants.WORKER_THREAD_NAME
             for key, spy in spies.items():

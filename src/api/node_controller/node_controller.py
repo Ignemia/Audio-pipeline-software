@@ -179,6 +179,19 @@ class NodeController(BaseApiController):
         finally:
             pass
 
+    def __m_find_calibration_obstacle(self) -> str | None:
+        """Say why the gate hears nothing at the moment, None when it does."""
+        try:
+            if not self.__m_executor.m_is_attached():
+                return ControllerConstants.MSG_CAL_ENGINE_STOPPED
+            if NodeIds.GATE not in self.__m_graph.m_get_active_plan().m_get_ordered_ids():
+                return ControllerConstants.MSG_CAL_GATE_UNWIRED
+            return None
+        except Exception as exc:
+            raise RuntimeError(f"Gate wiring unavailable: {exc}") from exc
+        finally:
+            pass
+
     def m_calibrate_gate(
         self,
         _params: dict[str, str],
@@ -209,6 +222,9 @@ class NodeController(BaseApiController):
                     ControllerConstants.MSG_CAL_DURATION_NOT_NUMBER,
                     code=StatusCode.INVALID_PARAMETER,
                 )
+            obstacle = self.__m_find_calibration_obstacle()
+            if obstacle is not None:
+                return ServiceResult.s_Err(obstacle, code=StatusCode.CONFLICT)
             start_res = self.__m_executor.m_execute(
                 lambda: calibratable.m_start_calibration(duration_ms=duration)
             )

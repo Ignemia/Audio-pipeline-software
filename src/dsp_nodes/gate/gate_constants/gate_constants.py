@@ -133,6 +133,7 @@ class GateConstants:
         f"Room calibration duration_ms must be in [{CAL_MIN_MS}, {CAL_MAX_MS}] ms"
     )
     MSG_CAL_STARTED: str = "Noise Gate room calibration started"
+    MSG_CAL_GATE_OFF: str = "The noise gate is off. Switch it on, then calibrate the room."
     MSG_CAL_REFUSED: str = "Noise Gate could not start the room calibration"
     MSG_SETUP_FAILED: str = "Noise Gate could not set up its engines"
 

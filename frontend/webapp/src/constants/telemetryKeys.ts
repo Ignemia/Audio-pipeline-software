@@ -9,6 +9,7 @@ export const GATE_TELEMETRY = {
   effectiveOpenThreshDb: 'effective_open_thresh_db',
   effectiveCloseThreshDb: 'effective_close_thresh_db',
   isCalibrating: 'is_calibrating',
+  calibrationResult: 'calibration_result',
 } as const;
 
 export const SPEECH_GATE_TELEMETRY = {

@@ -5,13 +5,23 @@ import type { SliderRange } from './sliderRange.ts';
 /** Mirrors GateDetectMode in src/dsp_nodes/gate/enums.py. */
 export type GateDetectMode = 'RMS' | 'Peak';
 
+/** Mirrors CalibrationOutcome in src/dsp_nodes/gate/enums.py. */
+export const CALIBRATION_RUNNING = 'RUNNING';
+export const CALIBRATION_DONE = 'DONE';
+/** Why a room calibration brought no levels, by its outcome. */
+export const CALIBRATION_FAILURES: Record<string, string> = {
+  CANCELLED: 'The gate was switched off or set up anew meanwhile.',
+};
+export const CALIBRATION_UNFINISHED = 'The app did not finish the measurement.';
+
 /** Noise gate: detector modes, room calibration and the close level of the Basic view. */
 export class GateUiConstants {
   // GateDetectMode members
   static DETECT_MODE_RMS: GateDetectMode = 'RMS';
   static DETECT_MODE_PEAK: GateDetectMode = 'Peak';
-  /** Waited on top of the calibration before its result is read. */
-  static CALIBRATION_MARGIN_MS = 150;
+  /** The page asks this often, this far apart, for the result of a calibration whose time is over. */
+  static CALIBRATION_POLLS = 20;
+  static CALIBRATION_POLL_MS = 150;
   static MIN_THRESH_DB = -80;
   /** Basic view: the gate closes this far below where it opens. */
   static BASIC_HYSTERESIS_DB = 6;

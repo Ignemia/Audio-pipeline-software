@@ -22,6 +22,14 @@ class GateDetectMode(TextEnum):
     PEAK = "Peak"
 
 
+class CalibrationOutcome(TextEnum):
+    """What became of the last room calibration."""
+
+    RUNNING = "RUNNING"
+    DONE = "DONE"
+    CANCELLED = "CANCELLED"
+
+
 class GatePresetId(TextEnum):
     """Built-in Noise Gate preset identifiers."""
 

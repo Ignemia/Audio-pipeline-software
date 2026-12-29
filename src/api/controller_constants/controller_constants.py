@@ -44,4 +44,6 @@ class ControllerConstants:
     MSG_INVALID_NODE_PARAM_IN_SETTINGS: str = "Invalid parameter value for node"
     MSG_SELF_LOOP_IN_SETTINGS: str = "Settings graph cannot contain self-loop edges"
     MSG_CAL_DURATION_NOT_NUMBER: str = "Room calibration duration_ms must be a number"
+    MSG_CAL_ENGINE_STOPPED: str = "The audio is stopped. Start it, then calibrate the room."
+    MSG_CAL_GATE_UNWIRED: str = "The noise gate is not wired into the chain."
     MSG_GATE_CAL_NOT_FOUND: str = "Noise Gate node not found or invalid"

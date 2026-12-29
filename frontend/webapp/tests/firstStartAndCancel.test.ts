@@ -1,7 +1,7 @@
 // The first-start question, the settings notice, Cancel after a new microphone and the room calibration.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { answers, requests, resetPage, settle, writes } from './appHarness.ts';
+import { answers, holdNext, REFUSAL, requests, resetPage, settle, writes } from './appHarness.ts';
 
 const { bridge, globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { askOnFirstStart, skipProfiles, profileStore } = await import('../src/workstation/profilesStore.ts');
@@ -79,9 +79,14 @@ test('Cancel in Mic Input puts the microphone and the buffer size back', async (
 
 test('a room calibration takes the measured thresholds to the gate and to its open dialog', async () => {
   window.setTimeout = ((run: () => void) => setImmediate(run)) as unknown as typeof window.setTimeout; // no real wait
-  answers['GET /api/nodes/gate'] = { data: { params: { thresh: -52 } } };
+  const answerAs = (result: string, thresh: number) => ({ data: { params: { thresh }, telemetry: { custom_metrics: { calibration_result: result } } } });
+  answers['GET /api/nodes/gate'] = answerAs('DONE', -52);
   openNodePopup('gate');
-  assert.equal(await calibrateGateRoomFloor(), true);
+  const answer = holdNext('GET /api/nodes/gate');
+  const calibrated = calibrateGateRoomFloor();
+  await settle();
+  answer(answerAs('RUNNING', -48)); // the audio is late: the old level is no result
+  assert.equal(await calibrated, true);
   assert.deepEqual([nodeStates.gate.thresh, nodeStates.gate.closeThresh], [-52, -58]);
   assert.deepEqual([popup.tempState?.thresh, popup.tempState?.closeThresh], [-52, -58]);
   assert.equal(ui.toast.message, 'Room calibrated: Open -52.0 dB / Close -58.0 dB');
@@ -89,10 +94,21 @@ test('a room calibration takes the measured thresholds to the gate and to its op
   cancelNodePopup();
 });
 
+test('a room calibration without a result says so and keeps the old levels', async () => {
+  const wayOut: Array<[string, RegExp]> = [['CANCELLED', /switched off or set up anew/], ['RUNNING', /did not finish/]];
+  for (const [result, reason] of wayOut) {
+    answers['GET /api/nodes/gate'] = { data: { params: { thresh: -30 }, telemetry: { custom_metrics: { calibration_result: result } } } };
+    assert.equal(await calibrateGateRoomFloor(), false);
+    assert.match(ui.toast.message, reason);
+    assert.equal(nodeStates.gate.thresh, -52);
+    assert.equal(bridge.calibrating, false);
+  }
+});
+
 test('a room calibration that cannot run says so', async () => {
   answers['POST /api/nodes/gate/calibrate'] = { isRefused: true };
   assert.equal(await calibrateGateRoomFloor(), false);
-  assert.equal(ui.toast.message, 'Failed to start room calibration.');
+  assert.equal(ui.toast.message, `The room was not calibrated. ${REFUSAL}`);
   globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
   assert.equal(await calibrateGateRoomFloor(), false);
   assert.equal(ui.toast.message, 'Room calibration request failed.');

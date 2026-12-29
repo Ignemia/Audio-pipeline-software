@@ -17,7 +17,7 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_math import BypassCrossfader, DspValueValidator
-from src.dsp_nodes.gate.enums import GateState
+from src.dsp_nodes.gate.enums import CalibrationOutcome, GateState
 from src.dsp_nodes.gate.gate_block_processor import GateBlockProcessor
 from src.dsp_nodes.gate.gate_constants import GateConstants
 from src.dsp_nodes.gate.gate_param_keys import GateParamKeys
@@ -143,11 +143,16 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 return ServiceResult.s_Err(
                     parsed.m_get_message(), code=parsed.m_get_code(), data=False
                 )
+            if not self.m_is_enabled():
+                return ServiceResult.s_Err(
+                    GateConstants.MSG_CAL_GATE_OFF, code=StatusCode.CONFLICT, data=False
+                )
             self.__m_pending_cal_persist = None
             if not self.__m_calibrator.m_start(dur):
                 return ServiceResult.s_Err(
                     GateConstants.MSG_CAL_REFUSED, code=StatusCode.ERROR, data=False
                 )
+            self.__m_report_calibration(CalibrationOutcome.RUNNING)
             return ServiceResult.s_Ok(True, GateConstants.MSG_CAL_STARTED)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -160,6 +165,44 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         """Return True while the room calibration collects levels."""
         try:
             return self.__m_calibrator.m_is_running()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_report_calibration(self, outcome: CalibrationOutcome) -> bool:
+        """Publish how the calibration stands; the web app waits for the end."""
+        try:
+            self.m_telemetry.m_set_custom_metric(
+                GateTelemetryKeys.IS_CALIBRATING, outcome == CalibrationOutcome.RUNNING
+            )
+            self.m_telemetry.m_set_custom_metric(
+                GateTelemetryKeys.CALIBRATION_RESULT, outcome.value
+            )
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Calibration outcome was not published: {exc}") from exc
+        finally:
+            pass
+
+    def __m_drop_calibration(self) -> bool:
+        """End a running calibration without a result: it would measure another moment."""
+        try:
+            was_running = self.__m_calibrator.m_is_running()
+            is_dropped = self.__m_calibrator.m_cancel()
+            if was_running:
+                self.__m_report_calibration(CalibrationOutcome.CANCELLED)
+            return is_dropped
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_enabled(self, enabled: bool) -> bool:
+        """Switch the gate; one that is switched off hears nothing and stops calibrating."""
+        try:
+            is_switched = super().m_set_enabled(enabled)
+            return (enabled or self.__m_drop_calibration()) and is_switched
         except Exception:
             return False
         finally:
@@ -285,7 +328,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
             self.__m_pending_cal_persist = None
             results = (
                 super().m_reset(),
-                self.__m_calibrator.m_cancel(),
+                self.__m_drop_calibration(),
                 self.__m_processor.m_reset(),
                 Gate_Publish_Telemetry(
                     self.m_telemetry,
@@ -303,8 +346,13 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
             pass
 
     def m_prepare_resume(self) -> int:
-        """Clear the lookahead only: closing the gate here would cut speech in progress."""
+        """Clear the lookahead and end a calibration that was cut in two.
+
+        The gate keeps its state: closing it here would cut speech in progress.
+        """
         try:
+            if not self.__m_drop_calibration():
+                raise RuntimeError("the calibration was not stopped")
             if not self.__m_processor.m_clear_lookahead():
                 raise RuntimeError("the lookahead was not cleared")
             return self.m_get_latency_samples()
@@ -322,6 +370,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
             self.m_parameters.update(self.__m_cfg.m_store_thresholds(*thresholds))
             self.m_bump_param_version()
             self.__m_pending_cal_persist = thresholds
+            self.__m_report_calibration(CalibrationOutcome.DONE)
             return True
         except Exception as exc:
             raise RuntimeError(f"Calibrated thresholds were not taken over: {exc}") from exc

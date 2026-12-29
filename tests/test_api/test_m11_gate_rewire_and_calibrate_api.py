@@ -116,6 +116,33 @@ class TestM11GateRewireAndCalibrateApi:
         finally:
             h2.m_shutdown()
 
+    def test_a_gate_that_hears_nothing_is_not_calibrated(self, tmp_path: Path) -> None:
+        """Refused with a reason while the audio is stopped, the gate is off or not wired."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            path = "/api/nodes/gate/calibrate"
+            code, answer = h.m_request_json("POST", path, {})
+            assert code == 409
+            assert "audio is stopped" in answer["message"]
+
+            assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
+            assert h.m_request_json("POST", path, {})[0] == 200
+            assert h.m_request_json("PUT", "/api/nodes/gate", {"enabled": False})[0] == 200
+            code, answer = h.m_request_json("POST", path, {})
+            assert code == 409
+            assert "gate is off" in answer["message"]
+
+            edge = {"fromNode": "node-input", "toNode": "node-output", "toPin": "pin-in"}
+            chain = {"active_nodes": ["input", "output"], "edges": [edge]}
+            assert h.m_request_json("POST", "/api/graph/edges", chain)[0] == 200
+            code, answer = h.m_request_json("POST", path, {})
+            assert code == 409
+            assert "not wired" in answer["message"]
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
     def test_gate_calibrate_endpoint_runs_non_blocking_and_updates_thresholds(
         self,
         tmp_path: Path,

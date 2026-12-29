@@ -13,6 +13,7 @@ from src.dsp_graph import AudioGraphService
 from src.dsp_inference import InworldRuntimeState
 from tests.support.api_harness import ApiHarness
 from tests.support.gui_contract_constants import GuiContractConstants
+from tests.support.live_topology_payloads import LiveTopologyPayloads
 from tests.support.stub_device_catalog import StubDeviceCatalog
 from tests.support.stub_model_asset_locator import StubModelAssetLocator
 
@@ -80,6 +81,10 @@ class TestWebappSamples:
             method, path = key.split(" ", 1)
             if key == "POST /api/recordings/stop":
                 server.m_request_json("POST", "/api/recordings/start", {})
+            if key == "POST /api/nodes/gate/calibrate":
+                chain = LiveTopologyPayloads.c_GateChain()
+                assert server.m_request_json("POST", "/api/graph/edges", chain)[0] == 200
+                assert server.m_engine.m_start().m_is_ok()
             return server.m_request_json(method, re.sub(r"[{}]", "", path), body)
         except Exception:
             raise
