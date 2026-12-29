@@ -1,7 +1,11 @@
 """Unit tests for AudioPipelineService 4-mode Click-to-Audition routing."""
 
-import numpy as np
+from typing import cast
 
+import numpy as np
+import pytest
+
+from src.dsp_core import AudioNode, StatusCode
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
@@ -91,6 +95,76 @@ class TestAudioPipelineService:
             np.testing.assert_array_equal(
                 out.m_get_master_buffer(), np.zeros(128, dtype=np.float32)
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_refused_selection_and_sample_rate_change_nothing(self) -> None:
+        """No selection and an impossible rate are errors; the pipeline goes on as before."""
+        try:
+            pipe = self.s_MakePipeline()
+            selected = AuditionSelection.s_FromNodeIds(["node_a"])
+            assert pipe.m_set_audition_selection(selected).m_is_ok()
+            missing = pipe.m_set_audition_selection(cast(AuditionSelection, None))
+            for refused in (missing, pipe.m_update_sample_rate(0)):
+                assert refused.m_is_err()
+                assert refused.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert pipe.m_get_audition_selection() == selected
+            assert pipe.m_sample_rate == 48000
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_raw_input_listening_without_an_input_node_plays_the_capture(self) -> None:
+        """With no input node there is nothing to apply: the monitor gets the captured sound."""
+        try:
+            graph = AudioGraphService()
+            graph.m_register_node(DummyGainNode("node_a", default_gain=0.5))
+            pipe = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=128)
+            raw = np.full(128, 0.8, dtype=np.float32)
+            selected = AuditionSelection.s_FromNodeIds(["input"])
+            assert selected.m_get_mode() == AuditionMode.RAW_INPUT
+            assert pipe.m_set_audition_selection(selected).m_is_ok()
+            for _ in range(3):
+                block = pipe.m_process_block(raw)
+            np.testing.assert_allclose(block.m_get_monitor_buffer(), raw, atol=1e-6)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_preview_copy_that_fails_falls_back_to_the_master_sound(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The master chain is untouched and the monitor plays it, without any bad sample."""
+        try:
+            graph = AudioGraphService()
+            broken = DummyGainNode("node_a", default_gain=0.5)
+
+            def refuse() -> AudioNode:
+                """A copy that cannot be made."""
+                try:
+                    raise RuntimeError("no copy")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(broken, "m_create_audition_clone", refuse)
+            for node in (PassthroughAudioNode("input", "Mic Input"), broken):
+                graph.m_register_node(node)
+            graph.m_register_node(PassthroughAudioNode("output", "Virtual Output"))
+            graph.m_replace_edges([GraphEdge("input", "node_a"), GraphEdge("node_a", "output")])
+            pipe = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=128)
+            selected = AuditionSelection.s_FromNodeIds(["node_a"])
+            assert pipe.m_set_audition_selection(selected).m_is_ok()
+            raw = np.full(128, 0.8, dtype=np.float32)
+            for _ in range(3):
+                block = pipe.m_process_block(raw)
+                np.testing.assert_allclose(block.m_get_master_buffer(), 0.4, atol=1e-6)
+                np.testing.assert_allclose(block.m_get_monitor_buffer(), 0.4, atol=1e-6)
         except Exception:
             raise
         finally:
