@@ -8,12 +8,12 @@ import type { EnvironmentState } from '../types/pipeline';
 import { num, numOrNull, record, recordOrNull, text } from './apiValues';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { createPoller } from './polling';
-import { applyEnvironmentState, applyHydratedSettings, loadDevices } from './settingsHydration';
+import { applyEnvironmentState, applyHydratedSettings } from './settingsHydration';
 import { refillSettings } from './settingsSession';
 import { showToast } from './toast';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { fetchData } from './wsHttp';
-import { loadOutputRouting } from './wsOutputRouting';
+import { loadOutputRouting, loadServerDevices } from './wsOutputRouting';
 import { refillNodePopup } from './wsPopup';
 import { bridge, globalState } from './wsState';
 import { adoptBufferSize, player, syncPlayerFlag } from './wsTransport';
@@ -89,7 +89,7 @@ function noteServerInstance(raw: unknown): boolean {
 async function reloadAfterRestart(): Promise<boolean> {
   bridge.isHydrating = true;
   try {
-    await loadDevices();
+    await loadServerDevices();
     await loadOutputRouting();
     if (await loadInitialState()) refillNodePopup();
     refillSettings(true); // after a restart the user's unsaved changes still wait

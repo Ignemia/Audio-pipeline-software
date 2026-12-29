@@ -1,7 +1,7 @@
 // What OK and Cancel of the settings page send, also when the values changed while the page was open.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, requests, resetPage, settle, writes } from './appHarness.ts';
+import { answers, holdNext, requests, resetPage, settle, writes } from './appHarness.ts';
 
 const { bridge, globalState, popup } = await import('../src/workstation/wsState.ts');
 const { loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
@@ -52,6 +52,26 @@ test('OK after the app restarted keeps the settings of the new process', async (
   await settle();
   const [sent] = await okBodies();
   assert.equal(sent.mic, 'New mic');
+});
+
+test('OK keeps a saved microphone that is not connected', async () => {
+  answers['GET /api/state'] = { data: { settings: settingsWith('USB Headset') } };
+  await loadInitialState();
+  enterSettings();
+  const [sent] = await okBodies();
+  assert.equal(sent.mic, 'USB Headset');
+  assert.equal('input_device_index' in sent, false, 'it has no number while it is away');
+});
+
+test('a restart whose settings cannot be read leaves the microphone', async () => {
+  answers['GET /api/state'] = { data: { instance: 11, settings: settingsWith('New mic') } };
+  await loadInitialState();
+  const release = holdNext('GET /api/state');
+  const polled = pollServerState();
+  answers['GET /api/state'] = { isLost: true };
+  release({ data: { instance: 12 } });
+  await polled;
+  assert.equal(globalState.mic, 'New mic');
 });
 
 test('OK after an import saves the imported microphone', async () => {

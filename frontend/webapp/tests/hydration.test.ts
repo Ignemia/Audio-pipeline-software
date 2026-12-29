@@ -6,7 +6,8 @@ import { playerCalls } from './fakePlayers.ts';
 
 const state = await import('../src/workstation/wsState.ts');
 const { activeNodes, bridge, globalState, graphEdges, nodePositions, nodeStates, ui, windowSize } = state;
-const { applyHydratedSettings, loadDevices } = await import('../src/workstation/settingsHydration.ts');
+const { applyHydratedSettings } = await import('../src/workstation/settingsHydration.ts');
+const { loadServerDevices } = await import('../src/workstation/wsOutputRouting.ts');
 const { loadInitialState } = await import('../src/workstation/statePoll.ts');
 const defaults = await import('../src/constants/pipelineDefaults.ts');
 
@@ -115,6 +116,15 @@ test('the microphone is found by its name, else by the number the app or the eng
   assert.equal(micFor({}), 'Shure MV7');
 });
 
+test('a saved microphone that is not connected stays the chosen one', () => {
+  applyHydratedSettings({ global: { input_device_name: ' USB Headset ', input_device_index: 1 } }, null, 1);
+  assert.deepEqual([globalState.mic, nodeStates.input.dev], ['USB Headset', 'USB Headset']);
+  bridge.inputDevices = [];
+  globalState.mic = '';
+  applyHydratedSettings({ global: { input_device_name: 'USB Headset' } }, null);
+  assert.equal(globalState.mic, 'USB Headset', 'also while the list could not be read');
+});
+
 test('a window size outside the limits is brought within them', () => {
   applyHydratedSettings({ ui: { window_width: 5000, window_height: 10 } }, null);
   const { MAX_W, MIN_H } = defaults.WIN_BOUNDS;
@@ -137,8 +147,10 @@ test('a refused or lost state changes nothing', async () => {
 
 test('the device lists fill the choices', async () => {
   bridge.inputDevices = [];
+  globalState.mic = 'Legacy Headset Mic';
   answers['GET /api/devices'] = { data: DEVICES };
-  assert.equal(await loadDevices(), true);
+  assert.equal(await loadServerDevices(), true);
+  assert.equal(globalState.mic, 'Legacy Headset Mic', 'a list chooses no microphone');
   assert.deepEqual(bridge.inputDevices.map((device) => device.name), ['Shure MV7', 'Legacy Headset Mic', 'Scarlett 2i2 Duplex']);
   assert.deepEqual(bridge.playbackOutputs.map((device) => device.name), ['Mock Desk Speakers', 'Mock Studio Interface']);
 });

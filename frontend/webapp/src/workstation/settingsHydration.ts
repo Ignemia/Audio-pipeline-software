@@ -7,7 +7,6 @@ import { pickDefaultInputDevice } from './micOptions';
 import { showWindowSize } from './windowLayout';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { applyMonitorOutput } from './wsMonitorOutput';
-import { loadServerDevices } from './wsOutputRouting';
 import {
   activeNodes,
   adoptMicrophone,
@@ -35,19 +34,19 @@ export function applyEnvironmentState(env: EnvironmentState | null | undefined):
   return true;
 }
 
-/** Find the saved microphone in the list, or take the default one. */
+/** Take the saved microphone, also while it is not connected; without a saved name the one that is in use. */
 function resolveHydratedMic(savedGlobal: Record<string, unknown>, engineInputIndex: number | null = null): void {
   const devices = bridge.inputDevices;
-  if (devices.length === 0) return;
-  const targetName = text(savedGlobal.input_device_name).trim().toLowerCase();
-  const targetIdx = numOrNull(savedGlobal.input_device_index);
-  let match: AudioDeviceItem | undefined;
-  if (targetName) match = devices.find((device) => device.name.toLowerCase() === targetName);
-  if (!match && !targetName && targetIdx !== null) match = devices.find((device) => device.index === targetIdx);
-  if (!match && !targetName && engineInputIndex !== null) match = devices.find((device) => device.index === engineInputIndex);
-  if (!match) match = pickDefaultInputDevice(devices);
-  if (!match) return;
-  adoptMicrophone(match.name);
+  const savedName = text(savedGlobal.input_device_name).trim();
+  if (savedName) {
+    const listed = devices.find((device) => device.name.toLowerCase() === savedName.toLowerCase());
+    adoptMicrophone(listed?.name ?? savedName);
+    return;
+  }
+  /** The microphone with this number; undefined when it is not listed. */
+  const byIndex = (index: number | null): AudioDeviceItem | undefined => devices.find((device) => device.index === index);
+  const used = byIndex(numOrNull(savedGlobal.input_device_index)) ?? byIndex(engineInputIndex) ?? pickDefaultInputDevice(devices);
+  if (used) adoptMicrophone(used.name);
 }
 
 /** Take the saved settings over into the page. */
@@ -123,13 +122,4 @@ export function applyHydratedSettings(
   } finally {
     bridge.isHydrating = false;
   }
-}
-
-/** Read the devices and pick a microphone. */
-export async function loadDevices(): Promise<boolean> {
-  if (!(await loadServerDevices())) return false;
-  const active = pickDefaultInputDevice(bridge.inputDevices);
-  if (!active) return false;
-  adoptMicrophone(active.name);
-  return true;
 }
