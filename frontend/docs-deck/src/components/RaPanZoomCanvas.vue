@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from 'vue';
 import { useCanvasPanZoom, ZOOM_STEP } from '../composables/useCanvasPanZoom';
-import type { Rect } from './svgGeometry';
+import type { Rect } from '../types/rect';
 
 const props = defineProps<{
   /** The area of the drawing that "Fit" brings into view. */

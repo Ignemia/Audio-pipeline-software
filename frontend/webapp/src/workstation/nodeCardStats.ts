@@ -3,12 +3,12 @@
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
 import { GATE_STATE_LOOKS, SPEECH_GATE_WORDS } from '../constants/gateStates';
 import { AncUiConstants } from '../constants/ancUiConstants.ts';
+import type { DenoiseHealth } from '../types/denoise';
 import type { NodeBaseState, NodeId, SpeechGateMode } from '../types/pipeline';
 import { num } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
 import { CompressorMacroUiMapper } from './compressorMacroUiMapper';
 import { connection } from './connection';
-import type { DenoiseHealth } from './denoiseApi';
 import { denoiseStore } from './denoiseStore';
 import { eqPresetName } from './eqPresets';
 import { levelPercent, nodeCustomMetrics, peakDbfs, type LevelSide } from './liveTelemetry';

@@ -1,6 +1,6 @@
 // The words for the class of this computer and for the hints about it. ** marks bold words.
-import type { DenoiseEngineId, DeviceKind } from '../workstation/denoiseApi.ts';
-import type { HardwareTier, HardwareWarning } from '../workstation/hardwareApi.ts';
+import type { DenoiseEngineId, DeviceKind } from '../types/denoise.ts';
+import type { HardwareTier, HardwareWarning } from '../types/hardware.ts';
 import { denoiseEngineName } from './denoiseConstants.ts';
 
 export const TIER_NAMES: Record<HardwareTier, string> = { budget: 'Budget PC', mid: 'Mid-range PC', high: 'High-end PC' };

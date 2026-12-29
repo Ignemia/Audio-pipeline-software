@@ -1,7 +1,7 @@
 import type { DenoisePresetId } from '../constants/denoiseConstants';
 import type { EqCurveType } from '../constants/eqCurveTypes';
 import type { HpfSlope } from '../constants/hpfUiConstants';
-import type { DenoiseEngineId, DenoiseFailPolicy, DenoiseGpuPriority } from '../workstation/denoiseApi';
+import type { DenoiseEngineId, DenoiseFailPolicy, DenoiseGpuPriority } from './denoise';
 import type { DetectMode, EchoDelayMode, LimiterReactionMode } from './nodeChoices';
 import type { ConfigMode, NodeId, SpeechGateFailPolicy, SpeechGateMode, SpeechGatePresetId, VadBackendId } from './pipeline';
 

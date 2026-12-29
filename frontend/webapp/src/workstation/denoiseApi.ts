@@ -1,25 +1,9 @@
 // AI Denoise: what the app says about its devices, models and state.
 import { API_PATHS } from '../constants/apiPaths';
+import type { DenoiseEngineId, DenoiseHealth, DeviceKind } from '../types/denoise';
 import { list, num, record, text } from './apiValues';
 import { downloadStateOf, fetchModelFiles, type DownloadState } from './modelsApi';
 import { fetchData } from './wsHttp';
-
-
-// The types below mirror the Python enums InferenceDevice, InferenceDeviceKey, DenoiseEngineId,
-// DenoiseHealth, DenoiseFailPolicy and DenoiseGpuPriority.
-
-/** Kind of hardware a model runs on. */
-export type DeviceKind = 'cpu' | 'directml' | 'npu' | 'apple_gpu';
-/** The device the user picks for noise removal. */
-export type InferenceDeviceKey = 'auto' | 'cpu' | 'gpu' | 'npu' | 'apple';
-/** A noise removal model, or the app's own choice. */
-export type DenoiseEngineId = 'auto' | 'inworld' | 'dpdfnet8' | 'dpdfnet2' | 'fastenhancer_s' | 'fastenhancer_m';
-/** What noise removal does now. */
-export type DenoiseHealth = 'not_built' | 'off' | 'warming_up' | 'running' | 'dry' | 'missing_model' | 'fault';
-/** What is sent on when noise removal fails. */
-export type DenoiseFailPolicy = 'dry' | 'mute';
-/** Whether noise removal gets priority on the graphics card. */
-export type DenoiseGpuPriority = 'auto' | 'on' | 'off';
 
 /** One noise removal model on offer. */
 export interface DenoiseModel {

@@ -1,6 +1,6 @@
 // The choices of the limiter's dialog that set more than one value.
+import { reactionTiming } from '../constants/limiterUiConstants.ts';
 import type { LimiterReactionMode } from '../types/nodeChoices.ts';
-import { reactionTiming } from './limiterReaction.ts';
 import { applyPopupChoice, clearPresetSelection } from './wsPopup';
 import { popup } from './wsState';
 

@@ -2,7 +2,7 @@
 // Plays a 120 ms alignment chirp followed by a speech-cadence band-limited noise burst so the
 // AEC node has a speaker reference to converge on. Pauses and resumes browser monitoring around it.
 import { APP_SAMPLE_RATE } from '../constants/audioConstants.ts';
-import type { PausableMonitor } from '../workstation/speakerShare';
+import type { PausableMonitor } from '../types/pausableMonitor';
 import { openAudioContext, resumeAudioContext } from './openAudioContext.ts';
 
 /** The monitor the echo test plays beside; it is told when the test starts and ends. */

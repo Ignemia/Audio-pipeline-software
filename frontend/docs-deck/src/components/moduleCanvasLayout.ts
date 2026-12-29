@@ -1,5 +1,6 @@
 import type { ClassEdgeKind, DecodedClass, DecodedEdge, ModuleEntry } from '../types/deck';
-import { truncate, type Rect } from './svgGeometry';
+import type { Rect } from '../types/rect';
+import { truncate } from './svgGeometry';
 
 const DSP_NODES_PREFIX = 'src.dsp_nodes';
 const MOD_W = 240;

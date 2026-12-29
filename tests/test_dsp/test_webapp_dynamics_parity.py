@@ -71,7 +71,7 @@ class TestWebappDynamicsParity:
                 const { CompressorMacroUiMapper: mapper } = await import(
                   './src/workstation/compressorMacroUiMapper.ts'
                 );
-                const { reactionTiming } = await import('./src/workstation/limiterReaction.ts');
+                const { reactionTiming } = await import('./src/constants/limiterUiConstants.ts');
                 const { NODE_PRESETS } = await import('./src/constants/nodePresets.ts');
                 const { GATE_STATE_LOOKS } = await import('./src/constants/gateStates.ts');
                 const samples = __SAMPLES__;

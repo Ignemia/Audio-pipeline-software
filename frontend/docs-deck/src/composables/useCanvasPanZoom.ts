@@ -1,6 +1,6 @@
 import { clampNumber } from '@shared/types/common';
 import { computed, onBeforeUnmount, reactive, type Ref } from 'vue';
-import type { Rect } from '../components/svgGeometry';
+import type { Rect } from '../types/rect';
 
 const MIN_ZOOM = 0.06;
 const MAX_ZOOM = 3;

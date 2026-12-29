@@ -1,10 +1,9 @@
 // Presets of the whole pipeline: each one sets several nodes at once.
-import { reactionTiming } from '../workstation/limiterReaction.ts';
 import type { LimiterReactionMode } from '../types/nodeChoices.ts';
 import { CompressorUiConstants } from './compressorUiConstants.ts';
 import type { DenoisePresetId } from './denoiseConstants.ts';
 import { HpfUiConstants, type HpfSlope } from './hpfUiConstants.ts';
-import { LimiterUiConstants } from './limiterUiConstants.ts';
+import { LimiterUiConstants, reactionTiming } from './limiterUiConstants.ts';
 
 /** The values a preset sets. Every preset sets all of them, so none depends on the one before it. */
 export interface OverarchingValues {

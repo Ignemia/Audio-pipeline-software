@@ -1,5 +1,6 @@
 import { groupBy, range, sortBy } from 'lodash-es';
 import type { ClassEdgeKind, DecodedClass, DecodedEdge, ModuleEntry } from '../types/deck';
+import type { Rect } from '../types/rect';
 import {
   boundsOf,
   innerLinkPath,
@@ -9,7 +10,7 @@ import {
   type ColumnLabel,
   type ModuleBox,
 } from './moduleCanvasLayout';
-import { truncate, wrapText, type Rect } from './svgGeometry';
+import { truncate, wrapText } from './svgGeometry';
 
 const CLASS_W = 180;
 const CLASS_H = 24;

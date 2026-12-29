@@ -1,5 +1,5 @@
 import type { PlanClass, PlanRelation, PlanRelationKind } from '../types/plan';
-import type { Rect } from './svgGeometry';
+import type { Rect } from '../types/rect';
 
 const COL_WIDTH = 250;
 const COL_GAP = 90;

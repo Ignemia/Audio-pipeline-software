@@ -1,7 +1,8 @@
 // Which models a device may run, as the server reports it, and the names shown in the AI Denoise popup.
 import { DENOISE_PROCESSOR_MODELS } from '../../constants/denoiseConstants';
 import { unreadText, type ReadOutcome } from '../../workstation/deviceOptions';
-import type { DenoiseDevice, DenoiseStatus, InferenceDeviceKey } from '../../workstation/denoiseApi';
+import type { InferenceDeviceKey } from '../../types/denoise';
+import type { DenoiseDevice, DenoiseStatus } from '../../workstation/denoiseApi';
 
 const ANY_CARD: InferenceDeviceKey = 'gpu';
 

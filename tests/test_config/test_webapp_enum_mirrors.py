@@ -57,7 +57,7 @@ class TestWebappEnumMirrors:
     def test_hardware_unions_match_the_backend(self) -> None:
         """A tier, state, basis or warning the page does not know fails here."""
         try:
-            api = (SOURCE / "workstation" / "hardwareApi.ts").read_text(encoding="utf-8")
+            api = (SOURCE / "types" / "hardware.ts").read_text(encoding="utf-8")
             for pattern, values in (
                 (r"HARDWARE_TIERS = \[(.*?)\]", HardwareTier),
                 (r"type HardwareState =([^;]+);", ReportState),

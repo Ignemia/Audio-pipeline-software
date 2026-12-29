@@ -1,6 +1,6 @@
 // AI Denoise ranges, engines and strength presets. Mirrors DenoiseConstants, DenoiseParameterConfig and
 // DenoisePresetCatalog (src/dsp_nodes/denoise); tests/test_config/test_denoise_gui_defaults.py compares them.
-import type { DenoiseEngineId } from '../workstation/denoiseApi.ts';
+import type { DenoiseEngineId } from '../types/denoise.ts';
 
 export const DENOISE_LIMIT_MIN_DB = 6;
 export const DENOISE_LIMIT_MAX_DB = 60;

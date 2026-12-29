@@ -3,7 +3,7 @@ import { computed, onDeactivated, ref } from 'vue';
 import type { AppGraph, AppLink } from './appGraphLayout';
 import RaModuleNodeBox from './RaModuleNodeBox.vue';
 import type { ModuleBox } from './moduleCanvasLayout';
-import type { Rect } from './svgGeometry';
+import type { Rect } from '../types/rect';
 
 /** A component of its own: moving and zooming the canvas does not draw it again. */
 const props = defineProps<{

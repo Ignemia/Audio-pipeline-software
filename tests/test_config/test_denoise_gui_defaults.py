@@ -44,7 +44,7 @@ class TestDenoiseGuiDefaults:
             assert names.pop(DenoiseEngineId.AUTO.value)
             assert names == DenoiseConstants.ENGINE_NAMES
 
-            api = (SOURCE / "workstation" / "denoiseApi.ts").read_text(encoding="utf-8")
+            api = (SOURCE / "types" / "denoise.ts").read_text(encoding="utf-8")
             for name, enum in (
                 ("DeviceKind", InferenceDevice),
                 ("InferenceDeviceKey", InferenceDeviceKey),
