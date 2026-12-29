@@ -7,6 +7,7 @@ from pathlib import Path
 from src.common import RepositoryRoot, ServiceActionCli, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants, NpuProbe
+from tools.runtime_install.runtime_install_steps import RuntimeInstallSteps
 
 
 class NpuRuntimeInstaller:
@@ -19,7 +20,6 @@ class NpuRuntimeInstaller:
         "Windows now downloads Intel's OpenVINO part. Its licence terms are listed at "
         f"{InferenceConstants.NPU_TERMS_URL}"
     )
-    MSG_STEP_FAILED: str = "Installation step failed"
     MSG_RESTORED: str = "the normal packages were put back"
     MSG_REMOVED: str = "NPU support removed"
     FETCH: str = (
@@ -47,7 +47,7 @@ class NpuRuntimeInstaller:
     def __m_pip(self, *arguments: str) -> list[str]:
         """Return a pip command of this interpreter."""
         try:
-            return [sys.executable, "-m", "pip", *arguments]
+            return RuntimeInstallSteps.s_Pip(sys.executable, *arguments)
         except Exception:
             return []
         finally:
@@ -91,13 +91,14 @@ class NpuRuntimeInstaller:
                     self.m_remove()
                     shown = " ".join(command[: self.SHOWN_COMMAND_WORDS])
                     return ServiceResult.s_Err(
-                        f"{self.MSG_STEP_FAILED}: {shown}; {self.MSG_RESTORED}",
+                        f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {shown}; {self.MSG_RESTORED}",
                         StatusCode.ERROR,
                         False,
                     )
             return ServiceResult.s_Ok(True, InferenceConstants.MSG_WINML_READY)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{self.MSG_STEP_FAILED}: {exc}", StatusCode.ERROR, False)
+            message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {exc}"
+            return ServiceResult.s_Err(message, StatusCode.ERROR, False)
         finally:
             pass
 
@@ -108,7 +109,8 @@ class NpuRuntimeInstaller:
             requirements = str(self.__m_root / "requirements.txt")
             code = self.__m_run(self.__m_pip("install", "-r", requirements))
             if code != 0:
-                return ServiceResult.s_Err(self.MSG_STEP_FAILED, StatusCode.ERROR, False)
+                message = RuntimeInstallSteps.MSG_STEP_FAILED
+                return ServiceResult.s_Err(message, StatusCode.ERROR, False)
             return ServiceResult.s_Ok(True, self.MSG_REMOVED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)

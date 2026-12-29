@@ -15,6 +15,7 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants, InworldRuntimeLocator
 from src.dsp_inference.inworld_child_main import InworldChildMain
 from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
+from tools.runtime_install.runtime_install_steps import RuntimeInstallSteps
 
 
 class InworldRuntimeInstaller(IRuntimeInstaller):
@@ -27,10 +28,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
         "Not enough free disk space "
         f"({InferenceConstants.INWORLD_REQUIRED_FREE_BYTES // (1 << 30)} GB needed)"
     )
-    MSG_STEP_FAILED: str = "Installation step failed"
     MSG_WEIGHTS: str = "Downloaded weights do not match the pinned SHA-256"
-    MSG_INSTALLED: str = "Inworld installed"
-    MSG_REMOVED: str = "Inworld removed"
     MSG_CHECK_LATER: str = (
         ". The speed check did not pass right now (see the line above); the app uses DPDFNet "
         "until it does."
@@ -78,7 +76,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
         try:
             runtime = self.__m_locator.m_get_dir()
             python = str(self.__m_locator.m_python_path())
-            pip = [python, "-m", "pip", "install", "--disable-pip-version-check"]
+            pip = RuntimeInstallSteps.s_Pip(python, "install", "--disable-pip-version-check")
             torch = [
                 f"torch=={InferenceConstants.INWORLD_TORCH}",
                 f"torchaudio=={InferenceConstants.INWORLD_TORCH}",
@@ -118,7 +116,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
                 if self.__m_run(command, online) != 0:
                     shown = " ".join(command[: self.SHOWN_COMMAND_WORDS])
                     return ServiceResult.s_Err(
-                        f"{self.MSG_STEP_FAILED}: {shown}", StatusCode.ERROR, False
+                        f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {shown}", StatusCode.ERROR, False
                     )
             downloads = runtime / InferenceConstants.INWORLD_HF_DIR
             weights = list(downloads.rglob(InferenceConstants.INWORLD_WEIGHTS_FILE))
@@ -136,9 +134,10 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             AtomicFileWriter.s_Write(stamp, expected.encode("utf-8"))
             verified = self.m_verify()
             note = "" if verified.m_is_ok() else self.MSG_CHECK_LATER
-            return ServiceResult.s_Ok(True, self.MSG_INSTALLED + note)
+            return ServiceResult.s_Ok(True, RuntimeInstallSteps.MSG_INWORLD_INSTALLED + note)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{self.MSG_STEP_FAILED}: {exc}", StatusCode.ERROR, False)
+            message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {exc}"
+            return ServiceResult.s_Err(message, StatusCode.ERROR, False)
         finally:
             pass
 
@@ -148,15 +147,15 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             base = (
                 f"{InferenceConstants.INWORLD_LICENSE_URL_PREFIX}{InferenceConstants.INWORLD_COMMIT}"
             )
-            for name in InferenceConstants.INWORLD_LICENSE_FILES:
-                target = self.__m_locator.m_get_dir() / name
-                fetched = self.__m_fetcher.m_fetch_unpinned(f"{base}/{name}", target)
-                if fetched.m_is_err():
-                    message = f"{self.MSG_STEP_FAILED}: {fetched.m_get_message()}"
-                    return ServiceResult.s_Err(message, StatusCode.ERROR, False)
-            return ServiceResult.s_Ok(True, "")
+            folder = self.__m_locator.m_get_dir()
+            files = [
+                (f"{base}/{name}", folder / name, "")
+                for name in InferenceConstants.INWORLD_LICENSE_FILES
+            ]
+            return RuntimeInstallSteps.s_FetchFiles(self.__m_fetcher, files)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{self.MSG_STEP_FAILED}: {exc}", StatusCode.ERROR, False)
+            message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {exc}"
+            return ServiceResult.s_Err(message, StatusCode.ERROR, False)
         finally:
             pass
 
@@ -183,17 +182,13 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
         """Delete the runtime folder, only if it is one of ours."""
         try:
             runtime = self.__m_locator.m_get_dir()
-            if not runtime.is_dir():
-                return ServiceResult.s_Ok(True, self.MSG_REMOVED)
-            if (
-                runtime.name != InferenceConstants.INWORLD_RUNTIME_DIR
-                or not (runtime / InferenceConstants.VENV_CONFIG_FILE).is_file()
-            ):
-                return ServiceResult.s_Err(
-                    f"{InferenceConstants.MSG_NOT_REMOVING} {runtime}", StatusCode.ERROR, False
-                )
-            shutil.rmtree(runtime)
-            return ServiceResult.s_Ok(True, self.MSG_REMOVED)
+            is_ours = (
+                runtime.name == InferenceConstants.INWORLD_RUNTIME_DIR
+                and (runtime / InferenceConstants.VENV_CONFIG_FILE).is_file()
+            )
+            return RuntimeInstallSteps.s_RemoveFolder(
+                runtime, is_ours, RuntimeInstallSteps.MSG_INWORLD_REMOVED
+            )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

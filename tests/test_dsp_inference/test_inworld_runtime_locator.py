@@ -19,6 +19,7 @@ from src.dsp_inference import (
 )
 from src.dsp_nodes.denoise import InworldEngine
 from tools.inworld_runtime import InworldRuntimeInstaller
+from tools.runtime_install.runtime_install_steps import RuntimeInstallSteps
 
 ECHO_CHILD = Path(__file__).resolve().parents[1] / "support" / "hop_child_script" / "__init__.py"
 
@@ -95,7 +96,8 @@ class TestInworldRuntimeLocator:
             assert installer.m_install().m_get_message() == installer.MSG_NO_SPACE
             stamp = runtime / InferenceConstants.INWORLD_STAMP_FILE
             stamp.write_text(json.dumps(InworldRuntimeLocator.s_ExpectedStamp()), encoding="utf-8")
-            assert installer.m_install().m_get_message().startswith(installer.MSG_STEP_FAILED)
+            message = installer.m_install().m_get_message()
+            assert message.startswith(RuntimeInstallSteps.MSG_STEP_FAILED)
         except Exception:
             raise
         finally:

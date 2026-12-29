@@ -512,6 +512,7 @@ simply-voice/
 │   ├── model_fetcher/          # Command line of the explicit model downloads (ModelFetcherCli, SileroModelFetcher)
 │   ├── inworld_runtime/        # Installs the optional Inworld runtime (CUDA on Windows, MLX on a Mac)
 │   ├── npu_runtime/            # Installs the optional Windows ML runtime for an Intel NPU
+│   ├── runtime_install/        # Steps those installers share (RuntimeInstallSteps)
 │   └── vad_training/           # 13-002 ResonantVAD-CNN toolchain (manifest, augmenter, teacher, dataset, model, trainer, ONNX exporter, benchmark, CLI; torch only in the training venv)
 ├── assets/models/              # Downloaded models (Silero VAD, denoise models; not committed)
 ├── tests/                      # unit, golden vectors, smoke, integration, architecture, API tests
