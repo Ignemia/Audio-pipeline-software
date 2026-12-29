@@ -32,3 +32,14 @@ test('a preset replaces the gate times and the knee set by hand and keeps what i
   assert.deepEqual({ hold, release, sidechainEnabled, attack }, { hold: 150, release: 200, sidechainEnabled: true, attack: 7 });
   assert.equal(states.comp.knee, 6);
 });
+
+test('the ceiling and the whisper boost of every preset are the researched ones', () => {
+  // docs/dsp_research/compressor_and_limiter.md, section 7.5: [ceiling, upward boost] in dB.
+  const researched = {
+    close_balanced: [-1.0, 4.0], close_noisy: [-1.0, 2.0], close_construction: [-1.5, 0.0],
+    far_quiet: [-1.0, 5.5], far_noisy: [-1.5, 1.5], broadcast_pro: [-1.0, 4.0],
+  };
+  const used = Object.entries(OVERARCHING_PRESETS).flatMap(([id, { values }]) =>
+    values ? [[id, [values.limiter.ceiling, values.comp.whisperBoost]]] : []);
+  assert.deepEqual(Object.fromEntries(used), researched);
+});
