@@ -23,7 +23,6 @@ export interface PhaseSummary {
   number: number;
   title: string;
   goal: string;
-  milestone_ids: string[];
   done_count: number;
   total_count: number;
 }
@@ -52,8 +51,6 @@ export interface MilestoneDetail {
   focus: string;
   status: MilestoneStatus;
   tasks: MilestoneTask[];
-  done_tasks: number;
-  total_tasks: number;
 }
 
 export interface DeckMetadata {
@@ -136,7 +133,5 @@ export interface CfgMethodDoc {
 
 export interface ClassCfgBundle {
   class_id: string;
-  class_name: string;
-  file: string;
   methods: Record<string, CfgMethodDoc>;
 }

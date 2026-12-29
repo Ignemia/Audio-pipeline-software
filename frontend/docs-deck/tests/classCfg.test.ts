@@ -6,7 +6,7 @@ import './deckHarness.ts';
 
 const { useClassCfg } = await import('../src/composables/useClassCfg.ts');
 
-const bundleOf = (id: string) => ({ class_id: id, class_name: id, file: '', methods: {} });
+const bundleOf = (id: string) => ({ class_id: id, methods: {} });
 
 test('a late answer for the class chosen before is dropped', async () => {
   const chosen = ref('A');

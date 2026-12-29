@@ -3,7 +3,6 @@
 import json
 from pathlib import Path
 
-from tools.docs_extractor.class_edge_builder import ClassEdgeBuilder
 from tools.docs_extractor.class_record import ClassRecord
 from tools.docs_extractor.extractor_constants import ExtractorConstants
 from tools.docs_extractor.file_record import FileRecord
@@ -124,8 +123,11 @@ class DeckBundleWriter:
             out_dir = self.__m_out_dir
             classes = self.__m_classes(files)
             roadmap = RoadmapBundleBuilder()
+            uml = UmlBundlePacker().m_pack(classes)
+            edges = uml["edges"]
+            assert isinstance(edges, list)
             payloads = {
-                out_dir / ExtractorConstants.UML_BUNDLE_FILE: UmlBundlePacker().m_pack(classes),
+                out_dir / ExtractorConstants.UML_BUNDLE_FILE: uml,
                 out_dir / ExtractorConstants.MODULES_BUNDLE_FILE: ModuleBundleBuilder().m_build(
                     files
                 ),
@@ -133,15 +135,13 @@ class DeckBundleWriter:
                     "phase_count": len(roadmap.m_build_phases(plan_data)),
                     "milestone_count": len(roadmap.m_build_milestones(plan_data)),
                     "class_count": sum(record.m_is_class for record in classes),
-                    "edge_count": len(ClassEdgeBuilder().m_build(classes)),
+                    "edge_count": len(edges),
                     "module_count": len({file.m_module for file in files}),
                 },
             }
             for record in classes:
                 payloads[self.__m_cfg_dir / f"{record.m_class_id}.json"] = {
                     "class_id": record.m_class_id,
-                    "class_name": record.m_name,
-                    "file": record.m_file,
                     "methods": {method.m_name: method.m_graph for method in record.m_methods},
                 }
             return {target: self.__m_serialize(payload) for target, payload in payloads.items()}

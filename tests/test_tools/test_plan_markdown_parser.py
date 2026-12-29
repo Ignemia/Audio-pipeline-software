@@ -76,9 +76,13 @@ class TestPlanMarkdownParser:
             assert milestones[-1].m_tasks[0].m_id == "GUI-001"
             named = RoadmapBundleBuilder().m_build_milestones(data)[-1]
             assert (named["id"], named["status"], named["focus"]) == ("m-gui", "in_progress", "fg")
-            assert named["done_tasks"] == 1
+            tasks = named["tasks"]
+            assert isinstance(tasks, list) and [(t["done"], t["total"]) for t in tasks] == [(1, 1)]
             phase = RoadmapBundleBuilder().m_build_phases(data)[0]
-            assert phase["milestone_ids"] == ["m01", "m02", "m03", "m04", "m-gui"]
+            all_milestones = RoadmapBundleBuilder().m_build_milestones(data)
+            of_phase = [m["id"] for m in all_milestones if m["phase_id"] == phase["id"]]
+            assert of_phase == ["m01", "m02", "m03", "m04", "m-gui"]
+            assert phase["total_count"] == 5
         except Exception:
             raise
         finally:

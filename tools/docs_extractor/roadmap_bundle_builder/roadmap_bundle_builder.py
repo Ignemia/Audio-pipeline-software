@@ -11,7 +11,7 @@ class RoadmapBundleBuilder:
     """Adds ids and counts to the phases, milestones and tasks that the page shows."""
 
     def m_build_phases(self, plan: PlanData) -> list[dict[str, object]]:
-        """Return each phase with the ids of its milestones and how many are done."""
+        """Return each phase with how many milestones it has and how many are done."""
         try:
             return [
                 {
@@ -19,7 +19,6 @@ class RoadmapBundleBuilder:
                     "number": phase.m_number,
                     "title": phase.m_title,
                     "goal": phase.m_goal,
-                    "milestone_ids": [item.m_label.lower() for item in phase.m_milestones],
                     "done_count": sum(
                         item.m_status == MilestoneStatus.DONE for item in phase.m_milestones
                     ),
@@ -55,9 +54,8 @@ class RoadmapBundleBuilder:
             pass
 
     def __m_build_milestone(self, milestone: Milestone, phase_id: str) -> dict[str, object]:
-        """Return one milestone; a task counts as done when all of its boxes are ticked."""
+        """Return one milestone with its tasks."""
         try:
-            tasks = [self.__m_build_task(task) for task in milestone.m_tasks]
             return {
                 "id": milestone.m_label.lower(),
                 "label": milestone.m_label,
@@ -65,11 +63,7 @@ class RoadmapBundleBuilder:
                 "title": milestone.m_title,
                 "focus": milestone.m_focus,
                 "status": milestone.m_status,
-                "tasks": tasks,
-                "done_tasks": sum(
-                    bool(task["total"]) and task["done"] == task["total"] for task in tasks
-                ),
-                "total_tasks": len(tasks),
+                "tasks": [self.__m_build_task(task) for task in milestone.m_tasks],
             }
         except Exception:
             raise
