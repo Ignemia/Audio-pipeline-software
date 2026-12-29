@@ -11,22 +11,22 @@ from src.app.app_launch_options import AppLaunchOptions
 from src.app.launch_storage_factory import LaunchStorageFactory
 from src.common import AtomicFileWriter
 from src.config import (
+    DefaultDocumentSource,
     DefaultSettingsFactory,
     EnvironmentConstants,
     RuntimeEnvironmentMode,
     SettingsPathResolver,
-    SettingsSchemaConstants,
     StorageConstants,
 )
 from src.diagnostics import RuntimeLog
 
-SETTINGS = SettingsSchemaConstants.SETTINGS_FILENAME
+SETTINGS = StorageConstants.SETTINGS_FILENAME
 
 
 def Save_Old_Settings(user_folder: Path) -> Path:
     """Leave a settings file in the folder of the former name."""
     try:
-        old = user_folder / SettingsSchemaConstants.FORMER_APP_DIR_NAME
+        old = user_folder / StorageConstants.FORMER_APP_DIR_NAME
         old.mkdir(parents=True)
         (old / SETTINGS).write_text("{}", encoding="utf-8")
         return old
@@ -40,10 +40,10 @@ def Save_Old_Settings(user_folder: Path) -> Path:
 def User_Folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Send every per-user folder of the operating system to a temporary one."""
     try:
-        monkeypatch.setattr(sys, "platform", StorageConstants.PLATFORM_WIN32)
+        monkeypatch.setattr(sys, "platform", "win32")
         monkeypatch.setenv(StorageConstants.ENV_LOCALAPPDATA, str(tmp_path))
-        monkeypatch.delenv(SettingsSchemaConstants.ENV_CONFIG_DIR, raising=False)
-        monkeypatch.delenv(SettingsSchemaConstants.FORMER_ENV_CONFIG_DIR, raising=False)
+        monkeypatch.delenv(StorageConstants.ENV_CONFIG_DIR, raising=False)
+        monkeypatch.delenv(StorageConstants.FORMER_ENV_CONFIG_DIR, raising=False)
         return tmp_path
     except Exception:
         raise
@@ -63,8 +63,10 @@ class TestLaunchMigration:
                 if test_env
                 else RuntimeEnvironmentMode.FULL_WORKSTATION
             )
-            options = AppLaunchOptions(config_dir=config_dir, environment_mode=mode)
-            repo = LaunchStorageFactory(options, tmp_path).m_create_settings_repository()
+            options = AppLaunchOptions(m_config_dir=config_dir, m_environment_mode=mode)
+            repo = LaunchStorageFactory(options, tmp_path).m_create_settings_repository(
+                DefaultDocumentSource()
+            )
             return Path(repo.m_get_location_descriptor())
         except Exception:
             raise
@@ -79,11 +81,11 @@ class TestLaunchMigration:
             document = json.loads(json.dumps(defaults))
             document["global"]["buffer_size"] = 1024
             scope = EnvironmentConstants.TEST_ENV_CONFIG_SUBDIR if test_env else ""
-            old = user_folder / SettingsSchemaConstants.FORMER_APP_DIR_NAME / scope
+            old = user_folder / StorageConstants.FORMER_APP_DIR_NAME / scope
             old.mkdir(parents=True)
             (old / SETTINGS).write_text(json.dumps(document), encoding="utf-8")
             location = self.s_Location(user_folder, test_env)
-            expected = user_folder / SettingsSchemaConstants.APP_DIR_NAME / scope / SETTINGS
+            expected = user_folder / StorageConstants.APP_DIR_NAME / scope / SETTINGS
             assert location == expected.resolve()
             assert json.loads(location.read_text("utf-8"))["global"]["buffer_size"] == 1024
         except Exception:
@@ -117,11 +119,11 @@ class TestLaunchMigration:
             Save_Old_Settings(user_folder)
             chosen = user_folder / "chosen"
             assert self.s_Location(user_folder, config_dir=chosen).parent == chosen.resolve()
-            monkeypatch.setenv(SettingsSchemaConstants.FORMER_ENV_CONFIG_DIR, str(chosen))
+            monkeypatch.setenv(StorageConstants.FORMER_ENV_CONFIG_DIR, str(chosen))
             assert self.s_Location(user_folder).parent == chosen.resolve()
             assert not chosen.exists()
             newer = user_folder / "newer"
-            monkeypatch.setenv(SettingsSchemaConstants.ENV_CONFIG_DIR, str(newer))
+            monkeypatch.setenv(StorageConstants.ENV_CONFIG_DIR, str(newer))
             assert SettingsPathResolver.s_ResolveConfigDir() == newer.resolve()
         except Exception:
             raise
@@ -163,7 +165,8 @@ class TestLaunchMigration:
                 monkeypatch.setattr(AtomicFileWriter, "s_Write", staticmethod(Fail_Write))
             self.s_Location(user_folder)
             assert [level for level, _ in logged] == ["error" if fails else "info"]
-            assert logged[0][1] in capsys.readouterr().out
+            console = capsys.readouterr()
+            assert logged[0][1] in (console.err if fails else console.out)
         except Exception:
             raise
         finally:
@@ -174,7 +177,7 @@ class TestLaunchMigration:
     ) -> None:
         """When former folder has no settings, an unreadable new folder does not fall back to it."""
         try:
-            current = user_folder / SettingsSchemaConstants.APP_DIR_NAME
+            current = user_folder / StorageConstants.APP_DIR_NAME
             current.mkdir(parents=True)
             real_stat = Path.stat
             real_lstat = Path.lstat
@@ -240,11 +243,11 @@ class TestLaunchMigration:
                 patch.setattr(AtomicFileWriter, "s_Write", staticmethod(Fail_On_Marker))
                 patch.setattr(RuntimeLog, "s_Warning", staticmethod(Capture_Warning))
                 chosen_path = self.s_Location(user_folder)
-            expected = (user_folder / SettingsSchemaConstants.APP_DIR_NAME / SETTINGS).resolve()
+            expected = (user_folder / StorageConstants.APP_DIR_NAME / SETTINGS).resolve()
             assert chosen_path == expected
             assert len(warnings_logged) == 1
             assert "could not be marked" in warnings_logged[0]
-            assert warnings_logged[0] in capsys.readouterr().out
+            assert warnings_logged[0] in capsys.readouterr().err
         except Exception:
             raise
         finally:

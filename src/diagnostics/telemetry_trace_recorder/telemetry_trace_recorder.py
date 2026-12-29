@@ -1,17 +1,18 @@
-"""10 Hz JSON-lines telemetry trace plus a recent-packet buffer for capture manifests."""
+"""JSON-lines telemetry trace (TRACE_RATE_HZ) plus a recent-packet buffer for capture manifests."""
 
 import json
 import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from src.common import WorkerThread
+from src.common import PeriodicWorker, UtcClock
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory
+from src.diagnostics.first_error_log import FirstErrorLog
+from src.diagnostics.process_load_sample import ProcessLoadSample
 from src.diagnostics.runtime_log import RuntimeLog
 from src.visualizer import ITelemetryPacketSource
 
@@ -28,24 +29,28 @@ class TelemetryTraceRecorder:
         trace_dir: Path,
         rate_hz: float = DiagnosticsConstants.TRACE_RATE_HZ,
         max_bytes: int = DiagnosticsConstants.TRACE_MAX_BYTES,
-        recent_capacity: int = DiagnosticsConstants.TRACE_RECENT_CAPACITY,
-        extra: Callable[[], dict[str, Any]] | None = None,
+        read_load: Callable[[], ProcessLoadSample | None] | None = None,
+        run_stamp: str | None = None,
     ) -> None:
         """Bind the packet source and output directory; no file is created until the first line."""
         try:
             self.__m_source: ITelemetryPacketSource = source
             self.__m_dir: Path = trace_dir
-            self.__m_extra: Callable[[], dict[str, Any]] | None = extra
-            self.__m_period_s: float = 1.0 / max(0.1, rate_hz)
+            self.__m_read_load: Callable[[], ProcessLoadSample | None] | None = read_load
             self.__m_max_bytes: int = max(1, max_bytes)
-            self.__m_recent: deque[dict[str, Any]] = deque(maxlen=max(1, recent_capacity))
+            self.__m_recent: deque[dict[str, Any]] = deque(
+                maxlen=DiagnosticsConstants.TRACE_RECENT_CAPACITY
+            )
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_path: Path | None = None
             self.__m_size: int = 0
             self.__m_capped: bool = False
             self.__m_last_stamp: int = -1
-            self.__m_worker: WorkerThread = WorkerThread(self.THREAD_NAME, self.__m_run)
-            self.__m_stamp: str = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+            self.__m_errors: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.PROBE)
+            self.__m_worker: PeriodicWorker = PeriodicWorker(
+                self.THREAD_NAME, 1.0 / max(0.1, rate_hz), self.__m_record_latest
+            )
+            self.__m_stamp: str = run_stamp or RuntimeLog.s_MakeStamp()
         except Exception:
             raise
         finally:
@@ -54,27 +59,28 @@ class TelemetryTraceRecorder:
     def m_poll_once(self, now_ns: int) -> bool:
         """Record the newest packet when it is new; return True when a packet was recorded."""
         try:
-            res = self.__m_source.m_pop_latest()
+            res = self.__m_source.m_get_latest()
             packet = res.m_get_data()
             if res.m_is_err() or packet is None:
                 return False
-            stamp = packet.m_get_timestamp_ns()
+            stamp = packet.m_timestamp_ns
             if stamp == self.__m_last_stamp:
                 return False
             self.__m_last_stamp = stamp
             record: dict[str, Any] = {
-                "t": datetime.now(UTC).isoformat(timespec="milliseconds"),
+                "t": UtcClock.s_NowIso("milliseconds"),
                 "mono_ns": now_ns,
                 "data": packet.m_to_dict(),
             }
-            extra = self.__m_extra() if self.__m_extra is not None else {}
-            if extra:
-                record["load"] = extra
+            load = self.__m_read_load() if self.__m_read_load is not None else None
+            if load is not None:
+                record["load"] = load.m_to_dict()
             with self.__m_lock:
                 self.__m_recent.append(record)
             self.__m_write_line(record)
             return True
-        except Exception:
+        except Exception as exc:
+            self.__m_errors.m_report("The telemetry trace could not record a packet", exc)
             return False
         finally:
             pass
@@ -112,7 +118,7 @@ class TelemetryTraceRecorder:
         """Return a copy of the buffered records newer than (or at) the mark."""
         try:
             with self.__m_lock:
-                return [r for r in self.__m_recent if r["mono_ns"] >= since_mono_ns]
+                return [record for record in self.__m_recent if record["mono_ns"] >= since_mono_ns]
         except Exception:
             return []
         finally:
@@ -136,12 +142,10 @@ class TelemetryTraceRecorder:
         finally:
             pass
 
-    def __m_run(self) -> bool:
-        """Thread body: poll at the configured rate until stopped."""
+    def __m_record_latest(self) -> bool:
+        """Thread step: record the newest packet with the present time."""
         try:
-            while not self.__m_worker.m_wait_for_stop(self.__m_period_s):
-                self.m_poll_once(time.perf_counter_ns())
-            return True
+            return self.m_poll_once(time.perf_counter_ns())
         except Exception:
             return False
         finally:

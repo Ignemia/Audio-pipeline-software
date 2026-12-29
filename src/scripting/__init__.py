@@ -1,4 +1,4 @@
-"""Simply Voice custom Python DSP scripting sandbox package."""
+"""Placeholder for the planned DSP scripting sandbox; it holds only package information."""
 
 from src.scripting.scripting_package_info import ScriptingPackageInfo
 

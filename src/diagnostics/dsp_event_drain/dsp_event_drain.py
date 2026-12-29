@@ -4,15 +4,22 @@ import threading
 import time
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
-from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
+from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log import RuntimeLog
-from src.dsp_core import DspEventCatalog, DspEventCode, DspLog
+from src.dsp_core import (
+    DecodedDspEvent,
+    DspEvent,
+    DspEventCatalog,
+    DspEventCode,
+    DspLog,
+    DspLogSeverity,
+    TimeUnitConstants,
+)
 
 
 class DspEventDrain:
     """Drains DspLog's event ring, formats via DspEventCatalog, limits floods per (code, node)."""
 
-    NS_PER_S: int = 1_000_000_000
     DRAIN_BATCH: int = 1024
     MAX_BATCHES: int = 16
     WINDOW_START_IDX: int = 0
@@ -25,8 +32,6 @@ class DspEventDrain:
         try:
             self.__m_max: int = max(1, max_per_second)
             self.__m_windows: dict[tuple[int, int], list[int]] = {}
-            self.__m_drained: int = 0
-            self.__m_suppressed: int = 0
             self.__m_seen_ring_drops: int = 0
             self.__m_lock: threading.Lock = threading.Lock()
         except Exception:
@@ -45,18 +50,23 @@ class DspEventDrain:
             pass
 
     def __m_emit(
-        self, severity: int, message: str, name: str, exc: BaseException | None, event_ns: int = 0
+        self,
+        severity: DspLogSeverity,
+        message: str,
+        name: str,
+        exc: BaseException | None,
+        event_ns: int = 0,
     ) -> bool:
         """Write one DSP-category entry without a call stack (the audio thread is gone by now)."""
         try:
             return RuntimeLog.s_Write(
-                RuntimeLogSeverity(severity),
+                severity,
                 message,
                 RuntimeEventCategory.DSP,
                 {"component": name},
                 exc,
-                -1,
-                event_ns,
+                event_mono_ns=event_ns,
+                location=RuntimeLog.LOCATION_DEFERRED,
             )
         except Exception:
             return False
@@ -75,7 +85,7 @@ class DspEventDrain:
             text = self.SUMMARY_TEMPLATE.format(
                 name=name, count=suppressed_count, code=self.c_CodeName(code)
             )
-            return self.__m_emit(int(severity), text, name, None)
+            return self.__m_emit(severity, text, name, None)
         except Exception:
             return False
         finally:
@@ -97,43 +107,40 @@ class DspEventDrain:
             written = DspLog.s_DrainDeferred()
             now = time.perf_counter_ns() if now_ns is None else now_ns
             ring = DspLog.s_GetEventRing()
-            events: list[tuple[int, int, float, float, int]] = []
+            events: list[DspEvent] = []
             for _ in range(self.MAX_BATCHES):
                 batch = ring.m_drain(self.DRAIN_BATCH)
                 if not batch:
                     break
                 events.extend(batch)
-            for code, slot, a, b, t_ns in events:
-                is_exception = code == DspEventCode.NODE_EXCEPTION and b >= 0
-                exc_obj = DspLog.s_GetObjectRing().m_take(int(b)) if is_exception else None
-                exc = exc_obj if isinstance(exc_obj, BaseException) else None
-                key = (code, slot)
+            for event in events:
+                key = (event.m_code, event.m_slot)
+                t_ns = event.m_timestamp_ns
                 window = self.__m_windows.get(key)
-                if window is None or t_ns - window[self.WINDOW_START_IDX] >= self.NS_PER_S:
+                window_ns = TimeUnitConstants.NS_PER_SEC
+                if window is None or t_ns - window[self.WINDOW_START_IDX] >= window_ns:
                     if window is not None and self.__m_summary(key, window):
                         written += 1
                     window = [t_ns, 0, 0]
                     self.__m_windows[key] = window
                 if window[self.WINDOW_EMITTED_IDX] >= self.__m_max:
                     window[self.WINDOW_SUPPRESSED_IDX] += 1
-                    self.__m_suppressed += 1
                     continue
                 window[self.WINDOW_EMITTED_IDX] += 1
-                severity, template = DspEventCatalog.s_Get(code)
-                name = DspLog.s_GetComponents().m_get_name(slot)
-                text = template.format(a=a, b=b, code=code)
-                if self.__m_emit(int(severity), f"{name}: {text}", name, exc, t_ns):
+                shown = DecodedDspEvent.s_Decode(event, DspLog.s_GetComponents())
+                name = shown.m_component
+                text = f"{name}: {shown.m_text}"
+                if self.__m_emit(shown.m_severity, text, name, shown.m_exception, t_ns):
                     written += 1
-                self.__m_drained += 1
             for key, window in list(self.__m_windows.items()):
-                if now - window[self.WINDOW_START_IDX] >= self.NS_PER_S:
+                if now - window[self.WINDOW_START_IDX] >= TimeUnitConstants.NS_PER_SEC:
                     if self.__m_summary(key, window):
                         written += 1
                     del self.__m_windows[key]
-            dropped = ring.m_get_dropped() + DspLog.s_GetObjectRing().m_get_dropped()
+            dropped = ring.m_get_dropped() + DspLog.s_GetDeferredDropped()
             if dropped > self.__m_seen_ring_drops:
                 RuntimeLog.s_Warning(
-                    f"DSP event rings dropped {dropped - self.__m_seen_ring_drops} event(s)",
+                    f"DSP logging dropped {dropped - self.__m_seen_ring_drops} event(s)",
                     RuntimeEventCategory.DSP,
                     total=dropped,
                 )
@@ -141,14 +148,5 @@ class DspEventDrain:
             return written
         except Exception:
             return 0
-        finally:
-            pass
-
-    def m_get_counts(self) -> dict[str, int]:
-        """Return drained and suppressed totals for the status endpoint."""
-        try:
-            return {"drained": self.__m_drained, "suppressed": self.__m_suppressed}
-        except Exception:
-            return {}
         finally:
             pass
