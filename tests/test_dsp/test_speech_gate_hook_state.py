@@ -205,13 +205,15 @@ class TestSpeechGateHookState:
         try:
             node = self.c_SpeakingNode()
             assert node.m_get_vad_snapshot().m_active is True
+            spoken: list[VoiceActivityEvent] = []
+            node.m_consume_vad_events(spoken, 64)
+            assert spoken and spoken[-1].m_active is True
             node.m_set_enabled(False)
             for _ in range(8):
                 node.m_process(H.s_Tone(0.01)[:128])
             events: list[VoiceActivityEvent] = []
             node.m_consume_vad_events(events, 64)
-            assert [e.m_active for e in events][-1:] == [False]
-            assert not any(e.m_active for e in events[events.index(events[-1]) :])
+            assert events and not any(e.m_active for e in events)
             snapshot = node.m_get_vad_snapshot()
             assert snapshot.m_active is False and snapshot.m_state == VoiceActivityState.SILENT
         except Exception:
