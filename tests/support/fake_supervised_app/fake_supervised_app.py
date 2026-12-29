@@ -59,7 +59,7 @@ class FakeSupervisedApp:
         finally:
             pass
 
-    def m_stop(self) -> ServiceResult[bool]:
+    def m_stop_parts(self) -> ServiceResult[bool]:
         """Count."""
         try:
             self.m_stops += 1

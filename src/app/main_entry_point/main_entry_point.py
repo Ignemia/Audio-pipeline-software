@@ -22,6 +22,7 @@ class MainEntryPoint:
     @staticmethod
     def s_Execute(raw_argv: list[str]) -> int:
         """Parse arguments and launch application lifecycle."""
+        launcher: ApplicationLauncher | None = None
         supervisor: DenoiseSupervisor | None = None
         try:
             parse_res = CliArgumentParserService.s_ParseArguments(raw_argv[1:])
@@ -46,6 +47,8 @@ class MainEntryPoint:
             if supervisor is not None:
                 supervisor.m_stop()
                 supervisor.m_wait_until_ended()
+            if launcher is not None:
+                launcher.m_close_log()  # last: a restart that fails is still written
 
     @staticmethod
     def c_BuildSupervisor(launcher: ApplicationLauncher, can_restart: bool) -> DenoiseSupervisor:
@@ -75,7 +78,7 @@ class MainEntryPoint:
 
             restart = AppRestartService(
                 save=lambda: store.m_flush_now().m_is_ok(),  # or the old model comes back
-                stop=lambda: launcher.m_stop().m_is_ok(),
+                stop=lambda: launcher.m_stop_parts().m_is_ok(),
                 launch=AppRestartService.s_Launch,
                 leave=leave,
                 is_closing=launcher.m_is_stop_requested,

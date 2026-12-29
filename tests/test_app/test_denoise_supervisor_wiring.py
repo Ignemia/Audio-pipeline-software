@@ -61,7 +61,7 @@ class TestDenoiseSupervisorWiring:
         try:
             self.m_node = DenoiseHarness.s_Make(self.m_factory)
             self.m_app: FakeSupervisedApp = FakeSupervisedApp(self.m_node)
-            flush, stop = self.m_app.m_store.m_flush_now, self.m_app.m_stop
+            flush, stop = self.m_app.m_store.m_flush_now, self.m_app.m_stop_parts
 
             def flush_noted() -> ServiceResult[bool]:
                 """Save and note it."""
@@ -84,7 +84,7 @@ class TestDenoiseSupervisorWiring:
                     pass
 
             monkeypatch.setattr(self.m_app.m_store, "m_flush_now", flush_noted)
-            monkeypatch.setattr(self.m_app, "m_stop", stop_noted)
+            monkeypatch.setattr(self.m_app, "m_stop_parts", stop_noted)
             return True
         except Exception:
             raise

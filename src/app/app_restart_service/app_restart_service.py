@@ -95,6 +95,7 @@ class AppRestartService:
         """
         try:
             command = [sys.executable, *sys.orig_argv[1:]]
+            RuntimeLog.s_Flush()  # off Windows nothing of this process runs afterwards
             for _ in range(AppRestartConstants.LAUNCH_ATTEMPTS):
                 try:
                     if sys.platform != "win32":

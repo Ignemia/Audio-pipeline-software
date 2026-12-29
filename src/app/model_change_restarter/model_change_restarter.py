@@ -4,6 +4,7 @@ import time
 
 from src.app.app_restart_constants import AppRestartConstants
 from src.app.app_restart_service import AppRestartService
+from src.app.console_notice import ConsoleNotice
 from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.config import ISettingsReader
 from src.diagnostics import FirstErrorLog, RuntimeEventCategory, RuntimeLog
@@ -57,7 +58,7 @@ class ModelChangeRestarter:
             if result.m_is_err():
                 self.__m_refused = choice  # one attempt per choice
                 self.__m_refusal = result.m_get_message()
-                RuntimeLog.s_Error(self.__m_refusal)
+                ConsoleNotice.s_Problem(self.__m_refusal)
                 self.__m_report_problem(self.__m_refusal)
                 return False
             took = time.monotonic() - started

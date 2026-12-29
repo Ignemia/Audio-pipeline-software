@@ -8,12 +8,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.app import MainEntryPoint, StopSignalListener
+from src.app import AppRestartService, MainEntryPoint, StopSignalListener
 from src.app.application_launcher import application_launcher
 from src.app.enums import AppExitCode
 from src.app.main_entry_point import main_entry_point
 from src.audio import DeviceDiscoveryService
+from src.diagnostics import RuntimeLog
 from tests.support.launcher_rig import LauncherRig
+
+BUILD_SUPERVISOR = MainEntryPoint.c_BuildSupervisor  # of the app: the tests replace it
 
 
 class TestMainEntryPoint:
@@ -49,7 +52,10 @@ class TestMainEntryPoint:
         try:
             assert options is not None
             self.m_note("launcher built")
-            return SimpleNamespace(m_run_blocking=lambda: self.m_note("run") and self.m_run())
+            return SimpleNamespace(
+                m_run_blocking=lambda: self.m_note("run") and self.m_run(),
+                m_close_log=lambda: self.m_note("log closed"),
+            )
         except Exception:
             raise
         finally:
@@ -108,6 +114,7 @@ class TestMainEntryPoint:
                 "run",
                 "supervisor stopped",
                 "supervisor ended",
+                "log closed",
             ]
             assert self.m_can_restart is can_restart
         except Exception:
@@ -121,7 +128,8 @@ class TestMainEntryPoint:
         try:
             self.m_run = self.c_Fail if does_raise else lambda: AppExitCode.FAILED
             assert MainEntryPoint.s_Execute(["main.py"]) == 1
-            assert self.m_calls[-3:] == ["run", "supervisor stopped", "supervisor ended"]
+            ends = ["supervisor stopped", "supervisor ended", "log closed"]
+            assert self.m_calls[-4:] == ["run", *ends]
         except Exception:
             raise
         finally:
@@ -213,6 +221,30 @@ class TestMainEntryPoint:
             monkeypatch.setattr(DeviceDiscoveryService, "m_scan_devices", press_and_scan)
             assert rig.m_launcher.m_run_blocking() == AppExitCode.OK
             assert rig.m_streams.m_open_count == 0 and rig.m_server is None
+        except Exception:
+            raise
+        finally:
+            rig.m_launcher.m_stop()
+
+    def test_a_restart_that_fails_after_the_stop_is_still_logged(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The app is gone then; the log is where the user can find out why."""
+        rig = LauncherRig(tmp_path, monkeypatch)
+        try:
+            services: list[AppRestartService] = []
+            monkeypatch.setattr(
+                main_entry_point,
+                "ModelChangeRestarter",
+                lambda _graph, _store, restart, _can_restart: services.append(restart),
+            )
+            monkeypatch.setattr(AppRestartService, "s_Launch", lambda: False)
+            BUILD_SUPERVISOR(rig.m_launcher, True)
+            assert rig.m_launcher.m_start().m_is_ok()
+            assert services[0].m_request_restart("another model").m_is_err()
+            assert not rig.m_launcher.m_get_audio_engine().m_is_running()
+            assert RuntimeLog.s_Error("The app could not start again")
+            assert rig.m_launcher.m_close_log() and not RuntimeLog.s_Error("too late")
         except Exception:
             raise
         finally:

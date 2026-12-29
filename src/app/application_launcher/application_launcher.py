@@ -329,16 +329,37 @@ class ApplicationLauncher:
             pass
 
     def m_stop(self) -> ServiceResult[bool]:
-        """Stop the app; a second stop waits for the first and finds nothing left to do."""
+        """Stop every part of the app and close the log."""
+        try:
+            return self.m_stop_parts()
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STOP_ERR}: {exc}", data=False)
+        finally:
+            self.m_close_log()
+
+    def m_close_log(self) -> bool:
+        """Stop the probes and write the log for the last time (idempotent)."""
+        try:
+            return self.__m_diagnostics.m_stop()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_stop_parts(self) -> ServiceResult[bool]:
+        """Stop everything but the log: a restart has more to say.
+
+        A second stop waits for the first and finds nothing left to do.
+        """
         try:
             with self.__m_stop_lock:
-                return self.__m_stop_parts()
+                return self.__m_stop_in_order()
         except Exception as exc:
             return ServiceResult.s_Err(f"{LauncherConstants.MSG_STOP_ERR}: {exc}", data=False)
         finally:
             pass
 
-    def __m_stop_parts(self) -> ServiceResult[bool]:
+    def __m_stop_in_order(self) -> ServiceResult[bool]:
         """Stop the HTTP server, the recording and the engine, then write the settings.
 
         The server goes first: a request in between would start the engine again. The result
@@ -364,7 +385,7 @@ class ApplicationLauncher:
         except Exception as exc:
             return ServiceResult.s_Err(f"{LauncherConstants.MSG_STOP_ERR}: {exc}", data=False)
         finally:
-            self.__m_diagnostics.m_stop()
+            pass
 
     def __m_end_after_signal(self) -> int:
         """Stop the app because a signal asked for it."""
