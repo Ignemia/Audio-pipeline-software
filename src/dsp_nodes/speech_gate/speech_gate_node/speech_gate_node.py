@@ -25,6 +25,7 @@ from src.dsp_core import (
 )
 from src.dsp_math import BypassCrossfader, DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import GateOutputMode
+from src.dsp_nodes.speech_gate.gate_detector_settings import GateDetectorSettings
 from src.dsp_nodes.speech_gate.gate_output_stage import GateOutputStage
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
@@ -33,8 +34,6 @@ from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
     Sgate_Gate_Target,
     Sgate_Initial_Open,
     Sgate_Refused,
-    Sgate_Switch_Detector,
-    Sgate_Sync_Detector,
 )
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
@@ -69,6 +68,9 @@ class SpeechGateNode(
             self.__m_cfg: SpeechGateParameterConfig = SpeechGateParameterConfig()
             self.__m_cfg.m_restore_defaults(self.m_parameters)
             self.__m_engine: SpeechDecisionEngine = SpeechDecisionEngine(runner, self.__m_cfg)
+            self.__m_detector: GateDetectorSettings = GateDetectorSettings(
+                self.__m_engine, self.__m_cfg, self.m_parameters
+            )
             self.__m_lazy_async: bool = False
             self.__m_bypass_released: bool = False
             self.__m_output: GateOutputStage = GateOutputStage()
@@ -137,7 +139,7 @@ class SpeechGateNode(
     ) -> ServiceResult[bool]:
         """Change backend and modelPath of a valid batch together, then apply the batch."""
         try:
-            res = Sgate_Switch_Detector(self.__m_engine, self.__m_cfg, self.m_parameters, params)
+            res = self.__m_detector.m_switch(params)
             return res if res.m_is_err() else super().m_apply_batch_changes(params, enabled, mode)
         except Exception as exc:
             return Sgate_Refused(f"{SpeechGateConstants.MSG_PARAM_FAILED}: {exc}")
@@ -151,9 +153,7 @@ class SpeechGateNode(
             if check.m_is_err():
                 return check.m_as_error(False)
             normalized = check.m_get_data()
-            switched = Sgate_Switch_Detector(  # does nothing for the other keys
-                self.__m_engine, self.__m_cfg, self.m_parameters, {param_name: normalized}
-            )
+            switched = self.__m_detector.m_switch({param_name: normalized})  # other keys: none
             if switched.m_is_err():
                 return switched
             old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
@@ -176,13 +176,10 @@ class SpeechGateNode(
     def m_restore_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Saved value: a detector whose model is missing stays selected and runs its fallback."""
         try:
-            if param_name not in (SpeechGateParamKeys.BACKEND, SpeechGateParamKeys.MODEL_PATH):
+            if not self.__m_detector.m_owns(param_name):
                 return super().m_restore_parameter(param_name, value)
-            saved = {param_name: value}
             self.m_bump_param_version()
-            return Sgate_Switch_Detector(
-                self.__m_engine, self.__m_cfg, self.m_parameters, saved, is_restored=True
-            )
+            return self.__m_detector.m_switch({param_name: value}, is_restored=True)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -246,8 +243,7 @@ class SpeechGateNode(
         """Copy parameters only; the detector warms up again when it or the audio path changed."""
         try:
             old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
-            wanted, own = source.m_get_all_parameters(), self.m_parameters
-            restored = Sgate_Sync_Detector(self.__m_engine, self.__m_cfg, own, wanted)
+            restored = self.__m_detector.m_sync(source.m_get_all_parameters())
             copied = super().m_sync_from(source)
             moved = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry
             return (not moved or self.__m_engine.m_restart()) and copied and restored
