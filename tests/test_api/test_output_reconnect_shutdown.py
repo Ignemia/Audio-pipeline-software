@@ -2,6 +2,7 @@
 
 import threading
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -183,3 +184,25 @@ class TestOutputReconnectShutdown:
             raise
         finally:
             pass
+
+    def test_an_error_while_reopening_fails_the_pass(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Both outputs get their turn, then the pass raises; a routing request only says no."""
+        rig = OutputRoutingRig()
+        try:
+            rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
+            bus = rig.m_engine.m_get_output_bus()
+            opened: list[str] = []
+            for name, sink in (("master", bus.m_get_master()), ("monitor", bus.m_get_monitor())):
+                monkeypatch.setattr(sink, "m_is_retryable", lambda: True)
+                monkeypatch.setattr(sink, "m_close", lambda name=name: opened.append(name) or True)
+            broken = MagicMock(side_effect=OSError("no such stream"))
+            monkeypatch.setattr(bus.m_get_master(), "m_is_open_on", broken)
+            with pytest.raises(RuntimeError, match="no such stream"):
+                rig.m_routing.m_retry_failed()
+            assert opened == ["monitor"]
+            assert not rig.m_routing.m_apply_master()
+            monkeypatch.undo()
+        except Exception:
+            raise
+        finally:
+            rig.m_close()

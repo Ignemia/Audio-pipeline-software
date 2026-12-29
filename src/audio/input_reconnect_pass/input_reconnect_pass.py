@@ -186,12 +186,23 @@ class InputReconnectPass:
                 try:
                     return self.__m_run_refresh(scan_devices)
                 finally:
-                    if status in (AudioEngineStatus.RUNNING, AudioEngineStatus.INPUT_LOST):
-                        self.__m_reopen_lost()
-                    elif self.__m_engine.m_is_start_owed():
-                        self.__m_start_owed()
+                    self.__m_reopen_after_refresh(status)
         except Exception as exc:
             raise RuntimeError(f"Device refresh failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_reopen_after_refresh(self, former_status: AudioEngineStatus) -> bool:
+        """Open the microphone again; a failure is logged, and the refresh keeps its own result."""
+        try:
+            if former_status in (AudioEngineStatus.RUNNING, AudioEngineStatus.INPUT_LOST):
+                return self.__m_reopen_lost()
+            return self.__m_engine.m_is_start_owed() and self.__m_start_owed()
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                InputReconnectConstants.MSG_REOPEN_FAILED, RuntimeEventCategory.DEVICE, exc=exc
+            )
+            return False
         finally:
             pass
 
@@ -245,7 +256,10 @@ class InputReconnectPass:
             pass
 
     def __m_start_owed(self) -> bool:
-        """Start on the saved microphone, or on the default one when that is not there."""
+        """Start on the saved microphone, or on the default one when that is not there.
+
+        False when there is none or it does not open; an error raises.
+        """
         try:
             if self.__m_engine.m_is_running():  # a request started it during the scan
                 return True
@@ -269,7 +283,7 @@ class InputReconnectPass:
             )
             return True
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -311,7 +325,10 @@ class InputReconnectPass:
             pass
 
     def __m_reopen_lost(self) -> bool:
-        """Find the lost mic by name in the current device list and restart the engine on it."""
+        """Find the lost mic by name in the current device list and restart the engine on it.
+
+        False when it is absent or does not open; an error raises.
+        """
         try:
             if not self.__m_follow_choice_of_scan():
                 return True
@@ -336,14 +353,15 @@ class InputReconnectPass:
             self.__m_lost_name = ""
             return True
         except Exception:
-            return False
+            raise
         finally:
             pass
 
     def __m_reopen_on(self, device: AudioDeviceInfo) -> bool:
         """Restart the engine on device's new index; back to INPUT_LOST when it fails.
 
-        An engine that never started stays failed instead, and its start is still owed.
+        An engine that never started stays failed instead, and its start is still owed. An error
+        raises.
         """
         try:
             cfg = self.__m_engine.m_get_config()
@@ -367,6 +385,6 @@ class InputReconnectPass:
             )
             return False
         except Exception:
-            return False
+            raise
         finally:
             pass

@@ -3,6 +3,7 @@
 import threading
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -14,6 +15,7 @@ from src.audio import (
     ReconfigureOutcome,
 )
 from src.config import SettingsDocumentEditor
+from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.mic_reconnect_rig import MicReconnectRig
@@ -439,6 +441,28 @@ class TestInputReconnectPass:
             monkeypatch.setattr(rig.m_engine, "m_get_status", Break_Status)
             with pytest.raises(RuntimeError, match="engine gone"):
                 rig.m_pass.m_run()
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
+    def test_an_error_while_reopening_fails_the_pass_but_not_a_refresh(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The supervisor hears of the error; a refresh logs it and still brings its list."""
+        rig = MicReconnectRig(tmp_path)
+        logged: list[BaseException | None] = []
+        try:
+            assert self.s_LoseMic(rig)
+            broken = MagicMock(side_effect=OSError("no such stream"))
+            monkeypatch.setattr(rig.m_engine, "m_reopen_input", broken)
+            with pytest.raises(RuntimeError, match="no such stream"):
+                rig.m_pass.m_run()
+            monkeypatch.setattr(
+                RuntimeLog, "s_Error", lambda *_args, exc=None, **_fields: logged.append(exc)
+            )
+            assert rig.m_pass.m_run_refresh(self.c_Scan(rig, "same")).m_is_ok()
+            assert [str(exc) for exc in logged] == ["no such stream"]
         except Exception:
             raise
         finally:

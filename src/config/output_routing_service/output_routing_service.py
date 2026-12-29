@@ -112,7 +112,8 @@ class OutputRoutingService:
     ) -> bool:
         """Open sink on the named device at the engine rate/block; keep it if already open there.
 
-        A capture-only device reports error with the reason; an absent one reports missing.
+        A capture-only device reports error with the reason; an absent one reports missing. An
+        error raises.
         """
         try:
             device = self.__m_find_output(name, allow_default)
@@ -127,12 +128,21 @@ class OutputRoutingService:
             opened = sink.m_open(device.m_index, device.m_name, rate, block)
             return opened.m_is_ok()
         except Exception:
-            return False
+            raise
         finally:
             pass
 
     def m_apply_master(self) -> bool:
         """Open, close or mark missing the master-output stream; a no-op after m_shutdown."""
+        try:
+            return self.__m_route_master()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_route_master(self) -> bool:
+        """Do the work of m_apply_master; an error raises."""
         try:
             if self.__m_shut_down:
                 return False
@@ -142,12 +152,21 @@ class OutputRoutingService:
                 return sink.m_close()
             return self.__m_open_sink(sink, dest, allow_default=False)
         except Exception:
-            return False
+            raise
         finally:
             pass
 
     def m_apply_monitor(self) -> bool:
         """Point the engine monitor at the browser page or a server device; no-op after shutdown."""
+        try:
+            return self.__m_route_monitor()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_route_monitor(self) -> bool:
+        """Do the work of m_apply_monitor; an error raises."""
         try:
             if self.__m_shut_down:
                 return False
@@ -170,7 +189,7 @@ class OutputRoutingService:
                 return sink.m_close() and is_moved
             return self.__m_open_sink(sink, self.__m_monitor_name, allow_default=True) and is_moved
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -234,7 +253,7 @@ class OutputRoutingService:
         A sink needs it when its open failed or its device stopped the stream. A recording
         device, a missing device or no destination is never retried. Returns 0 when all is well
         and after m_shutdown, so a pass that was blocked on the gate never reopens a sink.
-        A pass that fails raises.
+        A pass that fails raises, after both outputs had their turn.
         The count is of attempts, not failures: a successful reopen still counts as 1.
         """
         try:
@@ -243,15 +262,22 @@ class OutputRoutingService:
                     return 0
                 bus = self.__m_engine.m_get_output_bus()
                 attempted = 0
+                errors: list[Exception] = []
                 pairs = (
-                    (bus.m_get_master(), self.m_apply_master),
-                    (bus.m_get_monitor(), self.m_apply_monitor),
+                    (bus.m_get_master(), self.__m_route_master),
+                    (bus.m_get_monitor(), self.__m_route_monitor),
                 )
                 for sink, apply_sink in pairs:
                     sink.m_close_if_stopped()
                     if sink.m_is_retryable():
                         attempted += 1
-                        apply_sink()
+                        try:
+                            apply_sink()
+                        except Exception as exc:  # the other output still gets its turn
+                            errors.append(exc)
+                if errors:
+                    reasons = "; ".join(str(error) for error in errors)
+                    raise RuntimeError(reasons) from errors[0]
                 return attempted
         except Exception as exc:  # the supervisor backs off on it
             raise RuntimeError(f"Output reconnect pass failed: {exc}") from exc
