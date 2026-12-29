@@ -1,6 +1,7 @@
 """Settings V4 to V6: old denoise values become the M16 set, and the card becomes a device."""
 
 from src.config import SettingsSchemaConstants, SettingsSchemaMigrator
+from src.dsp_nodes.denoise import DenoiseConstants
 
 
 class TestSchemaV4ToV5Migration:
@@ -8,7 +9,7 @@ class TestSchemaV4ToV5Migration:
 
     @staticmethod
     def c_Migrate(
-        params: dict[str, object], version: int = SettingsSchemaConstants.SCHEMA_V4
+        params: dict[str, object], version: int = 4
     ) -> dict[str, dict[str, object]]:
         """Migrate a document holding these denoise params plus one other node."""
         try:
@@ -77,12 +78,26 @@ class TestSchemaV4ToV5Migration:
         finally:
             pass
 
+    def test_stability_buffer_changes_only_where_nobody_could_choose_it(self) -> None:
+        """KD-073: a saved 0 ms may be a choice and stays; older documents get the new 20 ms."""
+        try:
+            older = self.c_Migrate({"model": "RNNoise"})["denoise"]["params"]
+            assert isinstance(older, dict)
+            assert older["stabilityMs"] == DenoiseConstants.DEFAULT_STABILITY_MS == 20.0
+            saved: dict[str, object] = {"model": "auto", "stabilityMs": 0.0}
+            kept = self.c_Migrate(saved, SettingsSchemaConstants.CURRENT_SCHEMA_VERSION)
+            assert kept["denoise"]["params"] == saved
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_v5_card_becomes_a_device(self) -> None:
         """T-16007-05: Inworld keeps a graphics card; DPDFNet moves to the processor."""
         try:
             for model, expected in (("auto", "auto"), ("dpdfnet8", "auto"), ("inworld", "gpu")):
                 old: dict[str, object] = {"model": model, "adapter": "1", "limit": 28.0}
-                nodes = self.c_Migrate(old, SettingsSchemaConstants.SCHEMA_V5)
+                nodes = self.c_Migrate(old, 5)
                 params = nodes["denoise"]["params"]
                 assert params == {"model": model, "limit": 28.0, "device": expected}
         except Exception:
