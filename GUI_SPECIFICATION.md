@@ -38,7 +38,7 @@ Four tabs below the title bar: **Graph view**, **Stats**, **Settings** and **Com
 
 ## 2. Visual Node Graph Canvas & Node Card Anatomy
 
-The processing pipeline is rendered as an interactive 2D node editor on an infinite, scrollable, zoomable canvas:
+The processing pipeline is rendered as an interactive 2D node editor on a canvas that fills the graph area and is at least 1146 x 600 px, so a smaller area scrolls it. It does not zoom, and the cards stay inside it:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
