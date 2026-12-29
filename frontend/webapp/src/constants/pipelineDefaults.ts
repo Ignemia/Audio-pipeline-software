@@ -1,6 +1,7 @@
 import { CompressorUiConstants } from './compressorUiConstants.ts';
 import { HpfUiConstants } from './hpfUiConstants.ts';
 import { LimiterUiConstants } from './limiterUiConstants.ts';
+import { DEFAULT_MIC_SYSTEM } from './micConstants.ts';
 import { DEFAULT_CURVE_TYPE } from './eqCurveTypes.ts';
 import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits.ts';
 import type { TypedNodeSettings } from '../types/nodeSettings.ts';
@@ -144,7 +145,7 @@ export function createDefaultGlobalState(): GlobalState {
     activeOverarching: 'close_balanced',
     gameWarning: true,
     mic: '',
-    micSystem: '',
+    micSystem: DEFAULT_MIC_SYSTEM,
     phones: '',
     buffer: '128',
   };

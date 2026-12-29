@@ -1,6 +1,7 @@
 // Controller of the Settings tab: mode cards, overarching preset, devices.
 import { reactive } from 'vue';
 import { PRESET_TEXT } from '../constants/eqPresetConstants';
+import { DEFAULT_MIC_SYSTEM } from '../constants/micConstants';
 import { MONITOR_NOT_SET_TOAST, TOAST_LONG_MS } from '../constants/toastConstants';
 import { isOverarchingPresetId, OVERARCHING_PRESETS, type OverarchingPreset, type OverarchingValues } from '../constants/overarchingPresets';
 import type { MonitorChoice } from '../types/outputRouting';
@@ -25,7 +26,7 @@ export const settingsDraft = reactive<SettingsDraft>({
   overarching: 'close_balanced',
   presetChanged: false,
   mic: '',
-  micSystem: '',
+  micSystem: DEFAULT_MIC_SYSTEM,
   monitorChoice: { target: 'browser', device: '' },
   buffer: '128',
   bufferAutoMatched: false,
