@@ -5,6 +5,7 @@ import unicodedata
 
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.settings_node_rules import SettingsNodeRules
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_nodes.eq import EqParameterRules, EqPresetCatalog
 
@@ -34,7 +35,7 @@ class EqPresetRules:
                 )
             return ServiceResult.s_Ok(title)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -58,7 +59,7 @@ class EqPresetRules:
                 return consistent.m_as_error()
             return ServiceResult.s_Ok(curve)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 

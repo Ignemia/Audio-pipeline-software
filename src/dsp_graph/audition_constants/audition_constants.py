@@ -17,12 +17,13 @@ class AuditionConstants:
     KEY_MODE: str = "mode"
     KEY_SELECTED_IDS: str = "selected_node_ids"
     KEY_LABEL: str = "label"
-    MSG_AUDITION_UPDATED: str = "Audition selection updated"
-    MSG_AUDITION_MODE_MISMATCH: str = "The audition mode does not fit the selected nodes"
+    MSG_AUDITION_UPDATED: str = "What you hear was changed"
+    MSG_AUDITION_FAILED: str = "What you hear could not be changed"
+    MSG_AUDITION_MODE_MISMATCH: str = "This way of listening does not fit the chosen filters"
     MSG_AUDITION_NOT_READY: str = (
-        "The preview could not be prepared; the monitor still plays the previous selection"
+        "The filter could not be prepared for listening, so you still hear what you heard before"
     )
-    MSG_INVALID_AUDITION_MODE: str = "Invalid audition mode; expected one of: " + ", ".join(
+    MSG_INVALID_AUDITION_MODE: str = "This way of listening is unknown; the app knows " + ", ".join(
         mode.value for mode in AuditionMode
     )
 

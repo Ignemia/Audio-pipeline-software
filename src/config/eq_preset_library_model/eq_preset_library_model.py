@@ -4,6 +4,7 @@ from collections.abc import Iterable
 
 from src.config.eq_own_preset import EqOwnPreset
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.eq import EqPresetCatalog
 
@@ -143,7 +144,7 @@ class EqPresetLibraryModel:
                 own = (*self.__m_own, preset)
             return ServiceResult.s_Ok(EqPresetLibraryModel(own, self.__m_hidden))
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -174,7 +175,7 @@ class EqPresetLibraryModel:
             chosen = [*others, preset_id] if hidden else others
             return ServiceResult.s_Ok(EqPresetLibraryModel(self.__m_own, chosen))
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 

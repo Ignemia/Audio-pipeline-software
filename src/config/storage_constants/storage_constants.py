@@ -57,12 +57,14 @@ class StorageConstants:
         f"Files larger than {MAX_SETTINGS_FILE_MIB} MiB were left in the old folder: {{files}}"
     )
     MSG_FOLDER_ENTRY_EXISTS: str = "Unexpected entry already exists: {target}"
-    MSG_READ_ERR: str = "Failed reading settings file"
-    MSG_LOADED_PRIMARY: str = "Settings loaded from primary local file"
-    MSG_LOADED_BACKUP_AFTER_CORRUPT: str = "Primary settings corrupted; recovered from backup"
-    MSG_LOADED_BACKUP_PRIMARY_MISSING: str = "Primary settings missing; recovered from backup"
+    MSG_READ_ERR: str = "The settings file could not be read"
+    MSG_LOADED_PRIMARY: str = "Your settings were loaded"
+    MSG_LOADED_BACKUP_AFTER_CORRUPT: str = (
+        "Your settings file was damaged, so the settings from before the last change are used"
+    )
+    MSG_LOADED_BACKUP_PRIMARY_MISSING: str = "Your settings file was missing, so its backup is used"
     MSG_NEWER_SET_ASIDE: str = "Settings of a newer version were set aside"
-    MSG_LOADED_DEFAULTS: str = "Initialized with factory default settings"
+    MSG_LOADED_DEFAULTS: str = "The app starts with the default settings"
     MSG_LOADED_MEMORY: str = "Loaded settings from in-memory store"
     MSG_UPGRADED: str = (
         "Your settings were updated for this version. The old file is kept as {name}."
@@ -128,11 +130,9 @@ class StorageConstants:
         "Your settings were saved by a newer version of the app and are kept as {name}. "
         "This version starts with the default settings."
     )
-    MSG_SAVED_OK: str = "Settings saved atomically to local storage"
-    MSG_FILE_TOO_LARGE: str = (
-        f"Settings file exceeds {MAX_SETTINGS_FILE_MIB} MiB size limit"
-    )
-    MSG_INVALID_JSON: str = "Settings file is not valid JSON"
+    MSG_SAVED_OK: str = "The settings were saved"
+    MSG_FILE_TOO_LARGE: str = f"The settings file is larger than {MAX_SETTINGS_FILE_MIB} MiB"
+    MSG_INVALID_JSON: str = "The settings file is damaged"
     MSG_NON_FINITE_JSON: str = "Settings file contains unsupported NaN or Infinity token"
     MSG_SET_ASIDE_FAILED: str = "The settings file of a newer version could not be renamed"
     MSG_QUARANTINE_FAILED: str = "The unreadable settings file could not be renamed"
@@ -141,10 +141,13 @@ class StorageConstants:
         "The settings file could not be read and is kept as {name}. "
         "The settings of the running app were saved."
     )
-    MSG_SAVE_FAILED: str = "Failed to persist settings file"
+    MSG_SAVE_FAILED: str = "The settings file could not be written"
+    MSG_SAVE_REFUSED: str = (
+        f"{MSG_SAVE_FAILED}. Check that the disk is not full and that no other program uses it"
+    )
     MSG_NOT_READABLE_AGAIN: str = "the settings contain a value that a settings file cannot hold"
     MSG_INCOMPLETE: str = "the settings are not complete"
-    PREFIX_PRIMARY_REJECTED: str = "Primary settings rejected"
-    PREFIX_QUARANTINED: str = "Quarantined corrupt file to"
-    PREFIX_BACKUP_REJECTED: str = "Backup settings rejected"
+    PREFIX_PRIMARY_REJECTED: str = "Your settings file could not be used"
+    PREFIX_QUARANTINED: str = "The damaged file is kept as"
+    PREFIX_BACKUP_REJECTED: str = "The backup of your settings could not be used"
 

@@ -3,6 +3,7 @@
 from src.audio import MonitorOutputTarget, VirtualCableDetector
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -93,8 +94,10 @@ class OutputRoutingSettings:
                 flags = tuple(str(item) for item in raw_flags)
             return ServiceResult.s_Ok(OutputRoutingSettings(dest, target, flags))
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION}: {exc}",
+            return LoggedFailure.s_Answer(
+                SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
             )
         finally:

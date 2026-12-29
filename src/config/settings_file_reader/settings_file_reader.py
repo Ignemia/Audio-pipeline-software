@@ -10,6 +10,7 @@ from src.config.settings_file_content import SettingsFileContent
 from src.config.settings_node_rules import SettingsNodeRules
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
 
 
@@ -33,16 +34,17 @@ class SettingsFileReader:
                     )
                 raw_text = SettingsFileReader.s_ReadText(file_path)
             except OSError as exc:
-                return ServiceResult.s_Err(
-                    f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}",
-                    code=StatusCode.ERROR,
+                return LoggedFailure.s_Unexpected(
+                    exc, RuntimeEventCategory.SETTINGS, StorageConstants.MSG_READ_ERR
                 )
 
             try:
                 decoded = JsonNumber.s_Decode(raw_text, StorageConstants.MSG_NON_FINITE_JSON)
             except (json.JSONDecodeError, ValueError, OverflowError, RecursionError) as exc:
-                return ServiceResult.s_Err(
-                    f"{StorageConstants.MSG_INVALID_JSON}: {exc}",
+                return LoggedFailure.s_Answer(
+                    StorageConstants.MSG_INVALID_JSON,
+                    exc,
+                    RuntimeEventCategory.SETTINGS,
                     code=StatusCode.INVALID_PARAMETER,
                 )
 
@@ -54,13 +56,15 @@ class SettingsFileReader:
                 )
             return ServiceResult.s_Ok(SettingsFileContent(parsed, raw_text))
         except UnicodeDecodeError as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}",
+            return LoggedFailure.s_Answer(
+                StorageConstants.MSG_INVALID_JSON,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StorageConstants.MSG_READ_ERR
             )
         finally:
             pass

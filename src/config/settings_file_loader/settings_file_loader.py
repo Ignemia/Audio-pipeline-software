@@ -11,6 +11,7 @@ from src.config.settings_file_reader import SettingsFileReader
 from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_version_archive import SettingsVersionArchive
 from src.config.storage_constants import StorageConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -69,8 +70,8 @@ class SettingsFileLoader:
             notice = StorageConstants.MSG_DAMAGED_DEFAULTS_USED.format(name=damaged)
             return self.__m_load_defaults(warnings, notice if damaged else "")
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StorageConstants.MSG_READ_ERR
             )
         finally:
             pass
@@ -109,8 +110,8 @@ class SettingsFileLoader:
             )
             return quarantined.m_get_data() or self.__m_path.name
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StorageConstants.MSG_READ_ERR
             )
         finally:
             pass
@@ -193,8 +194,8 @@ class SettingsFileLoader:
                 recovery_msg,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StorageConstants.MSG_READ_ERR
             )
         finally:
             pass
@@ -243,8 +244,8 @@ class SettingsFileLoader:
                 StorageConstants.MSG_LOADED_DEFAULTS,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StorageConstants.MSG_READ_ERR
             )
         finally:
             pass
@@ -326,8 +327,8 @@ class SettingsFileLoader:
             notice = StorageConstants.MSG_NEWER_DEFAULTS_USED.format(name=newer)
             return self.__m_load_defaults(warnings, notice)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StorageConstants.MSG_READ_ERR
             )
         finally:
             pass

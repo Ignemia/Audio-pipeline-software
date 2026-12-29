@@ -9,6 +9,7 @@ from src.common import JsonNumber
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 
 
@@ -72,8 +73,8 @@ class GlobalUpdateRequest:
                 )
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"Invalid global settings payload: {exc}", code=StatusCode.INVALID_PARAMETER
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, code=StatusCode.INVALID_PARAMETER
             )
         finally:
             pass

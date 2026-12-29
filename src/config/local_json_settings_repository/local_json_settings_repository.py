@@ -19,6 +19,7 @@ from src.config.settings_save_outcome import SettingsSaveOutcome
 from src.config.settings_version_archive import SettingsVersionArchive
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -92,8 +93,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     self.__m_known_text = text
                 return loaded
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StorageConstants.MSG_READ_ERR
             )
         finally:
             pass
@@ -144,9 +145,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 outcome = SettingsSaveOutcome(notice)
                 return ServiceResult.s_Ok(outcome, StorageConstants.MSG_SAVED_OK)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_SAVE_FAILED}: {exc}",
-                code=StatusCode.ERROR,
+            return LoggedFailure.s_Answer(
+                StorageConstants.MSG_SAVE_REFUSED, exc, RuntimeEventCategory.SETTINGS
             )
         finally:
             pass
@@ -179,8 +179,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 self.__m_may_backup_be_old = content.m_was_migrated() and not is_from_outside
             return ServiceResult.s_Ok(True, message)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_SAVE_FAILED}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Answer(
+                StorageConstants.MSG_SAVE_REFUSED, exc, RuntimeEventCategory.SETTINGS
             )
         finally:
             pass
@@ -220,8 +220,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 True, StorageConstants.MSG_REPLACED_UNREADABLE.format(name=aside.m_get_data())
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_SAVE_FAILED}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Answer(
+                StorageConstants.MSG_SAVE_REFUSED, exc, RuntimeEventCategory.SETTINGS
             )
         finally:
             pass

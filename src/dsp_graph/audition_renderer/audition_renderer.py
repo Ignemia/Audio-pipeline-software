@@ -100,7 +100,8 @@ class AuditionRenderer:
                     )
                 return run_on_dsp_thread(lambda: self.m_set_selection(selection))
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+            DspLog.s_Error(AuditionConstants.MSG_AUDITION_FAILED, exc=exc)
+            return ServiceResult.s_Err(AuditionConstants.MSG_AUDITION_FAILED, data=False)
         finally:
             pass
 
@@ -146,7 +147,8 @@ class AuditionRenderer:
             self.__m_crossfader.m_start()
             return ServiceResult.s_Ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+            DspLog.s_Error(AuditionConstants.MSG_AUDITION_FAILED, exc=exc)
+            return ServiceResult.s_Err(AuditionConstants.MSG_AUDITION_FAILED, data=False)
         finally:
             pass
 

@@ -69,8 +69,8 @@ class SettingsSchemaConstants:
     # Older settings hold the words the page showed for its default output.
     LEGACY_MONITOR_DEVICE_NAME: str = "Browser Page Output (OS Default)"
 
-    MSG_INVALID_SCHEMA_VERSION: str = "Invalid settings schema_version"
-    MSG_NOT_UPGRADED: str = "The settings have an older schema_version and must be upgraded first"
+    MSG_INVALID_SCHEMA_VERSION: str = "The version of the settings cannot be read"
+    MSG_NOT_UPGRADED: str = "The settings are from an older version and must be updated first"
     MSG_FUTURE_SCHEMA_VERSION: str = (
         f"The settings file is from a newer version of {AppMetadata.NAME}"
     )
@@ -78,42 +78,44 @@ class SettingsSchemaConstants:
     MSG_DETECTOR_REMOVED: str = (
         "The speech detector ResonantVAD is no longer part of the app. The speech gate uses Silero."
     )
-    MSG_INVALID_ROOT: str = "Settings payload root must be a JSON object"
+    MSG_INVALID_ROOT: str = "This is not a settings file of the app"
     MSG_DOCUMENT_NOT_READ: str = "The settings could not be read"
-    MSG_NO_SECTION: str = "The settings hold no section, so nothing was changed"
-    MSG_INVALID_BUFFER: str = "Unsupported buffer size; expected {}, or {}".format(
+    MSG_NO_SECTION: str = "There are no settings in it, so nothing was changed"
+    MSG_INVALID_BUFFER: str = "The buffer size must be {}, or {}".format(
         ", ".join(str(preset.value) for preset in list(BufferSizePreset)[:-1]),
         list(BufferSizePreset)[-1].value,
     )
-    MSG_INVALID_SAMPLE_RATE: str = f"The internal sample rate is always {INTERNAL_SAMPLE_RATE} Hz"
-    MSG_INVALID_APP_MODE: str = "Unsupported app_mode; expected {}".format(
+    MSG_INVALID_SAMPLE_RATE: str = f"The app always works with {INTERNAL_SAMPLE_RATE} Hz"
+    MSG_INVALID_APP_MODE: str = "The mode of the app must be {}".format(
         " or ".join(f"'{mode.value}'" for mode in NodeConfigMode)
     )
-    MSG_INVALID_GAME_WARNING: str = "game_warning must be true or false"
-    MSG_FLAG_NOT_BOOL: str = "Field '{field}' must be true or false"
-    MSG_INVALID_PROFILE: str = "Unknown usage profile"
-    MSG_PROFILE_FAILED: str = "The usage profile could not be built"
-    MSG_INVALID_OVERARCHING: str = "Unsupported active_overarching preset identifier"
-    MSG_INVALID_DEVICE_INDEX: str = "Invalid 'input_device_index'"
-    MSG_INVALID_POSITION_MAP: str = "Field 'node_positions' must be an object of node coordinates"
-    MSG_INVALID_POSITION_ENTRY: str = "Node position entry must be an object"
-    MSG_INVALID_POSITION_COORDS: str = "Node position requires finite numeric 'x' and 'y' values"
-    MSG_INVALID_UI_PAYLOAD: str = "UI window payload must be an object"
-    MSG_INVALID_UI_DIMENSIONS: str = "UI window width/height must be finite integers"
-    MSG_INVALID_GLOBAL_SECTION: str = "Global settings section must be an object"
-    MSG_GLOBAL_FIELD_REJECTED: str = "Global field '{key}': {reason}"
-    MSG_INVALID_KEY: str = "Invalid value for '{key}'"
-    MSG_INVALID_NODE_KEY: str = "Invalid value for '{key}' of the node '{node}'"
-    MSG_INVALID_ROUTING_FIELD: str = "Invalid routing field"
-    MSG_INVALID_NODES_SECTION: str = "Nodes settings section must be an object"
-    MSG_INVALID_GRAPH_SECTION: str = "Graph settings section must be an object"
-    MSG_INVALID_LAYOUT_SECTION: str = "Layout settings section must be an object"
-    MSG_INVALID_NODE_ENTRY: str = "Node settings entry must be an object"
-    MSG_INVALID_ACTIVE_NODES: str = "Field 'active_nodes' must be a list of node IDs"
-    MSG_INVALID_EDGES_LIST: str = "Field 'edges' must be a list of edge objects"
-    MSG_INVALID_AUDITION_SECTION: str = "Field 'audition' must be an object"
-    MSG_INVALID_NODE_PARAM: str = "Invalid parameter value for node"
-    MSG_MIGRATED_OK: str = "Settings schema migrated cleanly"
-    MSG_MIGRATION_FAILED: str = "Settings schema migration failed"
-    MSG_DOCUMENT_PARSED: str = "Settings document parsed cleanly"
+    MSG_INVALID_GAME_WARNING: str = (
+        "The warning about running games can only be on or off (true or false)"
+    )
+    MSG_FLAG_NOT_BOOL: str = "'{field}' can only be on or off (true or false)"
+    MSG_INVALID_PROFILE: str = "The app does not know this setup"
+    MSG_PROFILE_FAILED: str = "The setup could not be made"
+    MSG_INVALID_OVERARCHING: str = "The app does not know this preset"
+    MSG_INVALID_DEVICE_INDEX: str = "The number of the microphone cannot be used"
+    MSG_INVALID_POSITION_MAP: str = "The places of the cards cannot be read"
+    MSG_INVALID_POSITION_ENTRY: str = "The place of a card cannot be read"
+    MSG_INVALID_POSITION_COORDS: str = "The place of a card needs two numbers, x and y"
+    MSG_INVALID_UI_PAYLOAD: str = "The size of the window cannot be read"
+    MSG_INVALID_UI_DIMENSIONS: str = "The width and height of the window must be whole numbers"
+    MSG_INVALID_GLOBAL_SECTION: str = "The general settings cannot be read"
+    MSG_GLOBAL_FIELD_REJECTED: str = "General setting '{key}': {reason}"
+    MSG_INVALID_KEY: str = "The value for '{key}' cannot be used"
+    MSG_INVALID_NODE_KEY: str = "The value for '{key}' of the filter '{node}' cannot be used"
+    MSG_INVALID_ROUTING_FIELD: str = "A setting of the output devices cannot be used"
+    MSG_INVALID_NODES_SECTION: str = "The settings of the filters cannot be read"
+    MSG_INVALID_GRAPH_SECTION: str = "The wiring cannot be read"
+    MSG_INVALID_LAYOUT_SECTION: str = "The places of the filters cannot be read"
+    MSG_INVALID_NODE_ENTRY: str = "The settings of a filter cannot be read"
+    MSG_INVALID_ACTIVE_NODES: str = "The list of the filters in use cannot be read"
+    MSG_INVALID_EDGES_LIST: str = "The list of the wires cannot be read"
+    MSG_INVALID_AUDITION_SECTION: str = "What you listen to cannot be read"
+    MSG_INVALID_NODE_PARAM: str = "A filter has a value that cannot be used"
+    MSG_MIGRATED_OK: str = "The settings were brought to the current version"
+    MSG_MIGRATION_FAILED: str = "The settings could not be brought to the current version"
+    MSG_DOCUMENT_PARSED: str = "The settings were read"
 

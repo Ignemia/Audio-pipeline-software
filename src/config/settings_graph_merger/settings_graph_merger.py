@@ -16,6 +16,7 @@ from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_graph import ExecutionPlanCompiler, GraphEdge, INodeGraphView
 
 
@@ -105,7 +106,9 @@ class SettingsGraphMerger:
             report.m_reject(
                 ImportReportPaths.GRAPH,
                 None,
-                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+                LoggedFailure.s_Answer(
+                    SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
+                ).m_get_message(),
             )
             return (list(current.m_get_active_nodes()), list(current.m_get_edges()))
         finally:
@@ -209,7 +212,9 @@ class SettingsGraphMerger:
             report.m_reject(
                 ImportReportPaths.s_Join(ImportReportPaths.GRAPH, SettingsJsonKeys.ACTIVE_NODES),
                 None,
-                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+                LoggedFailure.s_Answer(
+                    SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
+                ).m_get_message(),
             )
             return list(current.m_get_active_nodes())
         finally:
@@ -275,7 +280,9 @@ class SettingsGraphMerger:
             report.m_reject(
                 ImportReportPaths.s_Join(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES),
                 None,
-                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+                LoggedFailure.s_Answer(
+                    SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
+                ).m_get_message(),
             )
             return fallback
         finally:

@@ -75,14 +75,15 @@ class TestResolveInputDevice:
         finally:
             pass
 
-    def test_failed_lookup_is_an_error(self) -> None:
-        """A discovery that raises ends in an error result that names the cause."""
+    def test_failed_lookup_is_an_error(self, logged_failures: list[str]) -> None:
+        """A discovery that raises ends in an error result, and its cause is logged."""
         try:
             discovery = MagicMock()
             discovery.m_find_device_by_name.side_effect = RuntimeError("backend gone")
             request = GlobalUpdateRequest(m_mic_name="Desk mic")
             result = Config_Resolve_Input_Device(discovery, AudioEngineConfig(), request)
-            assert result.m_is_err() and "backend gone" in result.m_get_message()
+            assert result.m_is_err() and "backend gone" not in result.m_get_message()
+            assert any("backend gone" in entry for entry in logged_failures)
         except Exception:
             raise
         finally:

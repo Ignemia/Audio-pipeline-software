@@ -3,6 +3,7 @@
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -82,8 +83,10 @@ class UiWindowSettings:
             width, height = sizes
             return ServiceResult.s_Ok(UiWindowSettings(window_width=width, window_height=height))
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_UI_PAYLOAD}: {exc}",
+            return LoggedFailure.s_Answer(
+                SettingsSchemaConstants.MSG_INVALID_UI_PAYLOAD,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
             )
         finally:
@@ -108,8 +111,10 @@ class UiWindowSettings:
                     given.setdefault(key, given[legacy_key])
             return UiWindowSettings().m_with_updates(given)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_UI_PAYLOAD}: {exc}",
+            return LoggedFailure.s_Answer(
+                SettingsSchemaConstants.MSG_INVALID_UI_PAYLOAD,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
             )
         finally:

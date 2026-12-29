@@ -43,6 +43,6 @@ class SettingsExportConstants:
         }
     )
 
-    MSG_EXPORT_OK: str = "Settings document exported"
-    MSG_MISSING_SECTION: str = "A section to export is absent from the settings document"
+    MSG_EXPORT_OK: str = "The settings were exported"
+    MSG_MISSING_SECTION: str = "A part of the settings could not be exported"
 

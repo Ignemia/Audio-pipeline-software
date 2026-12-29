@@ -13,6 +13,7 @@ from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
 
 
@@ -58,8 +59,8 @@ def Config_Resolve_Version(
             return ServiceResult.s_Ok(Config_Drop_Upgrade_Defaults(raw, migrated))
         return ServiceResult.s_Ok(raw)
     except Exception as exc:
-        return ServiceResult.s_Err(
-            f"{SettingsImportConstants.MSG_VERSION_CHECK_FAILED}: {exc}", code=StatusCode.ERROR
+        return LoggedFailure.s_Unexpected(
+            exc, RuntimeEventCategory.SETTINGS, SettingsImportConstants.MSG_VERSION_CHECK_FAILED
         )
     finally:
         pass
@@ -247,7 +248,10 @@ def Config_Merge_Eq_Presets(
         reader = EqPresetSectionReader(record_refused, record_applied)
         return reader.m_read(section, base)
     except Exception as exc:
-        report.m_reject(ImportReportPaths.EQ_PRESETS, None, str(exc))
+        reason = LoggedFailure.s_Answer(
+            SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
+        ).m_get_message()
+        report.m_reject(ImportReportPaths.EQ_PRESETS, None, reason)
         return base
     finally:
         pass

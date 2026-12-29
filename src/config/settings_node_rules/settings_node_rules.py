@@ -2,7 +2,8 @@
 
 from typing import ClassVar
 
-from src.dsp_core import INodeParameterRules, NodeRegistry, ServiceResult, StatusCode
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
+from src.dsp_core import INodeParameterRules, NodeRegistry, ServiceResult
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 
 
@@ -57,7 +58,7 @@ class SettingsNodeRules:
         try:
             return SettingsNodeRules.c_GetRules(node_id).m_check_together(params)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS, data=False)
         finally:
             pass
 

@@ -2,7 +2,7 @@
 
 import threading
 
-from src.dsp_core import AudioNode, ServiceResult, StatusCode
+from src.dsp_core import AudioNode, DspLog, ServiceResult, StatusCode
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.execution_plan_compiler import ExecutionPlanCompiler
 from src.dsp_graph.graph_constants import GraphConstants
@@ -56,7 +56,8 @@ class AudioGraphService(INodeGraphView):
                     return compiled.m_as_error(False)
                 return ServiceResult.s_Ok(True, GraphConstants.MSG_NODE_REGISTERED)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+            DspLog.s_Error(GraphConstants.MSG_NODE_FAILED, exc=exc)
+            return ServiceResult.s_Err(GraphConstants.MSG_NODE_FAILED, data=False)
         finally:
             pass
 
@@ -72,7 +73,8 @@ class AudioGraphService(INodeGraphView):
                     )
                 return ServiceResult.s_Ok(node)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            DspLog.s_Error(GraphConstants.MSG_NODE_FAILED, exc=exc)
+            return ServiceResult.s_Err(GraphConstants.MSG_NODE_FAILED)
         finally:
             pass
 
@@ -143,7 +145,8 @@ class AudioGraphService(INodeGraphView):
                 self.__m_edges = unique_edges
                 return compile_res
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            DspLog.s_Error(GraphConstants.MSG_WIRING_FAILED, exc=exc)
+            return ServiceResult.s_Err(GraphConstants.MSG_WIRING_FAILED)
         finally:
             pass
 
@@ -173,6 +176,7 @@ class AudioGraphService(INodeGraphView):
                 self.__m_compiled_plan = plan
             return compiled
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            DspLog.s_Error(GraphConstants.MSG_WIRING_FAILED, exc=exc)
+            return ServiceResult.s_Err(GraphConstants.MSG_WIRING_FAILED)
         finally:
             pass

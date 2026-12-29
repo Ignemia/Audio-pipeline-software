@@ -2,7 +2,7 @@
 
 from collections.abc import Collection
 
-from src.dsp_core import AudioNode, ServiceResult, StatusCode
+from src.dsp_core import AudioNode, DspLog, ServiceResult, StatusCode
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.enums import InputPortRole
 from src.dsp_graph.graph_constants import GraphConstants
@@ -34,7 +34,8 @@ class ExecutionPlanCompiler:
             )
             return ServiceResult.s_Ok(plan, GraphConstants.MSG_PLAN_COMPILED)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            DspLog.s_Error(GraphConstants.MSG_WIRING_FAILED, exc=exc)
+            return ServiceResult.s_Err(GraphConstants.MSG_WIRING_FAILED)
         finally:
             pass
 

@@ -114,7 +114,7 @@ class TestLockedStubsInNormalMode:
             )
             for answer in answers:
                 assert answer.m_is_err()
-                assert "not implemented" in answer.m_get_message()
+                assert "does not work yet" in answer.m_get_message()
                 assert "test" not in answer.m_get_message().lower()
         except Exception:
             raise

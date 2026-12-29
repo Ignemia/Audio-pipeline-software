@@ -10,6 +10,7 @@ from src.config.eq_preset_rules import EqPresetRules
 from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.saved_eq_preset import SavedEqPreset
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_nodes.eq import EqPresetCatalog
 
@@ -35,8 +36,8 @@ class EqPresetLibraryService:
             library = self.__m_store.m_get_document_snapshot().m_get_eq_presets()
             return ServiceResult.s_Ok(library, EqPresetLibraryConstants.MSG_LISTED)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{EqPresetLibraryConstants.MSG_LIST_FAILED}: {exc}", StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, EqPresetLibraryConstants.MSG_LIST_FAILED
             )
         finally:
             pass
@@ -52,8 +53,8 @@ class EqPresetLibraryService:
                 return saved.m_as_error()
             return ServiceResult.s_Ok(document.m_get_eq_presets(), saved.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{EqPresetLibraryConstants.MSG_CHANGE_FAILED}: {exc}", StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, EqPresetLibraryConstants.MSG_CHANGE_FAILED
             )
         finally:
             pass
@@ -87,7 +88,7 @@ class EqPresetLibraryService:
                         EqPresetLibraryConstants.MSG_SAVED,
                     )
                 except Exception as exc:
-                    return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+                    return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
                 finally:
                     pass
 
@@ -97,8 +98,8 @@ class EqPresetLibraryService:
                 return result.m_as_error()
             return ServiceResult.s_Ok(SavedEqPreset(library, preset_id), result.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{EqPresetLibraryConstants.MSG_SAVE_FAILED}: {exc}", StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, EqPresetLibraryConstants.MSG_SAVE_FAILED
             )
         finally:
             pass
@@ -150,14 +151,14 @@ class EqPresetLibraryService:
                         EqPresetLibraryConstants.MSG_CHANGED
                     )
                 except Exception as exc:
-                    return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+                    return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
                 finally:
                     pass
 
             return self.__m_commit(change_preset)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{EqPresetLibraryConstants.MSG_CHANGE_FAILED}: {exc}", StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, EqPresetLibraryConstants.MSG_CHANGE_FAILED
             )
         finally:
             pass
@@ -191,14 +192,14 @@ class EqPresetLibraryService:
                     )
                     return ServiceResult.s_Ok(next_document, EqPresetLibraryConstants.MSG_DELETED)
                 except Exception as exc:
-                    return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+                    return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
                 finally:
                     pass
 
             return self.__m_commit(remove_preset)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{EqPresetLibraryConstants.MSG_DELETE_FAILED}: {exc}", StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, EqPresetLibraryConstants.MSG_DELETE_FAILED
             )
         finally:
             pass

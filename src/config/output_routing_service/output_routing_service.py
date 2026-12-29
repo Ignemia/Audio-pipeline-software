@@ -102,7 +102,9 @@ class OutputRoutingService:
                 default if default is not None else next(iter(outputs), None)
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"{DeviceConstants.MSG_NO_DEVICE_RECORDS}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, DeviceConstants.MSG_NO_DEVICE_RECORDS
+            )
         finally:
             pass
 

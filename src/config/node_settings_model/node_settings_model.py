@@ -5,6 +5,7 @@ from copy import deepcopy
 from src.config.node_settings_model.enums import PresetChange
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import NodeConfigMode, RemovedSettingsConstants, ServiceResult, StatusCode
 
 
@@ -199,8 +200,10 @@ class NodeSettingsModel:
                 )
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY}: {exc}",
+            return LoggedFailure.s_Answer(
+                SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
             )
         finally:

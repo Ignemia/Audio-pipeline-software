@@ -9,6 +9,7 @@ from src.config.global_settings_patch.enums import PatchValue
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import (
     NodeConfigMode,
     ServiceResult,
@@ -54,8 +55,10 @@ class GlobalSettingsPatch:
                         break
             return ServiceResult.s_Ok(GlobalSettingsPatch(values))
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION}: {exc}",
+            return LoggedFailure.s_Answer(
+                SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
             )
         finally:

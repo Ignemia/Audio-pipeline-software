@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.eq_preset_rules import EqPresetRules
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -93,6 +94,6 @@ class EqOwnPreset:
                 return ServiceResult.s_Err(curve_res.m_get_message(), invalid)
             return ServiceResult.s_Ok(EqOwnPreset(preset_id, title, curve, hidden))
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass

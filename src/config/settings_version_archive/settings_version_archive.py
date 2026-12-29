@@ -13,7 +13,8 @@ from src.config.settings_file_reader import SettingsFileReader
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.storage_constants import StorageConstants
-from src.dsp_core import ServiceResult, StatusCode
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
+from src.dsp_core import ServiceResult
 
 
 class SettingsVersionArchive:
@@ -91,7 +92,7 @@ class SettingsVersionArchive:
             mark = f"{StorageConstants.VERSION_COPY_MARK.removeprefix('.')}{version}"
             return ServiceResult.s_Ok(self.__m_copy_once(raw_text, mark), "")
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -101,7 +102,7 @@ class SettingsVersionArchive:
             name = self.__m_copy_once(raw_text, StorageConstants.CHANGED_OUTSIDE_MARK)
             return ServiceResult.s_Ok(name, "")
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -111,7 +112,7 @@ class SettingsVersionArchive:
             name = self.__m_copy_once(raw_text, StorageConstants.DAMAGED_SETTINGS_MARK)
             return ServiceResult.s_Ok(name, "")
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -126,7 +127,7 @@ class SettingsVersionArchive:
                 name = self.__m_copy_once(raw_text, StorageConstants.DAMAGED_SETTINGS_MARK)
             return ServiceResult.s_Ok(name, "")
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -136,7 +137,7 @@ class SettingsVersionArchive:
             name = self.__m_copy_once(raw_text, StorageConstants.DAMAGED_PRESETS_MARK)
             return ServiceResult.s_Ok(name, "")
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -146,7 +147,7 @@ class SettingsVersionArchive:
             name = self.__m_copy_once(raw_text, StorageConstants.DAMAGED_CURVE_MARK)
             return ServiceResult.s_Ok(name, "")
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -218,8 +219,8 @@ class SettingsVersionArchive:
             AtomicFileWriter.s_Replace(self.__m_path, target)
             return ServiceResult.s_Ok(target.name, "")
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_SET_ASIDE_FAILED}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StorageConstants.MSG_SET_ASIDE_FAILED
             )
         finally:
             pass
@@ -233,8 +234,8 @@ class SettingsVersionArchive:
             AtomicFileWriter.s_Replace(self.__m_path, candidate)
             return ServiceResult.s_Ok(candidate.name, "")
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_QUARANTINE_FAILED}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StorageConstants.MSG_QUARANTINE_FAILED
             )
         finally:
             pass

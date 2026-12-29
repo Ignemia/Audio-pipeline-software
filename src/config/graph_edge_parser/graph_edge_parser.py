@@ -2,6 +2,7 @@
 
 from src.common import NodeIdNormalizer
 from src.config.graph_edge_parser_constants import GraphEdgeParserConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge, GraphJsonKeys, InputPortRole
 
@@ -52,9 +53,8 @@ class GraphEdgeParser:
                 )
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"Failed to parse edge payload: {exc}",
-                code=StatusCode.INVALID_PARAMETER,
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, code=StatusCode.INVALID_PARAMETER
             )
         finally:
             pass

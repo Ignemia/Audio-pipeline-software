@@ -7,6 +7,7 @@ from pathlib import Path
 from src.common import AtomicFileWriter
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.storage_constants import StorageConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -18,9 +19,10 @@ def Config_Encode_Document(saved: dict[str, object]) -> ServiceResult[str]:
                 saved, indent=SettingsSchemaConstants.JSON_INDENT, allow_nan=False
             ) + StorageConstants.LINE_NEWLINE
         except (TypeError, ValueError) as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_SAVE_FAILED}: "
-                f"{StorageConstants.MSG_NOT_READABLE_AGAIN} ({exc})",
+            return LoggedFailure.s_Answer(
+                f"{StorageConstants.MSG_SAVE_FAILED}: {StorageConstants.MSG_NOT_READABLE_AGAIN}",
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
             )
         size = len(text.encode(StorageConstants.UTF8_ENCODING))

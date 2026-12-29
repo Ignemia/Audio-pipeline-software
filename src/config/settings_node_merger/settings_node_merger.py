@@ -13,6 +13,7 @@ from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_node_rules import SettingsNodeRules
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import RemovedSettingsConstants
 
 
@@ -81,7 +82,9 @@ class SettingsNodeMerger:
         except Exception as exc:
             report.m_fail_section(
                 ImportReportPaths.NODES,
-                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+                LoggedFailure.s_Answer(
+                    SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
+                ).m_get_message(),
             )
             return dict(base_map)
         finally:
@@ -164,7 +167,9 @@ class SettingsNodeMerger:
             report.m_reject(
                 path,
                 None,
-                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+                LoggedFailure.s_Answer(
+                    SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
+                ).m_get_message(),
             )
             return {}
         finally:

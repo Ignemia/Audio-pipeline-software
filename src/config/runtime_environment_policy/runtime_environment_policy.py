@@ -2,6 +2,7 @@
 
 from src.common import RuntimeEnvironmentMode
 from src.config.environment_constants import EnvironmentConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import (
     AudioNode,
     NodeImplementationStatus,
@@ -106,8 +107,10 @@ class RuntimeEnvironmentPolicy:
                 return ServiceResult.s_Err(unknown, code=StatusCode.NOT_FOUND, data=False)
             return ServiceResult.s_Err(message, code=StatusCode.INVALID_PARAMETER, data=False)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{EnvironmentConstants.MSG_NODE_LOCKED_PREFIX}: {exc}",
+            return LoggedFailure.s_Answer(
+                EnvironmentConstants.MSG_NODE_LOCKED_PREFIX,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
             )
@@ -134,8 +137,10 @@ class RuntimeEnvironmentPolicy:
                     )
             return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{EnvironmentConstants.MSG_EDGE_LOCKED}: {exc}",
+            return LoggedFailure.s_Answer(
+                EnvironmentConstants.MSG_EDGE_LOCKED,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
             )
@@ -158,8 +163,10 @@ class RuntimeEnvironmentPolicy:
                     )
             return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{EnvironmentConstants.MSG_AUDITION_LOCKED}: {exc}",
+            return LoggedFailure.s_Answer(
+                EnvironmentConstants.MSG_AUDITION_LOCKED,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
             )

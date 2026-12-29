@@ -19,6 +19,7 @@ from src.config.tolerant_settings_loader.utils import (
     Config_Resolve_Version,
 )
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import INodeGraphView
 
@@ -106,9 +107,8 @@ class TolerantSettingsLoader:
             )
             return ServiceResult.s_Ok(merged, SettingsImportConstants.MSG_IMPORT_OK)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsImportConstants.MSG_ROOT_NOT_OBJECT}: {exc}",
-                code=StatusCode.ERROR,
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, SettingsImportConstants.MSG_ROOT_NOT_OBJECT
             )
         finally:
             pass

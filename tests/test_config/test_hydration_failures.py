@@ -208,7 +208,7 @@ class TestHydrationFailures:
             pass
 
     def test_a_missing_speech_gate_preset_gives_no_profile(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
         """A profile is not offered for use with the defaults in place of its preset."""
         try:
@@ -217,7 +217,8 @@ class TestHydrationFailures:
             result = UsageProfileCatalog.s_Get(UsageProfile.LIGHT_GAMING)
 
             assert result.m_get_code() == StatusCode.ERROR
-            assert "Speech gate preset missing" in result.m_get_message()
+            assert "preset missing" not in result.m_get_message()
+            assert any("Speech gate preset missing" in entry for entry in logged_failures)
         except Exception:
             raise
         finally:

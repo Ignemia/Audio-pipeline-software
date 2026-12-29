@@ -19,11 +19,11 @@ class EnvironmentConstants:
     LABEL_FULL_WORKSTATION: str = "Full Workstation"
     LABEL_IMPLEMENTED_ONLY: str = "Implemented-Only Test Env"
 
-    MSG_NODE_LOCKED_PREFIX: str = "Node is locked because it is not implemented yet"
-    MSG_NODE_UNKNOWN: str = "Node '{node_id}' not found"
-    MSG_EDGE_LOCKED: str = "Graph edge references a node that is locked (not implemented yet)"
+    MSG_NODE_LOCKED_PREFIX: str = "This filter does not work yet"
+    MSG_NODE_UNKNOWN: str = "The app does not know the filter '{node_id}'"
+    MSG_EDGE_LOCKED: str = "This wire goes to a filter that does not work yet"
     MSG_AUDITION_LOCKED: str = (
         "Audition target references a node that is locked (not implemented yet)"
     )
-    MSG_ENV_USABLE: str = "Node is usable in active runtime environment"
+    MSG_ENV_USABLE: str = "This filter can be used"
 

@@ -1,6 +1,7 @@
 """What reading a settings object gave."""
 
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -75,6 +76,6 @@ class ParsedSettings:
                 return ServiceResult.s_Err("; ".join(problems), code=StatusCode.INVALID_PARAMETER)
             return ServiceResult.s_Ok(self.__m_document)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass

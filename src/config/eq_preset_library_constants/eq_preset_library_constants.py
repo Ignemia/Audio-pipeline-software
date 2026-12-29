@@ -36,11 +36,11 @@ class EqPresetLibraryConstants:
     MSG_SAVED: str = "Preset saved"
     MSG_CHANGED: str = "Preset changed"
     MSG_DELETED: str = "Preset deleted"
-    MSG_UNKNOWN_ID: str = "Equalizer preset not found"
-    MSG_LIST_FAILED: str = "Preset list failed"
-    MSG_SAVE_FAILED: str = "Preset save failed"
-    MSG_CHANGE_FAILED: str = "Preset change failed"
-    MSG_DELETE_FAILED: str = "Preset delete failed"
+    MSG_UNKNOWN_ID: str = "This equalizer preset does not exist any more. Load the page again"
+    MSG_LIST_FAILED: str = "The equalizer presets could not be listed"
+    MSG_SAVE_FAILED: str = "The preset could not be saved"
+    MSG_CHANGE_FAILED: str = "The preset could not be changed"
+    MSG_DELETE_FAILED: str = "The preset could not be deleted"
     MSG_TITLE_TEXT: str = "The preset name must be text"
     MSG_TITLE_LENGTH: str = (
         f"The preset name must have {MIN_TITLE_CHARS} to {MAX_TITLE_CHARS} characters"
@@ -51,7 +51,7 @@ class EqPresetLibraryConstants:
     MSG_CURVE_KEYS: str = (
         f"A preset curve needs exactly {', '.join(CURVE_KEYS[:-1])} and {CURVE_KEYS[-1]}"
     )
-    MSG_ENTRY: str = "An own preset must be an object with id, title and curve"
+    MSG_ENTRY: str = "This preset of your own cannot be read"
     MSG_ID: str = (
         f"An own preset id must be 1 to {MAX_ID_CHARS} lower-case letters, digits or hyphens "
         "and not the id of a built-in preset"
@@ -63,7 +63,7 @@ class EqPresetLibraryConstants:
     MSG_DELETE_BUILTIN: str = "Built-in presets cannot be deleted; hide them instead"
     MSG_NO_CHANGE: str = "Send a new title, hidden, or both, and nothing else"
     MSG_SAVE_BODY: str = "Send a title and a curve, and nothing else"
-    MSG_SECTION: str = "The preset library must be an object"
-    MSG_LIST: str = "Expected a list"
+    MSG_SECTION: str = "The equalizer presets cannot be read"
+    MSG_LIST: str = "This list cannot be read"
     MSG_UNKNOWN_KEY: str = "Unrecognised key in the preset library"
     MSG_UNKNOWN_HIDDEN: str = "Not a built-in preset that can be hidden"

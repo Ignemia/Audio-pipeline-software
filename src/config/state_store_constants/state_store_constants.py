@@ -65,7 +65,7 @@ class StateStoreConstants:
     MSG_SAVED_MIC_FALLBACK_SUFFIX: str = "the microphone that Windows uses is taken instead"
     MSG_SAVED_MIC_AWAITED_SUFFIX: str = "the app waits until it is plugged in again"
     MSG_DEVICE_SCAN_FAILED: str = "The audio devices could not be listed"
-    MSG_DEVICE_LOOKUP_FAILED: str = "The saved microphone could not be looked up"
+    MSG_DEVICE_LOOKUP_FAILED: str = "The microphone could not be looked up"
     MSG_NODE_NOT_RESET: str = "the filter could not be reset"
     MSG_NODE_BROKE: str = "the filter could not take its saved settings"
     MSG_NODE_NOT_SWITCHED: str = "on/off or the mode could not be set"

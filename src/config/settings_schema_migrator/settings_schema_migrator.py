@@ -17,6 +17,7 @@ from src.config.settings_upgrade_v6 import SettingsUpgradeV6
 from src.config.settings_upgrade_v7 import SettingsUpgradeV7
 from src.config.settings_upgrade_v9 import SettingsUpgradeV9
 from src.config.settings_upgrade_v10 import SettingsUpgradeV10
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -55,7 +56,9 @@ class SettingsSchemaMigrator:
                 return ServiceResult.s_Ok(parsed)
             return ServiceResult.s_Err(message, code=StatusCode.INVALID_PARAMETER)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.INVALID_PARAMETER)
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, code=StatusCode.INVALID_PARAMETER
+            )
         finally:
             pass
 
@@ -119,13 +122,15 @@ class SettingsSchemaMigrator:
 
             return ServiceResult.s_Ok(upgraded, SettingsSchemaConstants.MSG_MIGRATED_OK)
         except RecursionError as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_ROOT}: {exc}",
+            return LoggedFailure.s_Answer(
+                SettingsSchemaConstants.MSG_INVALID_ROOT,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_MIGRATION_FAILED}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, SettingsSchemaConstants.MSG_MIGRATION_FAILED
             )
         finally:
             pass

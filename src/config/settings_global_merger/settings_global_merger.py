@@ -10,6 +10,7 @@ from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 
 
 class SettingsGlobalMerger:
@@ -78,7 +79,9 @@ class SettingsGlobalMerger:
         except Exception as exc:
             report.m_fail_section(
                 ImportReportPaths.GLOBAL,
-                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+                LoggedFailure.s_Answer(
+                    SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
+                ).m_get_message(),
             )
             return base
         finally:

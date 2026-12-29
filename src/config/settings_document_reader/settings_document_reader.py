@@ -16,6 +16,7 @@ from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.ui_window_settings import UiWindowSettings
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import AuditionMode, AuditionSelection, GraphEdge
 
@@ -56,7 +57,7 @@ class SettingsDocumentReader:
                 return reading.m_as_error()
             return parsed.m_as_complete()
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -111,8 +112,8 @@ class SettingsDocumentReader:
     def c_Failed(exc: Exception) -> ServiceResult[ParsedSettings]:
         """Return the error of an unexpected failure, which says nothing about the content."""
         try:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_DOCUMENT_NOT_READ}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, SettingsSchemaConstants.MSG_DOCUMENT_NOT_READ
             )
         except Exception:
             raise

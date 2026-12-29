@@ -58,7 +58,7 @@ class SettingsImportConstants:
         }
     )
 
-    MSG_IMPORT_OK: str = "Settings document imported"
+    MSG_IMPORT_OK: str = "The settings were imported"
     MSG_IMPORT_EMPTY: str = "The file has no settings to import"
     MSG_VERSION_ABSENT: str = (
         "The file does not say which version it is from, so it was read as a new one"
@@ -67,7 +67,7 @@ class SettingsImportConstants:
         "The version in the file cannot be read, so the file was read as a new one"
     )
     MSG_VERSION_FUTURE: str = f"{SettingsSchemaConstants.MSG_FUTURE_SCHEMA_VERSION} and was refused"
-    MSG_VERSION_CHECK_FAILED: str = "The schema version of the file could not be checked"
+    MSG_VERSION_CHECK_FAILED: str = "The version of the file could not be checked"
     MSG_MIGRATED: str = (
         "The file is from an older version ({version}) and was brought to version {current}"
     )
@@ -84,7 +84,7 @@ class SettingsImportConstants:
     MSG_EQ_PRESET_WITHOUT_CURVE: str = (
         "The file names an equalizer preset without its curve; kept the current preset"
     )
-    MSG_SECTION_FAILED: str = "This part could not be merged; kept the current values"
+    MSG_SECTION_FAILED: str = "This part of the file could not be used, so the current values stay"
     MSG_UNKNOWN_KEY: str = "The app does not know this setting, so it was left out"
     MSG_NODE_UNRECOGNISED: str = "The app does not know this node, so it was left out"
     MSG_INVALID_GLOBAL_SECTION: str = SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION
@@ -92,17 +92,21 @@ class SettingsImportConstants:
     MSG_INVALID_NODE_ENTRY: str = SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY
     MSG_INVALID_GRAPH_SECTION: str = SettingsSchemaConstants.MSG_INVALID_GRAPH_SECTION
     MSG_INVALID_LAYOUT_SECTION: str = SettingsSchemaConstants.MSG_INVALID_LAYOUT_SECTION
-    MSG_INVALID_PARAMS_SECTION: str = "Field 'params' must be an object of parameter values"
+    MSG_INVALID_PARAMS_SECTION: str = "The values of this filter cannot be read"
     MSG_INVALID_ACTIVE_NODES: str = SettingsSchemaConstants.MSG_INVALID_ACTIVE_NODES
     MSG_INVALID_EDGES_LIST: str = SettingsSchemaConstants.MSG_INVALID_EDGES_LIST
-    MSG_INVALID_EDGE_ENTRY: str = "Each edge entry must be an object"
+    MSG_INVALID_EDGE_ENTRY: str = "This wire cannot be read"
     MSG_INVALID_POSITION_MAP: str = SettingsSchemaConstants.MSG_INVALID_POSITION_MAP
     MSG_INVALID_POSITION_ENTRY: str = SettingsSchemaConstants.MSG_INVALID_POSITION_ENTRY
     MSG_INVALID_POSITION_COORDS: str = SettingsSchemaConstants.MSG_INVALID_POSITION_COORDS
-    MSG_EDGE_NODE_UNKNOWN: str = "Edge references an unrecognised node; the edge was dropped"
+    MSG_EDGE_NODE_UNKNOWN: str = (
+        "This wire goes to a filter that the app does not know, so it was left out"
+    )
     MSG_EDGE_DUPLICATE: str = "The file lists this connection twice; the repeat was dropped"
     MSG_NODE_LOCKED: str = "This filter is not implemented yet; it was left out"
-    MSG_EDGE_NODE_INACTIVE: str = "Edge references a node that is not on the canvas; dropped"
+    MSG_EDGE_NODE_INACTIVE: str = (
+        "This wire goes to a filter that is not in use, so it was left out"
+    )
     MSG_NODES_WITHOUT_EDGES: str = (
         "The file changes the nodes but not their wiring, which would cut off the sound; "
         "kept the current nodes and wiring"
@@ -115,15 +119,15 @@ class SettingsImportConstants:
         "The equalizer names a preset of your own that is not in the list; "
         "its curve stays as Custom"
     )
-    MSG_SKIPPED_UI_SECTION: str = "Exports are audio-only; window state is never imported"
-    MSG_SKIPPED_AUDITION: str = "Monitor routing is transient session state and is never imported"
+    MSG_SKIPPED_UI_SECTION: str = "The window keeps its size; only the audio settings are imported"
+    MSG_SKIPPED_AUDITION: str = "What you listen to is not imported"
     MSG_SKIPPED_REMOVED_PARAM: str = "This setting no longer exists; it is not needed"
     MSG_SKIPPED_LOCAL_PARAM: str = (
         "Names a file or a sound device of another computer; this computer keeps its own"
     )
-    MSG_SKIPPED_METADATA: str = "Document envelope metadata is informational and is not imported"
+    MSG_SKIPPED_METADATA: str = "This only describes the file, so it is not imported"
     MSG_ROOT_NOT_OBJECT: str = SettingsSchemaConstants.MSG_INVALID_ROOT
-    MSG_LIVE_REJECTED: str = "Live audio runtime refused the imported settings; nothing persisted"
+    MSG_LIVE_REJECTED: str = "The audio did not take the imported settings, so nothing was changed"
     MSG_LIVE_FAILED: str = "The audio could not take over the imported settings"
-    MSG_PERSIST_FAILED: str = "Imported settings could not be written to local storage"
+    MSG_PERSIST_FAILED: str = "The imported settings are in use, but they could not be saved"
 

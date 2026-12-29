@@ -7,6 +7,7 @@ from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -55,9 +56,8 @@ class SettingsExportService:
             }
             return ServiceResult.s_Ok(envelope, SettingsExportConstants.MSG_EXPORT_OK)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsExportConstants.MSG_MISSING_SECTION}: {exc}",
-                code=StatusCode.ERROR,
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, SettingsExportConstants.MSG_MISSING_SECTION
             )
         finally:
             pass

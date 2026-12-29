@@ -112,7 +112,7 @@ class TestLocalSettingsStorage:
             assert (
                 recovered.m_get_document().m_get_global_settings().m_get_buffer_size().value == 256
             )
-            assert any("corrupted" in w.lower() for w in recovered.m_get_warnings())
+            assert any("was damaged" in w for w in recovered.m_get_warnings())
 
             quarantined_files = list(tmp_path.glob("settings.json.corrupt.*"))
             assert len(quarantined_files) == 1

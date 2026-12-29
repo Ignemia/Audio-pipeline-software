@@ -9,6 +9,7 @@ from src.config.settings_import_report import SettingsImportReport
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.tolerant_settings_loader import TolerantSettingsLoader
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -80,9 +81,8 @@ class SettingsImportService:
                 SettingsImportConstants.MSG_IMPORT_OK,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsImportConstants.MSG_LIVE_REJECTED}: {exc}",
-                code=StatusCode.ERROR,
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, SettingsImportConstants.MSG_LIVE_REJECTED
             )
         finally:
             pass

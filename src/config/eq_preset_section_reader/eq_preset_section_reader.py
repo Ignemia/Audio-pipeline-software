@@ -7,6 +7,7 @@ from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.eq_preset_library_model import EqPresetLibraryModel
 from src.config.import_report_paths import ImportReportPaths
 from src.config.settings_json_keys import SettingsJsonKeys
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 
 
 class EqPresetSectionReader:
@@ -61,7 +62,10 @@ class EqPresetSectionReader:
                 library.m_get_own(), library.m_get_hidden_builtins(), problems
             )
         except Exception as exc:
-            return EqPresetLibraryModel(problems=(f"{EqPresetSectionReader.SECTION}: {exc}",))
+            problem = LoggedFailure.s_Answer(
+                EqPresetLibraryConstants.MSG_SECTION, exc, RuntimeEventCategory.SETTINGS
+            ).m_get_message()
+            return EqPresetLibraryModel(problems=(problem,))
         finally:
             pass
 
@@ -92,7 +96,10 @@ class EqPresetSectionReader:
                 )
             return library
         except Exception as exc:
-            self.__m_report_refused(self.SECTION, None, str(exc))
+            problem = LoggedFailure.s_Answer(
+                EqPresetLibraryConstants.MSG_SECTION, exc, RuntimeEventCategory.SETTINGS
+            ).m_get_message()
+            self.__m_report_refused(self.SECTION, None, problem)
             return base
         finally:
             pass

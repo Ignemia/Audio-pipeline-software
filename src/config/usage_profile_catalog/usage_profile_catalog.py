@@ -10,6 +10,7 @@ from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_node_rules import SettingsNodeRules
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.usage_profile_entry import UsageProfileEntry
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.compressor import (
@@ -287,9 +288,8 @@ class UsageProfileCatalog:
                 }
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_PROFILE_FAILED}: {exc.__cause__ or exc}",
-                StatusCode.ERROR,
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, SettingsSchemaConstants.MSG_PROFILE_FAILED
             )
         finally:
             pass

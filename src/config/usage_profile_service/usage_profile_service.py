@@ -12,7 +12,8 @@ from src.config.settings_document_editor import SettingsDocumentEditor
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.usage_profile_catalog import UsageProfileCatalog
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult, StatusCode
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
+from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.denoise import DenoiseParamKeys
@@ -102,7 +103,7 @@ class UsageProfileService:
                 )
             )
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -164,7 +165,7 @@ class UsageProfileService:
                 return self.m_skip()
             return self.__m_apply(lambda: self.m_build(profile, has_earbuds))
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -180,7 +181,7 @@ class UsageProfileService:
                 return saved.m_as_error()
             return ServiceResult.s_Ok({}, "")
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 

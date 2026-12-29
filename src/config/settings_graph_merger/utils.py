@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_graph import ExecutionPlanCompiler, GraphConstants, GraphEdge, InputPortRole
 
 
@@ -42,7 +43,9 @@ def Config_Describe_Edge_Rejection(
             return SettingsImportConstants.MSG_EDGE_DUPLICATE
         return ExecutionPlanCompiler.s_FindWireProblem(known_ids, [*kept, edge]) or None
     except Exception as exc:
-        return str(exc)
+        return LoggedFailure.s_Answer(
+            SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
+        ).m_get_message()
     finally:
         pass
 

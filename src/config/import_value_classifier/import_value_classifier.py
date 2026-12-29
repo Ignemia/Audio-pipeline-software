@@ -6,6 +6,7 @@ from src.config.import_report_constants.enums import ImportAction
 from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 
 
 class ImportValueClassifier:
@@ -27,7 +28,10 @@ class ImportValueClassifier:
                 return ImportClassification(False, None, ImportAction.REJECTED, refusal)
             return outcome
         except Exception as exc:
-            return ImportClassification(False, None, ImportAction.REJECTED, str(exc))
+            reason = LoggedFailure.s_Answer(
+                SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
+            ).m_get_message()
+            return ImportClassification(False, None, ImportAction.REJECTED, reason)
         finally:
             pass
 
@@ -84,7 +88,10 @@ class ImportValueClassifier:
                 ),
             )
         except Exception as exc:
-            return ImportClassification(False, None, ImportAction.REJECTED, str(exc))
+            reason = LoggedFailure.s_Answer(
+                SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
+            ).m_get_message()
+            return ImportClassification(False, None, ImportAction.REJECTED, reason)
         finally:
             pass
 

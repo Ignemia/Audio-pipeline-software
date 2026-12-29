@@ -6,6 +6,7 @@ from src.config.global_settings_patch import GlobalSettingsPatch
 from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
 
 
@@ -186,8 +187,10 @@ class GlobalSettingsModel:
                 )
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION}: {exc}",
+            return LoggedFailure.s_Answer(
+                SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
             )
         finally:
@@ -259,9 +262,11 @@ class GlobalSettingsModel:
                     )
             return (current, warnings)
         except Exception as exc:
-            return (
-                GlobalSettingsModel(),
-                [f"{SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION}: {exc}"],
-            )
+            problem = LoggedFailure.s_Answer(
+                SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION,
+                exc,
+                RuntimeEventCategory.SETTINGS,
+            ).m_get_message()
+            return (GlobalSettingsModel(), [problem])
         finally:
             pass

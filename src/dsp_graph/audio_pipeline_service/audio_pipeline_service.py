@@ -15,6 +15,7 @@ from src.dsp_core import (
 )
 from src.dsp_graph.audio_pipeline_service.utils import Pipeline_Set_Node_Rate
 from src.dsp_graph.audio_tap_fan_out import AudioTapFanOut
+from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_graph.audition_renderer import AuditionRenderer
 from src.dsp_graph.audition_selection import AuditionSelection
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
@@ -113,7 +114,8 @@ class AudioPipelineService:
         try:
             return self.__m_audition.m_switch(selection, run_on_dsp_thread)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+            DspLog.s_Error(AuditionConstants.MSG_AUDITION_FAILED, exc=exc)
+            return ServiceResult.s_Err(AuditionConstants.MSG_AUDITION_FAILED, data=False)
         finally:
             pass
 
@@ -122,7 +124,8 @@ class AudioPipelineService:
         try:
             return self.__m_audition.m_set_selection(selection)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+            DspLog.s_Error(AuditionConstants.MSG_AUDITION_FAILED, exc=exc)
+            return ServiceResult.s_Err(AuditionConstants.MSG_AUDITION_FAILED, data=False)
         finally:
             pass
 
@@ -152,7 +155,8 @@ class AudioPipelineService:
                 return ServiceResult.s_Err(message, data=False)
             return ServiceResult.s_Ok(True, GraphConstants.MSG_RATE_UPDATED)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+            DspLog.s_Error(GraphConstants.MSG_RATE_REFUSED, exc=exc)
+            return ServiceResult.s_Err(GraphConstants.MSG_RATE_REFUSED, data=False)
         finally:
             pass
 
@@ -206,7 +210,8 @@ class AudioPipelineService:
         try:
             return self.__m_voice_models.m_reload(prepared)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, data=False)
+            DspLog.s_Error(GraphConstants.MSG_DETECTOR_FAILED, exc=exc)
+            return ServiceResult.s_Err(GraphConstants.MSG_DETECTOR_FAILED, data=False)
         finally:
             pass
 

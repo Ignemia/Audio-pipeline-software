@@ -11,6 +11,7 @@ from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_value_domain_constants import SettingsValueDomainConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 
 
 class SettingsLayoutMerger:
@@ -67,7 +68,9 @@ class SettingsLayoutMerger:
             report.m_reject(
                 ImportReportPaths.POSITIONS,
                 None,
-                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+                LoggedFailure.s_Answer(
+                    SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
+                ).m_get_message(),
             )
             return dict(base_map)
         finally:

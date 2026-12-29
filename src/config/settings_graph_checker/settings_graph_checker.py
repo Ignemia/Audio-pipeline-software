@@ -3,6 +3,7 @@
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import INodeGraphView
 
@@ -48,7 +49,12 @@ class SettingsGraphChecker:
                     return checked
             return ServiceResult.s_Ok(True)
         except Exception as exc:
-            return self.c_Refuse(f"Document validation failed: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc,
+                RuntimeEventCategory.SETTINGS,
+                code=StatusCode.INVALID_PARAMETER,
+                data=False,
+            )
         finally:
             pass
 
