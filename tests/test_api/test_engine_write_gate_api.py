@@ -7,7 +7,12 @@ from typing import Any
 
 import pytest
 
-from src.audio import AudioDeviceInfo, AudioEngineConfig, ReconfigureOutcome
+from src.audio import (
+    AudioDeviceInfo,
+    AudioEngineConfig,
+    IManagedAudioStream,
+    ReconfigureOutcome,
+)
 from src.dsp_core import ServiceResult
 from tests.support.api_harness import ApiHarness
 from tests.support.wait_reporting_lock import WaitReportingLock
@@ -63,7 +68,7 @@ class TestEngineWriteGateApi:
             ("POST", "/api/monitor", {"enabled": True}),
             ("POST", "/api/recordings/start", {}),
         ],
-        ids=["microphone", "monitor", "record"],
+        ids=["global", "monitor", "record"],
     )
     def test_no_engine_change_in_the_middle_of_a_device_scan(
         self, method: str, path: str, body: object, monkeypatch: pytest.MonkeyPatch
@@ -93,6 +98,56 @@ class TestEngineWriteGateApi:
             assert seen == [(False, before)]
             assert self.m_codes == [200]
             assert h.m_engine.m_is_running() or h.m_engine.m_get_config() != before
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_microphone_chosen_by_number_opens_after_the_scan_moved_it(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The page sends the name and the number it saw; the scan gives the number away."""
+        try:
+            h = self.m_harness
+            h.m_discovery.m_ensure_scanned()  # the list the page chose from
+            picked = next(
+                device
+                for device in h.m_discovery.m_get_input_devices()
+                if device.m_name == "Scarlett 2i2 Duplex"
+            )
+            choice = {"mic": picked.m_name, "input_device_index": picked.m_index}
+            scan = h.m_discovery.m_restart_backend_and_scan
+            open_input = h.m_stream_factory.m_open_input_stream
+            opened: list[int | None] = []
+            senders: list[threading.Thread] = []
+
+            def Scan() -> ServiceResult[list[AudioDeviceInfo]]:
+                """The choice arrives during a scan that finds a new microphone in front."""
+                try:
+                    senders.append(self.m_send_beside("PUT", "/api/global", choice))
+                    h.m_backend.m_devices.insert(
+                        0, dict(h.m_backend.m_devices[2], name="Newly Plugged Mic")
+                    )
+                    return scan()
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            def Open_Input(
+                device_index: int | None, **stream_setup: Any
+            ) -> ServiceResult[IManagedAudioStream]:
+                """Note which microphone is opened."""
+                opened.append(device_index)
+                return open_input(device_index=device_index, **stream_setup)
+
+            monkeypatch.setattr(h.m_discovery, "m_restart_backend_and_scan", Scan)
+            monkeypatch.setattr(h.m_stream_factory, "m_open_input_stream", Open_Input)
+            assert h.m_request_json("POST", "/api/devices/refresh", {})[0] == 200
+            senders[0].join(self.WAIT_S)
+            assert self.m_codes == [200]
+            assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
+            assert opened == [picked.m_index + 1]
         except Exception:
             raise
         finally:
