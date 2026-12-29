@@ -7,7 +7,7 @@
 
 **Before**: switching a node off or on made a click. Switching it back on could also replay a short piece of old sound, heard as a thump, even in silence.
 
-**Now**: the high-pass filter, noise gate, compressor, limiter and echo canceller fade over 20 ms in both directions and never replay old sound. A bypassed node still costs almost nothing.
+**Now**: the high-pass filter, noise gate, compressor, limiter and echo canceller fade over 20 ms in both directions and never replay old sound. Since 2026-12-20 the speech gate, mic input and virtual output do too (`KD-023`, [defect sweep](./open_defects_sweep_2026-12-20_plan.md)), and the equalizer and AI Denoise were built that way. A bypassed node still costs almost nothing.
 
 The fix sits in the DSP library, not in each node. A node installs it with one line and states two things: which memory to clear, and how long it needs to warm up.
 
@@ -18,13 +18,13 @@ The fix sits in the DSP library, not in each node. A node installs it with one l
 | `KD-021` click and thump on bypass | Fixed for `hpf`, `gate`, `comp`, `limiter`, `aec` |
 | `KD-020` slope change lost on reset | Fixed. It had to come first: switching the filter back on resets it, which would have dropped a waiting slope change |
 
-**Not addressed**
+**Not addressed by this task** (the first two were resolved on 2026-12-20)
 
 | Defect | Reason |
 |---|---|
 | `KD-022` high-pass presets keep the old Q | Unrelated cause, [fixed separately](./code_review_fixes_2026-12-19_plan.md) |
-| `KD-023` `speech_gate`, `input`, `output` still switch hard | Blending the speech gate pressed push-to-talk again after a bypass (prototype). The mic input must deliver the raw signal at once when bypassed (existing test) |
-| `KD-024` rewiring or soloing a node replays old sound | Same stale memory, but the trigger is in `src/dsp_graph`. `m_prepare_resume` can be reused there |
+| `KD-023` `speech_gate`, `input`, `output` switched hard | Then: blending the speech gate pressed push-to-talk again after a bypass (prototype), and the mic input had to deliver the raw signal at once when bypassed (existing test). Resolved: all three use `BypassCrossfader` ([sweep](./open_defects_sweep_2026-12-20_plan.md) section 3) |
+| `KD-024` rewiring or soloing a node replayed old sound | Same stale memory, with the trigger in `src/dsp_graph`. Resolved: a node that returns to the chain or to the solo selection resumes as after a bypass (`m_resume_after_gap`, `m_force_resume`; [sweep](./open_defects_sweep_2026-12-20_plan.md) section 2) |
 
 ## 3. Why it happened
 
@@ -75,6 +75,7 @@ classDiagram
         +m_process(audio_buffer)
         +m_install_bypass_transition(transition) bool
         +m_prepare_resume() int
+        +m_resume_after_gap() bool
     }
     class IBypassTransition {
         <<interface>>
@@ -83,6 +84,7 @@ classDiagram
         +m_finish_block(dry, wet) ndarray
         +m_configure(sample_rate) bool
         +m_reset() bool
+        +m_force_resume() bool
     }
     class BypassAction {
         <<enum>>
@@ -100,6 +102,9 @@ classDiagram
     AudioNode <|-- CompressorNode
     AudioNode <|-- PeakLimiterNode
     AudioNode <|-- EchoCancellationNode
+    AudioNode <|-- SpeechGateNode
+    AudioNode <|-- MicInputNode
+    AudioNode <|-- VirtualOutputNode
 ```
 
 "Dry" is the node's input, "wet" its output.

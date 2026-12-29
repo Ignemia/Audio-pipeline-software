@@ -3,6 +3,8 @@
 **File**: `recordings/test_env/rec_20261204_095333_892_output_{raw,processed}.wav`  
 **Duration**: 19.7 s | **SR**: 48 kHz | **Device**: M-Audio M-Track Solo (Line 1/2, idx 50)
 
+> **Outcome (added later; the analysis below is the first, unconfirmed reading).** The cause was not dereverb or the compressor: PortAudio had silently negotiated a hardware rate other than the requested one, and the calibration feed outran the input ring. Fixed in `76bce75b` (`CHANGELOG.md`): a real stream-rate deviation now fails hard, the delivered block size is logged and the calibration feed is paced. The "1.5 octave shift" below does not follow from the table, where 140.5 Hz is already the second peak of the raw input. The "Likely Culprits" and "Next Steps" sections are closed; do not follow them.
+
 ## Symptoms
 User reports both input and output sound "mangled" and "like an octaver deeper already on input."
 

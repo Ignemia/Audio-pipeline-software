@@ -3,7 +3,7 @@
 > **Status**: As-built (documentation of existing code; no approval gate). Generated from the code at commit 6f78316 (branch docs/phase1-3-gap-closure) on 2026-12-09 and cross-checked with the legacy deck [`docs/plans/_legacy/m12_compressor_and_limiter_plan.html`](./_legacy/m12_compressor_and_limiter_plan.html) (left unedited) and git history (6b12047, 8433e63, 62800a3). Deck data: `docs/deck_data/plans/m12.json` (Plan tab `#/milestone?m=m12&tab=plan`).
 
 ## 0. Recap
-Shared dynamics primitives and SafetyLimiter, soft-knee vocal compressor with whisper-boost/yell-tame leveler, lookahead true-peak limiter (fast/smooth reaction modes), KD-005 geometry fade, Schema V4 and the dsp_health UI. KD-004 residual items move to the new Task 12-003 plan.
+Shared dynamics primitives and SafetyLimiter, soft-knee vocal compressor with whisper-boost/yell-tame leveler, lookahead true-peak limiter (fast/smooth reaction modes), KD-005 geometry fade, Schema V4 and the dsp_health UI. KD-004 residual items moved to Task 12-003 (done 2026-12-12).
 
 Tasks covered: `12-000..12-002B`.
 
@@ -32,6 +32,8 @@ classDiagram
   class CompressorLevelDetector
   class CompressorBallisticsSmoother
   class CompressorMacroMapper
+  class CompressorParameterConfig
+  class VirtualOutputNode
   class PeakLimiterNode
   class SafetyLimiter
   class GeometryFadeSequencer
@@ -43,14 +45,15 @@ classDiagram
   CompressorNode *-- SoftKneeGainComputer
   CompressorNode *-- CompressorLevelDetector
   CompressorNode *-- CompressorBallisticsSmoother
-  CompressorNode ..> CompressorMacroMapper
+  CompressorNode *-- CompressorParameterConfig
+  CompressorParameterConfig ..> CompressorMacroMapper
   PeakLimiterNode *-- SafetyLimiter
   SafetyLimiter *-- TruePeakOversampler
-  SafetyLimiter *-- SlidingWindowMin
-  SafetyLimiter *-- CascadedBoxSmoother
-  SafetyLimiter *-- GeometryFadeSequencer
-  PeakLimiterNode ..> LimiterGeometryCoordinator
-  SafetyLimiter ..> CeilingCap
+  SafetyLimiter *-- LimiterGeometryCoordinator
+  LimiterGeometryCoordinator *-- SlidingWindowMin
+  LimiterGeometryCoordinator *-- CascadedBoxSmoother
+  LimiterGeometryCoordinator *-- GeometryFadeSequencer
+  VirtualOutputNode *-- CeilingCap
 ```
 
 ## 3. Public Surface (first methods per class)
@@ -62,18 +65,16 @@ Log-domain feed-forward vocal compressor with SC-HPF, charge-form PDR, and upwar
 - `m_get_detector() -> CompressorLevelDetector` — Return backing CompressorLevelDetector instance.
 - `m_get_delay() -> CircularDelayLine` — Return backing CircularDelayLine instance.
 - `m_get_latency_samples() -> int` — Return integer lookahead delay latency in samples (0 at default 0.0 ms).
-- `m_get_transfer_curve() -> list[list[float]]` — Return static [input_dbfs, output_dbfs] transfer curve for active mode.
 - `m_set_config_mode(mode: NodeConfigMode) -> bool` — Switch between BASIC (decoupled macros + upward lift) and ADVANCED (pure downward).
 - `m_set_sample_rate(sample_rate: int) -> ServiceResult[bool]` — Update sample rate across sidechain, detector, ballistics, makeup smoother, and LUFS.
 - `m_validate_parameter(param_name: str, value: object) -> ServiceResult[bool]` — Side-effect-free validation mirroring m_set_parameter.
 
 ### `SoftKneeGainComputer` (dsp_nodes)
-Stateless vectorized C1 soft-knee downward gain computer & 3-zone upward booster.
+Stateless vectorized 3-zone upward booster. The downward knee is `SoftKneeCurve` in `src/dsp_math`.
 
-- `s_ComputeDownwardGrInto(x_db: np.ndarray, out_gr: np.ndarray, n: int, thresh_db: float, ratio: float, knee_db: float) -> int` — Compute non-negative downward gain reduction demand x_L[n] >= 0 into out_gr[:n].
-- `s_ComputeUpwardBoostInto(rms_db: np.ndarray, out_up: np.ndarray, n: int, max_boost_db: float, ratio_up: float, thresh_up_db: float, floor_db: float=CompressorConstants.UPWARD_FLOOR_DB, cutoff_db: float=CompressorConstants.UPWARD_CUTOFF_DB) -> int` — Compute 3-zone noise-safe raised-cosine upward boost (>= 0 dB) into out_up[:n].
-- `s_ComputeNominalGrDb(thresh_db: float, ratio: float, knee_db: float, ref_db: float=CompressorConstants.NOMINAL_SPEECH_REF_DBFS) -> float` — Compute exact scalar downward gain reduction (dB >= 0) at reference level.
-- `s_SampleTransferCurve(profile: EffectiveCompressorProfile, num_points: int=CompressorConstants.CURVE_POINTS) -> list[list[float]]` — Sample static input->output transfer curve in dBFS for UI visualization.
+- `SoftKneeCurve.s_ReductionInto(x_db: np.ndarray, out_gr: np.ndarray, block_length: int, thresh_db: float, ratio: float, knee_db: float, scratch: np.ndarray, mask: np.ndarray) -> int` — Compute non-negative downward gain reduction demand into out_gr[:block_length].
+- `s_ComputeUpwardBoostInto(rms_db: np.ndarray, out_up: np.ndarray, block_length: int, max_boost_db: float, ratio_up: float, thresh_up_db: float, floor_db: float=CompressorConstants.UPWARD_FLOOR_DB, cutoff_db: float=CompressorConstants.UPWARD_CUTOFF_DB, *, scratch: np.ndarray, mask: np.ndarray) -> int` — Compute 3-zone noise-safe raised-cosine upward boost (>= 0 dB) into out_up[:block_length].
+- `SoftKneeCurve.s_ReductionDb(thresh_db: float, ratio: float, knee_db: float, level_db: float) -> float` — Compute exact scalar downward gain reduction (dB >= 0) at one level.
 
 ### `CompressorLevelDetector` (dsp_nodes)
 C-speed lfilter RMS/Peak downward detector paired with 28 ms slow-RMS upward detector.
@@ -87,7 +88,7 @@ C-speed lfilter RMS/Peak downward detector paired with 28 ms slow-RMS upward det
 Dual-stage charge-form PDR downward smoother paired with 80/10 ms upward safety smoother.
 
 - `m_configure(sample_rate: int, attack_ms: float, release_ms: float, auto_release: bool) -> bool` — Compute one-pole attack, fast/slow PDR, charge, and upward safety coefficients.
-- `m_smooth_into(gr_target: np.ndarray, up_target: np.ndarray, out_gr: np.ndarray, out_up: np.ndarray, n: int) -> bool` — Smooth downward GR (>= 0) and upward boost (>= 0) into out_gr[:n] and out_up[:n].
+- `m_smooth_into(gr_target: np.ndarray, up_target: np.ndarray, out_gr: np.ndarray, out_up: np.ndarray, num_samples: int) -> bool` — Smooth downward GR (>= 0) and upward boost (>= 0) into out_gr[:n] and out_up[:n].
 - `m_reset() -> bool` — Zero out fast/slow release, attack, and upward boost envelope states.
 
 ### `CompressorMacroMapper` (dsp_nodes)
@@ -139,7 +140,8 @@ Owns window sizing, delay alignment, and fade-out/refill/fade-in transitions.
 - `m_compute_min_len() -> int` — Return sliding-minimum length for staged lookahead, hold, and truePeak.
 - `m_reconfigure_windows() -> bool` — Rebuild sliding-minimum and box-smoother windows for staged geometry.
 - `m_configure(sample_rate: int) -> bool` — Reconfigure rate-dependent fade, windows, and delay line.
-- `m_request_change(has_processed: bool, in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool` — Rebuild immediately when cold; live, arm fade-out transition.
+- `m_rebuild_now(in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool` — Rebuild immediately, before any audio has run.
+- `m_arm_change() -> bool` — While audio runs, arm the fade-out transition.
 - `m_advance_phase(in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool` — Advance fade-out -> refill -> fade-in -> idle phase machine.
 - `m_get_latency_samples() -> int` — Return exact integer audio delay alignment in samples.
 - `m_reset() -> bool` — Reset fade, windows, and delay line.
@@ -191,8 +193,8 @@ sequenceDiagram
   participant CascadedBoxSmoother
   PeakLimiterNode->>SafetyLimiter: process(block)
   SafetyLimiter->>TruePeakOversampler: true peak
-  SafetyLimiter->>SlidingWindowMin: min gain over lookahead
-  SafetyLimiter->>CascadedBoxSmoother: smooth gain
+  SafetyLimiter->>SlidingWindowMin: min gain over lookahead (window held by LimiterGeometryCoordinator)
+  SafetyLimiter->>CascadedBoxSmoother: smooth gain (smoother held by LimiterGeometryCoordinator)
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)
@@ -214,10 +216,10 @@ sequenceDiagram
 | T-M12-05 | `tests/test_dsp_output_controls/test_safety_limiter_live_geometry.py` | Live geometry change (KD-005) |
 | T-M12-06 | `tests/test_api/test_m12_comp_and_limiter_api.py` | Comp/limiter API |
 | T-M12-07 | `tests/test_api/test_m12_limiter_contract_api.py` | Limiter contract API |
-| T-M12-08 | `tests/test_dsp_core/test_limiter_fail_safe.py` | Limiter fail-safe |
+| T-M12-08 | `tests/test_dsp/test_limiter_fail_safe.py` | Limiter fail-safe |
 
 ## 7. Decisions & Deviations from the Legacy Deck
-- **D1**: KD-005 resolved (Part 3b, 6b12047); KD-004 resolved with residuals tracked in Task 12-003.
+- **D1**: KD-005 resolved (Part 3b, 6b12047); KD-004 resolved with residuals resolved by Task 12-003 (done 2026-12-12).
 - **D2**: Giannoulis 2012 DOI in older docs was wrong; cite AES e-lib 16354 (research audit 2026-12-09).
 - **D3**: Open: manual A/B captures on review.html and KD-005 live re-test (hardware checklist).
 

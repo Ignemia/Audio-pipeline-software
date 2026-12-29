@@ -10,7 +10,7 @@ Status: research behind the M16 plan, which is implemented (`docs/plans/m16_ai_d
 | Inference delay | lowest | lowest |
 | Inference device | GPU, AMD and NVIDIA | GPU, AMD and NVIDIA |
 | Overhead | minimum, least GPU memory | not a primary constraint |
-| Licence | must be usable free in an open-source project. Non-commercial weights are allowed in the Python POC but must be flagged and removed at the Rust rewrite | same |
+| Licence | must be usable free in an open-source project. Non-commercial weights are allowed in the Python POC but must be flagged and must not go into the separate Rust version | same |
 
 ## 1. Selection (user decision, 2026-12-22)
 
@@ -48,8 +48,8 @@ Conditions on the high tier:
 
 - **NVIDIA only for now.** The fused kernels switch themselves off on AMD's PyTorch. RX 9070 XT users get DPDFNet-8 until an AMD path is proven.
 - Needs the GitHub version, PyTorch with CUDA, and Triton. On Windows, Triton came from the community package `triton-windows` 3.9.0.post30.
-- Late frames play the raw microphone or silence; the model never switches by itself (user decision, 2026-12-22). A real game has not been tested.
-- No official ONNX export, so the Rust rewrite needs a port or a conversion.
+- A buffer catches late blocks first; what still comes too late is replaced by the dry signal or silence (section 6, "Late blocks"). The model never switches by itself (user decision, 2026-12-22). A real game has not been tested.
+- No official ONNX export, so another runtime needs a port or a conversion.
 
 ### Runtimes and code added by the optional installers
 
@@ -60,7 +60,8 @@ The installers download these onto the user's computer; the project redistribute
 | PyTorch (`torch`, `torchaudio`) | 2.11.0+cu128 | BSD-3-Clause (`torchaudio`: "BSD License") | installed metadata |
 | `triton-windows` | 3.9.0.post30 | MIT | installed metadata |
 | Inworld voice isolation package | commit `2c7fa05` (version 1.0.0) | Apache-2.0 | installed metadata |
-| `numpy`, `safetensors`, `huggingface_hub`, `soundfile`, `setuptools` | not pinned | BSD-3-Clause and others, Apache-2.0, Apache-2.0, BSD-3-Clause, MIT | installed metadata |
+| `numpy`, `safetensors`, `huggingface_hub`, `soundfile`, `setuptools` | 2.5.5, 0.8.0, 2.8.0, 0.14.0, 78.1.0 (`requirements-inworld.txt` and its `.lock`, as for PyTorch and `triton-windows`) | BSD-3-Clause and others, Apache-2.0, Apache-2.0, BSD-3-Clause, MIT | installed metadata |
+| `hatchling`, `hatch-fancy-pypi-readme` (build Inworld's package) | 1.33.0, 25.1.0 (same files) | not verified | - |
 | MLX (`mlx`, Mac) | 0.33.0 | not verified | - |
 | Moonbox MLX port of Inworld (downloaded and run) | revision `ff92fd1` | Apache-2.0 | comment in `InferenceConstants`; its LICENSE and NOTICE are saved beside the files |
 | `onnxruntime-windowsml` (NPU) | 1.25.2.202605110140 | not verified | - |
@@ -74,7 +75,7 @@ The installers download these onto the user's computer; the project redistribute
 |---|---|
 | FastEnhancer-M | delay first (21 ms), or a smaller footprint (86 MB) |
 | DPDFNet-2 | nearly DPDFNet-8 quality at a third of the GPU time |
-| HarmoChrono `se_pro` / `se_base` | voice preservation. **Non-commercial: remove at the Rust rewrite** |
+| HarmoChrono `se_pro` / `se_base` | voice preservation. **Non-commercial: not for the separate Rust version** |
 
 ## 2. Measured results
 
@@ -153,7 +154,7 @@ Total delay is measured, worst case within a frame: window, look-ahead and frame
 | GTCRN | MIT | tiny; runs on DirectML | 16 kHz: everything above 8 kHz is lost |
 | UL-UNAS | MIT | small; better than GTCRN | 16 kHz; **hung the DirectML device on the RTX: do not run it there** |
 | Hush | Apache-2.0 | trained to suppress background talkers; 20 ms delay | 16 kHz; weakest SI-SDR; loses 27% of whisper frames |
-| HarmoChrono `se_base` / `se_pro` | weights CC BY-NC-SA 4.0 | best whisper retention among the real-time models; very faithful voice | **non-commercial: remove at the Rust rewrite**; 63 ms delay; leaves more noise; released December 2026 |
+| HarmoChrono `se_base` / `se_pro` | weights CC BY-NC-SA 4.0 | best whisper retention among the real-time models; very faithful voice | **non-commercial: not for the separate Rust version**; 63 ms delay; leaves more noise; released December 2026 |
 | Inworld Voice Isolator realtime | Apache-2.0 | highest SI-SDR and ESTOI measured; removes quieter talkers | real time on Windows only with the fused kernels (section 1); NVIDIA only so far; about 1.3 GB VRAM; PyTorch only; 71 ms delay; reported fp16 NaN bug |
 | GigaEdge Enhance 48 kHz | MIT | low published delay; ONNX | not run here; its own paper places it below DPDFNet-2 on nearly every metric |
 | NVIDIA Real-time RE-USE | NVIDIA non-commercial | also repairs bandwidth and codec damage | non-commercial; needs Mamba on Linux and NVIDIA; full depth takes 25 ms per 20 ms frame on an A100 |
@@ -205,15 +206,23 @@ Two quantities are kept apart here:
 | Failure | Guard in the node |
 |---|---|
 | Quiet or whispered speech removed | attenuation limit (mix a fraction of the input back); test with whisper clips |
-| Inference slower than the hop (CPU load from a game) | run inference off the audio thread (`IAsyncWorkerNode`), count late hops, fall back to dry signal or a lighter model |
+| Inference slower than the hop (CPU load from a game) | run inference off the audio thread (`IAsyncWorkerNode`), keep a buffer for late blocks, count late hops, play the dry signal or mute (`DenoiseFailPolicy`, "Late blocks" below); the model never switches while audio runs. A model too slow at start-up is replaced there, before audio runs |
 | Model missing or `onnxruntime` unavailable (Python 3.15, KD-012) | passthrough with a health status, as `speech_gate` does |
 | NaN or Inf in output or recurrent state | check each frame, reset state, output dry signal. Inworld reports NaN with fp16 ([issue 11](https://github.com/inworld-ai/voice-isolator/issues/11)) |
 | Stale state after bypass, device change or sample-rate change | reset state; fade with `BypassCrossfader` |
 | Engine rate other than the model rate | resample at the node boundary; 16 kHz models lose everything above 8 kHz |
 | A second talker stays in the output | expected: these are denoisers, not speaker separators |
-| GPU model competing with a game | keep GPU inference opt-in; fall back to the CPU, then to dry signal |
+| GPU model competing with a game | keep GPU inference opt-in; while audio runs, a late block is caught by the buffer or replaced by the dry signal or silence. A device that is missing or too slow at start-up is replaced by the processor for that session |
 
-## 7. Default settings (proposed, to be tuned in the plan)
+### Late blocks (as built, `KD-073`)
+
+All values are **project choices**; no source gives them. Without them each late block let the untouched microphone through for about 19 ms, more than 15 dB louder than the clean output.
+
+- **"Extra stability buffer" (`stabilityMs`)**: 20 ms by default, 0 to 40 ms. A block may be late by this much; it costs the same amount of delay (approved by the maintainer, 2026-12-29).
+- **The dry policy (`GapLevelHolder`)**: a block that is still missing plays the microphone at the level that the output had last (measured over about 10 ms), holds it for 100 ms, so that a short gap between words lets no room noise through, and then rises to the full input within 100 ms, so that a voice is heard.
+- **The mute policy** plays silence. Both are joined and left without a click (10 ms fades).
+
+## 7. Default settings (research proposal; the shipped values are below)
 
 The sources define an attenuation limit (DeepFilterNet `--atten-lim-db`, DPDFNet `attn_limit_db`) but give no per-room values. These are starting points, not measured results.
 
@@ -225,11 +234,13 @@ The sources define an attenuation limit (DeepFilterNet `--atten-lim-db`, DPDFNet
 | Keyboard, construction, street | unlimited |
 | Open speakers | unlimited, with `aec` upstream |
 
+**As built (`DenoiseConstants.PRESET_LIMITS_DB`, M16 plan):** the presets are four strengths, not rooms: `natural` 12 dB, `balanced` 28 dB (default), `strong` 42 dB, `maximum` 60 dB. The range is 6 to 60 dB, and at 60 dB none of the input is mixed back (the "unlimited" above). The per-environment table was not built; the plan records the shipped numbers but no measurement or source that explains why they differ from it.
+
 ## 8. Mapping to Simply Voice
 
-- Node `denoise` (a passthrough stub at the time of writing) under `src/dsp_nodes/`, registered through `NodeRegistry`, default position after `aec`.
+- Node `denoise` (a passthrough stub when this research was made, built since) under `src/dsp_nodes/`, registered through `NodeRegistry`; the research position is after `aec`. **As built:** the maintainer's default chain places it directly after `speech_gate` (`... aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp ...`, 2026-12-22).
 - Fixed hop framing: `MonoHopFramer`. STFT: `StftFrameProcessor` and `WindowFactory` in `src/dsp_math` (DPDFNet needs the Vorbis window; FastEnhancer a Hann window with overlap normalisation at a 320-sample hop).
-- Threading: `IAsyncWorkerNode` and `LatestValueSlot`, as used by `speech_gate`.
+- Threading: `IAsyncWorkerNode` and a hop queue, as used by `speech_gate`.
 - Runtime: `onnxruntime` is already a dependency, but GPU use needs the `onnxruntime-directml` build instead (both install the same module, so Silero must be retested on it). DirectML is in maintenance mode; Windows ML is Microsoft's successor. Pick the adapter explicitly: device 0 is not always the strong GPU.
 - `POC_DEVELOPMENT_PLAN.md` M16 follows this selection (no RNNoise, DeepFilterNet or `denoise_fifo`); the denoise worker and the FastEnhancer engine reuse `MonoHopFramer`.
 

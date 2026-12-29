@@ -85,10 +85,8 @@ Direct fetches: GitHub raw `LICENSE` (Silero, TEN VAD), Hugging Face model/datas
 | N8 | EARS (arXiv 2406.06185) | P (title) | dataset paper (Richter et al., 2024 per [K]) |
 
 ## 5. Decisions drawn from the evidence
-1. No open-source solution is both (a) purely convolutional, (b) freely redistributable weights, (c) trainable on whisper/yell. => **Train our own causal separable-conv net in PyTorch (MarbleNet-style)**, and ship **Silero VAD (MIT) as the immediate pretrained baseline/teacher and benchmark**.
-2. Negatives/noise: MUSAN + FSD50K (CC0/CC-BY-filtered) + DNS (CC0/CC-BY subsets). Positives: LibriSpeech + Common Voice. Style coverage: BERSt (shout), EARS (whisper-to-yell, research-only), synthetic whisper aug.
-3. Frame labels: Silero-v5 teacher posteriors thresholded + LibriSpeech alignment cross-check (distillation is licence-clean because Silero is MIT).
-4. Keep M13's existing FSM/hangover/onset logic as the post-processor of the CNN probability.
+1. No open-source solution is both (a) purely convolutional, (b) freely redistributable weights, (c) trainable on whisper/yell. => Ship **Silero VAD (MIT) as the pretrained detector and benchmark**.
+2. Keep M13's existing FSM/hangover/onset logic as the post-processor of the detector probability.
 
 ## 6. Open items / unverified (resolved 2026-12-06 audit below)
 - ~~EARS licence text~~ → **RESOLVED [P]** via `github.com/facebookresearch/ears_dataset/LICENSE` = CC BY-NC 4.0; `README.md` = 100 h, 107 speakers, 48 kHz anechoic, whispering→yelling, 7 reading styles, 22 emotions (Interspeech 2024).
@@ -99,7 +97,6 @@ Direct fetches: GitHub raw `LICENSE` (Silero, TEN VAD), Hugging Face model/datas
 - ~~DNS-Challenge licence~~ → **RESOLVED [P]** via GitHub `LICENSE` (CC BY 4.0) & `LICENSE-CODE` (MIT); upstream subsets still require per-subset audit (skip DEMAND CC BY-SA 3.0).
 - ~~MarbleNet features~~ → **RESOLVED [S]**: `MarbleNet-3x2x64` evaluated 64 MFCCs vs log-mel (25 ms win, 10 ms stride, 512 FFT) and found 64 MFCCs superior in noise; Track B will ablate log-mel vs 64 MFCC.
 - ~~LibriSpeech alignments~~ → **RESOLVED [P]**: `LibriVAD` ships precomputed `Forced_alignments` (under CC BY-NC-SA 4.0 — eval only); for shippable CC BY 4.0 training, run MFA / `torchaudio` forced aligner directly on CC BY 4.0 LibriSpeech alongside MIT Silero teacher labels.
-- Remaining minor pre-download check (Task 13-002 only): verify Common Voice download terms on Mozilla Data Collective when downloading, and confirm whether NVIDIA Open Model License is acceptable for MarbleNet weights (default: not bundled).
 
 ## 7. Codebase & Plan Audit Log (2026-12-06)
 - Found & fixed **5 broken HTML links** in `m13_neural_speech_gate_plan.html` (`voice_activity_hook.html` did not exist → updated to `voice_activity_hook.md`).

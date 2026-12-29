@@ -12,21 +12,21 @@
 | :- | :--- | :--- | :--- |
 | **[CL-1]** | D. Giannoulis, M. Massberg, J. D. Reiss (2012) | *Digital Dynamic Range Compressor Design—A Tutorial and Analysis*, **Journal of the Audio Engineering Society (JAES)**, vol. 60, no. 6, pp. 399–408 | AES E-Library [elib=16354](https://www.aes.org/e-lib/browse.cfm?elib=16354) *(the DOI `10.17743/jaes.2012.0001` previously listed here does not resolve (404 via doi.org handle API, 2026-12-09); no DOI registered for this paper was found)* |
 | **[CL-2]** | D. Giannoulis, M. Massberg, J. D. Reiss (2013) | *Parameter Automation in a Dynamic Range Compressor*, **JAES**, vol. 61, no. 10, pp. 716–726 | [aes.org/e-lib/browse.cfm?elib=16965](https://www.aes.org/e-lib/browse.cfm?elib=16965) |
-| **[CL-3]** | G. W. McNally (1984) | *Dynamic Range Control of Digital Audio Signals*, **JAES**, vol. 32, no. 5, pp. 316–327 | [aes.org/e-lib](https://www.aes.org/e-lib/) |
+| **[CL-3]** | G. W. McNally (1984) | *Dynamic Range Control of Digital Audio Signals*, **JAES**, vol. 32, no. 5, pp. 316–327 | [aes.org/e-lib](https://www.aes.org/e-lib/) (home page only; no direct link recorded) |
 | **[CL-4]** | J. S. Abel, D. P. Berners (2003) | *On Peak-Detecting and RMS Feedback and Feedforward Compressors*, **JAES**, vol. 51, no. 10 | [Semantic Scholar CorpusID: 109885560](https://api.semanticscholar.org/CorpusID:109885560) |
-| **[CL-5]** | U. Zölzer (Ed.) (2011) | *DAFX: Digital Audio Effects* (2nd ed.), **John Wiley & Sons**, Ch. 4 (*Dynamic Range Control*) | ISBN 978-0-470-66599-2 |
-| **[CL-6]** | J. D. Reiss, A. P. McPherson (2014) | *Audio Effects: Theory, Implementation and Application*, **CRC Press**, Ch. 6 (*Dynamic Range Control*) | ISBN 978-1-4665-6028-4 |
+| **[CL-5]** | U. Zölzer (Ed.) (2011) | *DAFX: Digital Audio Effects* (2nd ed.), **John Wiley & Sons**, Ch. 4 (*Dynamic Range Control*) | ISBN 978-0-470-66599-2 · [doi.org/10.1002/9781119991298](https://doi.org/10.1002/9781119991298) |
+| **[CL-6]** | J. D. Reiss, A. P. McPherson (2014) | *Audio Effects: Theory, Implementation and Application*, **CRC Press**, Ch. 6 (*Dynamic Range Control*) | ISBN 978-1-4665-6028-4 · [doi.org/10.1201/b17593](https://doi.org/10.1201/b17593) |
 | **[CL-7]** | THAT Corporation | *Design Note 01A (AN101A): The Mathematics of Log-Based Dynamic Processors*, *Design Note 114: Adaptive Attack and Release Rates Using THAT Corporation RMS Detectors (Non-Linear Capacitor)*, *Design Note 115: A Fully Adjustable Compressor / Limiter* | [thatcorp.com/design-notes](https://www.thatcorp.com/design-notes/) |
-| **[CL-8]** | P. Raffensperger (2012) | *Toward a Wave Digital Filter Model of the Fairchild 670 Limiter*, **Proc. 15th Int. Conf. on Digital Audio Effects (DAFx-12)**, York, UK | [dafx.de](https://www.dafx.de/) |
-| **[CL-9]** | S. H. Nielsen, T. Lund (2000 / 2003) | *0 dBFS+ Levels in Digital Mastering* (**AES 109th Conv.**, Preprint 5251, 2000) & *Overload in Signal Conversion* (**AES 23rd Int. Conf.**, Copenhagen, May 2003) | [aes.org/e-lib](https://www.aes.org/e-lib/) |
+| **[CL-8]** | P. Raffensperger (2012) | *Toward a Wave Digital Filter Model of the Fairchild 670 Limiter*, **Proc. 15th Int. Conf. on Digital Audio Effects (DAFx-12)**, York, UK | [dafx.de](https://www.dafx.de/) (home page only; no direct link recorded) |
+| **[CL-9]** | S. H. Nielsen, T. Lund (2000 / 2003) | *0 dBFS+ Levels in Digital Mastering* (**AES 109th Conv.**, Preprint 5251, 2000) & *Overload in Signal Conversion* (**AES 23rd Int. Conf.**, Copenhagen, May 2003) | [aes.org/e-lib](https://www.aes.org/e-lib/) (home page only; no direct link recorded) |
 | **[CL-10]** | ITU-R Recommendation BS.1770-4 / BS.1770-5 | *Algorithms to Measure Audio Programme Loudness and True-Peak Audio Level* (K-weighting biquad stages & Annex 2 4× 48-tap polyphase FIR true-peak measurement) | [itu.int/rec/R-REC-BS.1770](https://www.itu.int/rec/R-REC-BS.1770) |
 | **[CL-11]** | EBU R128 / EBU Tech 3341 & AES TD1008 | *Loudness Metering: EBU Mode* (**EBU Tech 3341**) & *Recommendations for Loudness of Internet Audio Streaming and On-Demand Distribution* (**AES TD1008**) | [tech.ebu.ch/publications/r128](https://tech.ebu.ch/publications/r128) · [aes.org TD1008](https://www.aes.org/technical/documentDownloads.cfm?docID=731) |
 | **[CL-12]** | G. Luff / Signalsmith Audio (2021 / 2022) | *Designing a Straightforward Limiter*, *Cascaded Box-Filter Smoothing Filters*, and *Box-Filters Without Accumulating Errors* | [signalsmith-audio.co.uk/writing/2022/limiter](https://signalsmith-audio.co.uk/writing/2022/limiter/) · [cascaded-box-filter-smoothing](https://signalsmith-audio.co.uk/writing/2022/cascaded-box-filter-smoothing/) · [box-sum-cumulative](https://signalsmith-audio.co.uk/writing/2021/box-sum-cumulative/) |
 | **[CL-13]** | FabFilter Software Instruments | *FabFilter Pro-C 2 & Pro-L 2 Official Technical Manuals* (Auto-Release, Lookahead, Sidechain Filtering, True-Peak Limiting) | [fabfilter.com/help/pro-c](https://www.fabfilter.com/help/pro-c/) · [fabfilter.com/help/pro-l](https://www.fabfilter.com/help/pro-l/) |
-| **[CL-14]** | Classic Analog Hardware Topologies | Teletronix LA-2A (T4B EL + CdS photocell), UREI 1176LN (JFET ohmic shunt + $V_{DS}/2$ linearization), SSL G-Series Bus Compressor (dual parallel RC auto-release), Fairchild 670 (remote-cutoff Vari-Mu & 6-position RC time constants) | Hardware schematics & service documentation |
-| **[CL-15]** | *Sound On Sound*, iZotope, Shure & Sweetwater Engineering Guides | *Vocal Compression & Broadcast Voiceover Gain-Staging Guidelines* (`-18 dBFS` RMS / `-12 dBFS` peak staging, `2:1–4:1` ratio, `3–6 dB` average GR, `5–15 ms` consonant-safe attack, `50–200 ms` release, serial `1176 -> LA-2A` vocal chain) | [soundonsound.com](https://www.soundonsound.com/) · [izotope.com](https://www.izotope.com/) · [shure.com](https://www.shure.com/) · [sweetwater.com](https://www.sweetwater.com/) |
-| **[CL-16]** | Broadcast & Creator Hardware / Plugin Benchmarks | dbx 286s (*OverEasy* soft knee), Symetrix 528E (`2:1–4:1`, `5–10 ms` att, `100–200 ms` rel), RødeCaster Pro II (`-24 dB` thresh, `3:1` ratio), Waves MV2 (dual downward + upward compression), OBS / GoXLR / Elgato Wave Link streaming chains | [dbxpro.com](https://dbxpro.com/) · [rode.com](https://rode.com/) · [waves.com](https://www.waves.com/) · [obsproject.com](https://obsproject.com/) |
-| **[CL-17]** | Streaming, Podcast & Audiobook Delivery Specifications | Apple Podcasts (`-16 LUFS` stereo / `-19 LUFS` mono, `-1.0 dBTP`), Spotify & YouTube (`-14 LUFS`, `-1.0` to `-2.0 dBTP`), Amazon Music (`-14 LUFS`, `-2.0 dBTP`), ATSC A/85 (`-24 LKFS`, `-2.0 dBTP`), Audible ACX (`-18 to -23 dB RMS`, strict `-3.0 dBTP` max peak), Discord / Twitch (raw pass-through, `-1.0` to `-2.0 dBTP` Opus/AAC margin) | Platform loudness & QC specs |
+| **[CL-14]** | Classic Analog Hardware Topologies | Teletronix LA-2A (T4B EL + CdS photocell), UREI 1176LN (JFET ohmic shunt + $V_{DS}/2$ linearization), SSL G-Series Bus Compressor (dual parallel RC auto-release), Fairchild 670 (remote-cutoff Vari-Mu & 6-position RC time constants) | Hardware schematics & service documentation (no public link recorded) |
+| **[CL-15]** | *Sound On Sound*, iZotope, Shure & Sweetwater Engineering Guides | *Vocal Compression & Broadcast Voiceover Gain-Staging Guidelines* (`-18 dBFS` RMS / `-12 dBFS` peak staging, `2:1–4:1` ratio, `3–6 dB` average GR, `5–15 ms` consonant-safe attack, `50–200 ms` release, serial `1176 -> LA-2A` vocal chain) | [soundonsound.com](https://www.soundonsound.com/) · [izotope.com](https://www.izotope.com/) · [shure.com](https://www.shure.com/) · [sweetwater.com](https://www.sweetwater.com/) (home page only; no direct link recorded) |
+| **[CL-16]** | Broadcast & Creator Hardware / Plugin Benchmarks | dbx 286s (*OverEasy* soft knee), Symetrix 528E (`2:1–4:1`, `5–10 ms` att, `100–200 ms` rel), RødeCaster Pro II (`-24 dB` thresh, `3:1` ratio), Waves MV2 (dual downward + upward compression), OBS / GoXLR / Elgato Wave Link streaming chains | [dbxpro.com](https://dbxpro.com/) · [rode.com](https://rode.com/) · [waves.com](https://www.waves.com/) · [obsproject.com](https://obsproject.com/) (home page only; no direct link recorded) |
+| **[CL-17]** | Streaming, Podcast & Audiobook Delivery Specifications | Apple Podcasts (`-16 LUFS` stereo / `-19 LUFS` mono, `-1.0 dBTP`), Spotify & YouTube (`-14 LUFS`, `-1.0` to `-2.0 dBTP`), Amazon Music (`-14 LUFS`, `-2.0 dBTP`), ATSC A/85 (`-24 LKFS`, `-2.0 dBTP`), Audible ACX (`-18 to -23 dB RMS`, strict `-3.0 dBTP` max peak), Discord / Twitch (raw pass-through, `-1.0` to `-2.0 dBTP` Opus/AAC margin) | Platform loudness & QC specs (no public link recorded) |
 
 ---
 
@@ -250,11 +250,13 @@ Discrete sample-peak checking ($|x[n]| \le C_{\text{lin}}$) **cannot prevent DAC
    - Normalizing conversational speech RMS toward `-18` to `-14 dBFS` (`-16` to `-14 LUFS` K-weighted) with a compressed vocal crest factor of `8–12 dB` places normal vocal peaks at `-6` to `-2 dBTP`. This leaves `1–5 dB` of clean dynamic headroom beneath a `-1.0 dBTP` limiter ceiling, preventing constant limiting distortion during normal speech.
 3. **Combined Algorithmic Latency (`48 kHz`)**:
    - Compressor defaults to **`0.0 ms` lookahead** when paired with the downstream Limiter (configurable `0–5 ms` if used standalone).
-   - Limiter runs at **`1.5 ms` (`72` samples)** for ultra-low-latency gaming (`0.75 ms` attack smooth + `0.75 ms` hold, absorbing the `6`-sample `0.125 ms` BS.1770 true-peak FIR delay inside the `72`-sample budget!) or **`3.0 ms` (`144` samples)** for ultra-transparent broadcast mastering.
+   - Limiter runs at **`1.5 ms` lookahead (`72` samples; `78` samples total delay with the `6`-sample `0.125 ms` BS.1770 true-peak FIR delay)** with a `0.5 ms` hold for ultra-low-latency gaming or **`3.0 ms` (`144` samples)** for ultra-transparent broadcast mastering.
 4. **Canonical Pipeline Topology**:
    $$\text{Mic Input} \rightarrow [\text{HPF}] \rightarrow [\text{AEC}] \rightarrow [\text{Noise Gate}] \rightarrow [\text{AI Denoise}] \rightarrow \mathbf{[\text{Compressor}]} \rightarrow [\text{Graphic EQ}] \rightarrow \mathbf{[\text{Peak Limiter}]} \rightarrow \text{Virtual Output}$$
    - **Why Noise Gate & AI Denoise Precede Compressor**: Upward whisper boost (`+6 to +12 dB`) and makeup gain amplify everything below threshold; removing room hum and steady fan noise *before* compression ensures the compressor levels pure speech rather than pumping background noise.
    - **Why Graphic EQ Sits Between Compressor & Limiter**: Positive EQ vocal-presence boosts (`+4 to +6 dB` at `2–6 kHz`) alter peak amplitudes; keeping the Lookahead True-Peak Limiter strictly last guarantees nothing downstream can ever breach the `-1.0 dBTP` virtual-output ceiling.
+
+> **Shipped order (maintainer's decision, 2026-12-08):** the topology above is the research result, not the default. The default chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output` (`DefaultSettingsFactory`), so the compressor follows the limiter and its makeup can exceed the limiter ceiling; the output cap still applies.
 
 ---
 
@@ -273,7 +275,7 @@ This literature audit identified **six critical physical/mathematical defects** 
    - *Fix*: Replace with the **Signalsmith sliding-minimum + hold + pre-smooth dual-release + $C^2$ 3-box FIR smoother**, whose zero-overshoot inequality guarantees $|y_{\text{TP}}[n]| \le C_{\text{lin}}$ smoothly with zero hard clipping.
 4. **Catmull-Rom 4-Point True-Peak Error (`1–2 dBTP` Underestimation)**:
    - *Flaw*: 4-point Catmull-Rom cubic Hermite interpolation underestimates high-frequency ($f_s/4 \dots f_s/2$) inter-sample peaks by `1.0–2.0 dBTP` (`[CL-10]`) and introduces uncompensated fractional phase lag.
-   - *Fix*: Use the normative **ITU-R BS.1770-4 Annex 2 48-tap 4-phase polyphase FIR** (with optional EBU Tech 3341 per-phase DC normalization) and align the audio delay by `6` base samples.
+   - *Fix*: Use the normative **ITU-R BS.1770-4 Annex 2 48-tap 4-phase polyphase FIR** and align the audio delay by `6` base samples.
 5. **Low-Frequency Modulation Ripple THD & Unfiltered Plosive Ducking**:
    - *Flaw*: Full-band sidechain peak detection reacts to sub-`100 Hz` plosives and individual `85–120 Hz` vocal cycles.
    - *Fix*: `100 Hz` 2nd-order Butterworth `SC-HPF` + `10 ms` RMS detector on Compressor; `0.5–1.5 ms` Hold + Dual-Stage Program-Dependent Release on Limiter.
@@ -338,8 +340,8 @@ Auditing Simply Voice's pre-research preset dictionary (`design/mockup/mockup.js
      - `whisperBoost` ($wb \in [0, 12]\text{ dB}$) governs **pure noise-safe upward compression** below $T_{\text{up}} = -24.0\text{ dBFS}$:
        $$G_{\text{up,max}} = wb\text{ dB}, \qquad R_{\text{up}} = 1.0 + 0.20\,wb \in [1.0, 3.4]$$
        paired with the `-60` to `-50 dBFS` raised-cosine silence taper (Section 3.6).
-     - `targetVol` ($tv \in [-12, +6]\text{ dB}$) offsets auto-calibrated nominal makeup:
-       $$G_{\text{makeup}} = \operatorname{clamp}\!\left(0.75 \cdot \text{GR}_{\text{down}}(-18.0) + 1.5 + tv, \; 0.0, \; 18.0\right)\text{ dB}$$
+     - `targetVol` ($tv \in [-12, +12]\text{ dB}$) offsets auto-calibrated nominal makeup:
+       $$G_{\text{makeup}} = \operatorname{clamp}\!\left(0.75 \cdot \text{GR}_{\text{down}}(-18.0) + 1.5 + tv, \; -12.0, \; 18.0\right)\text{ dB}$$
        keeping `-18 dBFS` normal speech centered near `-16.5 dBFS` (`~-16 LUFS`) regardless of `whisperBoost`.
 3. **Non-Compliant Limiter Ceilings (`-0.5 dBFS` & `0.0 dBFS`)**:
    - *Bug*: Pre-research presets set `broadcast_master`, `broadcast_pro`, `far_quiet`, and `far_noisy` ceilings to `-0.5 dBFS`, and `loud_max` to `0.0 dBFS`. Neither meets EBU R128 / Apple Podcasts (`-1.0 dBTP`) nor provides the `+0.5` to `+1.5 dB` Opus/AAC codec margin (`[CL-11, CL-17]`).
@@ -354,12 +356,14 @@ Auditing Simply Voice's pre-research preset dictionary (`design/mockup/mockup.js
 
 | Preset ID & Name | $T_{\text{down}}$ (dBFS) | $R_{\text{down}}$ | Knee $W$ | Attack $\tau_A$ | Release (Fast / Slow PDR) | SC-HPF $f_c$ | RMS Win | Makeup $G_{\text{mk}}$ | Upward Compression ($G_{\text{up,max}}$, $R_{\text{up}}$, $T_{\text{up}}$, Floor/Cut) | Basic Macros (`wb` / `yt` / `tv`) | Target LUFS & Audit Fix vs. Draft |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`balanced`** *(Factory Default · Balanced Streamer)* | `-20.0` | `3.5 : 1` | `6.0 dB` | `12.0 ms` | `100 / 450 ms` | `100 Hz` | `10 ms` | **`+2.5 dB`** *(was +4.0)* | `+4.5 dB`, `2.0:1` below `-24`, `-50/-60` | `4.5 / 45% / 0.0` | `-16.0 LUFS` · Zero over-boost; `3–6 dB` peak GR |
-| **`uniform`** *(Uniform Vocal · Boost Whispers & Cap Yells)* | `-24.0` | `4.5 : 1` | `8.0 dB` | `8.0 ms` | `90 / 450 ms` | `100 Hz` | `10 ms` | **`+4.0 dB`** *(was +7.0)* | `+7.0 dB`, `2.5:1` below `-26`, `-50/-60` | `7.0 / 70% / 0.0` | `-15.0 LUFS` · Fixes `T=-28/+7 dB` saturation |
-| **`whispers`** *(Late-Night Quiet Speech)* | **`-26.0`** *(was -32.0)* | `3.5 : 1` | `10.0 dB` | `12.0 ms` | `110 / 500 ms` | `100 Hz` | `12 ms` | **`+4.5 dB`** *(was +8.5)* | **`+9.0 dB`** *(was +11)*, `2.8:1` below `-28`, `-52/-62` | `9.0 / 35% / 0.0` | `-16.0 LUFS` · Eliminates `4 dB` whisper inversion |
-| **`yells`** *(Gaming Scream & Laugh Tamer)* | `-16.0` | **`7.0 : 1`** *(was 8.0)* | `4.0 dB` | `4.0 ms` | `65 / 320 ms` | `120 Hz` | `5 ms` | **`+1.5 dB`** *(was +2.5)* | `+1.5 dB`, `1.3:1` below `-24`, `-48/-58` | `1.5 / 90% / 0.0` | `-14.0 LUFS` · Preserves consonant snap while clamping yells |
-| **`broadcast`** *(Pro Broadcast Radio / Podcast)* | `-21.0` | `4.0 : 1` | `8.0 dB` | `10.0 ms` | `110 / 500 ms` | `90 Hz` | `10 ms` | **`+3.5 dB`** *(was +5.5)* | `+4.0 dB`, `2.0:1` below `-25`, `-50/-60` | `4.0 / 60% / 0.0` | `-16` to `-18 LUFS` · Matches Symetrix / Pro-C 2 Vocal |
-| **`gentle`** *(Gentle Natural Voice / Audiobook)* | `-15.0` | `2.2 : 1` | `6.0 dB` | `18.0 ms` | `130 / 550 ms` | `80 Hz` | `15 ms` | **`+1.0 dB`** *(was +1.5)* | **`0.0 dB` (Off)** | `0.0 / 15% / 0.0` | `-18` to `-20 LUFS` · Transparent ACX/natural dynamics |
+| **`balanced`** *(Factory Default · Balanced Streamer)* | `-20.0` | `3.5 : 1` | `6.0 dB` | `12.0 ms` | `100 / 450 ms` | `100 Hz` | `10 ms` | **`+2.5 dB`** *(was +4.0)* | `+4.5 dB`, `1.9:1` below `-24`, `-50/-60` | `4.5 / 45% / 0.0` | `-16.0 LUFS` · Zero over-boost; `3–6 dB` peak GR |
+| **`uniform`** *(Uniform Vocal · Boost Whispers & Cap Yells)* | `-24.0` | `4.5 : 1` | `8.0 dB` | `8.0 ms` | `90 / 405 ms` | `100 Hz` | `10 ms` | **`+4.0 dB`** *(was +7.0)* | `+7.0 dB`, `2.4:1` below `-24`, `-50/-60` | `7.0 / 70% / 0.0` | `-15.0 LUFS` · Fixes `T=-28/+7 dB` saturation |
+| **`whispers`** *(Late-Night Quiet Speech)* | **`-26.0`** *(was -32.0)* | `3.5 : 1` | `10.0 dB` | `12.0 ms` | `110 / 495 ms` | `100 Hz` | `12 ms` | **`+4.5 dB`** *(was +8.5)* | **`+9.0 dB`** *(was +11)*, `2.8:1` below `-24`, `-50/-60` | `9.0 / 35% / 0.0` | `-16.0 LUFS` · Eliminates `4 dB` whisper inversion |
+| **`yells`** *(Gaming Scream & Laugh Tamer)* | `-16.0` | **`7.0 : 1`** *(was 8.0)* | `4.0 dB` | `4.0 ms` | `65 / 292.5 ms` | `120 Hz` | `5 ms` | **`+1.5 dB`** *(was +2.5)* | `+1.5 dB`, `1.3:1` below `-24`, `-50/-60` | `1.5 / 90% / 0.0` | `-14.0 LUFS` · Preserves consonant snap while clamping yells |
+| **`broadcast`** *(Pro Broadcast Radio / Podcast)* | `-21.0` | `4.0 : 1` | `8.0 dB` | `10.0 ms` | `110 / 495 ms` | `90 Hz` | `10 ms` | **`+3.5 dB`** *(was +5.5)* | `+4.0 dB`, `1.8:1` below `-24`, `-50/-60` | `4.0 / 60% / 0.0` | `-16` to `-18 LUFS` · Matches Symetrix / Pro-C 2 Vocal |
+| **`gentle`** *(Gentle Natural Voice / Audiobook)* | `-15.0` | `2.2 : 1` | `6.0 dB` | `18.0 ms` | `130 / 585 ms` | `80 Hz` | `15 ms` | **`+1.0 dB`** *(was +1.5)* | **`0.0 dB` (Off)** | `0.0 / 15% / 0.0` | `-18` to `-20 LUFS` · Transparent ACX/natural dynamics |
+
+As built (`CompressorPresetCatalog`, `CompressorConstants`): all presets share one upward set (`UPWARD_THRESH_DB = -24`, floor/cutoff `-50/-60`), only the boost differs, with $R_{\text{up}} = 1 + 0.20\,wb$ in Basic mode; the slow release is `PDR_SLOW_RATIO = 4.5` times the preset's release. Basic mode derives $T_{\text{down}}$, $R_{\text{down}}$, attack and makeup from the macros (Section 7.2); the columns for those four are the stored values that Advanced mode uses, without upward lift.
 
 ---
 
@@ -367,11 +371,13 @@ Auditing Simply Voice's pre-research preset dictionary (`design/mockup/mockup.js
 
 | Preset ID & Name | Ceiling ($C$) | Lookahead Smooth ($L_{\text{sm}}$) | Hold ($N_{\text{hold}}$) | Release (Fast / Slow PDR) | Reaction Mode | 4× BS.1770 True-Peak | Total Latency @ `48 kHz` | Audit Fix & Rationale |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`gamer_scream`** *(Factory Default)* | `-1.0 dBTP` | `1.5 ms` (`72 smp`, 3-box) | `0.5 ms` (`24 smp`) | `35 ms` / `180 ms` | `fast` | **On** | `~1.625 ms` (`78 smp`) | Sub-`2 ms` gaming shield; EBU `-1.0 dBTP` compliant. |
-| **`opus_discord_safe`** *(Codec-Hardened Variant)* | `-1.5 dBTP` | `1.5 ms` (`72 smp`, 3-box) | `0.75 ms` (`36 smp`) | `40 ms` / `220 ms` | `fast` | **On** | `~1.625 ms` (`78 smp`) | Extra `0.5 dB` margin against Opus MDCT quantization (`[CL-11]`). |
+| **`gamer_scream`** *(Factory Default)* | `-1.0 dBTP` | `1.5 ms` (`72 smp`, 3-box) | `0.5 ms` (`24 smp`) | `35 ms` / `175 ms` | `fast` | **On** | `~1.625 ms` (`78 smp`) | Sub-`2 ms` gaming shield; EBU `-1.0 dBTP` compliant. |
+| **`opus_discord_safe`** *(Codec-Hardened Variant)* | `-1.5 dBTP` | `1.5 ms` (`72 smp`, 3-box) | `0.75 ms` (`36 smp`) | `40 ms` / `200 ms` | `fast` | **On** | `~1.625 ms` (`78 smp`) | Extra `0.5 dB` margin against Opus MDCT quantization (`[CL-11]`). |
 | **`headphone_safe`** *(IEM Ear Guard & ACX)* | **`-3.0 dBTP`** *(was -2.5)* | `2.0 ms` (`96 smp`, 3-box) | `1.0 ms` (`48 smp`) | `50 ms` / `250 ms` | `fast` | **On** | `~2.125 ms` (`102 smp`) | Matches Audible ACX `-3.0 dBTP` strict peak & ear protection (`[CL-17]`). |
-| **`broadcast_master`** *(Podcast / Broadcast)* | **`-1.0 dBTP`** *(was -0.5)* | **`3.0 ms`** (`144 smp`, was 1.5) | `1.0 ms` (`48 smp`) | `75 ms` / `350 ms` | `smooth` | **On** | `~3.125 ms` (`150 smp`) | Compliant with EBU R128 / Apple Podcasts; ultra-low THD (`[CL-13, CL-17]`). |
-| **`loud_max`** *(Max Safe Digital Loudness)* | **`-0.3 dBTP`** *(was 0.0)* | `1.0 ms` (`48 smp`, 3-box) | `0.5 ms` (`24 smp`) | `40 ms` / `180 ms` | `fast` | **On** | `~1.125 ms` (`54 smp`) | Prevents `0.0 dBFS` DAC reconstruction overload (`[CL-9]`). |
+| **`broadcast_master`** *(Podcast / Broadcast)* | **`-1.0 dBTP`** *(was -0.5)* | **`3.0 ms`** (`144 smp`, was 1.5) | `1.0 ms` (`48 smp`) | `75 ms` / `375 ms` | `smooth` | **On** | `~3.125 ms` (`150 smp`) | Compliant with EBU R128 / Apple Podcasts; ultra-low THD (`[CL-13, CL-17]`). |
+| **`loud_max`** *(Max Safe Digital Loudness)* | **`-0.3 dBTP`** *(was 0.0)* | `1.0 ms` (`48 smp`, 3-box) | `0.5 ms` (`24 smp`) | `40 ms` / `200 ms` | `fast` | **On** | `~1.125 ms` (`54 smp`) | Prevents `0.0 dBFS` DAC reconstruction overload (`[CL-9]`). |
+
+The slow release is the one `SafetyLimiter` derives: 5 times the fast release, held within `100` to `500 ms`.
 
 ---
 
@@ -386,19 +392,35 @@ Auditing Simply Voice's pre-research preset dictionary (`design/mockup/mockup.js
 | **`far_noisy`** *(`30–50 cm`, Traffic/AC)* | `+4.5 dB` | **`T -20.0`** *(was -24)*, `R 3.8:1`, `W 6.0`, `att 10 ms`, `rel 95/420 ms`, **`mk +3.0 dB`** *(was +5.5)*, **`up +1.5 dB`** *(was +7.5)* | **`-1.5 dBTP`** *(was -0.5)*, `smooth`, `2.0 ms`, `55/260 ms` | Prevents lifting distant room echo & traffic behind speech. |
 | **`broadcast_pro`** *(Treated Studio)* | `0.0 dB` | `T -21.0`, `R 4.0:1`, `W 8.0`, `att 10 ms`, `rel 110/500 ms`, **`mk +3.5 dB`** *(was +5.0)*, **`up +4.0 dB`** *(was +6.5)* | **`-1.0 dBTP`** *(was -0.5)*, `smooth`, `3.0 ms`, `75/350 ms` | EBU R128 / Apple Podcasts compliant broadcast chain. |
 
+As built: only `far_quiet` and `far_noisy` remain, as ready-made setups in `UsageProfileCatalog` (`src/config/usage_profile_catalog/`). The other four rows are history: their presets were removed with settings schema 12. Of the compressor and limiter settings in this table the two take only the ceiling and `upBoost` (`PD-001` in `KNOWN_DEFECTS.md`). Their other compressor values are their own, and the limiter's look-ahead and release are those of the reaction mode (`fast` 1.5 / 35 ms, `smooth` 3.0 / 75 ms), so both run at 3.0 ms / 75 ms.
+
 ---
 
 ### 7.6 Quantitative Static Gain-Staging & Monotonicity Verification Table
 
-Evaluated with the exact Section 3.4 & 3.6 static equations followed by the paired `-1.0 dBTP` True-Peak Limiter (assuming `0 dB` input trim):
+Evaluated with the static equations of Sections 3.4 & 3.6 (assuming `0 dB` input trim), per node mode, because no mode produces both a preset's stored $T$ / $R$ and the upward lift. **Basic** derives $T_{\text{down}}$, $R_{\text{down}}$ and makeup from `yellTame` / `targetVol` and adds the upward lift of `whisperBoost`; **Advanced** uses the preset's stored $T_{\text{down}}$, $R_{\text{down}}$, knee and makeup, without upward lift. The values are steady-state compressor outputs; all lie below `-1.0 dBTP`, so a `-1.0 dBTP` limiter behind the compressor leaves them unchanged.
 
-| Input Level (dBFS) | Acoustic Role | **`balanced`** (`Comp -> Lim`) | **`uniform`** (`Comp -> Lim`) | **`whispers`** (`Comp -> Lim`) | Verified Physical Invariant |
+**Basic mode**
+
+| Input Level (dBFS) | Acoustic Role | **`balanced`** | **`uniform`** | **`whispers`** | Verified Physical Invariant |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| **`-60.0 dBFS`** | Silence / Room Pause | `GR 0.0`, `Up 0.0` $\rightarrow$ `-57.5` (`-57.5 dBTP`) | `GR 0.0`, `Up 0.0` $\rightarrow$ `-56.0` (`-56.0 dBTP`) | `GR 0.0`, `Up +0.86` *(taper; `0.0` at `-62`)* $\rightarrow$ `-54.64` | **Zero silence swell** (no `+6..+11 dB` room pumping) |
-| **`-36.0 dBFS`** | Quiet Whisper | `GR 0.0`, `Up +4.5` $\rightarrow$ `-29.0` (`-29.0 dBTP`) | `GR 0.0`, `Up +6.0` $\rightarrow$ `-26.0` (`-26.0 dBTP`) | `GR 0.0`, `Up +5.14` *(reaches `+9.0` at `-42`)* $\rightarrow$ `-26.36` | **Audible whisper lift** (`+4.5` to `+9.0 dB`) |
-| **`-18.0 dBFS`** | Normal Speech (RMS) | `GR -1.49`, `Up 0.0` $\rightarrow$ `-16.99` (`-16.99 dBTP`) | `GR -4.67`, `Up 0.0` $\rightarrow$ `-18.67` (`-18.67 dBTP`) | `GR -5.71`, `Up 0.0` $\rightarrow$ `-19.21` (`-19.21 dBTP`) | **Strictly monotonic**: whispers remain `7–12 dB` below normal speech |
-| **`-8.0 dBFS`** | Loud Laugh / Emphasis | `GR -8.57`, `Up 0.0` $\rightarrow$ `-14.07` (`-14.07 dBTP`) | `GR -12.44`, `Up 0.0` $\rightarrow$ `-16.44` (`-16.44 dBTP`) | `GR -12.86`, `Up 0.0` $\rightarrow$ `-16.36` (`-16.36 dBTP`) | **Uniform leveling**: `28 dB` speech swing compressed to `10–15 dB` |
-| **`+6.0 dBFS`** | Sudden Scream Transient | Steady `-10.07`; Attack transient $\rightarrow$ **`-1.0 dBTP`** | Steady `-13.33`; Attack transient $\rightarrow$ **`-1.0 dBTP`** | Steady `-12.36`; Attack transient $\rightarrow$ **`-1.0 dBTP`** | **Brickwall true-peak safety**: never exceeds `-1.0 dBTP` |
+| **`-60.0 dBFS`** | Silence / Room Pause | `GR 0.0`, `Up 0.0` $\rightarrow$ `-57.88` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-57.03` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-57.83` | **Zero silence swell** (makeup only) |
+| **`-36.0 dBFS`** | Quiet Whisper | `GR 0.0`, `Up +4.5` $\rightarrow$ `-29.38` | `GR 0.0`, `Up +7.0` $\rightarrow$ `-26.03` | `GR 0.0`, `Up +7.71` $\rightarrow$ `-26.12` *(reaches `+9.0` at `-42`)* | **Audible whisper lift** (`+4.5` to `+9.0 dB`) |
+| **`-18.0 dBFS`** | Normal Speech (RMS) | `GR -0.83`, `Up 0.0` $\rightarrow$ `-16.71` | `GR -1.95`, `Up 0.0` $\rightarrow$ `-16.99` | `GR -0.89`, `Up 0.0` $\rightarrow$ `-16.72` | **Strictly monotonic**: whispers remain `9.0–12.7 dB` below normal speech |
+| **`-8.0 dBFS`** | Loud Laugh / Emphasis | `GR -7.82`, `Up 0.0` $\rightarrow$ `-13.69` | `GR -9.92`, `Up 0.0` $\rightarrow$ `-14.96` | `GR -6.93`, `Up 0.0` $\rightarrow$ `-12.76` | **Uniform leveling**: `28 dB` speech swing compressed to `11–16 dB` |
+| **`+6.0 dBFS`** | Sudden Scream Transient | Steady `-9.92` | Steady `-12.35` | Steady `-8.38` | A limiter behind the compressor catches the attack transient at **`-1.0 dBTP`** |
+
+**Advanced mode**
+
+| Input Level (dBFS) | Acoustic Role | **`balanced`** | **`uniform`** | **`whispers`** | Verified Physical Invariant |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| **`-60.0 dBFS`** | Silence / Room Pause | `GR 0.0`, `Up 0.0` $\rightarrow$ `-57.5` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-56.0` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-55.5` | Makeup only |
+| **`-36.0 dBFS`** | Quiet Whisper | `GR 0.0`, `Up 0.0` $\rightarrow$ `-33.5` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-32.0` | `GR 0.0`, `Up 0.0` $\rightarrow$ `-31.5` | No upward lift in this mode |
+| **`-18.0 dBFS`** | Normal Speech (RMS) | `GR -1.49`, `Up 0.0` $\rightarrow$ `-16.99` | `GR -4.67`, `Up 0.0` $\rightarrow$ `-18.67` | `GR -5.71`, `Up 0.0` $\rightarrow$ `-19.21` | Whispers remain `12.3–16.5 dB` below normal speech |
+| **`-8.0 dBFS`** | Loud Laugh / Emphasis | `GR -8.57`, `Up 0.0` $\rightarrow$ `-14.07` | `GR -12.44`, `Up 0.0` $\rightarrow$ `-16.44` | `GR -12.86`, `Up 0.0` $\rightarrow$ `-16.36` | `28 dB` speech swing compressed to `15–20 dB` |
+| **`+6.0 dBFS`** | Sudden Scream Transient | Steady `-10.07` | Steady `-13.33` | Steady `-12.36` | As above |
+
+In the shipped default chain the limiter sits **before** the compressor (Section 5), so there the limiter does not guard the compressor's transients.
 
 ---
 
@@ -419,12 +441,12 @@ This section maps the peer-reviewed mathematics and preset audits in Sections 2�
 
 | Research Spec (§) | Simply Voice Library / Package | Class / Component | Key Contract / Constraint |
 | :--- | :--- | :--- | :--- |
-| **§3.2 / §4.3** Log-lin arrays | `src/dsp_math/dsp_unit_converter/dsp_unit_converter.py` | `DspUnitConverter.db_to_linear_into()` | Single home for vectorized $10^{\text{dB}/20}$; uses `DspConstants` |
-| **§4.3** Lookahead min | `src/dsp_math/sliding_window_min/sliding_window_min.py` | `SlidingWindowMin` | Hybrid van Herk-Gil-Werman (`minimum_filter1d`) block fast path + Lemire $O(1)$ scalar ring-deque, distinct from STFT `SubWindowMinimum` |
+| **§3.2 / §4.3** Log-lin arrays | `src/dsp_math/dsp_unit_converter/dsp_unit_converter.py` | `DspUnitConverter.s_DbToLinearInto()` | Single home for vectorized $10^{\text{dB}/20}$; uses `DspConstants` |
+| **§4.3** Lookahead min | `src/dsp_math/sliding_window_min/sliding_window_min.py` | `SlidingWindowMin` | van Herk-Gil-Werman (`minimum_filter1d`) block path, distinct from STFT `SubWindowMinimum` |
 | **§4.3 / §6** Drift-free 3-box FIR | `src/dsp_math/cascaded_box_smoother/cascaded_box_smoother.py` | `CascadedBoxSmoother` | Fixed-point `int64` (`1 << 32`) + vectorized `cumsum`, $K=3$ box stages ($C^2$ S-curve), conservative `// L` negative floor |
 | **§4.2** 4× BS.1770 True-Peak | `src/dsp_math/true_peak_oversampler/true_peak_oversampler.py` | `TruePeakOversampler` | Unmodified normative 48-tap BS.1770-4/5 Table 3 polyphase FIR (`lfilter`) + aligned `\|x[n - 6]\|` impulse guard, delay `6` smp (see [`dynamics_primitives.md`](./dynamics_primitives.md)) |
 | **§3.7** BS.1770 K-Weighting | `src/dsp_math/k_weighting_loudness_meter/k_weighting_loudness_meter.py` | `KWeightingLoudnessMeter` | 2-stage K-weighting `BiquadSosCascade` + `400 ms` sliding MS $\to$ Momentary LUFS |
 | **§4.1–4.3** Reusable brickwall core | `src/dsp_output_controls/safety_limiter/safety_limiter.py` | `SafetyLimiter(ILevelStage)` | Fulfills reserved `SafetyLimiter` slot in `dsp_output_controls`; 4-stage Signalsmith zero-overshoot |
-| **§3.1–3.6 / §7.2–7.3** Compressor | `src/dsp_nodes/compressor/` | `CompressorNode`, `SoftKneeGainComputer`, `CompressorBallisticsSmoother`, `CompressorSidechainFilter`, `CompressorLevelDetector`, `CompressorMacroMapper`, `EffectiveCompressorProfile`, `CompressorConstants`, `CompressorPresetCatalog`, `keys.py`, `modes.py` | One class per file (`keys.py` & `modes.py` allow-listed); Basic decoupled macros vs. pure Advanced downward curve; `100 Hz` SC-HPF; `10 ms` / `28 ms` dual RMS; CLI `__init__.py` |
-| **§4.1–4.3 / §7.4** Limiter | `src/dsp_nodes/limiter/` | `PeakLimiterNode`, `LimiterConstants`, `LimiterPresetCatalog`, `keys.py`, `modes.py` | Composes `SafetyLimiter` + `HeadroomMeter` from `dsp_output_controls`; CLI `__init__.py` |
-| **§7.1–7.5** Registry, V4 & UI | `src/dsp_nodes/default_node_catalog/default_node_catalog.py`, `src/config/settings_schema_constants/settings_schema_constants.py`, `design/mockup/` | `DefaultNodeCatalog`, `SettingsSchemaMigrator` (V4), `mockup.js`, `index.html` | Unlocks `comp` & `limiter` in `--test-env`; V3 $\to$ V4 topology & preset migration; decoupled Basic UI + live LUFS / True-Peak / GR telemetry |
+| **§3.1–3.6 / §7.2–7.3** Compressor | `src/dsp_nodes/compressor/` | `CompressorNode`, `UpwardBoostComputer`, `CompressorBallisticsSmoother`, `CompressorSidechainFilter`, `CompressorLevelDetector`, `CompressorMacroMapper`, `EffectiveCompressorProfile`, `CompressorConstants`, `CompressorPresetCatalog`, `CompressorParamKeys`, `CompressorTelemetryKeys`, `enums.py` | One class per file and folder; Basic decoupled macros vs. pure Advanced downward curve; `100 Hz` SC-HPF; `10 ms` / `28 ms` dual RMS; CLI `__init__.py` |
+| **§4.1–4.3 / §7.4** Limiter | `src/dsp_nodes/limiter/` | `PeakLimiterNode`, `LimiterConstants`, `LimiterParamKeys`, `LimiterTelemetryKeys`, `enums.py` | Composes `SafetyLimiter` + `HeadroomMeter` from `dsp_output_controls`; CLI `__init__.py` |
+| **§7.1–7.5** Registry, V4 & UI | `src/dsp_nodes/default_node_catalog/default_node_catalog.py`, `src/config/settings_schema_migrator/settings_schema_migrator.py`, `frontend/webapp/` | `DefaultNodeCatalog`, `SettingsSchemaMigrator` (V4), Vue node panels | Unlocks `comp` & `limiter` in `--test-env`; V3 $\to$ V4 topology & preset migration; decoupled Basic UI + live LUFS / True-Peak / GR telemetry |

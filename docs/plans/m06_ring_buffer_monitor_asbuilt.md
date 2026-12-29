@@ -15,7 +15,7 @@ Tasks covered: `6-001..6-003`.
 | `AudioFormatAdapter` | dsp_math | `src/dsp_math/audio_format_adapter/audio_format_adapter.py` |
 | `AudioEngineService` | audio | `src/audio/audio_engine_service/audio_engine_service.py` |
 | `SoundDeviceStreamFactory` | audio | `src/audio/sound_device_stream_factory/sound_device_stream_factory.py` |
-| `BrowserAudioStreamService` | api | `src/api/browser_audio_stream_service/browser_audio_stream_service.py` |
+| `BrowserAudioStreamService` | audio | `src/audio/browser_audio_stream_service/browser_audio_stream_service.py` |
 
 ## 2. Class Diagram
 ```mermaid
@@ -31,12 +31,13 @@ classDiagram
   AudioEngineService ..> AudioFormatAdapter
   AudioEngineService ..> SoundDeviceStreamFactory
   BrowserAudioStreamService ..> SpscRingBuffer
+  AudioEngineService ..> BrowserAudioStreamService
 ```
 
 ## 3. Public Surface (first methods per class)
 
 ### `SpscRingBuffer` (dsp_math)
-Zero-allocation power-of-two float32 circular ring buffer (Rust rtrb parity).
+Zero-allocation power-of-two float32 circular ring buffer.
 
 - `m_get_capacity() -> int` — Return power-of-two buffer capacity in samples.
 - `m_available_read() -> int` — Return number of unread samples currently available to consumer.
@@ -83,14 +84,13 @@ Concrete sounddevice stream factory producing float32 PortAudio input streams.
 - `m_open_input_stream(device_index: int | None, sample_rate: int, block_size: int, callback: Callable[[np.ndarray, int, object, object], bool]) -> ServiceResult[IManagedAudioStream]` — Instantiate sounddevice.InputStream with mono/stereo and host-blocksize fallbacks.
 - `m_open_output_stream(device_index: int, sample_rate: int, block_size: int, channels: int, callback: Callable[[np.ndarray, int, object, object], bool]) -> ServiceResult[IManagedAudioStream]` — Open sounddevice.OutputStream, falling back from the requested channels to mono.
 
-### `BrowserAudioStreamService` (api)
+### `BrowserAudioStreamService` (audio)
 Feeds monitor audio from the DSP worker to the browser page over chunked f32le HTTP.
 
 - `m_get_sample_rate() -> int` — Return configured stream sample rate in Hz.
 - `m_set_sample_rate(sample_rate: int) -> bool` — Update advertised sample rate and flush ring buffer.
 - `m_get_chunk_frames() -> int` — Return default frame count per HTTP PCM chunk.
-- `m_set_recording_mute(muted: bool) -> bool` — Suppress live monitor playback while A/B recording is active.
-- `m_is_muted_for_recording() -> bool` — Return True when live browser monitor playback is muted for recording.
+- `m_push_monitor_block(samples: np.ndarray) -> int` — Queue one monitor block without blocking the DSP worker.
 - `m_begin_session() -> int` — Start a new single-consumer HTTP stream session, superseding any stale listener.
 - `m_is_session_current(session_id: int) -> bool` — Return True if session_id is still the active monitor listener.
 - `m_invalidate_sessions() -> int` — Invalidate any active HTTP stream listeners so idle threads terminate promptly.
@@ -104,30 +104,32 @@ sequenceDiagram
   participant StreamingResampler
   participant BrowserAudioStreamService
   SoundDeviceStreamFactory->>AudioEngineService: callback(block)
-  AudioEngineService->>SpscRingBuffer: m_push(block)
-  AudioEngineService->>StreamingResampler: resample to 48 kHz
-  BrowserAudioStreamService->>SpscRingBuffer: m_pop(...)
+  AudioEngineService->>SpscRingBuffer: m_write(mono)
+  AudioEngineService->>SpscRingBuffer: m_read_into(scratch)
+  AudioEngineService->>StreamingResampler: m_process to the DSP rate
+  AudioEngineService->>BrowserAudioStreamService: m_push_monitor_block
+  BrowserAudioStreamService->>SpscRingBuffer: m_read_into(buf)
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)
 | Step | Title | Layer | Gate |
 |---|---|---|---|
-| S1 | SpscRingBuffer (pre-allocated, wait-free) | dsp_math | `pytest tests/test_audio/test_ring_buffer.py -q` |
+| S1 | SpscRingBuffer (pre-allocated, wait-free) | dsp_math | `pytest tests/test_dsp_math/test_spsc_ring_buffer.py -q` |
 | S2 | StreamingResampler and AudioFormatAdapter | dsp_math | `pytest tests/test_dsp_math -q` |
 | S3 | AudioEngineService, stream factory and browser monitor stream | audio | `pytest tests/test_audio/test_engine.py -q` |
 
 ## 6. Tests (existing)
 | Id | File | Verifies |
 |---|---|---|
-| T-M06-01 | `tests/test_audio/test_ring_buffer.py` | Ring buffer behaviour |
-| T-M06-02 | `tests/test_dsp_math/test_spsc_ring_buffer_relocation.py` | Ring buffer relocation to dsp_math |
+| T-M06-01 | `tests/test_dsp_math/test_spsc_ring_buffer.py` | Ring buffer behaviour |
+| T-M06-02 | `tests/test_dsp_math/test_spsc_ring_buffer.py` | Ring buffer relocation to dsp_math |
 | T-M06-03 | `tests/test_audio/test_engine.py` | Audio engine |
 | T-M06-04 | `tests/test_audio/test_engine_command_path.py` | Engine command path |
 
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: SpscRingBuffer lives in dsp_math (relocated from audio, M13 entry 20261206-014) and is re-exported from src.audio.
 - **D2**: Numeric resampler/DLL values are project choices, only the design families are literature-backed (see research doc).
-- **D3**: Open: manual monitor check (POC L320) ticked per MTP TC7/TC8 verified notes.
+- **D3**: Done: manual monitor check (POC Task 6-003) ticked per MTP TC7/TC8 verified notes.
 
 ## 8. Research & References
 - [RB-1] Bencina, Real-time audio programming 101: <http://www.rossbencina.com/code/real-time-audio-programming-101-time-waits-for-nothing>

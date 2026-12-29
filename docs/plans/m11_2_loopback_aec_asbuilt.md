@@ -30,10 +30,11 @@ classDiagram
   class SpectralPostFilterService
   class LoopbackReferenceService
   class AuditionShadowPool
-  LoopbackReferenceService ..> ClockDriftController
-  ClockDriftController *-- PacketTimingDll
-  ClockDriftController ..> VariableRateResampler
-  DelayLockSupervisor ..> ClosedLoopHowlSuppressor
+  class BulkDelayEstimator
+  LoopbackReferenceService *-- ClockDriftController
+  LoopbackReferenceService *-- PacketTimingDll
+  LoopbackReferenceService *-- VariableRateResampler
+  BulkDelayEstimator *-- DelayLockSupervisor
   SpectralPostFilterService ..> ClosedLoopHowlSuppressor
 ```
 
@@ -133,31 +134,32 @@ sequenceDiagram
   participant ClockDriftController
   participant VariableRateResampler
   LoopbackReferenceService->>PacketTimingDll: packet timestamps
-  PacketTimingDll->>ClockDriftController: period estimate
-  ClockDriftController->>VariableRateResampler: ratio
+  LoopbackReferenceService->>ClockDriftController: m_update(fill, packet progress from the DLL)
+  ClockDriftController->>LoopbackReferenceService: ratio correction
+  LoopbackReferenceService->>VariableRateResampler: render at the corrected ratio
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)
 | Step | Title | Layer | Gate |
 |---|---|---|---|
-| S1 | Clock-drift control and resampling | dsp_math | `pytest tests/test_dsp/test_clock_drift.py tests/test_dsp/test_packet_timing_dll.py tests/test_dsp/test_variable_rate_resampler.py -q` |
+| S1 | Clock-drift control and resampling | dsp_math | `pytest tests/test_dsp_math/test_clock_drift.py tests/test_dsp_math/test_packet_timing_dll.py tests/test_dsp_math/test_variable_rate_resampler.py -q` |
 | S2 | Delay re-unlock and lifecycle | dsp_nodes | `pytest tests/test_dsp/test_delay_lock_supervisor.py -q` |
 | S3 | Howl override and RES fallback | dsp_nodes | `pytest tests/test_dsp/test_aec_recovery_and_howl.py -q` |
-| S4 | Loopback periodic drift and shadow reset (KD-003) | audio | `pytest tests/test_audio/test_periodic_clock_drift_loopback.py tests/test_dsp/test_audition_shadow_pool.py -q` |
+| S4 | Loopback periodic drift and shadow reset (KD-003) | audio | `pytest tests/test_audio/test_periodic_clock_drift_loopback.py tests/test_dsp_graph/test_audition_shadow_pool.py -q` |
 
 ## 6. Tests (existing)
 | Id | File | Verifies |
 |---|---|---|
-| T-M112-01 | `tests/test_dsp/test_clock_drift.py` | Clock drift controller |
-| T-M112-02 | `tests/test_dsp/test_packet_timing_dll.py` | Packet timing DLL |
-| T-M112-03 | `tests/test_dsp/test_variable_rate_resampler.py` | Variable-rate resampler |
+| T-M112-01 | `tests/test_dsp_math/test_clock_drift.py` | Clock drift controller |
+| T-M112-02 | `tests/test_dsp_math/test_packet_timing_dll.py` | Packet timing DLL |
+| T-M112-03 | `tests/test_dsp_math/test_variable_rate_resampler.py` | Variable-rate resampler |
 | T-M112-04 | `tests/test_dsp/test_delay_lock_supervisor.py` | Delay lock supervisor |
 | T-M112-05 | `tests/test_dsp/test_aec_recovery_and_howl.py` | Recovery and howl |
 | T-M112-06 | `tests/test_audio/test_periodic_clock_drift_loopback.py` | Periodic drift |
-| T-M112-07 | `tests/test_dsp/test_audition_shadow_pool.py` | Shadow pool reset |
+| T-M112-07 | `tests/test_dsp_graph/test_audition_shadow_pool.py` | Shadow pool reset |
 
 ## 7. Decisions & Deviations from the Legacy Deck
-- **D1**: KD-003 resolved via Step 4; KD-001/KD-002 remain In Progress.
+- **D1**: KD-003 resolved via Step 4; KD-001/KD-002 resolved 2026-12-12 (live `-6.0 dB` verified); only the live `0.0 dB` / `+10 dB` speaker check is left (`BACKLOG.md`).
 - **D2**: Loop numbers (DLL/PI bandwidths, 0.5 % max drift) are project-tuned; method per Adriaensen (research: ring_buffer_and_resampling.md).
 - **D3**: Open: 0 dB and +10 dB live speaker verification pending the user.
 

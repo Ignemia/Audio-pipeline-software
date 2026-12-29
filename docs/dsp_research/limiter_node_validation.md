@@ -1,6 +1,6 @@
 # DSP Research Dossier Addendum: `PeakLimiterNode` Online Source Verification & Preset Benchmarks (`Task 12-002`)
 
-> **Target**: `src/dsp_nodes/limiter/` (`PeakLimiterNode`, `LimiterConstants`, `LimiterPresetCatalog`, `keys.py`, `modes.py`, `__init__.py`)
+> **Target**: `src/dsp_nodes/limiter/` (`PeakLimiterNode`, `LimiterConstants`, `LimiterParamKeys`, `LimiterTelemetryKeys`, `enums.py`, `__init__.py`)
 > **Parent Dossier**: [`compressor_and_limiter.md`](./compressor_and_limiter.md) (§4, §7.4, §8) · **Core Engine Dossier**: [`dynamics_primitives.md`](./dynamics_primitives.md) (`SafetyLimiter` & `TruePeakOversampler`)
 > **Status**: Complete — online public standards/papers verified and all 5 presets empirically benchmarked against the live `SafetyLimiter` engine at `48 kHz`.
 
@@ -20,10 +20,10 @@
 
 ## 2. Empirical Preset Verification on Live `SafetyLimiter` (`48 kHz`, `128`-Sample Blocks)
 
-Every preset in `LimiterPresetCatalog` was executed through the live `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`) and measured with an independent fresh `TruePeakOversampler` probe on:
+Every limiter preset (now in `limiterPresetUiCatalog.ts`) was executed through the live `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`) and measured with an independent fresh `TruePeakOversampler` probe on:
 1. `+12 dBFS` single-sample impulse (`x[200] = 4.0`)
 2. `+6 dBFS` `12 kHz` $45^\circ$-phase inter-sample peak sine
-3. `+18 dB` boosted `tests/samples/real_vocal_raw_48k.wav` (`3.0 s`)
+3. `+18 dB` boosted `tests/samples/real_vocal_raw_48k.wav` (`3.0 s`; that recording was removed from the repository on 2026-12-21, so the "Real Vocal" figures below cannot be reproduced as measured)
 4. `+6 dBFS` `1 kHz` steady sine (measuring steady-state harmonic distortion `THD`, harmonics `2..7`)
 
 | Preset ID | Latency (`smp` / `ms`) | Ceiling (`dBTP`) | `+12 dBFS` Impulse (`dBTP`) | `12 kHz` ISP (`dBTP`) | `+18 dB` Real Vocal (`dBTP`) | `+6 dB` `1 kHz` Steady THD | Verdict |
@@ -38,10 +38,10 @@ Every preset in `LimiterPresetCatalog` was executed through the live `SafetyLimi
 
 ## 3. Implementation Rules for `PeakLimiterNode` (`src/dsp_nodes/limiter/`)
 
-1. **Pure Composition (Zero DSP Duplication)**: `PeakLimiterNode` delegates all limiting to `SafetyLimiter(ILevelStage)` and headroom calculation to `HeadroomMeter.headroom_db()` from `src/dsp_output_controls/`.
-2. **Batch-Safe `reactionMode` Mapping**: Setting `reactionMode` (`"fast"` or `"smooth"`) standalone updates `lookahead`, `hold`, and `release` to the mode's calibrated defaults. Inside `apply_parameter_batch()`, explicit timing keys supplied alongside `reactionMode` (e.g., `loud_max` with `reactionMode="fast"`, `lookahead=1.0`, `release=40.0`) MUST be preserved rather than overwritten by `fast`/`smooth` defaults.
-3. **Input Immutability & Non-Finite Safety**: `PeakLimiterNode._process_core()` copies & sanitizes `audio_buffer` into its pre-allocated `_out_buf` before calling `self._safety_limiter.process_inplace(self._out_buf, n)`, so the caller's input buffer is never mutated in place.
-4. **Offline CLI Parity**: `src/dsp_nodes/limiter/__init__.py` exposes the guarded `NodeCliRunner.run(PeakLimiterNode, sys.argv[1:], LimiterParamKeys)` entry point.
+1. **Pure Composition (Zero DSP Duplication)**: `PeakLimiterNode` delegates all limiting to `SafetyLimiter(ILevelStage)` and headroom calculation to `HeadroomMeter`, both from `src/dsp_output_controls/`.
+2. **Batch-Safe `reactionMode` Mapping** *(superseded by section 5; do not implement this rule)*: Setting `reactionMode` (`"fast"` or `"smooth"`) standalone updates `lookahead`, `hold`, and `release` to the mode's calibrated defaults. Inside a parameter batch, explicit timing keys supplied alongside `reactionMode` (e.g., `loud_max` with `reactionMode="fast"`, `lookahead=1.0`, `release=40.0`) MUST be preserved rather than overwritten by `fast`/`smooth` defaults.
+3. **Input Immutability & Non-Finite Safety**: `PeakLimiterNode` copies and sanitizes the input into a pre-allocated buffer of its own before `SafetyLimiter` works on it in place, so the caller's input buffer is never mutated.
+4. **Offline CLI Parity**: `src/dsp_nodes/limiter/__init__.py` exposes the guarded `NodeCliRunner` entry point.
 
 ---
 
@@ -57,19 +57,19 @@ Every preset in `LimiterPresetCatalog` was executed through the live `SafetyLimi
 
 ### 4.2 Thread model (implemented, Part 3a)
 
-1. **Single writer for live DSP state.** `GraphController.update_node` (including rollback), `SettingsRuntimeHydrator.hydrate_runtime`, and the `PUT /api/global` mode and device propagation no longer call `set_parameter`, `apply_parameter_batch`, `clear_parameters`, `reset`, `set_enabled`, or `set_config_mode` from HTTP threads. They submit a command to an `INodeCommandExecutor` (`src/audio/worker_command_executor/worker_command_executor.py`).
-2. **No lock on the worker.** `WorkerCommandExecutor` queues commands on a `queue.SimpleQueue`; the DSP worker drains it with `get_nowait` before every block and on every idle iteration. Ownership of a command is decided by a non-blocking one-shot claim token, so a submitter that times out can cancel an unstarted command without ever blocking the worker. Submitters wait on an event with a `250 ms` timeout.
-3. **Fallbacks.** With no worker attached (engine stopped or not yet started), or when called from the worker thread itself, commands run inline. On `detach_worker` the remaining queue is drained so no submitter is left waiting.
+1. **Single writer for live DSP state.** `GraphController` (including rollback), `SettingsRuntimeHydrator` and the `PUT /api/global` mode and device propagation no longer change nodes from HTTP threads. They submit a command to an `INodeCommandExecutor` (`src/audio/worker_command_executor/worker_command_executor.py`).
+2. **No lock on the worker.** `WorkerCommandExecutor` queues commands on a `queue.SimpleQueue`; the DSP worker drains it without waiting before every block and on every idle iteration. Ownership of a command is decided by a non-blocking one-shot claim token, so a submitter that times out can cancel an unstarted command without ever blocking the worker. Submitters wait on an event with a `250 ms` timeout.
+3. **Fallbacks.** With no worker attached (engine stopped or not yet started), or when called from the worker thread itself, commands run inline. When the worker is detached, the remaining queue is drained so no submitter is left waiting.
 4. **Exception guard.** The worker loop wraps each block in `try/except Exception`, counts the failure (`dsp_error_count`, bounded single-line `last_error`), and continues; no logging happens in the loop.
-5. **Graph, audition and calibration commands (M12 review finding 1).** `GraphController.update_edges`, `GraphController.set_audition`, `GraphController.calibrate_gate`, and `SettingsRuntimeHydrator.hydrate_runtime` (edge replacement, audition switch plus shadow-pool reset, via `_apply_audition_selection`) submit through the same executor. `AudioGraphService.replace_edges` publishes the compiled plan as one atomic reference swap under an `RLock`, but the worker takes that same lock in `get_node` during audition rendering, so an HTTP-thread recompile could stall a block; `AudioPipelineService.set_audition_selection` is a three-statement update (previous selection, active selection, crossfade trigger) that [LV-7] does not make atomic; `AuditionShadowPool.reset_all` iterates dictionaries the worker mutates while it resets stateful clones; `start_calibration` resets the gate floor tracker. Each now runs on the worker between blocks, matching the "lock-free FIFO queues to communicate commands" rule of [LV-6] and the asynchronous message-passing pattern of Dannenberg & Bencina, *"Design patterns for real-time computer music systems"* (ICMC 2005 workshop). Validation and state-store persistence stay on the HTTP thread; the loopback target sync (`_sync_aec_loopback`) opens streams and also stays off the worker.
+5. **Graph, audition and calibration commands (M12 review finding 1).** Edge changes, audition changes, gate calibration (`GraphController`) and runtime hydration (`SettingsRuntimeHydrator`, edge replacement and audition switch with a reset of the shadow pool) go through the same executor. The reason: `AudioGraphService` publishes the compiled plan as one atomic reference swap under an `RLock`, but the worker takes that same lock during audition rendering, so a recompile on an HTTP thread could stall a block; switching the audition selection in `AudioPipelineService` takes several statements, which [LV-7] does not make atomic; a reset of all clones in `AuditionShadowPool` walks dictionaries that the worker changes; a calibration resets the gate floor tracker. Each now runs on the worker between blocks, matching the "lock-free FIFO queues to communicate commands" rule of [LV-6] and the asynchronous message-passing pattern of Dannenberg & Bencina, *"Design patterns for real-time computer music systems"* (ICMC 2005 workshop). Validation and state-store persistence stay on the HTTP thread; the loopback target sync opens streams and also stays off the worker.
 
 Measured on the live HTTP stack (limiter `lookahead`/`holdMs`/`reactionMode` flips plus AEC `tailMs` flips with `preview: true` while audio flowed, about `800` PUTs per group): inline execution lost **5** (limiter) and **168** (AEC) blocks to `ValueError` in the worker; the worker executor lost **0**. Before the exception guard the same scenarios ended the worker thread entirely.
 
 ### 4.3 Geometry changes (finding recorded here; implemented in Part 3b)
 
-`SafetyLimiter._reconfigure_windows` clears the sliding-minimum and box-smoother history on a `lookahead`/`hold`/`truePeak` change while the delay line still holds audio. Measured with a continuous `+9.5 dBFS` tone and a `-1.0 dBTP` ceiling: `lookahead 1.5 -> 3.0 ms` gave `+4.74 dBTP`, `1.5 -> 0.5 ms` gave `+6.20 dBTP`, `reactionMode fast -> smooth` gave `+4.74 dBTP`; `holdMs`, `truePeak`, `release`, and `ceiling` changes stayed at `-1.00 .. -0.99 dBTP`.
+When this was found, `SafetyLimiter` cleared its sliding-minimum and box-smoother history on a `lookahead`/`hold`/`truePeak` change while the delay line still held audio. Measured with a continuous `+9.5 dBFS` tone and a `-1.0 dBTP` ceiling: `lookahead 1.5 -> 3.0 ms` gave `+4.74 dBTP`, `1.5 -> 0.5 ms` gave `+6.20 dBTP`, `reactionMode fast -> smooth` gave `+4.74 dBTP`; `holdMs`, `truePeak`, `release`, and `ceiling` changes stayed at `-1.00 .. -0.99 dBTP`.
 
-A reset without fades is not sufficient: the abrupt cut rings in the `4x` BS.1770 true-peak filter (worst of `12` change instants: `-0.85 dBTP` at `180 Hz`, `-0.40 dBTP` at `11 kHz`). A fade-in alone gave no improvement. A fade-out of at least `0.5 ms` before the reset plus a fade-in after it held every swept case (`180 Hz`, `3 kHz`, `11 kHz`; target lookahead `0.5` and `3.0 ms`) at exactly `-1.00 dBTP`. Part 3b implements this fade-out, reset, fade-in sequence inside `SafetyLimiter` on the worker thread and verifies it with an independent `4x` true-peak probe across a live geometry change.
+A reset without fades is not sufficient: the abrupt cut rings in the `4x` BS.1770 true-peak filter (worst of `12` change instants: `-0.85 dBTP` at `180 Hz`, `-0.40 dBTP` at `11 kHz`). A fade-in alone gave no improvement. A fade-out of at least `0.5 ms` before the reset plus a fade-in after it held every swept case (`180 Hz`, `3 kHz`, `11 kHz`; target lookahead `0.5` and `3.0 ms`) at exactly `-1.00 dBTP`. Part 3b implements this fade-out, reset, fade-in sequence inside `SafetyLimiter` (today with `LimiterGeometryCoordinator` and `GeometryFadeSequencer`) on the worker thread and verifies it with an independent `4x` true-peak probe across a live geometry change.
 
 ---
 
@@ -103,11 +103,11 @@ A reset without fades is not sufficient: the abrupt cut rings in the `4x` BS.177
 | Mode changes, at least one timing key differs from the previous value | `{reactionMode:'smooth', release:60}` | Defaults applied first, then every explicit timing key as sent: `60/3.0/1.0` |
 | Same, plus unchanged keys in the batch | `{reactionMode:'smooth', release:35, lookahead:3.0, holdMs:0.5}` | `35/3.0/0.5` (the batch is a manual timing edit; unchanged keys in it are authoritative, so persisted and cloned states round-trip) |
 
-The result is independent of dict key order (defaults are applied before any key is forwarded). Catalog presets (`LimiterPresetCatalog`) list timing values consistent with their mode, so they apply exactly as listed in every case.
+The result is independent of dict key order (defaults are applied before any key is forwarded). The presets list timing values consistent with their mode, so they apply exactly as listed in every case.
 
 ### 5.4 Rationale and known limits
 
 - The echo test is batch-wide, not per key: a per-key test would silently replace a customised value that happens to equal the previous mode's default when a persisted `smooth` state with `release=35` is re-hydrated or cloned (`sync_from` feeds the full parameter dict into a fresh `fast` node).
 - Residual ambiguity: a batch that changes mode and carries timing identical to the node's current timing is indistinguishable from an echo, so a deliberate "smooth label with exactly the previous timing" request resolves to the smooth preset. Clients wanting that state set the mode first, then the timing in a second request.
 - The controller rollback calls `clear_parameters()` (node returns to `fast` defaults) before re-applying the snapshot, so it is evaluated against fast defaults under the same table.
-- Implementation: `PeakLimiterNode.apply_parameter_batch`, `_is_timing_echo`, and the `REACTION_MODE` branch of `set_parameter`; keys in `LimiterParamKeys.TIMING_KEYS`. Tests: `tests/test_dsp/test_limiter.py` (`test_mode_change_with_full_state_echo_applies_preset`, `test_mode_change_with_explicit_changed_timing_wins_over_preset`, `test_unchanged_mode_does_not_touch_timing`, `test_invalid_mode_in_batch_rejected_without_side_effects`).
+- Implementation: `PeakLimiterNode.m_apply_parameter_batch`, `__m_is_timing_echo`, and the `REACTION_MODE` branch of `m_set_parameter`; keys in `LimiterParamKeys.TIMING_KEYS`. Tests: `tests/test_dsp/test_limiter.py` (`test_mode_change_with_full_state_echo_applies_preset`, `test_mode_change_with_explicit_changed_timing_wins_over_preset`, `test_unchanged_mode_does_not_touch_timing`, `test_invalid_mode_in_batch_rejected_without_side_effects`).

@@ -37,6 +37,7 @@ classDiagram
   class HealthController
   class EngineControlController
   class ApplicationLauncher
+  class MainEntryPoint
   class CliArgumentParserService
   BaseApiController <|-- HealthController
   BaseApiController <|-- EngineControlController
@@ -45,9 +46,10 @@ classDiagram
   ApiRouter *-- ApiRoute
   SimplyVoiceHttpRequestHandler ..> StaticAssetService
   StaticAssetService ..> MimeTypeCatalog
-  SimplyVoiceHttpRequestHandler ..> HttpStatusMapper
+  ApiRouter ..> HttpStatusMapper
   ApplicationLauncher ..> HttpControlServerService
-  ApplicationLauncher ..> CliArgumentParserService
+  MainEntryPoint ..> CliArgumentParserService
+  MainEntryPoint ..> ApplicationLauncher
 ```
 
 ## 3. Public Surface (first methods per class)
@@ -67,7 +69,7 @@ Microservice managing embedded HTTP server lifecycle, socket binding, and daemon
 ### `SimplyVoiceHttpRequestHandler` (api)
 HTTP request handler routing requests to static files, REST endpoints, and live PCM stream.
 
-- `m_send_bytes_response(status_code: int, content_type: str, data: bytes) -> bool` — Send a binary HTTP response with standard CORS and no-cache headers.
+- `m_send_bytes_response(status_code: int, content_type: str, data: bytes) -> bool` — Send a binary HTTP response with no-cache headers and no CORS header (`KD-014`).
 - `m_send_json_response(status_code: int, payload: dict[str, object]) -> bool` — Send a JSON HTTP response.
 
 ### `ApiRouter` (api)
@@ -105,7 +107,7 @@ Authoritative mapping of file extensions to HTTP MIME types.
 ### `HttpStatusMapper` (api)
 Maps domain ServiceResult status codes & messages into HTTP status integers.
 
-- `s_MapStatus(result: ServiceResult[dict[str, object]]) -> int` — Translate a ServiceResult into 200, 400, 404, or 500.
+- `s_MapStatus(result: ServiceResult[dict[str, object]]) -> int` — Translate a ServiceResult into 200, 400, 404, 409, or 500.
 
 ### `BaseApiController` (api)
 Abstract contract for domain REST controllers registering onto ApiRouter.
@@ -113,7 +115,7 @@ Abstract contract for domain REST controllers registering onto ApiRouter.
 - `m_register_routes(router: ApiRouter) -> bool` — Bind all controller endpoints onto router.
 
 ### `HealthController` (api)
-Exposes GET /api/health returning app version, uptime, and audio engine status.
+Exposes GET /api/health returning app version, uptime, and audio engine status, plus a `vad` block when a VAD reporter is bound.
 
 - `m_register_routes(router: ApiRouter) -> bool` — Register GET /api/health.
 - `m_get_health(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Return server version, uptime in seconds, and engine status.
@@ -136,7 +138,7 @@ Application boot sequence manager, composition root, and signal lifecycle handle
 - `m_get_state_store() -> PipelineStateStoreService` — Return composed PipelineStateStoreService.
 - `m_get_environment_policy() -> RuntimeEnvironmentPolicy` — Return active RuntimeEnvironmentPolicy.
 - `m_is_running() -> bool` — Return True if application event loop is running.
-- `m_start() -> ServiceResult[bool]` — Scan devices, hydrate saved user settings, and start HTTP control server.
+- `m_start() -> ServiceResult[bool]` — Scan devices, hydrate saved user settings, apply output routing, start the audio engine and the HTTP control server.
 - `m_stop() -> ServiceResult[bool]` — Gracefully stop recordings, audio engine, HTTP server, and flush settings.
 - `m_signal_handler(signum: int, _frame: object) -> bool` — Handle POSIX/Windows interrupt signal by stopping cleanly.
 
@@ -156,7 +158,7 @@ sequenceDiagram
   SimplyVoiceHttpRequestHandler->>ApiRouter: match(method, path)
   ApiRouter->>HealthController: handle(request)
   SimplyVoiceHttpRequestHandler->>StaticAssetService: resolve(path)
-  SimplyVoiceHttpRequestHandler->>HttpStatusMapper: map(ServiceResult)
+  ApiRouter->>HttpStatusMapper: s_MapStatus(ServiceResult)
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)

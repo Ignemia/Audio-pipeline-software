@@ -18,7 +18,7 @@ The device callback drains $N$ frames at time $t_r$ every $N/f_s$ seconds. The p
 
 $$\varphi = \operatorname{clamp}\!\left(\frac{t - t_r}{N / f_s},\; 0,\; 1.5\right), \qquad \hat L = L + \left(\tfrac12 - \varphi\right) N$$
 
-- The ½ centring makes the mean of $\hat L$ over one period equal to the mean of $L$, so the 20 ms target and the priming level of `loopback_clock_sync.md` §4 keep their calibration.
+- The ½ centring makes the mean of $\hat L$ over one period equal to the mean of $L$, so the target fill and the priming level of `loopback_clock_sync.md` §4 keep their meaning. The target is the longer of one block and `TARGET_FILL_MS` = 40 ms. It was 20 ms until `KD-070`: then a single block more than about 15 ms late emptied the ring (40 ms is the maintainer's approved project choice; all of it is delay).
 - The clamp at 1.5 periods bounds the correction when a callback is late; before the first read ($N = 0$) the raw fill is used.
 - $\hat L$ replaces $L$ as the input of the existing PI law (EMA 0.2 s, $k_p = \sqrt2\,\omega_n/f_s$, $k_i = \omega_n^2/f_s$, 0.25 → 0.05 Hz).
 
@@ -37,6 +37,8 @@ $$\varphi = \operatorname{clamp}\!\left(\frac{t - t_r}{N / f_s},\; 0,\; 1.5\righ
 | Allocation in the callback | Only scalar stores (`perf_counter` float, ints); no arrays |
 
 ## 4. Verified Simulation (48 kHz, 128-sample pushes in 10 ms mic bursts, 480-frame reads, 90 s, after 15 s)
+
+Measured with the earlier target of 20 ms. The margins are not those of the app, whose target is 40 ms since; the table compares the raw fill with the estimate.
 
 | Skew | Worst drift error raw → est | Min post-read margin raw → est | xruns |
 | :---: | :---: | :---: | :---: |
