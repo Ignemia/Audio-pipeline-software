@@ -104,6 +104,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     def __m_handle_api_dispatch(self, method: HttpMethod) -> bool:
         """Dispatch /api/* request through ApiRouter and emit JSON response."""
         category = RuntimeEventCategory.API
+        entered = False
         try:
             if self.m_dependencies.m_api_router is None:
                 return self.__m_send_error(
@@ -114,6 +115,13 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 category = route.m_get_category()
             started = time.perf_counter()
             body = self.__m_read_request_body()
+            entered = self.m_dependencies.m_request_gate.m_enter()
+            if not entered:
+                return self.__m_send_error(
+                    HttpServerConstants.HTTP_SERVICE_UNAVAILABLE,
+                    HttpServerConstants.MSG_STOPPING,
+                    closes=True,
+                )
             status_code, payload = self.m_dependencies.m_api_router.m_dispatch(
                 method, self.path, body
             )
@@ -134,7 +142,8 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 HttpServerConstants.HTTP_INTERNAL_ERROR, f"API dispatch failed: {exc}"
             )
         finally:
-            pass
+            if entered:
+                self.m_dependencies.m_request_gate.m_leave()
 
     def __m_stream_browser_monitor_pcm(self) -> bool:
         """Stream live f32le PCM chunks over HTTP chunked transfer to browser Web Audio API."""

@@ -16,6 +16,7 @@ from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHand
 from src.api.static_asset_service import StaticAssetService
 from src.audio import BrowserAudioStreamService
 from src.common import RepositoryRoot, WorkerThread
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -60,6 +61,7 @@ class HttpControlServerService:
             self.__m_origin_guard: HostOriginGuard | None = origin_guard
             self.__m_streams: tuple[ISseStreamService, ...] = tuple(streams)
             self.__m_shutdown_flag: threading.Event = threading.Event()
+            self.__m_dependencies: HttpHandlerDependencies | None = None
             self.__m_server: http.server.ThreadingHTTPServer | None = None
             self.__m_thread: WorkerThread | None = None
         except Exception:
@@ -130,9 +132,10 @@ class HttpControlServerService:
             self.__m_status = HttpServerStatus.STARTING
             self.__m_shutdown_flag.clear()
 
+            self.__m_dependencies = self.__m_bind_dependencies()
             self.__m_server = http.server.ThreadingHTTPServer(
                 (self.__m_host, self.__m_requested_port),
-                partial(SimplyVoiceHttpRequestHandler, self.__m_bind_dependencies()),
+                partial(SimplyVoiceHttpRequestHandler, self.__m_dependencies),
             )
             self.__m_port = self.__m_server.server_address[1]
             self.__m_server.daemon_threads = True
@@ -172,13 +175,24 @@ class HttpControlServerService:
             pass
 
     def m_stop(self) -> ServiceResult[bool]:
-        """Gracefully shut down server, abort active audio streams, and join daemon thread."""
+        """Finish the requests in progress, refuse new ones, end the streams and the server.
+
+        No request reaches a controller after this returns, unless one took too long.
+        """
         try:
             if self.__m_server is None or self.__m_status != HttpServerStatus.RUNNING:
                 self.__m_status = HttpServerStatus.STOPPED
                 return ServiceResult.s_Ok(True, HttpServerConstants.MSG_NOT_RUNNING)
 
             self.__m_status = HttpServerStatus.STOPPING
+            if self.__m_dependencies is not None and not (
+                self.__m_dependencies.m_request_gate.m_close(
+                    HttpServerConstants.REQUEST_DRAIN_TIMEOUT_SECONDS
+                )
+            ):
+                RuntimeLog.s_Warning(
+                    HttpServerConstants.MSG_REQUEST_STILL_RUNS, RuntimeEventCategory.API
+                )
             # Before the shutdown flag: the speech hook still has to send its release edge.
             for stream in self.__m_streams:
                 stream.m_stop()

@@ -15,6 +15,7 @@ class HttpServerConstants:
     REQUEST_TIMEOUT_SECONDS: float = 30.0  # a whole request, from its first bytes
     MAX_OPEN_CONNECTIONS: int = 64  # a page holds a few; the streams stay open
     SHUTDOWN_TIMEOUT_SECONDS: float = 2.0
+    REQUEST_DRAIN_TIMEOUT_SECONDS: float = 5.0  # a device scan takes seconds
     SERVER_THREAD_NAME: str = "SimplyVoiceHttpServerThread"
     WEBAPP_REL_DIR: str = "frontend/webapp/dist"
     DEFAULT_INDEX_FILE: str = "index.html"
@@ -37,6 +38,8 @@ class HttpServerConstants:
     CONNECTION_CLOSE: str = "close"
     TRANSFER_CHUNKED: str = "chunked"
     ACCEL_BUFFERING_OFF: str = "no"
+    MSG_STOPPING: str = "The app is closing"
+    MSG_REQUEST_STILL_RUNS: str = "A request was still in progress when the HTTP server stopped"
     MSG_FORBIDDEN: str = "Host or Origin not allowed"
     MSG_NO_API_ROUTER: str = "API router not initialized"
     MSG_NO_MONITOR_STREAM: str = "Browser monitor audio stream unavailable"

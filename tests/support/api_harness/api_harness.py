@@ -300,12 +300,12 @@ class ApiHarness:
     def m_shutdown(self) -> bool:
         """Stop the parts in the order of the app."""
         try:
+            self.m_server.m_stop()
             if self.m_recorder.m_is_recording():
                 self.m_recorder.m_stop_recording()
             self.m_engine.m_stop()
             self.m_loopback_service.m_stop()
             self.m_output_routing.m_shutdown()
-            self.m_server.m_stop()
             self.m_state_store.m_shutdown()
             return True
         except Exception:

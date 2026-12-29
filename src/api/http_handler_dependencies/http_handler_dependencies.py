@@ -10,6 +10,7 @@ from src.api.host_origin_guard import HostOriginGuard
 from src.api.http_server_constants import HttpServerConstants
 from src.api.i_recording_file_resolver import IRecordingFileResolver
 from src.api.i_sse_stream_service import ISseStreamService
+from src.api.request_gate import RequestGate
 from src.api.static_asset_service import StaticAssetService
 from src.audio import BrowserAudioStreamService
 
@@ -26,6 +27,7 @@ class HttpHandlerDependencies:
     m_recording_controller: IRecordingFileResolver | None = None
     m_origin_guard: HostOriginGuard | None = None
     m_streams: tuple[ISseStreamService, ...] = ()
+    m_request_gate: RequestGate = field(default_factory=RequestGate)
     m_connection_slots: threading.BoundedSemaphore = field(  # one per open connection
         default_factory=lambda: threading.BoundedSemaphore(
             HttpServerConstants.MAX_OPEN_CONNECTIONS

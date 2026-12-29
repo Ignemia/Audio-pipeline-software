@@ -424,22 +424,24 @@ class ApplicationLauncher:
             pass
 
     def m_stop(self) -> ServiceResult[bool]:
-        """Gracefully stop recordings, audio engine, HTTP server, and flush settings."""
+        """Stop the HTTP server, the recording and the engine, then write the settings.
+
+        The server goes first: a request in between would start the engine again.
+        """
         try:
             self.__m_running = False
             self.__m_input_reconnect.m_stop()
             self.__m_reconnect.m_stop()
-            if self.m_recorder.m_is_recording():
-                self.m_recorder.m_stop_recording()
-            if self.__m_engine.m_is_running():
-                self.__m_engine.m_stop()
-            # Under the write gate: waits for a reconnect pass still in flight (a timed-out
-            # supervisor stop) and makes every later reopen a no-op.
-            self.__m_output_routing.m_shutdown()
             stop_res: ServiceResult[bool] | None = None
             if self.__m_http_server is not None and self.__m_http_server.m_is_running():
                 stop_res = self.__m_http_server.m_stop()
                 ConsoleNotice.s_Info(stop_res.m_get_message())
+            if self.m_recorder.m_is_recording():
+                self.m_recorder.m_stop_recording()
+            self.__m_engine.m_stop()  # whatever its state: it may be starting just now
+            # Under the write gate: waits for a reconnect pass still in flight (a timed-out
+            # supervisor stop) and makes every later reopen a no-op.
+            self.__m_output_routing.m_shutdown()
             self.__m_state_store.m_shutdown()
             return stop_res or ServiceResult.s_Ok(True, LauncherConstants.MSG_STOPPED)
         except Exception as exc:
