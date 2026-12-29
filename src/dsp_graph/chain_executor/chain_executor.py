@@ -7,10 +7,10 @@ from src.dsp_core import (
     DspLog,
     IAudioTapSink,
     IGateStateSource,
-    ILatencyReportingNode,
     IReferenceAwareNode,
     IUpstreamGateAware,
 )
+from src.dsp_graph.chain_delay import ChainDelay
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_math import LevelMeter
 
@@ -35,7 +35,7 @@ class ChainExecutor:
                 if isinstance(node, IGateStateSource):
                     gate, delay = node, 0
                 elif gate is not None:
-                    delay += ChainExecutor.c_GetNodeDelay(node)
+                    delay += ChainDelay.s_GetNodeSamples(node)
                 node.m_get_telemetry().m_update_levels(
                     peak_dbfs=LevelMeter.s_PeakDbfs(signal),
                     rms_dbfs=LevelMeter.s_RmsDbfs(signal),
@@ -77,17 +77,5 @@ class ChainExecutor:
             return node.m_set_upstream_gate(gate.m_is_enabled(), gate.m_is_output_silent(), delay)
         except Exception:
             return False
-        finally:
-            pass
-
-    @staticmethod
-    def c_GetNodeDelay(node: AudioNode) -> int:
-        """Return a node's delay in samples; nodes without a delay do not report one."""
-        try:
-            if not isinstance(node, ILatencyReportingNode):
-                return 0
-            return node.m_get_latency_samples()
-        except Exception:
-            return 0
         finally:
             pass
