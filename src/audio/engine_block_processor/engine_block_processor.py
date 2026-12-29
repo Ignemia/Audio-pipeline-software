@@ -71,7 +71,7 @@ class EngineBlockProcessor:
             converted = self.__m_resampler.m_configure(config.m_input_sample_rate, sample_rate)
             if converted.m_is_err():
                 raise RuntimeError(converted.m_get_message())
-            self.__m_microphone.m_prepare(block_size)
+            self.__m_microphone.m_prepare(block_size, config.m_input_sample_rate)
             self.__m_monitor.m_set_sample_rate(sample_rate)
             self.__m_scratch_in = np.zeros(block_size, dtype=np.float32)
             self.__m_scratch_ref = np.zeros(block_size * 2, dtype=np.float32)

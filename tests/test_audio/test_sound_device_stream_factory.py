@@ -9,6 +9,7 @@ import pytest
 from src.audio import (
     AudioEngineConstants,
     DeviceConstants,
+    DeviceJsonKeys,
     HardwareOutputStreamService,
     IManagedAudioStream,
     MasterOutputConstants,
@@ -108,8 +109,46 @@ class TestSoundDeviceStreamFactory:
                 "blocksize": block_size,
                 "channels": channels,
                 "dtype": "float32",
+                "latency": AudioEngineConstants.CAPTURE_RESERVE_MS / 1000.0,
                 "callback": self.c_Hear,
             }
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("block", "whole_buffer", "delay_ms"),
+        [(128, 2048, 128 / 48 + 10.0), (4096, 8192, 8192 / 48)],
+    )
+    def test_the_room_for_late_callbacks_is_not_shown_as_delay(
+        self, library: Library, block: int, whole_buffer: int, delay_ms: float
+    ) -> None:
+        """KD-072: PortAudio reports the whole buffer, a block and the longer of block and 40 ms."""
+        try:
+            mic = library.m_query_devices(Library.STEREO_MIC)
+            mic[DeviceJsonKeys.DEFAULT_HIGH_INPUT_LATENCY] = 0.010
+            opened = SoundDeviceStreamFactory().m_open_input_stream(
+                Library.STEREO_MIC, RATE, block, self.c_Hear
+            )
+            library.m_streams[0].m_handle.latency = whole_buffer / RATE
+            stream = opened.m_get_data()
+            assert stream is not None
+            assert stream.m_get_latency_ms() == pytest.approx(delay_ms)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_only_wasapi_gets_room_for_late_callbacks(self, library: Library) -> None:
+        """Other systems fill the whole buffer before they call back: there it would delay."""
+        try:
+            opened = self.c_OpenInput(Library.MONO_MIC).m_get_data()
+            assert opened is not None
+            [stream] = library.m_streams
+            assert stream.m_settings["latency"] is None  # the default of the device
+            stream.m_handle.latency = 0.180
+            assert opened.m_get_latency_ms() == pytest.approx(180.0)
         except Exception:
             raise
         finally:

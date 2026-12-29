@@ -9,9 +9,10 @@ from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
-from src.dsp_core import ServiceResult
+from src.dsp_core import DspBaseConstants, ServiceResult
 from src.dsp_math import (
     AudioFormatAdapter,
+    DspUnitConverter,
     RingBufferConstants,
     RingBufferMetrics,
     SampleSanitizer,
@@ -30,7 +31,9 @@ class MicrophoneLink:
         try:
             self.__m_stream_factory: IAudioStreamFactory = stream_factory
             self.__m_stream: IManagedAudioStream | None = None
-            self.__m_ring: SpscRingBuffer = MicrophoneLink.c_EnsureRing(None, block_size)
+            self.__m_ring: SpscRingBuffer = MicrophoneLink.c_EnsureRing(
+                None, block_size, DspBaseConstants.DEFAULT_SAMPLE_RATE
+            )
             self.__m_mono: np.ndarray = np.zeros(block_size, dtype=np.float32)
             self.__m_losses: int = 0  # written by the microphone callback only
         except Exception as exc:
@@ -39,20 +42,29 @@ class MicrophoneLink:
             pass
 
     @staticmethod
-    def c_EnsureRing(ring: SpscRingBuffer | None, block_size: int) -> SpscRingBuffer:
-        """Return a ring sized for at least 4 full engine blocks."""
+    def c_EnsureRing(
+        ring: SpscRingBuffer | None, block_size: int, sample_rate: int
+    ) -> SpscRingBuffer:
+        """Return a ring for at least 4 engine blocks and for all that a late callback brings."""
         try:
-            frames = block_size * RingBufferConstants.BLOCK_MULTIPLIER
-            return SpscRingBuffer.s_Ensure(ring, max(RingBufferConstants.DEFAULT_CAPACITY, frames))
+            blocks = block_size * RingBufferConstants.BLOCK_MULTIPLIER
+            reserve = DspUnitConverter.s_MsToSamples(
+                AudioEngineConstants.CAPTURE_RESERVE_MS, sample_rate
+            )
+            # one block waits already, one is in the buffer of the device beside the reserve
+            late = 2 * block_size + reserve
+            return SpscRingBuffer.s_Ensure(
+                ring, max(RingBufferConstants.DEFAULT_CAPACITY, blocks, late)
+            )
         except Exception:
             return SpscRingBuffer(capacity=RingBufferConstants.DEFAULT_CAPACITY)
         finally:
             pass
 
-    def m_prepare(self, block_size: int) -> bool:
-        """Give an empty ring for the block size; only while the microphone is closed."""
+    def m_prepare(self, block_size: int, sample_rate: int) -> bool:
+        """Give an empty ring for block size and microphone rate; only while it is closed."""
         try:
-            self.__m_ring = MicrophoneLink.c_EnsureRing(self.__m_ring, block_size)
+            self.__m_ring = MicrophoneLink.c_EnsureRing(self.__m_ring, block_size, sample_rate)
             self.__m_mono = np.zeros(block_size, dtype=np.float32)
             return self.__m_ring.m_reset()
         except Exception as exc:

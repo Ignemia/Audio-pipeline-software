@@ -3,7 +3,12 @@
 import numpy as np
 import pytest
 
-from src.audio import AudioEngineConfig, BufferSizePreset, MicrophoneLink
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineConstants,
+    BufferSizePreset,
+    MicrophoneLink,
+)
 from src.dsp_math import AudioFormatAdapter
 from tests.support.allocation_meter import AllocationMeter
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
@@ -14,11 +19,14 @@ class TestMicrophoneLink:
     """XRT-06: the callback runs on the sound card's thread and must stay short."""
 
     @staticmethod
-    def s_Open(preset: BufferSizePreset) -> tuple[MicrophoneLink, MockManagedStream]:
+    def s_Open(
+        preset: BufferSizePreset, rate: int = 48000
+    ) -> tuple[MicrophoneLink, MockManagedStream]:
         """Return a running microphone without a device, and its stream."""
         try:
             factory = MockAudioStreamFactory()
             link = MicrophoneLink(factory, preset.value)
+            assert link.m_prepare(preset.value, rate)
             assert link.m_open(AudioEngineConfig(m_buffer_size=preset)).m_is_ok()
             assert link.m_start()
             stream = factory.m_last_stream
@@ -69,6 +77,27 @@ class TestMicrophoneLink:
             block = np.zeros(frames, dtype=np.float32)
             assert link.m_read_into(block) == frames
             assert np.array_equal(block, expected)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("rate", [48000, 96000])
+    @pytest.mark.parametrize("preset", list(BufferSizePreset))
+    def test_all_that_a_late_callback_brings_fits(
+        self, preset: BufferSizePreset, rate: int
+    ) -> None:
+        """KD-072: a block waits already, then the full buffer of the device arrives at once."""
+        try:
+            link, stream = self.s_Open(preset, rate)
+            block = preset.value
+            reserve = int(AudioEngineConstants.CAPTURE_RESERVE_MS * rate / 1000.0)
+            sound = np.zeros((block, 1), dtype=np.float32)
+            arriving = (block + max(block, reserve)) // block
+            for _ in range(1 + arriving):
+                stream.m_inject_samples(sound)
+            assert link.m_get_available() == (1 + arriving) * block
+            assert link.m_get_ring_metrics().m_get_overrun_count() == 0
         except Exception:
             raise
         finally:
