@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { uniq } from 'lodash-es';
 import { RaPillBadge } from '@shared/index';
+import { askedOrFirst } from '../components/askedEntry';
 import RaAppClassGraph from '../components/RaAppClassGraph.vue';
 import RaCfgFlowchartSvg from '../components/RaCfgFlowchartSvg.vue';
 import { groupByLayer, matchesClass } from '../components/classList';
@@ -43,11 +44,10 @@ const activeClass = computed(
 
 const { cfgBundle, cfgLoading, cfgError, refreshCfg } = useClassCfg(() => activeClass.value?.id);
 
-const activeMethodName = computed(() => {
-  if (props.selectedFnName && cfgBundle.value?.methods[props.selectedFnName]) return props.selectedFnName;
-  const first = activeClass.value?.methods[0]?.name;
-  return first ?? '';
-});
+/** Taken from the class, so that it is right while the flowcharts load; empty for an unknown one. */
+const activeMethodName = computed(
+  () => askedOrFirst(activeClass.value?.methods ?? [], (method) => method.name, props.selectedFnName)?.name ?? ''
+);
 
 /** What the list is narrowed to, as the empty list names it. */
 const filterText = computed(() => {
@@ -153,6 +153,10 @@ function showApplication(): void {
           </button>
         </div>
       </div>
+
+      <p v-if="selectedFnName && !activeMethodName" role="alert">
+        There is no function "{{ selectedFnName }}" in this class any more.
+      </p>
 
       <div v-if="cfgLoading" class="ra-text-dim">Loading the flowchart…</div>
       <div v-else-if="cfgError" class="ra-deck-card" role="alert">

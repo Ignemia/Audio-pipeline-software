@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { RaPillBadge, type PillTone } from '@shared/index';
 import { loadPlanDocsLazy, type PlanLoadResult } from '../api/planLoader';
+import { askedOrFirst } from './askedEntry';
 import type { DecodedClass } from '../types/deck';
 import type { PlanDoc, PlanStatus } from '../types/plan';
 import RaPlanClassCard from './RaPlanClassCard.vue';
@@ -25,7 +26,7 @@ const emit = defineEmits<{
 const docs = ref<PlanDoc[]>([]);
 const failedFiles = ref<string[]>([]);
 const doc = computed<PlanDoc | null>(
-  () => docs.value.find((plan) => plan.task_id === props.task) ?? docs.value[0] ?? null
+  () => askedOrFirst(docs.value, (plan) => plan.task_id, props.task) ?? null
 );
 const state = ref<LoadState>('loading');
 const selected = ref<string | undefined>(undefined);
@@ -95,6 +96,12 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
 <template>
   <div v-if="state === 'loading'" class="ra-deck-card">Loading plan data…</div>
   <div v-else-if="state === 'none'" class="ra-deck-card">No plan data for this milestone (docs/deck_data/plans/).</div>
+  <div v-else-if="state === 'ready' && !doc && failedFiles.length === 0" class="ra-deck-card" role="alert">
+    <span>There is no plan "{{ task }}" for this milestone. </span>
+    <button v-for="d in docs" :key="d.task_id" type="button" class="ra-btn ra-btn--sm" @click="emit('pick-task', d.task_id)">
+      {{ d.task_id }} · {{ d.status }}
+    </button>
+  </div>
   <div v-else-if="state === 'error' || !doc" class="ra-deck-card" role="alert">
     <span>Plan data failed to load.</span>
     <button type="button" class="ra-btn ra-btn--sm" @click="loadPlans">Try again</button>
