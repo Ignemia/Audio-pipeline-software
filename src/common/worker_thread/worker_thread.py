@@ -13,6 +13,7 @@ class WorkerThread:
 
     A stop that takes too long keeps the thread. The next start then takes the stop request back,
     so the thread works on, or waits for it when it has already decided to leave.
+    Starts and stops from several threads take turns; the body only uses m_request_stop.
     """
 
     LEAVE_TIMEOUT_S: float = 1.0
@@ -27,7 +28,8 @@ class WorkerThread:
             self.__m_name: str = name
             self.__m_body: Callable[[], object] = body
             self.__m_is_daemon: bool = is_daemon
-            self.__m_guard: threading.Lock = threading.Lock()
+            self.__m_guard: threading.Lock = threading.Lock()  # short; the body takes it too
+            self.__m_lifecycle: threading.Lock = threading.Lock()  # one start or stop at a time
             self.__m_thread: threading.Thread | None = None
             self.__m_stop_wanted: threading.Event = threading.Event()
             self.__m_is_leaving: bool = False
@@ -100,26 +102,28 @@ class WorkerThread:
         Data is True for a new thread and False when the present one goes on.
         """
         try:
-            with self.__m_guard:
-                goes_on = self.m_is_running() and not self.__m_is_leaving
+            with self.__m_lifecycle:  # the end of a stop and the start of a thread never mix
+                with self.__m_guard:
+                    goes_on = self.m_is_running() and not self.__m_is_leaving
+                    if goes_on:
+                        self.__m_stop_wanted.clear()
                 if goes_on:
+                    return ServiceResult.s_Ok(False, "")
+                if self.__m_thread is not None:
+                    self.__m_thread.join(self.LEAVE_TIMEOUT_S)
+                if self.m_is_running():
+                    return ServiceResult.s_Err(self.MSG_STILL_RUNNING, StatusCode.ERROR, False)
+                if prepare is not None:
+                    prepare()
+                with self.__m_guard:
                     self.__m_stop_wanted.clear()
-            if goes_on:
-                return ServiceResult.s_Ok(False, "")
-            if self.__m_thread is not None:
-                self.__m_thread.join(self.LEAVE_TIMEOUT_S)
-            if self.m_is_running():
-                return ServiceResult.s_Err(self.MSG_STILL_RUNNING, StatusCode.ERROR, False)
-            if prepare is not None:
-                prepare()
-            self.__m_stop_wanted.clear()
-            self.__m_is_leaving = False
-            thread = threading.Thread(
-                target=self.__m_main, name=self.__m_name, daemon=self.__m_is_daemon
-            )
-            thread.start()
-            self.__m_thread = thread  # only now: a thread that never ran cannot be joined
-            return ServiceResult.s_Ok(True, "")
+                    self.__m_is_leaving = False
+                thread = threading.Thread(
+                    target=self.__m_main, name=self.__m_name, daemon=self.__m_is_daemon
+                )
+                thread.start()
+                self.__m_thread = thread  # only now: a thread that never ran cannot be joined
+                return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -139,13 +143,14 @@ class WorkerThread:
     def m_stop(self, timeout_s: float) -> ServiceResult[bool]:
         """Ask the body to return and wait for it (idempotent); an error when it is too busy."""
         try:
-            self.m_request_stop()
-            if self.__m_thread is not None:
-                self.__m_thread.join(timeout_s)
-            if self.m_is_running():
-                return ServiceResult.s_Err(self.MSG_STILL_RUNNING, StatusCode.ERROR, False)
-            self.__m_thread = None
-            return ServiceResult.s_Ok(True, "")
+            with self.__m_lifecycle:
+                self.m_request_stop()
+                if self.__m_thread is not None:
+                    self.__m_thread.join(timeout_s)
+                if self.m_is_running():
+                    return ServiceResult.s_Err(self.MSG_STILL_RUNNING, StatusCode.ERROR, False)
+                self.__m_thread = None
+                return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

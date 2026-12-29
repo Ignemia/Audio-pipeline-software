@@ -221,6 +221,46 @@ class TestWorkerThread:
         finally:
             pass
 
+    def test_two_starts_at_once_give_one_thread(self) -> None:
+        """The second start waits for the first and finds its thread running."""
+        entered = threading.Event()
+        gate = threading.Event()
+        bodies: list[int] = []
+        answers: list[bool | None] = []
+
+        def _body() -> None:
+            """Count the thread, then rest until the stop."""
+            try:
+                bodies.append(1)
+                worker.m_wait_for_stop(30.0)
+            finally:
+                pass
+
+        def _hold() -> None:
+            """Keep the first start between its check and its new thread."""
+            entered.set()
+            gate.wait(10.0)
+
+        worker = WorkerThread("test", _body)
+        first = threading.Thread(target=lambda: answers.append(worker.m_start(_hold).m_get_data()))
+        second = threading.Thread(target=lambda: answers.append(worker.m_start().m_get_data()))
+        try:
+            first.start()
+            assert entered.wait(5.0)
+            second.start()
+            second.join(0.2)  # a start that does not wait would be done now
+            gate.set()
+            first.join(5.0)
+            second.join(5.0)
+            assert answers == [True, False]
+            assert self.c_WaitFor(lambda: len(bodies) == 1) and worker.m_stop(5.0).m_is_ok()
+            assert len(bodies) == 1
+        except Exception:
+            raise
+        finally:
+            gate.set()
+            worker.m_stop(5.0)
+
     def test_a_dead_thread_is_logged_with_its_name_and_cause(self) -> None:
         """Both ways a body reports a failure leave a log line; a clean end leaves none."""
 
