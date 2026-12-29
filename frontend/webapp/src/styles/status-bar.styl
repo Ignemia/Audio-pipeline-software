@@ -108,14 +108,18 @@
   cursor: pointer;
 }
 
+// Over the title bar, so that it covers nothing that can be operated.
 .ra-toast {
   position: absolute;
+  top: 2px;
   left: 50%;
-  transform: translateX(-50%) translateY(16px);
+  width: max-content;
+  max-width: calc(100% - 200px);
+  transform: translateX(-50%) translateY(-16px);
   background: token-mix('bg-surface', 96%);
   border: 1px solid var(--border-hover);
   color: var(--text-main);
-  padding: 9px 16px;
+  padding: 5px 16px;
   font-size: var(--size-medium);
   font-weight: 600;
   box-shadow: var(--shadow-live-toast);
@@ -124,7 +128,6 @@
   transition: opacity 0.2s ease, transform 0.2s ease;
   z-index: var(--z-toast);
   ra-flex-row(10px)
-  bottom: 60px;
   border-radius: var(--radius-pill);
 }
 

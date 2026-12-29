@@ -46,3 +46,11 @@ test('a button that cannot be used fades and does not answer the pointer', () =>
     assert.deepEqual(hovers, [`.${name}:hover:where(:not(:disabled))`]);
   }
 });
+
+test('a message lies over the title bar, where nothing is operated', () => {
+  assert.equal(valueOf('.ra-toast', 'top'), '2px');
+  assert.equal(valueOf('.ra-toast', 'bottom'), undefined);
+  // The frame below the title bar cuts off what leaves it, so the message stands before it.
+  const app = readFileSync(new URL('../src/RaAppWorkstation.vue', import.meta.url), 'utf8');
+  assert.ok(app.indexOf('<RaAppToast />') < app.indexOf('id="ra-app-inner-frame"'));
+});

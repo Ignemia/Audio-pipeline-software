@@ -113,6 +113,8 @@ onBeforeUnmount(() => {
         :style="{ width: `${windowSize.width}px`, height: `${windowSize.height}px`, minWidth: `${WIN_BOUNDS.MIN_W}px` }"
       >
         <RaAppTitleBar :is-test-env="isTestEnv" />
+        <!-- Outside the frame, so that a message can lie over the title bar. -->
+        <RaAppToast />
 
         <div id="ra-app-inner-frame" class="ra-app-window__frame">
           <RaAppTabs />
@@ -131,7 +133,6 @@ onBeforeUnmount(() => {
           <RaImportReportModal />
           <RaAddVirtualInputDialog />
           <RaProfilePicker />
-          <RaAppToast />
         </div>
 
         <div
