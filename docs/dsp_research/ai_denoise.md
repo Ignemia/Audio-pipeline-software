@@ -213,7 +213,7 @@ Two quantities are kept apart here:
 | A second talker stays in the output | expected: these are denoisers, not speaker separators |
 | GPU model competing with a game | keep GPU inference opt-in; while audio runs, the dry signal or silence plays. A device that is missing or too slow at start-up is replaced by the processor for that session |
 
-## 7. Default settings (proposed, to be tuned in the plan)
+## 7. Default settings (research proposal; the shipped values are below)
 
 The sources define an attenuation limit (DeepFilterNet `--atten-lim-db`, DPDFNet `attn_limit_db`) but give no per-room values. These are starting points, not measured results.
 
@@ -225,9 +225,11 @@ The sources define an attenuation limit (DeepFilterNet `--atten-lim-db`, DPDFNet
 | Keyboard, construction, street | unlimited |
 | Open speakers | unlimited, with `aec` upstream |
 
+**As built (`DenoiseConstants.PRESET_LIMITS_DB`, M16 plan):** the presets are four strengths, not rooms: `natural` 12 dB, `balanced` 28 dB (default), `strong` 42 dB, `maximum` 60 dB. The range is 6 to 60 dB, and at 60 dB none of the input is mixed back (the "unlimited" above). The per-environment table was not built; the plan records the shipped numbers but no measurement or source that explains why they differ from it.
+
 ## 8. Mapping to Simply Voice
 
-- Node `denoise` (a passthrough stub at the time of writing) under `src/dsp_nodes/`, registered through `NodeRegistry`; the research position is after `aec`. **As built:** the maintainer's default chain places it directly after `speech_gate` (`... aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp ...`, 2026-12-22).
+- Node `denoise` (a passthrough stub when this research was made, built since) under `src/dsp_nodes/`, registered through `NodeRegistry`; the research position is after `aec`. **As built:** the maintainer's default chain places it directly after `speech_gate` (`... aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp ...`, 2026-12-22).
 - Fixed hop framing: `MonoHopFramer`. STFT: `StftFrameProcessor` and `WindowFactory` in `src/dsp_math` (DPDFNet needs the Vorbis window; FastEnhancer a Hann window with overlap normalisation at a 320-sample hop).
 - Threading: `IAsyncWorkerNode` and `LatestValueSlot`, as used by `speech_gate`.
 - Runtime: `onnxruntime` is already a dependency, but GPU use needs the `onnxruntime-directml` build instead (both install the same module, so Silero must be retested on it). DirectML is in maintenance mode; Windows ML is Microsoft's successor. Pick the adapter explicitly: device 0 is not always the strong GPU.
