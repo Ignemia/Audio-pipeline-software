@@ -1,18 +1,11 @@
-"""Buffer sizes, headers, and framing constants for in-browser audio monitoring."""
+"""Route, content type and chunk framing of the browser monitor stream over HTTP."""
 
 
 class AudioStreamConstants:
-    """Buffer sizes, headers, and framing constants for in-browser audio monitoring."""
+    """Route, content type and chunk framing of the browser monitor stream over HTTP."""
 
-    MONITOR_RING_CAPACITY: int = 32768
-    STREAM_CHUNK_FRAMES: int = 256
-    CHANNEL_COUNT: int = 1
-    SAMPLE_FORMAT: str = "f32le"
     CONTENT_TYPE_PCM: str = "application/octet-stream"
-    HEADER_SAMPLE_RATE: str = "X-Audio-Sample-Rate"
-    HEADER_CHANNELS: str = "X-Audio-Channels"
-    HEADER_FORMAT: str = "X-Audio-Format"
     ROUTE_MONITOR_STREAM: str = "/api/audio/monitor/stream"
     IDLE_POLL_SECONDS: float = 0.002
-    BYTES_PER_FLOAT32: int = 4
+    CLIENT_CHECK_SECONDS: float = 1.0  # while no audio is written that could fail
     CHUNK_TERMINATOR: bytes = b"0\r\n\r\n"

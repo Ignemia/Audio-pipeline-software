@@ -11,7 +11,7 @@ from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.vad_health_reporter import VadHealthReporter
-from src.audio import AudioEngineService
+from src.diagnostics import IEngineStatusView, LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -19,11 +19,11 @@ class HealthController(BaseApiController):
     """Exposes GET /api/health: app version, uptime, engine status and the speech gate vad block."""
 
     def __init__(
-        self, engine: AudioEngineService, vad_reporter: VadHealthReporter | None = None
+        self, engine: IEngineStatusView, vad_reporter: VadHealthReporter | None = None
     ) -> None:
         """Bind engine, optional speech gate health reporter and the boot monotonic timestamp."""
         try:
-            self.__m_engine: AudioEngineService = engine
+            self.__m_engine: IEngineStatusView = engine
             self.__m_vad_reporter: VadHealthReporter | None = vad_reporter
             self.__m_boot_monotonic: float = time.monotonic()
         except Exception:
@@ -34,8 +34,16 @@ class HealthController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register GET /api/health."""
         try:
-            return router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_HEALTH, self.m_get_health)
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_HEALTH,
+                        self.m_get_health,
+                        RuntimeEventCategory.API,
+                    ),
+                ),
             )
         except Exception:
             return False
@@ -59,6 +67,6 @@ class HealthController(BaseApiController):
                 body[ApiResponseKeys.VAD] = self.__m_vad_reporter.m_get_vad_dict()
             return ServiceResult.s_Ok(body, ControllerConstants.MSG_HEALTHY)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Health query failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass

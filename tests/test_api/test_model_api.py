@@ -3,7 +3,9 @@
 import time
 from pathlib import Path
 
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+import pytest
+
+from tests.support.api_harness import ApiHarness
 
 ROUTE_STATUS = "/api/models/silero"
 ROUTE_DOWNLOAD = "/api/models/silero/download"
@@ -14,7 +16,7 @@ class TestModelApi:
 
     def test_status_reports_present_sha_and_size(self, tmp_path: Path) -> None:
         """Initially absent and idle; the documented keys are present."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, body = h.m_request_json("GET", ROUTE_STATUS)
             assert code == 200
@@ -30,7 +32,7 @@ class TestModelApi:
 
     def test_download_is_explicit_single_flight_and_updates_status(self, tmp_path: Path) -> None:
         """POST starts the worker; a second POST while running is 409; status ends DONE."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             h.m_model_gate.clear()
             code, _ = h.m_request_json("POST", ROUTE_DOWNLOAD)
@@ -39,7 +41,7 @@ class TestModelApi:
             assert code2 == 409 and "already running" in body2["message"].lower()
             assert h.m_request_json("GET", ROUTE_STATUS)[1]["data"]["state"] == "running"
             h.m_model_gate.set()
-            end = time.monotonic() + 3.0
+            end = time.monotonic() + ApiHarness.MODEL_GATE_TIMEOUT_S
             state = "running"
             while state == "running" and time.monotonic() < end:
                 time.sleep(0.02)
@@ -52,3 +54,22 @@ class TestModelApi:
         finally:
             h.m_model_gate.set()
             h.m_shutdown()
+
+    def test_a_held_download_never_ends_by_itself_as_done(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A gate that nobody opens is an error that names it, not a finished download."""
+        h: ApiHarness | None = None
+        try:
+            monkeypatch.setattr(ApiHarness, "MODEL_GATE_TIMEOUT_S", 0.01)
+            h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+            h.m_model_gate.clear()
+            fetched = h.m_fake_fetch(tmp_path / "model")
+            assert fetched.m_is_err() and "m_model_gate" in fetched.m_get_message()
+            assert not (tmp_path / "model").exists()
+        except Exception:
+            raise
+        finally:
+            if h is not None:
+                h.m_model_gate.set()
+                h.m_shutdown()

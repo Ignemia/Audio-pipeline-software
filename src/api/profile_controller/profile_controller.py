@@ -9,6 +9,7 @@ from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
+from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.config import (
     SettingsSchemaConstants,
@@ -16,20 +17,17 @@ from src.config import (
     UsageProfileCatalog,
     UsageProfileService,
 )
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
 class ProfileController(BaseApiController):
     """Exposes GET /api/profiles and POST /api/profiles/apply."""
 
-    KEY_PROFILE: str = "profile"
-    KEY_EARBUDS: str = "earbuds"
-    MSG_APPLIED: str = "Your microphone is set up"
-
     def __init__(
         self,
         service: UsageProfileService,
-        write_lock: threading.RLock | None = None,
+        write_lock: threading.RLock,
     ) -> None:
         """Bind the profile service.
 
@@ -38,9 +36,7 @@ class ProfileController(BaseApiController):
         """
         try:
             self.__m_service: UsageProfileService = service
-            self.__m_write_lock: threading.RLock = (
-                write_lock if write_lock is not None else threading.RLock()
-            )
+            self.__m_write_lock: threading.RLock = write_lock
         except Exception as exc:
             raise RuntimeError("Failed to initialize ProfileController") from exc
         finally:
@@ -49,13 +45,23 @@ class ProfileController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register both routes."""
         try:
-            listed = router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_PROFILES, self.m_get_profiles)
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_PROFILES,
+                        self.m_get_profiles,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_PROFILES_APPLY,
+                        self.m_apply,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                ),
             )
-            applied = router.m_register_route(
-                ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_PROFILES_APPLY, self.m_apply)
-            )
-            return listed and applied
         except Exception:
             return False
         finally:
@@ -66,15 +72,24 @@ class ProfileController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return the choices and the saved answer."""
         try:
+            choices = [
+                {
+                    ApiResponseKeys.PROFILE_ID: profile.value,
+                    ApiResponseKeys.PROFILE_TITLE: entry.m_title,
+                    ApiResponseKeys.PROFILE_TEXT: entry.m_text,
+                    ApiResponseKeys.PROFILE_ASKS_EARBUDS: entry.m_asks_for_earbuds,
+                }
+                for profile, entry in UsageProfileCatalog.s_Profiles().items()
+            ]
             return ServiceResult.s_Ok(
                 {
-                    ApiResponseKeys.PROFILES: UsageProfileCatalog.s_List(),
+                    ApiResponseKeys.PROFILES: choices,
                     ApiResponseKeys.PROFILE_CURRENT: self.__m_service.m_get_current(),
                 },
                 "",
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Profiles query failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -83,8 +98,8 @@ class ProfileController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Set up the chain of a profile, or remember that the user keeps their settings."""
         try:
-            profile = UsageProfile.s_TryFromStr(payload.get(self.KEY_PROFILE))
-            earbuds = payload.get(self.KEY_EARBUDS, False)
+            profile = UsageProfile.s_TryFromStr(payload.get(ApiResponseKeys.PROFILE))
+            earbuds = payload.get(ApiResponseKeys.EARBUDS, False)
             if profile in (None, UsageProfile.NOT_ASKED) or not isinstance(earbuds, bool):
                 return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_PROFILE, StatusCode.INVALID_PARAMETER
@@ -93,8 +108,10 @@ class ProfileController(BaseApiController):
                 applied = self.__m_service.m_apply(profile, earbuds)
             if applied.m_is_err():
                 return applied
-            return ServiceResult.s_Ok(applied.m_get_data() or {}, self.MSG_APPLIED)
+            return ServiceResult.s_Ok(
+                applied.m_get_data() or {}, ControllerConstants.MSG_PROFILE_APPLIED
+            )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Profile failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass

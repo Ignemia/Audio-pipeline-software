@@ -1,15 +1,13 @@
 """Pure functions rendering Server-Sent-Events frames (bytes) for the SSE streams."""
 
-import json
-import math
-from typing import Any
-
 import numpy as np
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.spectrum_stream_constants import SpectrumStreamConstants
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.api.telemetry_stream_packet_keys import TelemetryStreamPacketKeys
 from src.api.vad_hook_constants import VadHookConstants
+from src.api.wire_json_encoder import WireJsonEncoder
 from src.dsp_core import VoiceActivityEvent
 from src.dsp_math import BlendedBandAnalyzer
 from src.visualizer import SpectrumFrame
@@ -25,22 +23,6 @@ class SsePacketSerializer:
             return text.replace("\r", "").replace("\n", "")
         except Exception:
             return ""
-        finally:
-            pass
-
-    @staticmethod
-    def c_Sanitize(value: Any) -> Any:
-        """Replace NaN and infinity by None (recursively) so the frame stays valid JSON."""
-        try:
-            if isinstance(value, float):
-                return value if math.isfinite(value) else None
-            if isinstance(value, dict):
-                return {k: SsePacketSerializer.c_Sanitize(v) for k, v in value.items()}
-            if isinstance(value, (list, tuple)):
-                return [SsePacketSerializer.c_Sanitize(v) for v in value]
-            return value
-        except Exception:
-            return None
         finally:
             pass
 
@@ -88,10 +70,9 @@ class SsePacketSerializer:
                 TelemetryStreamPacketKeys.V: TelemetryStreamConstants.PACKET_VERSION,
                 TelemetryStreamPacketKeys.SEQ: seq,
                 TelemetryStreamPacketKeys.T_NS: timestamp_ns,
-                TelemetryStreamPacketKeys.DATA: SsePacketSerializer.c_Sanitize(packet_dict),
-                TelemetryStreamPacketKeys.RTA: None,
+                TelemetryStreamPacketKeys.DATA: packet_dict,
             }
-            data_json = json.dumps(envelope, separators=(",", ":"), allow_nan=False)
+            data_json = WireJsonEncoder.s_Encode(envelope)
             return SsePacketSerializer.s_Frame(TelemetryStreamConstants.EVENT_NAME, data_json, seq)
         except Exception:
             return b""
@@ -122,8 +103,8 @@ class SsePacketSerializer:
                 for levels in (spectrum.m_before_db, spectrum.m_after_db)
             )
             message: dict[str, object] = {
-                SpectrumStreamConstants.KEY_V: SpectrumStreamConstants.PACKET_VERSION,
-                SpectrumStreamConstants.KEY_SEQ: seq,
+                TelemetryStreamPacketKeys.V: SpectrumStreamConstants.PACKET_VERSION,
+                TelemetryStreamPacketKeys.SEQ: seq,
                 SpectrumStreamConstants.KEY_ACTIVE: spectrum.m_active,
                 SpectrumStreamConstants.KEY_FREQS_HZ: SsePacketSerializer.c_FiniteList(
                     spectrum.m_freqs_hz, 0.0
@@ -131,7 +112,7 @@ class SsePacketSerializer:
                 SpectrumStreamConstants.KEY_BEFORE_DB: before_db,
                 SpectrumStreamConstants.KEY_AFTER_DB: after_db,
             }
-            data_json = json.dumps(message, separators=(",", ":"), allow_nan=False)
+            data_json = WireJsonEncoder.s_Encode(message)
             return SsePacketSerializer.s_Frame(SpectrumStreamConstants.EVENT_NAME, data_json, seq)
         except Exception:
             return b""
@@ -142,11 +123,7 @@ class SsePacketSerializer:
     def s_VadFrame(event: VoiceActivityEvent) -> bytes:
         """Render one speech edge as an 'event: vad' frame whose id is the node edge sequence."""
         try:
-            data_json = json.dumps(
-                SsePacketSerializer.c_Sanitize(event.m_to_dict()),
-                separators=(",", ":"),
-                allow_nan=False,
-            )
+            data_json = WireJsonEncoder.s_Encode(event.m_to_dict())
             return SsePacketSerializer.s_Frame(VadHookConstants.EVENT_NAME, data_json, event.m_seq)
         except Exception:
             return b""
@@ -157,8 +134,8 @@ class SsePacketSerializer:
     def s_VadSnapshotFrame(events: list[VoiceActivityEvent]) -> bytes:
         """Render the connect-time state of every source as one 'event: snapshot' frame."""
         try:
-            body = {"nodes": [SsePacketSerializer.c_Sanitize(e.m_to_dict()) for e in events]}
-            data_json = json.dumps(body, separators=(",", ":"), allow_nan=False)
+            body = {ApiResponseKeys.NODES: [event.m_to_dict() for event in events]}
+            data_json = WireJsonEncoder.s_Encode(body)
             return SsePacketSerializer.s_Frame(
                 VadHookConstants.SNAPSHOT_EVENT_NAME, data_json, None
             )
