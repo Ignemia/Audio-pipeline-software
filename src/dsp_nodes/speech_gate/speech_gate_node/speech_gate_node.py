@@ -435,7 +435,8 @@ class SpeechGateNode(
                 return audio_buffer
             delayed = self.__m_scratch.m_get_delayed(n)
             self.__m_delay.m_write_and_read(audio_buffer, delayed, self.__m_active_delay)
-            if self.__m_cfg.m_fail_policy == FailPolicy.FAIL_CLOSED:
+            is_gate = self.__m_cfg.m_gate_mode == GateOutputMode.GATE  # OBSERVE never mutes
+            if is_gate and self.__m_cfg.m_fail_policy == FailPolicy.FAIL_CLOSED:
                 delayed.fill(0.0)
             return delayed
         except Exception:

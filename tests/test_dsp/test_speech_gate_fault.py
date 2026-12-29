@@ -1,7 +1,11 @@
 """Fail policy, NaN guard, not-ready runner and recovery (decision D3, plan G8)."""
 
-import numpy as np
+from typing import Any
 
+import numpy as np
+import pytest
+
+from src.dsp_nodes.speech_gate import SpeechDecisionEngine
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
@@ -41,6 +45,43 @@ class TestSpeechGateFault:
             out = H.s_Run(node, H.s_Tone(2.0))
             assert float(np.max(np.abs(out[-K.RATE // 2 :]))) < 1e-3
             assert H.s_Metric(node, K.TEL_FAULT) in (True, 1)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.expects_node_faults
+    @pytest.mark.parametrize("mode", [K.MODE_OBSERVE, K.MODE_GATE])
+    def test_a_crashed_node_mutes_in_gate_mode_only(
+        self, monkeypatch: pytest.MonkeyPatch, mode: str
+    ) -> None:
+        """FAIL_CLOSED belongs to the gate; OBSERVE only listens and passes the sound."""
+        try:
+            node = self.c_CrashedNode(
+                monkeypatch, {K.KEY_GATE_MODE: mode, K.KEY_FAIL_POLICY: K.POLICY_CLOSED}
+            )
+            tone = H.s_Tone(0.2)
+            out = H.s_Run(node, tone)
+            expected = tone if mode == K.MODE_OBSERVE else np.zeros_like(tone)
+            np.testing.assert_array_equal(out, expected[: out.shape[0]])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_CrashedNode(monkeypatch: pytest.MonkeyPatch, params: dict[str, object]) -> Any:
+        """A node that heard speech for a second and whose own code fails from now on."""
+        try:
+
+            def fail(*_args: object) -> int:
+                """Break the block outside the detector."""
+                raise RuntimeError("node bug")
+
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(400, 0.95)), {**BASE, **params})
+            H.s_Run(node, H.s_Tone(1.0))
+            monkeypatch.setattr(SpeechDecisionEngine, "m_run", fail)
+            return node
         except Exception:
             raise
         finally:
