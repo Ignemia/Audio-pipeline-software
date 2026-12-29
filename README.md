@@ -211,7 +211,7 @@ Every implemented node runs on a recording from its package `__init__.py`:
 python src/dsp_nodes/aec/__init__.py -i take.wav -o take_aec.wav -p aec_settings.json -r speaker_loopback.wav
 python src/dsp_nodes/gate/__init__.py -i take.wav -o take_gate.wav -p gate_settings.json --report gate_report.json
 ```
-Flags: `-i/--input`, `-o/--output`, `-p/--params`, `-r/--reference`, `--block` (default 128), `--bit-depth` (16, 24, 32f), `--report`, `--overwrite`, `--verbose`. Exit codes: `0` OK, `2` usage, `3` settings, `4` audio I/O, `5` processing.
+Flags: `-i/--input`, `-o/--output`, `-p/--params`, `-r/--reference`, `--block` (default 128), `--bit-depth` (16, 24, 32f), `--report`, `--overwrite` (needed when the output or report file already exists), `--verbose`. Exit codes: `0` OK, `2` usage, `3` settings, `4` audio I/O, `5` processing.
 
 ### Docker
 ```bash
