@@ -108,20 +108,20 @@ test('letting go sends the last place at once', async () => {
   open.unmount();
 });
 
-test('the line of an earlier opening does not replace the newer one', async () => {
+test('the late line of an earlier opening is not shown', async () => {
   const open = await openPlot(false);
   const answerFirst = holdNext(`GET ${NODE}`);
   const answerSecond = holdNext(`GET ${NODE}`);
   const first = refreshEqResponse();
   const second = refreshEqResponse();
+  answerFirst({ data: answerWith(-6) });
+  await first;
+  await nextTick();
+  assert.equal(targetLine(open), undefined, 'the newer one is still awaited');
   answerSecond({ data: answerWith(6) });
   await second;
   await nextTick();
   assert.deepEqual(targetLine(open)?.map(([, y]) => y), [dbToY(6, HEIGHT), dbToY(6, HEIGHT)]);
-  answerFirst({ data: answerWith(-6) });
-  await first;
-  await nextTick();
-  assert.equal(targetLine(open)?.[0][1], dbToY(6, HEIGHT));
   open.unmount();
 });
 
