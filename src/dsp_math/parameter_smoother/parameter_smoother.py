@@ -7,10 +7,11 @@ from src.dsp_core import DspBaseConstants
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
+from src.dsp_math.i_value_glide import IValueGlide
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
 
-class ParameterSmoother:
+class ParameterSmoother(IValueGlide):
     """Zipper-free per-sample exponential smoother using vectorized C-level lfilter."""
 
     def __init__(

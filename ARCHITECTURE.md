@@ -612,7 +612,7 @@ simply-voice/
     │   consumer_phase_fill_estimator, curve_interpolator_factory, curve_knots, dc_blocker_filter, decay_ballistics, decoupled_gain_envelope,
     │   drift_pi_loop, dry_wet_mixer, dsp_constants, dsp_primitive_constants, dsp_unit_converter, dsp_value_validator,
     │   eq_gain_fitter, eq_section_designer, fading_delay_line, fault_cover_crossfader, fft_engine, fill_level_drift_controller, gap_level_holder, handle_spline_interpolator,
-    │   high_pass_slope_crossfader, high_pass_sos_designer, i_curve_interpolator, k_weighting_loudness_meter,
+    │   high_pass_slope_crossfader, high_pass_sos_designer, i_curve_interpolator, i_value_glide, k_weighting_loudness_meter,
     │   k_weighting_sos_designer, late_hop_monitor, level_meter, mono_hop_framer,
     │   monotone_spline_interpolator, one_pole_rms_follower, one_pole_smoother, packet_timing_dll, parameter_smoother, parametric_crossfader, peak_level_follower,
     │   polyline_interpolator, polyphase_interpolator, polyphase_kernel_designer, program_release_envelope, resampled_hop_source, resampler_constants, ring_buffer_constants, ring_buffer_keys, ring_buffer_metrics, ring_copy,

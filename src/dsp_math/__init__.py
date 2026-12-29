@@ -39,6 +39,7 @@ from src.dsp_math.handle_spline_interpolator import HandleSplineInterpolator
 from src.dsp_math.high_pass_slope_crossfader import HighPassSlopeCrossfader
 from src.dsp_math.high_pass_sos_designer import HighPassSosDesigner
 from src.dsp_math.i_curve_interpolator import ICurveInterpolator
+from src.dsp_math.i_value_glide import IValueGlide
 from src.dsp_math.k_weighting_loudness_meter import KWeightingLoudnessMeter
 from src.dsp_math.k_weighting_sos_designer import KWeightingSosDesigner
 from src.dsp_math.late_hop_monitor import LateHopMonitor
@@ -158,6 +159,7 @@ __all__ = [
     "SoftStartGlide",
     "CurveKnots",
     "ICurveInterpolator",
+    "IValueGlide",
     "CurveInterpolatorFactory",
     "EqGainFitter",
     "MonotoneSplineInterpolator",

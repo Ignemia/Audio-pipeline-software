@@ -7,6 +7,7 @@ from src.dsp_math import (
     DspConstants,
     DspPrimitiveConstants,
     DspValueValidator,
+    IValueGlide,
     ParameterSmoother,
     SoftStartGlide,
 )
@@ -37,7 +38,7 @@ class SmoothedLevelTarget:
             self.__m_invalid_smooth_message: str = invalid_smooth_message
             self.__m_has_processed: bool = False
             smoother_class = SoftStartGlide if is_soft_start else ParameterSmoother
-            self.__m_smoother: ParameterSmoother | SoftStartGlide = smoother_class(
+            self.__m_smoother: IValueGlide = smoother_class(
                 initial_value=initial_value,
                 sample_rate=sample_rate,
                 smooth_ms=default_smooth_ms,

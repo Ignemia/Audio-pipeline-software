@@ -6,10 +6,11 @@ from scipy import signal
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
+from src.dsp_math.i_value_glide import IValueGlide
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
 
-class SoftStartGlide:
+class SoftStartGlide(IValueGlide):
     """Four equal one-pole smoothers in a row.
 
     One smoother (ParameterSmoother) leaves the old value at full speed, and that kink clicks
