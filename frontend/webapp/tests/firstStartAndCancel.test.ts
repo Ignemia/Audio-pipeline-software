@@ -77,6 +77,34 @@ test('Cancel in Mic Input puts the microphone and the buffer size back', async (
   assert.equal(popup.nodeType, null);
 });
 
+test('Cancel after going back to the first microphone also puts the buffer size back', async () => {
+  bridge.inputDevices = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
+  Object.assign(globalState, { mic: 'Old mic', buffer: '256' });
+  nodeStates.input.dev = 'Old mic';
+  openNodePopup('input');
+  handleInputMicChange('New mic');
+  handleInputMicChange('Old mic');
+  globalState.buffer = '512'; // each microphone brings its own buffer size, also the first one
+  await settle();
+  requests.length = 0;
+  cancelNodePopup();
+  await settle();
+  assert.deepEqual([globalState.mic, globalState.buffer], ['Old mic', '256']);
+  const saved = writes().filter((request) => request.path === '/api/global').map((request) => request.body);
+  assert.deepEqual(saved, [{ mic: 'Old mic', input_device_index: 1, buffer: 256 }]);
+});
+
+test('Cancel in Mic Input without another microphone saves no global setting', async () => {
+  Object.assign(globalState, { mic: 'Old mic', buffer: '256' });
+  nodeStates.input.dev = 'Old mic';
+  openNodePopup('input');
+  globalState.buffer = '512'; // Settings or the app changed it meanwhile
+  cancelNodePopup();
+  await settle();
+  assert.equal(globalState.buffer, '512');
+  assert.equal(writes().some((request) => request.path === '/api/global'), false);
+});
+
 test('a room calibration takes the measured thresholds to the gate and to its open dialog', async () => {
   window.setTimeout = ((run: () => void) => setImmediate(run)) as unknown as typeof window.setTimeout; // no real wait
   const answerAs = (result: string, thresh: number) => ({ data: { params: { thresh }, telemetry: { custom_metrics: { calibration_result: result } } } });

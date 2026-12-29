@@ -23,6 +23,7 @@ import { adoptMicrophone, bridge, deepCopy, globalState, isNodeLocked, nodeState
 import { adoptBufferSize, burstPlayer } from './wsTransport';
 
 let inputPopupPriorBuffer: string | null = null;
+let wasMicSwitched = false; // in the open dialog; each switch can bring another buffer size
 
 /** Close the help box. */
 export function closeHelp(): void {
@@ -253,6 +254,7 @@ export function openNodePopup(type: NodeId): void {
   popup.nodeType = type;
   popup.snapshot = deepCopy(nodeStates[type]);
   inputPopupPriorBuffer = type === 'input' ? globalState.buffer : null;
+  wasMicSwitched = false;
   const temp = deepCopy(nodeStates[type]);
   popup.configMode = (nodeStates[type].mode as ConfigMode) || globalState.appMode;
   temp.mode = popup.configMode;
@@ -331,6 +333,7 @@ export function adoptDetailLevel(mode: ConfigMode): boolean {
 export function adoptInputDevice(newMic: string | null): boolean {
   if (popup.nodeType !== 'input' || !popup.tempState || !popup.snapshot) return false;
   inputPopupPriorBuffer = null;
+  wasMicSwitched = false;
   if (newMic !== null) {
     popup.tempState.dev = newMic;
     popup.snapshot.dev = newMic;
@@ -376,7 +379,7 @@ export function cancelNodePopup(): void {
     const queue = nodeState ? toggleQueues.get(nodeState) : undefined;
     if (queue) queue.cancelled = true;
     void syncNodeParams(type, snap, true);
-    if (type === 'input' && nodeState && snap.dev && snap.dev !== nodeState.dev) {
+    if (type === 'input' && nodeState && snap.dev && (wasMicSwitched || snap.dev !== nodeState.dev)) {
       adoptMicrophone(String(snap.dev));
       const restoreBuf = inputPopupPriorBuffer ? parseInt(inputPopupPriorBuffer, 10) : undefined;
       if (restoreBuf) adoptBufferSize(restoreBuf);
@@ -394,6 +397,7 @@ export function cancelNodePopup(): void {
 /** Choose a microphone in the Mic Input dialog. */
 export function handleInputMicChange(micName: string): void {
   if (popup.tempState) popup.tempState.dev = micName;
+  wasMicSwitched = true;
   adoptMicrophone(micName);
   void saveGlobalSettingsAndSay({ mic: micName, input_device_index: micDeviceIndex(micName) });
   if (popup.tempState) void syncNodeParams('input', popup.tempState, true);
