@@ -154,14 +154,15 @@ class TestSpeechGateParams:
             pass
 
     def test_lookahead_change_is_click_free_and_resets_state(self) -> None:
-        """Changing lookahead mid-stream fades (no step > 0.1) and restarts warm-up."""
+        """Changing lookahead mid-stream makes no step above twice the tone's own."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(2000, 0.95), K.HOP_20MS))
             pre = H.s_Run(node, H.s_Tone(1.0))
             assert node.m_set_parameter(K.KEY_LOOKAHEAD, 100).m_is_ok()
             post = H.s_Run(node, H.s_Tone(0.5))
             joined = np.concatenate((pre[-64:], post[:2048]))
-            assert float(np.max(np.abs(np.diff(joined)))) < 0.1
+            tone_step = float(np.max(np.abs(np.diff(H.s_Tone(0.1)))))
+            assert float(np.max(np.abs(np.diff(joined)))) < 2.0 * tone_step
             assert node.m_get_latency_samples() == int(0.100 * K.RATE)
         except Exception:
             raise
@@ -205,12 +206,30 @@ class TestSpeechGateParams:
             pass
 
     def test_clear_parameters_restores_defaults(self) -> None:
-        """m_clear_parameters returns every key to its default."""
+        """m_clear_parameters returns every changed key to its default."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
-            node.m_set_parameter(K.KEY_HANGOVER, 700)
+            defaults = node.m_get_all_parameters()
+            changes: dict[str, object] = {
+                K.KEY_ON: 0.7,
+                K.KEY_OFF: 0.6,
+                K.KEY_ONSET: 10,
+                K.KEY_HANGOVER: 700,
+                K.KEY_MIN_HOLD: 10,
+                K.KEY_ATTACK: 9,
+                K.KEY_RELEASE: 90,
+                K.KEY_FLOOR: -60,
+                K.KEY_LOOKAHEAD: 80,
+                K.KEY_SINGING: True,
+                K.KEY_PTT_ALIGN: False,
+                K.KEY_FAIL_POLICY: K.POLICY_CLOSED,
+                "minLevelDb": -20.0,
+            }
+            assert node.m_apply_parameter_batch(changes).m_is_ok()
+            changed = node.m_get_all_parameters()
+            assert all(changed[key] != defaults[key] for key in changes)
             assert node.m_clear_parameters()
-            assert node.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 300
+            assert node.m_get_all_parameters() == defaults
         except Exception:
             raise
         finally:

@@ -61,14 +61,18 @@ class TestSpeechGateReload:
     ) -> None:
         """The factory runs in prepare only; the DSP-side swap never builds."""
         try:
-            builds = self.c_CountBuilds(monkeypatch, HeuristicVadRunner())
-            node = self.c_Node()
-            builds.clear()
+            self.c_CountBuilds(monkeypatch, HeuristicVadRunner())
+            node = self.c_Node()  # on the built-in detector, as before a download
+            downloaded = ScriptedVadRunner(H.s_Flat(100, 0.9))  # stands where Silero stands
+            builds = self.c_CountBuilds(monkeypatch, downloaded)
             prepared = node.m_prepare_vad_model(SILERO)
             assert prepared is not None and builds == [1]
-            assert node.m_reload_vad_model(prepared) is False
+            assert node.m_reload_vad_model(prepared) is True
             assert node.m_reload_vad_model(None) is False
             assert builds == [1]
+            H.s_Run(node, H.s_Tone(0.2))
+            assert downloaded.m_calls > 0
+            assert node.m_get_vad_status().m_backend == SILERO
         except Exception:
             raise
         finally:
@@ -108,16 +112,21 @@ class TestSpeechGateReload:
         finally:
             pass
 
-    def test_already_running_detector_is_not_reinstalled(self) -> None:
+    def test_already_running_detector_is_not_reinstalled(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A node already running the requested, ready backend is not reset by a reload."""
         try:
-            runner = ResonantCnnRunner(FakeOnnxSessionHost())
-            assert runner.m_load(__file__).m_is_ok()
+            running = ScriptedVadRunner(H.s_Flat(100, 0.9))
+            builds = self.c_CountBuilds(monkeypatch, running)
             node = self.c_Node()
-            assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
-            prepared = node.m_prepare_vad_model(K.BACKEND_HEURISTIC)
+            H.s_Run(node, H.s_Tone(0.2))
+            position = running.m_index
+            builds.clear()
+            prepared = node.m_prepare_vad_model(SILERO)
             assert prepared is not None and prepared[2] is None
             assert node.m_reload_vad_model(prepared) is True
+            assert builds == [] and position > 0 and running.m_index == position
         except Exception:
             raise
         finally:
@@ -178,9 +187,9 @@ class TestSpeechGateReload:
             broken = ScriptedVadRunner(H.s_Flat(10, 0.9), hop_samples=0)
             prepared = (VadBackendId.HEURISTIC, "", broken)
             assert node.m_reload_vad_model(prepared) is False
-            assert node.m_get_vad_status().m_backend in ("", "heuristic")
             out = H.s_Run(node, H.s_Tone(0.2))
-            assert np.isfinite(out).all()
+            assert np.isfinite(out).all() and broken.m_calls == 0
+            assert node.m_get_vad_status().m_backend == "heuristic"
             assert node.m_reload_vad_model(node.m_prepare_vad_model(K.BACKEND_HEURISTIC))
         except Exception:
             raise

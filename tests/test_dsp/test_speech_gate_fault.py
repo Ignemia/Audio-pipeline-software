@@ -80,9 +80,11 @@ class TestSpeechGateFault:
             H.s_Run(node, H.s_Tone(0.5))
             assert H.s_Metric(node, K.TEL_FAULT) in (True, 1)
             runner.m_fail_at_hop = -1
+            runner.m_speech = H.s_Flat(400, 0.02)  # only a working gate closes on this
             assert node.m_reset()
-            H.s_Run(node, H.s_Tone(1.0))
+            out = H.s_Run(node, H.s_Tone(1.0))
             assert H.s_Metric(node, K.TEL_FAULT) in (False, 0)
+            assert float(np.max(np.abs(out[-K.RATE // 2 :]))) < 1e-3
         except Exception:
             raise
         finally:

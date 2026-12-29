@@ -1,6 +1,7 @@
 """Speech gate pushes SPEECH_GATE_OPENED / SPEECH_GATE_CLOSED real-time events on its edges."""
 
 import numpy as np
+import pytest
 
 from src.dsp_core import DspEventCode, DspLog
 from tests.support.scripted_vad_runner import ScriptedVadRunner
@@ -27,14 +28,13 @@ class TestSpeechGateEdgeEvents:
             }
             node = H.s_Make(ScriptedVadRunner(probs), params)
             H.s_Run(node, H.s_Tone(3.0))
-            codes = [e[0] for e in ring.m_drain(10_000) if e[0] in (6, 7)]
-            opened, closed = (
-                int(DspEventCode.SPEECH_GATE_OPENED),
-                int(DspEventCode.SPEECH_GATE_CLOSED),
-            )
-            assert opened in codes, codes
-            assert codes[-1] == closed, codes
-            assert codes.index(opened) < len(codes) - 1
+            opened = int(DspEventCode.SPEECH_GATE_OPENED)
+            closed = int(DspEventCode.SPEECH_GATE_CLOSED)
+            edges = [e for e in ring.m_drain(10_000) if e.m_code in (opened, closed)]
+            # A node starts open (fail-open), so the quiet lead-in closes it first.
+            assert [e.m_code for e in edges] == [closed, opened, closed]
+            assert [e.m_first_value for e in edges] == pytest.approx([0.02, 0.95, 0.02])
+            assert all(-15.0 < e.m_second_value < -10.0 for e in edges)  # the tone, in dBFS
         except Exception:
             raise
         finally:
