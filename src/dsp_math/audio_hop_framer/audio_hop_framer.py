@@ -89,15 +89,6 @@ class AudioHopFramer:
         finally:
             pass
 
-    def m_get_hop_size(self) -> int:
-        """Return fixed processing hop size in samples."""
-        try:
-            return self.__m_hop_size
-        except Exception:
-            return DspPrimitiveConstants.DEFAULT_STFT_HOP
-        finally:
-            pass
-
     def m_get_input_queued(self) -> int:
         """Return unread samples queued in the input FIFOs."""
         try:

@@ -101,24 +101,6 @@ class VariableRateResampler:
         finally:
             pass
 
-    def m_get_src_rate(self) -> int:
-        """Return configured nominal source rate in Hz."""
-        try:
-            return self.__m_src_rate
-        except Exception:
-            return DspBaseConstants.DEFAULT_SAMPLE_RATE
-        finally:
-            pass
-
-    def m_get_dst_rate(self) -> int:
-        """Return configured destination rate in Hz."""
-        try:
-            return self.__m_dst_rate
-        except Exception:
-            return DspBaseConstants.DEFAULT_SAMPLE_RATE
-        finally:
-            pass
-
     def m_get_queued_src_samples(self) -> float:
         """Return fractional unread source samples buffered inside history tail."""
         try:

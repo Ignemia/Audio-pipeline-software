@@ -43,24 +43,6 @@ class MonoHopFramer:
         finally:
             pass
 
-    def m_get_hop_size(self) -> int:
-        """Return the hop length in samples."""
-        try:
-            return self.__m_hop_size
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_available(self) -> int:
-        """Return queued (not yet popped) samples."""
-        try:
-            return self.__m_write_pos - self.__m_read_pos
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_push(self, samples: np.ndarray, count: int) -> int:
         """Queue samples[:count]; samples beyond free space are dropped (newest)."""
         try:

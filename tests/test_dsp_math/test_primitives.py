@@ -174,8 +174,8 @@ class TestDspPrimitives:
     def test_audio_hop_framer_seamless_arbitrary_blocks(self) -> None:
         """Verify AudioHopFramer re-frames arbitrary block lengths without glitches."""
         try:
-            framer = AudioHopFramer(hop_size=128)
-            hop = framer.m_get_hop_size()
+            hop = 128
+            framer = AudioHopFramer(hop_size=hop)
             t = np.arange(6400, dtype=np.float32) / 48000.0
             sig_a = (0.3 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32)
             sig_b = (-0.2 * np.cos(2.0 * math.pi * 220.0 * t)).astype(np.float32)

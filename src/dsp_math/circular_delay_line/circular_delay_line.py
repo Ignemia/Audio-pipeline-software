@@ -46,15 +46,6 @@ class CircularDelayLine:
         finally:
             pass
 
-    def m_get_max_delay_samples(self) -> int:
-        """Return maximum supported delay in samples."""
-        try:
-            return self.__m_max_delay
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Zero out ring memory and reset cursor."""
         try:
