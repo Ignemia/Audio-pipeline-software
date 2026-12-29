@@ -1,5 +1,6 @@
 """Appends formatted batches to run-<stamp>.log, creating the file lazily and rotating by size."""
 
+import contextlib
 import os
 import re
 from pathlib import Path
@@ -11,6 +12,7 @@ from src.dsp_core import ServiceResult, StatusCode
 class RuntimeLogFileWriter:
     """A clean run that never logs creates neither the directory nor the file."""
 
+    ASIDE_SUFFIX: str = ".rotating"
     __RE_ENTRY_START: re.Pattern[str] = re.compile(r"(?<=\n)(?=\S)")
 
     def __init__(
@@ -54,19 +56,45 @@ class RuntimeLogFileWriter:
             pass
 
     def __m_rotate(self, path: Path) -> bool:
-        """Shift run.log -> run.log.1 -> ... and drop the oldest part."""
+        """Shift run.log -> run.log.1 -> ... and drop the oldest part; False changes no name.
+
+        Windows refuses to move a file that somebody reads just now. The current file is moved
+        first, so the other parts are touched only when it can go.
+        """
+        moved: list[tuple[Path, Path]] = []
         try:
             if self.__m_backup_count == 0:
                 path.unlink(missing_ok=True)
                 return True
-            for i in range(self.__m_backup_count, 0, -1):
-                src = path if i == 1 else path.with_name(f"{path.name}.{i - 1}")
-                dst = path.with_name(f"{path.name}.{i}")
-                if src.exists():
-                    dst.unlink(missing_ok=True)
-                    src.rename(dst)
+            aside = path.with_name(f"{path.name}{self.ASIDE_SUFFIX}")
+            path.replace(aside)
+            moved.append((path, aside))
+            parts = [
+                path.with_name(f"{path.name}.{number}")
+                for number in range(1, self.__m_backup_count + 1)
+            ]
+            free = next((place for place, part in enumerate(parts) if not part.exists()), None)
+            last = len(parts) - 1 if free is None else free
+            for place in range(last, 0, -1):
+                parts[place - 1].replace(parts[place])
+                moved.append((parts[place - 1], parts[place]))
+            aside.replace(parts[0])
             return True
         except Exception:
+            self.c_MoveBack(moved)
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def c_MoveBack(moved: list[tuple[Path, Path]]) -> bool:
+        """Undo the moves of a rotation that did not come to its end."""
+        try:
+            for before, after in reversed(moved):
+                with contextlib.suppress(OSError):
+                    after.replace(before)
+            return all(before.exists() for before, _after in moved)
+        except OSError:
             return False
         finally:
             pass
@@ -74,6 +102,7 @@ class RuntimeLogFileWriter:
     def m_write_batch(self, text: str) -> ServiceResult[int]:
         """Append the batch (entry-aligned rotation), flush and fsync.
 
+        When the file cannot be moved, the batch goes on in it and the next batch tries again.
         The result's data is the number of entries now on disk, also when a later part of the
         batch failed: those must not be written again.
         """
@@ -85,12 +114,13 @@ class RuntimeLogFileWriter:
             self.__m_dir.mkdir(parents=True, exist_ok=True)
             size = path.stat().st_size if path.exists() else 0
             pending: list[bytes] = []
+            can_rotate = True
             for entry in self.__RE_ENTRY_START.split(text):
                 data = entry.encode("utf-8", errors="replace")
-                if size > 0 and size + len(data) > self.__m_max_bytes:
+                if can_rotate and size > 0 and size + len(data) > self.__m_max_bytes:
                     written += self.__m_flush_pending(path, pending)
                     pending = []
-                    self.__m_rotate(path)
+                    can_rotate = self.__m_rotate(path)
                     size = 0
                 pending.append(data)
                 size += len(data)

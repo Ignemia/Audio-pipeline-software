@@ -1,6 +1,7 @@
 """Unit tests for RuntimeLogFileWriter (lazy file creation and size rotation)."""
 
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,57 @@ class TestRuntimeLogFileWriter:
             assert kept == entries[-len(kept) :]
             current = writer.m_get_path()
             assert current is not None and current.name == "run-20261210-120000.log"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("held", ["run-s.log", "run-s.log.1", "run-s.log.2"])
+    def test_a_part_that_is_being_read_costs_no_other_part(
+        self, held: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Windows refuses to move an open file: all entries stay, and later it rotates again."""
+        replace, rename = Path.replace, Path.rename
+        readers = [held]
+
+        def move(plain_move: Callable[[Path, Path], Path], source: Path, target: Path) -> Path:
+            """Refuse to move the file that is read."""
+            try:
+                if source.name in readers:
+                    raise PermissionError(f"{source.name} is open")
+                return plain_move(source, target)
+            except OSError:
+                raise
+            finally:
+                pass
+
+        def read_all() -> str:
+            """Return the first letters of all parts, oldest first."""
+            try:
+                parts = sorted(tmp_path.iterdir(), reverse=True)
+                lines = "".join(part.read_text(encoding="utf-8") for part in parts).splitlines()
+                return "".join(line[0] for line in lines)
+            except Exception:
+                raise
+            finally:
+                pass
+
+        try:
+            writer = RuntimeLogFileWriter(tmp_path, "s", max_bytes=1024, backup_count=4)
+            for letter in "abc":
+                assert writer.m_write_batch(f"{letter * 700}\n").m_is_ok()
+            monkeypatch.setattr(Path, "replace", lambda *files: move(replace, *files))
+            monkeypatch.setattr(Path, "rename", lambda *files: move(rename, *files))
+            for letter in "de":
+                assert writer.m_write_batch(f"{letter * 700}\n").m_is_ok()
+            assert read_all() == "abcde"
+            names = ["run-s.log", "run-s.log.1", "run-s.log.2"]
+            assert sorted(part.name for part in tmp_path.iterdir()) == names
+
+            readers.clear()
+            assert writer.m_write_batch(f"{'f' * 700}\n").m_is_ok()
+            assert read_all() == "abcdef"
+            assert (tmp_path / "run-s.log").read_text(encoding="utf-8")[0] == "f"
         except Exception:
             raise
         finally:
