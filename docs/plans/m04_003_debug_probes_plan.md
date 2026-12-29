@@ -316,7 +316,7 @@ Maps component names (node ids, 'dsp_graph', 'scratch') to small int slots for r
 - `m_get_name(slot: int) -> str`: '?' for unknown slots.
 
 ### `DspLog` (new, dsp_core)
-Static logging facade for every DSP library (dsp_core, dsp_math, dsp_output_controls, dsp_nodes, dsp_graph, dsp_cli). Lane B: s_Debug..s_Critical forward to the installed IDspLogSink (no sink -> no-op, so libraries stay silent when used standalone). When called on the thread marked real-time (e.g. a parameter command applied between blocks), the entry is not forwarded there: the message object is parked in DspObjectRing as a DEFERRED_MESSAGE event and forwarded by the drain thread, without a stack. Lane C: s_RtEvent / s_RtException write into preallocated rings and never lock, format or create arrays.
+Static logging facade for every DSP library (dsp_core, dsp_math, dsp_output_controls, dsp_nodes, dsp_graph, dsp_cli). Lane B: s_Debug..s_Critical forward to the installed IDspLogSink (no sink -> no-op, so libraries stay silent when used standalone). When called on the thread marked real-time (e.g. a parameter command applied between blocks), the entry is not forwarded there: the message is kept in a bounded `DspDeferredLogQueue` and forwarded later, without a stack (V3). Lane C: s_RtEvent / s_RtException write into preallocated rings and never lock, format or create arrays.
 
 - __c_sink: IDspLogSink | None = None
 - __c_rt_thread_ident: int = 0
@@ -401,23 +401,25 @@ Audio-thread sink for post-node blocks. Implementations must not allocate, lock 
 - `m_offer(tap_id: str, block: np.ndarray) -> bool`: Copy into preallocated storage if tap_id is armed.
 
 ### `AudioPipelineService` (edit, dsp_graph)
-Holds an optional tap sink and passes it to Pipeline_Evaluate_Chain for the master chain only (never shadow/audition chains); offers raw_input as tap 'raw' first. Pipeline_Evaluate_Chain (utils.py) gains tap: IAudioTapSink | None = None and calls tap.m_offer(node.m_get_node_id(), signal) after each node when armed. m_process_block also calls DspLog.s_MarkRealtimeThread() first.
+Holds an `AudioTapFanOut` of tap sinks and passes it to Pipeline_Evaluate_Chain for the master chain only (never shadow/audition chains) while a sink is armed; offers raw_input as tap 'raw' first. Pipeline_Evaluate_Chain (utils.py) gains tap: IAudioTapSink | None = None and calls tap.m_offer(node.m_get_node_id(), signal) after each node when armed. m_process_block also calls DspLog.s_MarkRealtimeThread() first.
 
-- __m_tap_sink: IAudioTapSink | None = None
-- `m_set_tap_sink(sink: IAudioTapSink | None) -> bool`: Set once at boot by DiagnosticsBootstrapper.
+- __m_taps: AudioTapFanOut
+- `m_add_tap_sink(sink: IAudioTapSink) -> bool`: Added at boot by DiagnosticsBootstrapper (and by SpectrumBootstrapper for M15).
+- `m_remove_tap_sink(sink: IAudioTapSink) -> bool`: Stop offering audio to this sink.
 
 ### `DspEventCode` (new, dsp_core)
-IntEnum of real-time event codes, append-only. Wired by this task: NODE_EXCEPTION, NODE_TRIPPED, SCRATCH_REALLOCATED, DEFERRED_MESSAGE. Nodes add codes when they adopt lane C (examples for later tasks: LIMITER_CEILING_HIT, AEC_DIVERGENCE_RESET, VAD_RESULT_LATE).
+IntEnum of real-time event codes, append-only. Wired: NODE_EXCEPTION, NODE_TRIPPED, SCRATCH_REALLOCATED and the gate edge events. Nodes add codes when they adopt lane C (examples for later tasks: LIMITER_CEILING_HIT, AEC_DIVERGENCE_RESET, VAD_RESULT_LATE).
 
-- NODE_EXCEPTION = 1, NODE_TRIPPED = 2, SCRATCH_REALLOCATED = 3, DEFERRED_MESSAGE = 4
+- NODE_EXCEPTION = 1, NODE_TRIPPED = 2, SCRATCH_REALLOCATED = 3, GATE_OPENED = 4, GATE_CLOSED = 5, SPEECH_GATE_OPENED = 6, SPEECH_GATE_CLOSED = 7
 
 ### `DspEventCatalog` (new, dsp_core)
 Pure data next to the codes: code -> (DspLogSeverity, message template using a and b). Shared by the host drain and the CLI so both render events identically; a test requires an entry for every code.
 
 - NODE_EXCEPTION: (ERROR, 'exception in m_process (failure #{a:.0f})')
 - NODE_TRIPPED: (ERROR, 'circuit breaker tripped after {a:.0f} consecutive failures, node bypassed')
-- SCRATCH_REALLOCATED: (WARNING, 'scratch buffer grew {a:.0f} -> {b:.0f} samples on the audio thread')
-- DEFERRED_MESSAGE: (by entry, message parked from the real-time thread)
+- SCRATCH_REALLOCATED: (INFO, 'scratch buffer grew {a:.0f} -> {b:.0f} samples on the audio thread')
+- GATE_OPENED, GATE_CLOSED: (INFO, input level and open threshold)
+- SPEECH_GATE_OPENED, SPEECH_GATE_CLOSED: (INFO, speech probability and input level)
 - `s_Get(code: DspEventCode) -> tuple[DspLogSeverity, str]`: Unknown codes -> (WARNING, 'unknown DSP event {code}').
 
 ### `DspEventRing` (new, dsp_core)
@@ -548,7 +550,7 @@ Adds long-only flags --dev (store_true; 'log every severity'), --telemetry (stor
 
 
 ### `DiagnosticsBootstrapper` (new, app)
-Builds and owns the probes from AppLaunchOptions so the launcher gains ~20 lines: RuntimeLog.s_Configure(dev_mode, logs_dir) + s_Start (always), EngineStatusProbe (always), and with --telemetry the trace recorder, capture service (set as the pipeline's tap sink) and a multi-line stderr banner with TELEMETRY_RISK_NOTICE plus RuntimeLog.s_Warning; DebugController routes when any flag is set; boot facts (version, python, platform, flags, devices, http host/port) logged with s_Info. Installs RuntimeLogDspSink via DspLog.s_InstallSink and wires DspEventDrain into EngineStatusProbe (always on, like the log).
+Builds and owns the probes from AppLaunchOptions so the launcher gains ~20 lines: RuntimeLog.s_Configure(dev_mode, logs_dir) + s_Start (always), EngineStatusProbe (always), and with --telemetry the trace recorder, capture service (added as a tap sink of the pipeline) and a multi-line stderr banner with TELEMETRY_RISK_NOTICE plus RuntimeLog.s_Warning; DebugController routes when any flag is set; boot facts (version, python, platform, flags, devices, http host/port) logged with s_Info. Installs RuntimeLogDspSink via DspLog.s_InstallSink and wires DspEventDrain into EngineStatusProbe (always on, like the log).
 
 - `m_build(options: AppLaunchOptions, telemetry: ITelemetryPacketSource, engine: IEngineStatusView, pipeline: AudioPipelineService) -> ServiceResult[DiagnosticsOptions]`: Create objects; nothing on disk when no flag.
 - `m_register_routes(router: ApiRouter, state_store: PipelineStateStoreService, guard: HostOriginGuard) -> bool`: 
@@ -766,7 +768,7 @@ Set this plan to `done` and its tests to `written`; regenerate deck bundles; doc
 - **V16**: `DspEventDrain` empties up to 16 x 1024 events per call, limits floods by event timestamps and gives the summary the event's severity.
 - **V17**: Shutdown order: probes stop, `RuntimeLog.s_Shutdown()` (final push drains DSP events through the pre-flush hook and sink), then hook and sink are removed.
 - **V18**: The `--telemetry` risk notice is logged as DEBUG (always kept) instead of WARNING (which needs `--dev`).
-- **V19**: A capture request while one is active returns INVALID_PARAMETER (HTTP 400); the status mapper has no 409.
+- **V19**: A capture request while one is active returns INVALID_PARAMETER (HTTP 400); the status mapper had no 409 then; it now answers 409 for `StatusCode.CONFLICT`, and this case still returns 400.
 - **V20**: `DebugController` receives `known_taps`, `sample_rate` and `context` as callables, lists capture summaries, and returns the full manifest by id; the Host guard for `/api/debug/*` runs in the handler dispatch.
 - **V21**: Debug routes exist only for active flags: status for either flag, log tail and mark with `--dev`, samples with `--telemetry`.
 - **V22**: Known limitation: the final log push on a real SIGINT/SIGTERM is covered by unit tests and the launcher's `finally`, but was not exercised against a live process by the agent.
