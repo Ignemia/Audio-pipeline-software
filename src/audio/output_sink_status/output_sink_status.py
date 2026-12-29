@@ -55,6 +55,34 @@ class OutputSinkStatus:
         finally:
             pass
 
+    def m_get_dropouts(self) -> dict[str, int]:
+        """Return the counters of lost or repeated sound by their JSON key."""
+        try:
+            return {
+                OutputSinkJsonKeys.UNDERRUNS: self.m_underruns,
+                OutputSinkJsonKeys.OVERRUNS: self.m_overruns,
+                OutputSinkJsonKeys.HARD_SKIPS: self.m_hard_skips,
+                OutputSinkJsonKeys.DEVICE_HOLES: self.m_device_holes,
+                OutputSinkJsonKeys.DROPPED_BLOCKS: self.m_dropped_blocks,
+            }
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_get_log_detail(self) -> dict[str, str | float]:
+        """Return the device, its fill and its drift by their JSON key, for a log line."""
+        try:
+            return {
+                OutputSinkJsonKeys.DEVICE: self.m_device,
+                OutputSinkJsonKeys.FILL_MS: self.m_fill_ms,
+                OutputSinkJsonKeys.DRIFT_PPM: self.m_drift_ppm,
+            }
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_to_dict(self) -> dict[str, Any]:
         """Serialize the sink for the API."""
         try:
@@ -67,11 +95,7 @@ class OutputSinkStatus:
                 OutputSinkJsonKeys.DRIFT_PPM: self.m_drift_ppm,
                 OutputSinkJsonKeys.FILL_MS: self.m_fill_ms,
                 OutputSinkJsonKeys.DEVICE_LATENCY_MS: self.m_device_latency_ms,
-                OutputSinkJsonKeys.UNDERRUNS: self.m_underruns,
-                OutputSinkJsonKeys.OVERRUNS: self.m_overruns,
-                OutputSinkJsonKeys.HARD_SKIPS: self.m_hard_skips,
-                OutputSinkJsonKeys.DEVICE_HOLES: self.m_device_holes,
-                OutputSinkJsonKeys.DROPPED_BLOCKS: self.m_dropped_blocks,
+                **self.m_get_dropouts(),
                 OutputSinkJsonKeys.FAILED_BLOCKS: self.m_failed_blocks,
                 OutputSinkJsonKeys.FAILED_CALLBACKS: self.m_failed_callbacks,
                 OutputSinkJsonKeys.LAST_ERROR: self.m_last_error,

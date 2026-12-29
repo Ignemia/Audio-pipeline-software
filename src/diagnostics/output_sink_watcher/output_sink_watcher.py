@@ -94,19 +94,10 @@ class OutputSinkWatcher(IProbeWatcher):
                 prev = self.__m_outputs.get(name)
                 if prev is None:
                     continue
-                detail = {
-                    "device": cur.m_device,
-                    "fill_ms": cur.m_fill_ms,
-                    "drift_ppm": cur.m_drift_ppm,
-                    "reason": cur.m_message,
-                }
-                for counter, total, before in (
-                    ("underruns", cur.m_underruns, prev.m_underruns),
-                    ("overruns", cur.m_overruns, prev.m_overruns),
-                    ("hard_skips", cur.m_hard_skips, prev.m_hard_skips),
-                    ("device_holes", cur.m_device_holes, prev.m_device_holes),
-                    ("dropped_blocks", cur.m_dropped_blocks, prev.m_dropped_blocks),
-                ):
+                detail = {**cur.m_get_log_detail(), "reason": cur.m_message}
+                former = prev.m_get_dropouts()
+                for counter, total in cur.m_get_dropouts().items():
+                    before = former[counter]
                     if total > before:
                         RuntimeLog.s_Warning(
                             f"output {name} {counter} +{total - before}",
@@ -119,7 +110,7 @@ class OutputSinkWatcher(IProbeWatcher):
                 if cur.m_state != prev.m_state:
                     if cur.m_is_failed():
                         RuntimeLog.s_Error(
-                            f"output {name} error: {cur.m_message}", device, **detail
+                            f"output {name} error: {cur.m_message}", device, None, **detail
                         )
                     else:
                         RuntimeLog.s_Info(
