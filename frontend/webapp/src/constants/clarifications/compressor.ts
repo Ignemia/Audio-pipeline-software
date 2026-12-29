@@ -83,19 +83,19 @@ export const COMPRESSOR_CLARIFICATIONS = {
   },
   comp_sc_hpf: {
     title: 'Sidechain High-Pass Filter',
-    desc: '2nd-order Butterworth high-pass on the detector input only (the audio path is untouched).',
-    higher: 'Removes desk rumble and plosive energy from the detector so low bass no longer triggers compression.',
-    lower: '0 Hz (off) lets the full band drive the detector; bass-heavy sources will pump the vocal gain.',
-    suggestions: 'Vocal default: 100 Hz (Default) | Rumble-heavy desks: 120 Hz | Natural body: 80 – 90 Hz'
+    desc: 'Keeps desk rumble and “P” pops from turning your voice down. They stay in the sound; the compressor only stops reacting to them.',
+    higher: 'More of the deep sounds are ignored.',
+    lower: '0 Hz (off): deep sounds count too, so your voice may get quieter with every rumble.',
+    suggestions: 'Voice: 100 Hz (Default) | Desk with much rumble: 120 Hz | Deep voice: 80 – 90 Hz'
   },
   comp_auto_release: {
     title: 'Adaptive (Program-Dependent) Release',
-    desc: 'Dual-stage charge-form release that shortens on fast peaks and lengthens on sustained loud speech.',
+    desc: 'Brings the volume back quickly after a short loud sound, and slowly after long loud speech.',
     higherTag: 'On',
-    higher: 'Recovery adapts to what you say, with less distortion and audible pumping.',
+    higher: 'The return fits what you say, with less distortion and fewer jumps in volume.',
     lowerTag: 'Off',
-    lower: 'The release slider is used as it is, for a fixed, predictable recovery.',
-    suggestions: 'Leave On for live vocals (Default); turn Off only when replicating a fixed hardware behaviour'
+    lower: 'The release slider is used as it is, so the return always takes the same time.',
+    suggestions: 'Leave On for speech (Default)'
   },
   comp_lookahead: {
     title: 'Look-ahead',

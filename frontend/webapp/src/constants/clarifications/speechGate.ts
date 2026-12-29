@@ -4,7 +4,7 @@ import type { ParamClarification } from '../clarifications.ts';
 export const SPEECH_GATE_CLARIFICATIONS = {
   sgate_sensitivity: {
     title: 'Speech Sensitivity',
-    desc: 'How readily the neural detector decides you are speaking. Sets the open threshold (0.80 → 0.20 speech probability) and the close threshold 0.15 below it.',
+    desc: 'How easily the gate opens for your voice.',
     higher: 'Opens for softer or more distant speech and whispers, but may let some loud non-speech sounds through.',
     lower: 'Only clear, confident speech opens the gate; very quiet words may be missed.',
     suggestions: 'Normal speaking: 50 (Default) | Whispering / far mic: 65 – 80 | Very noisy room: 30 – 40'

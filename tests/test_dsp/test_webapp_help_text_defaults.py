@@ -60,12 +60,6 @@ NAMED_LIMITS = (
     ("gate_room", "desc", f"for {Gate.CAL_DEFAULT_MS / 1000:g} seconds"),
     ("comp_rms_window", "desc", f"({Comp.MIN_RMS_WINDOW_MS:g} – {Comp.MAX_RMS_WINDOW_MS:g} ms)"),
     (
-        "sgate_sensitivity",
-        "desc",
-        f"({Speech.SENS_ON_AT_ZERO:.2f} → {Speech.SENS_ON_AT_ZERO - Speech.SENS_ON_SPAN:.2f} "
-        f"speech probability) and the close threshold {Speech.SENS_OFF_GAP:g} below it",
-    ),
-    (
         "sgate_lookahead",
         "suggestions",
         f"Range {Speech.MIN_LOOKAHEAD_MS} ms – {Speech.MAX_LOOKAHEAD_MS // 1000} s",

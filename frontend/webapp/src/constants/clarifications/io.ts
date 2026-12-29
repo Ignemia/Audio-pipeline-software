@@ -10,11 +10,11 @@ export const IO_CLARIFICATIONS = {
     suggestions: 'Aim for raw microphone dialogue to sit around -18 to -12 dBFS (Default: 0.0 dB)'
   },
   io_smooth: {
-    title: 'Parameter Zipper-Noise Smoothing',
-    desc: 'Exponential ramp duration applied when changing gain or ceiling so live slider drags never click or pop.',
-    higher: 'Ultra-smooth transitions (10–25 ms) during live automation.',
-    lower: 'Instantaneous step response (0–5 ms) with minimal lag (Default: 5.0 ms).',
-    suggestions: 'Real-time dialogue: 5.0 ms (Default) | Instant step tests: 0.0 ms'
+    title: 'Gain Smoothing Time',
+    desc: 'Keeps the sound free of clicks while you move a volume slider: the volume glides to its new value in this time.',
+    higher: '10–25 ms gives the softest change.',
+    lower: '0–5 ms: the change is heard almost at once (Default: 5.0 ms).',
+    suggestions: 'Speech: 5.0 ms (Default) | No gliding: 0.0 ms'
   },
   io_mic: {
     title: 'Recording Input Microphone',

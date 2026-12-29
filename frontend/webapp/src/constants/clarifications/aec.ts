@@ -36,60 +36,60 @@ export const AEC_CLARIFICATIONS = {
   },
   aec_tail: {
     title: 'Adaptive Filter Tail Length',
-    desc: 'Duration of acoustic impulse response memory modeled by the partitioned FFT adaptive filter.',
-    higher: '200–256 ms handles large, reverberant rooms where speaker reflections bounce multiple times.',
-    lower: '64–128 ms uses less CPU and converges faster in dry desk setups.',
-    suggestions: 'Near-field desk monitors: 128 ms | Large reverberant room: 200 ms'
+    desc: 'How long an echo of your speakers may last and still be taken out.',
+    higher: '200–256 ms is for large rooms where the sound bounces around for longer.',
+    lower: '64–128 ms needs less computing power and learns your room faster.',
+    suggestions: 'Speakers on the desk: 128 ms | Large room with echo: 200 ms'
   },
   aec_delay: {
     title: 'Bulk Acoustic & USB Buffering Delay',
-    desc: 'Aligns Windows loopback audio against mic arrival timing before the adaptive filter.',
+    desc: 'Lines up the sound of your speakers with what your microphone hears. When they are apart, others still hear the echo.',
     higherTag: 'Manual',
     higher: 'You set a delay you measured yourself.',
     lowerTag: 'Auto',
     lower: 'The delay from your speakers to your microphone is found and followed for you (0–250 ms).',
-    suggestions: 'Recommended: Auto (GCC-PHAT)'
+    suggestions: 'Recommended: Auto'
   },
   aec_step: {
     title: 'PBFDAF Adaptation Step Size',
-    desc: 'Controls how quickly the partitioned frequency-domain NLMS weights adapt to speaker movement or room changes.',
-    higher: '0.76–0.85 adapts fastest after moving your mic or chair, slightly noisier steady state.',
-    lower: '0.20–0.74 gives deep steady-state cancellation and strong robustness to vocal bursts.',
+    desc: 'How quickly the echo is gone again after you moved the microphone or the speakers.',
+    higher: '0.76–0.85 follows a move fastest, but a little more noise may stay.',
+    lower: '0.20–0.74 removes more echo while nothing moves, and loud speech disturbs it less.',
     suggestions: 'Balanced: 0.721875 (Default)'
   },
   aec_dtd: {
     title: 'Double-Talk Detector Sensitivity',
-    desc: 'Detects when you speak at the same time your speakers play. While you do, the leftover-echo cut and the howl guard hold back so your own voice is not taken away.',
-    higher: 'More eager voice protection (0.70–0.85) — more leftover echo may come through while you speak.',
-    lower: 'Balanced (0.45–0.55) allows rapid echo convergence while protecting vocal timbre.',
+    desc: 'Keeps your own voice whole when you speak while your speakers play. The leftover-echo cut and the howl guard then hold back.',
+    higher: '0.70–0.85 protects your voice more, but more leftover echo may come through while you speak.',
+    lower: '0.45–0.55 removes the echo sooner and still protects your voice.',
     suggestions: 'Default: 0.675'
   },
   aec_res: {
     title: 'Residual Echo Suppression Depth',
-    desc: 'Post-filter spectral suppression applied to leftover non-linear speaker harmonics after PBFDAF subtraction.',
-    higher: '24–36 dB crushes faint speaker bleed.',
-    lower: '12–18 dB keeps speech transparent when speakers and voice overlap.',
+    desc: 'How much the faint echo that is still left is turned down.',
+    higher: '24–36 dB: hardly any echo is left, but your voice may be cut more.',
+    lower: '12–18 dB keeps your voice clear when you and the speakers are heard together.',
     suggestions: 'Balanced: 16.5 dB (Default)'
   },
   aec_floor: {
     title: 'Spectral Post-Filter Gain Floor',
-    desc: 'Minimum linear attenuation cap applied in the spectral post-filter so background tone never chops to harsh digital zeros.',
-    higher: '-12 to -18 dBFS leaves soft natural room ambience.',
-    lower: '-30 to -45 dBFS produces near-silent speaker muting between phrases.',
+    desc: 'How quiet the sound may get while leftover echo is turned down. A little room sound stays, so that it does not cut in and out harshly.',
+    higher: '-12 to -18 dBFS leaves soft, natural room sound.',
+    lower: '-30 to -45 dBFS is almost silent between sentences.',
     suggestions: 'Default: -24 dBFS'
   },
   aec_rt60: {
     title: 'Estimated Room RT60 Decay',
-    desc: 'Target room reverberation decay constant used by the exponential spectral decay estimator.',
-    higher: '700–1200 ms models concrete, glass, or tiled halls with long echoes.',
-    lower: '200–450 ms fits carpeted bedrooms or desk nooks.',
-    suggestions: 'Typical untreated bedroom/office: 450 ms (Default)'
+    desc: 'How long a sound, such as a hand clap, rings on in your room. The room echo is turned down to match.',
+    higher: '700–1200 ms is for halls with concrete, glass or tiles.',
+    lower: '200–450 ms is for rooms with carpet and soft furniture.',
+    suggestions: 'Ordinary bedroom or office: 450 ms (Default)'
   },
   aec_early: {
     title: 'Early Reflections Protection Boundary',
-    desc: 'Time offset dividing beneficial early chest reflections from smeared late room reverb tails.',
-    higher: '45–60 ms preserves natural room warmth longer before suppressing late decay.',
-    lower: '20–32 ms starts dereverb earlier for a very dry studio close-mic tone.',
+    desc: 'How much of the first room sound after each word stays. It makes a voice sound full; what comes later is turned down as room echo.',
+    higher: '45–60 ms keeps your voice warmer, with a little more room in it.',
+    lower: '20–32 ms sounds very dry and close.',
     suggestions: 'Default: 32 ms'
   },
   aec_guard: {

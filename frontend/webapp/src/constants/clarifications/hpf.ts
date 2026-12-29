@@ -18,9 +18,9 @@ export const HPF_CLARIFICATIONS = {
   },
   hpf_q: {
     title: 'Resonance / Q-Factor',
-    desc: 'Damping behavior at the cutoff point. Butterworth response is Q=0.707 (maximally flat passband).',
-    higher: 'Adds a resonant bass bump right above the cutoff frequency, giving an artificial bass punch.',
-    lower: 'Gentler, more gradual roll-off without any resonance peak.',
-    suggestions: 'Butterworth neutral: 0.707 (Default)'
+    desc: 'Whether your voice gets extra bass just above the cutoff frequency.',
+    higher: 'More bass right above the cutoff, which can sound boomy.',
+    lower: 'A gentler cut without extra bass.',
+    suggestions: 'No extra bass: 0.707 (Default)'
   }
 } satisfies Record<string, ParamClarification>;

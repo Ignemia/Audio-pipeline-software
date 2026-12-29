@@ -7,47 +7,47 @@ const PLANNED_NODE_TEXT = 'Planned node: it does not process sound yet.';
 export const ANC_CLARIFICATIONS = {
   anc_input_dev: {
     title: 'ANC Reference Microphone',
-    desc: 'Selects the auxiliary hardware microphone directed away from the speaker to sample ambient room noise.',
+    desc: 'A second microphone that hears the noise of your room, so that this noise can be taken out of your voice.',
     higherTag: 'Aim',
     higher: 'Point it away from your mouth, so your voice is not cancelled.',
     lowerTag: 'Driver',
     lower: 'Use a device with steady timing, or the two microphones drift apart.',
-    suggestions: 'Rear-facing mic capsule, webcam mic pointing into room, or desk room sensor.'
+    suggestions: 'A microphone that points into the room: on the back of a headset, in a webcam or on the desk.'
   },
   anc_input_trim: {
     title: 'Ambient Gain Trim',
-    desc: 'Calibrates the input amplitude of the room noise reference to match room acoustic levels on the main mic.',
-    higher: 'Amplifies weak room sensor microphones.',
-    lower: 'Prevents clipping on loud background clatter.',
-    suggestions: 'Calibrate so ambient noise matches main microphone room level.'
+    desc: 'How loud the room microphone is. The noise should be as loud on it as on your main microphone.',
+    higher: 'For a room microphone that is too quiet.',
+    lower: 'For one that is so loud that it distorts.',
+    suggestions: 'Set it so that the room sounds equally loud on both microphones.'
   },
   anc_input_delay: {
     title: 'Physical Distance Delay Compensation',
-    desc: 'Compensates for the sound wave arrival time difference between the mouth mic and ambient noise mic.',
-    higher: 'Sound travels at ~343 m/s (~1 ms per 34 cm). Match the physical distance between your two microphones.',
-    lower: 'The two microphones must line up in time, or the noise is not cancelled.',
-    suggestions: 'Headset rear capsule: 0.5–1.0 ms | Desk mic to room mic: 2.0–5.0 ms'
+    desc: 'Makes up for the distance between your two microphones: the noise reaches one of them a little later.',
+    higher: 'For microphones further apart: about 1 ms for every 34 cm.',
+    lower: 'For microphones close together. With a wrong time the noise is not cancelled.',
+    suggestions: 'Back of a headset: 0.5–1.0 ms | From desk to room: 2.0–5.0 ms'
   },
   anc_filter_strength: {
     title: 'ANC Cancellation Depth',
-    desc: 'Controls how aggressively the ambient microphone signal is subtracted from the primary vocal stream.',
-    higher: 'Higher depths eliminate louder background hums, but require accurate phase alignment to prevent hollow acoustic artifacts.',
-    lower: 'Subtle depths preserve 100% natural vocal body while gently attenuating steady room drones.',
-    suggestions: 'General streaming: 75–85% (-16 to -20 dB) | Heavy AC/Fans: 90–95%'
+    desc: 'How much of the room noise is taken out of your voice.',
+    higher: 'Removes louder hum, but your voice may sound hollow when the two microphones do not line up.',
+    lower: 'Keeps your voice fully natural and only softens steady noise.',
+    suggestions: 'Streaming: 75–85% (-16 to -20 dB) | Loud fans: 90–95%'
   },
   anc_filter_phase: {
     title: 'Fine Phase Alignment',
-    desc: 'Fine-tunes phase offset to achieve exact 180° inverted destructive wave cancellation at the subtraction junction.',
-    higher: 'Adjust until ambient noise nulls out completely on the monitor.',
-    lower: 'Misalignment causes comb filtering or incomplete cancellation.',
-    suggestions: 'Listen on the monitor while adjusting to find the acoustic null point.'
+    desc: 'Finds the point where the room noise is quietest.',
+    higher: 'Move it slowly until the noise is as quiet as it gets.',
+    lower: 'At a wrong place noise is left over, or your voice sounds thin.',
+    suggestions: 'Listen on the monitor while you move it.'
   },
   anc_filter_leak: {
     title: 'Voice Bleed Protection',
-    desc: 'Prevents the ANC filter from subtracting speech if your voice faintly bleeds into the ambient reference mic.',
-    higher: 'Protects voice warmth and fullness; pauses subtraction when voice energy is detected in the reference.',
-    lower: 'Maximum noise cancellation, but may slightly thin voice if room mic is close to mouth.',
-    suggestions: 'Recommended: 45–60% for desk mics, 35–45% for rear headset capsules.'
+    desc: 'Keeps your own voice from being taken out when the room microphone hears it too.',
+    higher: 'Your voice stays full: less is removed while you speak.',
+    lower: 'Removes the most noise, but your voice may sound thin when the room microphone is near your mouth.',
+    suggestions: 'Desk microphone: 45–60% | Back of a headset: 35–45%'
   },
   anc_polarity: {
     title: 'Polarity Inversion',
