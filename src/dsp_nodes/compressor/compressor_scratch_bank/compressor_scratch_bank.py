@@ -23,7 +23,6 @@ class CompressorScratchBank(ScratchBufferSet):
             cap = self.m_get_capacity()
             self.m_sanitized_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.m_delayed_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
-            self.m_old_delay_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.m_sc_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.m_down_db_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
             self.m_up_db_buf: np.ndarray = np.zeros(cap, dtype=np.float64)

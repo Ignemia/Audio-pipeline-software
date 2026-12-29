@@ -28,6 +28,7 @@ class GateConstants:
     # Delay that lets the gate open before the onset (noise_gate.md, addendum on look-ahead).
     MIN_LOOKAHEAD_MS: float = 0.0
     MAX_LOOKAHEAD_MS: float = 50.0
+    LOOKAHEAD_FADE_MS: float = 20.0  # blend of the old and the new delay, like a bypass
     DEFAULT_LOOKAHEAD_MS: float = 0.0  # 0 = no delay line (golden parity); chain default 20
     CHAIN_DEFAULT_LOOKAHEAD_MS: float = 20.0  # chain default: opens before the onset
     MIN_RELEASE_MS: float = 10.0

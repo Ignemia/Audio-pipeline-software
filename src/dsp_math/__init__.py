@@ -30,6 +30,7 @@ from src.dsp_math.dsp_value_validator import DspValueValidator
 from src.dsp_math.enums import CurveType, EqSectionKind
 from src.dsp_math.eq_gain_fitter import EqGainFitter
 from src.dsp_math.eq_section_designer import EqSectionDesigner
+from src.dsp_math.fading_delay_line import FadingDelayLine
 from src.dsp_math.fft_engine import FftEngine
 from src.dsp_math.fill_level_drift_controller import FillLevelDriftController
 from src.dsp_math.handle_spline_interpolator import HandleSplineInterpolator
@@ -106,6 +107,7 @@ __all__ = [
     "StftFrameProcessor",
     "AudioHopFramer",
     "CircularDelayLine",
+    "FadingDelayLine",
     "SubWindowMinimum",
     "SwitchableSosFilter",
     "RingCopy",

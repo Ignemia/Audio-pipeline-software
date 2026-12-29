@@ -3,13 +3,12 @@
 import numpy as np
 
 from src.dsp_math import (
-    CircularDelayLine,
     DspConstants,
     DspUnitConverter,
+    FadingDelayLine,
     KWeightingLoudnessMeter,
     LevelMeter,
     ParameterSmoother,
-    ParametricCrossfader,
     SampleSanitizer,
     SoftKneeCurve,
 )
@@ -49,9 +48,6 @@ class CompressorEngine:
                 release_ms=config.m_release_ms,
                 auto_release=config.m_auto_release,
             )
-            self.__m_delay: CircularDelayLine = CircularDelayLine(
-                max_delay_samples=CompressorConstants.MAX_DELAY_SAMPLES
-            )
             self.__m_makeup: ParameterSmoother = ParameterSmoother(
                 initial_value=config.m_makeup_db,
                 sample_rate=sample_rate,
@@ -60,11 +56,12 @@ class CompressorEngine:
             self.__m_lufs: KWeightingLoudnessMeter = KWeightingLoudnessMeter(sample_rate)
             capacity = CompressorConstants.INITIAL_SCRATCH_CAPACITY
             self.__m_bank: CompressorScratchBank = CompressorScratchBank(capacity)
-            self.__m_delay_fade: ParametricCrossfader = ParametricCrossfader(
-                sample_rate, CompressorConstants.LOOKAHEAD_FADE_MS, capacity
+            self.__m_delay: FadingDelayLine = FadingDelayLine(
+                sample_rate,
+                CompressorConstants.MAX_DELAY_SAMPLES,
+                CompressorConstants.LOOKAHEAD_FADE_MS,
+                capacity,
             )
-            self.__m_read_delay: int | None = None  # None: nothing was heard with a delay yet
-            self.__m_old_delay: int = 0
         except Exception as exc:
             raise RuntimeError(f"Failed initializing CompressorEngine: {exc}") from exc
         finally:
@@ -103,8 +100,10 @@ class CompressorEngine:
             results = [
                 self.__m_makeup.m_configure(sample_rate, CompressorConstants.MAKEUP_SMOOTH_MS),
                 self.__m_lufs.m_configure(sample_rate),
-                self.__m_delay_fade.m_configure(
-                    sample_rate, CompressorConstants.LOOKAHEAD_FADE_MS
+                self.__m_delay.m_configure(
+                    sample_rate,
+                    CompressorConstants.MAX_DELAY_SAMPLES,
+                    CompressorConstants.LOOKAHEAD_FADE_MS,
                 ),
                 self.m_refresh(sample_rate, profile, snap_makeup=True),
             ]
@@ -136,19 +135,9 @@ class CompressorEngine:
                 self.__m_sc_filter.m_reset(),
                 self.__m_detector.m_reset(),
                 self.__m_ballistics.m_reset(),
-                self.__m_clear_lookahead(),
+                self.__m_delay.m_reset(),
             ]
             return all(results)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_clear_lookahead(self) -> bool:
-        """Empty the delay line; the next block takes over the set lookahead without a blend."""
-        try:
-            self.__m_read_delay = None
-            return self.__m_delay.m_reset() and self.__m_delay_fade.m_reset()
         except Exception:
             return False
         finally:
@@ -176,7 +165,9 @@ class CompressorEngine:
                 raise RuntimeError("scratch buffers cannot be grown")
             sanitized = bank.m_sanitized_buf[:block_length]
             SampleSanitizer.s_SanitizeInto(audio_buffer, sanitized)
-            self.__m_delay_sound(sanitized, block_length, lookahead)
+            self.__m_delay.m_process_into(
+                sanitized, bank.m_delayed_buf[:block_length], lookahead
+            )
             self.__m_sc_filter.m_process_into(sanitized, bank.m_sc_buf, block_length)
             self.__m_compute_gain_changes(profile, block_length)
             self.__m_apply_gain(block_length)
@@ -203,26 +194,6 @@ class CompressorEngine:
             )
         except Exception as exc:
             raise RuntimeError(f"Compressor reading failed: {exc}") from exc
-        finally:
-            pass
-
-    def __m_delay_sound(self, sound: np.ndarray, block_length: int, lookahead: int) -> bool:
-        """Delay sound by the lookahead; a change blends from the old delay to the new one."""
-        try:
-            if self.__m_read_delay is None:
-                self.__m_read_delay = lookahead
-            elif lookahead != self.__m_read_delay and not self.__m_delay_fade.m_is_active():
-                self.__m_old_delay, self.__m_read_delay = self.__m_read_delay, lookahead
-                self.__m_delay_fade.m_start()
-            delayed = self.__m_bank.m_delayed_buf[:block_length]
-            self.__m_delay.m_write_and_read(sound, delayed, self.__m_read_delay)
-            if self.__m_delay_fade.m_is_active():
-                old = self.__m_bank.m_old_delay_buf[:block_length]
-                self.__m_delay.m_read_latest(old, self.__m_old_delay)
-                self.__m_delay_fade.m_blend_into(old, delayed, delayed, block_length)
-            return True
-        except Exception as exc:
-            raise RuntimeError(f"Compressor lookahead failed: {exc}") from exc
         finally:
             pass
 

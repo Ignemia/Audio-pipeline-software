@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import CircularDelayLine, DspUnitConverter, SampleSanitizer
+from src.dsp_math import DspUnitConverter, FadingDelayLine, SampleSanitizer
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
 from src.dsp_nodes.gate.enums import GateDetectMode, GateState
 from src.dsp_nodes.gate.gate_block_reading import GateBlockReading
@@ -48,8 +48,11 @@ class GateBlockProcessor:
             self.__m_bank: GateScratchBank = GateScratchBank(
                 GateConstants.INITIAL_SCRATCH_CAPACITY
             )
-            self.__m_delay: CircularDelayLine = CircularDelayLine(
-                GateBlockProcessor.c_LongestDelay(sample_rate)
+            self.__m_delay: FadingDelayLine = FadingDelayLine(
+                sample_rate,
+                GateBlockProcessor.c_LongestDelay(sample_rate),
+                GateConstants.LOOKAHEAD_FADE_MS,
+                GateConstants.INITIAL_SCRATCH_CAPACITY,
             )
             self.__m_delay_samples: int = 0
             self.__m_block_length: int = 0
@@ -105,19 +108,17 @@ class GateBlockProcessor:
             pass
 
     def __m_configure_lookahead(self, sample_rate: int, settings: GateSettings) -> bool:
-        """Size the delay line for sample_rate; a changed delay starts it from silence."""
+        """Size the delay line for sample_rate; the next block blends to a changed delay."""
         try:
             is_resized = True
             if sample_rate != self.__m_sample_rate:
                 self.__m_sample_rate = sample_rate
-                self.__m_delay_samples = 0
                 is_resized = self.__m_delay.m_configure(
-                    GateBlockProcessor.c_LongestDelay(sample_rate)
+                    sample_rate,
+                    GateBlockProcessor.c_LongestDelay(sample_rate),
+                    GateConstants.LOOKAHEAD_FADE_MS,
                 )
-            delay_samples = settings.m_get_lookahead_samples(sample_rate)
-            if delay_samples != self.__m_delay_samples:
-                self.__m_delay.m_reset()
-                self.__m_delay_samples = delay_samples
+            self.__m_delay_samples = settings.m_get_lookahead_samples(sample_rate)
             return is_resized
         except Exception:
             return False
@@ -214,11 +215,10 @@ class GateBlockProcessor:
             state = self.__m_state_machine.m_compute_gain_envelope(
                 bank.m_env_db_buf, open_db, close_db, bank.m_gain_buf, count
             )
-            sound = bank.m_sanitized_buf[:count]
-            if self.__m_delay_samples > 0:
-                delayed = bank.m_delayed_buf[:count]
-                self.__m_delay.m_write_and_read(sound, delayed, self.__m_delay_samples)
-                sound = delayed
+            sound = bank.m_delayed_buf[:count]
+            self.__m_delay.m_process_into(
+                bank.m_sanitized_buf[:count], sound, self.__m_delay_samples
+            )
             output = bank.m_out_buf[:count]
             np.multiply(sound, bank.m_gain_buf[:count], out=output)
             reading = GateBlockReading(
