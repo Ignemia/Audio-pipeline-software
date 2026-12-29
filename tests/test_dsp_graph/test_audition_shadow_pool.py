@@ -117,7 +117,12 @@ class TestAuditionShadowPoolAndValidation:
             clone = pool.m_resolve_shadow_node(node, is_previous=False)
             assert clone is not node
             assert pool.m_resolve_shadow_node(node, is_previous=False) is clone
+            block = np.full(64, 0.5, dtype=np.float32)
+            fresh_output = node.m_create_audition_clone().m_process(block)
+            clone.m_process(block)
+            assert not np.array_equal(clone.m_process(block), fresh_output)  # it has state
             assert pool.m_reset_all() is True
+            np.testing.assert_array_equal(clone.m_process(block), fresh_output)
             assert pool.m_clear() is True
             assert pool.m_resolve_shadow_node(node, is_previous=False) is not clone
         except Exception:
@@ -231,9 +236,10 @@ class TestAuditionShadowPoolAndValidation:
                 implementation_status=NodeImplementationStatus.IMPLEMENTED,
             )
             assert out_node.m_get_all_parameters()["trim"] == 0.0
-            assert out_node.m_set_parameter("gain", 0.0).m_is_ok()
-            assert out_node.m_get_all_parameters()["gain"] == 0.0
-            assert "trim" not in out_node.m_get_all_parameters()
+            for alias, other, value in (("gain", "trim", -6.0), ("trim", "gain", 3.0)):
+                assert out_node.m_set_parameter(alias, value).m_is_ok()
+                assert out_node.m_get_all_parameters()[alias] == value
+                assert other not in out_node.m_get_all_parameters()
             assert out_node.m_set_parameter("outputCap", -6.0).m_is_ok()
             assert out_node.m_set_parameter("outputCap", 1.0).m_is_err()
             assert out_node.m_set_parameter("outputCap", -40.0).m_is_err()
