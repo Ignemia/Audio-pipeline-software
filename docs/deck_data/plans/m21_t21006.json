@@ -1,0 +1,421 @@
+{
+  "schema": 1,
+  "milestone_id": "m21",
+  "task_id": "21-006",
+  "version": "1.0",
+  "status": "implementing",
+  "title": "Setup paths and built pages out of git",
+  "summary": "Setup installs what is missing, lists it, or runs the app in Docker with chosen devices. Setup and start build the web interface and the docs deck only when their sources changed.",
+  "source_md": "docs/plans/m21_setup_paths_plan.md",
+  "research": [],
+  "classes": [
+    {
+      "name": "BuildTarget",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/frontend_builder/build_target/build_target.py",
+      "doc": "What one build reads and writes.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Webapp",
+          "signature": "() -> BuildTarget",
+          "doc": "The web interface."
+        },
+        {
+          "name": "s_Deck",
+          "signature": "() -> BuildTarget",
+          "doc": "The documentation deck."
+        }
+      ]
+    },
+    {
+      "name": "SourceFingerprint",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/frontend_builder/source_fingerprint/source_fingerprint.py",
+      "doc": "The same files give the same text on every system.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_OfFiles",
+          "signature": "(root: Path, sources: tuple[str, ...]) -> str",
+          "doc": "SHA-256 of names and contents."
+        }
+      ]
+    },
+    {
+      "name": "BuildStamp",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/frontend_builder/build_stamp/build_stamp.py",
+      "doc": "The note inside a build about its sources.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Write",
+          "signature": "(folder: Path, stamp: str, fingerprint: str) -> bool",
+          "doc": "Notes fingerprint and files."
+        },
+        {
+          "name": "s_IsCurrent",
+          "signature": "(folder: Path, stamp: str, fingerprint: str) -> bool",
+          "doc": "Complete and made from these sources?"
+        }
+      ]
+    },
+    {
+      "name": "BuildLock",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/frontend_builder/build_lock/build_lock.py",
+      "doc": "One build at a time in one checkout.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "NodeTools",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/frontend_builder/node_tools/node_tools.py",
+      "doc": "Node.js and npm of this computer.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_find_node",
+          "signature": "() -> str",
+          "doc": "A Node.js that is new enough."
+        },
+        {
+          "name": "m_run",
+          "signature": "(step: str, command: list[str], folder: Path) -> bool",
+          "doc": "Runs a command quietly."
+        }
+      ]
+    },
+    {
+      "name": "NpmPackages",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/frontend_builder/npm_packages/npm_packages.py",
+      "doc": "The npm packages, installed again only for a new lock file.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_ensure",
+          "signature": "() -> bool",
+          "doc": "Runs npm ci if needed, never through a link."
+        }
+      ]
+    },
+    {
+      "name": "OutputSwap",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/frontend_builder/output_swap/output_swap.py",
+      "doc": "Puts a finished build in the place of the old one.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_swap",
+          "signature": "(staging: Path) -> bool",
+          "doc": "Renames, or puts everything back."
+        },
+        {
+          "name": "m_recover",
+          "signature": "() -> bool",
+          "doc": "Repairs a swap that was cut off."
+        }
+      ]
+    },
+    {
+      "name": "FrontendBuilder",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/frontend_builder/frontend_builder/frontend_builder.py",
+      "doc": "Builds one target when its sources changed.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_ensure",
+          "signature": "(target: BuildTarget) -> BuildOutcome",
+          "doc": "Ready, no build, or the old build kept."
+        }
+      ]
+    },
+    {
+      "name": "FrontendBuilderCli",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/frontend_builder/frontend_builder_cli/frontend_builder_cli.py",
+      "doc": "Command line of the builder.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Main",
+          "signature": "(argv: list[str], root: Path | None) -> int",
+          "doc": "The worst outcome is the exit code."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "FrontendBuilderCli",
+      "dst": "FrontendBuilder",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FrontendBuilder",
+      "dst": "BuildTarget",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FrontendBuilder",
+      "dst": "SourceFingerprint",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FrontendBuilder",
+      "dst": "BuildStamp",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FrontendBuilder",
+      "dst": "BuildLock",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FrontendBuilder",
+      "dst": "OutputSwap",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FrontendBuilder",
+      "dst": "NpmPackages",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FrontendBuilder",
+      "dst": "NodeTools",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "NpmPackages",
+      "dst": "NodeTools",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "start",
+      "title": "Start after a git pull",
+      "participants": [
+        "FrontendBuilderCli",
+        "FrontendBuilder",
+        "NpmPackages",
+        "OutputSwap"
+      ],
+      "messages": [
+        {
+          "from": "FrontendBuilderCli",
+          "to": "FrontendBuilder",
+          "text": "m_ensure(webapp)",
+          "note": "the fingerprint differs from the stamp"
+        },
+        {
+          "from": "FrontendBuilder",
+          "to": "NpmPackages",
+          "text": "m_ensure()",
+          "note": "npm ci only for a new lock file"
+        },
+        {
+          "from": "FrontendBuilder",
+          "to": "OutputSwap",
+          "text": "m_swap(new build)",
+          "note": "after vite build and the check of its files"
+        },
+        {
+          "from": "FrontendBuilder",
+          "to": "FrontendBuilderCli",
+          "text": "READY",
+          "note": "or OLD_BUILD_KEPT: the start warns and goes on"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "The builder",
+      "layer": "tools",
+      "files": [
+        "tools/frontend_builder/frontend_builder/frontend_builder.py"
+      ],
+      "tests": [
+        "T-21006-01",
+        "T-21006-02",
+        "T-21006-03",
+        "T-21006-04"
+      ],
+      "gate": "builder tests on Windows and Linux"
+    },
+    {
+      "id": "S2",
+      "title": "Setup paths and start check",
+      "layer": "tools",
+      "files": [
+        "setup.ps1",
+        "setup.sh",
+        "run.ps1",
+        "run.sh",
+        "setup_parts/setup_paths.ps1",
+        "setup_parts/setup_paths.sh",
+        "setup_parts/setup_docker.sh"
+      ],
+      "tests": [
+        "T-21006-05",
+        "T-21006-06",
+        "T-21006-07"
+      ],
+      "gate": "script tests with stand-ins"
+    },
+    {
+      "id": "S3",
+      "title": "Docker image with chosen devices",
+      "layer": "tools",
+      "files": [
+        "Dockerfile",
+        "docker/entrypoint.sh",
+        "docker/store_devices.py"
+      ],
+      "tests": [
+        "T-21006-08"
+      ],
+      "gate": "the image builds and the app opens the devices"
+    },
+    {
+      "id": "S4",
+      "title": "Builds out of git, CI builds",
+      "layer": "tools",
+      "files": [
+        ".gitignore",
+        ".github/workflows/tests.yml"
+      ],
+      "tests": [
+        "T-21006-09"
+      ],
+      "gate": "a fresh clone passes the suite"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-21006-01",
+      "file": "tests/test_tools/test_frontend_builder.py",
+      "name": "test_only_a_change_or_a_missing_file_builds_again",
+      "verifies": "Unchanged, changed and missing output; packages only for a new lock file.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21006-02",
+      "file": "tests/test_tools/test_frontend_builder.py",
+      "name": "test_a_failed_build_keeps_the_old_page",
+      "verifies": "Old Node.js, no network and a broken source.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21006-03",
+      "file": "tests/test_tools/test_frontend_builder.py",
+      "name": "test_two_starts_at_once_build_once",
+      "verifies": "The second start waits and builds nothing.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21006-04",
+      "file": "tests/test_tools/test_frontend_builder.py",
+      "name": "test_line_endings_and_leftovers_do_not_count",
+      "verifies": "The same fingerprint on Windows and Linux.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21006-05",
+      "file": "tests/test_tools/test_setup_paths_windows.py",
+      "name": "test_install_gets_what_is_missing_and_goes_on",
+      "verifies": "TestSetupPathsWindows: winget, list and Docker limits with stand-ins.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21006-06",
+      "file": "tests/test_tools/test_setup_paths_unix.py",
+      "name": "test_only_the_package_manager_runs_as_root",
+      "verifies": "TestSetupPathsUnix: Every package manager, sudo, Homebrew and the Docker guide with stand-ins.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21006-07",
+      "file": "tests/test_tools/test_run_script.py",
+      "name": "test_the_page_is_checked_first_and_the_deck_afterwards",
+      "verifies": "The order at start.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21006-08",
+      "file": "tests/test_app/test_docker_sound_devices.py",
+      "name": "test_the_choice_is_saved_and_the_rest_stays",
+      "verifies": "TestDockerSoundDevices: The choice reaches the settings and the sound configuration.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21006-09",
+      "file": "tests/test_app/test_ci_workflow.py",
+      "name": "test_both_pages_are_built_and_stay_out_of_git",
+      "verifies": "CI builds and finds no changed file.",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "winget shows its licence questions and the user answers them."
+    },
+    {
+      "id": "D2",
+      "text": "No third-party package source is added; a version that does not fit leads to the manual way."
+    },
+    {
+      "id": "D3",
+      "text": "Docker uses the PulseAudio or PipeWire socket, not /dev/snd: devices are shared and virtual cables are visible."
+    },
+    {
+      "id": "D4",
+      "text": "Only the package manager runs as root; everything in the folder is made as the user who called sudo."
+    }
+  ]
+}

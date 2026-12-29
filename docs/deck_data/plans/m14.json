@@ -3,7 +3,7 @@
   "milestone_id": "m14",
   "task_id": "14-001",
   "version": "1.0",
-  "status": "implementing",
+  "status": "done",
   "title": "Visual Equalizer",
   "summary": "Draw a curve; the eq node fits filters to it and reports the real response.",
   "source_md": "docs/plans/m14_visual_eq_plan.md",
@@ -46,7 +46,7 @@
       "methods": [
         {
           "name": "m_get_response_curve",
-          "signature": "() -> ServiceResult[dict[str, object]]",
+          "signature": "() -> ServiceResult[ResponseCurve]",
           "doc": "Target and actual response."
         }
       ]
@@ -304,29 +304,14 @@
       "methods": []
     },
     {
-      "name": "EqTelemetryKeys",
-      "stereotype": "constants",
-      "change": "new",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/eq/eq_telemetry_keys/eq_telemetry_keys.py",
-      "doc": "Telemetry names.",
-      "attributes": [],
-      "methods": []
-    },
-    {
       "name": "EqParameterConfig",
       "stereotype": "class",
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/eq/eq_parameter_config/eq_parameter_config.py",
-      "doc": "Parsed, consistent settings.",
+      "doc": "Parsed, consistent settings. Parsing a value moved later to EqParameterRules.s_Parse.",
       "attributes": [],
       "methods": [
-        {
-          "name": "m_parse",
-          "signature": "(key: str, value: object) -> ServiceResult[object]",
-          "doc": "Validate one value."
-        },
         {
           "name": "m_store",
           "signature": "(key: str, canonical: object) -> bool",
@@ -394,9 +379,9 @@
           "doc": "Shelf or bell."
         },
         {
-          "name": "s_BandEdges",
+          "name": "c_BandEdges",
           "signature": "(frequencies: np.ndarray) -> np.ndarray",
-          "doc": "Edges between bands."
+          "doc": "Return the geometric means of neighbouring bands."
         },
         {
           "name": "s_HandlePositions",
@@ -441,9 +426,9 @@
           "doc": "Section that lets nothing through."
         },
         {
-          "name": "s_Append",
+          "name": "s_AppendOrSilence",
           "signature": "(sos: np.ndarray, kept_hz: np.ndarray, removed: np.ndarray, sample_rate: int) -> np.ndarray",
-          "doc": "Add one filter per removed region."
+          "doc": "Add one elliptic filter per removed region, deeper by whatever the bells boost there."
         }
       ]
     },
@@ -505,12 +490,12 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/eq/eq_response_reporter/eq_response_reporter.py",
-      "doc": "Computes the response report and keeps the newest one.",
+      "doc": "Computes the response report and keeps the newest one. EqTelemetryKeys (the removedRegions telemetry) was removed later; the removed ranges travel with the response curve.",
       "attributes": [],
       "methods": [
         {
           "name": "m_get_report",
-          "signature": "(settings: EqSettings, sample_rate: int) -> ServiceResult[dict[str, object]]",
+          "signature": "(settings: EqSettings, sample_rate: int, published: EqDesign | None=None) -> ServiceResult[ResponseCurve]",
           "doc": "Target and actual response."
         }
       ]
@@ -583,7 +568,7 @@
         },
         {
           "name": "m_get_response_curve",
-          "signature": "() -> ServiceResult[dict[str, object]]",
+          "signature": "() -> ServiceResult[ResponseCurve]",
           "doc": "Report."
         },
         {
@@ -793,7 +778,8 @@
         "T-14001-07",
         "T-14001-08",
         "T-14001-09",
-        "T-14001-10"
+        "T-14001-10",
+        "T-14001-11"
       ],
       "gate": "commit hook and the listed tests"
     },
@@ -844,7 +830,8 @@
       ],
       "tests": [
         "T-14001-06",
-        "T-14001-07"
+        "T-14001-07",
+        "T-14001-11"
       ],
       "gate": "commit hook and the listed tests"
     },
@@ -873,21 +860,13 @@
         "T-14001-10"
       ],
       "gate": "commit hook and the listed tests"
-    },
-    {
-      "id": "T-14001-11",
-      "file": "tests/smoke/test_smoke_nodes.py",
-      "name": "Smoke test on the recorded voice",
-      "verifies": "A shaped curve raises the lows and lowers the highs of a real voice",
-      "threshold": "within 1.5 dB",
-      "status": "written"
     }
   ],
   "tests": [
     {
       "id": "T-14001-01",
       "file": "tests/test_dsp_math/test_eq_section_designer.py",
-      "name": "EQ-R4 matched sections",
+      "name": "test_matched_bell_follows_the_analog_prototype",
       "verifies": "EQ-R4 matched sections",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -895,7 +874,7 @@
     {
       "id": "T-14001-02",
       "file": "tests/test_dsp_math/test_sos_response_evaluator.py",
-      "name": "response evaluation",
+      "name": "test_matches_scipy",
       "verifies": "response evaluation",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -903,7 +882,7 @@
     {
       "id": "T-14001-03",
       "file": "tests/test_dsp_math/test_curve_interpolators.py",
-      "name": "EQ-R10 curve types",
+      "name": "test_passes_through_its_points",
       "verifies": "EQ-R10 curve types",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -911,7 +890,7 @@
     {
       "id": "T-14001-04",
       "file": "tests/test_dsp/test_eq_response_spec.py",
-      "name": "EQ-R2 R3 R4 R6 R11",
+      "name": "test_r3_follows_the_drawn_curve",
       "verifies": "EQ-R2 R3 R4 R6 R11",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -919,7 +898,7 @@
     {
       "id": "T-14001-05",
       "file": "tests/test_dsp/test_eq_removal_spec.py",
-      "name": "EQ-R7 R8 R9",
+      "name": "test_r7_removed_band_is_48_db_down",
       "verifies": "EQ-R7 R8 R9",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -927,7 +906,7 @@
     {
       "id": "T-14001-06",
       "file": "tests/test_dsp/test_eq_node_spec.py",
-      "name": "EQ-R1 R5 R13 R16",
+      "name": "test_r1_flat_is_bit_identical",
       "verifies": "EQ-R1 R5 R13 R16",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -935,7 +914,7 @@
     {
       "id": "T-14001-07",
       "file": "tests/test_dsp/test_eq_realtime_spec.py",
-      "name": "EQ-R12",
+      "name": "test_r12_no_click_and_settles_in_60_ms",
       "verifies": "EQ-R12",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -943,7 +922,7 @@
     {
       "id": "T-14001-08",
       "file": "tests/test_config/test_eq_settings.py",
-      "name": "EQ-R14 R15",
+      "name": "test_r14_default_is_flat",
       "verifies": "EQ-R14 R15",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -951,7 +930,7 @@
     {
       "id": "T-14001-09",
       "file": "tests/test_api/test_eq_api.py",
-      "name": "reported response over HTTP",
+      "name": "test_node_is_available_and_reports_its_response",
       "verifies": "reported response over HTTP",
       "threshold": "see DSP_SPECIFICATION 8.4",
       "status": "written"
@@ -962,6 +941,14 @@
       "name": "EQ-U1 U2 U3",
       "verifies": "EQ-U1 U2 U3",
       "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "written"
+    },
+    {
+      "id": "T-14001-11",
+      "file": "tests/smoke/test_smoke_nodes.py",
+      "name": "test_equalizer_shapes_vocal",
+      "verifies": "A shaped curve raises the lows and lowers the highs of a real voice",
+      "threshold": "within 1.5 dB",
       "status": "written"
     }
   ],

@@ -5,7 +5,7 @@
   "version": "1.1",
   "status": "done",
   "title": "Click-Free Bypass at the DSP Library Level (KD-021)",
-  "summary": "Switching a node off or on no longer clicks, and a node that comes back no longer replays old sound. The switching logic lives once in AudioNode (dsp_core) and BypassCrossfader (dsp_math); hpf, gate, comp, limiter and aec use it. Also fixes KD-020.",
+  "summary": "Switching a node off or on no longer clicks, and a node that comes back no longer replays old sound. The switching logic lives once in AudioNode (dsp_core) and BypassCrossfader (dsp_math); all ten nodes of the default chain use it (speech_gate, input and output since KD-023). Also fixes KD-020.",
   "source_md": "docs/plans/m10_002_click_free_bypass_plan.md",
   "research": [
     {
@@ -48,21 +48,9 @@
       "module": "src/dsp_core/enums.py",
       "doc": "What a node does with one block: PASSTHROUGH, PROCESS or RESUME (process after a bypass, clear old audio first).",
       "attributes": [
-        {
-          "name": "PASSTHROUGH",
-          "type": "str",
-          "doc": "Return the input, no processing."
-        },
-        {
-          "name": "PROCESS",
-          "type": "str",
-          "doc": "Run m_process_core, then m_finish_block."
-        },
-        {
-          "name": "RESUME",
-          "type": "str",
-          "doc": "First processed block after a bypass: call m_prepare_resume first."
-        }
+        "PASSTHROUGH: str (Return the input, no processing)",
+        "PROCESS: str (Run m_process_core, then m_finish_block)",
+        "RESUME: str (First processed block after a bypass: call m_prepare_resume first)"
       ],
       "methods": []
     },
@@ -172,11 +160,7 @@
       "module": "src/dsp_math/bypass_crossfader/bypass_crossfader.py",
       "doc": "20 ms equal-gain blend in both directions with warm-up; reuses ParametricCrossfader.",
       "attributes": [
-        {
-          "name": "FADE_MS",
-          "type": "float",
-          "doc": "20.0"
-        }
+        "FADE_MS: float = 20.0"
       ],
       "methods": [
         {
@@ -844,7 +828,7 @@
     },
     {
       "id": "D8",
-      "text": "speech_gate, input and output keep the hard switch (KD-023). The bypassed mic input must deliver the raw signal at once. Blending the speech gate pressed push-to-talk again after a bypass."
+      "text": "speech_gate, input and output kept the hard switch at first. Since 2026-12-20 (KD-023) they use BypassCrossfader too: a bypassed speech gate releases push-to-talk at once, and the bypassed mic input delivers the raw signal after 20 ms."
     }
   ]
 }

@@ -1,0 +1,803 @@
+{
+  "schema": 1,
+  "milestone_id": "m21",
+  "task_id": "21-007",
+  "version": "1.1",
+  "status": "implementing",
+  "title": "Hardware tier, warnings and estimated node delay (prototype)",
+  "summary": "The app reads processor, memory and graphics card, gives the PC a tier, warns about models that are too heavy for the part they run on, and shows the delay of every filter. Later: Linux and macOS, a short processor test, a saved profile with a speed history, the cost table of the filters, simulated tiers and the other warnings.",
+  "source_md": "docs/plans/m21_hardware_tier_plan.md",
+  "research": [],
+  "classes": [
+    {
+      "name": "HardwareTier",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/enums.py",
+      "doc": "Tier of the whole PC; was a saved setting before.",
+      "attributes": [
+        "BUDGET",
+        "MID",
+        "HIGH"
+      ],
+      "methods": []
+    },
+    {
+      "name": "PartRating",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/enums.py",
+      "doc": "Class of one part.",
+      "attributes": [
+        "UNKNOWN",
+        "LOW",
+        "MIDDLE",
+        "HIGH"
+      ],
+      "methods": []
+    },
+    {
+      "name": "ModelFit",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/enums.py",
+      "doc": "How well a model keeps up on a device.",
+      "attributes": [
+        "UNKNOWN",
+        "GOOD",
+        "TIGHT",
+        "TOO_SLOW"
+      ],
+      "methods": []
+    },
+    {
+      "name": "FigureBasis",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/enums.py",
+      "doc": "Where a number comes from.",
+      "attributes": [
+        "MEASURED",
+        "GUESSED",
+        "NONE"
+      ],
+      "methods": []
+    },
+    {
+      "name": "HardwareWarningId",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/enums.py",
+      "doc": "The page has the words for each.",
+      "attributes": [
+        "MODEL_TOO_SLOW",
+        "MODEL_TIGHT",
+        "LOW_RAM"
+      ],
+      "methods": []
+    },
+    {
+      "name": "MemoryStatusExStruct",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "win32",
+      "module": "src/win32/memory_status_ex_struct/memory_status_ex_struct.py",
+      "doc": "MEMORYSTATUSEX of Windows.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ComputerFacts",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "win32",
+      "module": "src/win32/computer_facts/computer_facts.py",
+      "doc": "Memory, cores and processor name as Windows gives them.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_GetMemoryMb",
+          "signature": "() -> int",
+          "doc": "Installed memory, 0 when unknown."
+        },
+        {
+          "name": "s_GetCoreClasses",
+          "signature": "() -> tuple[int, ...]",
+          "doc": "Efficiency class of each core; higher is faster."
+        },
+        {
+          "name": "s_GetProcessorName",
+          "signature": "() -> str",
+          "doc": "From the registry, empty when unknown."
+        }
+      ]
+    },
+    {
+      "name": "ModelSpeedResult",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/model_speed_result/model_speed_result.py",
+      "doc": "One timed model on one device; infinite = failed.",
+      "attributes": [
+        "m_model: str",
+        "m_device: str",
+        "m_p95_ms: float"
+      ],
+      "methods": []
+    },
+    {
+      "name": "ILatencyReportingNode",
+      "stereotype": "interface",
+      "change": "edit",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_latency_reporting_node/i_latency_reporting_node.py",
+      "doc": "Also says which part of its delay waits for a block.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_waiting_samples",
+          "signature": "() -> int",
+          "doc": "0 unless the node collects pieces of its own size."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseStatus",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/denoise_status/denoise_status.py",
+      "doc": "Carries the kept speed results, also of refused models.",
+      "attributes": [
+        "m_speed_results: tuple[ModelSpeedResult, ...]"
+      ],
+      "methods": []
+    },
+    {
+      "name": "DenoiseEngineQualifier",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine_qualifier/denoise_engine_qualifier.py",
+      "doc": "Keeps the speed it measured.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_last_speed",
+          "signature": "() -> ModelSpeedResult | None",
+          "doc": "The last measured model."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseEngineLoader",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine_loader/denoise_engine_loader.py",
+      "doc": "Collects the speeds of a start.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_speed_results",
+          "signature": "() -> tuple[ModelSpeedResult, ...]",
+          "doc": "Every model timed at this start."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseStatusReporter",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_status_reporter/denoise_status_reporter.py",
+      "doc": "Puts the speeds into the status.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseModelFacts",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_model_facts/denoise_model_facts.py",
+      "doc": "One home for the delay of each model.",
+      "attributes": [
+        "m_core_latency_samples: int"
+      ],
+      "methods": []
+    },
+    {
+      "name": "ProcessorFacts",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/processor_facts/processor_facts.py",
+      "doc": "Name, cores, fast cores and threads.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ModelFitResult",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/model_fit_result/model_fit_result.py",
+      "doc": "Model, device, fit, p95 and basis.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "NodeDelayEstimate",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/node_delay_estimate/node_delay_estimate.py",
+      "doc": "Own, waiting, computing and total delay of one node.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "GlobalSettingsModel",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/global_settings_model/global_settings_model.py",
+      "doc": "hardware_tier leaves the settings.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "GlobalSettingsPatch",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/global_settings_patch/global_settings_patch.py",
+      "doc": "hardware_tier leaves the settings.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SettingsJsonKeys",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/settings_json_keys/settings_json_keys.py",
+      "doc": "hardware_tier leaves the settings.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SettingsSchemaConstants",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/settings_schema_constants/settings_schema_constants.py",
+      "doc": "hardware_tier leaves the settings.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SettingsValueDomainConstants",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/settings_value_domain_constants/settings_value_domain_constants.py",
+      "doc": "hardware_tier leaves the settings.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ReportState",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/enums.py",
+      "doc": "Whether the parts are known already.",
+      "attributes": [
+        "CHECKING",
+        "READY",
+        "FAILED"
+      ],
+      "methods": []
+    },
+    {
+      "name": "HardwareConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/hardware_constants/hardware_constants.py",
+      "doc": "Limits of the report.",
+      "attributes": [
+        "COMFORT_P95_MS = 7.0",
+        "LOW_RAM_GB = 8",
+        "HIGH_RAM_GB = 32",
+        "LOW_CARD_GB = 4",
+        "HIGH_CARD_GB = 12"
+      ],
+      "methods": []
+    },
+    {
+      "name": "HardwareFacts",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/hardware_facts/hardware_facts.py",
+      "doc": "Processor, graphics cards and memory.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "HardwareFactReader",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/hardware_fact_reader/hardware_fact_reader.py",
+      "doc": "Reads the parts under Windows; elsewhere only the thread count.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_read",
+          "signature": "() -> HardwareFacts",
+          "doc": "A part that cannot be read is unknown."
+        }
+      ]
+    },
+    {
+      "name": "ChipLimit",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/chip_limit/chip_limit.py",
+      "doc": "One product line: how its names look, and from where it is low or high.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_rate",
+          "signature": "(name: str) -> PartRating",
+          "doc": "UNKNOWN when the name is not of this line."
+        }
+      ]
+    },
+    {
+      "name": "ChipLimitConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/chip_limit_constants/chip_limit_constants.py",
+      "doc": "Lines of AMD and Intel processors and of NVIDIA, AMD and Intel graphics.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "PcTierJudge",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/pc_tier_judge/pc_tier_judge.py",
+      "doc": "Rates the parts and gives the PC its tier.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_RateProcessor",
+          "signature": "(name: str, measured_fit: ModelFit) -> PartRating",
+          "doc": "By name; an unreadable name by the measured speed of DPDFNet-8."
+        },
+        {
+          "name": "s_RateGraphics",
+          "signature": "(cards: tuple[InferenceDeviceInfo, ...] | None) -> PartRating",
+          "doc": "The best card counts; None is unknown."
+        },
+        {
+          "name": "s_RateMemory",
+          "signature": "(memory_mb: int) -> PartRating",
+          "doc": "8 GB or less is low, 32 GB or more is high."
+        },
+        {
+          "name": "s_Judge",
+          "signature": "(processor: PartRating, graphics: PartRating, memory: PartRating) -> HardwareTier",
+          "doc": "All three low, all three high, or MID."
+        }
+      ]
+    },
+    {
+      "name": "ModelFitJudge",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/model_fit_judge/model_fit_judge.py",
+      "doc": "A measured speed beats the guess.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Judge",
+          "signature": "(model: str, device: InferenceDeviceInfo, fast_cores: int, speeds: tuple[ModelSpeedResult, ...]) -> ModelFitResult",
+          "doc": "One model on one device."
+        }
+      ]
+    },
+    {
+      "name": "HardwareReportService",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "hardware",
+      "module": "src/hardware/hardware_report_service/hardware_report_service.py",
+      "doc": "Reads the parts once in the background and makes the answer.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Returns at once."
+        },
+        {
+          "name": "m_check",
+          "signature": "() -> bool",
+          "doc": "Reads the parts now."
+        },
+        {
+          "name": "m_get_report",
+          "signature": "() -> dict[str, object]",
+          "doc": "Parts, tier, fits and warnings."
+        }
+      ]
+    },
+    {
+      "name": "NodeDelayEstimator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/node_delay_estimator/node_delay_estimator.py",
+      "doc": "Estimates the delay of every node in use.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_estimate",
+          "signature": "(computing_ms: float | None) -> ServiceResult[tuple[NodeDelayEstimate, ...]]",
+          "doc": "From the running plan."
+        }
+      ]
+    },
+    {
+      "name": "VoiceDelayReporter",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "app",
+      "module": "src/app/voice_delay_reporter/voice_delay_reporter.py",
+      "doc": "Total delay is the sum of the rows.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_rows",
+          "signature": "() -> ServiceResult[tuple[NodeDelayEstimate, ...]]",
+          "doc": "With input and output."
+        },
+        {
+          "name": "m_get_state_fields",
+          "signature": "() -> ServiceResult[dict[str, object]]",
+          "doc": "voice_delay_ms and node_delays from one reading."
+        }
+      ]
+    },
+    {
+      "name": "HardwareApiWiring",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/hardware_api_wiring/hardware_api_wiring.py",
+      "doc": "Builds the service and its controller.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "HardwareController",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/hardware_controller/hardware_controller.py",
+      "doc": "GET /api/hardware.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "EngineControlController",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/engine_control_controller/engine_control_controller.py",
+      "doc": "GET /api/state gets node_delays.",
+      "attributes": [],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "HardwareFactReader",
+      "dst": "ComputerFacts",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ComputerFacts",
+      "dst": "MemoryStatusExStruct",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "HardwareFactReader",
+      "dst": "HardwareFacts",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "HardwareFacts",
+      "dst": "ProcessorFacts",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "ChipLimitConstants",
+      "dst": "ChipLimit",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "PcTierJudge",
+      "dst": "ChipLimitConstants",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelFitJudge",
+      "dst": "ModelSpeedResult",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ModelFitJudge",
+      "dst": "ModelFitResult",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "HardwareReportService",
+      "dst": "HardwareFactReader",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "HardwareReportService",
+      "dst": "PcTierJudge",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "HardwareReportService",
+      "dst": "ModelFitJudge",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "HardwareApiWiring",
+      "dst": "HardwareReportService",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "HardwareApiWiring",
+      "dst": "HardwareController",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "DenoiseEngineQualifier",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseStatusReporter",
+      "dst": "DenoiseEngineLoader",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseStatus",
+      "dst": "ModelSpeedResult",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "NodeDelayEstimator",
+      "dst": "NodeDelayEstimate",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VoiceDelayReporter",
+      "dst": "NodeDelayEstimator",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "EngineControlController",
+      "dst": "VoiceDelayReporter",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "report",
+      "title": "From the start to the page",
+      "participants": [
+        "HardwareApiWiring",
+        "HardwareReportService",
+        "HardwareFactReader",
+        "HardwareController"
+      ],
+      "messages": [
+        {
+          "from": "HardwareApiWiring",
+          "to": "HardwareReportService",
+          "text": "m_start()",
+          "note": "returns at once; the state is checking"
+        },
+        {
+          "from": "HardwareReportService",
+          "to": "HardwareFactReader",
+          "text": "m_read()",
+          "note": "on its own thread; then the state is ready"
+        },
+        {
+          "from": "HardwareController",
+          "to": "HardwareReportService",
+          "text": "m_get_report()",
+          "note": "judges with the speeds AI Denoise has measured so far"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Parts, tier and warnings",
+      "layer": "hardware",
+      "files": [
+        "src/hardware/hardware_report_service/hardware_report_service.py"
+      ],
+      "tests": [
+        "T-21007-01",
+        "T-21007-02"
+      ],
+      "gate": "tests/test_hardware"
+    },
+    {
+      "id": "S2",
+      "title": "Kept speed results",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_core/model_speed_result/model_speed_result.py"
+      ],
+      "tests": [],
+      "gate": "denoise tests"
+    },
+    {
+      "id": "S3",
+      "title": "Delay of every node",
+      "layer": "app",
+      "files": [
+        "src/app/node_delay_estimator/node_delay_estimator.py"
+      ],
+      "tests": [
+        "T-21007-03",
+        "T-21007-04"
+      ],
+      "gate": "rows add up to the total delay"
+    },
+    {
+      "id": "S4",
+      "title": "The class of the computer leaves the settings",
+      "layer": "config",
+      "files": [
+        "src/config/global_settings_model/global_settings_model.py"
+      ],
+      "tests": [],
+      "gate": "settings tests with files of every version"
+    },
+    {
+      "id": "S5",
+      "title": "The page",
+      "layer": "web",
+      "files": [
+        "frontend/webapp/src"
+      ],
+      "tests": [],
+      "gate": "frontend checks"
+    },
+    {
+      "id": "S6",
+      "title": "Later: the rest of the plan",
+      "layer": "hardware",
+      "files": [
+        "src/hardware"
+      ],
+      "tests": [],
+      "gate": "a new approval by the maintainer"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-21007-01",
+      "file": "tests/test_hardware/test_pc_tier_judge.py",
+      "name": "test_the_tier_needs_all_three_parts",
+      "verifies": "TestPcTierJudge: Both sides of the limits, laptop parts, unreadable names, the parts of the test PC.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21007-02",
+      "file": "tests/test_hardware/test_hardware_report.py",
+      "name": "test_a_measured_speed_beats_the_guess",
+      "verifies": "TestHardwareReport: The answer, guessed and measured fits, unknown and unreadable parts.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21007-03",
+      "file": "tests/test_app/test_node_delay_estimator.py",
+      "name": "test_waiting_is_a_part_of_the_reported_delay",
+      "verifies": "TestNodeDelayEstimator: The delay of every node.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21007-04",
+      "file": "tests/test_app/test_voice_delay_reporter.py",
+      "name": "test_the_list_adds_up_to_the_total",
+      "verifies": "TestVoiceDelayReporter: The rows add up to the total delay.",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Tiers of the maintainer: low is Ryzen 5 2600, RTX 2060 or 4 GB, 8 GB of memory and below; high is Ryzen 7 7800X3D or Ryzen 9 7900X, RTX 4070 Ti, RTX 4080 or RX 7900 XTX with 12 GB, 32 GB of memory and above."
+    },
+    {
+      "id": "D2",
+      "text": "Budget and High need all three parts; everything else, also an unknown part, is Mid."
+    },
+    {
+      "id": "D3",
+      "text": "The class of a part comes from its name; graphics cards are ranked by AI inference, not by games."
+    },
+    {
+      "id": "D4",
+      "text": "The node delay stands in the dialog of each filter and in the list behind Total delay, not on the cards."
+    },
+    {
+      "id": "D5",
+      "text": "A model is close to the limit from 7 of 10 ms."
+    },
+    {
+      "id": "D6",
+      "text": "Prototype first (maintainer, 2026-12-29): the review loop comes before the rest of the plan."
+    },
+    {
+      "id": "D7",
+      "text": "Processors about equal to the limits: high from i7-12700, i5-13600, i9-12900, Core Ultra 5 245 and, in laptops, i9-13900HX and Ryzen 9 7940HX; low up to i7-7700, i5-10400, Ryzen 5 3400G, i7-1195G7 and i7-10750H."
+    },
+    {
+      "id": "D8",
+      "text": "Graphics about equal in AI inference: high are RTX 3090, RTX 5070 Ti and RX 9070 XT, not RTX 3080 Ti, RTX 4070 SUPER, RTX 5070 or RX 7900 XT; low are every GTX card, RTX 3050 and RX 6650 XT and below."
+    }
+  ]
+}

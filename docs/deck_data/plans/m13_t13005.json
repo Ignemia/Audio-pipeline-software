@@ -5,7 +5,7 @@
   "version": "1.1",
   "status": "plan",
   "title": "Push-to-Talk Scanner: Local Labeled Recordings",
-  "summary": "DEFERRED to the last prototype stage (user, 2026-12-19), together with user customisation and CNN training. A standalone push-to-talk scanner app, started from the main app, runs for at most 4 hours and notifies the user every hour that it is still running (the notice can be hidden permanently). Every press saves the audio from 10 s before the press to 10 s after, with the press as a label, into %LOCALAPPDATA%/<appname>/labeled-recordings/<timestamp>/ (recording.mp4 + labels .jsonl). Local only; data leaves the machine only through the explicit submit click.",
+  "summary": "DEFERRED to the last prototype stage (user, 2026-12-19), together with user customisation. The network training it was meant to serve was removed on 2026-12-29. A standalone push-to-talk scanner app, started from the main app, runs for at most 4 hours and notifies the user every hour that it is still running (the notice can be hidden permanently). Every press saves the audio from 10 s before the press to 10 s after, with the press as a label, into %LOCALAPPDATA%/<appname>/labeled-recordings/<timestamp>/ (recording.mp4 + labels .jsonl). Local only; data leaves the machine only through the explicit submit click.",
   "source_md": "docs/plans/m13_005_ptt_scanner_plan.md",
   "research": [
     {
@@ -31,28 +31,33 @@
       "methods": []
     },
     {
-      "name": "AudioTapFanout",
+      "name": "AudioTapFanOut",
       "stereotype": "class",
-      "change": "new",
+      "change": "existing",
       "layer": "dsp_graph",
-      "module": "src/dsp_graph/audio_tap_fanout/audio_tap_fanout.py",
-      "doc": "Composite tap: the pipeline has one sink slot, which the debug capture uses today. Fixed slots, no allocation, no lock.",
+      "module": "src/dsp_graph/audio_tap_fan_out/audio_tap_fan_out.py",
+      "doc": "Built since M15: offers every block to the armed listeners; the scanner adds its tap as one more.",
       "attributes": [],
       "methods": [
         {
-          "name": "m_set_sink",
-          "signature": "(slot: int, sink: IAudioTapSink | None) -> bool",
-          "doc": "Install or remove one sink."
+          "name": "m_add_sink",
+          "signature": "(sink: IAudioTapSink) -> bool",
+          "doc": "Add a listener; False when it is already there."
+        },
+        {
+          "name": "m_remove_sink",
+          "signature": "(sink: IAudioTapSink) -> bool",
+          "doc": "Remove a listener; False when it is not there."
         },
         {
           "name": "m_is_armed",
           "signature": "() -> bool",
-          "doc": "True when any sink is armed."
+          "doc": "True when at least one listener is armed."
         },
         {
           "name": "m_offer",
           "signature": "(tap_id: str, block: np.ndarray) -> bool",
-          "doc": "Forward to the armed sinks."
+          "doc": "Pass the block on."
         }
       ]
     },
@@ -62,7 +67,7 @@
       "change": "new",
       "layer": "labeling",
       "module": "src/labeling/ptt_scanner_constants/ptt_scanner_constants.py",
-      "doc": "PRE_ROLL_S 10, POST_ROLL_S 10, POLL_MS 5, MAX_PRESS_S 300, MAX_STORE_BYTES 2 GB, routes and texts.",
+      "doc": "PRE_ROLL_S 10, POST_ROLL_S 10, POLL_MS 5, MAX_PRESS_S 300, MAX_SESSION_H 4, NOTICE_INTERVAL_H 1, MAX_STORE_BYTES 2 GB and texts.",
       "attributes": [],
       "methods": []
     },
@@ -72,7 +77,7 @@
       "change": "new",
       "layer": "labeling",
       "module": "src/labeling/ptt_key_catalog/ptt_key_catalog.py",
-      "doc": "Maps a browser KeyboardEvent.code or mouse button to the Windows virtual key and a display name.",
+      "doc": "Maps a key or mouse button picked in the scanner window to the Windows virtual key and a display name.",
       "attributes": [],
       "methods": [
         {
@@ -218,7 +223,7 @@
       "change": "new",
       "layer": "labeling",
       "module": "src/labeling/labeled_clip_manifest/labeled_clip_manifest.py",
-      "doc": "JSON written next to the WAV: ptt_segments, optional human-checked speech_segments, vocal style, sample rate, app version, truncated flag. No device name, no user name, no key name.",
+      "doc": "The .jsonl label file next to recording.mp4 (D11): ptt_segments, optional human-checked speech_segments, vocal style, sample rate, app version, truncated flag. No device name, no user name, no key name.",
       "attributes": [],
       "methods": []
     },
@@ -228,13 +233,13 @@
       "change": "new",
       "layer": "labeling",
       "module": "src/labeling/labeled_clip_store/labeled_clip_store.py",
-      "doc": "Owns the local folder labeled_recordings/ (git-ignored): atomic save, list, audio path, label edit, delete one, delete all, size limit. When full it stops recording and says so; it never deletes on its own.",
+      "doc": "Owns %LOCALAPPDATA%/<appname>/labeled-recordings/<timestamp>/ (D11): atomic save, list, audio path, label edit, delete one, delete all, size limit. When full it stops recording and says so; it never deletes on its own.",
       "attributes": [],
       "methods": [
         {
           "name": "m_save",
           "signature": "(audio: np.ndarray, manifest: LabeledClipManifest) -> ServiceResult[str]",
-          "doc": "WAV plus JSON, atomically."
+          "doc": "recording.mp4 plus .jsonl, atomically (codec: open question O5)."
         },
         {
           "name": "m_list",
@@ -264,7 +269,7 @@
       "change": "new",
       "layer": "labeling",
       "module": "src/labeling/submission_packager/submission_packager.py",
-      "doc": "Builds a zip of the clips the user ticked plus the consent record (text version, licence, time). Called only by the submit route.",
+      "doc": "Builds a zip of the clips the user ticked plus the consent record (text version, licence, time). Called only by the submit button.",
       "attributes": [],
       "methods": [
         {
@@ -280,7 +285,7 @@
       "change": "new",
       "layer": "labeling",
       "module": "src/labeling/ptt_scanner_service/ptt_scanner_service.py",
-      "doc": "Owns watcher, tap and recorder; off by default; state for the UI.",
+      "doc": "Owns watcher, tap and recorder; off by default; a session stops itself after 4 hours and notifies every hour (D10).",
       "attributes": [],
       "methods": [
         {
@@ -317,92 +322,25 @@
       ]
     },
     {
-      "name": "PttScannerController",
+      "name": "PttScannerWindow",
       "stereotype": "class",
       "change": "new",
-      "layer": "api",
-      "module": "src/api/ptt_scanner_controller/ptt_scanner_controller.py",
-      "doc": "REST routes below /api/ptt-scanner, all behind HostOriginGuard.",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "m_get_status",
-          "signature": "(params, payload) -> ServiceResult[dict[str, object]]",
-          "doc": "GET /api/ptt-scanner/status."
-        },
-        {
-          "name": "m_put_config",
-          "signature": "(params, payload) -> ServiceResult[dict[str, object]]",
-          "doc": "PUT /api/ptt-scanner/config (key, enabled)."
-        },
-        {
-          "name": "m_get_clips",
-          "signature": "(params, payload) -> ServiceResult[dict[str, object]]",
-          "doc": "GET /api/ptt-scanner/clips."
-        },
-        {
-          "name": "m_put_clip",
-          "signature": "(params, payload) -> ServiceResult[dict[str, object]]",
-          "doc": "PUT /api/ptt-scanner/clips/<clip_id> (labels)."
-        },
-        {
-          "name": "m_delete_clip",
-          "signature": "(params, payload) -> ServiceResult[dict[str, object]]",
-          "doc": "DELETE one clip, or all with clip_id 'all'."
-        },
-        {
-          "name": "m_post_submit",
-          "signature": "(params, payload) -> ServiceResult[dict[str, object]]",
-          "doc": "POST /api/ptt-scanner/submit (clip ids + consent)."
-        }
-      ]
-    },
-    {
-      "name": "PttScannerPage",
-      "stereotype": "class",
-      "change": "new",
-      "layer": "webapp",
-      "module": "frontend/webapp/src/components/PttScannerPage.vue",
-      "doc": "Key picker, on/off switch with a visible recording sign, clip list with timeline, playback, label check, delete, submit.",
+      "layer": "labeling",
+      "module": "src/labeling/ptt_scanner_window/ptt_scanner_window.py",
+      "doc": "Window of the standalone scanner that the main app starts (D9): key picker, on/off with a visible recording sign, hourly notice, clip list, playback, label check, delete, submit.",
       "attributes": [],
       "methods": []
-    },
-    {
-      "name": "PttScannerApi",
-      "stereotype": "class",
-      "change": "new",
-      "layer": "webapp",
-      "module": "frontend/webapp/src/workstation/pttScannerApi.ts",
-      "doc": "Reactive state and calls of the scanner page.",
-      "attributes": [],
-      "methods": []
-    },
-    {
-      "name": "DatasetManifest",
-      "stereotype": "class",
-      "change": "edit",
-      "layer": "vad_training",
-      "module": "tools/vad_training/dataset_manifest/dataset_manifest.py",
-      "doc": "Imports submitted clips with their licence, style and labels.",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "m_add_labeled_clips",
-          "signature": "(folder: Path) -> ServiceResult[int]",
-          "doc": "Read WAV + JSON pairs."
-        }
-      ]
     }
   ],
   "relations": [
     {
-      "src": "AudioTapFanout",
+      "src": "AudioTapFanOut",
       "dst": "IAudioTapSink",
       "kind": "implements",
       "label": ""
     },
     {
-      "src": "AudioTapFanout",
+      "src": "AudioTapFanOut",
       "dst": "RawPreRollTap",
       "kind": "uses",
       "label": ""
@@ -480,30 +418,6 @@
       "label": ""
     },
     {
-      "src": "PttScannerController",
-      "dst": "PttScannerService",
-      "kind": "uses",
-      "label": ""
-    },
-    {
-      "src": "PttScannerController",
-      "dst": "PttKeyCatalog",
-      "kind": "uses",
-      "label": ""
-    },
-    {
-      "src": "PttScannerController",
-      "dst": "LabeledClipStore",
-      "kind": "uses",
-      "label": ""
-    },
-    {
-      "src": "PttScannerController",
-      "dst": "SubmissionPackager",
-      "kind": "uses",
-      "label": ""
-    },
-    {
       "src": "SubmissionPackager",
       "dst": "LabeledClipStore",
       "kind": "uses",
@@ -516,20 +430,26 @@
       "label": ""
     },
     {
-      "src": "PttScannerPage",
-      "dst": "PttScannerApi",
+      "src": "PttScannerWindow",
+      "dst": "PttScannerService",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "PttScannerApi",
-      "dst": "PttScannerController",
+      "src": "PttScannerWindow",
+      "dst": "PttKeyCatalog",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "DatasetManifest",
-      "dst": "LabeledClipManifest",
+      "src": "PttScannerWindow",
+      "dst": "LabeledClipStore",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PttScannerWindow",
+      "dst": "SubmissionPackager",
       "kind": "uses",
       "label": ""
     }
@@ -572,7 +492,7 @@
         {
           "from": "PttClipRecorder",
           "to": "LabeledClipStore",
-          "text": "save WAV + labels (local)",
+          "text": "save recording.mp4 + .jsonl labels (local)",
           "note": ""
         }
       ]
@@ -581,33 +501,19 @@
       "id": "submit",
       "title": "Submitting is always an explicit click",
       "participants": [
-        "PttScannerPage",
-        "PttScannerApi",
-        "PttScannerController",
+        "PttScannerWindow",
         "SubmissionPackager"
       ],
       "messages": [
         {
-          "from": "PttScannerPage",
-          "to": "PttScannerApi",
-          "text": "tick clips, read consent, click submit",
-          "note": ""
-        },
-        {
-          "from": "PttScannerApi",
-          "to": "PttScannerController",
-          "text": "POST /api/ptt-scanner/submit",
-          "note": ""
-        },
-        {
-          "from": "PttScannerController",
+          "from": "PttScannerWindow",
           "to": "SubmissionPackager",
           "text": "m_build(clip_ids, consent)",
-          "note": ""
+          "note": "after ticking clips, reading the consent and clicking submit"
         },
         {
           "from": "SubmissionPackager",
-          "to": "PttScannerController",
+          "to": "PttScannerWindow",
           "text": "package (destination: O1)",
           "note": ""
         }
@@ -632,10 +538,9 @@
     },
     {
       "id": "S2",
-      "title": "Tap fan-out and 10 s raw pre-roll",
+      "title": "10 s raw pre-roll on the built tap fan-out",
       "layer": "dsp_graph/labeling",
       "files": [
-        "src/dsp_graph/audio_tap_fanout/audio_tap_fanout.py",
         "src/labeling/raw_pre_roll_tap/raw_pre_roll_tap.py"
       ],
       "tests": [
@@ -663,44 +568,41 @@
     },
     {
       "id": "S4",
-      "title": "Service, REST routes, wiring",
-      "layer": "labeling/api",
+      "title": "Service, start from the main app, wiring",
+      "layer": "labeling",
       "files": [
-        "src/labeling/ptt_scanner_service/ptt_scanner_service.py",
-        "src/api/ptt_scanner_controller/ptt_scanner_controller.py"
+        "src/labeling/ptt_scanner_service/ptt_scanner_service.py"
       ],
       "tests": [
         "T-13005-10",
         "T-13005-11",
         "T-13005-12"
       ],
-      "gate": "pytest tests/test_api/test_ptt_scanner_api.py tests/integration/test_ptt_scanner_integration.py -q"
+      "gate": "pytest tests/test_labeling/test_ptt_scanner_service.py tests/integration/test_ptt_scanner_integration.py -q"
     },
     {
       "id": "S5",
-      "title": "Scanner page in the webapp",
-      "layer": "webapp",
+      "title": "Window of the standalone scanner",
+      "layer": "labeling",
       "files": [
-        "frontend/webapp/src/components/PttScannerPage.vue",
-        "frontend/webapp/src/workstation/pttScannerApi.ts"
+        "src/labeling/ptt_scanner_window/ptt_scanner_window.py"
       ],
       "tests": [
         "T-13005-14"
       ],
-      "gate": "npm run check:standards; npm run typecheck; npm run build (in frontend/)"
+      "gate": "pytest tests/test_labeling -q"
     },
     {
       "id": "S6",
-      "title": "Submit (destination by O1) and training import",
-      "layer": "labeling/tools",
+      "title": "Submit (destination by O1)",
+      "layer": "labeling",
       "files": [
-        "src/labeling/submission_packager/submission_packager.py",
-        "tools/vad_training/dataset_manifest/dataset_manifest.py"
+        "src/labeling/submission_packager/submission_packager.py"
       ],
       "tests": [
         "T-13005-09"
       ],
-      "gate": "pytest tests/test_labeling/test_submission_packager.py tests/test_tools -q"
+      "gate": "pytest tests/test_labeling/test_submission_packager.py -q"
     },
     {
       "id": "S7",
@@ -798,9 +700,9 @@
     },
     {
       "id": "T-13005-11",
-      "file": "tests/test_api/test_ptt_scanner_api.py",
-      "name": "test_off_by_default_guarded_and_validated",
-      "verifies": "Scanner is off at start, foreign Host/Origin gets 403, bad keys get 400.",
+      "file": "tests/test_labeling/test_ptt_scanner_service.py",
+      "name": "test_off_by_default_and_validated",
+      "verifies": "Scanner is off at every start; bad keys are refused.",
       "threshold": "",
       "status": "pending"
     },
@@ -823,7 +725,7 @@
     {
       "id": "T-13005-14",
       "file": "MANUAL_TESTING_PLAN.md",
-      "name": "TC27 push-to-talk scanner with a real key and a game in focus",
+      "name": "TC33 push-to-talk scanner with a real key and a game in focus",
       "verifies": "Manual: key works while another app has focus, clip timing by ear, delete, submit.",
       "threshold": "",
       "status": "pending"
@@ -876,7 +778,7 @@
     },
     {
       "id": "O4",
-      "text": "OPEN (user): licence of submitted clips. Release weights may only use CC0 or CC BY data (13-002 D4). Proposed: CC0, stated in the consent text, because CC BY would need a name for every speaker."
+      "text": "OPEN (user): licence of submitted clips. Proposed: CC0, stated in the consent text, because CC BY would need a name for every speaker."
     },
     {
       "id": "D9",
@@ -892,7 +794,7 @@
     },
     {
       "id": "D12",
-      "text": "User 2026-12-19: not implemented now; it is built in the last prototype stage together with user customisation and CNN training."
+      "text": "User 2026-12-19: not implemented now; it is built in the last prototype stage together with user customisation."
     },
     {
       "id": "O5",

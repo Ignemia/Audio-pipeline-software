@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "done",
   "title": "Loopback Sync, Delay Re-Unlock, Howl/RES & Lifecycle Fixes (As-Built, M11.2 Steps 1-4)",
-  "summary": "Step 1 clock-drift control and adaptive resampling for the loopback reference; Step 2 adaptive delay re-unlock; Step 3 DTD-independent howl override and render-envelope RES fallback; Step 4 per-node dBFS metering, KD-003 shadow reset and Schema V3. Live 0 dB / +10 dB speaker checks pending. (Task id 11-003 is introduced by this back-fill; the POC plan gets a matching block.)",
+  "summary": "Step 1 clock-drift control and adaptive resampling for the loopback reference; Step 2 adaptive delay re-unlock; Step 3 DTD-independent howl override and render-envelope RES fallback; Step 4 per-node dBFS metering, KD-003 shadow reset and Schema V3. Live 0 dB / +10 dB speaker checks are deferred to BACKLOG.md. (Task id 11-003 was introduced by this back-fill and has its block in the POC plan.)",
   "source_md": "docs/plans/m11_2_loopback_aec_asbuilt.md",
   "research": [
     {
@@ -61,7 +61,7 @@
         },
         {
           "name": "m_update",
-          "signature": "(avail_src: int, resampler_queued_src: float, out_count: int, now_s: float, dll: PacketTimingDll) -> float",
+          "signature": "(avail_src: int, resampler_queued_src: float, out_count: int, now_s: float, packet_progress: float, packet_frames: int) -> float",
           "doc": "Update critically-damped PI loop and return ratio correction (1 + delta_r)."
         },
         {
@@ -82,7 +82,7 @@
       "methods": [
         {
           "name": "m_configure",
-          "signature": "(sample_rate: int, packet_frames: int, bandwidth_hz: float=ClockDriftConstants.DLL_BANDWIDTH_HZ) -> bool",
+          "signature": "(sample_rate: int, packet_frames: int) -> bool",
           "doc": "Configure source sample rate, nominal packet size, and DLL bandwidth in Hz."
         },
         {
@@ -97,18 +97,13 @@
         },
         {
           "name": "m_update",
-          "signature": "(timestamp_s: float, packet_frames: int, discontinuity: bool=False) -> float",
+          "signature": "(timestamp_s: float, packet_frames: int, discontinuity: bool=False, packets: int=1) -> float",
           "doc": "Update DLL state on packet receipt and return filtered period estimate in s."
         },
         {
           "name": "m_estimate_progress",
           "signature": "(now_s: float) -> float",
           "doc": "Return clamped fractional progress within active packet interval."
-        },
-        {
-          "name": "m_get_period_estimate_s",
-          "signature": "() -> float",
-          "doc": "Return filtered packet period duration in seconds."
         },
         {
           "name": "m_get_packet_frames",
@@ -128,7 +123,7 @@
       "change": "existing",
       "layer": "dsp_math",
       "module": "src/dsp_math/variable_rate_resampler/variable_rate_resampler.py",
-      "doc": "256-phase 16-tap polyphase sinc ASRC supporting sub-ppm clock-drift modulation.",
+      "doc": "256-phase 16-tap polyphase sinc ASRC supporting sub-ppm clock-drift modulation. The rate and delay getters and the pass-through pair were removed later.",
       "attributes": [],
       "methods": [
         {
@@ -137,39 +132,14 @@
           "doc": "Precompute normalized Kaiser-sinc polyphase table for src_rate -> dst_rate."
         },
         {
-          "name": "m_get_src_rate",
-          "signature": "() -> int",
-          "doc": "Return configured nominal source rate in Hz."
-        },
-        {
-          "name": "m_get_dst_rate",
-          "signature": "() -> int",
-          "doc": "Return configured destination rate in Hz."
-        },
-        {
           "name": "m_get_queued_src_samples",
           "signature": "() -> float",
           "doc": "Return fractional unread source samples buffered inside history tail."
         },
         {
-          "name": "m_get_group_delay_src_samples",
-          "signature": "() -> float",
-          "doc": "Return linear-phase FIR interpolation half-span in source samples."
-        },
-        {
-          "name": "m_is_unity_passthrough_ready",
-          "signature": "(ratio_corr: float=DspConstants.UNITY) -> bool",
-          "doc": "Return True when integer-aligned unity rate allows zero-transient passthrough."
-        },
-        {
           "name": "m_needed_source_samples",
           "signature": "(out_count: int, ratio_corr: float=DspConstants.UNITY) -> int",
           "doc": "Return exact integer source samples required to synthesize out_count samples."
-        },
-        {
-          "name": "m_passthrough_into",
-          "signature": "(new_src: np.ndarray, out_dst: np.ndarray, out_count: int) -> int",
-          "doc": "Exact sample-for-sample passthrough while keeping history valid."
         }
       ]
     },
@@ -211,11 +181,6 @@
           "name": "m_is_degraded",
           "signature": "() -> bool",
           "doc": "Return True while supervisor suspects stale alignment pending re-confirmation."
-        },
-        {
-          "name": "m_get_unlock_count",
-          "signature": "() -> int",
-          "doc": "Return cumulative Tier-2 delay unlock transitions performed since reset."
         }
       ]
     },
@@ -225,14 +190,9 @@
       "change": "existing",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/aec/closed_loop_howl_suppressor/closed_loop_howl_suppressor.py",
-      "doc": "PNPR + PAPR + IPMP narrowband feedback suppressor.",
+      "doc": "PNPR + PAPR + IPMP narrowband feedback suppressor. m_configure was removed later.",
       "attributes": [],
       "methods": [
-        {
-          "name": "m_configure",
-          "signature": "(bins: int) -> bool",
-          "doc": "Pre-allocate cumulative-sum, harmonic PHPR index bounds, and persistence arrays."
-        },
         {
           "name": "m_get_howl_bins_attenuated",
           "signature": "() -> int",
@@ -256,7 +216,7 @@
       "change": "existing",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/aec/spectral_post_filter_service/spectral_post_filter_service.py",
-      "doc": "Combines WebRTC RES, MCRA Habets Dereverb & Howl Guard in one 512/128 STFT.",
+      "doc": "Combines WebRTC RES, MCRA Habets Dereverb & Howl Guard in one 512/128 STFT. m_process_block was removed later; m_process_hop is the entry point.",
       "attributes": [],
       "methods": [
         {
@@ -266,7 +226,7 @@
         },
         {
           "name": "m_configure_post_params",
-          "signature": "(res_depth_db: float, gain_floor_db: float, dereverb_enabled: bool, dereverb_strength: float, room_rt60_ms: float, early_reflect_ms: float) -> bool",
+          "signature": "(settings: AecSettings) -> bool",
           "doc": "Update RES and Room Dereverberation spectral parameters cleanly."
         },
         {
@@ -290,9 +250,9 @@
           "doc": "Clear STFT analysis/synthesis histories, PSD smoothers, MCRA, howl, and reverb."
         },
         {
-          "name": "m_process_block",
-          "signature": "(err_blk: np.ndarray, echo_est: np.ndarray, aec_active: bool, out_blk: np.ndarray, stft_required: bool | None=None, dtd_active: bool=False, aligned_ref: np.ndarray | None=None, linear_erle_db: float=DspConstants.ZERO) -> float",
-          "doc": "Apply single-STFT post-filter (or passthrough if neither RES nor Dereverb needed)."
+          "name": "m_process_hop",
+          "signature": "(err_hop: np.ndarray, echo_hop: np.ndarray, aec_active: bool, out_hop: np.ndarray, stft_required: bool, dtd_active: bool, aligned_ref: np.ndarray, linear_erle_db: float, keep_path: bool) -> bool",
+          "doc": "Run 512/128 STFT analysis, RES * MCRA Dereverb * Howl guard, and OLA."
         }
       ]
     },
@@ -302,12 +262,12 @@
       "change": "existing",
       "layer": "audio",
       "module": "src/audio/loopback_reference_service/loopback_reference_service.py",
-      "doc": "Manages event-driven WASAPI loopback capture and lock-free consumer-pull ASRC sync.",
+      "doc": "Manages event-driven WASAPI loopback capture and lock-free consumer-pull ASRC sync. The level and live-signal getters were removed later; m_start_capture replaced m_set_target_device.",
       "attributes": [],
       "methods": [
         {
           "name": "m_list_devices",
-          "signature": "() -> list[LoopbackDeviceInfo]",
+          "signature": "() -> ServiceResult[list[LoopbackDeviceInfo]]",
           "doc": "Return render endpoints eligible for loopback reference."
         },
         {
@@ -326,24 +286,14 @@
           "doc": "Return friendly name of active loopback speaker device."
         },
         {
-          "name": "m_get_loopback_level_dbfs",
-          "signature": "() -> float",
-          "doc": "Return most recent loopback RMS level in dBFS."
-        },
-        {
-          "name": "m_has_live_signal",
-          "signature": "() -> bool",
-          "doc": "Return True if non-silent speaker audio was recently captured."
-        },
-        {
           "name": "m_update_sample_rate",
-          "signature": "(sample_rate: int, block_size: int) -> bool",
+          "signature": "(sample_rate: int, block_size: int) -> ServiceResult[bool]",
           "doc": "Update DSP sample rate and block size cleanly without racing capture thread."
         },
         {
-          "name": "m_set_target_device",
-          "signature": "(endpoint_id: str=WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, enabled: bool=True) -> ServiceResult[bool]",
-          "doc": "Start, retarget, or stop WASAPI loopback capture safely."
+          "name": "m_start_capture",
+          "signature": "(endpoint_id: str=WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID) -> ServiceResult[bool]",
+          "doc": "Capture this speaker; one that cannot be opened is retried until m_stop."
         }
       ]
     },
@@ -353,14 +303,9 @@
       "change": "existing",
       "layer": "dsp_graph",
       "module": "src/dsp_graph/audition_shadow_pool/audition_shadow_pool.py",
-      "doc": "Maintains isolated stateful shadow clones for active and crossfade audition slots.",
+      "doc": "Maintains isolated stateful shadow clones for active and crossfade audition slots. The clones are kept in ShadowCloneTable now; m_clear was removed later.",
       "attributes": [],
       "methods": [
-        {
-          "name": "m_resolve_shadow_node",
-          "signature": "(primary: AudioNode, is_previous: bool=False) -> AudioNode",
-          "doc": "Return an isolated shadow clone synced via O(1) param_version check."
-        },
         {
           "name": "m_reset_all",
           "signature": "() -> bool",
@@ -370,11 +315,22 @@
           "name": "m_stop_async_workers",
           "signature": "() -> int",
           "doc": "Join every clone's background worker thread; returns how many were stopped."
-        },
+        }
+      ]
+    },
+    {
+      "name": "ShadowCloneTable",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/shadow_clone_table/shadow_clone_table.py",
+      "doc": "One clone per node, kept in step with the settings of its original.",
+      "attributes": [],
+      "methods": [
         {
-          "name": "m_clear",
-          "signature": "() -> bool",
-          "doc": "Stop clone workers (no thread leak, G4) and discard all cached shadow clones."
+          "name": "m_resolve_shadow_node",
+          "signature": "(primary: AudioNode) -> AudioNode",
+          "doc": "DSP thread: return an isolated shadow clone synced via O(1) param_version check."
         }
       ]
     }
@@ -409,6 +365,12 @@
       "dst": "ClosedLoopHowlSuppressor",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "AuditionShadowPool",
+      "dst": "ShadowCloneTable",
+      "kind": "uses",
+      "label": "one clone per node"
     }
   ],
   "sequences": [
@@ -458,7 +420,7 @@
         "T-M112-02",
         "T-M112-03"
       ],
-      "gate": "pytest tests/test_dsp/test_clock_drift.py tests/test_dsp/test_packet_timing_dll.py tests/test_dsp/test_variable_rate_resampler.py -q"
+      "gate": "pytest tests/test_dsp_math/test_clock_drift.py tests/test_dsp_math/test_packet_timing_dll.py tests/test_dsp_math/test_variable_rate_resampler.py -q"
     },
     {
       "id": "S2",
@@ -497,30 +459,30 @@
         "T-M112-06",
         "T-M112-07"
       ],
-      "gate": "pytest tests/test_audio/test_periodic_clock_drift_loopback.py tests/test_dsp/test_audition_shadow_pool.py -q"
+      "gate": "pytest tests/test_audio/test_periodic_clock_drift_loopback.py tests/test_dsp_graph/test_audition_shadow_pool.py -q"
     }
   ],
   "tests": [
     {
       "id": "T-M112-01",
-      "file": "tests/test_dsp/test_clock_drift.py",
-      "name": "test_clock_drift",
+      "file": "tests/test_dsp_math/test_clock_drift.py",
+      "name": "test_converges_cleanly_across_negative_and_positive_crystal_skews",
       "verifies": "Clock drift controller",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-M112-02",
-      "file": "tests/test_dsp/test_packet_timing_dll.py",
-      "name": "test_packet_timing_dll",
+      "file": "tests/test_dsp_math/test_packet_timing_dll.py",
+      "name": "test_constant_period_lock_and_progress_interpolation",
       "verifies": "Packet timing DLL",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-M112-03",
-      "file": "tests/test_dsp/test_variable_rate_resampler.py",
-      "name": "test_variable_rate_resampler",
+      "file": "tests/test_dsp_math/test_variable_rate_resampler.py",
+      "name": "test_high_snr_across_voice_and_upper_band_at_drifted_rate",
       "verifies": "Variable-rate resampler",
       "threshold": "",
       "status": "written"
@@ -528,7 +490,7 @@
     {
       "id": "T-M112-04",
       "file": "tests/test_dsp/test_delay_lock_supervisor.py",
-      "name": "test_delay_lock_supervisor",
+      "name": "test_two_tier_erle_and_divergence_escalation_with_cooldown",
       "verifies": "Delay lock supervisor",
       "threshold": "",
       "status": "written"
@@ -536,7 +498,7 @@
     {
       "id": "T-M112-05",
       "file": "tests/test_dsp/test_aec_recovery_and_howl.py",
-      "name": "test_aec_recovery_and_howl",
+      "name": "test_howl_suppressor_notches_feedback_tone_and_preserves_dtd_speech",
       "verifies": "Recovery and howl",
       "threshold": "",
       "status": "written"
@@ -544,15 +506,15 @@
     {
       "id": "T-M112-06",
       "file": "tests/test_audio/test_periodic_clock_drift_loopback.py",
-      "name": "test_periodic_clock_drift_loopback",
+      "name": "test_periodic_asrc_200ppm_drift_eliminates_slips_and_restores_aec_erle",
       "verifies": "Periodic drift",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-M112-07",
-      "file": "tests/test_dsp/test_audition_shadow_pool.py",
-      "name": "test_audition_shadow_pool",
+      "file": "tests/test_dsp_graph/test_audition_shadow_pool.py",
+      "name": "test_shadow_pool_cache_and_reset",
       "verifies": "Shadow pool reset",
       "threshold": "",
       "status": "written"
@@ -561,7 +523,7 @@
   "decisions": [
     {
       "id": "D1",
-      "text": "KD-003 resolved via Step 4; KD-001/KD-002 remain In Progress."
+      "text": "KD-003 resolved via Step 4; KD-001/KD-002 resolved 2026-12-12 (live speaker check in BACKLOG.md)."
     },
     {
       "id": "D2",
