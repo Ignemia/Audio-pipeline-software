@@ -167,6 +167,10 @@ class AecConstants:
     POST_BINS: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1  # post filter spectra
     # Residual echo suppression in the STFT (same document, 2.2 and 2.6). Gain and spectrum
     # smoothing near 1 react slowly; a larger beta or path gain removes more.
+    # The STFT delays the sound by its overlap; a cleared one is filled after as many samples.
+    POST_OVERLAP_SAMPLES: int = (
+        DspPrimitiveConstants.DEFAULT_STFT_SIZE - DspPrimitiveConstants.DEFAULT_STFT_HOP
+    )
     POST_PSD_RING_FRAMES: int = 32
     POST_GAIN_ATTACK: float = 0.72
     POST_GAIN_RELEASE: float = 0.45

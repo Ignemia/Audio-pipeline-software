@@ -2,8 +2,9 @@
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import BypassAction, DspBaseConstants
 from src.dsp_math import (
+    BypassCrossfader,
     DspConstants,
     DspPrimitiveConstants,
     DspUnitConverter,
@@ -53,6 +54,7 @@ class SpectralPostFilterService:
             self.__m_reverb: LateReverbSuppressor = LateReverbSuppressor(sample_rate)
             self.__m_howl_guard: ClosedLoopHowlSuppressor = ClosedLoopHowlSuppressor()
             self.__m_uses_stft: bool = False
+            self.__m_path_fade: BypassCrossfader = BypassCrossfader(sample_rate)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing SpectralPostFilterService: {exc}") from exc
         finally:
@@ -63,7 +65,8 @@ class SpectralPostFilterService:
         try:
             self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             is_set = self.__m_reverb.m_configure(self.m_sample_rate, self.__m_settings)
-            return self.m_reset() and is_set
+            is_fade_set = self.__m_path_fade.m_configure(self.m_sample_rate)
+            return self.m_reset() and is_set and is_fade_set
         except Exception:
             return False
         finally:
@@ -113,7 +116,7 @@ class SpectralPostFilterService:
         try:
             if not self.__m_is_stft_used(aec_in_use):
                 return 0
-            return DspPrimitiveConstants.DEFAULT_STFT_SIZE - DspPrimitiveConstants.DEFAULT_STFT_HOP
+            return AecConstants.POST_OVERLAP_SAMPLES
         except Exception:
             return 0
         finally:
@@ -139,6 +142,16 @@ class SpectralPostFilterService:
             pass
 
     def m_reset(self) -> bool:
+        """Forget all sound; the next hop takes its path without a blend."""
+        try:
+            is_fade_idle = self.__m_path_fade.m_reset()
+            return self.__m_clear_spectra() and is_fade_idle
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_clear_spectra(self) -> bool:
         """Clear STFT analysis/synthesis histories, PSD smoothers, MCRA, howl, and reverb."""
         try:
             self.__m_err_stft.m_reset()
@@ -255,16 +268,22 @@ class SpectralPostFilterService:
     ) -> float:
         """Run 512/128 STFT analysis, RES * MCRA Dereverb * Howl guard, and OLA.
 
-        One hop per call; it passes through while neither RES nor dereverb needs the STFT.
+        One hop per call; it passes through while neither RES nor dereverb needs the STFT. That
+        switch starts with cleared spectra and is blended like a bypass.
         keep_path: stay on the path of the last hop, so that the delay does not jump.
         """
         try:
             if not keep_path:
                 self.__m_uses_stft = self.__m_is_stft_used(stft_required)
-            if not self.__m_uses_stft:
-                np.copyto(out_hop[: err_hop.shape[0]], err_hop, casting="unsafe")
+            action = self.__m_path_fade.m_begin_block(self.__m_uses_stft)
+            if action == BypassAction.PASSTHROUGH:
+                np.copyto(out_hop, err_hop, casting="unsafe")
                 self.__m_reverb.m_show_no_reduction()
                 return DspConstants.ZERO
+            if action == BypassAction.RESUME:
+                if not self.__m_clear_spectra():
+                    raise RuntimeError("old sound could not be cleared")
+                self.__m_path_fade.m_start_warmup(AecConstants.POST_OVERLAP_SAMPLES)
 
             spec_err = self.__m_analyze(err_hop, echo_hop, aligned_ref)
             self.__m_compute_gain(
@@ -279,6 +298,7 @@ class SpectralPostFilterService:
                 linear_erle_db=linear_erle_db,
             )
             self.__m_err_stft.m_synthesize_block(spec_err * self.__m_gain_smooth, out_hop)
+            np.copyto(out_hop, self.__m_path_fade.m_finish_block(err_hop, out_hop))
             return self.__m_reverb.m_get_reduction_db()
         except Exception as exc:
             raise RuntimeError(f"SpectralPostFilter 128-hop failed: {exc}") from exc

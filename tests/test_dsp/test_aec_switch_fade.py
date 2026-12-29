@@ -21,6 +21,20 @@ class TestEchoCancellationSwitchFade:
         ({K.CANCEL_SPEAKER_LOOP: False, K.DEREVERB_ENABLED: True}, K.DEREVERB_STRENGTH, 0, 50),
     )
 
+    @staticmethod
+    def c_AdvancedNode(params: dict[str, object]) -> EchoCancellationNode:
+        """Canceller without dereverb and residual echo stage unless params ask for them."""
+        try:
+            node = EchoCancellationNode(sample_rate=B.FS)
+            assert node.m_set_config_mode(NodeConfigMode.ADVANCED)
+            basis: dict[str, object] = {K.DEREVERB_ENABLED: False, K.RES_DEPTH_DB: 0.0}
+            assert node.m_apply_parameter_batch({**basis, **params}).m_is_ok()
+            return node
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("block", [128, *B.BLOCKS])
     @pytest.mark.parametrize(("params", "key", "off_value", "on_value"), CASES)
     def test_feature_switch_is_click_free(
@@ -50,6 +64,58 @@ class TestEchoCancellationSwitchFade:
             assert BypassProbe.s_ClickDbfs(out, on * block, total) <= B.MAX_CLICK_DBFS
             faded = off * block + B.FADE_48K + block
             assert np.array_equal(out[faded : on * block], sound[faded : on * block])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("block", [128, *B.BLOCKS])
+    @pytest.mark.parametrize(
+        ("key", "off_value", "on_value"),
+        [(K.DEREVERB_ENABLED, False, True), (K.RES_DEPTH_DB, 0.0, 18.0)],
+    )
+    def test_spectral_path_switch_is_click_free(
+        self, key: str, off_value: object, on_value: object, block: int
+    ) -> None:
+        """The canceller goes on while its spectral stage starts and stops: no jump in time."""
+        try:
+            node = self.c_AdvancedNode({key: off_value})
+            on = BypassProbe.s_Blocks(B.WARM_S, block)
+            off = on + BypassProbe.s_Blocks(B.BYPASS_S, block)
+            total = (off + BypassProbe.s_Blocks(B.RESUME_S, block)) * block
+            sound = HpfClickMeter.s_LowBandSignal(B.FS, total, 1, B.PHASES)
+            silence = np.zeros(block, dtype=np.float32)
+            values = {on: on_value, off: off_value}
+
+            def Switch_Before_Block(index: int) -> bool:
+                """Start and stop the spectral stage at the planned blocks."""
+                if index in values:
+                    assert node.m_set_parameter(key, values[index]).m_is_ok()
+                return node.m_set_reference_buffer(silence, False)
+
+            out = HpfClickMeter.s_RunBlocks(node.m_process, sound, block, Switch_Before_Block)
+            assert node.m_get_fault_state().m_get_total_failures() == 0
+            assert BypassProbe.s_ClickDbfs(out, on * block, off * block) <= B.MAX_CLICK_DBFS
+            assert BypassProbe.s_ClickDbfs(out, off * block, total) <= B.MAX_CLICK_DBFS
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_spectral_path_does_not_replay_old_sound(self) -> None:
+        """The sound from before the pause of the spectral stage is not heard after it."""
+        try:
+            node = self.c_AdvancedNode({K.RES_DEPTH_DB: 18.0})
+            silence = np.zeros(B.BLOCK, dtype=np.float32)
+            loud = HpfClickMeter.s_LowBandSignal(B.FS, B.BLOCK, 1, B.PHASES)
+            for _ in range(20):
+                node.m_process(loud)
+            assert node.m_set_parameter(K.RES_DEPTH_DB, 0.0).m_is_ok()
+            for _ in range(20):
+                node.m_process(silence)
+            assert node.m_set_parameter(K.RES_DEPTH_DB, 18.0).m_is_ok()
+            peaks = [float(np.max(np.abs(node.m_process(silence)))) for _ in range(20)]
+            assert max(peaks) <= B.MAX_SILENT_PEAK
         except Exception:
             raise
         finally:
