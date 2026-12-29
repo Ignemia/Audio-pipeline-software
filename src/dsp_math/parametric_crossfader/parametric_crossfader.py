@@ -6,7 +6,7 @@ import numpy as np
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_math.dsp_constants import DspConstants
-from src.dsp_math.enums import FadeCurve
+from src.dsp_math.parametric_crossfader.enums import FadeCurve
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
 

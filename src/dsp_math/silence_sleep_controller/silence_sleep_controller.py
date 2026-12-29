@@ -1,6 +1,6 @@
 """Decides when a heavy filter may rest because nothing but silence reaches it."""
 
-from src.dsp_math.enums import SleepState
+from src.dsp_math.silence_sleep_controller.enums import SleepState
 
 
 class SilenceSleepController:

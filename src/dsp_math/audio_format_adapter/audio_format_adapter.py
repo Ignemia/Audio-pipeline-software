@@ -2,8 +2,8 @@
 
 import numpy as np
 
+from src.dsp_math.audio_format_adapter.enums import InputSampleType
 from src.dsp_math.dsp_constants import DspConstants
-from src.dsp_math.enums import InputSampleType
 from src.dsp_math.resampler_constants import ResamplerConstants
 
 

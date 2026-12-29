@@ -3,8 +3,8 @@
 import numpy as np
 from scipy import signal
 
+from src.dsp_math.biquad_designer.enums import FilterKind
 from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
-from src.dsp_math.enums import FilterKind
 
 
 class BiquadDesigner:

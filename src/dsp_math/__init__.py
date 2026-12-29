@@ -1,10 +1,12 @@
 """Single source of DSP math: constants, unit math, meters, smoothers, FFT, and resamplers."""
 
 from src.dsp_math.audio_format_adapter import AudioFormatAdapter
+from src.dsp_math.audio_format_adapter.enums import InputSampleType
 from src.dsp_math.audio_hop_framer import AudioHopFramer
 from src.dsp_math.b_spline_interpolator import BSplineInterpolator
 from src.dsp_math.band_power_analyzer import BandPowerAnalyzer
 from src.dsp_math.biquad_designer import BiquadDesigner
+from src.dsp_math.biquad_designer.enums import FilterKind
 from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
 from src.dsp_math.blended_band_analyzer import BlendedBandAnalyzer
 from src.dsp_math.bypass_crossfader import BypassCrossfader
@@ -24,14 +26,7 @@ from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
 from src.dsp_math.dsp_value_validator import DspValueValidator
-from src.dsp_math.enums import (
-    CurveType,
-    EqSectionKind,
-    FadeCurve,
-    FilterKind,
-    InputSampleType,
-    SleepState,
-)
+from src.dsp_math.enums import CurveType, EqSectionKind
 from src.dsp_math.eq_gain_fitter import EqGainFitter
 from src.dsp_math.eq_section_designer import EqSectionDesigner
 from src.dsp_math.fft_engine import FftEngine
@@ -51,6 +46,7 @@ from src.dsp_math.one_pole_smoother import OnePoleSmoother
 from src.dsp_math.packet_timing_dll import PacketTimingDll
 from src.dsp_math.parameter_smoother import ParameterSmoother
 from src.dsp_math.parametric_crossfader import ParametricCrossfader
+from src.dsp_math.parametric_crossfader.enums import FadeCurve
 from src.dsp_math.polyline_interpolator import PolylineInterpolator
 from src.dsp_math.resampler_constants import ResamplerConstants
 from src.dsp_math.ring_buffer_constants import RingBufferConstants
@@ -59,6 +55,7 @@ from src.dsp_math.ring_buffer_metrics import RingBufferMetrics
 from src.dsp_math.scratch_buffer import ScratchBuffer
 from src.dsp_math.scratch_buffer_set import ScratchBufferSet
 from src.dsp_math.silence_sleep_controller import SilenceSleepController
+from src.dsp_math.silence_sleep_controller.enums import SleepState
 from src.dsp_math.sliding_window_min import SlidingWindowMin
 from src.dsp_math.smoothed_high_pass_cascade import SmoothedHighPassCascade
 from src.dsp_math.soft_knee_curve import SoftKneeCurve
