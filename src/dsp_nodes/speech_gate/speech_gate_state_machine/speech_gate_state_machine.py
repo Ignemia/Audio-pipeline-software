@@ -48,7 +48,10 @@ class SpeechGateStateMachine:
             pass
 
     def m_step(self, p_hat: float, hop_ms: float) -> VoiceActivityState:
-        """Advance one hop of hop_ms with smoothed probability p_hat (NaN/inf -> 0)."""
+        """Advance one hop of hop_ms with smoothed probability p_hat (NaN/inf -> 0).
+
+        An open gate closes only on a hop below the off threshold: from there up it is speech.
+        """
         try:
             probability = p_hat if math.isfinite(p_hat) and p_hat > 0.0 else 0.0
             state = self.__m_state
@@ -74,7 +77,8 @@ class SpeechGateStateMachine:
                 self.__m_state = VoiceActivityState.ACTIVE
             else:
                 self.__m_hang_elapsed_ms += hop_ms
-                self.__m_expire_hangover()
+                if probability < self.__m_off_threshold:
+                    self.__m_expire_hangover()
             return self.__m_state
         except Exception:
             return self.__m_state
