@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 
 from src.api import ApiRouteConstants
-from src.config import SettingsImportConstants
+from src.config import SettingsImportConstants, StateStoreConstants
 from src.dsp_core import NodeIds
 from tests.support.api_harness import ApiHarness
 from tests.support.failing_command_executor import FailingCommandExecutor
+from tests.support.scripted_command_executor import ScriptedCommandExecutor
 
 
 class TestSettingsImportLiveApi:
@@ -27,6 +28,39 @@ class TestSettingsImportLiveApi:
             raise
         finally:
             started.m_shutdown()
+
+    @pytest.mark.parametrize("can_go_back", [True, False])
+    def test_a_half_applied_import_is_taken_back(self, can_go_back: bool) -> None:
+        """The wiring was live when the nodes failed; the sound is that of the saved settings."""
+        try:
+            h = self.m_harness
+            wires = h.m_graph.m_get_edges()
+            refused_calls = {1} if can_go_back else range(1, 100)
+            h.m_hydrator.m_executor = ScriptedCommandExecutor(
+                h.m_hydrator.m_executor, refused_calls
+            )
+
+            code, reply = h.m_request_json(
+                "POST",
+                ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
+                {
+                    "nodes": {"gate": {"params": {"thresh": -31.0}}},
+                    "graph": {
+                        "active_nodes": ["input", "output"],
+                        "edges": [{"source_id": "input", "target_id": "output"}],
+                    },
+                },
+            )
+
+            assert code == HTTPStatus.INTERNAL_SERVER_ERROR
+            assert reply["message"] == SettingsImportConstants.MSG_LIVE_REJECTED
+            assert (h.m_graph.m_get_edges() == wires) is can_go_back
+            reason = reply["data"]["report"]["entries"][-1]["reason"]
+            assert (StateStoreConstants.MSG_NOT_PUT_BACK in reason) is not can_go_back
+        except Exception:
+            raise
+        finally:
+            pass
 
     @pytest.mark.parametrize(
         "settings_file",

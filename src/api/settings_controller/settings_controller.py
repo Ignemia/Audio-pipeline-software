@@ -28,6 +28,8 @@ from src.config import (
     SettingsImportService,
     SettingsRuntimeHydrator,
     SettingsSchemaConstants,
+    StateStoreConstants,
+    StateStoreJsonKeys,
     TolerantSettingsLoader,
     UserSettingsDocument,
 )
@@ -311,24 +313,44 @@ class SettingsController(BaseApiController):
         finally:
             pass
 
+    def __m_put_back(
+        self, saved_doc: UserSettingsDocument, hydration: dict[str, object] | None
+    ) -> dict[str, object]:
+        """Make the saved document live again; return hydration, with a warning if that fails."""
+        try:
+            refused = dict(hydration or {})
+            if self.__m_hydrator.m_hydrate_runtime(saved_doc, preserve_monitor=True).m_is_err():
+                known = refused.get(StateStoreJsonKeys.WARNINGS)
+                refused[StateStoreJsonKeys.WARNINGS] = [
+                    *(known if isinstance(known, list) else []),
+                    StateStoreConstants.MSG_NOT_PUT_BACK,
+                ]
+            return refused
+        except Exception as exc:
+            raise RuntimeError("Failed to put the saved settings back") from exc
+        finally:
+            pass
+
     def m_apply_imported_document(
         self,
         document: UserSettingsDocument,
     ) -> ServiceResult[dict[str, object]]:
-        """Apply a merged document to the live runtime first, persist to disk second (KD-004-6)."""
+        """Apply a merged document to the live runtime first, persist to disk second (KD-004-6).
+
+        When the live runtime takes only a part of it, the saved document is made live again.
+        """
         try:
+            saved_doc = self.__m_state_store.m_get_document_snapshot()
             hydration_res = self.__m_hydrator.m_hydrate_runtime(document, preserve_monitor=True)
             hydration = hydration_res.m_get_data()
             if hydration_res.m_is_err():
                 return hydration_res.m_as_error({
-                    ApiResponseKeys.HYDRATION: hydration,
+                    ApiResponseKeys.HYDRATION: self.__m_put_back(saved_doc, hydration),
                     ApiResponseKeys.LIVE_APPLIED: False,
                     ApiResponseKeys.PERSISTED: False,
                 })
             document, _removed_count = self.__m_hydrator.m_strip_invalid_params(document)
-            document = self.__m_hydrator.m_take_live_params(
-                document, self.__m_state_store.m_get_document_snapshot()
-            )
+            document = self.__m_hydrator.m_take_live_params(document, saved_doc)
             replace_res = self.__m_state_store.m_store_document(document)
             stored = replace_res.m_get_data()
             if replace_res.m_is_err() or stored is None:

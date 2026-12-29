@@ -40,6 +40,9 @@ class StateStoreConstants:
     MSG_RUNTIME_NOT_APPLIED: str = (
         "Settings were saved but could not be applied to the live audio runtime; retry the request"
     )
+    MSG_NOT_PUT_BACK: str = (
+        "the audio could not go back to the saved settings either; restart the app"
+    )
     # Bound for the whole-document node apply (clear + reset + batch of every node) handed to the
     # DSP worker. Worst caller wait is this plus CLAIMED_GRACE_S (2.0 s).
     NODE_APPLY_TIMEOUT_S: float = 2.0
