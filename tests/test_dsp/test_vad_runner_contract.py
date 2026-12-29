@@ -10,6 +10,7 @@ from src.dsp_inference import ModelAssetLocator, OnnxSessionHost
 from src.dsp_nodes.speech_gate import SileroVadRunner, VadModelRunner
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
+from tests.support import SampleAudio
 from tests.support.blocking_vad_runner import BlockingVadRunner
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
@@ -75,26 +76,42 @@ class TestVadRunnerContract:
         finally:
             pass
 
-    @pytest.mark.parametrize("backend", [K.BACKEND_HEURISTIC, K.BACKEND_SILERO])
-    def test_damaged_samples_do_not_poison_the_detector(self, backend: str) -> None:
-        """NaN and infinity from the microphone leave later probabilities usable.
-
-        Through the worker, which is what feeds a runner: it replaces such samples.
-        """
+    @staticmethod
+    def c_WorkerProbabilities(backend: str, signal: np.ndarray) -> np.ndarray:
+        """Return what a new runner answers when the worker feeds it signal block by block."""
         try:
             worker = VadInferenceWorker()
-            assert worker.m_configure(K.RATE, self.c_Make(backend)).m_is_ok()
-            signal = F.s_Speechlike(1.0, K.RATE)
-            signal[: K.BLOCK] = np.nan
-            signal[K.BLOCK * 3] = np.inf
+            assert worker.m_configure(K.RATE, TestVadRunnerContract.c_Make(backend)).m_is_ok()
             probs: list[float] = []
             decisions = np.zeros(K.BLOCK, dtype=np.float32)
             for start in range(0, signal.size - K.BLOCK + 1, K.BLOCK):
                 worker.m_step_sync(signal[start : start + K.BLOCK], K.BLOCK)
                 count = worker.m_drain_hops(decisions)
                 probs.extend(float(value) for value in decisions[:count])
-            assert len(probs) > 20
+            return np.array(probs)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("backend", [K.BACKEND_HEURISTIC, K.BACKEND_SILERO])
+    def test_damaged_samples_do_not_poison_the_detector(self, backend: str) -> None:
+        """NaN and infinity from the microphone leave the later probabilities as they were.
+
+        Through the worker, which is what feeds a runner: it replaces such samples.
+        """
+        try:
+            voice = SampleAudio.s_Seconds(2.0, 2.0)
+            signal = voice.copy()
+            signal[: K.BLOCK] = np.nan
+            signal[K.BLOCK * 3] = np.inf
+            probs = self.c_WorkerProbabilities(backend, signal)
+            undamaged = self.c_WorkerProbabilities(backend, voice)
+            assert len(probs) == len(undamaged) > 20
             assert all(0.0 <= value <= 1.0 for value in probs)
+            later = len(probs) // 2
+            assert float(undamaged[later:].max()) > 0.5  # there is speech to be deaf to
+            np.testing.assert_allclose(probs[later:], undamaged[later:], atol=0.05)
         except Exception:
             raise
         finally:
