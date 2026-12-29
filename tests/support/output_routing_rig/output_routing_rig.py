@@ -1,6 +1,8 @@
 """Hardware-free output routing rig: mock engine, VB-Cable discovery, in-memory store."""
 
+import tempfile
 import threading
+from pathlib import Path
 from typing import Any
 
 from src.api import (
@@ -44,6 +46,10 @@ class OutputRoutingRig:
     def __init__(self, write_lock: Any = None) -> None:
         """Compose the routing controller over mocks; write_lock stands in for the gate."""
         try:
+            # m_close deletes it; a take never lands in the recordings of the repository
+            self.__m_recordings: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory(
+                prefix="output_routing_rig_", ignore_cleanup_errors=True
+            )
             backend = MockAudioBackendProvider()
             self.m_backend: MockAudioBackendProvider = backend
             backend.m_devices.append(
@@ -120,7 +126,9 @@ class OutputRoutingRig:
                 self.m_engine,
                 self.m_discovery,
                 self.m_pipeline,
-                DualTrackRecorderService(environment_mode=None),
+                DualTrackRecorderService(
+                    storage_dir=Path(self.__m_recordings.name), environment_mode=None
+                ),
                 self.m_browser_stream,
                 state_store=self.m_store,
                 command_executor=executor,
@@ -151,6 +159,7 @@ class OutputRoutingRig:
             self.m_engine.m_output_bus.m_close_all()
             self.m_loopback_service.m_stop()
             self.m_store.m_shutdown()
+            self.__m_recordings.cleanup()
             return True
         except Exception:
             raise
