@@ -14,28 +14,28 @@ export interface AddNodeSection { title: string; entries: AddNodeEntry[] }
 
 const SECTIONS: readonly AddNodeSection[] = [
   {
-    title: 'Acoustic Noise Cancellation (Dual-Mic)',
+    title: 'Noise Removal with a Second Mic',
     entries: [
-      { id: 'anc_input', icon: '📡', name: 'ANC Mic Input', tag: { cls: 'ra-tag-anc', text: 'AUX SOURCE' }, desc: 'Secondary room mic facing away from you to capture ambient noise reference.' },
-      { id: 'anc_filter', icon: '🛡️', name: 'ANC Filter', tag: { cls: 'ra-tag-two-in', text: '2-IN · 1-OUT' }, desc: 'Subtracts ambient room noise from main vocal stream using adaptive phase alignment.' },
+      { id: 'anc_input', icon: '📡', name: 'ANC Mic Input', tag: { cls: 'ra-tag-anc', text: 'SECOND MIC' }, desc: 'A second microphone that faces away from you and picks up the noise of the room.' },
+      { id: 'anc_filter', icon: '🛡️', name: 'ANC Filter', tag: { cls: 'ra-tag-two-in', text: 'NEEDS 2 INPUTS' }, desc: 'Removes from your voice the noise that the second microphone hears.' },
     ],
   },
   {
-    title: 'Echo & Room Cancellation (WASAPI Loopback)',
+    title: 'Echo and Room Sound',
     entries: [
-      { id: 'aec', icon: '🔁', name: 'Echo Cancellation', tag: { cls: 'ra-tag-two-in', text: '1-IN · 1-OUT · LOOPBACK' }, desc: 'Cancels desktop speaker feedback via Windows WASAPI loopback and optionally suppresses untreated room reverb.' },
+      { id: 'aec', icon: '🔁', name: 'Echo Cancellation', tag: { cls: 'ra-tag-two-in', text: 'LISTENS TO YOUR SPEAKERS' }, desc: 'Removes the sound of your speakers from the microphone and can reduce the echo of the room.' },
     ],
   },
   {
     title: 'Vocal Processing Chain',
     entries: [
-      { id: 'gate', icon: '⚡', name: 'Noise Gate', desc: 'Mutes low room floor and breathing between spoken phrases.' },
-      { id: 'speech_gate', icon: '🗣️', name: 'Speech Gate (VAD)', desc: 'Neural voice activity detection: opens only for speech, mutes keyboard, fans and background noise. Publishes speaking on/off for push-to-talk.' },
+      { id: 'gate', icon: '⚡', name: 'Noise Gate', desc: 'Mutes quiet room noise and breathing between sentences.' },
+      { id: 'speech_gate', icon: '🗣️', name: 'Speech Gate (VAD)', desc: 'Opens only when you speak and mutes keyboard, fans and other noise. Also tells push-to-talk when you speak.' },
       { id: 'denoise', icon: '🧠', name: 'AI Denoise', desc: 'AI noise removal on your processor, graphics card or NPU.' },
-      { id: 'hpf', icon: '〰️', name: 'High-Pass Filter', desc: 'Removes desk bumps, AC sub-bass rumble, and mic boom.' },
-      { id: 'comp', icon: '🎙️', name: 'Vocal Compressor', desc: 'Normalizes vocal volume: boosts whispers and caps screams.' },
+      { id: 'hpf', icon: '〰️', name: 'High-Pass Filter', desc: 'Removes desk bumps, deep rumble and boomy bass.' },
+      { id: 'comp', icon: '🎙️', name: 'Vocal Compressor', desc: 'Evens out your loudness: lifts whispers and holds back shouts.' },
       { id: 'eq', icon: '📊', name: 'Graphic EQ', desc: `Draw a tone curve with ${MIN_BANDS} to ${MAX_BANDS} bands, or remove a band completely.` },
-      { id: 'limiter', icon: '🛡️', name: 'Peak Limiter', desc: 'Zero-overshoot brickwall ceiling to prevent clipping and screaming distortion.' },
+      { id: 'limiter', icon: '🛡️', name: 'Peak Limiter', desc: 'Keeps the loudest moments from distorting.' },
     ],
   },
 ];

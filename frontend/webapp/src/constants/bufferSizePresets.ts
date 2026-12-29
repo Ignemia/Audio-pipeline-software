@@ -17,65 +17,65 @@ const BUFFER_SIZES: readonly Omit<BufferSizeOption, 'latencyMs'>[] = [
     samples: 64,
     tier: 'Ultra Low',
     chooseWhen:
-      'You have a very fast CPU, a minimal filter chain, and need the absolute tightest live monitoring latency.',
+      'You want the shortest delay, have a very fast computer and use only a few filters.',
     avoidWhen:
-      'Running all filters at once (AEC, True-Peak limiter, compressor) — the 1.33 ms deadline easily overruns and causes static/crackles.',
+      'Your voice crackles or drops out. Take a larger size.',
   },
   {
     samples: 128,
-    tier: 'Low Latency',
+    tier: 'Default',
     chooseWhen:
-      'You want snappy real-time response on a fast desktop CPU with plenty of single-thread headroom.',
+      'Start here. You hear yourself with very little delay.',
     avoidWhen:
-      'DSP load approaches or exceeds 2.67 ms on mid-range CPUs, which drops input packets and introduces buzz or chopped speech.',
+      'You hear crackling, buzzing or chopped words. Take a larger size.',
   },
   {
     samples: 256,
     tier: 'Balanced',
     chooseWhen:
-      'You want low latency with roughly double the CPU deadline while keeping live headphone monitoring tight.',
+      'The default crackles. The delay is still too short for most people to notice.',
     avoidWhen:
-      'Heavy chains (AEC + dereverb + True-Peak limiter) still spike over 5.33 ms under background load.',
+      'It still crackles, for example with echo removal while other programs are busy.',
   },
   {
     samples: 512,
     tier: 'Stable',
     chooseWhen:
-      'Running all filters on typical desktops or laptops — aligns closely with Windows WASAPI 10 ms periods for clean, dropout-free audio.',
+      'Smaller sizes crackle, for example with many filters on a laptop.',
     avoidWhen:
-      'You monitor your own voice live in closed-back headphones and are sensitive to ~11 ms of extra block delay.',
+      'You listen to yourself in headphones and the short delay bothers you.',
   },
   {
     samples: 1024,
     tier: 'High Stability',
     chooseWhen:
-      'You want generous CPU headroom for full processing on older, power-saving, or multitasking systems during calls, streaming, or recording.',
+      'An older or power-saving computer, or many programs open during calls, streaming or recording.',
     avoidWhen:
-      'You rely on real-time self-monitoring (21 ms block delay starts feeling noticeably detached in headphones).',
+      'You listen to yourself while you speak: your voice sounds detached.',
   },
   {
     samples: 2048,
     tier: 'Heavy Load',
     chooseWhen:
-      'Your PC is heavily loaded (gaming, encoding, compiling) or struggling to keep smaller buffers glitch-free.',
+      'The computer is very busy (a game, video encoding) and smaller sizes crackle.',
     avoidWhen:
-      'Live self-monitoring or rapid meter/RTA feedback matters — 43 ms block delay feels echo-like in headphones.',
+      'You listen to yourself or watch the meters: the delay sounds like an echo.',
   },
   {
     samples: 4096,
     tier: 'Max Stability',
     chooseWhen:
-      'Running on very slow hardware, VMs, or testing to rule out CPU starvation and buffer-overrun static completely.',
+      'A very slow or virtual computer, or to find out whether crackling comes from too much load.',
     avoidWhen:
-      'In fast two-way voice calls or live monitoring — 85 ms of block latency creates noticeable conversational lag.',
+      'Calls or listening to yourself: the delay is easy to hear.',
   },
   {
     samples: 8192,
-    tier: 'Extreme / Diagnostic',
+    tier: 'Troubleshooting',
     chooseWhen:
-      'Recording non-interactive voiceovers under extreme CPU contention or diagnosing whether static comes from hardware vs. DSP overruns.',
+      'Recording a voice-over where nothing has to answer quickly, or as a last test for crackling.',
     avoidWhen:
-      'Using live calls, streaming with lip-sync, or live monitoring — 171 ms block latency causes obvious delay.',
+      'Calls and live streams: picture and voice no longer match.',
   },
 ];
 

@@ -66,7 +66,7 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
       </div>
       <div v-show="isShown('devices') || isShown('buffer')" class="ra-settings-column">
         <div v-show="isShown('devices')" id="settings-panel-devices" class="ra-settings-group" v-bind="panelOf('devices')">
-          <div class="ra-settings-section-title">Hardware Audio Endpoints</div>
+          <div class="ra-settings-section-title">Microphone and Listening</div>
           <SettingsDevices />
         </div>
         <SettingsBuffer v-show="isShown('buffer')" id="settings-panel-buffer" v-bind="panelOf('buffer')" />

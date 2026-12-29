@@ -51,7 +51,7 @@ class TestPhase2LiveHttpApi:
             ) as r_html:
                 assert r_html.status == 200
                 review_body = r_html.read().decode("utf-8")
-                assert "Side-by-Side A/B Filter Review" in review_body
+                assert 'href="index.html#compare"' in review_body
             js_match = re.search(r'src="(/assets/[^"]+\.js)"', review_body)
             assert js_match is not None, f"Missing Vite JS script in review.html: {review_body}"
             with urllib.request.urlopen(

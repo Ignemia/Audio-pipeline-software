@@ -13,7 +13,7 @@ const micOptions = computed(() => {
   return bridge.inputDevices.length > 0 ? withSavedDevice(opts, settingsDraft.mic) : opts;
 });
 const browserMonitorOptions = computed(() => {
-  const opts = [{ value: monitorChoiceOf(false, MONITOR_DEFAULT_LABEL), label: 'Browser Page Output (Active OS Output Device)' }];
+  const opts = [{ value: monitorChoiceOf(false, MONITOR_DEFAULT_LABEL), label: 'This page (the speakers Windows is using)' }];
   if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: monitorChoiceOf(false, d.label), label: d.label });
   const saved = settingsDraft.monitorChoice;
   if (saved.target !== 'browser') return opts;
@@ -35,13 +35,13 @@ function onMicChange(ev: Event): void {
 
 <template>
   <div class="ra-form-group">
-    <label class="ra-form-label" for="cfg-mic">Microphone Hardware Input</label>
+    <label class="ra-form-label" for="cfg-mic">Microphone</label>
     <select v-select-face id="cfg-mic" class="ra-form-select" :value="settingsDraft.mic" @change="onMicChange">
       <option v-for="o in micOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
   </div>
   <div class="ra-form-group">
-    <label class="ra-form-label" for="cfg-phones">Monitor Output Target</label>
+    <label class="ra-form-label" for="cfg-phones">Where You Hear Yourself</label>
     <select v-select-face id="cfg-phones" v-model="settingsDraft.monitorChoice" class="ra-form-select">
       <optgroup label="Through this browser page">
         <option v-for="o in browserMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>

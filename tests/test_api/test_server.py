@@ -69,7 +69,7 @@ class TestHttpControlServerLifecycle:
                     assert resp.status == 200
                     assert "text/html" in resp.headers.get("Content-Type", "")
                     body = resp.read().decode("utf-8")
-                    assert "Simply Voice — Clean Node Pipeline" in body
+                    assert "<title>Simply Voice" in body
                     assert 'id="ra-workstation-root"' in body
 
                 js_match = re.search(r'src="(/assets/[^"]+\.js)"', body)
