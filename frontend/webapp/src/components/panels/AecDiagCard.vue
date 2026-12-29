@@ -2,9 +2,8 @@
 // Live echo cancellation diagnostics of the node dialog.
 import { computed } from 'vue';
 import { aecDiagView } from '../../workstation/aecDiagView';
-import { burstPlayer } from '../../workstation/wsTransport';
+import { burstPlayer, liveMonitor } from '../../workstation/wsTransport';
 import { liveTelemetry } from '../../workstation/telemetryAge';
-import { bridge } from '../../workstation/wsState';
 
 const view = computed(() => aecDiagView(liveTelemetry.value));
 </script>
@@ -42,8 +41,8 @@ const view = computed(() => aecDiagView(liveTelemetry.value));
       </div>
     </div>
     <div class="ra-aec-diag-actions">
-      <button id="btn-aec-echo-burst" type="button" class="ra-btn-echo-burst" :class="{ 'is-playing': bridge.burstPlaying }" @click="burstPlayer.toggle()">
-        {{ bridge.burstPlaying ? 'Stop Speaker Echo Test Burst' : 'Play Speaker Echo Test Burst' }}
+      <button id="btn-aec-echo-burst" type="button" class="ra-btn-echo-burst" :class="{ 'is-playing': liveMonitor.burstPlaying }" @click="burstPlayer.toggle()">
+        {{ liveMonitor.burstPlaying ? 'Stop Speaker Echo Test Burst' : 'Play Speaker Echo Test Burst' }}
       </button>
       <span class="ra-aec-diag-actions__hint">Plays 2.5s speech-band burst to speakers so WASAPI loopback &amp; ERLE can be verified live.</span>
     </div>

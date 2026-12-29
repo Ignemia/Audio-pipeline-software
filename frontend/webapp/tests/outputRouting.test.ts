@@ -5,7 +5,9 @@ import { answers, holdNext, REFUSAL, resetPage, samples, sentTo } from './appHar
 
 const routing = await import('../src/workstation/wsOutputRouting.ts');
 const { flagVirtualInput, loadOutputRouting, outputRouting, refreshDevices, setMasterDestination, unflagVirtualInput } = routing;
-const { bridge, ui } = await import('../src/workstation/wsState.ts');
+const { audioDevices } = await import('../src/workstation/audioDevices.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { ui } = await import('../src/workstation/wsState.ts');
 
 const READ = 'GET /api/output-routing';
 const WRITE = 'PUT /api/output-routing';
@@ -20,7 +22,7 @@ function routed(device: string, state: string, message = ''): Record<string, unk
 
 beforeEach(async () => {
   resetPage();
-  bridge.online = true;
+  connection.online = true;
   answers[READ] = { data: samples[READ].data };
   answers['GET /api/devices'] = { data: samples['GET /api/devices'].data };
   await loadOutputRouting();
@@ -80,13 +82,13 @@ test('a device is marked once as a virtual input, and unmarking the one in use s
 
 test('reading the devices again shows the new lists and the routing after it', async () => {
   const plugged = { index: 9, name: 'New headset' };
-  bridge.inputDevices = [];
+  audioDevices.inputDevices = [];
   const lists = { ...samples[REFRESH].data, inputs: [plugged] };
   answers[REFRESH] = { data: lists };
   answers['GET /api/devices'] = { data: lists };
   answers[READ] = { data: routed(CABLE, 'streaming') };
   assert.equal(await refreshDevices(), true);
-  assert.deepEqual(bridge.inputDevices.map(({ name }) => name), ['New headset']);
+  assert.deepEqual(audioDevices.inputDevices.map(({ name }) => name), ['New headset']);
   assert.equal(outputRouting.masterDevice, CABLE);
   assert.deepEqual([ui.toast.message, ui.toast.variant], ['Device list refreshed', 'success']);
 });
@@ -100,12 +102,12 @@ test('a refresh whose lists cannot be read afterwards is no success', async () =
 
 test('a refused or unanswered refresh keeps the lists and says why', async () => {
   const kept = [{ index: 1, name: 'Shure MV7' }];
-  bridge.inputDevices = kept;
+  audioDevices.inputDevices = kept;
   answers[REFRESH] = { isRefused: true };
   assert.equal(await refreshDevices(), false);
   assert.equal(ui.toast.message, `The device list was not refreshed. ${REFUSAL}`);
   answers[REFRESH] = { isLost: true };
   assert.equal(await refreshDevices(), false);
   assert.match(ui.toast.message, /^The device list was not refreshed\. /);
-  assert.deepEqual(bridge.inputDevices.map(({ name }) => name), ['Shure MV7']);
+  assert.deepEqual(audioDevices.inputDevices.map(({ name }) => name), ['Shure MV7']);
 });

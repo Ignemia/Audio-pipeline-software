@@ -3,10 +3,10 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { APP_NAME } from '../constants/appInfo';
 import type { ServerAudioDevice } from '../types/outputRouting';
+import { audioDevices } from '../workstation/audioDevices';
 import { activeTab } from '../workstation/useAppTab';
 import { showsGraph } from '../workstation/viewRules';
 import { flagVirtualInput, loadServerDevices, noPlaybackText, outputRouting } from '../workstation/wsOutputRouting';
-import { bridge } from '../workstation/wsState';
 import AppDialog from './AppDialog.vue';
 
 const pendingInput = ref<ServerAudioDevice | null>(null);
@@ -14,7 +14,7 @@ const busy = ref(false);
 const warningRef = ref<HTMLElement | null>(null);
 
 const playback = computed(() => outputRouting.serverOutputs.filter((d) => !d.is_virtual));
-const recording = computed(() => bridge.inputDevices);
+const recording = computed(() => audioDevices.inputDevices);
 
 watch(
   () => outputRouting.addOpen,

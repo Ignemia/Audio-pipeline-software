@@ -3,6 +3,8 @@ import { NODE_PRESETS } from '../constants/nodePresets';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { ConfigMode, NodeId } from '../types/pipeline';
+import { isNodeLocked } from './appFacts';
+import { connection } from './connection';
 import { closeHelp } from './helpBox';
 import { dialogHooks } from './nodeDialogHooks';
 import { cancelNodePreview, scheduleNodePreview, syncNodeParams } from './nodeParamQueue';
@@ -10,7 +12,7 @@ import { markPresetCustom } from './settingsSave';
 import { showToast } from './toast';
 import { cancelToggles, queueToggle, whenTogglesSettled } from './toggleQueue';
 import { enterPopupAudition, restoreGeneralMonitor } from './wsAudition';
-import { bridge, deepCopy, globalState, isNodeLocked, nodeStates, popup, redrawPopup, ui } from './wsState';
+import { deepCopy, globalState, nodeStates, popup, redrawPopup, ui } from './wsState';
 import { burstPlayer } from './wsTransport';
 
 /** Switch the dialog between Basic and Advanced. */
@@ -177,5 +179,5 @@ export function cancelNodePopup(): void {
 
 /** A value of the dialog changed: let the app preview it. */
 export function onPopupBodyMutated(): void {
-  if (bridge.online && popup.nodeType && popup.tempState) scheduleNodePreview(popup.nodeType, popup.tempState);
+  if (connection.online && popup.nodeType && popup.tempState) scheduleNodePreview(popup.nodeType, popup.tempState);
 }

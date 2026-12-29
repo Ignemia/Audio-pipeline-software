@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import { FLAT_PRESET_ID, PRESET_TEXT } from '../constants/eqPresetConstants';
 import { TOAST_LONG_MS } from '../constants/toastConstants';
 import type { NodeBaseState } from '../types/pipeline';
+import { connection } from '../workstation/connection';
 import { activePreset, hiddenPresets, ownKey, pitchLabel, presetOptions } from '../workstation/eqPresets';
 import {
   choosePitch, choosePreset, deletePreset, eqPresetState, errorPlace, loadEqLibrary, renamePreset, saveAsPreset,
@@ -11,7 +12,6 @@ import {
 } from '../workstation/eqPresetStore';
 import { isTightDialog } from '../workstation/windowLayout';
 import { showToast } from '../workstation/toast';
-import { bridge } from '../workstation/wsState';
 import EqHiddenPresets from './EqHiddenPresets.vue';
 import EqPresetNameField from './EqPresetNameField.vue';
 
@@ -26,7 +26,7 @@ const placeholder = computed(() => {
   if (library.value) return PRESET_TEXT.custom;
   return eqPresetState.error ? PRESET_TEXT.unavailable : PRESET_TEXT.loading;
 });
-const canRetry = computed(() => bridge.online && !library.value && Boolean(eqPresetState.error));
+const canRetry = computed(() => connection.online && !library.value && Boolean(eqPresetState.error));
 const selected = computed(() => {
   if (!active.value) return '';
   return active.value.own ? ownKey(active.value.id) : active.value.id;

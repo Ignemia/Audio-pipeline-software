@@ -3,21 +3,14 @@
 import { createDefaultNodePositions } from '../constants/pipelineDefaults';
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { GraphEdge, InputPin, NodeId, PinId } from '../types/pipeline';
+import { isNodeLocked } from './appFacts';
+import { connection } from './connection';
 import { applyWhenSaved } from './savedChange';
 import { showToast } from './toast';
 import { syncGraphEdges } from './graphSave';
 import { syncNodeParams } from './nodeParamQueue';
 import { layoutPositionsPayload, markPresetCustom, syncLayout } from './settingsSave';
-import {
-  activeNodes,
-  CANONICAL_MAIN_CHAIN,
-  bridge,
-  graphEdges,
-  isNodeActive,
-  isNodeLocked,
-  nodePositions,
-  nodeStates,
-} from './wsState';
+import { activeNodes, CANONICAL_MAIN_CHAIN, graphEdges, isNodeActive, nodePositions, nodeStates } from './wsState';
 
 /** A copy of the wires, to go back to. */
 function cloneEdges(): GraphEdge[] {
@@ -73,7 +66,7 @@ export async function setNodeBypassed(id: NodeId, bypassed: boolean): Promise<vo
 /** Put the cards back to their first places. */
 export function autoArrangeNodes(): void {
   Object.assign(nodePositions, createDefaultNodePositions());
-  if (!bridge.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
+  if (!connection.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
 }
 
 /** True for a node on the canvas that is not locked. */

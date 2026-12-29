@@ -1,8 +1,12 @@
 // GET /api/state: everything at the start, then regularly what changes by itself.
+import { reactive } from 'vue';
 import { API_PATHS } from '../constants/apiPaths';
 import { DSP_HEALTH_POLL_MS } from '../constants/pollingConstants';
 import { TOAST_MIC_LOST_MS, TOAST_NOTICE_MS } from '../constants/toastConstants';
+import type { DspHealthSummary } from './dspHealthSummary';
 import type { EngineStatus } from '../types/engineStatus';
+import { adoptRecordingState } from './abRecording';
+import { connection, setHydrating, setOffline } from './connection';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { createPoller } from './polling';
 import { readServerState, type ServerState } from './serverState';
@@ -14,8 +18,14 @@ import { fetchData } from './wsHttp';
 import { applyMonitorOutput } from './wsMonitorOutput';
 import { loadOutputRouting, loadServerDevices } from './wsOutputRouting';
 import { refillNodePopup } from './wsPopup';
-import { bridge, globalState } from './wsState';
-import { adoptBufferSize, player, syncPlayerFlag } from './wsTransport';
+import { globalState } from './wsState';
+import { adoptBufferSize, adoptMonitorState } from './wsTransport';
+
+/** How the engine is doing. Only this module changes it. */
+export const engineHealth = reactive({
+  voiceDelayMs: 0, // total delay; 0 while it is not known
+  dspHealth: null as DspHealthSummary | null,
+});
 
 const ENGINE_INPUT_LOST: EngineStatus = 'INPUT_LOST';
 const ENGINE_RUNNING: EngineStatus = 'RUNNING';
@@ -34,8 +44,7 @@ export async function loadInitialState(): Promise<boolean> {
     const state = await requestServerState();
     if (!state) return false;
     serverInstance = state.instance ?? serverInstance;
-    bridge.monitorEnabled = state.isMonitorOn;
-    if (!bridge.monitorEnabled && player.isPlaying()) await player.stop();
+    await adoptMonitorState(state.isMonitorOn);
     const isFilled = applyHydratedSettings(state.settings, {
       storagePath: state.storagePath, engineMicIndex: state.micIndex, audition: state.audition,
     });
@@ -43,10 +52,9 @@ export async function loadInitialState(): Promise<boolean> {
     else if (state.audition) syncAuditionStateFromServer(state.audition);
     if (state.bufferSize !== null) adoptBufferSize(state.bufferSize); // the engine may run with another one than saved
     applyEnvironmentState(state.environment);
-    bridge.isRecording = state.isRecording;
-    bridge.voiceDelayMs = state.voiceDelayMs;
-    bridge.dspHealth = state.health;
-    syncPlayerFlag();
+    adoptRecordingState(state.isRecording);
+    engineHealth.voiceDelayMs = state.voiceDelayMs;
+    engineHealth.dspHealth = state.health;
     return true;
   } catch {
     return false;
@@ -73,7 +81,7 @@ function noteServerInstance(instance: number | null): boolean {
 
 /** After a restart (new denoise model): show the new process's settings, not our old ones. */
 async function reloadAfterRestart(): Promise<boolean> {
-  bridge.isHydrating = true;
+  setHydrating(true);
   try {
     await loadServerDevices();
     await loadOutputRouting();
@@ -85,7 +93,7 @@ async function reloadAfterRestart(): Promise<boolean> {
     else showToast('The app restarted, but its settings could not be read. Reload this page before you change anything.', 'error', TOAST_NOTICE_MS);
     return isRead;
   } finally {
-    bridge.isHydrating = false;
+    setHydrating(false);
   }
 }
 
@@ -94,9 +102,9 @@ async function applyPolledState(state: ServerState): Promise<boolean> {
   noteEngineStatus(state.engineStatus);
   // "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it.
   globalState.gameWarning = state.settings?.globals.gameWarning ?? globalState.gameWarning;
-  bridge.voiceDelayMs = state.voiceDelayMs;
+  engineHealth.voiceDelayMs = state.voiceDelayMs;
   if (noteServerInstance(state.instance)) await reloadAfterRestart();
-  bridge.dspHealth = state.health;
+  engineHealth.dspHealth = state.health;
   return true;
 }
 
@@ -105,9 +113,9 @@ async function applyPolledState(state: ServerState): Promise<boolean> {
  * true now. Changes are still sent, so that each one says itself when it is lost.
  */
 export function noteServerGone(): boolean {
-  bridge.isOffline = true;
-  bridge.voiceDelayMs = 0; // it is typed into OBS
-  bridge.dspHealth = null;
+  setOffline(true);
+  engineHealth.voiceDelayMs = 0; // it is typed into OBS
+  engineHealth.dspHealth = null;
   return false;
 }
 
@@ -119,11 +127,11 @@ function refreshRunningNodes(): void {
 
 /** The regular poll of the app's state: health, microphone, delay, game warning, running nodes and restarts. */
 export async function pollServerState(): Promise<boolean> {
-  if (!bridge.online) return false;
+  if (!connection.online) return false;
   try {
     const state = await requestServerState();
     if (!state) return noteServerGone();
-    bridge.isOffline = false;
+    setOffline(false);
     refreshRunningNodes();
     return await applyPolledState(state);
   } catch {

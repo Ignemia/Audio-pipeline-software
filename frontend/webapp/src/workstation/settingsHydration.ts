@@ -1,19 +1,20 @@
 // Filling the page with the settings the app has saved.
 import type { AudioDeviceItem, EnvironmentState, GraphEdge, NodeId } from '../types/pipeline';
+import { takeEnvironment, takeSchemaVersion } from './appFacts';
+import { audioDevices } from './audioDevices';
+import { setHydrating } from './connection';
 import { pickDefaultInputDevice } from './micOptions';
 import type { SavedEdge, SavedGlobals, SavedNode, SettingsDocument } from './settingsDocument';
 import { showWindowSize } from './windowLayout';
-import { syncAuditionStateFromServer } from './wsAudition';
+import { dropLockedNodes, syncAuditionStateFromServer } from './wsAudition';
 import {
   activeNodes,
   adoptMicrophone,
   ALL_CANVAS_NODES,
-  bridge,
   deepCopy,
   fromDomNodeId,
   globalState,
   graphEdges,
-  isNodeLocked,
   nodePositions,
   nodeStates,
   popup,
@@ -24,16 +25,14 @@ import { adoptBufferSize } from './wsTransport';
 /** Take over the environment and drop locked nodes from the monitor. */
 export function applyEnvironmentState(env: EnvironmentState | null | undefined): boolean {
   if (!env || typeof env !== 'object') return false;
-  bridge.environment = env;
-  for (const nid of Array.from(bridge.generalMonitorIds)) {
-    if (isNodeLocked(nid)) bridge.generalMonitorIds.delete(nid);
-  }
+  takeEnvironment(env);
+  dropLockedNodes();
   return true;
 }
 
 /** Take the saved microphone, also while it is not connected; without a saved name the one that is in use. */
 function resolveHydratedMic(saved: SavedGlobals, engineMicIndex: number | null): void {
-  const devices = bridge.inputDevices;
+  const devices = audioDevices.inputDevices;
   if (saved.micName) {
     const listed = devices.find((device) => device.name.toLowerCase() === saved.micName.toLowerCase());
     adoptMicrophone(listed?.name ?? saved.micName);
@@ -109,8 +108,8 @@ export interface HydrationExtras {
  */
 export function applyHydratedSettings(settings: SettingsDocument | null, extras: HydrationExtras = {}): boolean {
   if (!settings) return false;
-  if (settings.schemaVersion !== null) bridge.settingsSchemaVersion = settings.schemaVersion;
-  bridge.isHydrating = true;
+  if (settings.schemaVersion !== null) takeSchemaVersion(settings.schemaVersion);
+  setHydrating(true);
   try {
     takeGlobals(settings.globals);
     takeNodes(settings.nodes);
@@ -122,6 +121,6 @@ export function applyHydratedSettings(settings: SettingsDocument | null, extras:
     ui.storagePath = extras.storagePath ?? ui.storagePath;
     return true;
   } finally {
-    bridge.isHydrating = false;
+    setHydrating(false);
   }
 }

@@ -10,7 +10,8 @@ import {
   TIGHT_STATS_BELOW,
 } from '../constants/windowLayout';
 import { WIN_BOUNDS } from '../constants/pipelineDefaults';
-import { bridge, windowSize } from './wsState';
+import { connection } from './connection';
+import { windowSize } from './wsState';
 import { syncLayout } from './settingsSave';
 
 export const isCompact = computed(() => windowSize.width < COMPACT_BELOW.width || windowSize.height < COMPACT_BELOW.height);
@@ -38,7 +39,7 @@ export function showWindowSize(w: number, h: number): void {
 
 /** Save the window size as it is now; nothing while the saved values are being loaded. */
 export function saveWindowSize(): void {
-  if (!bridge.isHydrating) void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
+  if (!connection.isHydrating) void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
 }
 
 /** A window size the user chose: take it and save it. */

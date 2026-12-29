@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { APP_TABS, type AppTab, hashOf } from '../constants/appTabs';
+import { recording } from '../workstation/abRecording';
 import { activeTab } from '../workstation/useAppTab';
-import { bridge, reviewHref } from '../workstation/wsState';
+import { reviewHref } from '../workstation/wsState';
 
 /** Compare differs in three ways: its link opens the newest recording, it says what it is for and it counts the takes. */
 const tabs = computed(() =>
@@ -27,6 +28,6 @@ const ariaCurrentOf = (id: AppTab): 'page' | undefined => (activeTab.value === i
       :href="tab.href"
       :title="tab.title"
       :aria-current="ariaCurrentOf(tab.id)"
-    >{{ tab.label }} <span v-if="tab.hasCount" v-show="bridge.recCount > 0" id="live-rec-count" class="ra-app-tab__count">{{ bridge.recCount }}</span></a>
+    >{{ tab.label }} <span v-if="tab.hasCount" v-show="recording.recCount > 0" id="live-rec-count" class="ra-app-tab__count">{{ recording.recCount }}</span></a>
   </nav>
 </template>

@@ -4,7 +4,8 @@ import { beforeEach, test } from 'node:test';
 import { holdNext, resetPage, sentTo, settle } from './appHarness.ts';
 import type { NodeId } from '../src/types/pipeline.ts';
 
-const { activeNodes, bridge, CANONICAL_MAIN_CHAIN, graphEdges } = await import('../src/workstation/wsState.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { activeNodes, CANONICAL_MAIN_CHAIN, graphEdges } = await import('../src/workstation/wsState.ts');
 const { addNode, connectNodes, removeEdge, removeNode, resetDefaultWiring } = await import('../src/workstation/wsGraph.ts');
 
 const EDGES = 'POST /api/graph/edges';
@@ -22,7 +23,7 @@ function chain(...nodes: NodeId[]): void {
 beforeEach(async () => {
   await settle();
   resetPage();
-  bridge.online = true;
+  connection.online = true;
   chain('input', 'gate', 'comp', 'output');
 });
 

@@ -1,13 +1,14 @@
 // Saving the wiring.
 import { API_PATHS } from '../constants/apiPaths';
 import type { GraphEdge, NodeId } from '../types/pipeline';
+import { connection } from './connection';
 import { restoreUnlessSaved } from './savedChange';
 import { tellChangeLost } from './saveFailure';
 import { showToast } from './toast';
 import { isAncEdge } from './wireGeometry';
 import { onGraphTopologyChanged } from './wsAudition';
 import { apiCall, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
-import { activeNodes, bridge, graphEdges, toDomNodeId } from './wsState';
+import { activeNodes, graphEdges, toDomNodeId } from './wsState';
 
 /** The wires as the app takes them. */
 function edgesPayload(edges: GraphEdge[]): Array<Record<string, unknown>> {
@@ -27,7 +28,7 @@ export async function syncGraphEdges(
   previousActiveNodes: NodeId[] | null = null,
 ): Promise<boolean> {
   onGraphTopologyChanged();
-  if (!bridge.online) return false;
+  if (!connection.online) return false;
   /** Send the wiring once. */
   const send = async (): Promise<boolean> => {
     try {

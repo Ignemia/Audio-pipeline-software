@@ -245,7 +245,7 @@ To eliminate volume jumps between soft whispers and loud gaming screams, the dyn
 - **Reaction mode is a preset**: switching `fast` ↔ `smooth` applies the whole `release` / `lookahead` / `holdMs` triple from `LimiterUiConstants.reactionTiming()` (`fast` = `35 ms` / `1.5 ms` / `0.5 ms`, `smooth` = `75 ms` / `3.0 ms` / `1.0 ms`, mirroring `LimiterConstants.FAST_*` / `SMOOTH_*`) on the backend, and a full-state save that merely echoes the current timing values no longer blocks the switch (`PeakLimiterNode.__m_is_timing_echo`).
 
 ### 5.4 Offline Preview Fallback
-While the bridge is offline (`bridge.online` is false) or has no telemetry yet, both dynamics cards fall back to a deterministic `requestAnimationFrame` demo curve (synthetic whisper-lift / yell-clamp and scream-spike shapes, the limiter curve mapped onto the same `-24 … 0 dBFS` lane) so the bars still move without a server; the badges and numbers say that nothing is measured. The live telemetry cards are **not** faked: with no telemetry they simply hold their `-- LUFS` / `-- dBTP` / `-- dB` placeholders.
+While the bridge is offline (`connection.online` is false) or has no telemetry yet, both dynamics cards fall back to a deterministic `requestAnimationFrame` demo curve (synthetic whisper-lift / yell-clamp and scream-spike shapes, the limiter curve mapped onto the same `-24 … 0 dBFS` lane) so the bars still move without a server; the badges and numbers say that nothing is measured. The live telemetry cards are **not** faked: with no telemetry they simply hold their `-- LUFS` / `-- dBTP` / `-- dB` placeholders.
 
 ### 5.5 As-Built: DSP Health Display (M12 Task 12-002B **Part B**, shipped)
 `GET /api/state` returns `dsp_errors = {count, last_error}` and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}` (a node's circuit breaker auto-bypasses it after `8` consecutive failed blocks, and the limiter fails safe to a hard clamp instead of passing peaks through). `loadInitialState()` (`workstation/statePoll.ts`) reads both keys and `pollServerState()` reads them again every `DSP_HEALTH_POLL_MS = 5000` ms. `applyDspHealth()` stores them and `workstation/dspHealthSummary.ts` turns them into the status bar pill (`AppStatusBar.vue`) and the node badges (`PipelineCanvas.vue`, `NodeCard.vue`):
@@ -419,7 +419,7 @@ the settings-file surface. It shows the resolved `settings.json` path in `#setti
 - **`↺ Reset Defaults`** (`resetAllSettings()`, `workstation/settingsReset.ts`) — unchanged M03 behaviour
   (`POST /api/settings/reset`).
 
-**Offline / unreachable backend:** while `bridge.online` is false, **both** new buttons are
+**Offline / unreachable backend:** while `connection.online` is false, **both** new buttons are
 `disabled` and carry the `SettingsTransferConstants.OFFLINE_HINT` tooltip (Reset Defaults stays available, as
 before). An offline page therefore never issues a doomed request and never fabricates a file.
 

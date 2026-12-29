@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { resetPage } from './appHarness.ts';
 
-const { bridge, graphEdges, nodeStates, ui } = await import('../src/workstation/wsState.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { graphEdges, nodeStates, ui } = await import('../src/workstation/wsState.ts');
 const { acceptedData, isSuccess } = await import('../src/workstation/wsHttp.ts');
 const sync = {
   ...await import('../src/workstation/graphSave.ts'),
@@ -32,8 +33,8 @@ function serverSays(ok: boolean, success: boolean): void {
 
 beforeEach(() => {
   resetPage();
-  bridge.online = true;
-  bridge.isHydrating = false;
+  connection.online = true;
+  connection.isHydrating = false;
   Object.assign(ui.toast, { visible: false, message: '', variant: 'plain' });
 });
 

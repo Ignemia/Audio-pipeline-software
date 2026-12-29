@@ -3,9 +3,10 @@ import { computed, ref } from 'vue';
 import { addNodeSections } from '../constants/addNodeMenu';
 import { GRAPH_TOOL_LABELS } from '../constants/contextMenu';
 import type { NodeId } from '../types/pipeline';
+import { isNodeLocked } from '../workstation/appFacts';
 import { useListener } from '../workstation/listener';
 import { addBlockedReason, autoArrangeNodes, resetDefaultWiring, toggleNode } from '../workstation/wsGraph';
-import { isNodeActive, isNodeLocked, ui } from '../workstation/wsState';
+import { isNodeActive, ui } from '../workstation/wsState';
 
 const wrapperRef = ref<HTMLElement | null>(null);
 

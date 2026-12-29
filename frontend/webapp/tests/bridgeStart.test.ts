@@ -22,9 +22,12 @@ Object.assign(window, {
   cancelAnimationFrame: () => { frames = []; },
 });
 
-const { bridge, globalState, ui } = await import('../src/workstation/wsState.ts');
+const { recording } = await import('../src/workstation/abRecording.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { liveValues } = await import('../src/workstation/telemetryFeed.ts');
+const { globalState, ui } = await import('../src/workstation/wsState.ts');
 const { STREAM_RETRY_MS } = await import('../src/workstation/telemetryStreamClient.ts');
-const { pollServerState } = await import('../src/workstation/statePoll.ts');
+const { engineHealth, pollServerState } = await import('../src/workstation/statePoll.ts');
 const { checkTelemetryAge, liveTelemetry } = await import('../src/workstation/telemetryAge.ts');
 const { disposeBridge, initBridge } = await import('../src/workstation/wsBridge.ts');
 const { denoiseStore } = await import('../src/workstation/denoiseStore.ts');
@@ -57,7 +60,9 @@ beforeEach(() => {
   waits = new FakeTimers();
   frames = [];
   FakeEventSource.opened = [];
-  Object.assign(bridge, { online: false, isOffline: false, recCount: 0, voiceDelayMs: 0 });
+  Object.assign(connection, { online: false, isOffline: false });
+  recording.recCount = 0;
+  engineHealth.voiceDelayMs = 0;
   ui.toast.message = '';
   ui.toast.visible = false;
   for (const key of [...START_READS, SNAPSHOT]) answers[key] = { data: structuredClone(samples[key].data) };
@@ -67,9 +72,9 @@ beforeEach(() => {
 test('a start reads the devices, the routing and the state, and then listens', async () => {
   assert.equal(await initBridge(), true);
   for (const key of START_READS) assert.equal(sentTo(key).length, 1, key);
-  assert.equal(bridge.online, true);
-  assert.equal(bridge.isHydrating, false);
-  assert.equal(bridge.recCount, 4);
+  assert.equal(connection.online, true);
+  assert.equal(connection.isHydrating, false);
+  assert.equal(recording.recCount, 4);
   assert.equal(globalState.mic, 'Legacy Headset Mic', 'the saved microphone, not the default one');
   assert.deepEqual(repeats.delays(), [DSP_HEALTH_POLL_MS], 'the live values come by stream');
   assert.equal(FakeEventSource.opened.length, 1);
@@ -79,10 +84,10 @@ test('without an app the page says so and asks for nothing more', async () => {
   for (const answer of [{ isLost: true }, { isRefused: true }]) {
     answers['GET /api/health'] = answer;
     assert.equal(await initBridge(), false);
-    assert.equal(bridge.online, false);
-    assert.equal(bridge.isOffline, true);
-    assert.equal(bridge.dspHealth, null);
-    assert.equal(bridge.isHydrating, false);
+    assert.equal(connection.online, false);
+    assert.equal(connection.isOffline, true);
+    assert.equal(engineHealth.dspHealth, null);
+    assert.equal(connection.isHydrating, false);
   }
   assert.equal(sentTo('GET /api/state').length, 0);
   assert.deepEqual(repeats.delays(), []);
@@ -98,20 +103,20 @@ test('a second start leaves one regular poll and one stream', async () => {
 
 test('several packets before the browser draws show only the newest', async () => {
   await initBridge();
-  bridge.latestTelemetry = null;
-  bridge.isOffline = true;
+  liveValues.latestTelemetry = null;
+  connection.isOffline = true;
   sendPacket({ total_dsp_us: 100, output_peak_dbfs: -9 });
   sendPacket({ total_dsp_us: 200, output_peak_dbfs: -6 });
   assert.equal(frames.length, 1);
-  assert.equal(bridge.latestTelemetry, null, 'nothing is shown before the browser draws');
+  assert.equal(liveValues.latestTelemetry, null, 'nothing is shown before the browser draws');
   draw();
-  assert.equal(bridge.dspTimeUs, 200);
-  assert.equal(bridge.outputPeakDb, -6);
-  assert.equal(bridge.isOffline, false);
+  assert.equal(liveValues.dspTimeUs, 200);
+  assert.equal(liveValues.outputPeakDb, -6);
+  assert.equal(connection.isOffline, false);
   sendPacket({});
   draw();
-  assert.equal(bridge.dspTimeUs, 0);
-  assert.ok(bridge.outputPeakDb <= -120, 'no measured level is silence, not 0 dB');
+  assert.equal(liveValues.dspTimeUs, 0);
+  assert.ok(liveValues.outputPeakDb <= -120, 'no measured level is silence, not 0 dB');
 });
 
 test('a lost stream is replaced by asking until packets come again', async () => {
@@ -119,7 +124,7 @@ test('a lost stream is replaced by asking until packets come again', async () =>
   await initBridge();
   lastSource().fail(true);
   await settle();
-  assert.equal(bridge.dspTimeUs, 321);
+  assert.equal(liveValues.dspTimeUs, 321);
   assert.deepEqual(repeats.delays().sort((a, b) => a - b), [TELEMETRY_POLL_MS, DSP_HEALTH_POLL_MS].sort((a, b) => a - b));
   repeats.elapse(TELEMETRY_POLL_MS, false);
   await settle();
@@ -144,7 +149,7 @@ test('the last packet of a stopped engine, sent again and again, grows old', asy
     await settle();
     checkTelemetryAge();
     assert.equal(liveTelemetry.value !== null, timestamp_ns !== packet.timestamp_ns);
-    assert.equal(bridge.isOffline, false, 'the app itself answers');
+    assert.equal(connection.isOffline, false, 'the app itself answers');
   }
 });
 
@@ -179,14 +184,14 @@ test('an app that stops answering leaves nothing it said last, until it answers 
   draw();
   for (const answer of [{ isLost: true }, { isRefused: true }]) {
     await pollFinds(health);
-    assert.deepEqual([bridge.voiceDelayMs, bridge.isOffline], [42, false]);
-    assert.notEqual(bridge.dspHealth, null);
+    assert.deepEqual([engineHealth.voiceDelayMs, connection.isOffline], [42, false]);
+    assert.notEqual(engineHealth.dspHealth, null);
     assert.equal(liveTelemetry.value?.total_dsp_us, 100);
     answers['GET /api/state'] = answer;
     assert.equal(await pollServerState(), false);
-    assert.deepEqual([bridge.voiceDelayMs, bridge.isOffline], [0, true]);
-    assert.deepEqual([bridge.dspHealth, liveTelemetry.value], [null, null]);
-    assert.equal(bridge.online, true, 'changes are still sent and say themselves when they are lost');
+    assert.deepEqual([engineHealth.voiceDelayMs, connection.isOffline], [0, true]);
+    assert.deepEqual([engineHealth.dspHealth, liveTelemetry.value], [null, null]);
+    assert.equal(connection.online, true, 'changes are still sent and say themselves when they are lost');
   }
 });
 
@@ -246,7 +251,7 @@ test('a closed page neither listens nor asks', async () => {
   sendPacket({ total_dsp_us: 900 });
   disposeBridge();
   draw();
-  assert.notEqual(bridge.dspTimeUs, 900);
+  assert.notEqual(liveValues.dspTimeUs, 900);
   assert.equal(lastSource().isClosed, true);
   assert.deepEqual(repeats.delays(), []);
 });

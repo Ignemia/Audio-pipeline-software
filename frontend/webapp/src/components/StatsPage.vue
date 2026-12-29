@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { OUTPUT_ROUTING_POLL_MS } from '../constants/pollingConstants';
+import { connection } from '../workstation/connection';
 import { liveTelemetry } from '../workstation/telemetryAge';
 import type { NodeId } from '../types/pipeline';
 import { usePolling } from '../workstation/polling';
 import { buildStatsTiles } from '../workstation/statsView';
 import { isTightStats } from '../workstation/windowLayout';
 import { loadOutputRouting, outputRouting } from '../workstation/wsOutputRouting';
-import { activeNodes, bridge, nodeStates } from '../workstation/wsState';
+import { activeNodes, nodeStates } from '../workstation/wsState';
 import StatTile from './StatTile.vue';
 
 /** True while the node is on the canvas and not bypassed. */
@@ -21,7 +22,7 @@ const tiles = computed(() =>
   })
 );
 
-usePolling(() => bridge.online && loadOutputRouting(), OUTPUT_ROUTING_POLL_MS);
+usePolling(() => connection.online && loadOutputRouting(), OUTPUT_ROUTING_POLL_MS);
 </script>
 
 <template>

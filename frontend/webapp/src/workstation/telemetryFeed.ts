@@ -1,12 +1,21 @@
 // The live values of the app: by stream, or by asking where that does not work.
+import { reactive } from 'vue';
 import { API_PATHS } from '../constants/apiPaths';
 import { LevelMeterUiConstants } from '../constants/levelMeterUiConstants.ts';
 import { TELEMETRY_POLL_MS } from '../constants/pollingConstants';
+import { setOffline } from './connection';
 import { createPoller } from './polling';
 import { readTelemetryPacket, type TelemetryPacket } from './telemetryPacket';
 import { TelemetryStreamClient } from './telemetryStreamClient';
 import { fetchData } from './wsHttp';
-import { bridge } from './wsState';
+
+/** The newest live values, however old they are; what is shown comes from telemetryAge. Only this module changes them. */
+export const liveValues = reactive({
+  outputPeakDb: null as number | null,
+  dspTimeUs: null as number | null, // what the filters need for one block
+  latestTelemetry: null as TelemetryPacket | null,
+  telemetryAtMs: 0, // performance.now() of the newest packet
+});
 
 const telemetryStream = new TelemetryStreamClient();
 let isPolling = false;
@@ -18,12 +27,12 @@ let packetFrameId: number | null = null;
  * only one with a new time stamp counts as measured now.
  */
 function applyTelemetryPacket(packet: TelemetryPacket): boolean {
-  const isRepeated = packet.timestamp_ns !== undefined && packet.timestamp_ns === bridge.latestTelemetry?.timestamp_ns;
-  bridge.latestTelemetry = packet;
-  if (!isRepeated) bridge.telemetryAtMs = performance.now();
-  bridge.isOffline = false;
-  bridge.outputPeakDb = packet.output_peak_dbfs ?? LevelMeterUiConstants.NO_LEVEL_DBFS;
-  bridge.dspTimeUs = packet.total_dsp_us ?? 0;
+  const isRepeated = packet.timestamp_ns !== undefined && packet.timestamp_ns === liveValues.latestTelemetry?.timestamp_ns;
+  liveValues.latestTelemetry = packet;
+  if (!isRepeated) liveValues.telemetryAtMs = performance.now();
+  setOffline(false);
+  liveValues.outputPeakDb = packet.output_peak_dbfs ?? LevelMeterUiConstants.NO_LEVEL_DBFS;
+  liveValues.dspTimeUs = packet.total_dsp_us ?? 0;
   return true;
 }
 

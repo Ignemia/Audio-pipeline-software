@@ -37,7 +37,8 @@ const { applyMonitorOutput, grantMonitorOutputLabels, initMonitorOutputWatcher, 
 const { applyReplacedSettings } = await import('../src/workstation/applyReplacedSettings.ts');
 const { loadOutputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 const { MONITOR_DEFAULT_LABEL } = await import('../src/constants/monitorOutput.ts');
-const { bridge, globalState, ui } = await import('../src/workstation/wsState.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { globalState, ui } = await import('../src/workstation/wsState.ts');
 
 /** An output of the browser. */
 const output = (deviceId: string, label: string): ListedDevice => ({ kind: 'audiooutput', deviceId, label });
@@ -58,7 +59,7 @@ function clearToast(): void {
 
 beforeEach(async () => {
   resetPage();
-  bridge.online = true;
+  connection.online = true;
   media.listed = [output('default', 'Default - Speakers'), HEADSET, SPEAKERS, { kind: 'audioinput', deviceId: 'id-mic', label: 'Headset' }];
   media.afterGrant = null;
   media.tracksStopped = 0;

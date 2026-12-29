@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { resetPage } from './appHarness.ts';
 
-const { bridge, nodeStates, ui } = await import('../src/workstation/wsState.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { nodeStates, ui } = await import('../src/workstation/wsState.ts');
 const { exportSettings, importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
 const { buildReportChips, buildReportGroups, buildReportNotes } = await import('../src/workstation/importReportView.ts');
 const realDocument = globalThis.document;
@@ -29,7 +30,7 @@ const toast = (): [string, string] => [ui.toast.message, ui.toast.variant];
 
 beforeEach(() => {
   resetPage();
-  bridge.online = true;
+  connection.online = true;
   ui.importReport = null;
   ui.importReportOpen = false;
   Object.assign(ui.toast, { visible: false, message: '', variant: '' });
@@ -88,7 +89,7 @@ test('an import that is live but not saved is shown and not called refused', asy
 });
 
 test('without the server, export and import say that it is not running', async () => {
-  bridge.online = false;
+  connection.online = false;
   const asked = serverAnswers({ success: true });
   for (const act of [exportSettings, () => importSettingsFile(chosen('{}'))]) {
     ui.toast.message = '';

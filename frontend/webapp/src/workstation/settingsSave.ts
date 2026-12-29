@@ -4,22 +4,15 @@ import { CUSTOM_PRESET_ID } from '../constants/overarchingPresets';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import type { InputPortRole } from '../types/pipeline';
 import { numOrNull, record } from './apiValues';
+import { appFacts, isNodeLocked } from './appFacts';
+import { connection } from './connection';
 import { micDeviceIndex } from './micDevices';
 import { savedNotLiveText } from './savedNotLive';
 import { tellChangeLost } from './saveFailure';
 import { showToast } from './toast';
+import { listening } from './wsAudition';
 import { apiCall, dataOf, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
-import {
-  activeNodes,
-  bridge,
-  globalState,
-  graphEdges,
-  isNodeLocked,
-  nodePositions,
-  nodeStates,
-  toDomNodeId,
-  windowSize,
-} from './wsState';
+import { activeNodes, globalState, graphEdges, nodePositions, nodeStates, toDomNodeId, windowSize } from './wsState';
 import { adoptBufferSize } from './wsTransport';
 
 /** The global settings one request can change. */
@@ -36,7 +29,7 @@ export interface GlobalSyncPayload {
 
 /** Save global settings and take over the block size the app answers with. */
 export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<boolean> {
-  if (!bridge.online) return false;
+  if (!connection.online) return false;
   try {
     const { input_device_index: deviceIndex, ...body }: GlobalSyncPayload = payload;
     if (typeof deviceIndex === 'number' && !Number.isNaN(deviceIndex)) Object.assign(body, { input_device_index: deviceIndex });
@@ -80,7 +73,7 @@ export function layoutPositionsPayload(): Record<string, { x: number; y: number 
 
 /** Save card places or window size. */
 export async function syncLayout(payload: Record<string, unknown>): Promise<boolean> {
-  if (!bridge.online || bridge.isHydrating) return false;
+  if (!connection.online || connection.isHydrating) return false;
   try {
     const res = await apiCall('PUT', API_PATHS.layout, payload);
     return isSuccess(res);
@@ -91,7 +84,7 @@ export async function syncLayout(payload: Record<string, unknown>): Promise<bool
 
 /** Save the whole page's settings at once. */
 export async function syncFullSettingsSnapshot(): Promise<boolean> {
-  if (!bridge.online) return false;
+  if (!connection.online) return false;
   try {
     const nodesPayload: Record<string, unknown> = {};
     for (const [nid, st] of Object.entries(nodeStates)) {
@@ -111,9 +104,9 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
     const edges = graphEdges.value
       .filter((e) => !isNodeLocked(e.fromNode) && !isNodeLocked(e.toNode))
       .map((e) => ({ source_id: e.fromNode, target_id: e.toNode, target_port: (e.toPin === 'pin-in-anc' ? 'anc' : 'main') satisfies InputPortRole }));
-    const { mode, selected_node_ids: heardIds } = bridge.activeAudition;
+    const { mode, selected_node_ids: heardIds } = listening.activeAudition;
     const docPayload = {
-      schema_version: bridge.settingsSchemaVersion,
+      schema_version: appFacts.settingsSchemaVersion,
       global: {
         app_mode: globalState.appMode,
         active_overarching: globalState.activeOverarching,

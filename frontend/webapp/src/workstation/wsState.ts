@@ -1,12 +1,10 @@
 // Shared reactive state: node settings, global settings, active nodes, graph edges and
-// positions, the popup working copy and the bridge fields.
+// positions, the open dialog's working copy.
 import { reactive, ref } from 'vue';
 import { compareHash } from '../constants/appTabs';
 import type { HelpKey } from '../constants/clarifications';
-import { MASTER_AUDITION } from '../constants/auditionConstants';
 import {
   DEFAULT_CHAIN,
-  SETTINGS_SCHEMA_FALLBACK_VERSION,
   WIN_BOUNDS,
   createDefaultGlobalState,
   createDefaultGraphEdges,
@@ -14,17 +12,12 @@ import {
   createDefaultNodeStates,
 } from '../constants/pipelineDefaults';
 import type {
-  AuditionState,
-  AudioDeviceItem,
   ConfigMode,
-  EnvironmentState,
   GraphEdge,
   NodeBaseState,
   NodeId,
   NodePositionMap,
 } from '../types/pipeline';
-import type { DspHealthSummary } from './dspHealthSummary';
-import type { TelemetryPacket } from './telemetryPacket';
 
 /** How a toast looks; 'plain' has no colour of its own. */
 export type ToastVariant = 'plain' | 'success' | 'error';
@@ -69,42 +62,6 @@ export const ui = reactive({
   storagePath: 'Not connected',
 });
 
-export const bridge = reactive({
-  online: false,
-  isHydrating: false,
-  monitorEnabled: false,
-  playerPlaying: false,
-  isRecording: false,
-  recStartEpochMs: 0,
-  recLabel: '',
-  recCount: 0,
-  isOffline: true, // until the first answer or packet of the app, and again while it does not answer
-  outputPeakDb: null as number | null,
-  dspTimeUs: null as number | null, // what the filters need for one block
-  voiceDelayMs: 0, // total delay; 0 while it is not known
-  latestTelemetry: null as TelemetryPacket | null,
-  telemetryAtMs: 0, // performance.now() of the newest packet
-  dspHealth: null as DspHealthSummary | null,
-  inputDevices: [] as AudioDeviceItem[],
-  playbackOutputs: [] as AudioDeviceItem[],
-  playbackProblem: '', // why the speakers could not be listed
-  settingsSchemaVersion: SETTINGS_SCHEMA_FALLBACK_VERSION as number,
-  environment: {
-    mode: 'full_workstation',
-    label: 'Full Workstation',
-    implemented_only: false,
-    implemented_nodes: [],
-    locked_nodes: [],
-  } as EnvironmentState,
-  generalMonitorCustom: false,
-  generalMonitorIds: new Set<string>(),
-  keepAecOnMonitor: true,
-  activeAudition: MASTER_AUDITION as AuditionState,
-  auditionGuarded: false, // the echo canceller guards the node that is heard
-  burstPlaying: false,
-  calibrating: false,
-});
-
 export const reviewHref = ref(compareHash());
 
 export { ALL_CANVAS_NODES, CANONICAL_MAIN_CHAIN } from '../constants/pipelineDefaults';
@@ -125,12 +82,6 @@ export function fromDomNodeId(domId: string): NodeId {
 /** True when the node is on the canvas. */
 export function isNodeActive(type: NodeId): boolean {
   return activeNodes.has(type);
-}
-
-/** True when this environment locks the node. */
-export function isNodeLocked(nodeId: string): boolean {
-  const locked = bridge.environment?.locked_nodes;
-  return Array.isArray(locked) && locked.includes(nodeId);
 }
 
 /** Take a microphone over, for the settings and for the Mic Input node. */

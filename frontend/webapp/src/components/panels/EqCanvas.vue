@@ -4,6 +4,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import { EqCurveTypes } from '../../constants/eqCurveTypes';
 import type { NodeBaseState } from '../../types/pipeline';
+import { connection } from '../../workstation/connection';
 import { drawEqCanvas, type EqHandle, type EqPoint } from '../../workstation/eqCanvas';
 import { snapGain } from '../../workstation/eqGeometry';
 import { clampBandFrequency } from '../../workstation/eqMath';
@@ -13,7 +14,6 @@ import { spectrumStatus, spectrumStream } from '../../workstation/spectrumFeed';
 import { outputGainInSpectrum, paintSpectrumLayer } from '../../workstation/spectrumLayer';
 import { spectrumPrefs } from '../../workstation/spectrumPrefs';
 import type { SpectrumFrame } from '../../workstation/spectrumStream';
-import { bridge } from '../../workstation/wsState';
 import { eqResponse, eqResponseFailed } from '../../workstation/eqResponseStore';
 import { flushNodePreview, scheduleNodePreview } from '../../workstation/nodeParamQueue';
 
@@ -44,7 +44,7 @@ function requestSpectrumDraw(): void {
 watch([() => spectrumPrefs.viewAb, () => outputGainInSpectrum(props.nodeState)], requestSpectrumDraw);
 
 const notice = computed(() => plotNotice({
-  online: bridge.online,
+  online: connection.online,
   curveFailed: eqResponseFailed.value,
   showSpectrum: spectrumPrefs.showSpectrum,
   spectrumFailed: spectrumStatus.failed,

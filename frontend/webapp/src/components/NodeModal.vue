@@ -14,8 +14,8 @@ import {
 import { activeTab } from '../workstation/useAppTab';
 import { showsGraph } from '../workstation/viewRules';
 import { isTightDialog } from '../workstation/windowLayout';
-import { bridge, popup, reviewHref } from '../workstation/wsState';
-import { popupRecordLabel, toggleRecord } from '../workstation/wsTransport';
+import { popup, reviewHref } from '../workstation/wsState';
+import { popupRecordLabel, recording, toggleRecord } from '../workstation/abRecording';
 import AppDialog from './AppDialog.vue';
 import EqPresetBar from './EqPresetBar.vue';
 import EqSpectrumSwitches from './EqSpectrumSwitches.vue';
@@ -81,7 +81,7 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
         <button id="popup-bypass-btn" class="ra-btn-bypass-badge" :class="{ 'is-bypassed': popup.tempState?.bypassed }" @click="togglePopupBypass()">
           {{ popup.tempState?.bypassed ? 'Off' : 'On' }}
         </button>
-        <button id="popup-rec-btn" class="ra-live-pill-btn ra-live-rec-btn ra-popup-rec-btn" :class="{ 'is-recording': bridge.isRecording }"
+        <button id="popup-rec-btn" class="ra-live-pill-btn ra-live-rec-btn ra-popup-rec-btn" :class="{ 'is-recording': recording.isRecording }"
           title="Record Raw Mic vs. this monitored node without leaving the popup" @click="toggleRecord()">
           <span class="ra-rec-dot"></span>
           <span id="popup-rec-label">{{ popupRecordLabel }}</span>

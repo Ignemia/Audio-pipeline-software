@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
+import { audioDevices } from '../workstation/audioDevices';
+import { connection } from '../workstation/connection';
 import { unlistedReason, withSavedDevice } from '../workstation/deviceOptions';
 import { micOptionsFor } from '../workstation/micOptions';
 import { settingsDraft, monitorChoiceOf, onSelectGlobalMic } from '../workstation/settingsEdit';
 import { grantMonitorOutputLabels, monitorOutput } from '../workstation/wsMonitorOutput';
 import { outputRouting } from '../workstation/wsOutputRouting';
-import { bridge } from '../workstation/wsState';
 
-const micOptions = computed(() => micOptionsFor(bridge.inputDevices, settingsDraft.mic, outputRouting.devicesRead));
+const micOptions = computed(() => micOptionsFor(audioDevices.inputDevices, settingsDraft.mic, outputRouting.devicesRead));
 const browserMonitorOptions = computed(() => {
   const opts = [{ value: monitorChoiceOf(false, MONITOR_DEFAULT_LABEL), label: 'This page (the speakers Windows is using)' }];
   if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: monitorChoiceOf(false, d.label), label: d.label });
@@ -43,7 +44,7 @@ function onMicChange(ev: Event): void {
       <optgroup label="Through this browser page">
         <option v-for="o in browserMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
       </optgroup>
-      <optgroup v-if="bridge.online" label="Directly from the app (no browser needed)">
+      <optgroup v-if="connection.online" label="Directly from the app (no browser needed)">
         <option v-for="o in serverMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
       </optgroup>
     </select>

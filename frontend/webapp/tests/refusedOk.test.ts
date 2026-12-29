@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, REFUSAL, resetPage, sentTo, settle } from './appHarness.ts';
 
-const { bridge, globalState, popup, ui } = await import('../src/workstation/wsState.ts');
+const { audioDevices } = await import('../src/workstation/audioDevices.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { globalState, popup, ui } = await import('../src/workstation/wsState.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { onSelectGlobalMic, onSelectGlobalOverarching, settingsDraft } = await import('../src/workstation/settingsEdit.ts');
 const { applyNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
@@ -58,8 +60,8 @@ beforeEach(async () => {
   discardSettings();
   await settle();
   resetPage();
-  bridge.online = true;
-  bridge.inputDevices = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
+  connection.online = true;
+  audioDevices.inputDevices = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
   Object.assign(ui.toast, { visible: false, message: '', variant: 'plain' });
 });
 

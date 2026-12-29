@@ -8,8 +8,8 @@ const { applyTelemetryToCard, buildCardView } = await import('../src/workstation
 const { healthPillView, nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip, summarizeDspHealth } = await import('../src/workstation/dspHealthSummary.ts');
 const { denoiseStore } = await import('../src/workstation/denoiseStore.ts');
 const { outputRouting } = await import('../src/workstation/wsOutputRouting.ts');
-const { bridge } = await import('../src/workstation/wsState.ts');
-bridge.isOffline = false;
+const { connection } = await import('../src/workstation/connection.ts');
+connection.isOffline = false;
 
 const state = (values: Record<string, unknown>): NodeBaseState => values as unknown as NodeBaseState;
 
@@ -103,9 +103,9 @@ test('the denoise card says in its own words what the node does', () => {
     const shown = card('denoise', settings);
     assert.deepEqual([shown.badge, shown.rows], [badge, rows], JSON.stringify(node));
   }
-  bridge.isOffline = true;
+  connection.isOffline = true;
   assert.deepEqual(card('denoise', settings).rows, ['DPDFNet-2', '--', '28 dB'], 'an app that is gone has no problem to tell');
-  bridge.isOffline = false;
+  connection.isOffline = false;
   denoiseStore.status = null;
 });
 
@@ -119,9 +119,9 @@ test('the output card tells a stream that runs from one that does not', () => {
   assert.deepEqual([shown().badge, shown().rows[0]], ['NOT CONNECTED', 'CABLE Input']);
   outputRouting.master = { state: 'streaming' } as never;
   assert.equal(shown().badge, 'VIRTUAL IN');
-  bridge.isOffline = true;
+  connection.isOffline = true;
   assert.equal(shown().badge, 'NOT CONNECTED', 'without the app nothing arrives there');
-  bridge.isOffline = false;
+  connection.isOffline = false;
   outputRouting.masterDevice = '';
   outputRouting.master = null;
 });

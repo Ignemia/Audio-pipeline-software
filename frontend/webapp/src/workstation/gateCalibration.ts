@@ -1,4 +1,5 @@
 // Measuring the room for the noise gate.
+import { reactive } from 'vue';
 import { API_PATHS } from '../constants/apiPaths';
 import {
   CALIBRATION_DONE,
@@ -10,9 +11,13 @@ import {
 import { GATE_TELEMETRY } from '../constants/telemetryKeys';
 import { APP_NOT_RUNNING_TOAST, TOAST_LONG_MS } from '../constants/toastConstants';
 import { num, numOrNull, record } from './apiValues';
+import { connection } from './connection';
 import { showToast } from './toast';
 import { apiCall, dataOf, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
-import { bridge, nodeStates, popup } from './wsState';
+import { nodeStates, popup } from './wsState';
+
+/** Whether the room is measured now. Only this module changes it. */
+export const calibration = reactive({ calibrating: false });
 
 /** What the gate says once its calibration is over, or null if it does not end. */
 async function waitForCalibration(durationMs: number): Promise<{ outcome: string; params: Record<string, unknown> } | null> {
@@ -29,11 +34,11 @@ async function waitForCalibration(durationMs: number): Promise<{ outcome: string
 
 /** Measure the room and take the gate levels the app finds. */
 export async function calibrateGateRoomFloor(): Promise<boolean> {
-  if (!bridge.online) {
+  if (!connection.online) {
     showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'calibrate the room'), 'error');
     return false;
   }
-  bridge.calibrating = true;
+  calibration.calibrating = true;
   try {
     const res = await apiCall('POST', `${API_PATHS.nodes}/gate/calibrate`, {});
     if (!isSuccess(res)) {
@@ -62,6 +67,6 @@ export async function calibrateGateRoomFloor(): Promise<boolean> {
     showToast('Room calibration request failed.', 'error');
     return false;
   } finally {
-    bridge.calibrating = false;
+    calibration.calibrating = false;
   }
 }

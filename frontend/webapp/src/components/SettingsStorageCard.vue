@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { TOAST_NORMAL_MS } from '../constants/toastConstants';
+import { connection } from '../workstation/connection';
 import { showToast } from '../workstation/toast';
 import { SettingsTransferConstants } from '../constants/settingsTransfer';
 import { exportSettings, importSettingsFile } from '../workstation/wsSettingsTransfer';
-import { bridge, ui } from '../workstation/wsState';
+import { ui } from '../workstation/wsState';
 import { resetAllSettings } from '../workstation/settingsReset';
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
-const transferTitle = computed(() => (bridge.online ? SettingsTransferConstants.EXPORT_HINT : SettingsTransferConstants.OFFLINE_HINT));
+const transferTitle = computed(() => (connection.online ? SettingsTransferConstants.EXPORT_HINT : SettingsTransferConstants.OFFLINE_HINT));
 
 /** Ask for a settings file, when the app runs. */
 function openImport(): void {
-  if (!bridge.online) {
+  if (!connection.online) {
     showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);
     return;
   }
@@ -43,8 +44,8 @@ function onFileChange(ev: Event): void {
       <span id="settings-storage-path" class="ra-storage-card__path" :title="ui.storagePath">{{ ui.storagePath }}</span>
     </div>
     <div class="ra-storage-card__actions">
-      <button id="btn-export-settings" type="button" class="ra-btn-secondary" :disabled="!bridge.online" :title="transferTitle" @click="exportSettings()">↓ Export Settings</button>
-      <button id="btn-import-settings" type="button" class="ra-btn-secondary" :disabled="!bridge.online" :title="transferTitle" @click="openImport">↑ Import Settings</button>
+      <button id="btn-export-settings" type="button" class="ra-btn-secondary" :disabled="!connection.online" :title="transferTitle" @click="exportSettings()">↓ Export Settings</button>
+      <button id="btn-import-settings" type="button" class="ra-btn-secondary" :disabled="!connection.online" :title="transferTitle" @click="openImport">↑ Import Settings</button>
       <span class="ra-storage-card__line" aria-hidden="true"></span>
       <button type="button" class="ra-btn-secondary is-danger" @click="resetAllSettings()">↺ Reset Defaults</button>
     </div>

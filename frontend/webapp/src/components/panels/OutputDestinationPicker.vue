@@ -2,10 +2,10 @@
 // Task 21-002A: stream the master output into an existing virtual input (default None, D5).
 import { OUTPUT_ROUTING_POLL_MS } from '../../constants/pollingConstants';
 import { computed, ref } from 'vue';
+import { connection } from '../../workstation/connection';
 import { unlistedReason, withSavedDevice } from '../../workstation/deviceOptions';
 import { usePolling } from '../../workstation/polling';
 import { noCableText, outputRouting, refreshDevices, refreshOutputRouting, setMasterDestination, unflagVirtualInput } from '../../workstation/wsOutputRouting';
-import { bridge } from '../../workstation/wsState';
 import HelpBtn from './HelpBtn.vue';
 
 
@@ -56,7 +56,7 @@ async function refresh(): Promise<void> {
   }
 }
 
-usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => bridge.online);
+usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => connection.online);
 </script>
 
 <template>
@@ -65,13 +65,13 @@ usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => bridge.online);
       <span class="ra-param-name-wrap"><span>Stream Into Virtual Input</span><HelpBtn help-key="io_stream" /></span>
       <span class="ra-param-val ra-vout-status" :class="status.cls">{{ status.text }}</span>
     </div>
-    <select v-select-face aria-label="Stream Into Virtual Input" id="output-dest-select" class="ra-param-select" :disabled="!bridge.online" :value="outputRouting.masterDevice" @change="onSelect">
+    <select v-select-face aria-label="Stream Into Virtual Input" id="output-dest-select" class="ra-param-select" :disabled="!connection.online" :value="outputRouting.masterDevice" @change="onSelect">
       <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
     <div class="ra-vout-row">
-      <button type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!bridge.online" @click="outputRouting.addOpen = true">＋ Add a new virtual input…</button>
-      <button id="output-dest-refresh" type="button" class="ra-btn-secondary ra-vout-add-btn" title="Look for devices that were connected after the app started. Audio pauses for a moment." :disabled="!bridge.online || refreshing" @click="refresh">{{ refreshing ? 'Refreshing…' : '↻ Refresh devices' }}</button>
-      <button v-if="canReconnect" id="output-dest-reconnect" type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!bridge.online" @click="reconnect">↻ Reconnect</button>
+      <button type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!connection.online" @click="outputRouting.addOpen = true">＋ Add a new virtual input…</button>
+      <button id="output-dest-refresh" type="button" class="ra-btn-secondary ra-vout-add-btn" title="Look for devices that were connected after the app started. Audio pauses for a moment." :disabled="!connection.online || refreshing" @click="refresh">{{ refreshing ? 'Refreshing…' : '↻ Refresh devices' }}</button>
+      <button v-if="canReconnect" id="output-dest-reconnect" type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!connection.online" @click="reconnect">↻ Reconnect</button>
       <span v-if="outputRouting.virtualOutputs.length === 0 && !isMissing" class="ra-vout-hint">{{ noCableText() }}</span>
     </div>
     <div v-if="isMissing" class="ra-vout-hint">Nothing is being sent. Connect the device, then press “↻ Refresh devices”.</div>

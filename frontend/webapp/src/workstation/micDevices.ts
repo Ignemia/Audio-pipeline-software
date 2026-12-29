@@ -1,11 +1,11 @@
 // What the app's list of microphones says about one of them.
 import type { AudioDeviceItem } from '../types/pipeline';
 import { num } from './apiValues';
-import { bridge } from './wsState';
+import { audioDevices } from './audioDevices';
 
 /** The microphone with this name; undefined when it is not listed. */
 function listedMic(name: string): AudioDeviceItem | undefined {
-  return bridge.inputDevices.find((device) => device.name === name);
+  return audioDevices.inputDevices.find((device) => device.name === name);
 }
 
 /** The app's number of a microphone; null when it is not listed. */

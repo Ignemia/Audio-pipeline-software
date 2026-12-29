@@ -3,17 +3,19 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { answers, holdNext, REFUSAL, requests, resetPage, settle, writes } from './appHarness.ts';
 
-const { bridge, globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
+const { audioDevices } = await import('../src/workstation/audioDevices.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { askOnFirstStart, skipProfiles, profileStore } = await import('../src/workstation/profilesStore.ts');
 const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
 const { cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { handleInputMicChange } = await import('../src/workstation/micInputDialog.ts');
-const { calibrateGateRoomFloor } = await import('../src/workstation/gateCalibration.ts');
+const { calibrateGateRoomFloor, calibration } = await import('../src/workstation/gateCalibration.ts');
 const realTimeout = window.setTimeout;
 
 beforeEach(() => {
   resetPage();
-  bridge.online = true;
+  connection.online = true;
   profileStore.open = false;
   profileStore.current = '';
   Object.assign(ui.toast, { visible: false, message: '', variant: '' });
@@ -60,7 +62,7 @@ test('a settings notice is shown once, a new one again, and always without stora
 });
 
 test('Cancel in Mic Input puts the microphone and the buffer size back', async () => {
-  bridge.inputDevices = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
+  audioDevices.inputDevices = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
   globalState.mic = 'Old mic';
   globalState.buffer = '256';
   nodeStates.input.dev = 'Old mic';
@@ -79,7 +81,7 @@ test('Cancel in Mic Input puts the microphone and the buffer size back', async (
 });
 
 test('Cancel after going back to the first microphone also puts the buffer size back', async () => {
-  bridge.inputDevices = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
+  audioDevices.inputDevices = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
   Object.assign(globalState, { mic: 'Old mic', buffer: '256' });
   nodeStates.input.dev = 'Old mic';
   openNodePopup('input');
@@ -119,7 +121,7 @@ test('a room calibration takes the measured thresholds to the gate and to its op
   assert.deepEqual([nodeStates.gate.thresh, nodeStates.gate.closeThresh], [-52, -58]);
   assert.deepEqual([popup.tempState?.thresh, popup.tempState?.closeThresh], [-52, -58]);
   assert.equal(ui.toast.message, 'Room calibrated: Open -52.0 dB / Close -58.0 dB');
-  assert.equal(bridge.calibrating, false);
+  assert.equal(calibration.calibrating, false);
   cancelNodePopup();
 });
 
@@ -130,7 +132,7 @@ test('a room calibration without a result says so and keeps the old levels', asy
     assert.equal(await calibrateGateRoomFloor(), false);
     assert.match(ui.toast.message, reason);
     assert.equal(nodeStates.gate.thresh, -52);
-    assert.equal(bridge.calibrating, false);
+    assert.equal(calibration.calibrating, false);
   }
 });
 
@@ -141,8 +143,8 @@ test('a room calibration that cannot run says so', async () => {
   globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
   assert.equal(await calibrateGateRoomFloor(), false);
   assert.equal(ui.toast.message, 'Room calibration request failed.');
-  bridge.online = false;
+  connection.online = false;
   assert.equal(await calibrateGateRoomFloor(), false);
   assert.match(ui.toast.message, /^The app is not running\. Start it to calibrate the room\.$/);
-  assert.equal(bridge.calibrating, false);
+  assert.equal(calibration.calibrating, false);
 });

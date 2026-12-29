@@ -1,7 +1,8 @@
 // The switches of a node dialog: sent one after the other, and a refused one goes back alone.
 import type { NodeBaseState, NodeId } from '../types/pipeline';
+import { connection } from './connection';
 import { scheduleNodePreview, syncNodeParams } from './nodeParamQueue';
-import { bridge, deepCopy, popup, redrawPopup } from './wsState';
+import { deepCopy, popup, redrawPopup } from './wsState';
 
 /** The switches of one dialog that still wait for an answer. */
 interface ToggleQueue {
@@ -38,7 +39,7 @@ async function sendToggle(type: NodeId, nodeState: NodeBaseState, key: string, v
     queue.accepted.set(key, value);
     return;
   }
-  if (!bridge.online) return;
+  if (!connection.online) return;
   if (left === 0 && nodeState[key] === value) {
     const accepted = queue.accepted.get(key);
     if (accepted === undefined) delete nodeState[key];

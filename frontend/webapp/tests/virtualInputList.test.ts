@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answers, resetPage } from './appHarness.ts';
 
-const { bridge } = await import('../src/workstation/wsState.ts');
+const { audioDevices } = await import('../src/workstation/audioDevices.ts');
 const { loadOutputRouting, loadServerDevices, noCableText, noPlaybackText, outputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 
 test('an empty device list says whether it is still read, failed or really empty', async () => {
@@ -33,9 +33,9 @@ test('speakers that cannot be read keep the last list and give the reason', asyn
   resetPage();
   answers['GET /api/devices'] = { data: { playback_outputs: [{ endpoint_id: 'a', name: 'Headset' }] } };
   await loadServerDevices();
-  assert.equal(bridge.playbackProblem, '');
+  assert.equal(audioDevices.playbackProblem, '');
   answers['GET /api/devices'] = { data: { playback_problem: 'Windows could not list the speakers' } };
   await loadServerDevices();
-  assert.equal(bridge.playbackOutputs.length, 1);
-  assert.equal(bridge.playbackProblem, 'Windows could not list the speakers');
+  assert.equal(audioDevices.playbackOutputs.length, 1);
+  assert.equal(audioDevices.playbackProblem, 'Windows could not list the speakers');
 });

@@ -4,7 +4,10 @@ import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { CANVAS_MARGIN_PX, DRAG_CLICK_GUARD_MS, WIRE_TITLE } from '../constants/canvasConstants';
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { InputPin, NodeId, NodePosition, PinId } from '../types/pipeline';
-import { getAppliedMonitorNodeIds, toggleGeneralMonitorNode } from '../workstation/wsAudition';
+import { isNodeLocked } from '../workstation/appFacts';
+import { connection } from '../workstation/connection';
+import { engineHealth } from '../workstation/statePoll';
+import { getAppliedMonitorNodeIds, listening, toggleGeneralMonitorNode } from '../workstation/wsAudition';
 import { showToast } from '../workstation/toast';
 import { nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip } from '../workstation/dspHealthSummary';
 import { closeContextMenu, contextMenu, openContextMenu, runMenuAction } from '../workstation/contextMenu';
@@ -20,10 +23,8 @@ import { openNodePopup } from '../workstation/wsPopup';
 import {
   activeNodes,
   ALL_CANVAS_NODES,
-  bridge,
   globalState,
   graphEdges,
-  isNodeLocked,
   nodePositions,
   nodeStates,
   popup,
@@ -69,7 +70,7 @@ const nodePinMap = computed(() => {
   return out;
 });
 const wiredInputs = computed(() => wiredInputPins(nodePinMap.value, graphEdges.value));
-const healthSummary = computed(() => bridge.dspHealth);
+const healthSummary = computed(() => engineHealth.dspHealth);
 const appliedMonitor = computed(() => getAppliedMonitorNodeIds());
 const cards = computed(() =>
   ALL_CANVAS_NODES.map((id) => {
@@ -272,7 +273,7 @@ function onContainerPointerDown(ev: PointerEvent): void {
     window.setTimeout(() => {
       ui.justDraggedNode = false;
     }, DRAG_CLICK_GUARD_MS);
-    if (persist && !bridge.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
+    if (persist && !connection.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
   };
   stopActivePointer = startPointerDrag(ev, {
     /** Move the card with the pointer. */
@@ -373,7 +374,7 @@ onBeforeUnmount(() => {
         :locked="isNodeLocked(c.id)"
         :monitored="appliedMonitor.has(c.id)"
         :selected="ui.selectedNodeId === c.id"
-        :multi-selected="bridge.generalMonitorCustom && !popup.nodeType && bridge.generalMonitorIds.has(c.id)"
+        :multi-selected="listening.generalMonitorCustom && !popup.nodeType && listening.generalMonitorIds.has(c.id)"
         :bypassed="Boolean(nodeStates[c.id].bypassed)"
         :dragging="draggingId === c.id"
         :fault-state="c.fault"

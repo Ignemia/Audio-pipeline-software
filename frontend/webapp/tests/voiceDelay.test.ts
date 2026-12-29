@@ -8,16 +8,17 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
-const { bridge } = await import('../src/workstation/wsState.ts');
-const { pollServerState } = await import('../src/workstation/statePoll.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { engineHealth, pollServerState } = await import('../src/workstation/statePoll.ts');
 const { delayHelp, NO_VALUE } = await import('../src/workstation/statsView.ts');
 const { voiceDelayText } = await import('../src/workstation/statusBarTexts.ts');
 
 test('a delay that can no longer be read becomes a dash', async () => {
   globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
-  Object.assign(bridge, { online: true, voiceDelayMs: 93 });
+  connection.online = true;
+  engineHealth.voiceDelayMs = 93;
   assert.equal(await pollServerState(), false);
-  assert.equal(voiceDelayText(bridge.voiceDelayMs), NO_VALUE);
+  assert.equal(voiceDelayText(engineHealth.voiceDelayMs), NO_VALUE);
 });
 
 test('without a streaming virtual input the number is called incomplete', () => {

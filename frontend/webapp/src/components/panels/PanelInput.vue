@@ -4,11 +4,12 @@ import { computed } from 'vue';
 import { LOW_QUALITY_MIC_HINT } from '../../constants/micConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
+import { audioDevices } from '../../workstation/audioDevices';
 import { isLowQualityMic, micOptionsFor } from '../../workstation/micOptions';
 import { handleInputMicChange } from '../../workstation/micInputDialog';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import { outputRouting } from '../../workstation/wsOutputRouting';
-import { bridge, globalState } from '../../workstation/wsState';
+import { globalState } from '../../workstation/wsState';
 import AecSoloGuardBanner from './AecSoloGuardBanner.vue';
 import HelpBtn from './HelpBtn.vue';
 import IoLiveMeter from './IoLiveMeter.vue';
@@ -24,8 +25,8 @@ const phaseInv = computed(() => Boolean(props.nodeState.phaseInvert));
 const selectedMic = computed(() =>
   typeof props.nodeState.dev === 'string' && props.nodeState.dev.trim() ? props.nodeState.dev.trim() : globalState.mic || ''
 );
-const micOptions = computed(() => micOptionsFor(bridge.inputDevices, selectedMic.value, outputRouting.devicesRead));
-const isLowQuality = computed(() => isLowQualityMic(bridge.inputDevices.find((dev) => dev.name === selectedMic.value)));
+const micOptions = computed(() => micOptionsFor(audioDevices.inputDevices, selectedMic.value, outputRouting.devicesRead));
+const isLowQuality = computed(() => isLowQualityMic(audioDevices.inputDevices.find((dev) => dev.name === selectedMic.value)));
 const micBadge = computed(() => (selectedMic.value ? selectedMic.value.split(' ').slice(0, 3).join(' ') : 'No Device'));
 const gain = computed(() => gainSlider('Microphone Input Gain', num(props.nodeState.trim, 0.0)));
 const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothMs, 5.0)));

@@ -7,8 +7,7 @@ import { numOrNull } from '../../workstation/apiValues';
 import { gateMetrics, levelPercent } from '../../workstation/liveTelemetry';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { liveTelemetry } from '../../workstation/telemetryAge';
-import { bridge } from '../../workstation/wsState';
-import { calibrateGateRoomFloor } from '../../workstation/gateCalibration';
+import { calibrateGateRoomFloor, calibration } from '../../workstation/gateCalibration';
 
 const props = defineProps<{ nodeState: NodeBaseState }>();
 const settings = computed(() => settingsOf('gate', props.nodeState));
@@ -99,8 +98,8 @@ const stateText = computed(() => {
     </div>
     <div class="ra-gate-live-foot">
       <span>Ambient Room Floor: <strong id="gate-live-floor-db">{{ live && live.floorDb !== null ? `${live.floorDb.toFixed(1)} dBFS` : '-- dBFS' }}</strong></span>
-      <button id="btn-gate-calibrate" type="button" class="ra-btn-gate-calibrate" :disabled="bridge.calibrating" @click="calibrateGateRoomFloor()">
-        {{ bridge.calibrating ? 'Calibrating room (1.5s)...' : 'Calibrate Room Floor (1.5s)' }}
+      <button id="btn-gate-calibrate" type="button" class="ra-btn-gate-calibrate" :disabled="calibration.calibrating" @click="calibrateGateRoomFloor()">
+        {{ calibration.calibrating ? 'Calibrating room (1.5s)...' : 'Calibrate Room Floor (1.5s)' }}
       </button>
     </div>
   </div>

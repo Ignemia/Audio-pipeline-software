@@ -1,10 +1,10 @@
 // How a change of the graph and the server stay in step.
-import { bridge } from './wsState';
+import { connection } from './connection';
 
 /** Make the change only once the server took it. Without a server the page holds the only copy. */
 export async function applyWhenSaved(save: () => Promise<boolean>, apply: () => void): Promise<boolean> {
   const isSaved = await save();
-  if (!isSaved && bridge.online) return false;
+  if (!isSaved && connection.online) return false;
   apply();
   return true;
 }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, resetPage, settle } from './appHarness.ts';
 
-const { bridge, nodeStates, ui } = await import('../src/workstation/wsState.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { nodeStates, ui } = await import('../src/workstation/wsState.ts');
 const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
 const { syncFullSettingsSnapshot } = await import('../src/workstation/settingsSave.ts');
 
@@ -12,7 +13,7 @@ const NOT_LIVE = 'The settings were saved, but the sound does not use all of the
 
 beforeEach(() => {
   resetPage();
-  bridge.online = true;
+  connection.online = true;
   nodeStates.gate.thresh = -20;
   Object.assign(ui.toast, { visible: false, message: '', variant: 'plain' });
 });

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { requests, settle, writes } from './appHarness.ts';
 
-const { bridge, nodeStates, popup } = await import('../src/workstation/wsState.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { nodeStates, popup } = await import('../src/workstation/wsState.ts');
 const { cancelNodePreview, flushNodePreview } = await import('../src/workstation/nodeParamQueue.ts');
 const { choosePitch, choosePreset, deletePreset, eqPresetState, errorPlace, loadEqLibrary, loadVoicePreset, renamePreset, saveAsPreset, setPresetHidden } = await import('../src/workstation/eqPresetStore.ts');
 
@@ -43,7 +44,7 @@ afterEach(async () => {
   requests.length = 0;
   globalThis.fetch = harnessFetch;
   eqPresetState.chosenPitch = null;
-  bridge.online = true;
+  connection.online = true;
   popup.nodeType = null;
   popup.tempState = null;
   popup.snapshot = null;
@@ -61,7 +62,7 @@ test('a delete that ends after the popup was opened again still forgets the pres
     saved = ['p-2'];
     return envelope(libraryWith(saved));
   });
-  bridge.online = true;
+  connection.online = true;
   /** Open the equalizer popup. */
   const open = (): void => {
     popup.nodeType = 'eq';
@@ -135,7 +136,7 @@ test('an all-filter preset loads its voice preset in the pitch in use, or leaves
   serveLibrary(async () => { throw new Error('down'); });
   assert.equal(await loadVoicePreset(state as never, 'flat'), false);
   assert.deepEqual([state._activePreset, state.gains], ['radio:high', [3, 3, 3]]);
-  bridge.online = false;
+  connection.online = false;
   let calledOffline = false;
   serveLibrary(async () => { calledOffline = true; return envelope(library); });
   assert.equal(await loadVoicePreset(state as never, 'radio'), false);
@@ -210,7 +211,7 @@ test('a chosen preset and a chosen pitch are sent as live previews', async () =>
   const curves = { general: [2, 2, 2], high: [3, 3, 3] };
   library.presets.push({ id: 'radio', title: 'Radio Host', note: '', hidden: false, curves } as never);
   serveLibrary(async () => envelope(library));
-  bridge.online = true;
+  connection.online = true;
   popup.nodeType = 'eq';
   popup.tempState = equalizer() as never;
   await loadEqLibrary();

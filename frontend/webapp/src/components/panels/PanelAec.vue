@@ -3,17 +3,18 @@ import { computed } from 'vue';
 import { AecUiConstants } from '../../constants/aecUiConstants';
 import { DEFAULT_SPEAKER_ID } from '../../constants/pipelineDefaults';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { audioDevices } from '../../workstation/audioDevices';
 import { deviceText } from '../../workstation/deviceText';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { handleAecStrengthInput } from '../../workstation/aecDialog';
 import { applyPopupToggle } from '../../workstation/wsPopup';
-import { bridge } from '../../workstation/wsState';
 import AecDiagCard from './AecDiagCard.vue';
 import HelpBtn from './HelpBtn.vue';
 import ParamSlider from './ParamSlider.vue';
 import { nodeSlider } from './sliderSpec';
 import SubTabs from './SubTabs.vue';
 import { inputValue } from '../../workstation/inputEvents';
+import { liveMonitor } from '../../workstation/wsTransport';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
@@ -26,7 +27,7 @@ const divGuard = computed(() => settings.value.divergenceGuard);
 const refDev = computed(() => settings.value.refDevice || DEFAULT_SPEAKER_ID);
 
 const refOptions = computed(() =>
-  bridge.playbackOutputs.map((dev) => {
+  audioDevices.playbackOutputs.map((dev) => {
     const id = String(dev.endpoint_id || '');
     return { id, label: deviceText(String(dev.name || id), Number(dev.sample_rate), dev.is_default) };
   })
@@ -107,7 +108,7 @@ const suppressionSliders = computed(() => [
 
 <template>
   <div v-if="!adv" class="ra-param-grid">
-    <div v-if="cancelLoop && bridge.monitorEnabled" id="aec-loop-warning" class="ra-aec-loop-warning">
+    <div v-if="cancelLoop && liveMonitor.monitorEnabled" id="aec-loop-warning" class="ra-aec-loop-warning">
       <span><strong>Heads up:</strong> Live Browser Monitor routes your mic to Windows speakers, which WASAPI loopback hears as echo. Use headphones or A/B Recording to test speaker AEC cleanly.</span>
     </div>
     <SubTabs :type="type" :adv="adv">
@@ -130,7 +131,7 @@ const suppressionSliders = computed(() => [
           <select v-select-face aria-label="Speaker Loopback Reference Device" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="nodeState.refDevice = inputValue($event)">
             <option :value="DEFAULT_SPEAKER_ID" :selected="refDev === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>
             <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
-            <option v-if="bridge.playbackProblem" disabled>{{ bridge.playbackProblem }}</option>
+            <option v-if="audioDevices.playbackProblem" disabled>{{ audioDevices.playbackProblem }}</option>
           </select>
         </div>
         <div class="ra-param-card ra-param-card--wide">
@@ -184,7 +185,7 @@ const suppressionSliders = computed(() => [
           <select v-select-face aria-label="Speaker Loopback Endpoint" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="nodeState.refDevice = inputValue($event)">
             <option :value="DEFAULT_SPEAKER_ID" :selected="refDev === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>
             <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
-            <option v-if="bridge.playbackProblem" disabled>{{ bridge.playbackProblem }}</option>
+            <option v-if="audioDevices.playbackProblem" disabled>{{ audioDevices.playbackProblem }}</option>
           </select>
         </div>
         <div class="ra-param-card">

@@ -18,6 +18,7 @@ import StatsPage from './components/StatsPage.vue';
 import TestEnvironmentBar from './components/TestEnvironmentBar.vue';
 import { WIN_BOUNDS } from './constants/pipelineDefaults';
 import { RESIZE_HANDLES } from './constants/windowLayout';
+import { appFacts } from './workstation/appFacts';
 import { askOnFirstStart, skipProfiles, profileStore } from './workstation/profilesStore';
 import { discardSettings, enterSettings } from './workstation/settingsSession';
 import { showSettingsNotice } from './workstation/settingsNotice';
@@ -30,11 +31,11 @@ import { disposeBridge, initBridge } from './workstation/wsBridge';
 import { outputRouting } from './workstation/wsOutputRouting';
 import { closeHelp } from './workstation/helpBox';
 import { cancelNodePopup } from './workstation/wsPopup';
-import { bridge, ui, windowSize } from './workstation/wsState';
+import { ui, windowSize } from './workstation/wsState';
 
 const { isResizing, startResize } = useWindowResize();
 useTelemetryAge();
-const isTestEnv = computed(() => Boolean(bridge.environment.implemented_only));
+const isTestEnv = computed(() => Boolean(appFacts.environment.implemented_only));
 let stopTabWatch: WatchStopHandle | null = null;
 let isUnmounted = false;
 

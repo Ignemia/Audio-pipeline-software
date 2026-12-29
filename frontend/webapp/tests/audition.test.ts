@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { answers, holdNext, resetPage, sentTo, settle } from './appHarness.ts';
 
-const { activeNodes, bridge, graphEdges, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
+const { appFacts } = await import('../src/workstation/appFacts.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { listening } = await import('../src/workstation/wsAudition.ts');
+const { liveMonitor } = await import('../src/workstation/wsTransport.ts');
+const { activeNodes, graphEdges, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const audition = await import('../src/workstation/wsAudition.ts');
 const { cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { DEFAULT_CHAIN } = await import('../src/constants/pipelineDefaults.ts');
@@ -12,7 +16,7 @@ const { LOCKED_NODE_TEXT } = await import('../src/constants/testEnvironment.ts')
 const AUDITION = 'POST /api/audition';
 const MASTER = { mode: 'output', selected_node_ids: ['output'] };
 const WIRED = ['input', 'gate', 'hpf', 'output'];
-const originalEnvironment = bridge.environment;
+const originalEnvironment = appFacts.environment;
 
 /** Wire these nodes one after another. */
 function wire(...ids: string[]): void {
@@ -23,18 +27,18 @@ function wire(...ids: string[]): void {
 
 /** Lock nodes as an environment without them does. */
 function lock(...ids: string[]): void {
-  bridge.environment = { ...originalEnvironment, locked_nodes: ids } as typeof bridge.environment;
+  appFacts.environment = { ...originalEnvironment, locked_nodes: ids } as typeof appFacts.environment;
 }
 
-const heard = (): unknown => ({ ...bridge.activeAudition, selected_node_ids: [...bridge.activeAudition.selected_node_ids] });
+const heard = (): unknown => ({ ...listening.activeAudition, selected_node_ids: [...listening.activeAudition.selected_node_ids] });
 
 beforeEach(async () => {
   cancelNodePopup();
   await settle();
   resetPage();
-  bridge.online = true;
-  bridge.monitorEnabled = false;
-  bridge.keepAecOnMonitor = true;
+  connection.online = true;
+  liveMonitor.monitorEnabled = false;
+  listening.keepAecOnMonitor = true;
   activeNodes.clear();
   for (const id of DEFAULT_CHAIN) activeNodes.add(id);
   Object.assign(nodeStates.aec, { bypassed: false, cancelSpeakerLoop: true });
@@ -45,7 +49,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  bridge.environment = originalEnvironment;
+  appFacts.environment = originalEnvironment;
 });
 
 test('the master chain is what is wired between microphone and output, in signal order', () => {
@@ -78,7 +82,7 @@ test('taking one node out sends the others in signal order, and adding it goes b
   await settle();
   assert.deepEqual(sentTo(AUDITION).at(-1), { selected_node_ids: ['output'] });
   assert.deepEqual(heard(), MASTER);
-  assert.equal(bridge.generalMonitorCustom, false);
+  assert.equal(listening.generalMonitorCustom, false);
 });
 
 test('a locked node and one that is not on the canvas cannot be heard', async () => {
@@ -113,7 +117,7 @@ test('microphone and output have their own way of being heard alone', () => {
 });
 
 test('while the monitor plays, the echo canceller stays in front of a single node', async () => {
-  bridge.monitorEnabled = true;
+  liveMonitor.monitorEnabled = true;
   wire('input', 'aec', 'gate', 'output');
   audition.enterPopupAudition('gate');
   assert.deepEqual(heard(), { mode: 'multi', selected_node_ids: ['input', 'aec', 'gate'] });
@@ -127,10 +131,10 @@ test('while the monitor plays, the echo canceller stays in front of a single nod
 test('the echo guard is off without the monitor, for the canceller itself, and when it is not wanted', () => {
   const isGuarded = (type: 'gate' | 'aec' | 'output'): boolean => {
     audition.enterPopupAudition(type);
-    return bridge.auditionGuarded;
+    return listening.auditionGuarded;
   };
   assert.equal(isGuarded('gate'), false);
-  bridge.monitorEnabled = true;
+  liveMonitor.monitorEnabled = true;
   assert.deepEqual([isGuarded('gate'), isGuarded('aec'), isGuarded('output')], [true, false, false]);
   nodeStates.aec.bypassed = true;
   assert.equal(isGuarded('gate'), false);
@@ -140,9 +144,9 @@ test('the echo guard is off without the monitor, for the canceller itself, and w
   nodeStates.aec.cancelSpeakerLoop = true;
   popup.nodeType = 'gate';
   audition.toggleKeepAecOnMonitor(false);
-  assert.equal(bridge.auditionGuarded, false);
+  assert.equal(listening.auditionGuarded, false);
   audition.toggleKeepAecOnMonitor(true);
-  assert.equal(bridge.auditionGuarded, true);
+  assert.equal(listening.auditionGuarded, true);
 });
 
 test('a late answer does not replace a newer choice', async () => {
@@ -176,12 +180,12 @@ test('a choice the app does not take is taken back and told', async () => {
     audition.toggleGeneralMonitorNode('hpf');
     assert.notDeepEqual(heard(), before);
     await settle();
-    assert.deepEqual([heard(), [...bridge.generalMonitorIds]], [before, ['input', 'hpf', 'output']]);
+    assert.deepEqual([heard(), [...listening.generalMonitorIds]], [before, ['input', 'hpf', 'output']]);
     assert.match(ui.toast.message, answer.isLost ? /^What you hear was not changed\. ./ : /No such node\.$/);
     assert.equal(ui.toast.variant, 'error');
     audition.resetAuditionToMaster();
     await settle();
-    assert.deepEqual([heard(), bridge.generalMonitorCustom], [before, true]);
+    assert.deepEqual([heard(), listening.generalMonitorCustom], [before, true]);
   }
 });
 
@@ -205,13 +209,13 @@ test('a refused or lost request keeps the state', async () => {
 
 test('the state of the app is taken over: a selection, one node, and nonsense', () => {
   audition.syncAuditionStateFromServer({ mode: 'multi', selected_node_ids: ['input', 'hpf'] });
-  assert.deepEqual([heard(), [...bridge.generalMonitorIds]], [{ mode: 'multi', selected_node_ids: ['input', 'hpf'] }, ['input', 'hpf']]);
-  assert.equal(bridge.generalMonitorCustom, true);
+  assert.deepEqual([heard(), [...listening.generalMonitorIds]], [{ mode: 'multi', selected_node_ids: ['input', 'hpf'] }, ['input', 'hpf']]);
+  assert.equal(listening.generalMonitorCustom, true);
   audition.syncAuditionStateFromServer({ mode: 'solo', selected_node_ids: ['gate'] });
-  assert.deepEqual([heard(), ui.selectedNodeId, bridge.generalMonitorCustom], [{ mode: 'solo', selected_node_ids: ['gate'] }, 'gate', false]);
+  assert.deepEqual([heard(), ui.selectedNodeId, listening.generalMonitorCustom], [{ mode: 'solo', selected_node_ids: ['gate'] }, 'gate', false]);
   assert.equal(audition.syncAuditionStateFromServer({ mode: 'solo' }), false);
   audition.syncAuditionStateFromServer({ mode: 'everything', selected_node_ids: ['output'] });
-  assert.equal(bridge.activeAudition.mode, 'output');
+  assert.equal(listening.activeAudition.mode, 'output');
 });
 
 test('a node that leaves the canvas leaves the selection too', async () => {

@@ -5,10 +5,11 @@ import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import { WIN_BOUNDS } from '../constants/pipelineDefaults';
 import { TEST_ENVIRONMENT_NAME } from '../constants/testEnvironment';
 import type { HardwareTier } from '../types/pipeline';
+import { appFacts } from '../workstation/appFacts';
 import { openAppTab } from '../workstation/useAppTab';
 import { cycleHardwareTier, setHardwareTier } from '../workstation/hardwareTier';
 import { setWindowSize } from '../workstation/windowLayout';
-import { bridge, globalState, windowSize } from '../workstation/wsState';
+import { globalState, windowSize } from '../workstation/wsState';
 import ChoiceRow from './ChoiceRow.vue';
 
 const SIZES = [
@@ -35,7 +36,7 @@ function pickSize(id: string): void {
 }
 const tierLabel = computed(() => TIERS.find((option) => option.tier === globalState.hardwareTier)?.label ?? 'High-Tier Rig');
 const presetLabel = computed(() => OVERARCHING_PRESETS[globalState.activeOverarching]?.label ?? OVERARCHING_PRESETS.close_balanced.label);
-const envLabel = computed(() => bridge.environment.label || TEST_ENVIRONMENT_NAME);
+const envLabel = computed(() => appFacts.environment.label || TEST_ENVIRONMENT_NAME);
 </script>
 
 <template>

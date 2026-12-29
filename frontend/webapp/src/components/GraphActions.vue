@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { bridge } from '../workstation/wsState';
-import { monitorButton, recordLabel, toggleMonitor, toggleRecord } from '../workstation/wsTransport';
+import { recording, recordLabel, toggleRecord } from '../workstation/abRecording';
+import { monitorButton, toggleMonitor } from '../workstation/wsTransport';
 
 </script>
 
@@ -25,12 +25,12 @@ import { monitorButton, recordLabel, toggleMonitor, toggleRecord } from '../work
       id="btn-live-record"
       type="button"
       class="ra-round-btn"
-      :class="{ 'is-recording': bridge.isRecording }"
+      :class="{ 'is-recording': recording.isRecording }"
       :aria-label="recordLabel"
       title="Record the raw microphone and the selected sound side by side"
       @click="toggleRecord()"
     >
-      <span v-show="bridge.isRecording" id="live-record-label" class="ra-round-btn__label">{{ recordLabel }}</span>
+      <span v-show="recording.isRecording" id="live-record-label" class="ra-round-btn__label">{{ recordLabel }}</span>
       <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none">
         <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.9"></circle>
         <circle cx="12" cy="12" r="4.5" class="ra-round-btn__rec"></circle>

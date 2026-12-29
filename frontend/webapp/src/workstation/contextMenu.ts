@@ -3,10 +3,11 @@ import { reactive } from 'vue';
 import { menuItemsFor, type CanvasMenuAction, type MenuAction, type MenuItem, type MenuTarget, type NodeMenuAction } from '../constants/contextMenu';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import type { NodeId } from '../types/pipeline';
+import { isNodeLocked } from './appFacts';
 import { getAppliedMonitorNodeIds, toggleGeneralMonitorNode } from './wsAudition';
 import { autoArrangeNodes, disconnectNode, removeNode, resetDefaultWiring, setNodeBypassed } from './wsGraph';
 import { openNodePopup } from './wsPopup';
-import { graphEdges, isNodeLocked, nodeStates, ui } from './wsState';
+import { graphEdges, nodeStates, ui } from './wsState';
 
 export const contextMenu = reactive<{ target: MenuTarget | null; items: MenuItem[]; x: number; y: number }>({
   target: null, items: [], x: 0, y: 0,

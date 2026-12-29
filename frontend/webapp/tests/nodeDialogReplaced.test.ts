@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, requests, resetPage, settle, writes, type SentRequest } from './appHarness.ts';
 
-const { bridge, globalState, nodeStates, popup } = await import('../src/workstation/wsState.ts');
+const { audioDevices } = await import('../src/workstation/audioDevices.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { globalState, nodeStates, popup } = await import('../src/workstation/wsState.ts');
 const { loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
@@ -77,8 +79,8 @@ beforeEach(async () => {
   discardSettings();
   await settle();
   resetPage();
-  bridge.online = true;
-  bridge.inputDevices = MICS;
+  connection.online = true;
+  audioDevices.inputDevices = MICS;
   globalState.mic = 'Old mic';
   globalState.appMode = 'basic';
   answers['GET /api/devices'] = { data: { inputs: MICS } };

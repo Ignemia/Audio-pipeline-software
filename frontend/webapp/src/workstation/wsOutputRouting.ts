@@ -4,11 +4,10 @@ import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
 import { unreadText, type ReadOutcome } from './deviceOptions';
+import { takeAudioDevices } from './audioDevices';
 import { showToast } from './toast';
 import { record, recordOrNull, text } from './apiValues';
 import { acceptedData, apiCall, failureText, fetchData, messageOf, REFUSED_TEXT } from './wsHttp';
-import { bridge } from './wsState';
-
 
 export const outputRouting = reactive({
   masterDevice: '', // '' = None (default, D5)
@@ -33,9 +32,7 @@ function asDevices(raw: unknown): ServerAudioDevice[] {
 
 /** Take the device lists of an answer over; a list the answer does not carry stays. */
 function applyDevices(data: Record<string, unknown>): void {
-  bridge.playbackProblem = text(data.playback_problem);
-  if (Array.isArray(data.playback_outputs)) bridge.playbackOutputs = data.playback_outputs as typeof bridge.playbackOutputs;
-  if (Array.isArray(data.inputs)) bridge.inputDevices = data.inputs as typeof bridge.inputDevices;
+  takeAudioDevices(data);
   if (Array.isArray(data.outputs)) outputRouting.serverOutputs = data.outputs as ServerAudioDevice[];
 }
 

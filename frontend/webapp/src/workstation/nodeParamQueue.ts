@@ -4,12 +4,13 @@ import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { TOAST_LONG_MS } from '../constants/toastConstants';
 import type { NodeBaseState, NodeId } from '../types/pipeline';
 import { text } from './apiValues';
+import { connection } from './connection';
 import { takeEqResponse } from './eqResponseStore';
 import { createThrottle } from './eqThrottle';
 import { tellChangeLost, tellPreviewUnanswered } from './saveFailure';
 import { showToast } from './toast';
 import { apiCall, dataOf, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
-import { bridge, deepCopy } from './wsState';
+import { deepCopy } from './wsState';
 
 export const PREVIEW_DEBOUNCE_MS = 50;
 let previewTimerId: number | null = null;
@@ -54,7 +55,7 @@ export function syncNodeParams(
   isPreview = false,
   isSuperseded: () => boolean = () => false
 ): Promise<boolean> {
-  if (!bridge.online) return Promise.resolve(false);
+  if (!connection.online) return Promise.resolve(false);
   const body = deepCopy<Record<string, unknown>>({
     bypassed: Boolean(stateObj.bypassed),
     mode: stateObj.mode || 'basic',
@@ -105,7 +106,7 @@ export function flushNodePreview(): void {
 
 /** Let the app play a value that is still being changed. */
 export function scheduleNodePreview(nodeId: NodeId | null, stateObj: NodeBaseState | null): boolean {
-  if (!bridge.online || !nodeId || !stateObj) return false;
+  if (!connection.online || !nodeId || !stateObj) return false;
   const snapshot = deepCopy(stateObj);
   if (nodeId === 'eq') {
     eqThrottle.push(snapshot);

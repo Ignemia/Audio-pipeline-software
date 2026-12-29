@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { LOW_QUALITY_MIC_HINT } from '../constants/micConstants';
+import { audioDevices } from '../workstation/audioDevices';
 import { isLowQualityMic } from '../workstation/micOptions';
 import { applyProfile, skipProfiles, profileStore } from '../workstation/profilesStore';
+import { engineHealth } from '../workstation/statePoll';
 import { NO_STREAM_HINT, OBS_DELAY_HINT } from '../workstation/statsView';
 import { voiceDelayText } from '../workstation/statusBarTexts';
 import { outputRouting } from '../workstation/wsOutputRouting';
-import { bridge, globalState } from '../workstation/wsState';
+import { globalState } from '../workstation/wsState';
 import AppDialog from './AppDialog.vue';
 
 const chosen = ref('');
 const earbuds = ref(false);
 const profile = computed(() => profileStore.profiles.find((item) => item.id === chosen.value) ?? null);
 const isDone = computed(() => Boolean(profile.value) && profileStore.current === chosen.value);
-const micHint = computed(() => isLowQualityMic(bridge.inputDevices.find((dev) => dev.name === globalState.mic)));
+const micHint = computed(() => isLowQualityMic(audioDevices.inputDevices.find((dev) => dev.name === globalState.mic)));
 
 watch(() => profileStore.open, (open) => {
   if (open) chosen.value = profileStore.current;
@@ -51,8 +53,8 @@ watch(() => profileStore.open, (open) => {
         <span>I use earbuds or headphones, so no echo has to be removed</span>
       </label>
       <div v-if="micHint" id="profile-mic-hint" class="ra-aec-loop-warning"><span>{{ LOW_QUALITY_MIC_HINT }}</span></div>
-      <div v-if="isDone && bridge.voiceDelayMs > 0" id="profile-delay" class="ra-form-hint">
-        Your voice now comes {{ voiceDelayText(bridge.voiceDelayMs) }} later. {{ OBS_DELAY_HINT }}
+      <div v-if="isDone && engineHealth.voiceDelayMs > 0" id="profile-delay" class="ra-form-hint">
+        Your voice now comes {{ voiceDelayText(engineHealth.voiceDelayMs) }} later. {{ OBS_DELAY_HINT }}
         <template v-if="outputRouting.master?.state !== 'streaming'">{{ NO_STREAM_HINT }}</template>
       </div>
     </div>

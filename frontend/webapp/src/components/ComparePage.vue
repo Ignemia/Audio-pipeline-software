@@ -7,7 +7,7 @@ import { review } from '../review/reviewState';
 import { leaveCompare, refreshTakes } from '../review/takeLibrary';
 import { useListener } from '../workstation/listener';
 import { isDialogOpen } from '../workstation/openDialogs';
-import { bridge } from '../workstation/wsState';
+import { showRecordingCount } from '../workstation/abRecording';
 import { shareSpeakers } from '../workstation/wsTransport';
 import ReviewSidebar from './ReviewSidebar.vue';
 import ReviewWorkspace from './ReviewWorkspace.vue';
@@ -28,7 +28,7 @@ function onKeydown(ev: KeyboardEvent): void {
 
 // At once, because leaving the page ends the playback and the watcher together.
 watch(() => review.isPlaying, (isPlaying) => void shareSpeakers(isPlaying), { flush: 'sync' });
-watch(() => review.takes, (takes) => (bridge.recCount = takes.length));
+watch(() => review.takes, (takes) => showRecordingCount(takes.length));
 
 useListener(window, 'keydown', onKeydown);
 useListener(window, 'hashchange', openTakeOfAddress);

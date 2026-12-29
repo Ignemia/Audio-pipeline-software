@@ -4,11 +4,11 @@ import { beforeEach, test } from 'node:test';
 import { answers, REFUSAL, resetPage, sentTo, writes } from './appHarness.ts';
 import { playerCalls, playerFaults, type BrowserAudioMonitorPlayer } from './fakePlayers.ts';
 
-const { bridge, globalState, reviewHref, ui } = await import('../src/workstation/wsState.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { globalState, reviewHref, ui } = await import('../src/workstation/wsState.ts');
 const { outputRouting } = await import('../src/workstation/wsOutputRouting.ts');
-const { burstPlayer, monitorButton, player, recordLabel, toggleMonitor, toggleRecord } = await import(
-  '../src/workstation/wsTransport.ts'
-);
+const { burstPlayer, liveMonitor, monitorButton, player, toggleMonitor } = await import('../src/workstation/wsTransport.ts');
+const { recording, recordLabel, toggleRecord } = await import('../src/workstation/abRecording.ts');
 const { API_PATHS } = await import('../src/constants/apiPaths.ts');
 const { MONITOR_BUTTON_LOOKS } = await import('../src/constants/monitorOutput.ts');
 
@@ -31,12 +31,12 @@ Object.assign(window, {
 beforeEach(async () => {
   await player.stop();
   resetPage();
-  bridge.online = true;
-  bridge.monitorEnabled = false;
-  bridge.isRecording = false;
-  bridge.recLabel = '';
+  connection.online = true;
+  liveMonitor.monitorEnabled = false;
+  recording.isRecording = false;
+  recording.recLabel = '';
   timers.clear();
-  bridge.playerPlaying = false;
+  liveMonitor.playerPlaying = false;
   outputRouting.monitorTarget = 'browser';
   globalState.buffer = '256';
   ui.toast.message = '';
@@ -61,7 +61,7 @@ test('the second click switches it off again', async () => {
 });
 
 test('a monitor left on by the app is started by a click, not switched off', async () => {
-  bridge.monitorEnabled = true; // as after a reload: a page may only play after a click
+  liveMonitor.monitorEnabled = true; // as after a reload: a page may only play after a click
   assert.equal(monitorButton.value, MONITOR_BUTTON_LOOKS.waiting);
   await toggleMonitor();
   assert.deepEqual(sentTo(MONITOR), [{ enabled: true }]);
@@ -83,7 +83,7 @@ for (const [name, answer, reason] of [
 }
 
 test('without the app nothing is sent and no sound is opened', async () => {
-  bridge.online = false;
+  connection.online = false;
   assert.equal(await toggleMonitor(), false);
   assert.equal(await toggleRecord(), false);
   assert.deepEqual([writes(), playerCalls], [[], []]);
@@ -116,9 +116,9 @@ test('a stream that ends by itself switches the button off and says why', async 
 test('the echo test and the monitor share the speakers', async () => {
   await toggleMonitor();
   assert.equal(await burstPlayer.toggle(), true);
-  assert.equal(bridge.burstPlaying, true);
+  assert.equal(liveMonitor.burstPlaying, true);
   assert.equal(await burstPlayer.toggle(), false);
-  assert.equal(bridge.burstPlaying, false);
+  assert.equal(liveMonitor.burstPlaying, false);
 });
 
 test('a recording counts its time and ends with a link to the take', async () => {
@@ -131,7 +131,7 @@ test('a recording counts its time and ends with a link to the take', async () =>
     answers[`GET ${API_PATHS.recordings}`] = { data: { count: 4 } };
     assert.equal(recordLabel.value, 'Rec A/B');
     assert.equal(await toggleRecord(), true);
-    assert.equal(bridge.isRecording, true);
+    assert.equal(recording.isRecording, true);
     assert.equal(recordLabel.value, 'Stop 0:00');
     nowMs += 65_400;
     assert.equal(timers.size, 1);
@@ -139,7 +139,7 @@ test('a recording counts its time and ends with a link to the take', async () =>
     assert.equal(recordLabel.value, 'Stop 1:05');
     assert.equal(await toggleRecord(), true);
     assert.equal(timers.size, 0, 'the timer has stopped');
-    assert.deepEqual([bridge.isRecording, bridge.recCount, recordLabel.value], [false, 4, 'Rec A/B']);
+    assert.deepEqual([recording.isRecording, recording.recCount, recordLabel.value], [false, 4, 'Rec A/B']);
     assert.match(ui.toast.message, /^✓ Saved .+ \(65\.0s\)$/);
     assert.match(reviewHref.value, /rec_7/);
     assert.equal(ui.toast.link?.href, reviewHref.value);
@@ -159,7 +159,7 @@ test('a take that is not complete says why', async () => {
 test('a recording that is refused does not start', async () => {
   answers[START] = { isRefused: true, message: 'The disk is full.' };
   assert.equal(await toggleRecord(), false);
-  assert.deepEqual([bridge.isRecording, timers.size], [false, 0]);
+  assert.deepEqual([recording.isRecording, timers.size], [false, 0]);
   assert.equal(ui.toast.message, 'The recording did not start. The disk is full.');
 });
 

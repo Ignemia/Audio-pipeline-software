@@ -4,14 +4,15 @@ import { applyReplacedSettings } from './applyReplacedSettings';
 import { SettingsTransferConstants } from '../constants/settingsTransfer';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { triggerBrowserDownload } from './browserDownload';
+import { connection } from './connection';
 import { showToast } from './toast';
 import { record, text } from './apiValues';
 import { apiCall, dataOf, failureText, isSuccess, messageOf } from './wsHttp';
-import { bridge, ui } from './wsState';
+import { ui } from './wsState';
 
 /** Save the settings of the app as a file. */
 export async function exportSettings(): Promise<boolean> {
-  if (!bridge.online) {
+  if (!connection.online) {
     showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);
     return false;
   }
@@ -38,7 +39,7 @@ export async function exportSettings(): Promise<boolean> {
 
 /** Check a settings file, send it to the app and show the report. */
 export async function importSettingsFile(file: File | null): Promise<boolean> {
-  if (!bridge.online) {
+  if (!connection.online) {
     showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);
     return false;
   }

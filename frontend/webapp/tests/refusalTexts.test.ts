@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { answers, resetPage } from './appHarness.ts';
 
 const { syncGlobalSettings } = await import('../src/workstation/settingsSave.ts');
-const { bridge, ui } = await import('../src/workstation/wsState.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { ui } = await import('../src/workstation/wsState.ts');
 const { BrowserAudioMonitorPlayer } = await import('../src/audio/BrowserAudioMonitorPlayer.ts');
 
 /** Just enough of the browser's audio for starting the monitor. */
@@ -25,7 +26,7 @@ async function refusalOf(answer: Record<string, unknown>): Promise<string> {
 
 test('a refused setting without a reason says that the app refused it', async () => {
   resetPage();
-  bridge.online = true;
+  connection.online = true;
   answers['PUT /api/global'] = { isRefused: true, message: '' };
   assert.equal(await syncGlobalSettings({ mic: 'Line' }), false);
   assert.equal(ui.toast.message, 'The setting was not saved. The app refused it.');

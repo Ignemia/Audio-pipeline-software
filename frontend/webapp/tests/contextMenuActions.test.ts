@@ -3,22 +3,24 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { resetPage, sentTo, settle, writes } from './appHarness.ts';
 
-const { activeNodes, bridge, graphEdges, nodePositions, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
+const { appFacts } = await import('../src/workstation/appFacts.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { activeNodes, graphEdges, nodePositions, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { contextMenu, openContextMenu, runMenuAction } = await import('../src/workstation/contextMenu.ts');
 const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { getAppliedMonitorNodeIds, resetAuditionToMaster } = await import('../src/workstation/wsAudition.ts');
 const { createDefaultGraphEdges, createDefaultNodePositions, DEFAULT_CHAIN } = await import('../src/constants/pipelineDefaults.ts');
 type MenuAction = Parameters<typeof runMenuAction>[0];
 
-const originalEnvironment = bridge.environment;
+const originalEnvironment = appFacts.environment;
 afterEach(() => {
-  bridge.environment = originalEnvironment;
+  appFacts.environment = originalEnvironment;
 });
 
 beforeEach(async () => {
   await settle();
   resetPage();
-  bridge.online = true;
+  connection.online = true;
   activeNodes.add('gate');
   nodeStates.gate.bypassed = false;
   graphEdges.value = [{ fromNode: 'input', toNode: 'gate' }, { fromNode: 'gate', toNode: 'output' }] as typeof graphEdges.value;
@@ -91,8 +93,8 @@ test('reset wires connects the nodes on the canvas in the usual order', async ()
 });
 
 test('a locked node opens no menu', () => {
-  bridge.environment = { implemented_only: true, locked_nodes: ['gate'] } as unknown as typeof bridge.environment;
+  appFacts.environment = { implemented_only: true, locked_nodes: ['gate'] } as unknown as typeof appFacts.environment;
   openContextMenu({ kind: 'node', id: 'gate' }, 0, 0);
   assert.equal(contextMenu.target, null);
-  bridge.environment = null as unknown as typeof bridge.environment;
+  appFacts.environment = null as unknown as typeof appFacts.environment;
 });

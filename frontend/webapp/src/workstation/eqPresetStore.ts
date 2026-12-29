@@ -2,13 +2,14 @@
 import { reactive } from 'vue';
 import { PRESET_TEXT, type VoicePitch } from '../constants/eqPresetConstants';
 import type { NodeBaseState } from '../types/pipeline';
+import { connection } from './connection';
 import { createPreset, fetchLibrary, removePreset, updatePreset, type LibraryReply } from './eqPresetApi';
 import {
   activePreset, curveFromState, guardActivePreset, keyForOption, loadPreset, ownKey, parsePresetKey, pitchKey,
   sameCurve, type EqPresetLibrary,
 } from './eqPresets';
 import { scheduleNodePreview } from './nodeParamQueue';
-import { bridge, nodeStates, popup, redrawPopup } from './wsState';
+import { nodeStates, popup, redrawPopup } from './wsState';
 
 export const eqPresetState = reactive<{
   library: EqPresetLibrary | null; // null and no error: still loading
@@ -42,7 +43,7 @@ export async function loadEqLibrary(): Promise<boolean> {
   eqPresetState.library = null;
   eqPresetState.error = '';
   eqPresetState.chosenPitch = parsePresetKey(openState()?._activePreset)?.pitch ?? eqPresetState.chosenPitch;
-  if (!bridge.online) {
+  if (!connection.online) {
     eqPresetState.error = PRESET_TEXT.offline;
     return false;
   }
@@ -82,7 +83,7 @@ export function choosePitch(pitch: VoicePitch): boolean {
 
 /** Load a voice preset outside the popup, in the pitch in use; false when it could not be done. */
 export async function loadVoicePreset(state: NodeBaseState, presetId: string): Promise<boolean> {
-  if (!bridge.online) return false;
+  if (!connection.online) return false;
   const pitch = parsePresetKey(state._activePreset)?.pitch ?? eqPresetState.chosenPitch;
   const reply = await fetchLibrary();
   if (!reply.ok) return false;

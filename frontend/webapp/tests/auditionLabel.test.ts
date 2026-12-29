@@ -3,17 +3,17 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, resetPage, settle, writes } from './appHarness.ts';
 
-const { auditionPillText, enterPopupAudition, resetAuditionToMaster, toggleKeepAecOnMonitor } = await import(
-  '../src/workstation/wsAudition.ts'
-);
-const { activeNodes, bridge, graphEdges, nodeStates, popup } = await import('../src/workstation/wsState.ts');
+const { auditionPillText, enterPopupAudition, listening, resetAuditionToMaster, toggleKeepAecOnMonitor } = await import('../src/workstation/wsAudition.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { liveMonitor } = await import('../src/workstation/wsTransport.ts');
+const { activeNodes, graphEdges, nodeStates, popup } = await import('../src/workstation/wsState.ts');
 
 beforeEach(resetPage);
 
 test('the guard stays named after the app has answered, and goes with the guarded selection', async () => {
-  bridge.online = true;
-  bridge.monitorEnabled = true;
-  bridge.keepAecOnMonitor = true;
+  connection.online = true;
+  liveMonitor.monitorEnabled = true;
+  listening.keepAecOnMonitor = true;
   for (const id of ['input', 'aec', 'gate', 'output'] as const) activeNodes.add(id);
   nodeStates.aec.bypassed = false;
   answers['POST /api/audition'] = { data: { mode: 'multi', selected_node_ids: ['input', 'aec', 'gate'] } };
@@ -27,8 +27,8 @@ test('the guard stays named after the app has answered, and goes with the guarde
 });
 
 test('keeping the echo canceller on decides what an open node dialog plays', async () => {
-  bridge.online = true;
-  bridge.monitorEnabled = true;
+  connection.online = true;
+  liveMonitor.monitorEnabled = true;
   for (const id of ['input', 'aec', 'gate', 'output'] as const) activeNodes.add(id);
   nodeStates.aec.bypassed = false;
   graphEdges.value = []; // without wires the list of all nodes gives the order: the canceller before the gate

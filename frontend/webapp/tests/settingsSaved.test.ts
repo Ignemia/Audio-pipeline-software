@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, resetPage, samples, sentTo, settle, writes } from './appHarness.ts';
 
-const { activeNodes, bridge, globalState, graphEdges, nodePositions, nodeStates, windowSize } = await import('../src/workstation/wsState.ts');
+const { appFacts } = await import('../src/workstation/appFacts.ts');
+const { audioDevices } = await import('../src/workstation/audioDevices.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { activeNodes, globalState, graphEdges, nodePositions, nodeStates, windowSize } = await import('../src/workstation/wsState.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
 const { syncAuditionStateFromServer } = await import('../src/workstation/wsAudition.ts');
@@ -43,9 +46,9 @@ beforeEach(async () => {
   discardSettings();
   await settle();
   resetPage();
-  bridge.online = true;
-  bridge.settingsSchemaVersion = 9;
-  bridge.inputDevices = samples['GET /api/devices'].data.inputs as typeof bridge.inputDevices;
+  connection.online = true;
+  appFacts.settingsSchemaVersion = 9;
+  audioDevices.inputDevices = samples['GET /api/devices'].data.inputs as typeof audioDevices.inputDevices;
   for (const key of ['GET /api/devices', 'GET /api/output-routing']) answers[key] = { data: samples[key].data };
   answers['GET /api/eq/presets'] = { data: LIBRARY };
   startValues();

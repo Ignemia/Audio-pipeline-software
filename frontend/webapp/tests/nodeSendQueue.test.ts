@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, holdNext, resetPage, sentTo, settle, writes } from './appHarness.ts';
 
-const { bridge, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { applyNodePopup, applyPopupToggle, cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { PREVIEW_DEBOUNCE_MS, syncNodeParams } = await import('../src/workstation/nodeParamQueue.ts');
 
@@ -23,7 +24,7 @@ beforeEach(async () => {
   cancelNodePopup();
   await settle();
   resetPage();
-  bridge.online = true;
+  connection.online = true;
   Object.assign(nodeStates.gate, { mode: 'adv', thresh: -48, detectMode: 'RMS', sidechainEnabled: true, autoFloorMargin: true });
   openNodePopup('gate');
 });

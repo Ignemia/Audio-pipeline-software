@@ -4,12 +4,12 @@ import { test } from 'node:test';
 import './appHarness.ts';
 
 const { applyWhenSaved, restoreUnlessSaved } = await import('../src/workstation/savedChange.ts');
-const { bridge } = await import('../src/workstation/wsState.ts');
+const { connection } = await import('../src/workstation/connection.ts');
 
 /** Run applyWhenSaved and say whether the change was made. */
 async function isApplied(isSaved: boolean, isOnline: boolean): Promise<boolean> {
   let applied = false;
-  bridge.online = isOnline;
+  connection.online = isOnline;
   await applyWhenSaved(async () => isSaved, () => (applied = true));
   return applied;
 }

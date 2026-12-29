@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, holdNext, requests, resetPage, samples, sentTo, settle, writes } from './appHarness.ts';
 
-const { bridge, globalState, popup } = await import('../src/workstation/wsState.ts');
-const { loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
+const { audioDevices } = await import('../src/workstation/audioDevices.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { globalState, popup } = await import('../src/workstation/wsState.ts');
+const { engineHealth, loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
 const { askForUsage } = await import('../src/workstation/profilesStore.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { voiceDelayText } = await import('../src/workstation/statusBarTexts.ts');
@@ -28,8 +30,8 @@ beforeEach(async () => {
   discardSettings();
   await settle();
   resetPage();
-  bridge.online = true;
-  bridge.inputDevices = MICS;
+  connection.online = true;
+  audioDevices.inputDevices = MICS;
   globalState.mic = 'Old mic';
   globalState.gameWarning = true;
   answers['GET /api/devices'] = { data: { inputs: MICS } };
@@ -178,8 +180,8 @@ test('loading the state leaves an open node dialog on its tab', async () => {
 test('the total delay is taken over, and is unknown while no sound runs', async () => {
   answers['GET /api/state'] = { data: { voice_delay_ms: 98.6 } };
   await pollServerState();
-  assert.equal(voiceDelayText(bridge.voiceDelayMs), '99 ms');
+  assert.equal(voiceDelayText(engineHealth.voiceDelayMs), '99 ms');
   answers['GET /api/state'] = { data: { voice_delay_ms: 0 } };
   await pollServerState();
-  assert.equal(voiceDelayText(bridge.voiceDelayMs), '—');
+  assert.equal(voiceDelayText(engineHealth.voiceDelayMs), '—');
 });

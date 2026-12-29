@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import './appHarness.ts';
 
-const { toggleGeneralMonitorNode } = await import('../src/workstation/wsAudition.ts');
-const { activeNodes, bridge, graphEdges } = await import('../src/workstation/wsState.ts');
+const { listening, toggleGeneralMonitorNode } = await import('../src/workstation/wsAudition.ts');
+const { activeNodes, graphEdges } = await import('../src/workstation/wsState.ts');
 const { ALL_CANVAS_NODES } = await import('../src/constants/pipelineDefaults.ts');
 const { NODE_PRESETS } = await import('../src/constants/nodePresets.ts');
 const { OVERARCHING_PRESETS } = await import('../src/constants/overarchingPresets.ts');
@@ -20,11 +20,11 @@ test('the headphones button of every canvas node adds that node to what is heard
   graphEdges.value = [];
   for (const id of ALL_CANVAS_NODES) activeNodes.add(id);
   for (const id of ALL_CANVAS_NODES) {
-    bridge.generalMonitorCustom = false;
-    bridge.generalMonitorIds.clear();
-    bridge.activeAudition = { mode: 'multi', selected_node_ids: [] };
+    listening.generalMonitorCustom = false;
+    listening.generalMonitorIds.clear();
+    listening.activeAudition = { mode: 'multi', selected_node_ids: [] };
     assert.equal(toggleGeneralMonitorNode(id), true, id);
-    assert.deepEqual([...bridge.generalMonitorIds], [id]);
+    assert.deepEqual([...listening.generalMonitorIds], [id]);
   }
 });
 
