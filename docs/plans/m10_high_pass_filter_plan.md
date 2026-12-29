@@ -8,9 +8,9 @@
 
 ## 0. Requirement Recap & Pipeline Role
 
-> Chain orders in this document are from 2026-12-07. The default flow changed on 2026-12-08: `input → gate → aec → hpf → speech_gate → limiter → comp → output`.
+> Chain orders in this document are from 2026-12-07. The default flow today (`DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) is `input → gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`.
 
-`HighPassFilterNode` (`NodeIds.HPF = "hpf"`) keeps rank `4` of the canonical chain `input -> aec -> gate -> denoise -> hpf -> comp -> eq -> limiter -> output`.
+`HighPassFilterNode` (`NodeIds.HPF = "hpf"`) runs after `aec`. The plan of 2026-12-07 placed it at rank `4` of the chain `input -> aec -> gate -> denoise -> hpf -> comp -> eq -> limiter -> output`, which is no longer the default order.
 
 - **Placement rationale (corrected)**: a *user-variable* filter must not perturb the echo path the AEC has converged on, so `hpf` stays after `aec`. Post-AEC placement is a choice, not a requirement: WebRTC runs a *fixed* 90 Hz HPF before AEC3. Here `MicInputNode` already applies a fixed 5 Hz `DcBlockerFilter` ahead of `aec`. `hpf` sits before `comp` to take sub-F0 energy out of the audio path and its headroom; the compressor and gate already have their own detection-only sidechain HPFs.
 - **Scope**: the HPF removes sub-F0 rumble, desk thumps, HVAC, handling noise and the sub-100 Hz part of plosive and wind energy. It does **not** correct proximity effect, which is a roughly +6 dB/oct shelf extending to several hundred Hz (still about +9 dB at 200 Hz at 5 cm on a cardioid). That belongs to an `eq` low shelf (M14). It also does not remove plosive energy above about 100 Hz, which needs pop screens or a future event-triggered de-plosive.

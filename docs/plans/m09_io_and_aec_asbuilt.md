@@ -252,7 +252,7 @@ sequenceDiagram
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: DC blocker 5 Hz and 5 ms gain smoothing are project defaults (research: mic_input_virtual_output_conditioning.md).
 - **D2**: AEC: block 128, FFT 256, tail 128 ms, step 0.45, DTD 0.55, RES depth 18 dB (AecConstants).
-- **D3**: Default chain order is the user's decision (entries 20261208-002/003): input > gate > aec > hpf > speech_gate > limiter > comp > output; not re-litigated.
+- **D3**: Default chain order is the user's decision (entries 20261208-002/003): input > gate > aec > hpf > speech_gate > limiter > comp > output; not re-litigated. That is the chain of that date; today `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN` also has `denoise` and `eq`: input > gate > aec > hpf > speech_gate > denoise > eq > limiter > comp > output.
 - **D4**: KD-001 is resolved (2026-12-12); the live 0 / +10 dB speaker check is in `BACKLOG.md`. TC13 verified with KD-001 notes.
 
 ## 8. Research & References
