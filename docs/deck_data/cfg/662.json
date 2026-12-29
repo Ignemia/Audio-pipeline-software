@@ -1,1 +1,1 @@
-{"class_id":662,"class_name":"GateFadeForce","file":"src/dsp_nodes/speech_gate/gate_fade_envelope/enums.py","methods":{}}
+{"class_id":662,"class_name":"LimiterPresetId","file":"src/dsp_nodes/limiter/enums.py","methods":{}}
