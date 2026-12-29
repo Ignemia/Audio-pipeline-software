@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from src.api import ApiResponseKeys
 from src.config import EnvironmentJsonKeys
 from tests.support.implemented_env_api_harness import ImplementedEnvApiHarness
 
@@ -20,11 +21,7 @@ class TestPhase3EnvAndRecordingApi:
         try:
             code, state = h.m_request_json("GET", "/api/state")
             assert code == 200
-            env = (
-                state["data"][EnvironmentJsonKeys.MODE]
-                if EnvironmentJsonKeys.MODE in state["data"]
-                else state["data"]["environment"]
-            )
+            env = state["data"][ApiResponseKeys.ENVIRONMENT]
             assert env[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
             assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
                 "input",
