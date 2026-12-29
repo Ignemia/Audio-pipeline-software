@@ -49,6 +49,7 @@ test('the × of a recording asks before the sound files go', async () => {
   button.fire('blur');
   await nextTick();
   assert.equal(button.textContent, '×');
+  assert.deepEqual(await pressed(button, 'DELETE /api/recordings/one'), [0, 0, 0, 1]);
   review.takes = [];
 });
 
