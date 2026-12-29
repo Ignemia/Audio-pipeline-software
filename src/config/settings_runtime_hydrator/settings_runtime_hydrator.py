@@ -15,6 +15,7 @@ from src.config.settings_runtime_hydrator.utils import (
     Config_Resolve_Saved_Input_Device,
     Config_Split_Saved_Params,
     Config_Strip_Invalid_Node_Params,
+    Config_Take_Live_Node_Params,
 )
 from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
@@ -147,6 +148,17 @@ class SettingsRuntimeHydrator:
             return Config_Strip_Invalid_Node_Params(self.__m_graph, document)
         except Exception:
             return (document, 0)
+        finally:
+            pass
+
+    def m_take_live_params(
+        self, document: UserSettingsDocument, previous: UserSettingsDocument
+    ) -> UserSettingsDocument:
+        """Return the hydrated document with what the nodes made of the values new in it."""
+        try:
+            return Config_Take_Live_Node_Params(self.__m_graph, document, previous)
+        except Exception:
+            return document
         finally:
             pass
 

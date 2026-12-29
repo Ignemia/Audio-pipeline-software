@@ -22,6 +22,7 @@ from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.config.tolerant_settings_loader.utils import (
     Config_Merge_Eq_Presets,
+    Config_Put_File_Values_Last,
     Config_Record_Skipped_Content,
     Config_Resolve_Version,
 )
@@ -212,7 +213,7 @@ class TolerantSettingsLoader:
                 if merge_res.m_is_err() or parsed_node is None:
                     report.m_reject(path, None, merge_res.m_get_message())
                     continue
-                merged[nid] = parsed_node
+                merged[nid] = Config_Put_File_Values_Last(parsed_node, cleaned)
             return merged
         except Exception as exc:
             report.m_reject(

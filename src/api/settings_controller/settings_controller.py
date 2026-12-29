@@ -326,6 +326,9 @@ class SettingsController(BaseApiController):
                     ApiResponseKeys.PERSISTED: False,
                 })
             document, _removed_count = self.__m_hydrator.m_strip_invalid_params(document)
+            document = self.__m_hydrator.m_take_live_params(
+                document, self.__m_state_store.m_get_document_snapshot()
+            )
             replace_res = self.__m_state_store.m_store_document(document)
             stored = replace_res.m_get_data()
             if replace_res.m_is_err() or stored is None:

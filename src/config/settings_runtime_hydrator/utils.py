@@ -6,7 +6,7 @@ from src.config.node_settings_model import NodeSettingsModel
 from src.config.state_store_constants import StateStoreConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import AudioNode, ILinkedParameterNode
-from src.dsp_graph import INodeGraphView
+from src.dsp_graph import GraphConstants, INodeGraphView
 
 
 def Config_Resolve_Saved_Input_Device(
@@ -122,6 +122,40 @@ def Config_Split_Saved_Params(
         return valid, rejected
     except Exception as exc:
         raise RuntimeError(f"Failed checking saved node parameters: {exc}") from exc
+    finally:
+        pass
+
+
+def Config_Take_Live_Node_Params(
+    graph: INodeGraphView,
+    document: UserSettingsDocument,
+    previous: UserSettingsDocument,
+) -> UserSettingsDocument:
+    """Return document with the values the live nodes hold where it differs from previous.
+
+    A preset or a macro replaces other values of its node, which the document does not know.
+    The input node stays as it is: it holds the name of the microphone in use.
+    """
+    try:
+        nodes = document.m_get_nodes()
+        before = previous.m_get_nodes()
+        for nid, cfg in list(nodes.items()):
+            live_node = graph.m_get_node(nid).m_get_data()
+            params = cfg.m_get_params()
+            is_changed = nid not in before or before[nid].m_get_params() != params
+            if live_node is None or not is_changed or nid == GraphConstants.INPUT_NODE_ID:
+                continue
+            live = {k: v for k, v in live_node.m_get_all_parameters().items() if k in params}
+            nodes[nid] = NodeSettingsModel(
+                node_id=nid,
+                enabled=cfg.m_is_enabled(),
+                mode=cfg.m_get_mode(),
+                active_preset=cfg.m_get_active_preset(),
+                params={**live, **{k: v for k, v in params.items() if k not in live}},
+            )
+        return document.m_with_updates(nodes=nodes)
+    except Exception as exc:
+        raise RuntimeError(f"Failed reading the live node parameters: {exc}") from exc
     finally:
         pass
 
