@@ -47,11 +47,8 @@ class SettingsValueDomainConstants:
         NodeConfigMode.BASIC.value,
         NodeConfigMode.ADVANCED.value,
     )
-    GATE_DB_DOMAIN: ClassVar[ImportFieldDomain] = ImportFieldDomain.s_FloatRange(
+    GATE_THRESH_DOMAIN: ClassVar[ImportFieldDomain] = ImportFieldDomain.s_FloatRange(
         GateConstants.MIN_THRESH_DB, GateConstants.MAX_THRESH_DB
-    )
-    PERCENT_DOMAIN: ClassVar[ImportFieldDomain] = ImportFieldDomain.s_FloatRange(
-        AecConstants.MIN_AEC_STRENGTH, AecConstants.MAX_AEC_STRENGTH
     )
     IO_GAIN_DOMAIN: ClassVar[ImportFieldDomain] = ImportFieldDomain.s_FloatRange(
         IoNodeConstants.MIN_GAIN_DB, IoNodeConstants.MAX_GAIN_DB
@@ -90,8 +87,8 @@ class SettingsValueDomainConstants:
         SettingsJsonKeys.ACTIVE_PRESET: ImportFieldDomain.s_Text(allows_none=True),
     }
     GATE_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
-        GateParamKeys.THRESH: GATE_DB_DOMAIN,
-        GateParamKeys.CLOSE_THRESH: GATE_DB_DOMAIN,
+        GateParamKeys.THRESH: GATE_THRESH_DOMAIN,
+        GateParamKeys.CLOSE_THRESH: GATE_THRESH_DOMAIN,
         GateParamKeys.ATTACK: ImportFieldDomain.s_FloatRange(
             GateConstants.MIN_ATTACK_MS, GateConstants.MAX_ATTACK_MS
         ),
@@ -168,7 +165,9 @@ class SettingsValueDomainConstants:
     AEC_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
         AecParamKeys.CANCEL_SPEAKER_LOOP: ImportFieldDomain.s_Boolean(),
         AecParamKeys.REF_DEVICE: ImportFieldDomain.s_Text(),
-        AecParamKeys.AEC_STRENGTH: PERCENT_DOMAIN,
+        AecParamKeys.AEC_STRENGTH: ImportFieldDomain.s_FloatRange(
+            AecConstants.MIN_AEC_STRENGTH, AecConstants.MAX_AEC_STRENGTH
+        ),
         AecParamKeys.TAIL_MS: ImportFieldDomain.s_FloatRange(
             AecConstants.MIN_TAIL_MS, AecConstants.MAX_TAIL_MS
         ),
