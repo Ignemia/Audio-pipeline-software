@@ -27,8 +27,8 @@ const SETTINGS: [NodeId, Record<string, unknown>, string, string[]][] = [
   ['anc_input', { dev: '', delayComp: 2.5, trim: 0 }, 'AUX REF', ['No Device', '2.5 ms', '0.0 dB']],
   ['gate', { thresh: -48, release: 200, lookaheadMs: 20 }, 'ON', ['−48.0 dB', '200 ms', '20 ms']],
   ['gate', { thresh: -36, release: 110, lookaheadMs: 0, bypassed: true }, 'OFF', ['−36.0 dB', '110 ms', 'Off']],
-  ['aec', { cancelSpeakerLoop: true, dereverbEnabled: true }, 'ECHO+REV', ['Echo + Room', 'Idle']],
-  ['aec', { cancelSpeakerLoop: false, dereverbEnabled: true }, 'DEREV', ['Dereverb Only', 'Idle']],
+  ['aec', { cancelSpeakerLoop: true, dereverbEnabled: true }, 'ECHO+ROOM', ['Echo + Room', 'Idle']],
+  ['aec', { cancelSpeakerLoop: false, dereverbEnabled: true }, 'ROOM', ['Dereverb Only', 'Idle']],
   ['aec', { cancelSpeakerLoop: false }, 'IDLE', ['Standby', 'Idle']],
   ['hpf', { cutoff: 85, slope: '18 dB/oct' }, '85 Hz', ['85 Hz', '18 dB/oct']],
   ['comp', { ratio: 3.5, thresh: -20, makeup: 2.5 }, '3.5:1', ['−20.0 dB', '+2.5 dB']],
@@ -75,6 +75,7 @@ test('the speech gate card says open or closed, a fault and the fallback detecto
 
 test('the echo card shows the cancelled echo only while the speaker signal arrives', () => {
   const settings = { cancelSpeakerLoop: true };
+  assert.equal(buildCardView('aec', state(settings)).rows[1].label, 'Echo removed:');
   const erle = (custom: Record<string, unknown>) => card('aec', settings, metrics('aec', custom)).rows[1];
   assert.equal(erle({ loopback_active: true, aec_state: 'ADAPTING', erle_db: 12.34 }), '12.3 dB');
   assert.equal(erle({ loopback_active: true, aec_state: 'IDLE_NO_REF', erle_db: 12 }), 'Idle');

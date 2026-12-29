@@ -58,7 +58,7 @@ function aecView(nodeState: NodeBaseState): CardView {
     badgeId: 'ra-stat-aec-badge',
     rows: [
       savedRow('Mode:', 'ra-stat-aec-mode', nodeState),
-      { label: 'ERLE:', value: 'Idle', id: 'ra-stat-aec-erle' },
+      { label: 'Echo removed:', value: 'Idle', id: 'ra-stat-aec-erle' },
     ],
   };
 }

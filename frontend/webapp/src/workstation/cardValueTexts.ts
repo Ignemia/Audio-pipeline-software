@@ -21,9 +21,9 @@ export function detectorName(id: string): string {
 export function aecWords(saved: SavedValues): { badge: string; mode: string } {
   const loopOn = saved.cancelSpeakerLoop !== false;
   const revOn = Boolean(saved.dereverbEnabled);
-  if (loopOn && revOn) return { badge: 'ECHO+REV', mode: 'Echo + Room' };
+  if (loopOn && revOn) return { badge: 'ECHO+ROOM', mode: 'Echo + Room' };
   if (loopOn) return { badge: 'ECHO', mode: 'Echo Cancelling' };
-  if (revOn) return { badge: 'DEREV', mode: 'Dereverb Only' };
+  if (revOn) return { badge: 'ROOM', mode: 'Dereverb Only' };
   return { badge: 'IDLE', mode: 'Standby' };
 }
 

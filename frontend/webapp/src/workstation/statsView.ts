@@ -84,7 +84,7 @@ function howlText({ loopbackDbfs, howlBins }: AecReading): string {
 function echoTile(reading: AecReading): StatsTile {
   const isIdle = reading.loopbackDbfs !== null && reading.isIdle;
   return {
-    id: 'aec', title: 'Echo cancelling', colour: '--category-echo', label: 'ERLE',
+    id: 'aec', title: 'Echo cancelling', colour: '--category-echo', label: 'Echo removed',
     help: STATS_HELP.ECHO_TILE,
     ...(isIdle ? { value: 'Idle', unit: '' } : large(reading.erleDb, 'dB')),
     rows: [
