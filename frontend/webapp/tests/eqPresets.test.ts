@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { reactive } from 'vue';
-import { createPreset, fetchLibrary, parseLibrary, removePreset, updatePreset } from '../src/workstation/eqPresetApi.ts';
+import { answers, requests, resetPage } from './appHarness.ts';
+import { createPreset, fetchLibrary, parseLibrary, removePreset, updatePreset, type LibraryReply } from '../src/workstation/eqPresetApi.ts';
 import {
   activePreset, builtinKey, curveFromState, curveOfKey, eqPresetName, guardActivePreset, hiddenPresets, keyForOption, loadPreset, ownKey,
   parsePresetKey, pitchesOf, pitchFor, pitchLabel, presetOptions, settleActivePreset,
@@ -181,47 +182,42 @@ test('the guard selects Custom at once and lets presets load over each other', (
   stop();
 });
 
-interface Sent { method: string; path: string; body: unknown }
-
-/** Run a request against one prepared reply; return what was sent and the result. */
-async function withServer(status: number, envelope: unknown, run: () => Promise<unknown>): Promise<[Sent, unknown]> {
-  const sent: Sent = { method: '', path: '', body: undefined };
-  const real = globalThis.fetch;
-  globalThis.fetch = (async (path: string, init: RequestInit) => {
-    Object.assign(sent, { method: init.method, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
-    return new Response(JSON.stringify(envelope), { status });
-  }) as typeof fetch;
-  try {
-    return [sent, await run()];
-  } finally {
-    globalThis.fetch = real;
-  }
-}
-
 test('the four requests follow the contract', async () => {
-  const ok = { success: true, data: { ...reply(), saved_id: 'new-1' } };
-  let [sent, result] = await withServer(200, ok, () => fetchLibrary());
-  assert.deepEqual([sent.method, sent.path], ['GET', '/api/eq/presets']);
-  assert.equal((result as { ok: boolean }).ok, true);
-  [sent, result] = await withServer(200, ok, () => createPreset('Mine 2', ownCurve));
-  assert.deepEqual(sent, { method: 'POST', path: '/api/eq/presets', body: { title: 'Mine 2', curve: ownCurve } });
-  assert.equal((result as { savedId: string }).savedId, 'new-1');
-  [sent] = await withServer(200, ok, () => updatePreset('mine', { hidden: true }));
-  assert.deepEqual(sent, { method: 'PUT', path: '/api/eq/presets/mine', body: { hidden: true } });
-  [sent] = await withServer(200, ok, () => removePreset('mine'));
-  assert.deepEqual([sent.method, sent.path, sent.body], ['DELETE', '/api/eq/presets/mine', undefined]);
+  resetPage();
+  for (const key of ['GET /api/eq/presets', 'POST /api/eq/presets', 'PUT /api/eq/presets/mine', 'DELETE /api/eq/presets/mine']) {
+    answers[key] = { data: { ...reply(), saved_id: 'new-1' } };
+  }
+  assert.equal((await fetchLibrary()).ok, true);
+  const created = await createPreset('Mine 2', ownCurve);
+  assert.equal(created.ok && created.savedId, 'new-1');
+  assert.equal((await updatePreset('mine', { hidden: true })).ok, true);
+  assert.equal((await removePreset('mine')).ok, true);
+  assert.deepEqual(requests, [
+    { method: 'GET', path: '/api/eq/presets', body: null },
+    { method: 'POST', path: '/api/eq/presets', body: { title: 'Mine 2', curve: ownCurve } },
+    { method: 'PUT', path: '/api/eq/presets/mine', body: { hidden: true } },
+    { method: 'DELETE', path: '/api/eq/presets/mine', body: null },
+  ]);
+});
+
+test('the real answers to a change can be read', async () => {
+  resetPage();
+  const own = async (change: Promise<LibraryReply>): Promise<string[]> => {
+    const done = await change;
+    return done.ok ? done.library.own.map(({ title }) => title) : [done.error];
+  };
+  assert.deepEqual(await own(createPreset('Mine', ownCurve)), ['Mine']);
+  assert.deepEqual(await own(updatePreset('mine', { title: 'Renamed', hidden: true })), ['Renamed']);
+  assert.deepEqual(await own(removePreset('mine')), []);
 });
 
 test('a refused or unreadable reply gives the backend\'s text, never a library', async () => {
-  const [, refused] = await withServer(400, { success: false, message: 'That name is taken.' }, () => createPreset('Flat', ownCurve));
-  assert.deepEqual(refused, { ok: false, error: 'That name is taken.' });
-  const [, unreadable] = await withServer(200, { success: true, data: {} }, () => fetchLibrary());
-  assert.equal((unreadable as { ok: boolean }).ok, false);
-  const [, silent] = await withServer(200, {}, async () => {
-    globalThis.fetch = (async () => { throw new TypeError('offline'); }) as typeof fetch;
-    return fetchLibrary();
-  });
-  assert.equal((silent as { ok: boolean }).ok, false);
+  resetPage();
+  answers['POST /api/eq/presets'] = { isRefused: true, message: 'That name is taken.' };
+  assert.deepEqual(await createPreset('Flat', ownCurve), { ok: false, error: 'That name is taken.' });
+  assert.equal((await fetchLibrary()).ok, false, 'an empty answer');
+  answers['GET /api/eq/presets'] = { isLost: true };
+  assert.equal((await fetchLibrary()).ok, false);
 });
 
 test('the graph card names the saved preset', () => {

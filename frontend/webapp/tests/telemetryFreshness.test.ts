@@ -1,5 +1,6 @@
-// Stats shows numbers only while packets keep coming.
+// The page shows live numbers only while packets keep coming.
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { isTelemetryFresh, updateVisibilityGrace } from '../src/workstation/telemetryFreshness.ts';
 
@@ -30,4 +31,12 @@ test('switching tabs never resurrects already-stale telemetry', () => {
   const visible = updateVisibilityGrace(false, 1000, 60000, STALE_MS, hidden.wasFreshWhenHidden);
   assert.equal(visible.shownMs, null);
   assert.equal(isTelemetryFresh({ packetMs: 1000, shownMs: 0, nowMs: 60000 }, STALE_MS), false);
+});
+
+test('everything that shows a live value reads the one that ages', () => {
+  const folder = new URL('../src/components/', import.meta.url);
+  const names = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.vue'));
+  const unaged = names.filter((name) => readFileSync(new URL(name.replaceAll('\\', '/'), folder), 'utf8').includes('latestTelemetry'));
+  assert.ok(names.length > 50);
+  assert.deepEqual(unaged, []);
 });

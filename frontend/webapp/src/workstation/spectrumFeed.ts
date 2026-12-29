@@ -1,16 +1,16 @@
 // The page's one spectrum stream: opened and closed from the popup, the choice, the backend and the tab.
 import { reactive, ref, watch } from 'vue';
+import { connection } from './connection';
 import { QuietWatch } from './eqPlotNotice';
+import { BROWSER_EVENT_STREAM_DEPS } from './reconnectingEventSource';
 import { outputGainInSpectrum, seriesToDraw } from './spectrumLayer';
 import { spectrumPrefs } from './spectrumPrefs';
 import { isWithoutAudio, SpectrumStream, wantsSpectrumStream } from './spectrumStream';
-import { bridge, popup } from './wsState';
+import { activeTab } from './useAppTab';
+import { showsGraph } from './viewRules';
+import { popup } from './wsState';
 
-export const spectrumStream = new SpectrumStream({
-  openSource: (url) => (typeof EventSource === 'undefined' ? null : new EventSource(url)),
-  setTimer: (run, delayMs) => window.setTimeout(run, delayMs),
-  clearTimer: (id) => window.clearTimeout(id),
-});
+export const spectrumStream = new SpectrumStream(BROWSER_EVENT_STREAM_DEPS);
 
 /** What the plot says about the spectrum; kept here because the panel is rebuilt on every preset change. */
 export const spectrumStatus = reactive({ failed: false, quiet: false, noAudio: false });
@@ -34,8 +34,9 @@ document.addEventListener('visibilitychange', () => {
 watch(
   () => wantsSpectrumStream({
     eqPopupOpen: popup.nodeType === 'eq',
+    graphShown: showsGraph(activeTab.value),
     showSpectrum: spectrumPrefs.showSpectrum,
-    online: bridge.online,
+    online: connection.online,
     hidden: hidden.value,
   }),
   (wanted) => {

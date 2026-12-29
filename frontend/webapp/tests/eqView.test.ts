@@ -1,7 +1,7 @@
 // M14: popup state and plot rules (GUI_SPECIFICATION section 4, EQ-U2, U4; DSP_SPECIFICATION 8.1, R13).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bandFrequencies, bandLists, clampBandFrequency, spokenHz, typedFrequency } from '../src/workstation/eqMath.ts';
+import { bandFrequencies, bandLists, clampBandFrequency, spokenHz, typedBandCount, typedFrequency } from '../src/workstation/eqMath.ts';
 import { dbToY, gainLabelY, handleEnd, hzToRatio, nearestItem, parseResponse, plotCursor, ratioToHz, slopeAt, slopeFromPointer, withSlope, yToDb } from '../src/workstation/eqView.ts';
 
 test('a new band count gives lists of one length on the spec frequencies', () => {
@@ -11,6 +11,12 @@ test('a new band count gives lists of one length on the spec frequencies', () =>
   assert.deepEqual(lists.gains, new Array(15).fill(6));
   assert.deepEqual(lists.slopes, new Array(15).fill(0));
   assert.deepEqual(lists.slopeManual, new Array(15).fill(0));
+});
+
+test('an empty, unreadable or zero band count asks for no change', () => {
+  for (const slip of ['', 'ten', '0']) assert.equal(typedBandCount(slip), null, slip);
+  assert.equal(typedBandCount('15'), 15);
+  assert.equal(typedBandCount(7), 7);
 });
 
 test('a band count outside 3 to 32 is clamped', () => {
@@ -72,6 +78,17 @@ test('an untouched frequency box keeps the exact frequency', () => {
   assert.equal(typedFrequency(1250, '1.3k'), 1250);
   assert.equal(typedFrequency(31.25, '31'), 31.25);
   assert.equal(typedFrequency(1250, '1.4k'), 1400);
+});
+
+test('a comma in a frequency box is a decimal point, or groups the thousands', () => {
+  assert.equal(typedFrequency(80, '1,5k'), 1500);
+  assert.equal(typedFrequency(80, '1,5 kHz'), 1500);
+  assert.equal(typedFrequency(1000, '62,5'), 63);
+  assert.equal(typedFrequency(80, '12,500 Hz'), 12500);
+});
+
+test('a frequency box without a readable number keeps what the band has', () => {
+  for (const text of ['', 'abc', 'k', '0', ',']) assert.equal(typedFrequency(62.5, text), 62.5, text);
 });
 
 test('at 32 bands every point and every handle can be grabbed', () => {

@@ -1,0 +1,226 @@
+// The loudness meter of the compressor and the yell guard of the limiter.
+
+// The target zone of the loudness meter; the frame around it uses the same place and width.
+$target-zone-left = 32%
+$target-zone-width = 40%
+
+.ra-loudness {
+  card-frame(true)
+  padding: 12px 14px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ra-loudness__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ra-loudness__title {
+  font-size: var(--size-base);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--accent-light);
+  ra-flex-row(6px)
+}
+
+.ra-loudness__status {
+  font-size: var(--size-base);
+  font-weight: 700;
+  padding: 2px 8px;
+  border: 1px solid;
+  state-tint('status-success', 'status-green-bright')
+  border-radius: var(--radius-pill);
+}
+
+.ra-loudness__visual {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ra-loudness__lane {
+  meter-track(28px, var(--bg-inset), var(--border))
+  display: flex;
+  border-radius: var(--radius-pill);
+}
+
+.ra-loudness__zone {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--size-base);
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.ra-loudness__zone--whisper {
+  width: $target-zone-left;
+  background: token-mix('accent-cyan', 12%);
+  color: var(--accent-sky);
+  border-right: 1px dashed token-mix('accent-sky', 35%);
+}
+
+.ra-loudness__zone--target {
+  width: $target-zone-width;
+  background: token-mix('status-success', 16%);
+  color: var(--status-green-bright);
+  border-right: 1px dashed token-mix('status-danger', 35%);
+  box-shadow: inset 0 0 12px token-mix('status-green-bright', 15%);
+}
+
+.ra-loudness__zone--scream {
+  width: 100% - $target-zone-left - $target-zone-width;
+  background: token-mix('status-danger', 12%);
+  color: var(--status-danger);
+}
+
+.ra-loudness__target {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: $target-zone-left;
+  width: $target-zone-width;
+  border: 2px solid token-mix('status-green-bright', 70%);
+  border-radius: var(--radius-chip);
+  pointer-events: none;
+  box-shadow: 0 0 10px token-mix('status-green-bright', 35%);
+}
+
+.ra-loudness__values {
+  ra-flex-row(8px)
+  justify-content: space-between;
+  font-size: var(--size-base);
+  line-height: 13px;
+}
+
+// The values below the meter
+.ra-loudness__value {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: var(--radius-box);
+  color: var(--text-on-tile);
+}
+
+.ra-loudness__value strong {
+  font-size: var(--size-large);
+  line-height: normal;
+  white-space: nowrap;
+}
+
+.ra-loudness__value.ra-loudness__value--whisper {
+  background: var(--category-io);
+}
+
+.ra-loudness__value.ra-loudness__value--scream {
+  background: var(--tile-pink);
+}
+
+.ra-loudness__value.ra-loudness__value--target {
+  background: var(--tile-lime);
+}
+
+.ra-loudness__value.ra-loudness__value--lufs {
+  background: var(--category-ai);
+}
+
+// The yell guard
+.ra-scream-guard {
+  card-frame(true)
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ra-scream-guard__lane {
+  meter-track(28px, var(--bg-inset), var(--border))
+  border-radius: var(--radius-pill);
+}
+
+.ra-level-row .ra-scream-guard__lane {
+  flex: 1;
+}
+
+.ra-scream-guard__bar {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 70%;
+  background: var(--status-green-bright);
+  border-radius: var(--radius-chip);
+  opacity: 0.88;
+  transition: width 0.05s ease;
+}
+
+.ra-scream-guard__ceiling {
+  meter-line()
+  width: 3px;
+  background: var(--status-danger);
+  box-shadow: 0 0 10px var(--status-danger);
+  z-index: var(--z-meter-marker);
+  transition: left 0.1s ease;
+}
+
+// Left of its line, so that a ceiling near 0 dB stays inside the lane
+.ra-scream-guard__ceiling-tag {
+  position: absolute;
+  top: -1px;
+  background: var(--status-danger);
+  font-size: var(--size-base);
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: var(--radius-bar);
+  letter-spacing: 0.3px;
+  color: var(--text-on-tile);
+  right: 3px;
+  white-space: nowrap;
+}
+
+.ra-scream-guard__blocked {
+  font-size: var(--size-base);
+  font-weight: 700;
+  padding: 3px 8px;
+  border: 1px solid;
+  state-tint('text-muted-soft')
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s;
+  border-radius: var(--radius-pill);
+}
+
+.ra-scream-guard__blocked.is-ok {
+  state-tint('status-success', 'status-green-bright')
+}
+
+.ra-scream-guard__blocked.is-active {
+  state-edge('status-danger')
+  background: var(--status-danger);
+  box-shadow: 0 0 14px token-mix('status-danger', 70%);
+  animation: screamPulse 0.35s ease;
+  color: var(--text-on-tile);
+}
+
+@keyframes screamPulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.is-compact .ra-scream-guard {
+  padding: 8px 12px;
+  gap: 6px;
+}

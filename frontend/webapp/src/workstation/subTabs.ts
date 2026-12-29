@@ -1,4 +1,4 @@
-// Which sub-tabs a node dialog has, and which is open. The open one is kept outside the panels, because a preset or a mode change redraws them.
+// Which sub-tabs a node dialog has, and which is open. The open one is kept outside the panels, because Basic and Advanced each draw their own.
 import { reactive } from 'vue';
 import { LIVE_TAB, MAIN_TAB, NODE_SUB_TABS, splitTabOf, type SubTab } from '../constants/nodeSubTabs';
 import type { ConfigMode, NodeId } from '../types/pipeline';
@@ -6,8 +6,10 @@ import { isCompact, isTightDialog } from './windowLayout';
 
 const chosen = reactive(new Map<NodeId, string>());
 
-export const subTabsOf = (node: NodeId, mode: ConfigMode): readonly SubTab[] => NODE_SUB_TABS[node]?.[mode] ?? [];
+/** The tabs of a node's settings at this level of detail. */
+const subTabsOf = (node: NodeId, mode: ConfigMode): readonly SubTab[] => NODE_SUB_TABS[node]?.[mode] ?? [];
 
+/** What decides which tabs a dialog has. */
 export interface DialogContent {
   type: NodeId;
   mode: ConfigMode;
@@ -17,6 +19,7 @@ export interface DialogContent {
   extraTab?: SubTab;
 }
 
+/** The tabs a dialog shows. */
 export interface DialogTabs {
   tabs: readonly SubTab[];
   hasLiveTab: boolean;
@@ -33,8 +36,10 @@ export function dialogTabs(content: DialogContent): DialogTabs {
   return { tabs: [...first, ...(splitTab ? [splitTab] : []), ...(hasLiveTab ? [LIVE_TAB] : [])], hasLiveTab, splitTab };
 }
 
+/** The tab last opened for this node. */
 export const chosenSubTab = (node: NodeId): string | undefined => chosen.get(node);
 
+/** Remember the tab opened for this node. */
 export function openSubTab(node: NodeId, id: string): void {
   chosen.set(node, id);
 }

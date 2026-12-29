@@ -1,0 +1,187 @@
+// Select boxes and their open lists.
+
+// Side room of a row in an open list
+$option-pad = 14px
+// Six rows: a longer list scrolls below its box as long as that many are seen
+$list-min-height = 168px
+
+// A select and its open list are one box: the list hangs on the field, only the outer corners are round.
+// Only browsers that let a page style the list; others show their own.
+@supports (appearance: base-select) {
+  select, select::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  // The chosen text (workstation/selectFace.ts), so that it can end with an ellipsis.
+  select > .ra-select__face {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    ra-ellipsis()
+  }
+
+  // :root: the open box wins over a screen's own border colour.
+  :root select:open {
+    border-color: var(--accent);
+    border-bottom-color: var(--border-strong);
+    border-radius: var(--radius-field) var(--radius-field) 0 0;
+  }
+
+  :root select.is-open-up:open {
+    border-top-color: var(--border-strong);
+    border-bottom-color: var(--accent);
+    border-radius: 0 0 var(--radius-field) var(--radius-field);
+  }
+
+  select::picker-icon {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    background: currentColor;
+    clip-path: polygon(20% 30%, 50% 60%, 80% 30%, 90% 40%, 50% 80%, 10% 40%);
+    content: "";
+  }
+
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  select::picker(select) {
+    box-sizing: border-box;
+    width: anchor-size(width);
+    min-width: anchor-size(width);
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--accent);
+    border-top: 0;
+    border-radius: 0 0 var(--radius-field) var(--radius-field);
+    background: var(--bg-control);
+    color: var(--text-primary);
+    font: 400 var(--size-base) var(--font-ui);
+    // Downwards whenever the list fits there; the browser would take the roomier side.
+    // Upwards when below is room for neither the whole list nor a few of its rows.
+    position-try-order: normal;
+    min-block-size: "calc-size(max-content, min(size, %s))" % $list-min-height;
+  }
+
+  select.is-open-up::picker(select) {
+    border-top: 1px solid var(--accent);
+    border-bottom: 0;
+    border-radius: var(--radius-field) var(--radius-field) 0 0;
+  }
+
+  // A list wider than its box (workstation/selectFace.ts) draws its own edge past it. The corner under the box
+  // is square; the one where the list sticks out is round.
+  select.is-list-wider::picker(select) {
+    margin-top: -1px;
+    border-top: 1px solid var(--accent);
+    border-radius: 0 var(--radius-field) var(--radius-field) var(--radius-field);
+  }
+
+  select.is-list-wider.is-open-up::picker(select) {
+    margin-top: 0;
+    margin-bottom: -1px;
+    border-bottom: 1px solid var(--accent);
+    border-radius: var(--radius-field) var(--radius-field) var(--radius-field) 0;
+  }
+
+  // Hung on the right edge of its box, the list sticks out to the left.
+  select.is-list-wider.is-list-left::picker(select) {
+    border-radius: var(--radius-field) 0 var(--radius-field) var(--radius-field);
+  }
+
+  select.is-list-wider.is-list-left.is-open-up::picker(select) {
+    border-radius: var(--radius-field) var(--radius-field) 0 var(--radius-field);
+  }
+
+  select option {
+    display: block;
+    flex: none;
+    ra-ellipsis()
+    min-height: 28px;
+    padding: 0 $option-pad;
+    border-radius: 0;
+    color: var(--text-primary);
+    font-weight: 400;
+    line-height: 28px;
+  }
+
+  select option:hover, select option:focus {
+    background: var(--bg-chip);
+  }
+
+  select option:checked {
+    background: var(--accent);
+    color: var(--text-on-tile);
+  }
+
+  select option::checkmark {
+    display: none;
+  }
+
+  // The browser draws a group's name in a box no style reaches: the room goes to the group,
+  // and its rows take the whole width again.
+  select optgroup {
+    padding: 8px $option-pad 0;
+    color: var(--text-secondary);
+    line-height: 20px;
+  }
+
+  select optgroup option {
+    margin: 0 (- $option-pad);
+  }
+
+  select optgroup option:first-of-type {
+    margin-top: 4px;
+  }
+}
+
+.ra-select:focus {
+  border-color: var(--accent);
+}
+
+.ra-select, .ra-param-card__select, .ra-profile-card__select, .ra-preset-bar__select {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-control);
+  color: var(--text-primary);
+  font: 600 var(--size-base) var(--font-ui);
+  letter-spacing: var(--tracking-title);
+}
+
+// The microphone and monitor fields are quieter than the preset field above them.
+.ra-settings .ra-select {
+  border-color: var(--border-default);
+  font-weight: 400;
+}
+
+.ra-modal__window--node .ra-select {
+  font-weight: 400;
+}
+
+.is-compact .ra-modal__window--node .ra-select {
+  height: 28px;
+}
+
+// AI Denoise: the device list is in half a card, too narrow for why a device is not a good choice.
+.is-compact .ra-denoise-device > .ra-select:not(.ra-denoise-device__model)::picker(select) {
+  width: max-content;
+}

@@ -1,0 +1,121 @@
+// The badges in the head of a node card and its headphones button.
+
+.ra-badge {
+  text-transform: uppercase;
+}
+
+.ra-badge.ra-badge--warning {
+  color: var(--status-yellow);
+}
+
+.ra-badge, .ra-badge--locked, .ra-badge--fault {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-window);
+  color: var(--text-secondary);
+  font-size: var(--size-base);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ra-badge.is-wide, .ra-badge--fault.is-wide {
+  padding: 0 6px;
+  letter-spacing: var(--tracking-label);
+}
+
+.ra-badge.ra-badge--active {
+  color: var(--text-success);
+}
+
+.ra-badge.ra-badge--accent {
+  color: var(--text-info);
+}
+
+.ra-badge--locked {
+  text-transform: uppercase;
+}
+
+.ra-badge--fault {
+  text-transform: uppercase;
+  cursor: help;
+}
+
+.ra-badge--fault.is-recovered {
+  color: var(--status-yellow);
+}
+
+.ra-badge--fault.is-failing {
+  color: var(--status-warning);
+}
+
+.ra-badge--fault.is-bypassed {
+  color: var(--status-danger);
+}
+
+// Filled: this node is heard in the monitor
+.ra-monitor-btn {
+  border-radius: var(--radius-pill);
+  z-index: var(--z-monitor-button);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  position: static;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--text-on-tile);
+  background: transparent;
+  color: var(--text-on-tile);
+}
+
+.ra-monitor-btn.is-locked {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.ra-monitor-btn.is-monitored {
+  background: var(--text-primary);
+}
+
+.ra-monitor-btn:hover:not(.is-locked) {
+  background: token-mix('text-primary', 45%);
+}
+
+.ra-monitor-btn.is-monitored .ra-monitor-btn__cups {
+  fill: currentColor;
+}
+
+.is-compact .ra-badge, .is-compact .ra-badge--locked, .is-compact .ra-badge--fault {
+  height: 14px;
+  padding: 0 2px;
+  font-size: var(--size-base);
+}
+
+// Closer letters, so that a long badge leaves the name of the node on one line
+.is-compact .ra-badge.is-wide, .is-compact .ra-badge--fault.is-wide {
+  letter-spacing: -0.8px;
+}
+
+// The longest words fit beside the name only in the smallest size.
+.is-compact .ra-badge.is-longest, .is-compact .ra-badge--fault.is-longest {
+  padding: 0 1px;
+  font-size: var(--size-tiny);
+  letter-spacing: -0.8px;
+}
+
+.is-compact .ra-monitor-btn {
+  width: 18px;
+  height: 18px;
+  border-width: 1px;
+}
+
+.is-compact .ra-monitor-btn__icon {
+  width: 10px;
+  height: 10px;
+}

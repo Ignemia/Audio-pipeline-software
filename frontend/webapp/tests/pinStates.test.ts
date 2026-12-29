@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { computePinDocks } from '../src/workstation/wireGeometry.ts';
+import { computePinDocks, pinTitle, wiredInputPins } from '../src/workstation/wireGeometry.ts';
 
 const STYLES = new URL('../src/styles/', import.meta.url);
 
@@ -38,4 +38,19 @@ test('no pin state moves the pin', () => {
   const rules = pinRules();
   assert.ok(rules.some(({ selector }) => selector.includes(':hover')));
   for (const { selector, body } of rules) assert.doesNotMatch(body, /^\s*(transform|translate)\s*:/m, selector);
+});
+
+test('nothing holds the shadow of a picked pin still, so that its pulse shows', () => {
+  // The pulse animates `box-shadow`, and an `!important` declaration beats an animation.
+  const pulsing = pinRules().filter(({ body }) => body.includes('pinPulse'));
+  assert.ok(pulsing.length > 0);
+  for (const { selector, body } of pulsing) assert.doesNotMatch(body, /box-shadow:[^;]*!important/, selector);
+});
+
+test('the pins say how to connect and disconnect', () => {
+  const wired = wiredInputPins({ hpf: ['pin-in', 'pin-out'] }, [{ id: 'w', fromNode: 'gate', fromPin: 'pin-out', toNode: 'hpf', toPin: 'pin-in' }]);
+  assert.deepEqual(wired, { hpf: ['pin-in'] });
+  assert.equal(pinTitle('hpf', 'pin-in', true), 'Click to disconnect');
+  assert.equal(pinTitle('hpf', 'pin-out', false), 'Drag or click to connect');
+  assert.equal(pinTitle('anc_input', 'pin-out', false), 'Ambient Reference Audio Stream');
 });

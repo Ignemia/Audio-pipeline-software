@@ -2,20 +2,23 @@
 // neither its OK nor its Cancel may write the old values back.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, requests, settle, writes, type SentRequest } from './appHarness.ts';
+import { answers, holdPageTimers, requests, resetPage, sentTo, settle, writes, type SentRequest } from './appHarness.ts';
 
-const { bridge, globalState, nodeStates, popup } = await import('../src/workstation/wsState.ts');
-const { loadInitialState, refreshDspHealth } = await import('../src/workstation/wsBridge.ts');
-const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
-const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/wsGlobalPopup.ts');
-const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import(
-  '../src/workstation/wsPopup.ts'
-);
-const { PREVIEW_DEBOUNCE_MS, resetAllSettings, syncNodeParams } = await import('../src/workstation/wsSync.ts');
+const { audioDevices } = await import('../src/workstation/audioDevices.ts');
+const { connection } = await import('../src/workstation/connection.ts');
+const { globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
+const { listening, syncAuditionStateFromServer } = await import('../src/workstation/wsAudition.ts');
+const { loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
+const { saveSettings } = await import('../src/workstation/settingsApply.ts');
+const { discardSettings, enterSettings } = await import('../src/workstation/settingsSession.ts');
+const { onSelectGlobalMic, onSelectProfile, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
+const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import('../src/workstation/wsPopup.ts');
+const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
+const { syncNodeParams } = await import('../src/workstation/nodeParamQueue.ts');
 const { eqPresetState } = await import('../src/workstation/eqPresetStore.ts');
-const { EQ_PRESETS_PATH } = await import('../src/constants/eqPresetConstants.ts');
+const { API_PATHS } = await import('../src/constants/apiPaths.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
-const { applyProfile } = await import('../src/workstation/profilesApi.ts');
+const { applyProfile } = await import('../src/workstation/profilesStore.ts');
 
 const MICS = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
 const OLD_THRESH = -40;
@@ -38,11 +41,15 @@ const REPLACEMENTS: Record<string, () => unknown> = {
     answers['POST /api/profiles/apply'] = { data: { settings: REPLACED } };
     return applyProfile('streaming', false);
   },
-  'an application preset': () => {
-    onSelectGlobalOverarching('far_quiet');
+  'a setup chosen in Settings': () => {
+    answers['POST /api/profiles/apply'] = { data: { settings: REPLACED } };
+    onSelectProfile('far_quiet');
     saveSettings();
+    return settle();
   },
 };
+
+let runTimers: () => Promise<boolean>;
 
 /** What was sent about nodes and settings; which node is listened to does not count. */
 function valueWrites(): SentRequest[] {
@@ -74,11 +81,13 @@ async function gateWrite(button: () => void): Promise<Record<string, unknown>> {
 }
 
 beforeEach(async () => {
+  runTimers = holdPageTimers();
   cancelNodePopup();
   discardSettings();
   await settle();
-  bridge.online = true;
-  bridge.inputDevices = MICS;
+  resetPage();
+  connection.online = true;
+  audioDevices.inputDevices = MICS;
   globalState.mic = 'Old mic';
   globalState.appMode = 'basic';
   answers['GET /api/devices'] = { data: { inputs: MICS } };
@@ -91,7 +100,7 @@ for (const [source, replace] of Object.entries(REPLACEMENTS)) {
       onPopupBodyMutated(); // a preview that still waits for its delay
       requests.length = 0;
       await replace();
-      await new Promise((done) => setTimeout(done, PREVIEW_DEBOUNCE_MS * 2));
+      await runTimers();
       assert.equal(popup.nodeType, null);
       assert.equal(valueWrites().some((request) => request.path === '/api/nodes/gate'), false);
       const thresh = nodeStates.gate.thresh;
@@ -135,13 +144,12 @@ for (const [name, button] of BUTTONS) {
   });
 
   test(`${name} after the app restarted sends the new values, and the dialog keeps its tab`, async () => {
-    const instance = name === 'OK' ? 10 : 20;
-    answers['GET /api/state'] = { data: { instance } };
+    answers['GET /api/state'] = { data: { instance: 1 } };
     await loadInitialState();
     leaveGateDialogWaiting();
     setNodeConfigMode('adv');
-    answers['GET /api/state'] = { data: { instance: instance + 1, settings: REPLACED } };
-    await refreshDspHealth();
+    answers['GET /api/state'] = { data: { instance: 2, settings: REPLACED } };
+    await pollServerState();
     await settle();
     delete answers['GET /api/state'];
     assert.equal(popup.nodeType, 'gate');
@@ -167,7 +175,7 @@ test('cancelNodePreview supersedes an already-queued preview in nodeSends', asyn
     leaveGateDialogWaiting();
     const inFlight = syncNodeParams('gate', { ...nodeStates.gate, thresh: OLD_THRESH }, true);
     onPopupBodyMutated(); // fires debounce and queues a preview behind inFlight
-    await new Promise((done) => setTimeout(done, PREVIEW_DEBOUNCE_MS * 2));
+    await runTimers();
     requests.length = 0;
     answers['POST /api/settings/reset'] = { data: { settings: REPLACED } };
     await resetAllSettings();
@@ -186,7 +194,7 @@ test('refillNodePopup reloads the EQ library after a restart so curve edits stil
     presets: [{ id: 'flat', title: 'Flat', note: '', hidden: false, curves: { general: [0, 0, 0] } }],
     own: [],
   };
-  answers[`GET ${EQ_PRESETS_PATH}`] = { data: eqLibrary };
+  answers[`GET ${API_PATHS.eqPresets}`] = { data: eqLibrary };
   answers['GET /api/state'] = { data: { instance: 30 } };
   await loadInitialState();
   nodeStates.eq = {
@@ -225,13 +233,51 @@ test('refillNodePopup reloads the EQ library after a restart so curve edits stil
       },
     },
   };
-  await refreshDspHealth();
+  await pollServerState();
   await settle();
   delete answers['GET /api/state'];
-  assert.equal(requests.some((request) => request.method === 'GET' && request.path === EQ_PRESETS_PATH), true);
+  assert.equal(requests.some((request) => request.method === 'GET' && request.path === API_PATHS.eqPresets), true);
   assert.ok(eqPresetState.library);
   assert.equal(popup.tempState?._activePreset, 'flat');
   (popup.tempState!.gains as number[])[0] = 6;
   await settle();
   assert.equal(popup.tempState?._activePreset, null);
+});
+
+/** What the answer of the app says is heard. */
+const heardByApp = (mode: string, ids: string[]) => ({ ...REPLACED, graph: { audition: { mode, selected_node_ids: ids } } });
+
+/** Own selection, then a dialog that waits behind Settings; returns what was asked to be heard since. */
+async function replaceWithOwnSelection(replace: () => unknown): Promise<unknown[]> {
+  syncAuditionStateFromServer({ mode: 'multi', selected_node_ids: ['input', 'hpf'] });
+  leaveGateDialogWaiting();
+  await settle();
+  requests.length = 0;
+  await replace();
+  await settle();
+  return sentTo('POST /api/audition').map((body) => body.selected_node_ids);
+}
+
+test('Reset and a profile keep what the app says is heard, not the selection from before a dialog', async () => {
+  const ways = [
+    ['POST /api/settings/reset', () => resetAllSettings()],
+    ['POST /api/profiles/apply', () => applyProfile('streaming', false)],
+  ] as const;
+  for (const [address, replace] of ways) {
+    answers[address] = { data: { settings: heardByApp('output', ['output']) } };
+    assert.deepEqual(await replaceWithOwnSelection(replace), [], address);
+    assert.equal(listening.activeAudition.mode, 'output', address);
+    assert.equal(listening.generalMonitorCustom, false, address);
+  }
+});
+
+test('an import goes back from the closed dialog to the own selection', async () => {
+  const asked = await replaceWithOwnSelection(() => {
+    const sent = REPLACEMENTS['an import']();
+    answers['POST /api/settings/import'] = { data: { report: {}, settings: heardByApp('solo', ['gate']) } };
+    return sent;
+  });
+  assert.deepEqual(asked, [['input', 'hpf']]);
+  assert.equal(listening.generalMonitorCustom, true);
+  assert.equal(ui.selectedNodeId, null, 'no card stays marked');
 });

@@ -1,17 +1,22 @@
 // Model files on the server, for every panel that uses one. A download only ever starts from a button.
+import { API_PATHS } from '../constants/apiPaths';
+import { NO_ANSWER_PREVIEW_TOAST } from '../constants/toastConstants';
 import { list, num, text } from './apiValues';
-import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+import { apiCall, fetchData, isSuccess, messageOf } from './wsHttp';
 
-export const MODELS_URL = '/api/models';
 
-const DOWNLOAD_STATES = ['idle', 'running', 'done', 'failed'] as const;
+const DOWNLOAD_STATES = ['idle', 'running', 'cancelling', 'done', 'failed'] as const;
+/** How far the download of a model file is. */
 export type DownloadState = (typeof DOWNLOAD_STATES)[number];
 
+/** What the app knows about one model file. */
 export interface ModelFileStatus {
   state: DownloadState;
   present: boolean;
   sha256Ok: boolean;
   sizeBytes: number;
+  /** What a download of the model loads. */
+  downloadBytes: number;
   error: string;
   loaded: boolean;
 }
@@ -21,9 +26,19 @@ export function downloadStateOf(value: unknown): DownloadState {
   return (DOWNLOAD_STATES as readonly string[]).includes(text(value)) ? (value as DownloadState) : 'idle';
 }
 
+/** True while the app works on a download: it goes on, or it was cancelled and ends just now. */
+export function isDownloadActive(state: DownloadState): boolean {
+  return state === 'running' || state === 'cancelling';
+}
+
 /** Size of a model file as the panels show it. */
 export function modelSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** What stands beside a model while it is downloaded; without a size when the app does not know it. */
+export function downloadingText(bytes: number): string {
+  return bytes > 0 ? `Downloading… (${modelSize(bytes)})` : 'Downloading…';
 }
 
 /** Turn one server entry into a model file status. */
@@ -33,6 +48,7 @@ function parseModelFile(data: Record<string, unknown>): ModelFileStatus {
     present: Boolean(data.present),
     sha256Ok: Boolean(data.sha256_ok),
     sizeBytes: num(data.size_bytes),
+    downloadBytes: num(data.download_bytes),
     error: text(data.error),
     loaded: Boolean(data.loaded),
   };
@@ -40,32 +56,36 @@ function parseModelFile(data: Record<string, unknown>): ModelFileStatus {
 
 /** One model file by its id; null when the server does not answer. */
 export async function fetchModelFile(modelId: string): Promise<ModelFileStatus | null> {
-  try {
-    const res = await apiCall('GET', `${MODELS_URL}/${modelId}`);
-    const data = isSuccess(res) ? dataOf(res) : null;
-    return data ? parseModelFile(data) : null;
-  } catch {
-    return null;
-  }
+  const data = await fetchData(`${API_PATHS.models}/${modelId}`);
+  return data ? parseModelFile(data) : null;
 }
 
-// Every model file by its id, in one request; empty when the server does not answer.
+/** Every model file by its id, in one request; empty when the server does not answer. */
 export async function fetchModelFiles(): Promise<Map<string, ModelFileStatus>> {
+  const data = await fetchData(API_PATHS.models);
+  return new Map(list(data?.models).map((item) => [text(item.id), parseModelFile(item)]));
+}
+
+/** Whether a download was started or cancelled, or why not. */
+export type DownloadReply = { ok: true } | { ok: false; error: string };
+
+/** Send one action for a model file; `failure` says what did not happen. */
+async function askForModel(modelId: string, action: 'download' | 'cancel', failure: string): Promise<DownloadReply> {
   try {
-    const res = await apiCall('GET', MODELS_URL);
-    const data = isSuccess(res) ? dataOf(res) : null;
-    return new Map(list(data?.models).map((item) => [text(item.id), parseModelFile(item)]));
+    const res = await apiCall('POST', `${API_PATHS.models}/${modelId}/${action}`);
+    if (isSuccess(res)) return { ok: true };
+    return { ok: false, error: messageOf(res, failure) };
   } catch {
-    return new Map();
+    return { ok: false, error: `${failure}. ${NO_ANSWER_PREVIEW_TOAST}` };
   }
 }
 
-// Returns what went wrong, or an empty text.
-export async function requestModelDownload(modelId: string): Promise<string> {
-  try {
-    const res = await apiCall('POST', `${MODELS_URL}/${modelId}/download`);
-    return isSuccess(res) ? '' : messageOf(res, 'The download could not start');
-  } catch {
-    return 'The download could not start (server unreachable)';
-  }
+/** Ask the server to start the download of one model file. */
+export function requestModelDownload(modelId: string): Promise<DownloadReply> {
+  return askForModel(modelId, 'download', 'The download could not start');
+}
+
+/** Ask the server to give up the download of one model file. */
+export function requestModelCancel(modelId: string): Promise<DownloadReply> {
+  return askForModel(modelId, 'cancel', 'The download could not be cancelled');
 }

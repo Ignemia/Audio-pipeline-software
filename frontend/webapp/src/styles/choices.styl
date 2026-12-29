@@ -1,0 +1,152 @@
+// Rows of choices: pills, and the wider ones in the cards of a node's dialog.
+
+.ra-choice-row {
+  display: flex;
+  gap: 4px;
+}
+
+.ra-choice-row__btn {
+  pill-button()
+}
+
+.ra-choice-row__btn:hover {
+  color: var(--text-primary);
+}
+
+.ra-choice-row--track .ra-choice-row__btn {
+  width: 104px;
+  background: transparent;
+}
+
+.ra-choice-row__btn.is-active {
+  background: var(--accent);
+  color: var(--text-on-tile);
+}
+
+// On a track, as on the Settings page: one pill with equally wide choices in it.
+.ra-choice-row--track {
+  gap: 0;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--bg-control);
+}
+
+// Choices inside a card
+.ra-segments {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.ra-modal__window--node .ra-param-card:not(:has(.ra-param-card__value)) > .ra-segments {
+  margin-top: 0;
+}
+
+.ra-segments__btn {
+  flex: 1;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--size-base);
+  padding: 5px 8px;
+  cursor: pointer;
+  text-align: center;
+  border-radius: var(--radius-pill);
+  min-height: 34px;
+}
+
+.ra-segments__btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+  color: var(--text-on-tile);
+}
+
+.ra-segments__btn:not(.is-active) {
+  background: var(--bg-control);
+  border-color: transparent;
+}
+
+// The quieter choice of loudness and limiter: tinted when picked, not filled
+.ra-segments__btn--tinted {
+  transition: all 0.15s;
+}
+
+.ra-segments__btn--tinted:hover {
+  color: var(--text-on-accent);
+}
+
+.ra-segments__btn--tinted.is-active {
+  background: token-mix('accent-sky', 22%);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 700;
+}
+
+.ra-segments--roomy {
+  gap: 10px;
+}
+
+.ra-two-line {
+  ra-flex-row(3px)
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  height: auto;
+  padding: 9px 8px;
+  border-radius: var(--radius-box);
+  font-size: var(--size-base);
+  line-height: 1.25;
+}
+
+.ra-two-line small {
+  font-size: var(--size-base);
+  white-space: nowrap;
+}
+
+.ra-segments--roomy .ra-two-line {
+  padding: 10px;
+  font-size: var(--size-medium);
+}
+
+.ra-segments--detect .ra-two-line {
+  padding: 8px;
+}
+
+.ra-target-volumes {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ra-target-volumes--grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.ra-limiter-reaction {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.is-compact .ra-modal__window--node .ra-segments__btn {
+  min-height: 26px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+// Noise Gate, Basic: few choices, with more room
+// The small window keeps the choices close under their name
+.ra-segments--roomy:not(.is-compact *) {
+  padding-top: 4px;
+}
+
+.is-compact .ra-modal__window--node .ra-two-line {
+  min-height: 0;
+  gap: 1px;
+  padding: 4px 6px;
+  font-size: var(--size-base);
+  line-height: 13px;
+}

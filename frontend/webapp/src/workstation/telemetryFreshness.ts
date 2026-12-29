@@ -1,5 +1,6 @@
 // Is the newest telemetry recent enough to show as live?
 
+/** What the age of the live values is judged from. */
 export interface TelemetryAge {
   /** When the newest packet arrived. */
   packetMs: number;
@@ -14,6 +15,7 @@ export function isTelemetryFresh({ packetMs, shownMs, nowMs }: TelemetryAge, sta
   return nowMs - Math.max(packetMs, shownMs) <= staleMs;
 }
 
+/** What a change of visibility does to the grace time. */
 export interface VisibilityGraceUpdate {
   /** New grace timestamp to adopt when the page becomes visible, or null to keep unchanged. */
   shownMs: number | null;

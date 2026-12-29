@@ -1,0 +1,109 @@
+// The voice presets of the equalizer.
+
+// Every line of the bar keeps its height when the popup body has to scroll.
+.ra-voice-presets {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  border-radius: var(--radius-box);
+}
+
+.ra-voice-presets__row {
+  ra-flex-row(8px)
+  flex-wrap: wrap;
+}
+
+// Takes what the buttons leave; long names are cut inside the list box.
+.ra-voice-presets__select {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 26px;
+}
+
+// Never narrower than its own title and number; the preset list gives up the room.
+.ra-voice-presets__hidden {
+  flex: 0 0 auto;
+  min-width: max-content;
+}
+
+// Its names need more than the box, which stands at the right end of the line.
+.ra-voice-presets__hidden::picker(select) {
+  width: max-content;
+  position-area: block-end span-inline-start;
+}
+
+// The label and its buttons wrap to the next line together.
+.ra-voice-presets__pitch {
+  ra-flex-row(8px)
+}
+
+.ra-voice-presets__note {
+  font-size: var(--size-base);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.ra-voice-presets__error {
+  font-size: var(--size-base);
+  color: var(--status-danger);
+}
+
+.ra-voice-preset-name {
+  ra-flex-row(6px)
+  flex-wrap: wrap;
+}
+
+.ra-voice-preset-name__input {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 280px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-hover);
+  color: var(--text-on-accent);
+  font-size: var(--size-base);
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.ra-voice-preset-name__input:focus {
+  border-color: var(--accent);
+}
+
+.ra-voice-preset-name__error {
+  font-size: var(--size-base);
+  color: var(--status-danger);
+}
+
+.ra-voice-preset-hidden {
+  ra-flex-row(4px 12px)
+  flex-wrap: wrap;
+  font-size: var(--size-base);
+  color: var(--text-muted);
+}
+
+.ra-voice-preset-hidden__label {
+  font-weight: 700;
+}
+
+.ra-voice-preset-hidden__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.is-compact .ra-voice-presets {
+  padding: 3px 12px;
+}
+
+.is-compact .ra-voice-presets:has(.ra-voice-preset-name) .ra-voice-presets__row {
+  display: none;
+}
+
+// One line of presets: the notes are the list's tooltip, and the name field stands where the list is.
+.is-compact .ra-voice-presets__note {
+  display: none;
+}

@@ -1,0 +1,612 @@
+{
+  "GET /api/health": {"data": {}},
+  "GET /api/state": {
+    "data": {
+      "engine_status": "RUNNING",
+      "instance": 1,
+      "is_recording": false,
+      "recording_sec": 0.0,
+      "settings": {
+        "schema_version": 12,
+        "global": {
+          "app_mode": "adv",
+          "game_warning": false,
+          "usage_profile": "meetings",
+          "input_device_name": "Legacy Headset Mic",
+          "input_device_host_api": "Windows WASAPI",
+          "input_device_index": 2,
+          "monitor_device_name": "Desk speakers",
+          "buffer_size": 256,
+          "sample_rate": 48000,
+          "master_output_device": "",
+          "monitor_output_target": "browser",
+          "user_virtual_outputs": []
+        },
+        "nodes": {
+          "input": {
+            "enabled": true,
+            "bypassed": false,
+            "mode": "adv",
+            "active_preset": null,
+            "params": {"dev": "", "trim": 0.0, "dcBlock": true, "phaseInvert": false, "gainSmoothMs": 5.0}
+          },
+          "aec": {
+            "enabled": true,
+            "bypassed": false,
+            "mode": "adv",
+            "active_preset": null,
+            "params": {
+              "cancelSpeakerLoop": true,
+              "refDevice": "default",
+              "aecStrength": 75,
+              "tailMs": 128.0,
+              "delayMode": "auto",
+              "manualDelayMs": 0.0,
+              "stepSize": 0.721875,
+              "dtdSensitivity": 0.675,
+              "resDepthDb": 16.5,
+              "gainFloorDb": -24.0,
+              "dereverbEnabled": false,
+              "dereverbStrength": 45,
+              "roomRt60Ms": 450.0,
+              "earlyReflectMs": 32.0,
+              "divergenceGuard": true
+            }
+          },
+          "anc_input": {
+            "enabled": true,
+            "bypassed": false,
+            "mode": "adv",
+            "active_preset": null,
+            "params": {"dev": "", "trim": 0.0, "delayComp": 2.5, "phaseInvert": false}
+          },
+          "anc_filter": {
+            "enabled": true,
+            "bypassed": false,
+            "mode": "adv",
+            "active_preset": null,
+            "params": {
+              "strength": 85,
+              "depthDb": -18.0,
+              "phaseAlign": 0.0,
+              "leakProtect": 45,
+              "filterBand": "full",
+              "filterOrder": "128",
+              "muStep": 0.015
+            }
+          },
+          "gate": {
+            "enabled": false,
+            "bypassed": true,
+            "mode": "adv",
+            "active_preset": "studio",
+            "params": {
+              "thresh": -52.0,
+              "closeThresh": -58.0,
+              "attack": 2.0,
+              "hold": 150,
+              "release": 200,
+              "floor": -40,
+              "detectMode": "RMS",
+              "rmsWindowMs": 15.0,
+              "sidechainEnabled": true,
+              "sidechainHpfHz": 250.0,
+              "sidechainLpfHz": 4500.0,
+              "autoFloorMargin": true,
+              "lookaheadMs": 20.0
+            }
+          },
+          "speech_gate": {
+            "enabled": true,
+            "bypassed": false,
+            "mode": "adv",
+            "active_preset": null,
+            "params": {
+              "preset": "conversation",
+              "sensitivity": 50.0,
+              "gateMode": "gate",
+              "failPolicy": "fail_open",
+              "backend": "silero_onnx",
+              "onThresh": 0.5,
+              "offThresh": 0.35,
+              "onsetMs": 40.0,
+              "hangoverMs": 300.0,
+              "minHoldMs": 150.0,
+              "pttReleaseAlign": true,
+              "lookaheadMs": 120,
+              "attackMs": 5.0,
+              "releaseMs": 40.0,
+              "smoothMs": 20.0,
+              "floorDb": -120.0,
+              "minLevelDb": -50.0
+            }
+          },
+          "denoise": {
+            "enabled": true,
+            "bypassed": false,
+            "mode": "adv",
+            "active_preset": null,
+            "params": {
+              "model": "auto",
+              "limit": 28.0,
+              "preset": "balanced",
+              "failPolicy": "dry",
+              "stabilityMs": 20.0,
+              "device": "auto",
+              "gpuPriority": "auto"
+            }
+          },
+          "hpf": {
+            "enabled": true,
+            "bypassed": false,
+            "mode": "adv",
+            "active_preset": null,
+            "params": {"cutoff": 85, "slope": "18 dB/oct", "qFactor": 0.707}
+          },
+          "comp": {
+            "enabled": true,
+            "bypassed": false,
+            "mode": "adv",
+            "active_preset": null,
+            "params": {
+              "thresh": -20.0,
+              "ratio": 3.5,
+              "knee": 6.0,
+              "attack": 12.0,
+              "release": 100.0,
+              "lookahead": 0.0,
+              "makeup": 2.5,
+              "whisperBoost": 4.5,
+              "yellTame": 45.0,
+              "targetVol": 0.0,
+              "detectMode": "RMS",
+              "rmsWindowMs": 10.0,
+              "sidechainHpfHz": 100.0,
+              "autoRelease": true
+            }
+          },
+          "eq": {
+            "enabled": true,
+            "bypassed": false,
+            "mode": "adv",
+            "active_preset": "own:warm",
+            "params": {
+              "bandCount": 10,
+              "frequencies": [31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0],
+              "gains": [3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+              "curveType": "pchip",
+              "slopes": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+              "slopeManual": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+              "lockHorizontal": true,
+              "lockVertical": false,
+              "outGain": 0.0
+            }
+          },
+          "limiter": {
+            "enabled": true,
+            "bypassed": false,
+            "mode": "adv",
+            "active_preset": null,
+            "params": {
+              "ceiling": -1.0,
+              "release": 35.0,
+              "lookahead": 1.5,
+              "holdMs": 0.5,
+              "reactionMode": "fast",
+              "truePeak": true,
+              "autoRelease": true
+            }
+          },
+          "output": {
+            "enabled": true,
+            "bypassed": false,
+            "mode": "adv",
+            "active_preset": null,
+            "params": {"gain": 0.0, "outputCap": 0.0, "gainSmoothMs": 5.0}
+          }
+        },
+        "graph": {
+          "active_nodes": ["input", "gate", "hpf", "anc_input", "anc_filter", "output"],
+          "edges": [
+            {"source_id": "input", "target_id": "anc_filter", "target_port": "main"},
+            {"source_id": "anc_input", "target_id": "anc_filter", "target_port": "anc"},
+            {"source_id": "anc_filter", "target_id": "gate", "target_port": "main"},
+            {"source_id": "gate", "target_id": "hpf", "target_port": "main"},
+            {"source_id": "hpf", "target_id": "output", "target_port": "main"}
+          ],
+          "audition": {"mode": "solo", "selected_node_ids": ["hpf"]}
+        },
+        "layout": {"node_positions": {"node-gate": {"x": 111.0, "y": 222.0}, "node-anc-filter": {"x": 333.0, "y": 44.0}}},
+        "ui": {"window_width": 1000, "window_height": 700}
+      },
+      "engine_config": {"input_device_index": 2, "buffer_size": 256, "monitor_enabled": true},
+      "audition": {"mode": "solo", "selected_node_ids": ["hpf"]},
+      "environment": {
+        "mode": "full_workstation",
+        "label": "Full Workstation",
+        "implemented_only": false,
+        "implemented_nodes": ["input", "gate", "hpf", "output"],
+        "locked_nodes": []
+      },
+      "dsp_health": {"degraded": false, "consecutive_errors": 0, "bypassed_nodes": [], "failing_nodes": [], "faulted_nodes": []},
+      "dsp_errors": {"count": 0, "last_error": ""},
+      "microphone_losses": 0,
+      "settings_status": {"storage_location": "C:/Users/me/settings.json", "warnings": [], "revision": 1}
+    }
+  },
+  "GET /api/devices": {
+    "data": {
+      "inputs": [
+        {"index": 1, "name": "Shure MV7", "is_default": true, "default_input_latency_ms": null, "recommended_buffer_size": null},
+        {
+          "index": 2,
+          "name": "Legacy Headset Mic",
+          "is_default": false,
+          "default_input_latency_ms": 10.0,
+          "recommended_buffer_size": 480
+        },
+        {
+          "index": 4,
+          "name": "Scarlett 2i2 Duplex",
+          "is_default": false,
+          "default_input_latency_ms": null,
+          "recommended_buffer_size": null
+        }
+      ],
+      "outputs": [
+        {"index": 3, "name": "Sony INZONE H9 Headphones", "is_virtual": false, "virtual_source": null},
+        {"index": 4, "name": "Scarlett 2i2 Duplex", "is_virtual": false, "virtual_source": null}
+      ],
+      "playback_outputs": [
+        {
+          "endpoint_id": "{mock-render-spk}",
+          "name": "Mock Desk Speakers",
+          "sample_rate": 48000,
+          "channels": 2,
+          "is_default": true
+        },
+        {
+          "endpoint_id": "{mock-render-usb}",
+          "name": "Mock Studio Interface",
+          "sample_rate": 48000,
+          "channels": 2,
+          "is_default": false
+        }
+      ]
+    }
+  },
+  "GET /api/output-routing": {
+    "data": {
+      "master_output_device": "",
+      "monitor_output_target": "browser",
+      "monitor_device_name": "",
+      "user_virtual_outputs": [],
+      "virtual_outputs": [{"index": 5, "name": "CABLE Input (VB-Audio Virtual Cable)", "virtual_source": "auto"}],
+      "status": {
+        "master": {"device": "", "state": "none", "message": ""},
+        "monitor": {"device": "", "state": "none", "message": ""}
+      }
+    }
+  },
+  "GET /api/nodes/{gate}": {"data": {"node_id": "gate", "params": {"thresh": -52.0, "closeThresh": -58.0}}},
+  "GET /api/recordings": {
+    "data": {
+      "count": 1,
+      "recordings": [
+        {
+          "recording_id": "rec_1",
+          "created_iso": "2026-12-29T18:00:00+00:00",
+          "duration_sec": 2.5,
+          "sample_rate": 48000,
+          "input_device_name": "Shure MV7",
+          "audition_mode": "output",
+          "audition_label": "Master Output",
+          "selected_node_ids": ["output"],
+          "environment_mode": "implemented_only",
+          "raw_peak_dbfs": -8.0,
+          "raw_rms_dbfs": -11.0,
+          "proc_peak_dbfs": -14.0,
+          "proc_rms_dbfs": -17.0,
+          "peak_delta_db": -6.0,
+          "rms_delta_db": -6.0,
+          "raw_audio_url": "/api/recordings/rec_1/audio/raw",
+          "processed_audio_url": "/api/recordings/rec_1/audio/processed",
+          "node_params_snapshot": {"input": {"enabled": true, "params": {"trim": 0.0}}}
+        }
+      ]
+    }
+  },
+  "GET /api/settings": {"data": {"settings_status": {"notice": "", "warnings": []}}},
+  "GET /api/settings/export": {
+    "data": {"document": {"document_kind": "simplyvoice-settings"}, "filename": "simplyvoice-settings-v9-20261229.json"}
+  },
+  "GET /api/profiles": {
+    "data": {
+      "profiles": [
+        {"id": "light_gaming", "title": "Gaming on a modest PC", "text": "Takes out background noise with little work for your computer.", "asks_for_earbuds": false},
+        {"id": "studio_streaming", "title": "Streaming with a good microphone", "text": "Keeps the natural sound of your voice. The voice comes a little later than in the other setups, so set the same delay for your camera and game.", "asks_for_earbuds": false},
+        {"id": "game_streaming", "title": "Gaming with friends or a small stream", "text": "A clear and even voice for Discord and your stream.", "asks_for_earbuds": false},
+        {"id": "noisy_headset", "title": "A headset in a loud place", "text": "Lifts quiet speech, holds back shouting and removes fans and keyboards.", "asks_for_earbuds": false},
+        {"id": "meetings", "title": "Meetings with loudspeakers", "text": "Removes the echo of your speakers and the room, and strong background noise.", "asks_for_earbuds": false},
+        {"id": "calls_and_care", "title": "Calls where every word counts", "text": "Gentle and natural, for therapy, lessons and support.", "asks_for_earbuds": true},
+        {"id": "far_quiet", "title": "Microphone further away, quiet room", "text": "For a desk microphone 30 to 50 cm away. Lifts your voice and keeps it warm.", "asks_for_earbuds": false},
+        {"id": "far_noisy", "title": "Microphone further away, noisy place", "text": "Lifts your voice and removes much more noise, like traffic or a fan.", "asks_for_earbuds": false}
+      ],
+      "current": ""
+    }
+  },
+  "GET /api/eq/presets": {
+    "data": {
+      "frequencies": [25.0, 40.0, 63.0, 100.0, 160.0, 250.0, 400.0, 630.0, 1000.0, 1600.0, 2500.0, 4000.0, 6300.0, 10000.0, 16000.0],
+      "presets": [
+        {
+          "id": "flat",
+          "title": "Flat",
+          "note": "",
+          "hidden": false,
+          "curves": {"general": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        }
+      ],
+      "own": [
+        {
+          "id": "warm",
+          "title": "Warm",
+          "hidden": false,
+          "curve": {
+            "bandCount": 10,
+            "frequencies": [31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0],
+            "gains": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            "slopes": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            "slopeManual": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "curveType": "pchip"
+          }
+        }
+      ]
+    }
+  },
+  "GET /api/models": {"data": {"models": [{"id": "silero", "state": "idle", "present": false, "size_bytes": 0, "error": ""}]}},
+  "GET /api/models/{silero}": {
+    "data": {
+      "id": "silero",
+      "state": "idle",
+      "present": false,
+      "sha256_ok": false,
+      "size_bytes": 0,
+      "download_bytes": 2204103,
+      "error": "",
+      "loaded": false
+    }
+  },
+  "GET /api/denoise/status": {
+    "data": {
+      "devices": [
+        {
+          "key": "cpu",
+          "kind": "cpu",
+          "name": "Processor",
+          "memory_mb": 0,
+          "used_by_games": false,
+          "untried": false,
+          "models": ["dpdfnet2"]
+        }
+      ],
+      "models": [{"id": "dpdfnet2", "title": "DPDFNet-2", "installed": false}],
+      "node": {"health": "missing_model"}
+    }
+  },
+  "GET /api/hooks/vad/status": {
+    "data": {"nodes": [{"node_id": "speech_gate", "backend": "", "model_loaded": false, "vad_fault": false}]}
+  },
+  "GET /api/hardware": {
+    "data": {
+      "state": "ready",
+      "tier": "high",
+      "processor": {"name": "AMD Ryzen 9 9900X 12-Core Processor", "cores": 12},
+      "graphics": [{"key": "gpu-1", "name": "NVIDIA GeForce RTX 4070 Ti", "memory_mb": 11994}],
+      "memory_mb": 95924,
+      "warnings": [
+        {"id": "model_tight", "node_id": "denoise", "model": "dpdfnet8", "device": "cpu", "basis": "measured", "numbers": {"limit_ms": 10.0, "p95_ms": 8.2}}
+      ]
+    }
+  },
+  "GET /api/telemetry/snapshot": {"data": {"timestamp_ns": 123456789, "total_dsp_us": 0.0, "output_peak_dbfs": -120.0, "node_metrics": {}}},
+  "PUT /api/global": {
+    "needs": [],
+    "body": {
+      "buffer": 128,
+      "mic": "Shure MV7",
+      "phones": "Desk speakers",
+      "app_mode": "basic",
+      "game_warning": true,
+      "input_device_index": 1
+    },
+    "data": {"engine_config": {"buffer_size": 128}}
+  },
+  "PUT /api/layout": {
+    "needs": [],
+    "body": {"node_positions": {"node-gate": {"x": 1, "y": 2}}, "ui": {"window_width": 1000, "window_height": 700}},
+    "data": {"node_positions": {}}
+  },
+  "PUT /api/settings": {
+    "needs": ["settings"],
+    "body": {"settings": {"schema_version": 12, "global": {"app_mode": "basic"}}},
+    "data": {"settings": {}, "hydration": {"buffer_size": 128}}
+  },
+  "POST /api/settings/reset": {
+    "needs": [],
+    "body": {},
+    "data": {"settings": {}, "settings_status": {}, "hydration": {"buffer_size": 128}}
+  },
+  "POST /api/graph/edges": {
+    "needs": ["edges"],
+    "body": {
+      "edges": [{"id": "e_1", "fromNode": "node-input", "fromPin": "pin-out", "toNode": "node-output", "toPin": "pin-in"}],
+      "active_nodes": ["input", "output"]
+    },
+    "data": {"version": 2, "ordered_ids": ["input", "output"]}
+  },
+  "PUT /api/nodes/{gate}": {
+    "needs": [],
+    "body": {"bypassed": false, "mode": "basic", "active_preset": null, "preview": true, "params": {"thresh": -40}},
+    "data": {"node_id": "gate", "params": {}}
+  },
+  "POST /api/nodes/gate/calibrate": {"needs": [], "body": {}, "data": {"calibrating": true, "duration_ms": 1500}},
+  "POST /api/audition": {
+    "needs": ["selected_node_ids"],
+    "body": {"selected_node_ids": ["input"], "mode": "multi", "preview": false},
+    "data": {"mode": "multi", "selected_node_ids": ["input"]}
+  },
+  "POST /api/monitor": {
+    "needs": ["enabled"],
+    "body": {"enabled": true},
+    "data": {"monitor_enabled": true, "stream_url": "/api/audio/monitor/stream"}
+  },
+  "POST /api/recordings/start": {
+    "needs": [],
+    "body": {},
+    "data": {"recording_id": "rec_1", "audition": {"mode": "multi", "selected_node_ids": ["input"], "label": "Chain (input)"}}
+  },
+  "POST /api/recordings/stop": {
+    "needs": [],
+    "body": {},
+    "data": {
+      "recording_id": "rec_1",
+      "duration_sec": 2.5,
+      "audition_mode": "multi",
+      "audition_label": "Chain (input)",
+      "selected_node_ids": ["input"]
+    }
+  },
+  "DELETE /api/recordings/{rec_1}": {"data": {}},
+  "POST /api/eq/presets": {
+    "needs": ["title", "curve"],
+    "body": {
+      "title": "Mine",
+      "curve": {
+        "bandCount": 3,
+        "frequencies": [100.0, 1000.0, 8000.0],
+        "gains": [1.0, -2.0, 3.0],
+        "slopes": [0.0, 4.0, 0.0],
+        "slopeManual": [0, 1, 0],
+        "curveType": "handles"
+      }
+    },
+    "data": {
+      "frequencies": [100.0, 1000.0, 8000.0],
+      "presets": [{"id": "flat", "title": "Flat", "note": "", "hidden": false, "curves": {"general": [0.0, 0.0, 0.0]}}],
+      "own": [
+        {
+          "id": "mine",
+          "title": "Mine",
+          "hidden": false,
+          "curve": {
+            "bandCount": 3,
+            "frequencies": [100.0, 1000.0, 8000.0],
+            "gains": [1.0, -2.0, 3.0],
+            "slopes": [0.0, 4.0, 0.0],
+            "slopeManual": [0, 1, 0],
+            "curveType": "handles"
+          }
+        }
+      ],
+      "saved_id": "mine"
+    }
+  },
+  "PUT /api/eq/presets/{mine}": {
+    "needs": [],
+    "body": {"title": "Renamed", "hidden": true},
+    "data": {
+      "frequencies": [100.0, 1000.0, 8000.0],
+      "presets": [{"id": "flat", "title": "Flat", "note": "", "hidden": false, "curves": {"general": [0.0, 0.0, 0.0]}}],
+      "own": [
+        {
+          "id": "mine",
+          "title": "Renamed",
+          "hidden": true,
+          "curve": {
+            "bandCount": 3,
+            "frequencies": [100.0, 1000.0, 8000.0],
+            "gains": [1.0, -2.0, 3.0],
+            "slopes": [0.0, 4.0, 0.0],
+            "slopeManual": [0, 1, 0],
+            "curveType": "handles"
+          }
+        }
+      ]
+    }
+  },
+  "DELETE /api/eq/presets/{mine}": {
+    "data": {
+      "frequencies": [100.0, 1000.0, 8000.0],
+      "presets": [{"id": "flat", "title": "Flat", "note": "", "hidden": false, "curves": {"general": [0.0, 0.0, 0.0]}}],
+      "own": []
+    }
+  },
+  "PUT /api/output-routing": {
+    "needs": [],
+    "body": {
+      "master_output_device": "",
+      "monitor_output_target": "browser",
+      "monitor_device_name": "",
+      "user_virtual_outputs": []
+    },
+    "data": {
+      "master_output_device": "",
+      "monitor_output_target": "browser",
+      "monitor_device_name": "",
+      "user_virtual_outputs": [],
+      "virtual_outputs": [{"index": 5, "name": "CABLE Input (VB-Audio Virtual Cable)", "virtual_source": "auto"}],
+      "status": {
+        "master": {"device": "", "state": "none", "message": ""},
+        "monitor": {"device": "", "state": "none", "message": ""}
+      }
+    }
+  },
+  "POST /api/devices/refresh": {
+    "needs": [],
+    "body": {},
+    "data": {
+      "inputs": [
+        {"index": 1, "name": "Shure MV7", "is_default": true, "default_input_latency_ms": null, "recommended_buffer_size": null},
+        {
+          "index": 2,
+          "name": "Legacy Headset Mic",
+          "is_default": false,
+          "default_input_latency_ms": 10.0,
+          "recommended_buffer_size": 480
+        },
+        {
+          "index": 4,
+          "name": "Scarlett 2i2 Duplex",
+          "is_default": false,
+          "default_input_latency_ms": null,
+          "recommended_buffer_size": null
+        }
+      ],
+      "outputs": [
+        {"index": 3, "name": "Sony INZONE H9 Headphones", "is_virtual": false, "virtual_source": null},
+        {"index": 4, "name": "Scarlett 2i2 Duplex", "is_virtual": false, "virtual_source": null}
+      ],
+      "playback_outputs": [
+        {
+          "endpoint_id": "{mock-render-spk}",
+          "name": "Mock Desk Speakers",
+          "sample_rate": 48000,
+          "channels": 2,
+          "is_default": true
+        },
+        {
+          "endpoint_id": "{mock-render-usb}",
+          "name": "Mock Studio Interface",
+          "sample_rate": 48000,
+          "channels": 2,
+          "is_default": false
+        }
+      ]
+    }
+  },
+  "POST /api/profiles/apply": {"needs": ["profile"], "body": {"profile": "meetings", "earbuds": false}, "data": {"settings": {}}},
+  "POST /api/settings/import": {"needs": [], "body": null, "data": {"settings": {}, "report": {}}},
+  "POST /api/models/{silero}/download": {"needs": [], "body": null, "data": {"id": "silero", "state": "running"}},
+  "POST /api/models/{silero}/cancel": {"needs": [], "body": null, "data": {"id": "silero", "state": "cancelling"}}
+}
