@@ -324,7 +324,7 @@
     "data": {
       "profiles": [
         {"id": "light_gaming", "title": "Gaming on a modest PC", "text": "Takes out background noise with little work for your computer.", "asks_for_earbuds": false},
-        {"id": "studio_streaming", "title": "Streaming with a good microphone", "text": "Keeps the natural sound of your voice. The voice comes a little later than in the other profiles, so set the same delay for your camera and game.", "asks_for_earbuds": false},
+        {"id": "studio_streaming", "title": "Streaming with a good microphone", "text": "Keeps the natural sound of your voice. The voice comes a little later than in the other setups, so set the same delay for your camera and game.", "asks_for_earbuds": false},
         {"id": "game_streaming", "title": "Gaming with friends or a small stream", "text": "A clear and even voice for Discord and your stream.", "asks_for_earbuds": false},
         {"id": "noisy_headset", "title": "A headset in a loud place", "text": "Lifts quiet speech, holds back shouting and removes fans and keyboards.", "asks_for_earbuds": false},
         {"id": "meetings", "title": "Meetings with loudspeakers", "text": "Removes the echo of your speakers and the room, and strong background noise.", "asks_for_earbuds": false},
