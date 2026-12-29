@@ -157,7 +157,7 @@ sequenceDiagram
 | T-M112-07 | `tests/test_dsp/test_audition_shadow_pool.py` | Shadow pool reset |
 
 ## 7. Decisions & Deviations from the Legacy Deck
-- **D1**: KD-003 resolved via Step 4; KD-001/KD-002 remain In Progress.
+- **D1**: KD-003 resolved via Step 4; KD-001/KD-002 resolved 2026-12-12 (live `-6.0 dB` verified); only the live `0.0 dB` / `+10 dB` speaker check is left (`BACKLOG.md`).
 - **D2**: Loop numbers (DLL/PI bandwidths, 0.5 % max drift) are project-tuned; method per Adriaensen (research: ring_buffer_and_resampling.md).
 - **D3**: Open: 0 dB and +10 dB live speaker verification pending the user.
 
