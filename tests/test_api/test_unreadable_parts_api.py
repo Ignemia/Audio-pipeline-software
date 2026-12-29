@@ -1,8 +1,5 @@
 """A part that cannot be read gives an error answer, never an empty success."""
 
-from collections.abc import Iterator
-from pathlib import Path
-
 import pytest
 
 from src.api import VadHealthReporter
@@ -17,18 +14,6 @@ from tests.support.api_harness import ApiHarness
 
 class TestUnreadablePartsApi:
     """An empty answer with 200 shows as "no devices" or a healthy detector on the page."""
-
-    @pytest.fixture(autouse=True)
-    def m_serve(self, tmp_path: Path) -> Iterator[bool]:
-        """One server per test."""
-        started = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
-        try:
-            self.m_harness: ApiHarness = started
-            yield True
-        except Exception:
-            raise
-        finally:
-            started.m_shutdown()
 
     @staticmethod
     def c_Break(*_args: object, **_kwargs: object) -> object:
@@ -51,6 +36,7 @@ class TestUnreadablePartsApi:
     )
     def test_the_answer_is_an_error_and_the_log_has_the_reason(
         self,
+        api_harness: ApiHarness,
         monkeypatch: pytest.MonkeyPatch,
         logged_failures: list[str],
         path: str,
@@ -59,9 +45,9 @@ class TestUnreadablePartsApi:
     ) -> None:
         """Status 500 with plain words for the user; the cause is not lost."""
         try:
-            assert self.m_harness.m_request_json("GET", path)[0] == 200
+            assert api_harness.m_request_json("GET", path)[0] == 200
             monkeypatch.setattr(part, method, self.c_Break)
-            code, reply = self.m_harness.m_request_json("GET", path)
+            code, reply = api_harness.m_request_json("GET", path)
             assert code == 500 and LoggedFailure.MSG_UNEXPECTED in reply["message"]
             assert any("part is gone" in line for line in logged_failures)
         except Exception:
@@ -70,7 +56,7 @@ class TestUnreadablePartsApi:
             pass
 
     def test_stream_status_that_cannot_be_read_is_an_error(
-        self, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
+        self, api_harness: ApiHarness, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
         """The speech hook and the telemetry stream do not answer with an empty status."""
         try:
@@ -80,7 +66,7 @@ class TestUnreadablePartsApi:
                 "/api/telemetry/stream/status": "part is gone",  # only developers read it
             }
             for path, reason in reasons.items():
-                code, reply = self.m_harness.m_request_json("GET", path)
+                code, reply = api_harness.m_request_json("GET", path)
                 assert code == 500 and reason in reply["message"], path
             assert any("part is gone" in line for line in logged_failures)
         except Exception:

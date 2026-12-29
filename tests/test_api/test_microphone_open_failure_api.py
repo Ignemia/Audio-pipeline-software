@@ -1,8 +1,5 @@
 """What the page is told when a microphone or a recording cannot be started."""
 
-from collections.abc import Iterator
-from pathlib import Path
-
 import pytest
 
 from src.audio import RecorderConstants
@@ -16,22 +13,12 @@ OPEN_ERROR = "Simulated mic open error for index {index}"
 class TestMicrophoneOpenFailureApi:
     """The request fails with the reason, and the app stays as it was."""
 
-    @pytest.fixture(autouse=True)
-    def m_serve(self, tmp_path: Path) -> Iterator[bool]:
-        """One server per test."""
-        started = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
-        try:
-            self.m_harness: ApiHarness = started
-            yield True
-        except Exception:
-            raise
-        finally:
-            started.m_shutdown()
-
-    def test_choosing_a_dead_microphone_keeps_the_working_one(self) -> None:
+    def test_choosing_a_dead_microphone_keeps_the_working_one(
+        self, api_harness: ApiHarness
+    ) -> None:
         """The engine goes back to the old microphone, and the choice is not saved."""
         try:
-            h = self.m_harness
+            h = api_harness
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             saved_before = h.m_request_json("GET", "/api/settings")[1]["data"]["settings"]
             h.m_stream_factory.m_fail_device_indices = {OTHER_MIC_INDEX}
@@ -57,11 +44,11 @@ class TestMicrophoneOpenFailureApi:
         "choice", [{"mic": "Unplugged Mic", "buffer": 512}, {"input_device_index": 99}]
     )
     def test_choosing_an_unknown_microphone_is_refused(
-        self, running: bool, choice: dict[str, object]
+        self, api_harness: ApiHarness, running: bool, choice: dict[str, object]
     ) -> None:
         """Nothing is changed or saved: the saved name must fit the microphone that is open."""
         try:
-            h = self.m_harness
+            h = api_harness
             assert h.m_request_json("POST", "/api/monitor", {"enabled": running})[0] == 200
             config = h.m_engine.m_get_config()
             saved_before = h.m_request_json("GET", "/api/settings")[1]["data"]["settings"]
@@ -76,10 +63,12 @@ class TestMicrophoneOpenFailureApi:
         finally:
             pass
 
-    def test_settings_change_while_the_saved_microphone_is_unplugged(self) -> None:
+    def test_settings_change_while_the_saved_microphone_is_unplugged(
+        self, api_harness: ApiHarness
+    ) -> None:
         """The page sends the saved name along with other values; that is no new choice."""
         try:
-            h = self.m_harness
+            h = api_harness
             present = "Shure MV7"
             assert h.m_request_json("PUT", "/api/global", {"mic": present})[0] == 200
             h.m_backend.m_devices = [
@@ -97,10 +86,10 @@ class TestMicrophoneOpenFailureApi:
         finally:
             pass
 
-    def test_recording_without_a_microphone_starts_nothing(self) -> None:
+    def test_recording_without_a_microphone_starts_nothing(self, api_harness: ApiHarness) -> None:
         """No take is running afterwards, so the next Record is not refused as a second one."""
         try:
-            h = self.m_harness
+            h = api_harness
             h.m_stream_factory.m_fail_device_indices = {h.MIC_INDEX}
 
             code, reply = h.m_request_json("POST", "/api/recordings/start", {})
@@ -115,10 +104,12 @@ class TestMicrophoneOpenFailureApi:
         finally:
             pass
 
-    def test_second_record_and_stop_without_a_take_are_refused(self) -> None:
+    def test_second_record_and_stop_without_a_take_are_refused(
+        self, api_harness: ApiHarness
+    ) -> None:
         """The running take and the live monitor go on; a needless Stop only says so."""
         try:
-            h = self.m_harness
+            h = api_harness
             code, reply = h.m_request_json("POST", "/api/recordings/stop", {})
             assert (code, reply["message"]) == (REFUSED, RecorderConstants.MSG_NOT_RECORDING)
 
@@ -138,10 +129,12 @@ class TestMicrophoneOpenFailureApi:
         finally:
             pass
 
-    def test_monitor_goes_off_again_when_the_microphone_does_not_open(self) -> None:
+    def test_monitor_goes_off_again_when_the_microphone_does_not_open(
+        self, api_harness: ApiHarness
+    ) -> None:
         """The switch must not stay on over an engine that never started."""
         try:
-            h = self.m_harness
+            h = api_harness
             h.m_stream_factory.m_fail_device_indices = {h.MIC_INDEX}
 
             code, reply = h.m_request_json("POST", "/api/monitor", {"enabled": True})

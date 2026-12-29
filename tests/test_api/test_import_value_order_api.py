@@ -1,7 +1,6 @@
 """An import leaves the nodes it does not name as they are, whatever the order of their values."""
 
 import json
-from collections.abc import Iterator
 from http import HTTPStatus
 from pathlib import Path
 
@@ -17,22 +16,12 @@ from tests.support.api_harness import ApiHarness
 class TestImportValueOrderApi:
     """A preset chooses values of its node; these tests name it before and after them."""
 
-    @pytest.fixture(autouse=True)
-    def m_serve(self, tmp_path: Path) -> Iterator[bool]:
-        """One server per test, on the default settings."""
-        started = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
-        try:
-            self.m_harness: ApiHarness = started
-            yield True
-        except Exception:
-            raise
-        finally:
-            started.m_shutdown()
-
-    def test_a_preset_named_again_is_saved_as_it_is_live_and_stays_so(self) -> None:
+    def test_a_preset_named_again_is_saved_as_it_is_live_and_stays_so(
+        self, api_harness: ApiHarness
+    ) -> None:
         """Neither an import for another node nor the next start changes the speech gate again."""
         try:
-            h = self.m_harness
+            h = api_harness
             gate_id, key = NodeIds.SPEECH_GATE, "hangoverMs"
             assert h.m_state_store.m_update_document(
                 lambda document: SettingsDocumentEditor.s_ChangeNode(

@@ -1,6 +1,5 @@
 """Answers of the audition, node, edge, monitor and loopback routes to requests they refuse."""
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -26,18 +25,6 @@ NOT_BOOL = ControllerConstants.MSG_FLAG_NOT_BOOL
 
 class TestGraphAndEngineRefusalsApi:
     """Status and message of each refused request on a live loopback server."""
-
-    @pytest.fixture(autouse=True)
-    def m_serve(self, tmp_path: Path) -> Iterator[bool]:
-        """One server per test."""
-        started = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
-        try:
-            self.m_harness: ApiHarness = started
-            yield True
-        except Exception:
-            raise
-        finally:
-            started.m_shutdown()
 
     @pytest.mark.parametrize(
         ("method", "path", "body", "status", "message"),
@@ -80,6 +67,7 @@ class TestGraphAndEngineRefusalsApi:
     )  # fmt: skip
     def test_refused_request(
         self,
+        api_harness: ApiHarness,
         method: str,
         path: str,
         body: dict[str, object] | None,
@@ -88,7 +76,7 @@ class TestGraphAndEngineRefusalsApi:
     ) -> None:
         """The route answers with this status and message."""
         try:
-            got, reply = self.m_harness.m_request_json(method, path, body)
+            got, reply = api_harness.m_request_json(method, path, body)
             assert (got, reply["message"]) == (status, message)
         except Exception:
             raise
@@ -117,15 +105,14 @@ class TestGraphAndEngineRefusalsApi:
         finally:
             harness.m_shutdown()
 
-    def test_audition_query_returns_the_selection_in_force(self) -> None:
+    def test_audition_query_returns_the_selection_in_force(self, api_harness: ApiHarness) -> None:
         """GET returns what the last POST selected."""
         try:
-            harness = self.m_harness
-            code, posted = harness.m_request_json(
+            code, posted = api_harness.m_request_json(
                 "POST", AUDITION, {"selected_node_ids": ["gate"]}
             )
             assert code == 200, posted
-            code, reply = harness.m_request_json("GET", AUDITION)
+            code, reply = api_harness.m_request_json("GET", AUDITION)
             assert (code, reply["message"]) == (200, ControllerConstants.MSG_AUDITION_STATE)
             assert reply["data"] == posted["data"]
             assert reply["data"][ApiResponseKeys.SELECTED_NODE_IDS] == ["gate"]
