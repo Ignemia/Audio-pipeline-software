@@ -16,9 +16,10 @@
 ## 2. As-built values vs literature
 | Item | Code | Literature |
 | :--- | :--- | :--- |
-| Resampler | polyphase windowed-sinc, 256 phases × 16 taps, Kaiser β 8.5, cutoff 0.90 | design family per [RB-2],[RB-3]; exact values are project choices |
+| `VariableRateResampler` (clock drift) | windowed-sinc, 256 phases × 16 taps, Kaiser β 8.5, cutoff 0.90 (`ClockDriftConstants`) | design family per [RB-2],[RB-3]; exact values are project choices |
+| `StreamingResampler` (rate conversion) | polyphase `firwin`, one phase per up-factor step, `max(16, ceil(32 / up))` taps per phase (half-length 16), Kaiser β 5.0, cutoff 0.96 of the lower Nyquist (`ResamplerConstants`) | design family per [RB-2],[RB-3]; exact values are project choices |
 | DLL / PI loop | DLL 0.25 Hz; PI 0.25 Hz for 3 s then 0.05 Hz; max drift 0.5 % | method per [RB-4]; bandwidths are project-tuned |
-| Browser monitor | worklet target 768 / cap 1536 frames @ 48 kHz | render quantum 128 frames [RB-5] |
+| Browser monitor (`BrowserAudioMonitorPlayer` worklet) | target `max(768, buffer)` frames, cap `max(1536, 2 × buffer + 1024)` frames; `buffer` is the engine block size | render quantum 128 frames [RB-5] |
 
 ## 3. Notes
 Python's SPSC ring relies on the GIL; the Rust port must restate acquire/release ordering (see RUST_MIGRATION_GUIDE). Only design families are literature-backed; numeric tap/β/bandwidth values have no external source.
