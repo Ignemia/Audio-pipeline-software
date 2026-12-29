@@ -1,5 +1,6 @@
 """Bounds, defaults, model pins and messages for SpeechGateNode."""
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_math import DspUnitConverter
 
@@ -43,7 +44,7 @@ class SpeechGateConstants:
     MIN_LOOKAHEAD_MS: int = 20
     MAX_LOOKAHEAD_MS: int = 4000  # user range 20 ms - 4 s
     DEFAULT_LOOKAHEAD_MS: int = 120  # no clipped soft onsets
-    INITIAL_SCRATCH_CAPACITY: int = 4096
+    INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     HOP_QUEUE_CAPACITY: int = 256  # KD-018 C1: every async hop decision reaches the FSM
     WARMUP_HOPS: int = 10
     MAX_UNUSABLE_HOPS: int = 2  # this many in a row are a fault, until a usable one

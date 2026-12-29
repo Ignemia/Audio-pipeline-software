@@ -15,6 +15,7 @@ from src.dsp_nodes.highpass.hpf_constants import HpfConstants
 from src.dsp_nodes.io_common.io_node_constants import IoNodeConstants
 from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
 from src.dsp_nodes.passthrough.passthrough_constants import PassthroughConstants
+from src.dsp_nodes.speech_gate import SpeechGateConstants
 from src.dsp_output_controls import LevelStageConstants
 
 
@@ -42,6 +43,7 @@ class TestBlockCapacity:
             LimiterConstants.INITIAL_SCRATCH_CAPACITY,
             PassthroughConstants.INITIAL_SCRATCH_CAPACITY,
             HpfConstants.INITIAL_SCRATCH_CAPACITY,
+            SpeechGateConstants.INITIAL_SCRATCH_CAPACITY,
             EqConstants.SCRATCH_CAPACITY,
             DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY,
             BypassCrossfader.INITIAL_BLOCK_SAMPLES,

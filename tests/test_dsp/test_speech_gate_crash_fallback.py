@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from src.dsp_core import VoiceActivityEvent, VoiceActivityReason
+from src.dsp_core import DspBaseConstants, VoiceActivityEvent, VoiceActivityReason
 from src.dsp_nodes.speech_gate import SpeechGateNode
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as Harness
@@ -20,7 +20,8 @@ BASE: dict[str, object] = {
     Names.KEY_LOOKAHEAD: 40,
 }
 WARM_UP = 100 * Names.BLOCK
-ABOVE_SCRATCH = 8192
+LARGEST_OFFERED = DspBaseConstants.MAX_BLOCK_SAMPLES
+ABOVE_SCRATCH = 2 * LARGEST_OFFERED
 
 
 @pytest.mark.expects_node_faults
@@ -83,6 +84,38 @@ class TestSpeechGateCrashFallback:
             node = self.c_Crashed(monkeypatch, Names.POLICY_CLOSED, sound)
             out = Harness.s_Run(node, sound[WARM_UP:])
             assert out.size and not np.any(out)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("block", [LARGEST_OFFERED, ABOVE_SCRATCH])
+    def test_fail_closed_is_silent_for_a_large_block(
+        self, monkeypatch: pytest.MonkeyPatch, block: int
+    ) -> None:
+        """No block size lets the microphone through a gate that must fail closed."""
+        try:
+            sound = self.c_Sound()
+            node = self.c_Crashed(monkeypatch, Names.POLICY_CLOSED, sound)
+            for _ in range(2):
+                out = node.m_process(np.resize(sound, block))
+                assert out.size == block and not np.any(out)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_fail_open_delays_the_largest_offered_block(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Every block size of the Settings page keeps the delay."""
+        try:
+            sound = self.c_Sound()
+            node = self.c_Crashed(monkeypatch, Names.POLICY_OPEN, sound)
+            delay = node.m_get_latency_samples()
+            out = Harness.s_Run(node, sound[WARM_UP:], LARGEST_OFFERED)
+            start = WARM_UP - delay
+            np.testing.assert_array_equal(out, sound[start : start + out.size])
         except Exception:
             raise
         finally:

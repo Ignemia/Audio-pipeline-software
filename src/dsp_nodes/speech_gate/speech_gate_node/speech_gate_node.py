@@ -434,7 +434,8 @@ class SpeechGateNode(
             self.__m_publisher.m_force_inactive(VoiceActivityReason.FAULT)
             gain = Sgate_Report_Fault(self.m_telemetry, self.__m_cfg)
             n = int(audio_buffer.shape[0])
-            if n > self.__m_scratch.m_get_capacity():
+            fits = n <= self.__m_scratch.m_get_capacity()
+            if not fits and (gain > 0.0 or not self.__m_scratch.m_ensure(n)):
                 return audio_buffer
             delayed = self.__m_scratch.m_get_delayed(n)
             self.__m_delay.m_write_and_read(audio_buffer, delayed, self.__m_active_delay)
