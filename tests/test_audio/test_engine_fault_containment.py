@@ -1,11 +1,13 @@
 """Engine keeps audio flowing through a failing node and reports degraded health."""
 
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
 from src.audio import AudioEngineConstants
 from src.dsp_core import NodeFaultConstants, ServiceResult
+from src.dsp_graph import AudioPipelineService
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.engine_fault_test_constants import EngineFaultTestConstants
 from tests.support.engine_stack import EngineStack
@@ -101,23 +103,27 @@ class TestEngineFaultContainment:
             pass
 
     def test_uncontained_worker_exception_is_degraded_until_a_block_succeeds(
-        self, tmp_path: Path
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Verify worker exception marks health degraded until clean blocks restore OK status."""
         try:
             stack = EngineStack(tmp_path)
             assert stack.m_engine.m_get_dsp_health()[AudioEngineConstants.KEY_DEGRADED] is False
-            assert stack.m_engine.m_record_dsp_error(ValueError(EngineFaultTestConstants.BOOM))
-            health = stack.m_engine.m_get_dsp_health()
-            assert health[AudioEngineConstants.KEY_DEGRADED] is True
-            assert health[AudioEngineConstants.KEY_CONSECUTIVE] == 1
-            assert (
-                stack.m_engine.m_get_last_dsp_error()
-                == f"ValueError: {EngineFaultTestConstants.BOOM}"
-            )
-
             assert stack.m_engine.m_start().m_is_ok()
             try:
+                with monkeypatch.context() as patch:
+                    broken = MagicMock(side_effect=ValueError(EngineFaultTestConstants.BOOM))
+                    patch.setattr(AudioPipelineService, "m_process_block", broken)
+                    stack.m_stream().m_inject_samples(stack.m_block(0))
+                    # The text is written after the counts, so they are complete here.
+                    assert stack.m_wait_until(
+                        lambda: stack.m_engine.m_get_last_dsp_error()
+                        == f"ValueError: {EngineFaultTestConstants.BOOM}"
+                    )
+                health = stack.m_engine.m_get_dsp_health()
+                assert health[AudioEngineConstants.KEY_DEGRADED] is True
+                assert health[AudioEngineConstants.KEY_CONSECUTIVE] == 1
+
                 for idx in range(EngineFaultTestConstants.MORE_BLOCKS):
                     stack.m_stream().m_inject_samples(stack.m_block(idx))
                 assert stack.m_wait_until(

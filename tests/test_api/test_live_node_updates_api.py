@@ -1,8 +1,11 @@
 """Live node updates over HTTP never race the DSP worker (Task 12-002B Part 3a regression)."""
 
+import time
 from http import HTTPStatus
 from pathlib import Path
+from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 from src.api import ApiResponseKeys, NodeController
@@ -13,7 +16,7 @@ from src.config import (
     StateStoreConstants,
 )
 from src.dsp_core import AudioNode, DspLog, ServiceResult
-from src.dsp_graph import GraphConstants
+from src.dsp_graph import AudioPipelineService, GraphConstants
 from tests.support.api_harness import ApiHarness
 from tests.support.live_audio_feeder import LiveAudioFeeder
 from tests.support.live_update_test_constants import LiveUpdateTestConstants
@@ -179,7 +182,9 @@ class TestLiveNodeUpdatesApi:
         finally:
             h.m_shutdown()
 
-    def test_state_endpoint_reports_dsp_error_counters(self, tmp_path: Path) -> None:
+    def test_state_endpoint_reports_dsp_error_counters(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Verify /api/state publishes incremented DSP error count and last error text."""
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
@@ -190,7 +195,16 @@ class TestLiveNodeUpdatesApi:
                 ApiResponseKeys.LAST_ERROR: "",
             }
 
-            h.m_engine.m_record_dsp_error(ValueError(LiveUpdateTestConstants.BOOM))
+            broken = MagicMock(side_effect=ValueError(LiveUpdateTestConstants.BOOM))
+            monkeypatch.setattr(AudioPipelineService, "m_process_block", broken)
+            assert h.m_engine.m_start().m_is_ok()
+            stream = h.m_stream_factory.m_last_stream
+            assert stream is not None
+            stream.m_inject_samples(np.zeros((LiveUpdateTestConstants.BLOCK, 1), np.float32))
+            deadline = time.monotonic() + LiveUpdateTestConstants.BLOCK_WAIT_S
+            while not h.m_engine.m_get_last_dsp_error():
+                assert time.monotonic() < deadline, "the worker recorded no error"
+                time.sleep(LiveUpdateTestConstants.FEED_SLEEP_S)
             _, state = h.m_request_json("GET", "/api/state")
             assert state["data"][ApiResponseKeys.DSP_ERRORS] == {
                 ApiResponseKeys.COUNT: 1,

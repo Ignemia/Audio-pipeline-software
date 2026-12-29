@@ -17,6 +17,7 @@ from src.audio import (
 from src.config import SettingsDocumentEditor
 from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult
+from src.dsp_graph import AudioPipelineService
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.mic_reconnect_rig import MicReconnectRig
 
@@ -54,14 +55,22 @@ class TestInputReconnectPass:
         finally:
             rig.m_close()
 
-    def test_a_fault_in_every_block_is_not_a_lost_mic(self, tmp_path: Path) -> None:
+    def test_a_fault_in_every_block_is_not_a_lost_mic(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The mic delivers and the processing fails: the engine goes on and shows the fault."""
         rig = MicReconnectRig(tmp_path)
         try:
+            broken = MagicMock(side_effect=ValueError("broken block"))
+            monkeypatch.setattr(AudioPipelineService, "m_process_block", broken)
             assert rig.m_engine.m_start().m_is_ok()
-            for _ in range(5):
-                assert rig.m_engine.m_record_dsp_error(ValueError("broken block"))
+            for failed in range(5):
+                rig.m_stack.m_stream().m_inject_samples(rig.m_stack.m_block(failed))
+                assert rig.m_stack.m_wait_until(
+                    lambda before=failed: rig.m_engine.m_get_dsp_error_count() > before
+                )
                 assert rig.m_pass.m_run() == 0
+            assert rig.m_engine.m_get_blocks_processed() == 0
             assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
         except Exception:
             raise

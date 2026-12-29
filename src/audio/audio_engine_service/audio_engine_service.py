@@ -459,12 +459,3 @@ class AudioEngineService:
             raise
         finally:
             pass
-
-    def m_record_dsp_error(self, exc: Exception) -> bool:
-        """Count a block dropped by an exception no node contained."""
-        try:
-            return self.__m_errors.m_record(exc)
-        except Exception:
-            return False
-        finally:
-            pass
