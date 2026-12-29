@@ -206,7 +206,8 @@ class DenoiseEngineLoader:
             while self.__m_thread.m_begin_round():
                 if self.__m_wake.wait(DenoiseConstants.LOADER_IDLE_S):
                     self.__m_load_requested()
-            return self.__m_load_requested()
+            self.__m_load_requested()  # it keeps the outcome of the load itself
+            return True
         except Exception:
             return False
         finally:

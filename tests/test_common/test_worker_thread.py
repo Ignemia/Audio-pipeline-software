@@ -7,6 +7,8 @@ from unittest.mock import Mock
 import pytest
 
 from src.common import WorkerThread
+from src.dsp_core import DspLog, DspLogSeverity
+from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 
 
 class TestWorkerThread:
@@ -218,6 +220,34 @@ class TestWorkerThread:
             raise
         finally:
             pass
+
+    def test_a_dead_thread_is_logged_with_its_name_and_cause(self) -> None:
+        """Both ways a body reports a failure leave a log line; a clean end leaves none."""
+
+        def _crash() -> bool:
+            """Fail like the body of the equalizer worker."""
+            raise ValueError("broken")
+
+        sink = RecordingDspLogSink()
+        DspLog.s_InstallSink(sink)
+        try:
+            for name, body in (
+                ("crashed", _crash),
+                ("gave-up", lambda: False),
+                ("clean", lambda: True),
+                ("zero", lambda: 0),  # the voice detector's word for success
+            ):
+                worker = WorkerThread(name, body)
+                assert worker.m_start().m_is_ok() and worker.m_stop(5.0).m_is_ok()
+            assert [entry[:3] for entry in sink.m_entries] == [
+                (DspLogSeverity.ERROR, "crashed", WorkerThread.MSG_ENDED_BADLY),
+                (DspLogSeverity.ERROR, "gave-up", WorkerThread.MSG_ENDED_BADLY),
+            ]
+            assert isinstance(sink.m_payloads[0][0], ValueError)
+        except Exception:
+            raise
+        finally:
+            DspLog.s_InstallSink(None)
 
     def test_a_thread_that_never_leaves_is_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Start fails instead of running two threads."""

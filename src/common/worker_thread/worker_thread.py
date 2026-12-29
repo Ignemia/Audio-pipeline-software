@@ -3,7 +3,7 @@
 import threading
 from collections.abc import Callable
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspLog, ServiceResult, StatusCode
 
 
 class WorkerThread:
@@ -17,6 +17,7 @@ class WorkerThread:
 
     LEAVE_TIMEOUT_S: float = 1.0
     MSG_STILL_RUNNING: str = "The background thread did not stop in time"
+    MSG_ENDED_BADLY: str = "A background thread ended with an error"
 
     def __init__(
         self, name: str, body: Callable[[], object], is_daemon: bool = True
@@ -71,11 +72,14 @@ class WorkerThread:
             pass
 
     def __m_main(self) -> bool:
-        """Run the body once and mark the thread as leaving, also after an error."""
+        """Run the body once and mark the thread as leaving; log an error or a False answer."""
         try:
-            self.__m_body()
+            if self.__m_body() is False:  # only False: other answers are the body's own
+                DspLog.s_Error(self.MSG_ENDED_BADLY, self.__m_name)
+                return False
             return True
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Error(self.MSG_ENDED_BADLY, self.__m_name, exc=exc)
             return False
         finally:
             with self.__m_guard:
