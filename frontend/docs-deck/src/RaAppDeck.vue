@@ -50,6 +50,7 @@ onMounted(startDeck);
           type="button"
           class="ra-btn ra-btn--sm"
           :class="{ 'ra-btn--primary': nav.page === page }"
+          :aria-current="nav.page === page ? 'page' : undefined"
           @click="navigate({ page })"
         >
           {{ PAGE_LABELS[page] }}

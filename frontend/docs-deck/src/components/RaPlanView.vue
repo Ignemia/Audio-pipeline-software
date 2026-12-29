@@ -115,6 +115,7 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
         type="button"
         class="ra-btn ra-btn--sm"
         :class="{ 'ra-btn--primary': plan.task_id === doc.task_id }"
+        :aria-current="plan.task_id === doc.task_id ? 'true' : undefined"
         @click="emit('pick-task', plan.task_id)"
       >
         {{ plan.task_id }} · {{ plan.status }}

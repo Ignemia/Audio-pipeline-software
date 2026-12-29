@@ -146,6 +146,7 @@ function showApplication(): void {
             type="button"
             class="ra-method-chip"
             :class="{ 'is-active': activeMethodName === method.name }"
+            :aria-current="activeMethodName === method.name ? 'true' : undefined"
             @click="emit('navigate', { page: 'uml', cls: activeClass.id, fn: method.name })"
           >
             {{ method.name }}{{ method.signature }}

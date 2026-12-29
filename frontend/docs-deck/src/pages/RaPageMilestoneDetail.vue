@@ -74,6 +74,7 @@ const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []))
         type="button"
         class="ra-btn ra-btn--sm"
         :class="{ 'ra-btn--primary': activeTab === entry }"
+        :aria-current="activeTab === entry ? 'true' : undefined"
         @click="emit('navigate', { page: 'milestone', m: milestone.id, tab: entry })"
       >
         {{ TAB_LABELS[entry] }}

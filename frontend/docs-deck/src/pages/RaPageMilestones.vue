@@ -43,6 +43,7 @@ const filtered = computed(() =>
           type="button"
           class="ra-btn ra-btn--sm"
           :class="{ 'ra-btn--primary': statusFilter === entry.id }"
+          :aria-pressed="statusFilter === entry.id"
           @click="statusFilter = entry.id"
         >
           {{ entry.label }}
