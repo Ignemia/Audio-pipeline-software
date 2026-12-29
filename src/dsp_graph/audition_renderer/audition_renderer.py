@@ -14,6 +14,7 @@ from src.dsp_graph.chain_executor import ChainExecutor
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.enums import AuditionMode
 from src.dsp_graph.graph_constants import GraphConstants
+from src.dsp_graph.shadow_clone_table import ShadowCloneTable
 from src.dsp_math import FadeCurve, ParametricCrossfader, ScratchBuffer
 
 
@@ -102,9 +103,8 @@ class AuditionRenderer:
             fading: tuple[AudioNode, ...] = ()
             if self.__m_crossfader.m_is_active():
                 fading = self.__m_resolve_audition_chain(plan, self.__m_prev_selection)
-            return self.__m_shadow_pool.m_prepare_clones(
-                incoming, playing=fading, is_previous=True
-            )
+            table = self.__m_shadow_pool.m_get_outgoing()  # current after the switch
+            return table.m_prepare_clones(incoming, playing=fading)
         except Exception:
             return False
         finally:
@@ -181,7 +181,13 @@ class AuditionRenderer:
         try:
             selection = self.__m_active_selection
             monitor, heard_clones = self.__m_render_selection(
-                raw_input, master_output, plan, selection, False, far_end_reference, ref_has_signal
+                raw_input,
+                master_output,
+                plan,
+                selection,
+                self.__m_shadow_pool.m_get_current(),
+                far_end_reference,
+                ref_has_signal,
             )
             self.__m_heard_nodes = heard_clones or ()
             heard = selection if heard_clones is not None else AuditionSelection()  # the master
@@ -191,7 +197,7 @@ class AuditionRenderer:
                     master_output,
                     plan,
                     self.__m_prev_selection,
-                    True,
+                    self.__m_shadow_pool.m_get_outgoing(),
                     far_end_reference,
                     ref_has_signal,
                 )
@@ -211,7 +217,7 @@ class AuditionRenderer:
         master_output: np.ndarray,
         plan: CompiledExecutionPlan,
         selection: AuditionSelection,
-        is_previous: bool,
+        clones: ShadowCloneTable,
         far_end_reference: np.ndarray,
         ref_has_signal: bool,
     ) -> tuple[np.ndarray, tuple[AudioNode, ...] | None]:
@@ -224,7 +230,7 @@ class AuditionRenderer:
             if selection.m_mode == AuditionMode.MASTER_OUTPUT:
                 return master_output, ()
             primaries = self.__m_resolve_audition_chain(plan, selection)
-            shadow_chain = self.__m_shadow_pool.m_resolve_chain(primaries, is_previous)
+            shadow_chain = clones.m_resolve_chain(primaries)
             if shadow_chain is None:
                 return master_output, None
             ChainExecutor.s_BindReference(shadow_chain, far_end_reference, ref_has_signal)

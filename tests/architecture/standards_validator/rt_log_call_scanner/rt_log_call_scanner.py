@@ -27,7 +27,7 @@ class RtLogCallScanner:
     # Called by code of the audio path, but not while sound runs.
     CONTROL_SIDE: dict[str, str] = {
         "DenoiseInferenceWorker.m_step_sync": "runs only offline, without a worker thread",
-        "AuditionShadowPool.__m_ensure_slot": "m_prepare_clones has built the clone before; "
+        "ShadowCloneTable.__m_ensure_slot": "m_prepare_clones has built the clone before; "
         "when only its settings are copied, DspLog parks the messages of the audio thread",
     }
     # The two marks stand at the start and the end of the audio thread and only keep its number.

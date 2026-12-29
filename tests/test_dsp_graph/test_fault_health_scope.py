@@ -105,7 +105,7 @@ class TestFaultHealthScope:
             assert pipeline.m_set_audition_selection(solo).m_is_ok()
             block = Dsp_Fault_Tone()
             pipeline.m_process_block(block)
-            clone = pipeline.m_get_shadow_pool().m_resolve_shadow_node(probe)
+            clone = pipeline.m_get_shadow_pool().m_get_current().m_resolve_shadow_node(probe)
             clone.m_process_core = self.c_Explode
             for _ in range(FaultTestConstants.LIMIT):
                 pipeline.m_process_block(block)

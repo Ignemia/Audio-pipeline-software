@@ -204,7 +204,7 @@ class TestSpeechGateReload:
             node = self.c_Node()
             assert graph.m_register_node(node).m_is_ok()
             pipe = AudioPipelineService(graph_service=graph)
-            clone = pipe.m_get_shadow_pool().m_resolve_shadow_node(node)
+            clone = pipe.m_get_shadow_pool().m_get_current().m_resolve_shadow_node(node)
             assert isinstance(clone, SpeechGateNode)
             made: list[ResonantCnnRunner] = []
 
@@ -220,7 +220,7 @@ class TestSpeechGateReload:
             )
             pipe.m_reload_voice_models(pipe.m_prepare_voice_models(SILERO))
             assert len(made) == 2
-            same = pipe.m_get_shadow_pool().m_resolve_shadow_node(node)
+            same = pipe.m_get_shadow_pool().m_get_current().m_resolve_shadow_node(node)
             assert same is clone
             H.s_Run(clone, H.s_Tone(0.1))
             H.s_Run(node, H.s_Tone(0.1))

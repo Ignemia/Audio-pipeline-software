@@ -44,12 +44,9 @@ class TestResetAllNodes:
             )
             pipe.m_process_block(signal)
 
-            active_shadow = pipe.m_get_shadow_pool().m_resolve_shadow_node(
-                nodes[1], is_previous=False
-            )
-            prev_shadow = pipe.m_get_shadow_pool().m_resolve_shadow_node(
-                nodes[0], is_previous=True
-            )
+            pool = pipe.m_get_shadow_pool()
+            active_shadow = pool.m_get_current().m_resolve_shadow_node(nodes[1])
+            prev_shadow = pool.m_get_outgoing().m_resolve_shadow_node(nodes[0])
             assert isinstance(active_shadow, ResetSpyNode)
             assert isinstance(prev_shadow, ResetSpyNode)
             pre_active_resets = active_shadow.m_reset_calls

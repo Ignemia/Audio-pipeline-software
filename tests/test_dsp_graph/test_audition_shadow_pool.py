@@ -69,9 +69,7 @@ class TestAuditionShadowPoolAndValidation:
                 sample_rate=48000, buffer_size=64, emit_interval_ms=0.0
             )
             probe.m_set_parameter("scale", 1.0)
-            shadow_probe = pipe.m_get_shadow_pool().m_resolve_shadow_node(
-                probe, is_previous=False
-            )
+            shadow_probe = pipe.m_get_shadow_pool().m_get_current().m_resolve_shadow_node(probe)
             shadow_probe.m_get_telemetry().m_set_custom_metric("overlay_tag", "solo_shadow")
             telem.m_collect_cycle(
                 input_buffer=raw,
@@ -115,9 +113,9 @@ class TestAuditionShadowPoolAndValidation:
         try:
             pool = AuditionShadowPool()
             node = StatefulAccumulatorProbeNode("p", initial_scale=1.0)
-            clone = pool.m_resolve_shadow_node(node, is_previous=False)
+            clone = pool.m_get_current().m_resolve_shadow_node(node)
             assert clone is not node
-            assert pool.m_resolve_shadow_node(node, is_previous=False) is clone
+            assert pool.m_get_current().m_resolve_shadow_node(node) is clone
             block = np.full(64, 0.5, dtype=np.float32)
             fresh_output = node.m_create_audition_clone().m_process(block)
             clone.m_process(block)
@@ -329,18 +327,18 @@ class TestAuditionShadowPoolAndValidation:
         try:
             pool = AuditionShadowPool()
             primary = DummyGainNode()
-            clone = pool.m_resolve_shadow_node(primary)
+            clone = pool.m_get_current().m_resolve_shadow_node(primary)
             old_version = clone.m_get_param_version()
             primary.m_set_parameter("gain", 3.0)
             refusal = Mock(return_value=ServiceResult.s_Err("refused"))
             with monkeypatch.context() as patch:
                 patch.setattr(clone, "m_set_parameter", refusal)
                 for _ in range(3):
-                    assert pool.m_resolve_shadow_node(primary) is clone
+                    assert pool.m_get_current().m_resolve_shadow_node(primary) is clone
             assert refusal.call_count == 1
             assert clone.m_get_param_version() == old_version
             assert clone.m_get_parameter("gain").m_get_data() == 2.0
-            assert pool.m_prepare_clones((primary,), (), False)
+            assert pool.m_get_current().m_prepare_clones((primary,), ())
             assert clone.m_get_parameter("gain").m_get_data() == 3.0
             assert clone.m_get_param_version() == primary.m_get_param_version()
         except Exception:
