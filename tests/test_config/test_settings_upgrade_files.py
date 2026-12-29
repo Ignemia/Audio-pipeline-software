@@ -190,6 +190,34 @@ class TestSettingsUpgradeFiles:
         finally:
             pass
 
+    @pytest.mark.parametrize("version", [CURRENT + 1, "broken"])
+    def test_a_file_held_for_a_moment_is_still_set_aside(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: object
+    ) -> None:
+        """A virus scanner holds the file once: the newer or corrupt file is renamed anyway."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            path = repo.m_get_settings_path()
+            path.write_text(json.dumps({"schema_version": version}), encoding="utf-8")
+            real_replace = os.replace
+            held: list[Path] = []
+
+            def Hold_Once(source: str | Path, target: str | Path) -> None:
+                """Refuse the first rename of the live file only."""
+                if Path(source) == path and not held:
+                    held.append(path)
+                    raise PermissionError("held by a scanner")
+                real_replace(source, target)
+
+            monkeypatch.setattr(os, "replace", Hold_Once)
+            assert repo.m_load().m_is_ok()
+            assert held == [path]
+            assert not path.exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_load_that_fails_says_so(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

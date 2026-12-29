@@ -1,7 +1,6 @@
 """Copies of the settings file that belong to another schema version."""
 
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,15 +29,36 @@ class SettingsVersionArchive:
     def m_free_path(self, version: object) -> Path:
         """Return settings.v<version>.json, or a name with the time when that one is taken."""
         try:
-            stem, suffix = self.__m_path.stem, self.__m_path.suffix
-            named = f"{stem}{StorageConstants.VERSION_COPY_MARK}{version}"
-            plain = self.__m_path.with_name(f"{named}{suffix}")
-            if not plain.exists():
-                return plain
-            stamp = datetime.now(timezone.utc).strftime(StorageConstants.VERSIONED_TIME_FMT)
-            return self.__m_path.with_name(f"{named}-{stamp}{suffix}")
+            return self.__m_marked_path(f"{StorageConstants.VERSION_COPY_MARK[1:]}{version}")
         except Exception as exc:
             raise ValueError("Failed to name the settings copy") from exc
+        finally:
+            pass
+
+    def __m_marked_path(self, mark: str) -> Path:
+        """Return a free <stem>.<mark>.json, with the time when the plain name is taken."""
+        try:
+            named = f"{self.__m_path.stem}.{mark}"
+            stamp = datetime.now(timezone.utc).strftime(StorageConstants.VERSIONED_TIME_FMT)
+            return self.__m_unused_path(named, f"{named}-{stamp}", "-", self.__m_path.suffix)
+        except Exception as exc:
+            raise ValueError("Failed to name the settings copy") from exc
+        finally:
+            pass
+
+    def __m_unused_path(self, first: str, then: str, separator: str, suffix: str) -> Path:
+        """Return the first name that no file has: first, then, then with a number."""
+        try:
+            candidate = self.__m_path.with_name(f"{first}{suffix}")
+            if candidate.exists():
+                candidate = self.__m_path.with_name(f"{then}{suffix}")
+            counter = StorageConstants.QUARANTINE_COUNTER_START
+            while candidate.exists():
+                candidate = self.__m_path.with_name(f"{then}{separator}{counter}{suffix}")
+                counter += 1
+            return candidate
+        except Exception as exc:
+            raise ValueError("Failed to find a free file name") from exc
         finally:
             pass
 
@@ -88,14 +108,7 @@ class SettingsVersionArchive:
             for copy in self.__m_path.parent.glob(f"{stem}.{mark}*{suffix}"):
                 if copy.is_file() and copy.read_bytes() == payload:
                     return copy.name
-            target = self.__m_path.with_name(f"{stem}.{mark}{suffix}")
-            if target.exists():
-                stamp = datetime.now(timezone.utc).strftime(StorageConstants.VERSIONED_TIME_FMT)
-                target = self.__m_path.with_name(f"{stem}.{mark}-{stamp}{suffix}")
-                counter = StorageConstants.QUARANTINE_COUNTER_START
-                while target.exists():
-                    target = self.__m_path.with_name(f"{stem}.{mark}-{stamp}-{counter}{suffix}")
-                    counter += 1
+            target = self.__m_marked_path(mark)
             temp = Path(f"{target}{StorageConstants.TEMP_SUFFIX}")
             AtomicFileWriter.s_Write(target, payload, temp)
             return target.name
@@ -122,7 +135,7 @@ class SettingsVersionArchive:
         """Rename the live file to its versioned name; data is that name, an error keeps it."""
         try:
             target = self.m_free_path(version)
-            os.replace(self.__m_path, target)
+            AtomicFileWriter.s_Replace(self.__m_path, target)
             return ServiceResult.s_Ok(target.name, "")
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -137,13 +150,9 @@ class SettingsVersionArchive:
             if not self.__m_path.exists():
                 return None
             stamp = datetime.now(timezone.utc).strftime(StorageConstants.QUARANTINE_TIME_FMT)
-            named = f"{self.__m_path}{StorageConstants.CORRUPT_SUFFIX_PREFIX}{stamp}"
-            candidate = Path(named)
-            counter = StorageConstants.QUARANTINE_COUNTER_START
-            while candidate.exists():
-                candidate = Path(f"{named}.{counter}")
-                counter += 1
-            os.replace(self.__m_path, candidate)
+            named = f"{self.__m_path.name}{StorageConstants.CORRUPT_SUFFIX_PREFIX}{stamp}"
+            candidate = self.__m_unused_path(named, named, ".", "")
+            AtomicFileWriter.s_Replace(self.__m_path, candidate)
             return str(candidate)
         except OSError:
             return None
