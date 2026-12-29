@@ -3,7 +3,6 @@
 from collections.abc import Mapping
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
@@ -57,6 +56,24 @@ def Sgate_Refused(message: str) -> ServiceResult[bool]:
         pass
 
 
+def Sgate_Sync_Detector(
+    engine: SpeechDecisionEngine,
+    cfg: SpeechGateParameterConfig,
+    stored: dict[str, object],
+    wanted: Mapping[str, object],
+) -> bool:
+    """Take over another node's backend and modelPath when they differ; True when they hold."""
+    try:
+        detector = (SpeechGateParamKeys.BACKEND, SpeechGateParamKeys.MODEL_PATH)
+        if all(wanted.get(key) == stored.get(key) for key in detector):
+            return True
+        return Sgate_Switch_Detector(engine, cfg, stored, wanted, is_restored=True).m_is_ok()
+    except Exception:
+        return False
+    finally:
+        pass
+
+
 def Sgate_Initial_Open(cfg: SpeechGateParameterConfig) -> bool:
     """Fresh/warm-up gate position: open for fail-open or OBSERVE."""
     try:
@@ -80,18 +97,5 @@ def Sgate_Gate_Target(
         return engine.m_is_open()
     except Exception:
         return True
-    finally:
-        pass
-
-
-def Sgate_Release_Samples(cfg: SpeechGateParameterConfig, latency: int, sample_rate: int) -> int:
-    """Samples by which the push-to-talk release is held back (0 without release alignment)."""
-    try:
-        if not cfg.m_ptt_release_align:
-            return 0
-        release_ms = cfg.m_get(SpeechGateParamKeys.RELEASE_MS)
-        return latency + DspUnitConverter.s_MsToSamples(release_ms, sample_rate)
-    except Exception:
-        return 0
     finally:
         pass

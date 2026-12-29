@@ -29,8 +29,8 @@ from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
     Sgate_Gate_Target,
     Sgate_Initial_Open,
     Sgate_Refused,
-    Sgate_Release_Samples,
     Sgate_Switch_Detector,
+    Sgate_Sync_Detector,
 )
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
@@ -264,11 +264,7 @@ class SpeechGateNode(
         try:
             old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
             wanted, own = source.m_get_all_parameters(), self.m_parameters
-            detector = (SpeechGateParamKeys.BACKEND, SpeechGateParamKeys.MODEL_PATH)
-            is_same = all(wanted.get(key) == own.get(key) for key in detector)
-            restored = is_same or Sgate_Switch_Detector(
-                self.__m_engine, self.__m_cfg, own, wanted, is_restored=True
-            ).m_is_ok()
+            restored = Sgate_Sync_Detector(self.__m_engine, self.__m_cfg, own, wanted)
             copied = super().m_sync_from(source)
             moved = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry
             return (not moved or self.__m_engine.m_restart()) and copied and restored
@@ -368,13 +364,21 @@ class SpeechGateNode(
             pass
 
     def m_release_vad(self, reason: VoiceActivityReason) -> bool:
-        """Bypassed or unwired: release the hook; the node comes back closed and empty (KD-036)."""
+        """Bypassed or unwired: close and empty the node (__m_close_and_empty), release the hook."""
+        try:
+            return self.__m_close_and_empty() and self.__m_publisher.m_force_inactive(reason)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_close_and_empty(self) -> bool:
+        """Forget the decision, drop the delayed sound and rest closed (open in OBSERVE, KD-036)."""
         try:
             self.__m_engine.m_forget_decision()
             self.__m_output.m_clear_delay()
             self.__m_apply_geometry()
-            self.__m_output.m_jump_to(self.__m_cfg.m_gate_mode == GateOutputMode.OBSERVE)
-            return self.__m_publisher.m_force_inactive(reason)
+            return self.__m_output.m_jump_to(self.__m_cfg.m_gate_mode == GateOutputMode.OBSERVE)
         except Exception:
             return False
         finally:
@@ -418,9 +422,10 @@ class SpeechGateNode(
             pass
 
     def m_prepare_resume(self) -> int:
-        """Switched on again: come back closed and empty, as after unwiring (KD-025, KD-036)."""
+        """Switched on again: close and empty, hook released, as after unwiring (KD-025, KD-036)."""
         try:
-            self.m_release_vad(VoiceActivityReason.BYPASS)
+            if self.__m_close_and_empty():
+                self.__m_publisher.m_force_inactive(VoiceActivityReason.BYPASS)
             return 0
         except Exception:
             return 0
@@ -475,9 +480,6 @@ class SpeechGateNode(
                 is_faulted=faulted,
                 gain_linear=gain,
                 latency_samples=latency,
-                release_hold_samples=Sgate_Release_Samples(
-                    self.__m_cfg, latency, self.m_sample_rate
-                ),
             )
             is_hook_active = self.__m_publisher.m_follow_block(reading)
             return self.__m_reporter.m_publish_block(self.m_telemetry, reading, is_hook_active)

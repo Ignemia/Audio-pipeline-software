@@ -66,7 +66,6 @@ class SpeechGateStatusReporter:
         is_faulted: bool,
         gain_linear: float,
         latency_samples: int,
-        release_hold_samples: int,
     ) -> SpeechGateBlockReading:
         """Audio thread: complete what the node did to one block with what the detector says."""
         try:
@@ -83,10 +82,22 @@ class SpeechGateStatusReporter:
                 m_backend=self.m_get_backend_name(),
                 m_gain_linear=gain_linear,
                 m_latency_samples=latency_samples,
-                m_release_hold_samples=release_hold_samples,
+                m_release_hold_samples=self.__m_release_samples(latency_samples, sample_rate),
             )
         except Exception as exc:
             raise RuntimeError(f"Reading the block failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_release_samples(self, latency_samples: int, sample_rate: int) -> int:
+        """Samples by which the push-to-talk release is held back (0 without release alignment)."""
+        try:
+            if not self.__m_config.m_ptt_release_align:
+                return 0
+            release_ms = self.__m_config.m_get(SpeechGateParamKeys.RELEASE_MS)
+            return latency_samples + DspUnitConverter.s_MsToSamples(release_ms, sample_rate)
+        except Exception:
+            return 0
         finally:
             pass
 
