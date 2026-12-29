@@ -53,6 +53,22 @@ class TestStallsAndRestarts:
         finally:
             pass
 
+    @staticmethod
+    def c_WaitUntilIdle(engine: FakeDenoiseEngine) -> bool:
+        """Wait until the worker thread has worked off everything that was queued."""
+        try:
+            deadline = time.perf_counter() + 5.0
+            seen = -1
+            while engine.m_hops != seen and time.perf_counter() < deadline:
+                seen = engine.m_hops
+                time.sleep(0.1)
+            assert engine.m_hops == seen
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_fresh_stream_forgets_the_last_late_hop(self) -> None:
         """A late hop just before a rest does not report "can't keep up" for the whole rest."""
         engine = FakeDenoiseEngine()
@@ -253,6 +269,49 @@ class TestStallsAndRestarts:
         finally:
             is_released.set()
             worker.m_stop()
+
+    def test_the_voice_is_back_at_its_place_after_a_full_input_buffer(self) -> None:
+        """The engine stands still for longer than the buffer holds: the old sound is dropped.
+
+        Then the clean voice comes with the delay the node reports, and the model has not
+        forgotten what it knew.
+        """
+        hop, gain = DenoiseHarness.HOP, 0.25
+        engine = FakeDenoiseEngine(gain=gain)
+        node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
+        try:
+            assert node.m_start_async_worker().m_is_ok()
+            frozen_from, frozen_to = 50, 50 + 2 * DenoiseConstants.RING_CAPACITY // hop
+            blocks = frozen_to + 100
+            noise = 0.1 * np.random.default_rng(3).standard_normal(blocks * hop)
+            sound = noise.astype(np.float32)
+            out = np.zeros_like(sound)
+            resets = 0
+            for index in range(blocks):
+                part = slice(index * hop, (index + 1) * hop)
+                if index == frozen_from:
+                    resets = engine.m_resets
+                    engine.m_open.clear()
+                if index == frozen_to:
+                    engine.m_open.set()
+                    self.c_WaitUntilIdle(engine)
+                hops = engine.m_hops
+                out[part] = node.m_process(sound[part].copy())
+                if not frozen_from <= index < frozen_to:
+                    self.c_WaitForHops(engine, hops + 1)
+            delay = node.m_get_latency_samples()
+            for last in (frozen_from, blocks):  # a word before the standstill and one after it
+                heard = slice((last - 20) * hop, last * hop)
+                wanted = gain * sound[heard.start - delay : heard.stop - delay]
+                np.testing.assert_allclose(out[heard], wanted, atol=1e-3)
+            assert engine.m_resets == resets
+            levels = np.sqrt(np.mean(np.square(out.reshape(blocks, hop)[frozen_from:]), axis=1))
+            assert np.min(levels) > 0.5 * gain * np.sqrt(np.mean(np.square(sound))), "a gap"
+        except Exception:
+            raise
+        finally:
+            engine.m_open.set()
+            node.m_stop_async_worker()
 
     def test_restarted_engine_gets_its_priority_back(self) -> None:
         """A new child process starts with the normal priority."""
