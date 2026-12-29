@@ -37,6 +37,10 @@ STATE_DIR="$ROOT/.run"
 SETUP_HASH_FILE="$STATE_DIR/setup.hash"
 HOOKS_DIR=".githooks"         # the tracked commit gate
 SUPPORTED_MINORS="13 14 12"   # preference order; all are CI-gated
+# onnxruntime has nothing for Python 3.14 on an Intel Mac or before macOS 14 (Darwin 23).
+if [ "$(uname -s)" = Darwin ] && { [ "$(uname -m)" = x86_64 ] || [ "$(uname -r | cut -d. -f1)" -lt 23 ]; }; then
+    SUPPORTED_MINORS="13 12"
+fi
 OLDEST_MINOR=99
 NEWEST_MINOR=0
 for minor in $SUPPORTED_MINORS; do

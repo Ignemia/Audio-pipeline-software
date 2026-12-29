@@ -23,7 +23,8 @@ printf '%s\\n' "$who: {name} $*" >> "$FAKE_LOG"
 """
 STAND_INS = {
     "id": '[ $# -eq 1 ] && echo "$FAKE_UID" || echo 1000\n',
-    "uname": 'case "$1" in -r) echo "$FAKE_KERNEL" ;; *) echo "$FAKE_SYSTEM" ;; esac\n',
+    "uname": 'case "$1" in -r) echo "$FAKE_KERNEL" ;; -m) echo "$FAKE_MACHINE" ;; '
+    '*) echo "$FAKE_SYSTEM" ;; esac\n',
     # sudo -u <user> [-H] <command>: goes on as that user, as the real one does
     "sudo": NOTE + 'shift 2; [ "$1" = -H ] && shift\nFAKE_UID=1000 SUDO_USER=root exec "$@"\n',
 }
@@ -102,6 +103,7 @@ class UnixSetupCheckout:
                 "FAKE_UID": "1000",
                 "FAKE_SYSTEM": "Linux",
                 "FAKE_KERNEL": "6.8.0-generic",
+                "FAKE_MACHINE": "x86_64",
                 "FAKE_LOG": str(self.__m_log),
                 "FAKE_TOOLS": str(self.m_tools),
                 "FAKE_LATER": str(self.m_later),

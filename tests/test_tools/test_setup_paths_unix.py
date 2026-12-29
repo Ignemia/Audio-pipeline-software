@@ -189,6 +189,31 @@ class TestSetupPathsUnix:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("system", "kernel", "machine", "is_enough"),
+        [
+            ("Darwin", "25.1.0", "arm64", True),
+            ("Darwin", "22.6.0", "arm64", False),  # macOS 13
+            ("Darwin", "25.1.0", "x86_64", False),
+            ("Linux", "6.8.0-generic", "x86_64", True),
+        ],
+    )
+    def test_an_older_mac_needs_an_older_python(
+        self, m_checkout: UnixSetupCheckout, system: str, kernel: str, machine: str, is_enough: bool
+    ) -> None:
+        """onnxruntime has nothing for Python 3.14 there, and pip would end with an error."""
+        try:
+            m_checkout.m_add_python("3.14")
+            m_checkout.m_environment.update(
+                {"FAKE_SYSTEM": system, "FAKE_KERNEL": kernel, "FAKE_MACHINE": machine}
+            )
+            _code, output = m_checkout.m_setup("--manual")
+            assert ("Python 3.12-3.13 (64-bit) (found: 3.14)" in output) is not is_enough, output
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_the_list_names_only_what_is_missing(self, m_checkout: UnixSetupCheckout) -> None:
         """A supported Python is not listed; "m" in the menu shows the same list."""
         try:
