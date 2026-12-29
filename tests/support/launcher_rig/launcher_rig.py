@@ -9,7 +9,7 @@ import pytest
 
 from src.api import HttpControlServerService
 from src.app import AppLaunchOptions, ApplicationLauncher, LaunchStorageFactory
-from src.app.application_launcher import application_launcher
+from src.app.start_sequence import start_sequence
 from src.audio import DeviceDiscoveryService, LoopbackReferenceService
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
@@ -37,8 +37,8 @@ class LauncherRig:
             monkeypatch.setattr(
                 LaunchStorageFactory, "m_get_recordings_dir", lambda _storage: self.m_recordings_dir
             )
-            monkeypatch.setattr(application_launcher, "App_Freeze_Startup_Heap", lambda: True)
-            monkeypatch.setattr(application_launcher, "HttpControlServerService", self.m_serve)
+            monkeypatch.setattr(start_sequence, "App_Freeze_Startup_Heap", lambda: True)
+            monkeypatch.setattr(start_sequence, "HttpControlServerService", self.m_serve)
             self.m_loopback: LoopbackReferenceService = LoopbackReferenceService(
                 factory=MockLoopbackFactory()
             )

@@ -1,4 +1,4 @@
-"""Helper functions of the application launcher."""
+"""Helper functions of the start sequence."""
 
 import gc
 

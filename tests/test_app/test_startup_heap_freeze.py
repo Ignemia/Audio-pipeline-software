@@ -7,7 +7,7 @@ import pytest
 
 from src.api import HttpControlServerService
 from src.app import AppLaunchOptions, ApplicationLauncher
-from src.app.application_launcher.utils import App_Freeze_Startup_Heap
+from src.app.start_sequence.utils import App_Freeze_Startup_Heap
 from src.audio import AudioEngineService, DeviceDiscoveryService, LoopbackReferenceService
 from src.dsp_core import ServiceResult
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
@@ -28,7 +28,7 @@ class TestStartupHeapFreeze:
             collect=lambda: calls.append("collect"),
             freeze=lambda: calls.append("freeze"),
         )
-        monkeypatch.setattr("src.app.application_launcher.utils.gc", fake_collector)
+        monkeypatch.setattr("src.app.start_sequence.utils.gc", fake_collector)
 
         def Record_Engine_Start(_engine: AudioEngineService) -> ServiceResult[bool]:
             """Stand in for the engine start without opening any stream."""

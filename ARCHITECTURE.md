@@ -702,7 +702,7 @@ simply-voice/
     │   hardware_report_service, model_fit_judge, model_fit_result, pc_tier_judge, processor_facts
     ├── scripting/, mcp/        # placeholders that hold only package information (planned: sandbox API, MCP server):
     │                           #   scripting_package_info/, mcp_package_info/
-    ├── app/                    # one class per directory (47): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
+    ├── app/                    # one class per directory (48): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher,
     │   cli_argument_parser_service, console_notice, core_api_wiring, default_pipeline_catalog, denoise_api_wiring,
     │   denoise_node_lookup, denoise_status_publisher, denoise_supervisor, device_routing_parts,
@@ -710,7 +710,7 @@ simply-voice/
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
     │   game_warning_theme_constants,
     │   game_warning_window, graph_api_wiring, hardware_api_wiring, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
-    │   model_change_restarter, node_delay_estimate, node_delay_estimator, part_stopper, process_priority, real_time_preparer, running_game_detector, saved_settings_applier, settings_api_wiring, settings_parts, sound_parts, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
+    │   model_change_restarter, node_delay_estimate, node_delay_estimator, part_stopper, process_priority, real_time_preparer, running_game_detector, saved_settings_applier, settings_api_wiring, settings_parts, sound_parts, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter, start_sequence,
     │   stop_signal_listener, voice_delay_reporter
     ├── config/                 # one class per directory (101):
     │   boolean_domain, canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_document_source, default_settings_factory, environment_constants, environment_json_keys,

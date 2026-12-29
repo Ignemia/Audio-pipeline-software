@@ -3,10 +3,8 @@
 import threading
 import time
 
-from src.api import HostOriginGuard, HttpControlServerService
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.app_restart_constants import AppRestartConstants
-from src.app.application_launcher.utils import App_Freeze_Startup_Heap
 from src.app.console_notice import ConsoleNotice
 from src.app.core_api_wiring import CoreApiWiring
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
@@ -18,10 +16,10 @@ from src.app.enums import AppExitCode
 from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
 from src.app.part_stopper import PartStopper
-from src.app.saved_settings_applier import SavedSettingsApplier
 from src.app.settings_parts import SettingsParts
 from src.app.sound_parts import SoundParts
 from src.app.start_failure_reporter import StartFailureReporter
+from src.app.start_sequence import StartSequence
 from src.app.stop_signal_listener import StopSignalListener
 from src.audio import (
     AudioEngineService,
@@ -31,8 +29,8 @@ from src.audio import (
     LoopbackReferenceService,
 )
 from src.common import RepositoryRoot
-from src.config import EnvironmentConstants, PipelineStateStoreService, RuntimeEnvironmentPolicy
-from src.dsp_core import ServiceResult, StatusCode
+from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy
+from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService
 from src.visualizer import TelemetryCollectorService
 
@@ -92,9 +90,19 @@ class ApplicationLauncher:
             self.__m_denoise_status: DenoiseStatusPublisher = DenoiseStatusPublisher(
                 DenoiseNodeLookup(self.__m_sound.m_graph)
             )
-            self.__m_routes_wired: bool = self.__m_api.m_register()
+            is_wired = self.__m_api.m_register()
             self.__m_attach_diagnostics()
-            self.__m_http_server: HttpControlServerService | None = None
+            self.__m_sequence: StartSequence = StartSequence(
+                options,
+                self.__m_diagnostics,
+                self.__m_env_policy,
+                self.__m_sound,
+                self.__m_settings,
+                self.__m_routing,
+                self.__m_api,
+                self.__m_denoise_status,
+                is_wired,
+            )
             self.__m_running: bool = False
             self.__m_signals: StopSignalListener = StopSignalListener()
             self.__m_stop_lock: threading.Lock = threading.Lock()  # a restart stops it too
@@ -192,184 +200,18 @@ class ApplicationLauncher:
         finally:
             pass
 
-    def __m_prepare(self) -> ServiceResult[bool]:
-        """Start the log and the probes, take the port and look which sound devices there are."""
-        try:
-            report = StartFailureReporter.s_Check
-            report(self.__m_diagnostics.m_start(), LauncherConstants.PART_DIAGNOSTICS)
-            if not report(self.__m_routes_wired, LauncherConstants.PART_API_ROUTES):
-                return ServiceResult.s_Err(
-                    LauncherConstants.MSG_API_ROUTES_ERR, StatusCode.ERROR, False
-                )
-            bound = self.__m_take_port()  # a second app ends here, before it repairs any file
-            if bound.m_is_err():
-                return bound
-            scanned = self.__m_sound.m_discovery.m_scan_devices().m_is_ok()
-            report(scanned, LauncherConstants.PART_DEVICE_SCAN)
-            self.m_recorder.m_restore_interrupted_takes()
-            return ServiceResult.s_Ok(True)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
-        finally:
-            pass
-
-    def __m_take_port(self) -> ServiceResult[bool]:
-        """Build the HTTP server and take its port; it answers once __m_start_http ran."""
-        try:
-            self.__m_http_server = HttpControlServerService(
-                host=self.__m_options.m_http_host,
-                port=self.__m_options.m_http_port,
-                api_router=self.__m_api.m_router,
-                browser_audio_stream=self.__m_sound.m_browser_stream,
-                recording_controller=self.__m_api.m_recording_controller,
-                origin_guard=self.__m_api.m_origin_guard,
-                streams=(
-                    self.__m_api.m_telemetry_stream,
-                    self.__m_api.m_vad_hook,
-                    self.__m_api.m_spectrum_stream,
-                ),
-            )
-            return self.__m_http_server.m_bind()
-        except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
-        finally:
-            pass
-
-    def __m_start_engine(self) -> bool:
-        """Open the saved microphone and run the DSP engine as soon as the server starts.
-
-        Every output (virtual input, server monitor, browser monitor, recording) is fed from a
-        running engine, so it starts after settings hydration and routing, not on first use.
-        A failure (no microphone) is a settings warning, not a startup failure.
-        """
-        try:
-            if self.__m_engine.m_is_running():
-                return True
-            start_res = self.__m_engine.m_start()
-            if start_res.m_is_ok():
-                return True
-            warn_msg = f"{LauncherConstants.MSG_ENGINE_START_ERR}: {start_res.m_get_message()}"
-            self.__m_state_store.m_add_warning(warn_msg)
-            ConsoleNotice.s_Problem(warn_msg)
-            return False
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_load_settings(self) -> ServiceResult[bool]:
-        """Read the saved settings and put them into the running parts; warnings are kept."""
-        try:
-            init_res = self.__m_state_store.m_initialize()
-            if init_res.m_is_err():
-                warn_msg = (
-                    f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: {init_res.m_get_message()}"
-                )
-                self.__m_state_store.m_add_warning(warn_msg)
-                ConsoleNotice.s_Problem(warn_msg)
-            applied = SavedSettingsApplier(
-                self.__m_state_store, self.__m_settings.m_hydrator
-            ).m_apply()
-            if applied.m_is_err():
-                reason = f"{LauncherConstants.MSG_STARTUP_FAILED}: {applied.m_get_message()}"
-                return ServiceResult.s_Err(reason, data=False)
-            return ServiceResult.s_Ok(True)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
-        finally:
-            pass
-
-    def __m_start_audio(self) -> ServiceResult[bool]:
-        """Apply the output routing, then start the engine and the reconnect of lost devices."""
-        try:
-            report = StartFailureReporter.s_Check
-            routing = self.__m_routing
-            is_routed = routing.m_output_routing.m_apply_saved()
-            report(is_routed, LauncherConstants.PART_OUTPUT_ROUTING)
-            is_watching = routing.m_output_reconnect.m_start()
-            report(is_watching, LauncherConstants.PART_OUTPUT_RECONNECT)
-            App_Freeze_Startup_Heap()  # before the microphone starts
-            with routing.m_write_lock:  # the output reconnect may be at work already
-                self.__m_start_engine()  # without a microphone the app still starts
-            is_watching = routing.m_input_reconnect.m_start()
-            report(is_watching, LauncherConstants.PART_INPUT_RECONNECT)
-            is_published = self.__m_denoise_status.m_start().m_is_ok()
-            report(is_published, LauncherConstants.PART_DENOISE_STATUS)
-            return ServiceResult.s_Ok(True)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
-        finally:
-            pass
-
-    def __m_start_http(self) -> ServiceResult[bool]:
-        """Let the HTTP server answer; print where the settings and the pages are."""
-        try:
-            if self.__m_http_server is None:
-                return ServiceResult.s_Err(LauncherConstants.MSG_STARTUP_FAILED, data=False)
-            storage_loc = self.__m_settings.m_repository.m_get_location_descriptor()
-            ConsoleNotice.s_Info(f"{LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}")
-            env_label = (
-                EnvironmentConstants.LABEL_IMPLEMENTED_ONLY
-                if self.__m_env_policy.m_is_implemented_only()
-                else EnvironmentConstants.LABEL_FULL_WORKSTATION
-            )
-            ConsoleNotice.s_Info(f"{LauncherConstants.MSG_ENV_MODE}: {env_label}")
-            start_res = self.__m_http_server.m_start()
-            if start_res.m_is_err():
-                return start_res
-
-            ConsoleNotice.s_Info(start_res.m_get_message())
-            if self.__m_options.m_http_host not in HostOriginGuard.LOOPBACK_HOSTS:
-                hosts = ", ".join(sorted(self.__m_api.m_origin_guard.m_get_allowed_hosts()))
-                ConsoleNotice.s_Info(LauncherConstants.MSG_NETWORK_HOSTS.format(hosts=hosts))
-            url = self.__m_http_server.m_get_server_url()
-            ConsoleNotice.s_Info(
-                f"{LauncherConstants.MSG_OPEN_WORKSTATION}: {url}/"
-                f"  |  {LauncherConstants.MSG_COMPARE_RECORDINGS}: "
-                f"{url}/{LauncherConstants.COMPARE_PAGE_HASH}"
-            )
-            return ServiceResult.s_Ok(True)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
-        finally:
-            pass
-
     def m_start(self) -> ServiceResult[bool]:
         """Take the port, scan devices, load the settings, start the audio, then answer requests.
 
         A signal in between ends the start before its next step.
         """
         try:
-            for run_step in (
-                self.__m_prepare,
-                self.__m_load_settings,
-                self.__m_start_audio,
-                self.__m_start_http,
-            ):
-                if self.m_is_stop_requested():
-                    return ServiceResult.s_Err(LauncherConstants.MSG_START_ENDED, data=False)
-                step_res = run_step()
-                if step_res.m_is_err():
-                    return step_res
-            self.__m_running = True
-            return ServiceResult.s_Ok(True, LauncherConstants.MSG_STARTED)
+            started = self.__m_sequence.m_run(self.m_is_stop_requested)
+            if started.m_is_ok():
+                self.__m_running = True
+            return started
         except Exception as exc:
             return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
-        finally:
-            pass
-
-    def __m_stop_http(self) -> ServiceResult[bool]:
-        """Stop the HTTP server or free the port it only took; say so when it was running."""
-        try:
-            if self.__m_http_server is None:
-                return ServiceResult.s_Ok(True)
-            was_running = self.__m_http_server.m_is_running()
-            stop_res = self.__m_http_server.m_stop()
-            if was_running and stop_res.m_is_ok():
-                ConsoleNotice.s_Info(stop_res.m_get_message())
-            return stop_res
-        except Exception as exc:
-            return ServiceResult.s_Err(str(exc), data=False)
         finally:
             pass
 
@@ -416,7 +258,7 @@ class ApplicationLauncher:
             stop_part = stopper.m_stop_part
             stop_part(LauncherConstants.PART_INPUT_RECONNECT, routing.m_input_reconnect.m_stop)
             stop_part(LauncherConstants.PART_OUTPUT_RECONNECT, routing.m_output_reconnect.m_stop)
-            stop_part(LauncherConstants.PART_HTTP_SERVER, self.__m_stop_http)
+            stop_part(LauncherConstants.PART_HTTP_SERVER, self.__m_sequence.m_stop_http)
             stop_part(LauncherConstants.PART_DENOISE_STATUS, self.__m_denoise_status.m_stop)
             stop_part(LauncherConstants.PART_DOWNLOADS, self.__m_api.m_downloads.m_stop)
             if self.m_recorder.m_is_recording():

@@ -22,9 +22,7 @@ from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.mock_loopback_factory import MockLoopbackFactory
 
-application_launcher = importlib.import_module(
-    "src.app.application_launcher.application_launcher"
-)
+start_sequence = importlib.import_module("src.app.start_sequence.start_sequence")
 
 
 class TestGuiBackendContract:
@@ -37,7 +35,7 @@ class TestGuiBackendContract:
         """The segments of the routes and streams the app itself would serve."""
         try:
             served = HttpServerCapture()
-            monkeypatch.setattr(application_launcher, "HttpControlServerService", served)
+            monkeypatch.setattr(start_sequence, "HttpControlServerService", served)
             monkeypatch.setattr(  # a start describes the cut-off takes it finds there
                 LaunchStorageFactory, "m_get_recordings_dir", lambda _storage: folder / "rec"
             )
