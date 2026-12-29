@@ -121,6 +121,15 @@ class SpeechGateNode(
         finally:
             pass
 
+    def m_get_macro_keys(self) -> tuple[str, ...]:
+        """The preset chooses the sensitivity too, so it goes first."""
+        try:
+            return SpeechGateParamKeys.MACRO_KEYS
+        except Exception:
+            return ()
+        finally:
+            pass
+
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free domain check used by validate-then-commit batches."""
         try:

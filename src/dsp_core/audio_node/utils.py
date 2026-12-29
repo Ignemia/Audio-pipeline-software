@@ -67,10 +67,22 @@ def Params_Apply_Each(
 
 
 def Params_Apply_Exact(
-    node: "AudioNode", params: dict[str, object], enabled: bool, mode: NodeConfigMode
+    node: "AudioNode",
+    params: dict[str, object],
+    enabled: bool,
+    mode: NodeConfigMode,
+    in_given_order: bool,
 ) -> ServiceResult[bool]:
-    """Apply stored values as they are, also those that a preset key among them would replace."""
+    """Apply stored values as they are, also those that a preset key among them would replace.
+
+    The macro keys of the node go first, so none of them replaces a value of params; with
+    in_given_order the caller has ordered params, and a later macro does replace earlier values.
+    """
     try:
+        if not in_given_order:
+            macros = node.m_get_macro_keys()
+            leading = {key: params[key] for key in macros if key in params}
+            params = {**leading, **params}
         res = node.m_apply_parameter_batch(params, enabled=enabled, mode=mode)
         is_replaced = any(node.m_parameters.get(key) != value for key, value in params.items())
         if res.m_is_ok() and is_replaced:
@@ -98,7 +110,11 @@ def Params_Copy_From(
             source_params = source.m_get_all_parameters()
             store.m_prune_to(source_params)
             result = Params_Apply_Exact(
-                node, source_params, source.m_is_enabled(), source.m_get_config_mode()
+                node,
+                source_params,
+                source.m_is_enabled(),
+                source.m_get_config_mode(),
+                in_given_order=True,
             )
         if result.m_is_err():
             store.m_set_version(kept_version)

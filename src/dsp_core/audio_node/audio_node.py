@@ -152,12 +152,28 @@ class AudioNode(ABC):
         finally:
             pass
 
-    def m_apply_saved_batch(
-        self, params: dict[str, object], enabled: bool, mode: NodeConfigMode
-    ) -> ServiceResult[bool]:
-        """Apply saved values as they are; a preset choice among them replaces none."""
+    def m_get_macro_keys(self) -> tuple[str, ...]:
+        """Hook: the parameters that choose values of others, in the order they are applied."""
         try:
-            return Params_Apply_Exact(self, params, enabled, mode)
+            return ()
+        except Exception:
+            return ()
+        finally:
+            pass
+
+    def m_apply_saved_batch(
+        self,
+        params: dict[str, object],
+        enabled: bool,
+        mode: NodeConfigMode,
+        in_given_order: bool = False,
+    ) -> ServiceResult[bool]:
+        """Apply saved values as they are; a preset choice among them replaces none.
+
+        in_given_order: for merged values, where a choice does replace those before it.
+        """
+        try:
+            return Params_Apply_Exact(self, params, enabled, mode, in_given_order)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

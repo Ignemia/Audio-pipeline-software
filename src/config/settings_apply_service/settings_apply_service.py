@@ -120,7 +120,9 @@ class SettingsApplyService:
                 document = replaced.m_get_data()
                 if replaced.m_is_err() or document is None:
                     return replaced.m_as_error()
-                hydration = self.__m_hydrator.m_hydrate_runtime(document, preserve_monitor=True)
+                hydration = self.__m_hydrator.m_hydrate_runtime(
+                    document, preserve_monitor=True, in_given_order=True
+                )
                 warning = self.__m_follow_settings()
                 message = replaced.m_get_message()
                 if was_replaced:
@@ -278,7 +280,9 @@ class SettingsApplyService:
         """
         try:
             saved_doc = self.__m_state_store.m_get_document_snapshot()
-            hydration_res = self.__m_hydrator.m_hydrate_runtime(document, preserve_monitor=True)
+            hydration_res = self.__m_hydrator.m_hydrate_runtime(
+                document, preserve_monitor=True, in_given_order=True
+            )
             hydration = hydration_res.m_get_data()
             if hydration_res.m_is_ok() and self.c_IsEngineRefused(hydration, document, saved_doc):
                 hydration_res = ServiceResult.s_Err(StateStoreConstants.MSG_RUNTIME_NOT_APPLIED)

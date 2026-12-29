@@ -57,8 +57,11 @@ class SavedNodeSettingsApplier:
         self,
         doc_nodes: dict[str, NodeSettingsModel],
         app_mode: NodeConfigMode,
+        in_given_order: bool = False,
     ) -> ServiceResult[list[str]]:
         """Give every live node the settings of the document (runs on the DSP worker).
+
+        in_given_order: see AudioNode.m_apply_saved_batch.
 
         Returns the rejected "<node>.<key>: <reason>" entries. A bad value or a failing
         node never discards the rest of that node's, or any other node's, saved config.
@@ -72,7 +75,7 @@ class SavedNodeSettingsApplier:
                 try:
                     if isinstance(live_node, IDeferrableDesignNode):
                         live_node.m_defer_design()  # not of the defaults that are cleared to
-                    if self.c_ChangeRunning(live_node, node_cfg):
+                    if self.c_ChangeRunning(live_node, node_cfg, in_given_order):
                         continue
                     cleared = live_node.m_clear_parameters()
                     was_reset = live_node.m_reset()
@@ -84,7 +87,9 @@ class SavedNodeSettingsApplier:
                         if not switched or not mode_set:
                             rejected.append(f"{nid}: {StateStoreConstants.MSG_NODE_NOT_SWITCHED}")
                         continue
-                    rejected.extend(self.__m_apply_saved_node(live_node, node_cfg))
+                    rejected.extend(
+                        self.__m_apply_saved_node(live_node, node_cfg, in_given_order)
+                    )
                 except Exception as exc:
                     failed = True
                     rejected.append(f"{nid}: {exc}")
@@ -123,7 +128,9 @@ class SavedNodeSettingsApplier:
             pass
 
     @staticmethod
-    def c_ChangeRunning(live_node: AudioNode, node_cfg: NodeSettingsModel | None) -> bool:
+    def c_ChangeRunning(
+        live_node: AudioNode, node_cfg: NodeSettingsModel | None, in_given_order: bool
+    ) -> bool:
         """Give a node its saved settings without a reset; False when it needs one.
 
         A node that has them already is left alone, except for a detector that may be a stand-in.
@@ -140,13 +147,17 @@ class SavedNodeSettingsApplier:
             )
             if is_same and not isinstance(live_node, IVoiceModelHost):
                 return True
-            return live_node.m_apply_saved_batch(params, enabled=enabled, mode=mode).m_is_ok()
+            return live_node.m_apply_saved_batch(
+                params, enabled, mode, in_given_order=in_given_order
+            ).m_is_ok()
         except Exception as exc:
             raise RuntimeError(f"Failed changing a running node: {exc}") from exc
         finally:
             pass
 
-    def __m_apply_saved_node(self, live_node: AudioNode, node_cfg: NodeSettingsModel) -> list[str]:
+    def __m_apply_saved_node(
+        self, live_node: AudioNode, node_cfg: NodeSettingsModel, in_given_order: bool
+    ) -> list[str]:
         """Apply one saved node: valid keys as one batch, single keys only if that fails too.
 
         The batch keeps rules that link keys (gate thresholds, AEC Basic strength, KD-028).
@@ -155,12 +166,12 @@ class SavedNodeSettingsApplier:
             params = dict(node_cfg.m_get_params())
             enabled = node_cfg.m_is_enabled()
             mode = node_cfg.m_get_mode()
-            if live_node.m_apply_saved_batch(params, enabled=enabled, mode=mode).m_is_ok():
+            if live_node.m_apply_saved_batch(params, enabled, mode, in_given_order).m_is_ok():
                 return []
             nid = live_node.m_get_node_id()
             valid, rejected = SavedNodeSettingsApplier.s_SplitParams(live_node, params)
             if rejected and (
-                live_node.m_apply_saved_batch(valid, enabled=enabled, mode=mode).m_is_ok()
+                live_node.m_apply_saved_batch(valid, enabled, mode, in_given_order).m_is_ok()
             ):
                 return rejected
             switched = live_node.m_set_enabled(enabled)

@@ -71,11 +71,14 @@ class SettingsRuntimeHydrator:
             pass
 
     def m_apply_node_settings(
-        self, doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode
+        self,
+        doc_nodes: dict[str, NodeSettingsModel],
+        app_mode: NodeConfigMode,
+        in_given_order: bool = False,
     ) -> ServiceResult[list[str]]:
         """Give every live node the settings of the document (runs on the DSP worker)."""
         try:
-            return self.__m_nodes.m_apply(doc_nodes, app_mode)
+            return self.__m_nodes.m_apply(doc_nodes, app_mode, in_given_order)
         except Exception as exc:
             return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=[])
         finally:
@@ -193,7 +196,9 @@ class SettingsRuntimeHydrator:
         finally:
             pass
 
-    def __m_apply_nodes(self, document: UserSettingsDocument, warnings: list[str]) -> bool:
+    def __m_apply_nodes(
+        self, document: UserSettingsDocument, in_given_order: bool, warnings: list[str]
+    ) -> bool:
         """Apply the saved settings of every node and name the refused values."""
         try:
             doc_nodes = document.m_get_nodes()
@@ -201,7 +206,7 @@ class SettingsRuntimeHydrator:
             if not self.__m_nodes.m_prepare(doc_nodes):
                 warnings.append(StateStoreConstants.MSG_DETECTOR_NOT_PREPARED)
             nodes_res = self.__m_executor.m_execute(
-                lambda: self.m_apply_node_settings(doc_nodes, app_mode),
+                lambda: self.m_apply_node_settings(doc_nodes, app_mode, in_given_order),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
             )
             if nodes_res.m_is_err():
@@ -373,15 +378,18 @@ class SettingsRuntimeHydrator:
         self,
         document: UserSettingsDocument,
         preserve_monitor: bool = False,
+        in_given_order: bool = False,
     ) -> ServiceResult[dict[str, object]]:
         """Apply graph edges, node params/modes/bypass, audition, and engine config safely.
 
         Monitoring is switched off, unless preserve_monitor keeps it as the engine has it.
+        in_given_order is for a document that was merged or sent by a client: there a preset
+        replaces the values of its node that stand before it. In a saved one it replaces none.
         """
         try:
             warnings: list[str] = []
             wired = self.__m_apply_wiring(document, warnings)
-            nodes_set = self.__m_apply_nodes(document, warnings)
+            nodes_set = self.__m_apply_nodes(document, in_given_order, warnings)
             heard = self.__m_apply_audition(document, warnings)
 
             global_cfg = document.m_get_global_settings()

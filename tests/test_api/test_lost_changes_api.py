@@ -81,14 +81,14 @@ class TestLostChangesApi:
             worker = threading.Thread(target=Change)
 
             def Hydrate(
-                document: UserSettingsDocument, preserve_monitor: bool = False
+                document: UserSettingsDocument, **options: bool
             ) -> ServiceResult[dict[str, object]]:
                 """Let the change arrive before or after the document is live."""
                 try:
                     if not is_after_live:
                         worker.start()
                         assert self.m_changes.m_waiting.wait(self.WAIT_S)
-                    result = hydrate(document, preserve_monitor=preserve_monitor)
+                    result = hydrate(document, **options)
                     if is_after_live:
                         worker.start()
                         assert self.m_changes.m_waiting.wait(self.WAIT_S)

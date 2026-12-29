@@ -42,8 +42,6 @@ class CliConstants:
     SETTINGS_BYPASSED_KEY: str = "bypassed"
     SETTINGS_MODE_KEY: str = "mode"
     SETTINGS_PRESET_KEY: str = "active_preset"
-    # parameters that choose other values, in the order in which they are applied
-    SETTINGS_MACRO_KEYS: tuple[str, ...] = ("preset", "sensitivity")
     SETTINGS_META_KEYS: tuple[str, ...] = (
         SETTINGS_ENABLED_KEY,
         SETTINGS_BYPASSED_KEY,

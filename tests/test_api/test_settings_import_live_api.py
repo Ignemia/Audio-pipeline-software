@@ -10,7 +10,12 @@ import pytest
 from src.api import ApiRouteConstants
 from src.app.saved_settings_applier import SavedSettingsApplier
 from src.audio import IManagedAudioStream
-from src.config import SettingsDocumentEditor, SettingsImportConstants, StateStoreConstants
+from src.config import (
+    NodeSettingsModel,
+    SettingsDocumentEditor,
+    SettingsImportConstants,
+    StateStoreConstants,
+)
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection, GraphEdge
 from src.dsp_graph.audition_renderer import AuditionRenderer
@@ -399,6 +404,38 @@ class TestSettingsImportLiveApi:
             live = live_node.m_get_all_parameters()
             assert {key: saved[key] for key in expected} == expected
             assert {key: live[key] for key in saved} == saved
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("node_id", "written"),
+        [
+            (NodeIds.SPEECH_GATE, {"hangoverMs": 900.0, "preset": "conversation"}),
+            (NodeIds.SPEECH_GATE, {"onThresh": 0.4, "sensitivity": 80.0}),
+            (NodeIds.DENOISE, {"limit": 40.0, "preset": "strong"}),
+            (NodeIds.LIMITER, {"release": 77.0, "reactionMode": "smooth"}),
+        ],
+    )
+    def test_at_the_start_a_preset_replaces_no_value_of_the_file(
+        self, node_id: str, written: dict[str, object]
+    ) -> None:
+        """Whoever writes the file by hand may name the preset after the value."""
+        try:
+            h = self.m_harness
+            document = h.m_state_store.m_get_document_snapshot()
+            nodes = document.m_get_nodes()
+            others = {k: v for k, v in nodes[node_id].m_get_params().items() if k not in written}
+            nodes[node_id] = NodeSettingsModel(node_id=node_id, params={**others, **written})
+            assert h.m_state_store.m_store_document(document.m_with_updates(nodes=nodes)).m_is_ok()
+
+            assert SavedSettingsApplier(h.m_state_store, h.m_hydrator).m_apply().m_is_ok()
+
+            live_node = h.m_graph.m_get_node(node_id).m_get_data()
+            assert live_node is not None
+            named = next(iter(written))
+            assert live_node.m_get_all_parameters()[named] == written[named]
         except Exception:
             raise
         finally:

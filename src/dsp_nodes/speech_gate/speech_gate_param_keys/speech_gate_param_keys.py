@@ -21,3 +21,5 @@ class SpeechGateParamKeys:
     SMOOTH_MS: str = "smoothMs"
     FLOOR_DB: str = "floorDb"
     MIN_LEVEL_DB: str = "minLevelDb"
+
+    MACRO_KEYS: tuple[str, ...] = (PRESET, SENSITIVITY)  # they choose other values

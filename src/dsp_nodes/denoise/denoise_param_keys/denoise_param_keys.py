@@ -11,3 +11,5 @@ class DenoiseParamKeys:
     STABILITY_MS: str = "stabilityMs"
     DEVICE: str = "device"
     GPU_PRIORITY: str = "gpuPriority"
+
+    MACRO_KEYS: tuple[str, ...] = (PRESET,)  # it chooses the limit

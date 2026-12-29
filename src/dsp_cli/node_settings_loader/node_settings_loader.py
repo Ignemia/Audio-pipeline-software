@@ -175,14 +175,8 @@ class NodeSettingsLoader:
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
-            # saved values as they are: a preset or macro goes first, so it replaces none of them
-            macros = CliConstants.SETTINGS_MACRO_KEYS
-            ordered = sorted(
-                settings.m_params.items(),
-                key=lambda item: macros.index(item[0]) if item[0] in macros else len(macros),
-            )
             applied = node.m_apply_saved_batch(
-                dict(ordered),
+                settings.m_params,
                 enabled=settings.m_enabled,
                 mode=settings.m_mode or node.m_get_config_mode(),
             )

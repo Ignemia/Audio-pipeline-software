@@ -108,6 +108,15 @@ class DenoiseNode(
         finally:
             pass
 
+    def m_get_macro_keys(self) -> tuple[str, ...]:
+        """The preset chooses the limit."""
+        try:
+            return DenoiseParamKeys.MACRO_KEYS
+        except Exception:
+            return ()
+        finally:
+            pass
+
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check."""
         try:
