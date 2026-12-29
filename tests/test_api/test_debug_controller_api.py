@@ -13,6 +13,7 @@ from src.api import (
     HostOriginGuard,
     HttpControlServerService,
 )
+from src.api.debug_route_constants import DebugRouteConstants
 from src.audio import Float32WavFileWriter
 from src.diagnostics import (
     DebugSampleCaptureService,
@@ -122,7 +123,7 @@ class TestDebugControllerApi:
             RuntimeLog.s_Shutdown()
 
     def test_tail_flushes_and_mark_roundtrip(self, tmp_path: Path) -> None:
-        """POST mark then GET tail returns the mark entry last without waiting for the sync."""
+        """POST mark then GET tail returns the mark entry without waiting for the sync."""
         try:
             server, port = self.__m_start(tmp_path, True, False)
             try:
@@ -136,6 +137,48 @@ class TestDebugControllerApi:
                 assert status == 200
                 marks = [e for e in entries if "repro start" in e]
                 assert marks and "PROBE" in marks[0]
+            finally:
+                server.m_stop()
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_dev_routes_refuse_bad_line_counts_and_notes(self, tmp_path: Path) -> None:
+        """A line count that is no number and a note over the limit answer 400."""
+        try:
+            server, port = self.__m_start(tmp_path, True, False)
+            try:
+                status, doc = self.__m_call(port, "GET", "/api/debug/log/tail/abc")
+                assert status == 400
+                assert doc["message"] == "lines must be a positive integer"
+                note = "n" * DebugRouteConstants.MARK_MAX_CHARS
+                assert self.__m_call(port, "POST", "/api/debug/mark", {"note": note})[0] == 200
+                status, doc = self.__m_call(port, "POST", "/api/debug/mark", {"note": note + "n"})
+                assert status == 400
+                assert doc["message"] == DebugRouteConstants.MSG_MARK_REQUIRED
+            finally:
+                server.m_stop()
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_capture_refuses_bad_taps_and_seconds(self, tmp_path: Path) -> None:
+        """Taps that are no list and seconds that are no number answer 400 and arm nothing."""
+        try:
+            server, port = self.__m_start(tmp_path, False, True)
+            try:
+                refused = (
+                    ({"taps": "raw"}, DebugRouteConstants.MSG_TAPS_REQUIRED),
+                    ({"taps": ["raw"], "seconds": "two"}, DebugRouteConstants.MSG_SECONDS_NUMBER),
+                )
+                for body, message in refused:
+                    status, doc = self.__m_call(port, "POST", "/api/debug/samples", body)
+                    assert status == 400, body
+                    assert doc["message"] == message, body
+                listing = self.__m_call(port, "GET", "/api/debug/samples")[1]
+                assert listing["data"]["captures"] == []
             finally:
                 server.m_stop()
         except Exception:
