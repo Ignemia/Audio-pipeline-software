@@ -1,6 +1,6 @@
 """Identifiers, limits and messages of the graph topology."""
 
-from src.dsp_core import NodeIds
+from src.dsp_core import DspLog, NodeIds
 
 
 class GraphConstants:
@@ -10,6 +10,7 @@ class GraphConstants:
     OUTPUT_NODE_ID: str = NodeIds.OUTPUT
     MAX_NODES: int = 64
     MAX_EDGES: int = 128
+    LOG_SLOT: int = DspLog.s_RegisterComponent("audio_graph")  # real-time failure events
     MSG_NODE_REGISTERED: str = "Node registered in audio graph"
     MSG_NODE_REMOVED: str = "Node removed from audio graph"
     MSG_NODE_EXISTS: str = "Node ID already exists in audio graph"

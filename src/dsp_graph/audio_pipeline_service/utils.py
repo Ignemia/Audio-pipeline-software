@@ -4,12 +4,14 @@ import numpy as np
 
 from src.dsp_core import (
     AudioNode,
+    DspLog,
     IAudioTapSink,
     IGateStateSource,
     ILatencyReportingNode,
     IReferenceAwareNode,
     IUpstreamGateAware,
 )
+from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_math import LevelMeter
 
 
@@ -30,7 +32,8 @@ def Pipeline_Inject_Reference(
                 node.m_set_reference_buffer(effective_ref, effective_sig)
                 bound = True
         return bound
-    except Exception:
+    except Exception as exc:  # the node keeps an older reference
+        DspLog.s_RtException(GraphConstants.LOG_SLOT, exc)
         return False
     finally:
         pass

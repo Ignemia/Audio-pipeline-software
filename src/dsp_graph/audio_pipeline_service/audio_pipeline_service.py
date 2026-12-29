@@ -9,6 +9,7 @@ import numpy as np
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    DspLog,
     IAsyncWorkerNode,
     IAudioTapSink,
     IVoiceActivitySource,
@@ -320,7 +321,8 @@ class AudioPipelineService:
             self.__m_wired_ids = frozenset(wired)
             self.__m_released_plan = plan
             return True
-        except Exception:
+        except Exception as exc:  # tried again with the next block
+            DspLog.s_RtException(GraphConstants.LOG_SLOT, exc)
             return False
         finally:
             pass

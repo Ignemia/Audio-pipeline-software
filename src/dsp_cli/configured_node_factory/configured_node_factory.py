@@ -30,9 +30,11 @@ class ConfiguredNodeFactory:
         """Construct and configure one AudioNode instance."""
         try:
             node = self.__m_node_class(sample_rate=self.m_sample_rate)
-            NodeSettingsLoader.s_Apply(node, self.__m_settings)
+            applied = NodeSettingsLoader.s_Apply(node, self.__m_settings)
+            if applied.m_is_err():
+                raise ValueError(applied.m_get_message())
             return node
         except Exception as exc:
-            raise RuntimeError("ConfiguredNodeFactory invocation failed") from exc
+            raise RuntimeError(f"ConfiguredNodeFactory invocation failed: {exc}") from exc
         finally:
             pass
