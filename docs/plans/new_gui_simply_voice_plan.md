@@ -90,7 +90,7 @@ Changed: `RaAppWorkstation`, `RaNodeModal`, `RaNodeCard`, `RaPipelineCanvas`, `R
 
 Asked for by the user on 2026-12-28, after the Go. These signatures, and those of the two subsections below, were written down as built; they had no plan review of their own. The user signed off "Filter time" and "Total delay" on 2026-12-29.
 
-The status bar shows "Filter time" (computing time of one block) and "Total delay" (`#voice-delay`). `GET /api/state` sends the total as `voice_delay_ms`; the usage-profile dialog reads the same value from `GET /api/state` (`GET /api/profiles` returns only the choices and saved answer).
+The status bar shows "Filter time" (computing time of one block) and "Total delay" (`#ra-voice-delay`). `GET /api/state` sends the total as `voice_delay_ms`; the usage-profile dialog reads the same value from `GET /api/state` (`GET /api/profiles` returns only the choices and saved answer).
 
 Total = microphone + filters + computing time of one block + virtual input. It is 0.0, shown as a dash, while no sound runs or the wires are incomplete.
 

@@ -16,10 +16,10 @@ const led = computed(() => {
 const pills = computed(() => {
   const reading = metrics.value;
   return [
-    { id: 'lim-live-in-tp', label: 'Input True Peak', text: dbText(reading?.inputTruePeakDbtp ?? null, 'dBTP') },
-    { id: 'lim-live-out-tp', label: 'Output True Peak', text: dbText(reading?.outputTruePeakDbtp ?? null, 'dBTP') },
-    { id: 'lim-live-headroom', label: 'Headroom to 0 dBFS', text: dbText(reading?.headroomDb ?? null, 'dB') },
-    { id: 'lim-live-gr', label: 'Gain Reduction', text: dbText(reading?.gainReductionDb ?? null, 'dB') },
+    { id: 'ra-lim-live-in-tp', label: 'Input True Peak', text: dbText(reading?.inputTruePeakDbtp ?? null, 'dBTP') },
+    { id: 'ra-lim-live-out-tp', label: 'Output True Peak', text: dbText(reading?.outputTruePeakDbtp ?? null, 'dBTP') },
+    { id: 'ra-lim-live-headroom', label: 'Headroom to 0 dBFS', text: dbText(reading?.headroomDb ?? null, 'dB') },
+    { id: 'ra-lim-live-gr', label: 'Gain Reduction', text: dbText(reading?.gainReductionDb ?? null, 'dB') },
   ];
 });
 </script>
@@ -28,7 +28,7 @@ const pills = computed(() => {
   <div class="ra-live-card ra-live-card--dsp">
     <div class="ra-live-card__head">
       <span>Live Limiter Telemetry</span>
-      <span id="lim-live-state" class="ra-diag-led" :class="{ 'is-active': led.active, 'is-warn': led.warn }">{{ led.text }}</span>
+      <span id="ra-lim-live-state" class="ra-diag-led" :class="{ 'is-active': led.active, 'is-warn': led.warn }">{{ led.text }}</span>
     </div>
     <RaLivePills :pills="pills" />
   </div>

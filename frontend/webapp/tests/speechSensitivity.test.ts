@@ -22,5 +22,5 @@ test('a preset and a probability outside the slider have their own place', () =>
 test('the slider takes its value from the open probability', async () => {
   const { default: RaPanelSpeechGate } = await import('../src/components/panels/RaPanelSpeechGate.vue');
   const { page } = mountComponent(RaPanelSpeechGate, { type: 'speech_gate', nodeState: { bypassed: false, sensitivity: 90, onThresh: 0.65 }, adv: false });
-  assert.equal(page.find('#slider-sgate-sens').attr('value'), '25');
+  assert.equal(page.find('#ra-slider-sgate-sens').attr('value'), '25');
 });

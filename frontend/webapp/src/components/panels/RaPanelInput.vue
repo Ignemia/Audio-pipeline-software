@@ -42,12 +42,12 @@ const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Recording Input Microphone</span><RaHelpBtn help-key="io_mic" /></span>
-            <span id="val-input-mic-badge" class="ra-param-val">{{ micBadge }}</span>
+            <span id="ra-val-input-mic-badge" class="ra-param-val">{{ micBadge }}</span>
           </div>
-          <select v-select-face aria-label="Recording Input Microphone" id="input-mic-select" class="ra-param-select" @change="handleInputMicChange(inputValue($event))">
+          <select v-select-face aria-label="Recording Input Microphone" id="ra-input-mic-select" class="ra-param-select" @change="handleInputMicChange(inputValue($event))">
             <option v-for="o in micOptions" :key="o.value" :value="o.value" :selected="o.value === selectedMic">{{ o.label }}</option>
           </select>
-          <div v-if="isLowQuality" id="input-mic-quality" class="ra-form-hint">{{ LOW_QUALITY_MIC_HINT }}</div>
+          <div v-if="isLowQuality" id="ra-input-mic-quality" class="ra-form-hint">{{ LOW_QUALITY_MIC_HINT }}</div>
         </div>
         <RaParamSlider class="ra-param-card--wide" :slider="gain" @change="nodeState.trim = $event" />
         <RaParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />

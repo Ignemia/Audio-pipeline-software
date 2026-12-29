@@ -21,7 +21,7 @@ button.primary {
 """
 
 COMPONENT = """<template>
-  <div class="ra-box big" :class="kind"></div>
+  <div class="ra-box big" :class="kind"></div><i id="ra-lid" /><i id="lid" /><i :id="`lid-${n}`" />
 </template>
 <script setup lang="ts">
 import { ref } from 'vue'; import Lid from './RaLid.vue';
@@ -69,6 +69,8 @@ class TestFrontendStandardsScanner:
                 ("page.styl", 7, ".active"),
                 ("Box.vue", 1, "Box"),
                 ("Box.vue", 5, "Lid"),
+                ("Box.vue", 2, "lid"),
+                ("Box.vue", 2, "lid-${n}"),
                 ("Box.vue", 2, ".big"),
                 ("Box.vue", 14, ".label"),
                 ("Box.vue", 10, "chart.js"),

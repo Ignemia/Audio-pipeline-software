@@ -32,7 +32,7 @@ const reactionMode = computed(() => {
   return settings.value.release <= LimiterUiConstants.FAST_RELEASE_MS + LimiterUiConstants.REACTION_GUESS_MARGIN_MS ? LimiterUiConstants.REACTION_FAST : LimiterUiConstants.REACTION_SMOOTH;
 });
 const ceilingSlider = computed((): SliderSpec => ({
-  id: 'val-lim-ceil', inputId: 'slider-lim-ceil', label: 'Maximum Scream Ceiling', help: 'lim_ceiling', value: ceil.value,
+  id: 'ra-val-lim-ceil', inputId: 'ra-slider-lim-ceil', label: 'Maximum Scream Ceiling', help: 'lim_ceiling', value: ceil.value,
   min: LimiterUiConstants.MIN_CEILING_DB, max: LimiterUiConstants.MAX_CEILING_DB, step: 0.1, text: `${ceil.value.toFixed(1)} dBFS`,
 }));
 const release = computed(() => settings.value.release);
@@ -57,7 +57,7 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Yell Clamp Reaction &amp; Recovery</span><RaHelpBtn help-key="lim_reaction" /></span>
-            <span id="val-lim-reaction" class="ra-param-val ra-param-val--below">{{ reactionLabel }}</span>
+            <span id="ra-val-lim-reaction" class="ra-param-val ra-param-val--below">{{ reactionLabel }}</span>
           </div>
           <RaChoiceRow class="ra-lim-reaction-group" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
             aria-label="Yell Clamp Reaction &amp; Recovery" :options="REACTION_CHOICES" :value="reactionMode" @change="setLimiterReaction($event)" />
@@ -80,17 +80,17 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
       </template>
       <template #timing>
         <RaParamSlider :slider="{
-          id: 'val-lim-rel', label: 'Release Time', help: 'lim_release', value: release,
+          id: 'ra-val-lim-rel', label: 'Release Time', help: 'lim_release', value: release,
           min: LimiterUiConstants.MIN_RELEASE_MS, max: LimiterUiConstants.MAX_RELEASE_MS, step: 5,
           text: `${release.toFixed(0)} ms`
         }" @change="nodeState.release = $event" />
         <RaParamSlider :slider="{
-          id: 'val-lim-la', label: 'Look-ahead', help: 'lim_lookahead', value: lookahead,
+          id: 'ra-val-lim-la', label: 'Look-ahead', help: 'lim_lookahead', value: lookahead,
           min: LimiterUiConstants.MIN_LOOKAHEAD_MS, max: LimiterUiConstants.MAX_LOOKAHEAD_MS, step: 0.1,
           text: `${lookahead.toFixed(1)} ms`
         }" @change="nodeState.lookahead = $event" />
         <RaParamSlider :slider="{
-          id: 'val-lim-hold', label: 'Peak Hold Time', help: 'lim_hold', value: holdMs,
+          id: 'ra-val-lim-hold', label: 'Peak Hold Time', help: 'lim_hold', value: holdMs,
           min: LimiterUiConstants.MIN_HOLD_MS, max: LimiterUiConstants.MAX_HOLD_MS, step: 0.05,
           text: `${holdMs.toFixed(2)} ms`
         }" @change="nodeState.holdMs = $event" />

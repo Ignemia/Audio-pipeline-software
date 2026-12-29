@@ -60,12 +60,12 @@ test('an engine that could not start is no healthy one, for as long as that last
   /** What the status bar says about the filters. */
   const label = async (): Promise<string> => {
     await nextTick();
-    return page.find('#dsp-health-label').textContent;
+    return page.find('#ra-dsp-health-label').textContent;
   };
   appSays([], 'ERROR');
   await loadInitialState();
   assert.equal(await label(), 'No Sound');
-  assert.match(page.find('#dsp-health-pill').attr('aria-description') ?? '', /nobody hears you.*Settings/);
+  assert.match(page.find('#ra-dsp-health-pill').attr('aria-description') ?? '', /nobody hears you.*Settings/);
   await pollServerState();
   assert.equal(await label(), 'No Sound');
   appSays([]);

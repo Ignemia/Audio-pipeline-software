@@ -12,39 +12,39 @@ const view = computed(() => aecDiagView(liveTelemetry.value));
 
 <template>
   <div class="ra-live-card ra-live-card--aec">
-    <div v-if="!adv" class="ra-live-card__head"><span id="aec-live-sentence">{{ echoSentence(liveTelemetry) }}</span></div>
+    <div v-if="!adv" class="ra-live-card__head"><span id="ra-aec-live-sentence">{{ echoSentence(liveTelemetry) }}</span></div>
     <div v-else class="ra-live-card__head">
       <span>Live Speaker Loopback &amp; Echo Telemetry</span>
-      <span id="aec-diag-loop-led" class="ra-diag-led" :class="view.loopClass">{{ view.loopLed }}</span>
+      <span id="ra-aec-diag-loop-led" class="ra-diag-led" :class="view.loopClass">{{ view.loopLed }}</span>
     </div>
     <div v-if="adv" class="ra-aec-diag-grid">
       <div class="ra-live-card__tile">
         <span class="ra-live-card__label"><span>Loopback Level</span></span>
-        <span id="aec-diag-loopback" class="ra-live-card__value">{{ view.loop }}</span>
+        <span id="ra-aec-diag-loopback" class="ra-live-card__value">{{ view.loop }}</span>
       </div>
       <div class="ra-live-card__tile">
         <span class="ra-live-card__label"><span>Auto Delay</span></span>
-        <span id="aec-diag-delay" class="ra-live-card__value">{{ view.delay }}</span>
+        <span id="ra-aec-diag-delay" class="ra-live-card__value">{{ view.delay }}</span>
       </div>
       <div class="ra-live-card__tile">
         <span class="ra-live-card__label"><span>Echo Return Loss (ERLE)</span></span>
-        <span id="aec-diag-erle" class="ra-live-card__value">{{ view.erle }}</span>
+        <span id="ra-aec-diag-erle" class="ra-live-card__value">{{ view.erle }}</span>
       </div>
       <div class="ra-live-card__tile">
         <span class="ra-live-card__label"><span>Double-Talk Detector</span></span>
-        <span id="aec-diag-dtd" class="ra-diag-led" :class="view.doubleTalkClass">{{ view.doubleTalk }}</span>
+        <span id="ra-aec-diag-dtd" class="ra-diag-led" :class="view.doubleTalkClass">{{ view.doubleTalk }}</span>
       </div>
       <div class="ra-live-card__tile">
         <span class="ra-live-card__label"><span>Howl Guard</span></span>
-        <span id="aec-diag-howl" class="ra-diag-led" :class="view.howlClass">{{ view.howl }}</span>
+        <span id="ra-aec-diag-howl" class="ra-diag-led" :class="view.howlClass">{{ view.howl }}</span>
       </div>
       <div class="ra-live-card__tile">
         <span class="ra-live-card__label"><span>Room Dereverb</span></span>
-        <span id="aec-diag-dereverb" class="ra-live-card__value">{{ view.dereverb }}</span>
+        <span id="ra-aec-diag-dereverb" class="ra-live-card__value">{{ view.dereverb }}</span>
       </div>
     </div>
     <div class="ra-aec-diag-actions">
-      <button id="btn-aec-echo-burst" type="button" class="ra-btn-echo-burst" :class="{ 'is-playing': liveMonitor.burstPlaying }" @click="burstPlayer.toggle()">
+      <button id="ra-btn-aec-echo-burst" type="button" class="ra-btn-echo-burst" :class="{ 'is-playing': liveMonitor.burstPlaying }" @click="burstPlayer.toggle()">
         {{ liveMonitor.burstPlaying ? 'Stop Speaker Echo Test Burst' : 'Play Speaker Echo Test Burst' }}
       </button>
       <span class="ra-aec-diag-actions__hint">Plays 2.5 seconds of test sound through your speakers. The card then shows whether its echo is removed.</span>

@@ -7,7 +7,7 @@ import type { NodeFaultState } from '../workstation/dspHealthSummary';
 import type { PinId } from '../types/pipeline';
 import type { DockSide, PinDock } from '../workstation/wireGeometry';
 import { pinTitle, pinsForLayout } from '../workstation/wireGeometry';
-import { toDomNodeId } from '../workstation/wsState';
+import { nodeElementId } from '../workstation/wsState';
 
 const props = defineProps<{
   meta: NodeMeta;
@@ -104,7 +104,7 @@ function onCardOpen(ev: MouseEvent | KeyboardEvent): void {
 
 <template>
   <div
-    :id="toDomNodeId(meta.id)"
+    :id="nodeElementId(meta.id)"
     class="ra-audio-node"
     :class="{
       'ra-node-two-in': meta.pins === 'two-in',
@@ -146,7 +146,7 @@ function onCardOpen(ev: MouseEvent | KeyboardEvent): void {
           type="button"
           class="ra-node-monitor-btn"
           :class="{ 'is-monitored': monitored && !locked, 'is-locked': locked }"
-          :id="`mon-btn-${meta.id}`.replace(/_/g, '-')"
+          :id="`ra-mon-btn-${meta.id}`.replace(/_/g, '-')"
           :data-node="meta.id"
           :aria-pressed="monitored && !locked ? 'true' : 'false'"
           :title="monitorTitle"

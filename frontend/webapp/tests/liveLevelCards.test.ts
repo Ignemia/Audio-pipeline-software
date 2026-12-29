@@ -27,16 +27,16 @@ const LIMITER = { ceiling: -1, lookahead: 2, isBypassed: false };
 test('without a measurement the bars are empty', () => {
   for (const packet of [null, {}]) {
     const comp = shown(RaCompNormalizerCard, { targetVolume: 0, whisperBoost: 4, yellTame: 40 }, packet);
-    assert.deepEqual([width(comp, '#norm-live-bar'), level(comp)], [0, '-- dB']);
+    assert.deepEqual([width(comp, '#ra-norm-live-bar'), level(comp)], [0, '-- dB']);
     const limiter = shown(RaLimiterGuardCard, LIMITER, packet);
-    assert.deepEqual([width(limiter, '#scream-live-bar'), level(limiter)], [0, '-- dB']);
+    assert.deepEqual([width(limiter, '#ra-scream-live-bar'), level(limiter)], [0, '-- dB']);
     assert.match(limiter.textContent, /No reading/);
   }
 });
 
 test('a measured level fills the bars', () => {
   const comp = shown(RaCompNormalizerCard, { targetVolume: 0 }, { node_metrics: { comp: { custom_metrics: { output_dbfs: -18, gain_reduction_db: -3 } } } });
-  assert.ok(width(comp, '#norm-live-bar') > 0);
+  assert.ok(width(comp, '#ra-norm-live-bar') > 0);
   assert.equal(level(comp), '-18.0 dB');
   assert.match(comp.textContent, /Compressing/);
   const limiter = shown(RaLimiterGuardCard, LIMITER, { output_peak_dbfs: -6 });

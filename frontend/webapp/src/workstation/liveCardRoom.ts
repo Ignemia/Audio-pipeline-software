@@ -4,9 +4,9 @@ import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue';
 import { LIVE_TAB } from '../constants/nodeSubTabs';
 import { countDialogCards, FRESH_ROOM, nextLiveCardRoom } from './liveCardDecision';
 
-const BODY = '#popup-node-body';
+const BODY = '#ra-popup-node-body';
 const PANELS = '[role=tabpanel]';
-const LIVE_PANEL = `#subtab-panel-${LIVE_TAB.id}`;
+const LIVE_PANEL = `#ra-subtab-panel-${LIVE_TAB.id}`;
 
 /** The number of a CSS length; zero when there is none. */
 const parsePx = (value: string): number => Number.parseFloat(value) || 0;

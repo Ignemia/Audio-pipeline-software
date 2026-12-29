@@ -46,23 +46,23 @@ const view = computed(() => {
         <span>Brickwall Peak &amp; Scream Guard</span>
         <RaHelpBtn help-key="lim_ceiling" />
       </span>
-      <span id="scream-blocked-badge" class="ra-scream-blocked-badge" :class="{ 'is-active': view.isLimiting }">
-        <span id="scream-blocked-icon">{{ view.isLimiting ? '🛡️' : '●' }}</span> <span id="scream-blocked-text">{{ view.badge }}</span>
+      <span id="ra-scream-blocked-badge" class="ra-scream-blocked-badge" :class="{ 'is-active': view.isLimiting }">
+        <span id="ra-scream-blocked-icon">{{ view.isLimiting ? '🛡️' : '●' }}</span> <span id="ra-scream-blocked-text">{{ view.badge }}</span>
       </span>
     </div>
     <div class="ra-level-row">
       <span>Your level</span>
       <div class="ra-scream-meter-lane">
-        <div id="scream-live-bar" class="ra-scream-live-bar" :style="{ width: view.bar }"></div>
-        <div id="scream-ceiling-marker" class="ra-scream-ceiling-marker" :style="{ left: `${dbToMeterPct(ceiling).toFixed(1)}%` }">
+        <div id="ra-scream-live-bar" class="ra-scream-live-bar" :style="{ width: view.bar }"></div>
+        <div id="ra-scream-ceiling-marker" class="ra-scream-ceiling-marker" :style="{ left: `${dbToMeterPct(ceiling).toFixed(1)}%` }">
           <div class="ra-scream-ceiling-tag">{{ ceiling.toFixed(1) }} dBFS</div>
         </div>
       </div>
       <span class="ra-level-row__value">{{ view.level }}</span>
     </div>
     <div class="ra-normalizer-telemetry-row">
-      <div class="ra-telem-pill ra-pill-target"><span>Scream Ceiling:</span><strong id="telem-lim-ceil">{{ ceiling.toFixed(1) }} dBFS</strong></div>
-      <div class="ra-telem-pill ra-pill-whisper"><span>Look-ahead:</span><strong id="telem-lim-la">{{ lookahead.toFixed(1) }} ms</strong></div>
+      <div class="ra-telem-pill ra-pill-target"><span>Scream Ceiling:</span><strong id="ra-telem-lim-ceil">{{ ceiling.toFixed(1) }} dBFS</strong></div>
+      <div class="ra-telem-pill ra-pill-whisper"><span>Look-ahead:</span><strong id="ra-telem-lim-la">{{ lookahead.toFixed(1) }} ms</strong></div>
     </div>
   </div>
 </template>

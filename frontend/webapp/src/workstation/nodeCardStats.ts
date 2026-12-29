@@ -55,10 +55,10 @@ function aecView(nodeState: NodeBaseState): CardView {
   return {
     badge: aecWords(nodeState as unknown as SavedValues).badge,
     badgeClass: 'ra-badge-active',
-    badgeId: 'stat-aec-badge',
+    badgeId: 'ra-stat-aec-badge',
     rows: [
-      savedRow('Mode:', 'stat-aec-mode', nodeState),
-      { label: 'ERLE:', value: 'Idle', id: 'stat-aec-erle' },
+      savedRow('Mode:', 'ra-stat-aec-mode', nodeState),
+      { label: 'ERLE:', value: 'Idle', id: 'ra-stat-aec-erle' },
     ],
   };
 }
@@ -92,11 +92,11 @@ function denoiseView(nodeState: NodeBaseState): CardView {
   return {
     badge: words?.badge ?? '--',
     badgeClass: denoiseBadgeClass(Boolean(nodeState.bypassed) || !built, troubled),
-    badgeId: 'stat-denoise-badge',
+    badgeId: 'ra-stat-denoise-badge',
     rows: [
-      { label: 'Engine:', value: engine, id: 'stat-denoise-model' },
-      { label: 'Status:', value: liveStatus ?? '--', id: 'stat-denoise-state' },
-      { label: 'Strength:', value: denoiseStrengthText(nodeState.limit), id: 'stat-denoise-limit' },
+      { label: 'Engine:', value: engine, id: 'ra-stat-denoise-model' },
+      { label: 'Status:', value: liveStatus ?? '--', id: 'ra-stat-denoise-state' },
+      { label: 'Strength:', value: denoiseStrengthText(nodeState.limit), id: 'ra-stat-denoise-limit' },
     ],
   };
 }
@@ -125,8 +125,8 @@ function inputView(nodeState: NodeBaseState): CardView {
     badge: 'SOURCE',
     badgeClass: '',
     rows: [
-      { label: 'Device:', value: shortDeviceName(nodeState.dev), id: 'stat-input-dev' },
-      savedRow('Gain Trim:', 'stat-input-trim', nodeState),
+      { label: 'Device:', value: shortDeviceName(nodeState.dev), id: 'ra-stat-input-dev' },
+      savedRow('Gain Trim:', 'ra-stat-input-trim', nodeState),
     ],
     meter: { kind: 'level', percent: 0 },
   };
@@ -139,14 +139,14 @@ function ancInputView(nodeState: NodeBaseState): CardView {
     badge: 'AUX REF',
     badgeClass: '',
     rows: [
-      { label: 'Device:', value: shortDeviceName(nodeState.dev), id: 'stat-ancin-dev' },
+      { label: 'Device:', value: shortDeviceName(nodeState.dev), id: 'ra-stat-ancin-dev' },
       {
         label: 'Distance Delay:',
         value: numberText(delay, { unit: 'ms' }),
         extra: ` (~${Math.round(delay * AncUiConstants.SOUND_CM_PER_MS)}cm)`,
-        id: 'stat-ancin-delay',
+        id: 'ra-stat-ancin-delay',
       },
-      savedRow('Trim:', 'stat-ancin-trim', nodeState),
+      savedRow('Trim:', 'ra-stat-ancin-trim', nodeState),
     ],
   };
 }
@@ -158,7 +158,7 @@ function ancFilterView(nodeState: NodeBaseState): CardView {
     badgeClass: '',
     rows: [
       { label: 'Inputs:', value: 'Main + Ref', color: 'var(--status-amber)' },
-      savedRow('Cancellation:', 'stat-anc-depth', nodeState),
+      savedRow('Cancellation:', 'ra-stat-anc-depth', nodeState),
     ],
   };
 }
@@ -169,14 +169,14 @@ function gateView(nodeState: NodeBaseState): CardView {
   return {
     badge: nodeState.bypassed ? 'BYPASS' : 'ACTIVE',
     badgeClass: nodeState.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
-    badgeId: 'stat-gate-badge',
+    badgeId: 'ra-stat-gate-badge',
     rows: [
-      savedRow('Threshold:', 'stat-gate-thresh', nodeState),
-      savedRow('Release:', 'stat-gate-rel', nodeState),
+      savedRow('Threshold:', 'ra-stat-gate-thresh', nodeState),
+      savedRow('Release:', 'ra-stat-gate-rel', nodeState),
       {
         label: 'Look-ahead:',
         value: lookahead > 0 ? `${lookahead} ms` : 'Off',
-        id: 'stat-gate-lookahead',
+        id: 'ra-stat-gate-lookahead',
       },
     ],
   };
@@ -187,10 +187,10 @@ function speechGateView(nodeState: NodeBaseState): CardView {
   return {
     badge: speechGateBadge(nodeState),
     badgeClass: nodeState.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
-    badgeId: 'stat-sgate-badge',
+    badgeId: 'ra-stat-sgate-badge',
     rows: [
-      savedRow('Detector:', 'stat-sgate-backend', nodeState),
-      savedRow('Look-ahead:', 'stat-sgate-lookahead', nodeState),
+      savedRow('Detector:', 'ra-stat-sgate-backend', nodeState),
+      savedRow('Look-ahead:', 'ra-stat-sgate-lookahead', nodeState),
     ],
     meter: { kind: 'gate', open: nodeState.bypassed ? true : null },
   };
@@ -201,10 +201,10 @@ function hpfView(nodeState: NodeBaseState): CardView {
   return {
     badge: `${nodeState.cutoff} Hz`,
     badgeClass: 'ra-badge-active',
-    badgeId: 'stat-hpf-badge',
+    badgeId: 'ra-stat-hpf-badge',
     rows: [
-      savedRow('Cutoff:', 'stat-hpf-cutoff', nodeState),
-      savedRow('Slope:', 'stat-hpf-slope', nodeState),
+      savedRow('Cutoff:', 'ra-stat-hpf-cutoff', nodeState),
+      savedRow('Slope:', 'ra-stat-hpf-slope', nodeState),
     ],
   };
 }
@@ -214,10 +214,10 @@ function compView(nodeState: NodeBaseState): CardView {
   return {
     badge: `${num(CompressorMacroUiMapper.running(nodeState).ratio).toFixed(1)}:1`,
     badgeClass: 'ra-badge-active',
-    badgeId: 'stat-comp-badge',
+    badgeId: 'ra-stat-comp-badge',
     rows: [
-      savedRow('Threshold:', 'stat-comp-thresh', nodeState),
-      savedRow('Makeup:', 'stat-comp-makeup', nodeState),
+      savedRow('Threshold:', 'ra-stat-comp-thresh', nodeState),
+      savedRow('Makeup:', 'ra-stat-comp-makeup', nodeState),
     ],
   };
 }
@@ -229,9 +229,9 @@ function eqView(nodeState: NodeBaseState): CardView {
   return {
     badge: `${count}-BAND`,
     badgeClass: 'ra-badge-accent',
-    badgeId: 'stat-eq-badge',
+    badgeId: 'ra-stat-eq-badge',
     rows: [
-      { label: 'Bands:', value: `${count} Bands`, id: 'stat-eq-bands' },
+      { label: 'Bands:', value: `${count} Bands`, id: 'ra-stat-eq-bands' },
       { label: 'Curve:', value: eqPresetName(nodeState._activePreset) },
     ],
   };
@@ -242,11 +242,11 @@ function limiterView(nodeState: NodeBaseState): CardView {
   return {
     badge: numberText(num(nodeState.ceiling), { unit: 'dB' }),
     badgeClass: '',
-    badgeId: 'stat-lim-badge',
+    badgeId: 'ra-stat-lim-badge',
     badgeColor: 'var(--text-danger)',
     rows: [
-      savedRow('Ceiling:', 'stat-lim-ceil', nodeState),
-      savedRow('Release:', 'stat-lim-rel', nodeState),
+      savedRow('Ceiling:', 'ra-stat-lim-ceil', nodeState),
+      savedRow('Release:', 'ra-stat-lim-rel', nodeState),
     ],
   };
 }
@@ -258,7 +258,7 @@ function outputView(nodeState: NodeBaseState): CardView {
     ...outputBadge(dest),
     rows: [
       { label: 'Destination:', value: dest ? dest.split(' (')[0] : 'None' },
-      savedRow('Master Out:', 'stat-out-gain', nodeState),
+      savedRow('Master Out:', 'ra-stat-out-gain', nodeState),
     ],
     meter: { kind: 'level', percent: 0 },
   };
@@ -292,9 +292,9 @@ function withRow(view: CardView, id: string, change: Partial<CardRow>): CardView
 /** The echo card shows how much echo is cancelled now. */
 function aecLive(view: CardView, _nodeState: NodeBaseState, telem: TelemetryPacket): CardView {
   const { isIdle, erleDb } = readAec(nodeCustomMetrics(telem, 'aec') ?? {});
-  if (isIdle) return withRow(view, 'stat-aec-erle', { value: 'Idle' });
+  if (isIdle) return withRow(view, 'ra-stat-aec-erle', { value: 'Idle' });
   if (erleDb === null) return view;
-  return withRow(view, 'stat-aec-erle', { value: numberText(erleDb, { unit: 'dB' }) });
+  return withRow(view, 'ra-stat-aec-erle', { value: numberText(erleDb, { unit: 'dB' }) });
 }
 
 /** The badge of the noise gate follows the gate. */
@@ -328,7 +328,7 @@ function speechGateLive(view: CardView, nodeState: NodeBaseState, telem: Telemet
   if (!telem.node_metrics?.speech_gate || nodeState.bypassed) return view;
   const reading = readSpeechGate(nodeCustomMetrics(telem, 'speech_gate') ?? {});
   const detector = reading.backend ? liveDetector(nodeState, reading.backend, reading.isModelMissing) : null;
-  const named = detector ? withRow(view, 'stat-sgate-backend', detector) : view;
+  const named = detector ? withRow(view, 'ra-stat-sgate-backend', detector) : view;
   const heard = reading.isActive === null ? named : withSpeech(named, reading.isActive);
   return reading.hasFault ? { ...heard, badge: 'FAULT' } : heard;
 }

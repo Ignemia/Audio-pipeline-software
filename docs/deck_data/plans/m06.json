@@ -215,7 +215,7 @@
       "change": "edit",
       "layer": "webapp",
       "module": "frontend/webapp/src/components/RaSettingsDevices.vue",
-      "doc": "Devices part of the Settings tab (RaSettingsPage.vue): #cfg-phones lists real devices; Show device names button; unsupported-browser note.",
+      "doc": "Devices part of the Settings tab (RaSettingsPage.vue): #ra-cfg-phones lists real devices; Show device names button; unsupported-browser note.",
       "attributes": [],
       "methods": []
     },

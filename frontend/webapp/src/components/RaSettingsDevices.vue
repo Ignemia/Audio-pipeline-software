@@ -32,14 +32,14 @@ function onMicChange(ev: Event): void {
 
 <template>
   <div class="ra-form-group">
-    <label class="ra-form-label" for="cfg-mic">Microphone</label>
-    <select v-select-face id="cfg-mic" class="ra-form-select" :value="settingsDraft.mic" @change="onMicChange">
+    <label class="ra-form-label" for="ra-cfg-mic">Microphone</label>
+    <select v-select-face id="ra-cfg-mic" class="ra-form-select" :value="settingsDraft.mic" @change="onMicChange">
       <option v-for="o in micOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
   </div>
   <div class="ra-form-group">
-    <label class="ra-form-label" for="cfg-phones">Where You Hear Yourself</label>
-    <select v-select-face id="cfg-phones" v-model="settingsDraft.monitorChoice" class="ra-form-select">
+    <label class="ra-form-label" for="ra-cfg-phones">Where You Hear Yourself</label>
+    <select v-select-face id="ra-cfg-phones" v-model="settingsDraft.monitorChoice" class="ra-form-select">
       <optgroup label="Through this browser page">
         <option v-for="o in browserMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
       </optgroup>

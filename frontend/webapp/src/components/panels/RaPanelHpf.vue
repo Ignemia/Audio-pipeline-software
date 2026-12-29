@@ -55,19 +55,19 @@ watch(() => [settings.value.cutoff, settings.value.slope, settings.value.qFactor
 
 <template>
   <div v-if="!adv" class="ra-param-stack">
-    <RaParamChoice label="Desk Rumble &amp; Plosive Filter" help="hpf_cutoff" text-id="val-hpf-basic" :text="`${settings.cutoff} Hz`"
+    <RaParamChoice label="Desk Rumble &amp; Plosive Filter" help="hpf_cutoff" text-id="ra-val-hpf-basic" :text="`${settings.cutoff} Hz`"
       :options="HPF_CUTOFF_CHOICES" :value="settings.cutoff" @change="applyPopupToggle('cutoff', $event)" />
   </div>
 
   <div v-else class="ra-param-stack">
-    <div class="ra-hpf-curve"><canvas id="hpf-canvas" ref="canvas"></canvas></div>
+    <div class="ra-hpf-curve"><canvas id="ra-hpf-canvas" ref="canvas"></canvas></div>
     <div class="ra-param-grid">
       <RaParamSlider :slider="{
-        id: 'val-hpf-cut', label: 'Cutoff Frequency', help: 'hpf_cutoff', value: settings.cutoff,
+        id: 'ra-val-hpf-cut', label: 'Cutoff Frequency', help: 'hpf_cutoff', value: settings.cutoff,
         ...HpfUiConstants.CUTOFF_SLIDER, text: `${settings.cutoff} Hz`
       }" @change="nodeState.cutoff = $event" />
       <RaParamSlider :slider="{
-        id: 'val-hpf-q', label: 'Q Resonance Factor', help: 'hpf_q', value: settings.qFactor,
+        id: 'ra-val-hpf-q', label: 'Q Resonance Factor', help: 'hpf_q', value: settings.qFactor,
         ...HpfUiConstants.Q_SLIDER, text: settings.qFactor.toFixed(3)
       }" @change="setQ($event)" />
       <div class="ra-param-card ra-param-card--wide">

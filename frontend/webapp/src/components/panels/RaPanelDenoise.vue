@@ -21,7 +21,7 @@ import RaParamChoice from './RaParamChoice.vue';
 import RaParamSlider from './RaParamSlider.vue';
 import RaSubTabs from './RaSubTabs.vue';
 
-const STRENGTH_CHOICES = DENOISE_PRESETS.map(({ id, label }) => ({ value: id, label, id: `btn-denoise-preset-${id}` }));
+const STRENGTH_CHOICES = DENOISE_PRESETS.map(({ id, label }) => ({ value: id, label, id: `ra-btn-denoise-preset-${id}` }));
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
@@ -66,7 +66,7 @@ function setPreset(id: DenoisePresetId | 'custom'): void {
       <template #processing>
         <RaDenoiseDeviceCard :node-state="nodeState" />
         <RaParamSlider class="ra-param-card--wide" :slider="{
-          id: 'val-denoise-lim', inputId: 'slider-denoise-limit', label: 'Strength', help: 'denoise_limit',
+          id: 'ra-val-denoise-lim', inputId: 'ra-slider-denoise-limit', label: 'Strength', help: 'denoise_limit',
           spokenLabel: 'Noise removal strength', value: limit, min: DENOISE_LIMIT_MIN_DB, max: DENOISE_LIMIT_MAX_DB,
           step: 1, text: denoiseStrengthText(limit)
         }" @change="setLimit($event)">
@@ -82,19 +82,19 @@ function setPreset(id: DenoisePresetId | 'custom'): void {
       <template #performance>
         <div v-if="onGameCard" id="ra-denoise-priority-card" class="ra-param-card ra-param-card--wide">
           <label class="ra-param-label-row ra-check-row">
-            <input id="chk-denoise-priority" type="checkbox" :checked="priorityOn" @change="applyPopupToggle('gpuPriority', ($event.target as HTMLInputElement).checked ? 'on' : 'off')">
+            <input id="ra-chk-denoise-priority" type="checkbox" :checked="priorityOn" @change="applyPopupToggle('gpuPriority', ($event.target as HTMLInputElement).checked ? 'on' : 'off')">
             <span>Prioritize denoise on GPU scheduler</span>
           </label>
-          <div v-if="settings.gpuPriority === 'auto'" id="denoise-priority-why" class="ra-form-hint">{{ priorityWhy(demanding) }}</div>
-          <div id="denoise-priority-effect" class="ra-form-hint">{{ priorityEffect(priorityOn) }}</div>
-          <div v-if="priorityRefused" id="denoise-priority-refused" class="ra-form-hint" :title="priorityRefused">Windows did not allow this, so your game goes first.</div>
+          <div v-if="settings.gpuPriority === 'auto'" id="ra-denoise-priority-why" class="ra-form-hint">{{ priorityWhy(demanding) }}</div>
+          <div id="ra-denoise-priority-effect" class="ra-form-hint">{{ priorityEffect(priorityOn) }}</div>
+          <div v-if="priorityRefused" id="ra-denoise-priority-refused" class="ra-form-hint" :title="priorityRefused">Windows did not allow this, so your game goes first.</div>
         </div>
         <template v-if="adv">
           <RaParamChoice label="When the PC can't keep up" help="denoise_fail"
             :options="[{ value: 'dry', label: 'Let my mic through' }, { value: 'mute', label: 'Mute' }]"
             :value="settings.failPolicy === 'mute' ? 'mute' : 'dry'" @change="applyPopupToggle('failPolicy', $event)" />
           <RaParamSlider :slider="{
-            inputId: 'slider-denoise-stability', label: 'Extra stability buffer', help: 'denoise_stability',
+            inputId: 'ra-slider-denoise-stability', label: 'Extra stability buffer', help: 'denoise_stability',
             spokenLabel: 'Extra stability buffer in milliseconds', value: stability, min: 0,
             max: DENOISE_STABILITY_MAX_MS, step: 5, text: `${stability} ms`
           }" @change="nodeState.stabilityMs = $event" />

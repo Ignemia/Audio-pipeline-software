@@ -49,7 +49,7 @@ function onStrength(strength: number): void {
     <RaSubTabs v-if="!adv" :type="type" :adv="adv">
       <template #cancellation>
         <RaParamSlider class="ra-param-card--wide" :slider="{
-          id: 'val-anc-depth', label: 'Active Cancellation Depth (Strength)', help: 'anc_filter_strength',
+          id: 'ra-val-anc-depth', label: 'Active Cancellation Depth (Strength)', help: 'anc_filter_strength',
           value: settings.strength, ...AncUiConstants.STRENGTH_SLIDER,
           text: `${settings.strength}% (${settings.depthDb.toFixed(1)} dB)`
         }" @change="onStrength($event)">
@@ -70,11 +70,11 @@ function onStrength(strength: number): void {
       </template>
       <template #alignment>
         <RaParamSlider :slider="{
-          id: 'val-anc-phase', label: 'Fine Phase Alignment', help: 'anc_filter_phase', value: settings.phaseAlign,
+          id: 'ra-val-anc-phase', label: 'Fine Phase Alignment', help: 'anc_filter_phase', value: settings.phaseAlign,
           ...AncUiConstants.PHASE_ALIGN_SLIDER, text: `${signedText(settings.phaseAlign)} ms`
         }" @change="nodeState.phaseAlign = $event" />
         <RaParamSlider :slider="{
-          id: 'val-anc-leak', label: 'Voice Bleed Protection', help: 'anc_filter_leak', value: settings.leakProtect,
+          id: 'ra-val-anc-leak', label: 'Voice Bleed Protection', help: 'anc_filter_leak', value: settings.leakProtect,
           ...AncUiConstants.LEAK_PROTECT_SLIDER, text: `${settings.leakProtect}%`
         }" @change="nodeState.leakProtect = $event" />
       </template>
@@ -104,11 +104,11 @@ function onStrength(strength: number): void {
       </template>
       <template #tuning>
         <RaParamSlider :slider="{
-          id: 'val-anc-mu', label: 'Learning Step Size (μ)', help: 'anc_step', value: settings.muStep,
+          id: 'ra-val-anc-mu', label: 'Learning Step Size (μ)', help: 'anc_step', value: settings.muStep,
           ...AncUiConstants.MU_STEP_SLIDER, text: settings.muStep.toFixed(3)
         }" @change="nodeState.muStep = $event" />
         <RaParamSlider :slider="{
-          id: 'val-anc-alpha', label: 'Spectral Oversubtraction (α)', help: 'anc_oversubtraction', value: alpha,
+          id: 'ra-val-anc-alpha', label: 'Spectral Oversubtraction (α)', help: 'anc_oversubtraction', value: alpha,
           ...AncUiConstants.ALPHA_SLIDER, text: alpha.toFixed(2)
         }" @change="alpha = $event" />
       </template>

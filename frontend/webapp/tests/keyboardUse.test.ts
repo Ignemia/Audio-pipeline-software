@@ -51,7 +51,7 @@ test('the help mark is a button that says what it explains', () => {
 
 test('the reason behind a fault can be reached and is spoken', () => {
   engineHealth.dspHealth = { degraded: false, consecutive: 0, bypassed: [], failing: [], faulted: [], errorCount: 2, lastError: 'boom' };
-  const pill = mountComponent(RaAppStatusBar).page.find('#dsp-health-pill');
+  const pill = mountComponent(RaAppStatusBar).page.find('#ra-dsp-health-pill');
   assert.equal(pill.tabIndex, 0);
   assert.match(pill.attr('aria-description') ?? '', /boom/);
   engineHealth.dspHealth = null;
@@ -78,7 +78,7 @@ test('the add node menu names its buttons and says whether it is open', async ()
   const names = page.findAll('.ra-dropup-action-btn').map((button) => button.attr('aria-label'));
   assert.equal(new Set(names).size, names.length);
   assert.ok(names.every((name) => name && name.length > 'Add '.length));
-  const opener = page.find('#btn-add-node');
+  const opener = page.find('#ra-btn-add-node');
   assert.equal(opener.attr('aria-expanded'), 'false');
   opener.fire('click');
   await nextTick();

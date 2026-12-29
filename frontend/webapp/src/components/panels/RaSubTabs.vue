@@ -37,7 +37,7 @@ function slotsOf(id: string): string[] {
   const extra = SPLIT_TABS[props.type];
   return extra?.within === id && !splitTab.value ? [extra.tab.id, id] : [id];
 }
-const rowTabs = computed(() => tabs.value.map((tab) => ({ ...tab, elementId: `subtab-${tab.id}`, controls: `subtab-panel-${tab.id}` })));
+const rowTabs = computed(() => tabs.value.map((tab) => ({ ...tab, elementId: `ra-subtab-${tab.id}`, controls: `ra-subtab-panel-${tab.id}` })));
 
 /** Show a tab, closing any open help. */
 function open(id: string): void {
@@ -53,11 +53,11 @@ function open(id: string): void {
     <div
       v-for="tab in tabs"
       v-show="tab.id === active"
-      :id="`subtab-panel-${tab.id}`"
+      :id="`ra-subtab-panel-${tab.id}`"
       :key="tab.id"
       class="ra-subtabs__panel ra-param-grid"
       role="tabpanel"
-      :aria-labelledby="`subtab-${tab.id}`"
+      :aria-labelledby="`ra-subtab-${tab.id}`"
     >
       <slot v-for="name in slotsOf(tab.id)" :key="name" :name="name" />
     </div>

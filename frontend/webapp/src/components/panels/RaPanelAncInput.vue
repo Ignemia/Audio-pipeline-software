@@ -38,18 +38,18 @@ function setNum(key: string, value: number): void {
           </select>
         </div>
         <RaParamSlider class="ra-param-card--wide" :slider="{
-          id: 'val-ancin-trim', label: 'Ambient Gain Trim', help: 'anc_input_trim', value: settings.trim,
+          id: 'ra-val-ancin-trim', label: 'Ambient Gain Trim', help: 'anc_input_trim', value: settings.trim,
           ...AncUiConstants.TRIM_SLIDER, text: `${signedText(settings.trim)} dB`
         }" @change="setNum('trim', $event)" />
       </template>
       <template #alignment>
         <RaParamSlider class="ra-param-card--wide" :slider="{
-          id: 'val-ancin-delay', label: 'Physical Delay Compensation', help: 'anc_input_delay',
+          id: 'ra-val-ancin-delay', label: 'Physical Delay Compensation', help: 'anc_input_delay',
           value: settings.delayComp, ...AncUiConstants.DELAY_COMP_SLIDER,
           text: `${settings.delayComp.toFixed(1)} ms`
         }" @change="setNum('delayComp', $event)">
           <div class="ra-form-hint ra-param-note">
-            Est. Mic Spacing: <strong id="val-ancin-dist" class="ra-param-note__value">{{ (spacingCm() / 100).toFixed(2) }}m (~{{ Math.round(spacingCm()) }}cm)</strong>
+            Est. Mic Spacing: <strong id="ra-val-ancin-dist" class="ra-param-note__value">{{ (spacingCm() / 100).toFixed(2) }}m (~{{ Math.round(spacingCm()) }}cm)</strong>
           </div>
         </RaParamSlider>
         <RaParamChoice class="ra-param-card--wide" label="Polarity Inversion" help="anc_polarity"
@@ -94,7 +94,7 @@ function setNum(key: string, value: number): void {
           </select>
         </div>
         <RaParamSlider :slider="{
-          id: 'val-ancin-spl', label: 'Exact Fine Delay (Samples)', help: 'anc_fine_delay', value: delaySamples(),
+          id: 'ra-val-ancin-spl', label: 'Exact Fine Delay (Samples)', help: 'anc_fine_delay', value: delaySamples(),
           ...AncUiConstants.DELAY_SAMPLES_SLIDER, text: `${delaySamples()} spl`
         }" @change="nodeState.delayComp = $event / AncUiConstants.SAMPLES_PER_MS" />
         <RaParamChoice class="ra-param-card--wide" label="DC Offset Removal" help="anc_dc"

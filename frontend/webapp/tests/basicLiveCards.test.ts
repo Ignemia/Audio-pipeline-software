@@ -47,14 +47,14 @@ test('Basic shows no measurements for engineers, and Advanced keeps them', () =>
     assert.doesNotMatch(live(shown(id, false, { ...metrics })), words, id);
     assert.match(live(shown(id, true, { ...metrics })), words, id);
   }
-  assert.equal(shown('limiter', false, {}).findAll('#lim-live-in-tp').length, 0);
-  assert.equal(shown('limiter', true, {}).findAll('#lim-live-in-tp').length, 1);
-  assert.equal(shown('speech_gate', false, SPEECH).findAll('#sgate-hook-clients').length, 0);
-  assert.equal(shown('speech_gate', true, SPEECH).findAll('#sgate-hook-clients').length, 1);
+  assert.equal(shown('limiter', false, {}).findAll('#ra-lim-live-in-tp').length, 0);
+  assert.equal(shown('limiter', true, {}).findAll('#ra-lim-live-in-tp').length, 1);
+  assert.equal(shown('speech_gate', false, SPEECH).findAll('#ra-sgate-hook-clients').length, 0);
+  assert.equal(shown('speech_gate', true, SPEECH).findAll('#ra-sgate-hook-clients').length, 1);
 });
 
 test('both views warn while the monitor could play into the microphone', () => {
   liveMonitor.monitorEnabled = true;
-  for (const adv of [false, true]) assert.equal(shown('aec', adv, ECHO).findAll('#aec-loop-warning').length, 1);
+  for (const adv of [false, true]) assert.equal(shown('aec', adv, ECHO).findAll('#ra-aec-loop-warning').length, 1);
   liveMonitor.monitorEnabled = false;
 });

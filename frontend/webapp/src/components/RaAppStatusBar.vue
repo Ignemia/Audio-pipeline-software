@@ -19,22 +19,22 @@ const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'stre
 
 <template>
   <footer class="ra-app-status">
-    <div id="live-telemetry-pill" class="ra-app-status__live">
-      <span v-if="connection.isOffline || recording.isRecording" id="live-backend-dot" class="ra-live-dot" :class="connection.isOffline ? 'ra-dot-offline' : 'ra-dot-recording'"></span>
-      <span id="live-telemetry-text" class="ra-app-status__values">
+    <div id="ra-live-telemetry-pill" class="ra-app-status__live">
+      <span v-if="connection.isOffline || recording.isRecording" id="ra-live-backend-dot" class="ra-live-dot" :class="connection.isOffline ? 'ra-dot-offline' : 'ra-dot-recording'"></span>
+      <span id="ra-live-telemetry-text" class="ra-app-status__values">
         <template v-if="connection.isOffline">Offline</template>
         <template v-else>
           <span tabindex="0" :title="outputHelp" :aria-description="outputHelp">Output <b>{{ outputPeakText(liveTelemetry ? liveValues.outputPeakDb : null) }}</b></span>
           <span tabindex="0" :title="filterHelp" :aria-description="filterHelp">Filter time <b class="is-time">{{ filterTimeText(liveTelemetry ? liveValues.dspTimeUs : null) }}</b></span>
-          <span id="voice-delay" tabindex="0" :title="totalHelp" :aria-description="totalHelp">Total delay <b class="is-time">{{ voiceDelayText(engineHealth.voiceDelayMs) }}</b></span>
+          <span id="ra-voice-delay" tabindex="0" :title="totalHelp" :aria-description="totalHelp">Total delay <b class="is-time">{{ voiceDelayText(engineHealth.voiceDelayMs) }}</b></span>
         </template>
       </span>
     </div>
-    <div v-show="health.visible" id="dsp-health-pill" class="ra-app-status__health" :class="health.stateClass" tabindex="0" :title="health.title" :aria-description="health.title">
-      <span id="dsp-health-label">{{ health.label }}</span>
+    <div v-show="health.visible" id="ra-dsp-health-pill" class="ra-app-status__health" :class="health.stateClass" tabindex="0" :title="health.title" :aria-description="health.title">
+      <span id="ra-dsp-health-label">{{ health.label }}</span>
     </div>
     <button
-      id="audition-status"
+      id="ra-audition-status"
       type="button"
       class="ra-app-status__monitoring"
       :title="`Monitoring: ${auditionPillText}. Click to return to Master Output. Shift-Click any unlocked nodes (including Mic Input & Virtual Output) to monitor only those nodes in connection order.`"

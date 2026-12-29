@@ -71,8 +71,8 @@ onBeforeUnmount(drag.stop);
 </script>
 
 <template>
-  <main id="canvas-bg" class="ra-canvas-bg" @scroll="scheduleDraw" @contextmenu.prevent="onContextMenu">
-    <svg id="wires-svg" ref="svgRef" class="ra-wires-svg">
+  <main id="ra-canvas-bg" class="ra-canvas-bg" @scroll="scheduleDraw" @contextmenu.prevent="onContextMenu">
+    <svg id="ra-wires-svg" ref="svgRef" class="ra-wires-svg">
       <g v-for="w in wires" :key="w.id" class="ra-wire-group">
         <title>{{ WIRE_TITLE }}</title>
         <path :d="w.d" class="ra-wire-hitbox" @click.stop="removeEdge(w.id)" />
@@ -81,7 +81,7 @@ onBeforeUnmount(drag.stop);
       <path v-if="tempWire" :d="tempPath" class="ra-wire-temp" :class="{ 'ra-wire-temp-anc': tempWire.isAnc }" />
     </svg>
     <div
-      id="nodes-container"
+      id="ra-nodes-container"
       ref="containerRef"
       class="ra-nodes-flow-container"
       @pointerdown="onPointerDown"

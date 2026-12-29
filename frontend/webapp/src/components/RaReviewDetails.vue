@@ -36,33 +36,33 @@ const snapshot = computed(() => {
 </script>
 
 <template>
-  <section id="review-panel-kpi" class="ra-kpi-row" v-bind="panel">
+  <section id="ra-review-panel-kpi" class="ra-kpi-row" v-bind="panel">
     <div class="ra-kpi-card">
       <div class="ra-kpi-label">Microphone</div>
-      <div id="kpi-mic" class="ra-kpi-val ra-kpi-val--mic" :title="micName">{{ micName }}</div>
+      <div id="ra-kpi-mic" class="ra-kpi-val ra-kpi-val--mic" :title="micName">{{ micName }}</div>
     </div>
     <div class="ra-kpi-card">
       <div class="ra-kpi-label">Monitored</div>
-      <div id="kpi-audition" class="ra-kpi-val ra-kpi-val--target" :title="heard">{{ heard || 'Master Output' }}</div>
+      <div id="ra-kpi-audition" class="ra-kpi-val ra-kpi-val--target" :title="heard">{{ heard || 'Master Output' }}</div>
     </div>
     <div class="ra-kpi-card" title="Louder or quieter than the microphone at the loudest moment (B minus A)">
       <div class="ra-kpi-label">Loudest Moment</div>
-      <div id="kpi-peak-delta" class="ra-kpi-val">{{ signed(take.peak_delta_db) }}</div>
+      <div id="ra-kpi-peak-delta" class="ra-kpi-val">{{ signed(take.peak_delta_db) }}</div>
     </div>
     <div class="ra-kpi-card" title="Louder or quieter than the microphone on average (B minus A)">
       <div class="ra-kpi-label">Average Loudness</div>
-      <div id="kpi-rms-delta" class="ra-kpi-val">{{ signed(take.rms_delta_db) }}</div>
+      <div id="ra-kpi-rms-delta" class="ra-kpi-val">{{ signed(take.rms_delta_db) }}</div>
     </div>
     <div class="ra-kpi-card">
       <div class="ra-kpi-label">Sample Rate</div>
-      <div id="kpi-sr" class="ra-kpi-val">{{ Number(take.sample_rate || APP_SAMPLE_RATE).toLocaleString() }} Hz</div>
+      <div id="ra-kpi-sr" class="ra-kpi-val">{{ Number(take.sample_rate || APP_SAMPLE_RATE).toLocaleString() }} Hz</div>
     </div>
   </section>
 
-  <section id="review-panel-snapshot" class="ra-snapshot-card" v-bind="panel">
+  <section id="ra-review-panel-snapshot" class="ra-snapshot-card" v-bind="panel">
     <p v-if="take.notice" class="ra-take-notice" role="note">{{ take.notice }}</p>
     <div class="ra-snapshot-title">Settings Used for This Recording</div>
-    <div id="snapshot-grid" class="ra-snapshot-grid">
+    <div id="ra-snapshot-grid" class="ra-snapshot-grid">
       <div v-if="snapshot.length === 0" class="ra-snap-params">No settings were saved with this recording.</div>
       <div v-for="n in snapshot" :key="n.nodeId" class="ra-snap-node" :class="{ 'is-selected': n.isSelected }">
         <div class="ra-snap-node-head">

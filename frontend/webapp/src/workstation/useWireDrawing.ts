@@ -94,7 +94,7 @@ export function useWireDrawing(container: Ref<HTMLElement | null>, svg: Ref<SVGS
   useListener(window, 'resize', scheduleDraw);
   onMounted(() => {
     resizeObs = new ResizeObserver(scheduleDraw);
-    const appWin = document.getElementById('app-window');
+    const appWin = document.getElementById('ra-app-window');
     if (appWin) resizeObs.observe(appWin);
     if (container.value?.parentElement) resizeObs.observe(container.value.parentElement);
     scheduleDraw();

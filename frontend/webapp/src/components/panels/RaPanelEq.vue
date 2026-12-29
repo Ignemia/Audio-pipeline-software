@@ -158,11 +158,11 @@ function toggleV(): void {
             </select>
           </div>
           <div class="ra-eq-lock-group">
-            <button id="btn-eq-lock-freq" type="button" class="ra-eq-toggle-btn" :class="hLocked ? 'is-locked' : 'is-unlocked'" :aria-pressed="hLocked"
+            <button id="ra-btn-eq-lock-freq" type="button" class="ra-eq-toggle-btn" :class="hLocked ? 'is-locked' : 'is-unlocked'" :aria-pressed="hLocked"
               :title="hLocked ? H_LOCKED_TITLE : H_FREE_TITLE" @click="toggleH">
               Lock frequency
             </button>
-            <button id="btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'is-locked': vLocked }" :aria-pressed="vLocked"
+            <button id="ra-btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'is-locked': vLocked }" :aria-pressed="vLocked"
               :title="vLocked ? V_LOCKED_TITLE : V_FREE_TITLE" @click="toggleV">
               Lock gain
             </button>
@@ -176,7 +176,7 @@ function toggleV(): void {
             <span class="ra-eq-toggle-status-badge" title="Basic Mode: Frequencies are fixed at standard logarithmic intervals. Switch to Advanced Mode to drag or customize frequencies.">
               Freq Fixed (Log)
             </span>
-            <button id="btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'is-locked': vLocked }" :aria-pressed="vLocked"
+            <button id="ra-btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'is-locked': vLocked }" :aria-pressed="vLocked"
               :title="vLocked ? V_LOCKED_TITLE : V_FREE_TITLE" @click="toggleV">
               Lock gain
             </button>
@@ -197,13 +197,13 @@ function toggleV(): void {
 
     <div class="ra-eq-faders-row">
       <div v-for="(frequency, i) in freqs" :key="i" class="ra-fader-col" :class="{ 'is-extreme': gainTag(gains, i) }">
-        <span :id="`eq-badge-${i}`" class="ra-fader-filter-badge"
+        <span :id="`ra-eq-badge-${i}`" class="ra-fader-filter-badge"
           :class="{ 'ra-badge-lp': gainTag(gains, i) }" :title="gainTagTitle(gains, i)">{{ gainTag(gains, i) ?? '' }}</span>
-        <input :id="`eq-slider-${i}`" type="range" class="ra-fader-slider-v"
+        <input :id="`ra-eq-slider-${i}`" type="range" class="ra-fader-slider-v"
           :class="{ 'is-extreme-low': gainTag(gains, i) }"
           :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="gainAt(i)"
           :aria-label="`${spokenHz(frequency)} gain`" :aria-valuetext="`${signedText(gainAt(i))} dB`" @input="onFaderInput(i, target($event).value)">
-        <input :id="`eq-val-${i}`" type="text" class="ra-fader-val-input" :class="{ 'is-val-extreme': gainTag(gains, i) }"
+        <input :id="`ra-eq-val-${i}`" type="text" class="ra-fader-val-input" :class="{ 'is-val-extreme': gainTag(gains, i) }"
           :value="signedText(gainAt(i))" :aria-label="`${spokenHz(frequency)} gain in dB`" :title="GAIN_TITLE"
           @focus="selectLater" @blur="onValBlur($event, i)" @keydown="onValKeydown($event, i)">
         <input v-if="adv" type="text" class="ra-fader-freq-input" :class="{ 'is-lbl-extreme': gainTag(gains, i) }" :value="formatHz(frequency)" :aria-label="`Frequency of the ${spokenHz(frequency)} band`"

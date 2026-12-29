@@ -5,7 +5,7 @@ defineProps<{ tile: StatsTile }>();
 </script>
 
 <template>
-  <section :id="`stat-${tile.id}`" class="ra-stat-tile" :style="{ '--tile-colour': `var(${tile.colour})` }">
+  <section :id="`ra-stat-${tile.id}`" class="ra-stat-tile" :style="{ '--tile-colour': `var(${tile.colour})` }">
     <h2 class="ra-stat-tile__title">{{ tile.title }}</h2>
     <div class="ra-stat-tile__main">
       <span class="ra-stat-tile__value">{{ tile.value }}</span>

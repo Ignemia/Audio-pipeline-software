@@ -39,7 +39,7 @@ usePolling(refreshModel, MODEL_POLL_MS);
   <div id="ra-sgate-model-card" class="ra-param-card">
     <div class="ra-param-label-row">
       <span class="ra-param-name-wrap"><span>Detector Model (Silero)</span></span>
-      <span id="sgate-model-state" class="ra-param-val">
+      <span id="ra-sgate-model-state" class="ra-param-val">
         {{ stateText }}
       </span>
     </div>
@@ -47,15 +47,15 @@ usePolling(refreshModel, MODEL_POLL_MS);
       <span>{{ missingText }}</span>
     </div>
     <div v-if="speechGateModel.known && (!ready || status.state === 'failed')" class="ra-seg-options ra-sgate-model__block">
-      <RaModelDownloadButton id="btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" @cancel="cancelModelDownload" />
+      <RaModelDownloadButton id="ra-btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" @cancel="cancelModelDownload" />
     </div>
-    <div v-if="status.state === 'failed' && status.error" id="sgate-model-error" class="ra-aec-loop-warning ra-sgate-model__block">
+    <div v-if="status.state === 'failed' && status.error" id="ra-sgate-model-error" class="ra-aec-loop-warning ra-sgate-model__block">
       <span>Download failed: {{ status.error }}</span>
     </div>
     <div v-else-if="speechGateModel.message" class="ra-aec-loop-warning ra-sgate-model__block">
       <span>{{ speechGateModel.message }}</span>
     </div>
-    <div v-else-if="status.state === 'done' && ready && !status.loaded" id="sgate-model-not-loaded" class="ra-aec-loop-warning ra-sgate-model__block">
+    <div v-else-if="status.state === 'done' && ready && !status.loaded" id="ra-sgate-model-not-loaded" class="ra-aec-loop-warning ra-sgate-model__block">
       <span>Downloaded, but not in use yet: {{ status.error || 'restart the app to load it' }}</span>
     </div>
     <div v-else-if="status.state === 'done' && ready" class="ra-sgate-model__done">

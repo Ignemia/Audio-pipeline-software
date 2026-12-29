@@ -39,20 +39,20 @@ const lookahead = releaseSlider(() => settings.value.lookaheadMs, lookaheadToPla
 const minLevelSlider = computed((): SliderSpec => {
   const { minLevelDb } = settings.value;
   return {
-    id: 'val-sgate-min-level', inputId: 'slider-sgate-min-level', label: 'Minimum Voice Level', help: 'sgate_min_level',
+    id: 'ra-val-sgate-min-level', inputId: 'ra-slider-sgate-min-level', label: 'Minimum Voice Level', help: 'sgate_min_level',
     value: minLevelDb, ...SpeechGateUiConstants.MIN_LEVEL_SLIDER, text: minLevelDb <= -80 ? 'Off' : `${Math.round(minLevelDb)} dBFS`,
   };
 });
 const minSpeechSlider = computed((): SliderSpec => ({
-  id: 'val-sgate-min-speech', inputId: 'slider-sgate-min-speech', label: 'Minimum Speech Time', help: 'sgate_min_speech',
+  id: 'ra-val-sgate-min-speech', inputId: 'ra-slider-sgate-min-speech', label: 'Minimum Speech Time', help: 'sgate_min_speech',
   value: onsetToPlace(settings.value.onsetMs), min: 0, max: LOG_SLIDER_STEPS, step: 1, text: durationText(settings.value.onsetMs),
 }));
 const closeDelaySlider = computed((): SliderSpec => ({
-  id: 'val-sgate-close-delay', inputId: 'slider-sgate-close-delay', label: 'Close Delay', help: 'sgate_hangover',
+  id: 'ra-val-sgate-close-delay', inputId: 'ra-slider-sgate-close-delay', label: 'Close Delay', help: 'sgate_hangover',
   value: settings.value.hangoverMs, ...SpeechGateUiConstants.BASIC_CLOSE_DELAY_SLIDER, text: `${Math.round(settings.value.hangoverMs)} ms`,
 }));
 const lookaheadSlider = computed((): SliderSpec => ({
-  id: 'val-sgate-lookahead', inputId: 'slider-sgate-lookahead', label: 'Look-ahead', help: 'sgate_lookahead',
+  id: 'ra-val-sgate-lookahead', inputId: 'ra-slider-sgate-lookahead', label: 'Look-ahead', help: 'sgate_lookahead',
   value: lookahead.place, min: 0, max: LOG_SLIDER_STEPS, step: 1, text: durationText(lookahead.value),
 }));
 
@@ -99,7 +99,7 @@ function setOpenThreshold(value: number): void {
   <div class="ra-param-grid">
     <RaParamChoice class="ra-param-card--wide ra-param-card--accent" label="Singing Opens Gate" help="sgate_singing"
       :text="settings.singingOpensGate ? 'On' : 'Off (Speech Only)'"
-      :options="[{ value: false, label: 'Speech Only', id: 'btn-sgate-singing-off' }, { value: true, label: 'Speech + Singing', id: 'btn-sgate-singing-on' }]"
+      :options="[{ value: false, label: 'Speech Only', id: 'ra-btn-sgate-singing-off' }, { value: true, label: 'Speech + Singing', id: 'ra-btn-sgate-singing-on' }]"
       :value="Boolean(settings.singingOpensGate)" @change="applyPopupToggle('singingOpensGate', $event)">
       <RaSpeechGateSingingHint v-if="settings.singingOpensGate && !isCompact" />
     </RaParamChoice>
@@ -108,7 +108,7 @@ function setOpenThreshold(value: number): void {
       <template #model><RaSpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><RaSpeechGateModelCard :adv="adv" /></template>
       <template #detection>
         <RaParamSlider :slider="{
-          id: 'val-sgate-sens', inputId: 'slider-sgate-sens', label: 'Speech Sensitivity', help: 'sgate_sensitivity',
+          id: 'ra-val-sgate-sens', inputId: 'ra-slider-sgate-sens', label: 'Speech Sensitivity', help: 'sgate_sensitivity',
           value: sensitivity, ...SpeechGateUiConstants.SENSITIVITY_SLIDER, text: String(sensitivity)
         }" @change="onSensitivity($event)">
           <RaSliderScale :marks="SENSITIVITY_MARKS" />
@@ -141,11 +141,11 @@ function setOpenThreshold(value: number): void {
           :value="settings.backend === 'heuristic' ? 'heuristic' : 'silero_onnx'"
           @change="applyPopupToggle('backend', $event)" />
         <RaParamSlider :slider="{
-          id: 'val-sgate-on', label: 'Open Probability', help: 'sgate_thresholds', value: settings.onThresh,
+          id: 'ra-val-sgate-on', label: 'Open Probability', help: 'sgate_thresholds', value: settings.onThresh,
           ...SpeechGateUiConstants.ON_THRESH_SLIDER, text: settings.onThresh.toFixed(2)
         }" @change="setOpenThreshold($event)" />
         <RaParamSlider :slider="{
-          id: 'val-sgate-off', label: 'Close Probability', help: 'sgate_thresholds', value: settings.offThresh,
+          id: 'ra-val-sgate-off', label: 'Close Probability', help: 'sgate_thresholds', value: settings.offThresh,
           ...SpeechGateUiConstants.OFF_THRESH_SLIDER, max: closeThresholdLimit(settings.onThresh),
           text: settings.offThresh.toFixed(2)
         }" @change="setOwned('offThresh', $event)" />

@@ -11,15 +11,15 @@ import { showToast } from './toast';
 import { isAncEdge } from './wireGeometry';
 import { onGraphTopologyChanged } from './wsAudition';
 import { apiCall, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
-import { toDomNodeId } from './wsState';
+import { toStoredNodeId } from './wsState';
 
 /** The wires as the app takes them. */
 function edgesPayload(edges: GraphEdge[]): Array<Record<string, unknown>> {
   return edges.map((e) => ({
     id: e.id,
-    fromNode: toDomNodeId(e.fromNode),
+    fromNode: toStoredNodeId(e.fromNode),
     fromPin: e.fromPin,
-    toNode: toDomNodeId(e.toNode),
+    toNode: toStoredNodeId(e.toNode),
     toPin: e.toPin,
     ...(isAncEdge(e) ? { isAnc: true } : {}),
   }));

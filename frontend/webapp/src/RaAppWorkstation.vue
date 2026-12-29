@@ -102,18 +102,18 @@ onBeforeUnmount(() => {
   <div class="ra-desktop-workbench">
     <RaTestEnvironmentBar v-if="isTestEnv" />
 
-    <div id="desktop-viewport" class="ra-desktop-viewport">
+    <div id="ra-desktop-viewport" class="ra-desktop-viewport">
       <div
-        id="app-window"
+        id="ra-app-window"
         class="ra-app-window"
         :class="{ 'is-compact': isCompact, 'is-resizing': isResizing }"
         :style="{ width: `${windowSize.width}px`, height: `${windowSize.height}px`, minWidth: `${WIN_BOUNDS.MIN_W}px` }"
       >
         <RaAppTitleBar :is-test-env="isTestEnv" />
 
-        <div id="app-inner-frame" class="ra-app-inner-frame">
+        <div id="ra-app-inner-frame" class="ra-app-inner-frame">
           <RaAppTabs />
-          <div v-show="activeTab === 'graph'" id="page-graph" class="ra-graph-page">
+          <div v-show="activeTab === 'graph'" id="ra-page-graph" class="ra-graph-page">
             <RaPipelineCanvas />
             <RaAddNodeDropup />
             <RaGraphActions />

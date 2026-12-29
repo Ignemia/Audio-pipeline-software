@@ -48,28 +48,28 @@ function setDevice(key: string): void {
     <div class="ra-param-label-row">
       <span class="ra-param-name-wrap"><span>Run noise removal on</span><RaHelpBtn help-key="denoise_device" /></span>
     </div>
-    <select v-select-face id="denoise-device-select" class="ra-form-select" aria-label="Run noise removal on" :value="device" @change="setDevice(selectedValue($event))">
+    <select v-select-face id="ra-denoise-device-select" class="ra-form-select" aria-label="Run noise removal on" :value="device" @change="setDevice(selectedValue($event))">
       <option value="auto">Automatic (recommended)</option>
       <option v-if="!listed" :value="device">{{ missingDeviceLabel(device, devicesRead) }}</option>
       <option v-for="item in status?.devices ?? []" :key="item.key" :value="item.key">{{ deviceLabel(item) }}</option>
     </select>
-    <div v-if="suggested" id="denoise-device-tip" class="ra-form-hint ra-denoise-device-card__tip">
+    <div v-if="suggested" id="ra-denoise-device-tip" class="ra-form-hint ra-denoise-device-card__tip">
       <span>{{ recommendation(suggested) }}<template v-if="isTightDialog && npuNeedsInstall"> Its extra download is on the Models tab.</template></span>
-      <button id="btn-denoise-use-device" class="ra-seg-opt-btn ra-denoise-use-btn" @click="setDevice(suggested.key)">Use it</button>
+      <button id="ra-btn-denoise-use-device" class="ra-seg-opt-btn ra-denoise-use-btn" @click="setDevice(suggested.key)">Use it</button>
     </div>
     <div v-else-if="isTightDialog && npuNeedsInstall" class="ra-form-hint">{{ NPU_HINT_ON_MODELS_TAB }}</div>
-    <div v-if="!isTightDialog && npuNeedsInstall" id="denoise-npu-install" class="ra-form-hint">
+    <div v-if="!isTightDialog && npuNeedsInstall" id="ra-denoise-npu-install" class="ra-form-hint">
       {{ NPU_HINT_RUN_COMMAND }}
       <div class="ra-command">{{ status?.npu.install_command }}</div>
     </div>
     <div class="ra-param-label-row ra-param-label-row--spaced">
       <span class="ra-param-name-wrap"><span>Noise removal model</span><RaHelpBtn help-key="denoise_model" /></span>
     </div>
-    <select v-select-face id="denoise-engine-select" class="ra-form-select ra-denoise-device-card__model" aria-label="Noise removal model" :value="settings.model" @change="applyPopupToggle('model', selectedValue($event))">
+    <select v-select-face id="ra-denoise-engine-select" class="ra-form-select ra-denoise-device-card__model" aria-label="Noise removal model" :value="settings.model" @change="applyPopupToggle('model', selectedValue($event))">
       <option v-for="engine in engines" :key="engine.value" :value="engine.value">
         {{ engine.label }}{{ engine.value === 'auto' || isInstalled(status, engine.value) ? '' : ' · not installed' }}
       </option>
     </select>
-    <div id="denoise-restart-hint" class="ra-form-hint" :class="{ 'is-warning': restartNeeded || restartProblem }">{{ restartHint(restartNeeded, restartProblem) }}</div>
+    <div id="ra-denoise-restart-hint" class="ra-form-hint" :class="{ 'is-warning': restartNeeded || restartProblem }">{{ restartHint(restartNeeded, restartProblem) }}</div>
   </div>
 </template>

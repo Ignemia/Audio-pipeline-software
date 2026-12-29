@@ -243,7 +243,7 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 11: Implemented-Only Testing Environment (`--test-env`), Live Preview & Inline Popup Solo A/B
 
-**Objective**: Verify `--test-env` restricts usage strictly to implemented nodes, supports live slider previews without extra disk writes, rolls back on **Cancel**, and records Raw vs. Solo Filter directly inside `#node-modal`.
+**Objective**: Verify `--test-env` restricts usage strictly to implemented nodes, supports live slider previews without extra disk writes, rolls back on **Cancel**, and records Raw vs. Solo Filter directly inside `#ra-node-modal`.
 
 ### Steps:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`.
@@ -286,7 +286,7 @@ Run the DSP contract test suite:
 ### Steps:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`. The default chain already contains **Echo Cancelling**: right-click its card and choose **Remove**, so that the next two steps add it again.
 2. Click the round **+** button (bottom left) and confirm **`Echo Cancelling`** is unlocked (`+ Add`), while unimplemented nodes (e.g. `ANC Filter`) are listed under **Not available** as `Locked`.
-3. Click **`+ Add`** on **Echo Cancelling**: confirm the `#node-aec` card appears and auto-splices back between the Noise Gate and the High-Pass Filter (`Mic Input → Noise Gate → Echo Cancelling → High-Pass Filter → …`), and notice its top-left **Headphones** toggle button (`#mon-btn-aec`).
+3. Click **`+ Add`** on **Echo Cancelling**: confirm the `#ra-node-aec` card appears and auto-splices back between the Noise Gate and the High-Pass Filter (`Mic Input → Noise Gate → Echo Cancelling → High-Pass Filter → …`), and notice its top-left **Headphones** toggle button (`#ra-mon-btn-aec`).
 4. Open **`Echo Cancelling`** (auto-soloing the chain up to `aec`). The live card is above the tabs, or on the **Live** tab.
 5. In **Basic** mode (tabs **Echo** and **Reverb**):
    - Confirm **Echo Cancelling** is **ON** and select your active Windows speakers in **Speaker Loopback Reference Device** (or leave on `Windows Default Playback Speakers (Auto)`).
@@ -315,11 +315,11 @@ Run the DSP contract test suite:
 ### Steps:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` (hard-refresh browser with `Ctrl+Shift+R` if already open).
 2. Confirm the canvas boots with the **10 nodes** of the default chain ([`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3), starting **`Mic Input → Noise Gate → Echo Cancelling`** and ending **`Virtual Output`**.
-3. Turn on **Monitor** (round headphones button) and click **`Noise Gate`** (`#node-gate`) to open its modal (auto-soloing `input → gate`).
+3. Turn on **Monitor** (round headphones button) and click **`Noise Gate`** (`#ra-node-gate`) to open its modal (auto-soloing `input → gate`).
 4. **Basic Mode & Dual-Threshold Live Meter**:
-   - In **Advanced**, stay silent and verify `#gate-live-state-badge` reads **`CLOSED`**, `#stat-gate-badge` on the canvas card reads **`GATED`**, and `#gate-live-gr` reads **`GR: 40.0 dB`** (the default floor of `-40 dB`).
-   - Drag **Noise Sensitivity (`thresh`)** in Basic mode and confirm both the solid **Open Threshold** marker (`#gate-live-thresh-marker`) and dashed **Close Threshold** marker (`#gate-live-close-marker`) move together with a `6.0 dB` gap.
-   - In **Advanced**, speak normally and pause: observe `#gate-live-bar` cross the Open marker (`OPEN`, `0.0 dB` GR), hold briefly after speech ends (`HOLD`), and fade smoothly back to `CLOSED` without chattering.
+   - In **Advanced**, stay silent and verify `#ra-gate-live-state-badge` reads **`CLOSED`**, `#ra-stat-gate-badge` on the canvas card reads **`GATED`**, and `#ra-gate-live-gr` reads **`GR: 40.0 dB`** (the default floor of `-40 dB`).
+   - Drag **Noise Sensitivity (`thresh`)** in Basic mode and confirm both the solid **Open Threshold** marker (`#ra-gate-live-thresh-marker`) and dashed **Close Threshold** marker (`#ra-gate-live-close-marker`) move together with a `6.0 dB` gap.
+   - In **Advanced**, speak normally and pause: observe `#ra-gate-live-bar` cross the Open marker (`OPEN`, `0.0 dB` GR), hold briefly after speech ends (`HOLD`), and fade smoothly back to `CLOSED` without chattering.
    - Switch **Level when closed** (`Natural Broadcast -18 dB`, `Clean Room -40 dB`, `Hard Mute -80 dB`) and verify immediate live preview; click **Cancel** to verify rollback or **OK** to persist.
 5. **Advanced Mode Hysteresis, Ballistics & Detect Mode**:
    - Switch to **Advanced** mode inside the modal and independently adjust **Close Threshold (`closeThresh`)** and **Level when closed (`-96..0 dB`)** on the **Levels** tab, **Attack (`0.5–50 ms`)**, **Hold (`0–500 ms`)** and **Release (`10–1000 ms`)** on the **Timing** tab, and **Level Detector Mode (`RMS` ↔ `Peak`)** on the **Detection** tab.
@@ -334,7 +334,7 @@ Run the DSP contract test suite:
 
 ### Expected Results:
 - Default `--test-env` boots cleanly with the 10-node chain `input → gate → aec → … → output`.
-- Live popup meter and `#stat-gate-badge` track `CLOSED / ATTACK / OPEN / HOLD / RELEASE` smoothly with zero audio clicks or UI stalls.
+- Live popup meter and `#ra-stat-gate-badge` track `CLOSED / ATTACK / OPEN / HOLD / RELEASE` smoothly with zero audio clicks or UI stalls.
 - Removing and re-adding either `gate` or `aec` preserves unbroken wiring in canonical order.
 - Idle ambient feedback (`KD-001`) is broken while `Noise Gate` is closed; record live hardware outcome in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
 
@@ -372,12 +372,12 @@ Run the DSP contract test suite:
 ### Steps:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser with `Ctrl+Shift+R` so the rebuilt webapp (`frontend/webapp/dist`) loads.
 2. Confirm the canvas boots with **10 active nodes / 9 edges** in exact order: **`Mic Input → Noise Gate → Echo Cancelling → High-Pass Filter → Speech Gate (VAD) → AI Denoise → Graphic EQ → Peak Limiter → Compressor → Virtual Output`** (the limiter comes before the compressor).
-3. **Compressor Basic popup parity**: click **`Compressor`** (`#node-comp`) and verify the **Preset** list offers all **`6`** presets (`Balanced Streamer`, `Uniform Vocal`, `Boost Whispers`, `Limit Yells`, `Pro Broadcast Radio`, `Gentle Natural Voice`; the values of `balanced` are the default), then sweep **Boost Whispers (Quiet Speech)** and **Limit Yells (Ear Saver)**, and click the **Target Output Volume** buttons (`Soft (-6 dB)` / `Discord / Stream (0 dB)` / `YouTube Loud (+3 dB)` / `Max Broadcast (+6 dB)`) while speaking. Basic mode uses the ported quadratic `CompressorMacroUiMapper.resolveBasic()`, so the audible change must stay smooth and monotonic, the **Target Vocal Level** pill must track its slider, and **Whisper Lift** / **Scream Tamed** must follow your voice (`-- dB` while nothing is measured).
+3. **Compressor Basic popup parity**: click **`Compressor`** (`#ra-node-comp`) and verify the **Preset** list offers all **`6`** presets (`Balanced Streamer`, `Uniform Vocal`, `Boost Whispers`, `Limit Yells`, `Pro Broadcast Radio`, `Gentle Natural Voice`; the values of `balanced` are the default), then sweep **Boost Whispers (Quiet Speech)** and **Limit Yells (Ear Saver)**, and click the **Target Output Volume** buttons (`Soft (-6 dB)` / `Discord / Stream (0 dB)` / `YouTube Loud (+3 dB)` / `Max Broadcast (+6 dB)`) while speaking. Basic mode uses the ported quadratic `CompressorMacroUiMapper.resolveBasic()`, so the audible change must stay smooth and monotonic, the **Target Vocal Level** pill must track its slider, and **Whisper Lift** / **Scream Tamed** must follow your voice (`-- dB` while nothing is measured).
 4. **Compressor Advanced controls**: switch to **Advanced** and, on the **Detection** tab, toggle **Level Detector Mode** (`RMS Envelope (Vocal Smooth)` ↔ `Peak Detector (Transient Fast)`), drag **RMS Integration Window (`rmsWindowMs`)** and **Sidechain High-Pass (`sidechainHpfHz`)**, and on the **Timing** tab flip **Adaptive Release (PDR)** (`On (Adaptive)` ↔ `Off (Fixed)`). Click **Cancel** on the last change to confirm the rollback.
-5. **Limiter popup parity**: click the **`Peak Limiter`** card (`#node-limiter`) and verify all **`5`** presets including **`Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)`**, that the ceiling chips under **Maximum Scream Ceiling** read **`Headphones (-3.0 dBFS)` / `Opus / Discord (-1.5 dBFS)` / `Gamer / Broadcast (-1.0 dBFS)` / `Loud Max (-0.3 dBFS)`**, and that both ceiling sliders (Basic, and **Levels** tab in Advanced) span **`-12..0 dBFS`**.
+5. **Limiter popup parity**: click the **`Peak Limiter`** card (`#ra-node-limiter`) and verify all **`5`** presets including **`Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)`**, that the ceiling chips under **Maximum Scream Ceiling** read **`Headphones (-3.0 dBFS)` / `Opus / Discord (-1.5 dBFS)` / `Gamer / Broadcast (-1.0 dBFS)` / `Loud Max (-0.3 dBFS)`**, and that both ceiling sliders (Basic, and **Levels** tab in Advanced) span **`-12..0 dBFS`**.
 6. **Limiter timing controls**: switch **Yell Clamp Reaction & Recovery** (`Fast (Gaming / Screams)` ↔ `Smooth (Radio / Podcast)`), then in **Advanced**, on the **Timing** tab, drag **Release Time**, **Look-ahead** and the newly surfaced **Peak Hold Time (`holdMs`)**, and flip **Adaptive Release (PDR)**. Changing `lookahead` / `holdMs` / reaction mode while audio flows is safe since `KD-005` was fixed (Part 3b, `6b12047`); its live re-test is Test Case 26 part D.
 7. **Live telemetry readouts**: with monitoring on, speak normally and then go silent, watching in **Advanced** mode **Live Compressor Telemetry** (**Momentary Loudness (M)** in LUFS, **Gain Reduction**, **Detector Input**, **Node Output**, **Effective Curve**) and **Live Limiter Telemetry** (**Input True Peak** / **Output True Peak** in dBTP, **Headroom to 0 dBFS**, **Gain Reduction**); push the input gain up and confirm output true-peak stays at the ceiling while headroom shrinks.
-8. **`dsp_health` UI**: confirm `#dsp-health-pill` in the status bar renders (green **`DSP Healthy`** state) while the engine runs, and that the `AUTO-BYPASS` / `FAULT` / `RECOVERED` badge markup on the node cards stays hidden while no node is degraded. There is **no** live fault-injection endpoint, so the degraded transitions themselves are verified only automatically (`tests/test_api/test_dsp_health_api.py` faulting `comp` and recovering it on the next parameter update, plus `tests/test_dsp_core/test_node_fault_containment.py` and `tests/test_audio/test_engine_fault_containment.py`).
+8. **`dsp_health` UI**: confirm `#ra-dsp-health-pill` in the status bar renders (green **`DSP Healthy`** state) while the engine runs, and that the `AUTO-BYPASS` / `FAULT` / `RECOVERED` badge markup on the node cards stays hidden while no node is degraded. There is **no** live fault-injection endpoint, so the degraded transitions themselves are verified only automatically (`tests/test_api/test_dsp_health_api.py` faulting `comp` and recovering it on the next parameter update, plus `tests/test_dsp_core/test_node_fault_containment.py` and `tests/test_audio/test_engine_fault_containment.py`).
 
 ### Expected Results:
 - `comp` and `limiter` are absent from `locked_nodes` and present in `implemented_nodes`; the compiled graph order matches the chain of step 2.
@@ -389,7 +389,7 @@ Run the DSP contract test suite:
 - **Live Result**: **Verified by the user on the running server** (`.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`) — `comp` / `limiter` unlocked and ran in the live graph, presets, sliders and ceiling chips matched the backend catalogs, the new `holdMs` / `autoRelease` / `detectMode` / `rmsWindowMs` / `sidechainHpfHz` controls responded, the LUFS and true-peak/headroom readouts updated live, the limiter reaction toggle switched modes, and the `dsp_health` pill displayed correctly. Reported outcome: *"working all perfectly"*.
 - **Automated Companion**: `470 / 470` pytest passing on `main` at the same commit, including the `6` black-box `tests/test_api/test_m12_comp_and_limiter_api.py` contract tests, the `84`-array golden archive (`tests/golden/golden_vectors.npz`), the full-V4-chain CLI parity test, and the `--test-env` V4 chain smoke test.
 - **Pending (2026-12-09)**: restart persistence (also Task 3-004) and a true `file://` open remain on the hardware checklist.
-- **Not Yet Covered by This Pass**: the `comp` / `limiter` **Raw vs. Filtered A/B capture on `/review.html`** (Test Case 10 flow repeated with the M12 nodes in the chain), the `Scream Blocked` badge (`#scream-blocked-badge`) flipping against live peaks, and the **`KD-005`** timing-geometry-under-flowing-audio re-test. All three moved to **Test Case 26** (deferred to `BACKLOG.md`, M12 finished 2026-12-13).
+- **Not Yet Covered by This Pass**: the `comp` / `limiter` **Raw vs. Filtered A/B capture on `/review.html`** (Test Case 10 flow repeated with the M12 nodes in the chain), the `Scream Blocked` badge (`#ra-scream-blocked-badge`) flipping against live peaks, and the **`KD-005`** timing-geometry-under-flowing-audio re-test. All three moved to **Test Case 26** (deferred to `BACKLOG.md`, M12 finished 2026-12-13).
 
 ---
 
@@ -398,7 +398,7 @@ Run the DSP contract test suite:
 **Objective**: Verify the manual settings transfer works against a running engine: `↓ Export Settings` downloads an **audio-only** JSON document named by the server, a hand-edited partial file imports **tolerantly** (only the fields the file mentions change; everything else keeps its current value), the import report states the disposition of every examined field, and a file written by a newer schema version is refused **whole** with nothing applied or persisted.
 
 ### Steps:
-1. Launch the server and the workbench: `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`, open `http://localhost:8765`, hard-refresh with `Ctrl+Shift+R`, and tune a couple of values you can see — e.g. **Noise Gate** → `Threshold` in the `#node-gate` popup, and **Settings** tab → **Buffer Size** → **OK** — so the stored document is visibly non-default.
+1. Launch the server and the workbench: `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`, open `http://localhost:8765`, hard-refresh with `Ctrl+Shift+R`, and tune a couple of values you can see — e.g. **Noise Gate** → `Threshold` in the `#ra-node-gate` popup, and **Settings** tab → **Buffer Size** → **OK** — so the stored document is visibly non-default.
 2. **Export**: open the **Settings** tab → confirm the **Local Settings Storage** card (in a small window: the **Storage** tab) shows three buttons (`↓ Export Settings`, `↑ Import Settings`, `↺ Reset Defaults`) and that they are **enabled** (online). Click **↓ Export Settings** and note the success toast `↓ Exported simplyvoice-settings-v9-YYYYMMDD.json`.
 3. **Verify the file is audio-only**: open the downloaded file. It must contain `document_kind: "simplyvoice-settings"`, the current `schema_version` (`9`), `app_version`, `exported_at_iso`, `sections: ["global","nodes","edges","positions"]`, and the four sections `global` / `nodes` / `graph` (`active_nodes` + `edges`) / `layout` (`node_positions`). It must contain **no `ui` key at all** and **no `graph.audition` key** — window geometry and which node you are monitoring are never exported.
 4. **Hand-edit to the minimal file**: replace the whole file content with only a gate threshold change, e.g.
@@ -775,7 +775,7 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 4. On **Stats**, speak: the numbers move. Switch a node off: its numbers become a dash.
 5. On **Settings**, change a value, look at another tab and come back: the change waits. **Cancel** discards it, **OK** keeps it.
 
-6. With a microphone and a virtual cable running, **Total delay** in the status bar shows a number. A longer **Look-ahead** in the Speech Gate raises it by the same amount within 5 seconds. In **Settings**, **Set up for what I do…**, once a usage profile is selected/applied, `#profile-delay` shows the same number. Resting the mouse on a name in **Stats** explains it.
+6. With a microphone and a virtual cable running, **Total delay** in the status bar shows a number. A longer **Look-ahead** in the Speech Gate raises it by the same amount within 5 seconds. In **Settings**, **Set up for what I do…**, once a usage profile is selected/applied, `#ra-profile-delay` shows the same number. Resting the mouse on a name in **Stats** explains it.
 
 **Part C, nodes and the right-click menu** (Task GUI-003)
 

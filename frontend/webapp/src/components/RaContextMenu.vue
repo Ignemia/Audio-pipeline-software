@@ -68,7 +68,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div id="graph-context-menu" ref="menuRef" class="ra-context-menu" role="menu" :style="style" @keydown="onKeydown" @contextmenu.prevent>
+  <div id="ra-graph-context-menu" ref="menuRef" class="ra-context-menu" role="menu" :style="style" @keydown="onKeydown" @contextmenu.prevent>
     <button
       v-for="item in items"
       :key="item.label"

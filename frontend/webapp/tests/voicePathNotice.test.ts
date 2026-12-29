@@ -18,7 +18,7 @@ test('a cut voice is said on the graph until the wires are reset', async () => {
   await settle();
   resetPage();
   connection.online = true;
-  const notice = page.find('#page-graph').find('.ra-voice-cut');
+  const notice = page.find('#ra-page-graph').find('.ra-voice-cut');
   assert.equal(notice.attr('role'), 'status', 'a screen reader speaks it');
   assert.equal(notice.textContent, '');
   for (const cut of [() => removeEdge(graphEdges.value[0].id), () => disconnectNode('gate')]) {

@@ -33,7 +33,7 @@ const formatPercent = (value: number): string => `${value}%`;
 const strengthSlider = computed(() => nodeSlider(
   settings.value,
   {
-    id: 'val-aec-strength',
+    id: 'ra-val-aec-strength',
     label: 'Echo Cancelling Strength',
     help: 'aec_strength',
     key: 'aecStrength',
@@ -44,7 +44,7 @@ const strengthSlider = computed(() => nodeSlider(
 const dereverbSlider = computed(() => nodeSlider(
   settings.value,
   {
-    id: 'val-aec-dereverb-str',
+    id: 'ra-val-aec-dereverb-str',
     label: 'Dereverb Strength',
     help: 'aec_dereverb',
     key: 'dereverbStrength',
@@ -55,7 +55,7 @@ const dereverbSlider = computed(() => nodeSlider(
 const tailSlider = computed(() => nodeSlider(
   settings.value,
   {
-    id: 'val-aec-tail',
+    id: 'ra-val-aec-tail',
     label: 'Adaptive Tail Length',
     help: 'aec_tail',
     key: 'tailMs',
@@ -66,7 +66,7 @@ const tailSlider = computed(() => nodeSlider(
 const manualDelaySlider = computed(() => nodeSlider(
   settings.value,
   {
-    id: 'val-aec-manual-delay',
+    id: 'ra-val-aec-manual-delay',
     label: 'Manual Delay Offset',
     help: 'aec_delay',
     key: 'manualDelayMs',
@@ -78,7 +78,7 @@ const suppressionSliders = computed(() => [
   nodeSlider(
     settings.value,
     {
-      id: 'val-aec-step',
+      id: 'ra-val-aec-step',
       label: 'PBFDAF Step Size (μ)',
       help: 'aec_step',
       key: 'stepSize',
@@ -89,7 +89,7 @@ const suppressionSliders = computed(() => [
   nodeSlider(
     settings.value,
     {
-      id: 'val-aec-dtd',
+      id: 'ra-val-aec-dtd',
       label: 'Double-Talk Sensitivity',
       help: 'aec_dtd',
       key: 'dtdSensitivity',
@@ -100,7 +100,7 @@ const suppressionSliders = computed(() => [
   nodeSlider(
     settings.value,
     {
-      id: 'val-aec-res',
+      id: 'ra-val-aec-res',
       label: 'Residual Echo Suppression',
       help: 'aec_res',
       key: 'resDepthDb',
@@ -111,7 +111,7 @@ const suppressionSliders = computed(() => [
   nodeSlider(
     settings.value,
     {
-      id: 'val-aec-floor',
+      id: 'ra-val-aec-floor',
       label: 'Spectral Gain Floor',
       help: 'aec_floor',
       key: 'gainFloorDb',
@@ -124,7 +124,7 @@ const suppressionSliders = computed(() => [
 
 <template>
   <div class="ra-param-grid">
-    <div v-if="cancelLoop && liveMonitor.monitorEnabled" id="aec-loop-warning" class="ra-aec-loop-warning">
+    <div v-if="cancelLoop && liveMonitor.monitorEnabled" id="ra-aec-loop-warning" class="ra-aec-loop-warning">
       <span><strong>Heads up:</strong> The monitor plays your voice. Through speakers it comes back as echo, so use headphones, or record and listen in Compare.</span>
     </div>
     <RaSubTabs v-if="!adv" :type="type" :adv="adv">
@@ -170,11 +170,11 @@ const suppressionSliders = computed(() => [
           @change="applyPopupToggle('dereverbEnabled', $event)" />
         <RaParamSlider :slider="dereverbSlider" @change="nodeState[dereverbSlider.key] = $event" />
         <RaParamSlider class="ra-param-card--wide" :slider="{
-          id: 'val-aec-rt60', label: 'Room RT60 Decay', help: 'aec_rt60', value: settings.roomRt60Ms,
+          id: 'ra-val-aec-rt60', label: 'Room RT60 Decay', help: 'aec_rt60', value: settings.roomRt60Ms,
           ...AecUiConstants.ROOM_RT60_SLIDER, text: `${settings.roomRt60Ms} ms`
         }" @change="nodeState.roomRt60Ms = $event" />
         <RaParamSlider class="ra-param-card--wide" :slider="{
-          id: 'val-aec-early', label: 'Early Reflection Protection', help: 'aec_early',
+          id: 'ra-val-aec-early', label: 'Early Reflection Protection', help: 'aec_early',
           value: settings.earlyReflectMs, ...AecUiConstants.EARLY_REFLECT_SLIDER,
           text: `${settings.earlyReflectMs} ms`
         }" @change="nodeState.earlyReflectMs = $event" />

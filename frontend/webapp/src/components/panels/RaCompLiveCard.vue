@@ -22,11 +22,11 @@ const eff = computed(() => {
 const pills = computed(() => {
   const reading = metrics.value;
   return [
-    { id: 'comp-live-lufs', label: 'Momentary Loudness (M)', text: lufsText(reading?.momentaryLufs ?? null) },
-    { id: 'comp-live-gr', label: 'Gain Reduction', text: dbText(reading?.gainReductionDb ?? null, 'dB') },
-    { id: 'comp-live-in', label: 'Detector Input', text: dbText(reading?.inputDbfs ?? null, 'dBFS') },
-    { id: 'comp-live-out', label: 'Node Output', text: dbText(reading?.outputDbfs ?? null, 'dBFS') },
-    { id: 'comp-live-eff', label: 'Effective Curve', text: eff.value },
+    { id: 'ra-comp-live-lufs', label: 'Momentary Loudness (M)', text: lufsText(reading?.momentaryLufs ?? null) },
+    { id: 'ra-comp-live-gr', label: 'Gain Reduction', text: dbText(reading?.gainReductionDb ?? null, 'dB') },
+    { id: 'ra-comp-live-in', label: 'Detector Input', text: dbText(reading?.inputDbfs ?? null, 'dBFS') },
+    { id: 'ra-comp-live-out', label: 'Node Output', text: dbText(reading?.outputDbfs ?? null, 'dBFS') },
+    { id: 'ra-comp-live-eff', label: 'Effective Curve', text: eff.value },
   ];
 });
 </script>
@@ -35,7 +35,7 @@ const pills = computed(() => {
   <div class="ra-live-card ra-live-card--dsp">
     <div class="ra-live-card__head">
       <span>Live Compressor Telemetry</span>
-      <span id="comp-live-state" class="ra-diag-led" :class="{ 'is-active': led.active, 'is-warn': led.warn }">{{ led.text }}</span>
+      <span id="ra-comp-live-state" class="ra-diag-led" :class="{ 'is-active': led.active, 'is-warn': led.warn }">{{ led.text }}</span>
     </div>
     <RaLivePills :pills="pills" />
   </div>

@@ -55,11 +55,11 @@ useListener(document, 'keydown', onKey);
 </script>
 
 <template>
-  <div id="add-node-wrapper" ref="wrapperRef" class="ra-add-node-wrapper">
-    <button id="btn-add-node" type="button" class="ra-btn-add-node" :class="{ 'is-open': ui.dropupOpen }" title="Add Audio Filter / Processing Node" aria-label="Add node" aria-controls="node-dropup-menu" :aria-expanded="ui.dropupOpen" @click="toggleDropup">
+  <div id="ra-add-node-wrapper" ref="wrapperRef" class="ra-add-node-wrapper">
+    <button id="ra-btn-add-node" type="button" class="ra-btn-add-node" :class="{ 'is-open': ui.dropupOpen }" title="Add Audio Filter / Processing Node" aria-label="Add node" aria-controls="ra-node-dropup-menu" :aria-expanded="ui.dropupOpen" @click="toggleDropup">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
     </button>
-    <div id="node-dropup-menu" class="ra-node-dropup-menu" :class="{ 'is-open': ui.dropupOpen }">
+    <div id="ra-node-dropup-menu" class="ra-node-dropup-menu" :class="{ 'is-open': ui.dropupOpen }">
       <div class="ra-dropup-header">
         <div class="ra-dropup-title">Audio Processing Nodes</div>
         <div class="ra-dropup-sub">Click a node to add it. Nodes with a ✓ are on the canvas.</div>

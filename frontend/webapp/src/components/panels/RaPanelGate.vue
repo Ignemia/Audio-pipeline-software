@@ -29,9 +29,9 @@ const detMode = computed(() => settings.value.detectMode);
 const formatWholeHz = (value: number): string => `${Math.round(value)} Hz`;
 
 const sidechainSliders = computed(() => [
-  nodeSlider(settings.value, { id: 'val-gate-rms-win', label: 'RMS Integration Window', help: 'gate_rms_window', key: 'rmsWindowMs', ...GateUiConstants.RMS_WINDOW_SLIDER }, (value) => `${value.toFixed(1)} ms`),
-  nodeSlider(settings.value, { id: 'val-gate-sc-hpf', label: 'Sidechain High-Pass', help: 'gate_sc_hpf', key: 'sidechainHpfHz', ...GateUiConstants.SIDECHAIN_HPF_SLIDER }, formatWholeHz),
-  nodeSlider(settings.value, { id: 'val-gate-sc-lpf', label: 'Sidechain Low-Pass', help: 'gate_sc_lpf', key: 'sidechainLpfHz', ...GateUiConstants.SIDECHAIN_LPF_SLIDER }, formatWholeHz),
+  nodeSlider(settings.value, { id: 'ra-val-gate-rms-win', label: 'RMS Integration Window', help: 'gate_rms_window', key: 'rmsWindowMs', ...GateUiConstants.RMS_WINDOW_SLIDER }, (value) => `${value.toFixed(1)} ms`),
+  nodeSlider(settings.value, { id: 'ra-val-gate-sc-hpf', label: 'Sidechain High-Pass', help: 'gate_sc_hpf', key: 'sidechainHpfHz', ...GateUiConstants.SIDECHAIN_HPF_SLIDER }, formatWholeHz),
+  nodeSlider(settings.value, { id: 'ra-val-gate-sc-lpf', label: 'Sidechain Low-Pass', help: 'gate_sc_lpf', key: 'sidechainLpfHz', ...GateUiConstants.SIDECHAIN_LPF_SLIDER }, formatWholeHz),
 ]);
 
 const lookaheadChoices = LOOKAHEAD_BASIC_MS.map((value) => ({ value, label: lookaheadLabel(value) }));
@@ -50,7 +50,7 @@ function onBasicThresh(thresh: number): void {
       <template #live><RaGateLiveCard :node-state="nodeState" :adv="adv" /></template>
       <template #main>
         <RaParamSlider class="ra-param-card--wide" :slider="{
-          id: 'val-thresh', inputId: 'slider-gate-thresh', label: 'Noise Sensitivity (Threshold)',
+          id: 'ra-val-thresh', inputId: 'ra-slider-gate-thresh', label: 'Noise Sensitivity (Threshold)',
           help: 'gate_thresh', value: settings.thresh, ...GateUiConstants.BASIC_THRESH_SLIDER,
           text: `${settings.thresh.toFixed(1)} dB`
         }" @change="onBasicThresh($event)">
@@ -58,7 +58,7 @@ function onBasicThresh(thresh: number): void {
         </RaParamSlider>
         <RaParamChoice class="ra-param-card--wide" label="Level when closed" help="gate_floor" layout="roomy" is-two-line
           :options="GATE_FLOOR_CHOICES" :value="settings.floor" @change="applyPopupToggle('floor', $event)" />
-        <RaParamChoice class="ra-param-card--wide" label="Look-ahead" help="gate_lookahead" text-id="val-gate-lookahead"
+        <RaParamChoice class="ra-param-card--wide" label="Look-ahead" help="gate_lookahead" text-id="ra-val-gate-lookahead"
           :text="lookaheadLabel(settings.lookaheadMs)" layout="roomy" :options="lookaheadChoices" :value="settings.lookaheadMs"
           @change="applyPopupToggle('lookaheadMs', $event)" />
       </template>
@@ -67,16 +67,16 @@ function onBasicThresh(thresh: number): void {
       <template #live><RaGateLiveCard :node-state="nodeState" :adv="adv" /></template>
       <template #levels>
         <RaParamSlider :slider="{
-          id: 'val-thresh', inputId: 'slider-gate-thresh', label: 'Open Threshold', help: 'gate_thresh',
+          id: 'ra-val-thresh', inputId: 'ra-slider-gate-thresh', label: 'Open Threshold', help: 'gate_thresh',
           value: settings.thresh, ...GateUiConstants.THRESH_SLIDER, text: `${settings.thresh.toFixed(1)} dB`
         }" @change="nodeState.thresh = $event" />
         <RaParamSlider :slider="{
-          id: 'val-close-thresh', inputId: 'slider-gate-close-thresh', label: 'Close Threshold',
+          id: 'ra-val-close-thresh', inputId: 'ra-slider-gate-close-thresh', label: 'Close Threshold',
           help: 'gate_close_thresh', value: settings.closeThresh, ...GateUiConstants.THRESH_SLIDER,
           text: `${settings.closeThresh.toFixed(1)} dB`
         }" @change="nodeState.closeThresh = $event" />
         <RaParamSlider :slider="{
-          id: 'val-floor', label: 'Level when closed', help: 'gate_floor', value: settings.floor,
+          id: 'ra-val-floor', label: 'Level when closed', help: 'gate_floor', value: settings.floor,
           ...GateUiConstants.FLOOR_SLIDER, text: `${settings.floor} dB`
         }" @change="nodeState.floor = $event" />
         <RaParamChoice label="Auto Floor Guard (Anti-Latch)" help="gate_auto_floor"
@@ -86,20 +86,20 @@ function onBasicThresh(thresh: number): void {
       </template>
       <template #timing>
         <RaParamSlider :slider="{
-          id: 'val-attack', label: 'Attack Time', help: 'gate_attack', value: settings.attack,
+          id: 'ra-val-attack', label: 'Attack Time', help: 'gate_attack', value: settings.attack,
           ...GateUiConstants.ATTACK_SLIDER, text: `${settings.attack.toFixed(1)} ms`
         }" @change="nodeState.attack = $event" />
         <RaParamSlider :slider="{
-          id: 'val-gate-lookahead-adv', label: 'Look-ahead', help: 'gate_lookahead',
+          id: 'ra-val-gate-lookahead-adv', label: 'Look-ahead', help: 'gate_lookahead',
           value: settings.lookaheadMs, ...GateUiConstants.LOOKAHEAD_SLIDER,
           text: `${settings.lookaheadMs.toFixed(1)} ms`
         }" @change="nodeState.lookaheadMs = $event" />
         <RaParamSlider :slider="{
-          id: 'val-hold', label: 'Hold Duration', help: 'gate_hold', value: settings.hold,
+          id: 'ra-val-hold', label: 'Hold Duration', help: 'gate_hold', value: settings.hold,
           ...GateUiConstants.HOLD_SLIDER, text: `${settings.hold} ms`
         }" @change="nodeState.hold = $event" />
         <RaParamSlider :slider="{
-          id: 'val-release', label: 'Release Time', help: 'gate_release', value: settings.release,
+          id: 'ra-val-release', label: 'Release Time', help: 'gate_release', value: settings.release,
           ...GateUiConstants.RELEASE_SLIDER, text: `${settings.release} ms`
         }" @change="nodeState.release = $event" />
       </template>

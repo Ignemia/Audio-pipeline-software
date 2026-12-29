@@ -20,14 +20,14 @@ function selectBufferPreset(samples: number): void {
 <template>
   <div class="ra-form-group">
     <div class="ra-buf-header">
-      <label class="ra-form-label" for="cfg-buffer">Buffer Size (Latency)</label>
+      <label class="ra-form-label" for="ra-cfg-buffer">Buffer Size (Latency)</label>
       <span class="ra-buf-badge">
         {{ activeBufferOption.samples }} samples · {{ activeBufferOption.latencyMs }} · {{ activeBufferOption.tier }}
       </span>
     </div>
     <div class="ra-buf-slider-wrap">
       <input
-        id="cfg-buffer"
+        id="ra-cfg-buffer"
         type="range"
         class="ra-buf-range"
         :min="0"

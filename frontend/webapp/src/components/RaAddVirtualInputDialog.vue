@@ -50,7 +50,7 @@ function close(): void {
 </script>
 
 <template>
-  <RaAppDialog id="add-virtual-input-modal" :open="outputRouting.addOpen && showsGraph(activeTab)" title-id="ra-add-virtual-input-title"
+  <RaAppDialog id="ra-add-virtual-input-modal" :open="outputRouting.addOpen && showsGraph(activeTab)" title-id="ra-add-virtual-input-title"
     title="＋ Add a New Virtual Input" window-class="ra-modal-window-wide" close-title="Close" @close="close">
     <div class="ra-modal-body">
       <div class="ra-vout-notice">

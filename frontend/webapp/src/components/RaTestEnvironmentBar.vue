@@ -13,14 +13,14 @@ import { globalState, windowSize } from '../workstation/wsState';
 import RaChoiceRow from './RaChoiceRow.vue';
 
 const SIZES = [
-  { id: 'btn-size-720', width: WIN_BOUNDS.MIN_W, height: WIN_BOUNDS.MIN_H },
-  { id: 'btn-size-1200', width: WIN_BOUNDS.DEFAULT_W, height: WIN_BOUNDS.DEFAULT_H },
-  { id: 'btn-size-1600', width: WIN_BOUNDS.MAX_W, height: WIN_BOUNDS.MAX_H },
+  { id: 'ra-btn-size-720', width: WIN_BOUNDS.MIN_W, height: WIN_BOUNDS.MIN_H },
+  { id: 'ra-btn-size-1200', width: WIN_BOUNDS.DEFAULT_W, height: WIN_BOUNDS.DEFAULT_H },
+  { id: 'ra-btn-size-1600', width: WIN_BOUNDS.MAX_W, height: WIN_BOUNDS.MAX_H },
 ];
 const TIERS: { id: string; tier: HardwareTier; label: string; title: string }[] = [
-  { id: 'btn-hw-budget', tier: 'budget', label: 'Budget PC', title: 'Simulate a budget PC (Intel i3, low-power laptop, integrated graphics)' },
-  { id: 'btn-hw-mid', tier: 'mid', label: 'Mid-Tier PC', title: 'Simulate a mid-tier PC (Ryzen 5, Core i5)' },
-  { id: 'btn-hw-high', tier: 'high', label: 'High-Tier Rig', title: 'Simulate a high-tier PC (Ryzen 7/9, Core i7/i9)' },
+  { id: 'ra-btn-hw-budget', tier: 'budget', label: 'Budget PC', title: 'Simulate a budget PC (Intel i3, low-power laptop, integrated graphics)' },
+  { id: 'ra-btn-hw-mid', tier: 'mid', label: 'Mid-Tier PC', title: 'Simulate a mid-tier PC (Ryzen 5, Core i5)' },
+  { id: 'ra-btn-hw-high', tier: 'high', label: 'High-Tier Rig', title: 'Simulate a high-tier PC (Ryzen 7/9, Core i7/i9)' },
 ];
 
 const SIZE_CHOICES = SIZES.map((size) => ({ value: size.id, id: size.id, label: `${size.width} × ${size.height}` }));
@@ -41,21 +41,21 @@ const envLabel = computed(() => appFacts.environment.label || TEST_ENVIRONMENT_N
 
 <template>
   <header class="ra-test-bar" aria-label="Test environment">
-    <span id="top-bar-env-pill" class="ra-test-bar__env" title="Only filters that are really implemented can be used.">
-      <span id="top-bar-env-label">{{ envLabel }}</span>
+    <span id="ra-top-bar-env-pill" class="ra-test-bar__env" title="Only filters that are really implemented can be used.">
+      <span id="ra-top-bar-env-label">{{ envLabel }}</span>
     </span>
     <RaChoiceRow class="ra-choice-row" aria-label="Window size" :options="SIZE_CHOICES" :value="activeSize" @change="pickSize" />
-    <span id="ribbon-dim-badge" class="ra-test-bar__size" title="Drag the edges or corners of the window to resize it">{{ windowSize.width }} × {{ windowSize.height }} px</span>
+    <span id="ra-ribbon-dim-badge" class="ra-test-bar__size" title="Drag the edges or corners of the window to resize it">{{ windowSize.width }} × {{ windowSize.height }} px</span>
     <RaChoiceRow class="ra-choice-row" aria-label="Simulated PC" title="Preview how latency hints adapt to other PCs. Noise removal always uses your real graphics card."
       :options="TIER_CHOICES" :value="globalState.hardwareTier" @change="setHardwareTier" />
-    <button id="top-bar-hw-pill" type="button" class="ra-test-bar__btn" title="Click for the next simulated PC" @click="cycleHardwareTier()">
-      <span id="top-bar-hw-label">PC: {{ tierLabel }}</span>
+    <button id="ra-top-bar-hw-pill" type="button" class="ra-test-bar__btn" title="Click for the next simulated PC" @click="cycleHardwareTier()">
+      <span id="ra-top-bar-hw-label">PC: {{ tierLabel }}</span>
     </button>
     <button type="button" class="ra-test-bar__btn" title="Change the preset in the settings" @click="openAppTab('settings')">
-      Preset: <b id="top-bar-preset-label">{{ presetLabel }}</b>
+      Preset: <b id="ra-top-bar-preset-label">{{ presetLabel }}</b>
     </button>
-    <button id="top-bar-mode-btn" type="button" class="ra-test-bar__btn" title="Change the detail level in the settings" @click="openAppTab('settings')">
-      Mode: <b id="top-bar-mode-label">{{ globalState.appMode === 'adv' ? 'Advanced' : 'Basic' }}</b>
+    <button id="ra-top-bar-mode-btn" type="button" class="ra-test-bar__btn" title="Change the detail level in the settings" @click="openAppTab('settings')">
+      Mode: <b id="ra-top-bar-mode-label">{{ globalState.appMode === 'adv' ? 'Advanced' : 'Basic' }}</b>
     </button>
   </header>
 </template>

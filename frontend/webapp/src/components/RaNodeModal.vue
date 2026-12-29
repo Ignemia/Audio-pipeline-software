@@ -66,35 +66,35 @@ const entry = computed(() => (popup.nodeType ? PANELS[popup.nodeType] : null));
 const isAdv = computed(() => popup.configMode === 'adv');
 const isOpen = computed(() => Boolean(popup.nodeType) && showsGraph(activeTab.value));
 const MODE_TABS: readonly TabItem<ConfigMode>[] = [
-  { id: 'basic', label: 'Basic', elementId: 'btn-mode-basic', controls: 'popup-node-body' },
-  { id: 'adv', label: 'Advanced', elementId: 'btn-mode-adv', controls: 'popup-node-body' },
+  { id: 'basic', label: 'Basic', elementId: 'ra-btn-mode-basic', controls: 'ra-popup-node-body' },
+  { id: 'adv', label: 'Advanced', elementId: 'ra-btn-mode-adv', controls: 'ra-popup-node-body' },
 ];
 </script>
 
 <template>
-  <RaAppDialog id="node-modal" class="ra-node-overlay" :class="{ 'is-compact': isTightDialog }" :open="isOpen" title-id="popup-node-title"
-    window-id="node-modal-window" :window-class="{ 'ra-node-dialog': true, 'ra-modal-window-wide': Boolean(entry?.isWide) }"
+  <RaAppDialog id="ra-node-modal" class="ra-node-overlay" :class="{ 'is-compact': isTightDialog }" :open="isOpen" title-id="ra-popup-node-title"
+    window-id="ra-node-modal-window" :window-class="{ 'ra-node-dialog': true, 'ra-modal-window-wide': Boolean(entry?.isWide) }"
     :header-class="{ 'has-spectrum-switch': Boolean(entry?.headerExtras) }" close-title="Cancel changes" @close="cancelNodePopup()">
     <template #heading>
       <div class="ra-modal-title-left">
-        <span id="popup-node-title" class="ra-modal-title">{{ popupTitle() }}</span>
-        <button id="popup-bypass-btn" class="ra-btn-bypass-badge" :class="{ 'is-bypassed': popup.tempState?.bypassed }"
+        <span id="ra-popup-node-title" class="ra-modal-title">{{ popupTitle() }}</span>
+        <button id="ra-popup-bypass-btn" class="ra-btn-bypass-badge" :class="{ 'is-bypassed': popup.tempState?.bypassed }"
           role="switch" aria-label="Node" :aria-checked="!popup.tempState?.bypassed" @click="togglePopupBypass()">
           {{ popup.tempState?.bypassed ? 'Off' : 'On' }}
         </button>
-        <button id="popup-rec-btn" class="ra-live-pill-btn ra-live-rec-btn ra-popup-rec-btn" :class="{ 'is-recording': recording.isRecording }"
+        <button id="ra-popup-rec-btn" class="ra-live-pill-btn ra-live-rec-btn ra-popup-rec-btn" :class="{ 'is-recording': recording.isRecording }"
           title="Record Raw Mic vs. this monitored node without leaving the popup" @click="toggleRecord()">
           <span class="ra-rec-dot"></span>
-          <span id="popup-rec-label">{{ popupRecordLabel }}</span>
+          <span id="ra-popup-rec-label">{{ popupRecordLabel }}</span>
         </button>
-        <a id="popup-review-btn" class="ra-live-pill-btn ra-live-review-link ra-popup-review-link" :href="reviewHref" title="Open in Compare: hear before and after the filters">Compare ↗</a>
+        <a id="ra-popup-review-btn" class="ra-live-pill-btn ra-live-review-link ra-popup-review-link" :href="reviewHref" title="Open in Compare: hear before and after the filters">Compare ↗</a>
         <component :is="entry.headerExtras" v-if="entry?.headerExtras" />
       </div>
     </template>
 
-    <RaTabRow id="popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tab" @select="setNodeConfigMode" />
+    <RaTabRow id="ra-popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tab" @select="setNodeConfigMode" />
 
-    <div id="popup-node-body" class="ra-modal-body" role="tabpanel" :aria-labelledby="isAdv ? 'btn-mode-adv' : 'btn-mode-basic'" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
+    <div id="ra-popup-node-body" class="ra-modal-body" role="tabpanel" :aria-labelledby="isAdv ? 'ra-btn-mode-adv' : 'ra-btn-mode-basic'" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
       <template v-if="popup.nodeType && popup.tempState && entry">
         <!-- Not keyed: an open name field stays when a preset or the mode redraws the panel. -->
         <component :is="entry.presetBar" v-if="entry.presetBar" :state="popup.tempState" :adv="isAdv" />

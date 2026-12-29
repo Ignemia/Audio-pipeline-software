@@ -679,7 +679,7 @@ The maintainer keeps the rounding: a value that is slightly off is taken over, n
 
 #### Workaround
 - Keep `Mic Input` gain (`trim`) at or below **`-6.0 dB`** (verified live after M11.2 Step 1; `-8.0 dB` was the limit when this was reported) when auditioning `input -> aec` over open speakers.
-- Use headphones for continuous live monitoring (as noted in the amber `.aec-loop-warning` banner inside `#node-modal`), or keep live browser monitor **OFF** when testing high microphone trim while recording Dual-Track A/B via `⏺ Rec Solo A/B`.
+- Use headphones for continuous live monitoring (as noted in the amber `.aec-loop-warning` banner inside `#ra-node-modal`), or keep live browser monitor **OFF** when testing high microphone trim while recording Dual-Track A/B via `⏺ Rec Solo A/B`.
 
 #### Planned Resolution Path
 1. **Milestone 11.1 (`Tasks 11-002A..D` — Implemented)**:
@@ -815,14 +815,14 @@ The maintainer keeps the rounding: a value that is slightly off is taken over, n
 
 - **Status**: `Resolved` (Task 6-004, 2026-12-08); verified live by the user 2026-12-12 (`MANUAL_TESTING_PLAN.md` Test Case 19)
 - **Severity**: `Medium` (no audio loss, but the setting looks functional and is not; users with headphones and speakers can't keep the monitor off the speakers without changing the Windows default device, which also feeds KD-002)
-- **Component**: `RaSettingsDevices.vue` (`#cfg-phones`), `BrowserAudioMonitorPlayer` (`frontend/webapp/src/audio/BrowserAudioMonitorPlayer.ts`), `settingsEdit.ts`, `pipelineDefaults.ts`
+- **Component**: `RaSettingsDevices.vue` (`#ra-cfg-phones`), `BrowserAudioMonitorPlayer` (`frontend/webapp/src/audio/BrowserAudioMonitorPlayer.ts`), `settingsEdit.ts`, `pipelineDefaults.ts`
 - **Reported During**: User live hardware check, Global Settings → Monitor Output Target = `Headphones (Sony INZONE H9)` (2026-12-08)
 
 #### Observed Behavior
 - Selecting any entry in **Monitor Output Target (Browser Web Audio)** and pressing OK has no audible effect: the live monitor keeps playing on the browser's / Windows' default output device.
 
 #### Technical Root-Cause Hypotheses
-1. **The dropdown is a mockup leftover**: `#cfg-phones` lists three hardcoded strings (`Browser Page Output (OS Default)`, `Headphones (Sony INZONE H9)`, `Focusrite Scarlett 2i2`), not the machine's real output devices.
+1. **The dropdown is a mockup leftover**: `#ra-cfg-phones` lists three hardcoded strings (`Browser Page Output (OS Default)`, `Headphones (Sony INZONE H9)`, `Focusrite Scarlett 2i2`), not the machine's real output devices.
 2. **The selection is persisted but never applied**: `applyGlobalPopup()` writes `globalState.phones` and syncs it to the server as `phones` / `monitor_device_name`, but nothing reads it back on the client.
 3. **The player has no sink routing**: `BrowserAudioMonitorPlayer.prepareAudioContext()` always connects to `audioCtx.destination` and never calls `AudioContext.setSinkId()`.
 4. **Never scoped**: Milestone 06 Task 6-003 specified playback on the "active OS output device" only; no task covered per-device monitor routing.
@@ -991,7 +991,7 @@ The maintainer keeps the rounding: a value that is slightly off is taken over, n
 - The UI only offered `64`, `128` and `256` samples, so the user could not pick a block size the CPU could sustain.
 
 #### Resolution
-- `BufferSizePreset` now covers all 8 powers of two from `64` to `8192`. The webapp shows them on an 8-step slider (`#cfg-buffer`) with a per-value *Choose when / Avoid when* card.
+- `BufferSizePreset` now covers all 8 powers of two from `64` to `8192`. The webapp shows them on an 8-step slider (`#ra-cfg-buffer`) with a per-value *Choose when / Avoid when* card.
 - Rings now scale with block size so that large blocks cannot overrun or deadlock: `in_ring = max(4096, 4 × block)`, hardware output `32768` at `8192`, browser monitor `32768`, loopback `65536`, and `MonitorRingProcessor` `65536`.
 - When the input device changes, the app applies that microphone's recommended buffer size, taken from its PortAudio input latency via `BufferSizePreset.s_ForLatency` (a 10 ms WASAPI mic gets `512`). This happens on `PUT /api/global` without an explicit `buffer`, in the Settings and Mic Input pickers, and on a fresh install. A manual choice always takes precedence afterwards.
 - Tests: `tests/test_audio/test_buffer_size_presets.py`, `tests/test_api/test_buffer_size_api.py` and `tests/integration/test_buffer_size_auto_match_integration.py`. The integration test runs the full default chain at `512` and `8192` and checks for zero overruns.

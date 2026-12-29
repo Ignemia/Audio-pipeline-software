@@ -43,7 +43,7 @@ const view = computed(() => {
         <span>Dynamic Vocal Normalizer</span>
         <RaHelpBtn help-key="comp_whisper_boost" />
       </span>
-      <span id="norm-status-pill" class="ra-normalizer-status-pill">{{ view.pill }}</span>
+      <span id="ra-norm-status-pill" class="ra-normalizer-status-pill">{{ view.pill }}</span>
     </div>
     <div class="ra-normalizer-visual-wrap">
       <div class="ra-normalizer-meter-lane">
@@ -54,15 +54,15 @@ const view = computed(() => {
       </div>
       <div class="ra-level-row">
         <span>Your level</span>
-        <div class="ra-level-row__track"><div id="norm-live-bar" class="ra-level-row__fill" :style="{ width: view.bar }"></div></div>
+        <div class="ra-level-row__track"><div id="ra-norm-live-bar" class="ra-level-row__fill" :style="{ width: view.bar }"></div></div>
         <span class="ra-level-row__value">{{ view.level }}</span>
       </div>
     </div>
     <div class="ra-normalizer-telemetry-row">
-      <div class="ra-telem-pill ra-pill-whisper"><span>Whisper Lift:</span><strong id="telem-whisper-val">{{ view.whisper }}</strong></div>
-      <div class="ra-telem-pill ra-pill-scream"><span>Scream Tamed:</span><strong id="telem-scream-val">{{ view.scream }}</strong></div>
-      <div class="ra-telem-pill ra-pill-target"><span>Target Vocal Level:</span><strong id="telem-target-val">{{ signedText(targetVolume) }} dB</strong></div>
-      <div class="ra-telem-pill ra-pill-lufs"><span>Momentary Loudness:</span><strong id="telem-comp-lufs">{{ view.loudness }}</strong></div>
+      <div class="ra-telem-pill ra-pill-whisper"><span>Whisper Lift:</span><strong id="ra-telem-whisper-val">{{ view.whisper }}</strong></div>
+      <div class="ra-telem-pill ra-pill-scream"><span>Scream Tamed:</span><strong id="ra-telem-scream-val">{{ view.scream }}</strong></div>
+      <div class="ra-telem-pill ra-pill-target"><span>Target Vocal Level:</span><strong id="ra-telem-target-val">{{ signedText(targetVolume) }} dB</strong></div>
+      <div class="ra-telem-pill ra-pill-lufs"><span>Momentary Loudness:</span><strong id="ra-telem-comp-lufs">{{ view.loudness }}</strong></div>
     </div>
   </div>
 </template>

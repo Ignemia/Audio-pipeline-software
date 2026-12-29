@@ -28,7 +28,7 @@ usePolling(() => connection.online && loadOutputRouting(), OUTPUT_ROUTING_POLL_M
 </script>
 
 <template>
-  <main id="page-stats" class="ra-stats-page" :class="{ 'is-tight': isTightStats }">
+  <main id="ra-page-stats" class="ra-stats-page" :class="{ 'is-tight': isTightStats }">
     <RaStatTile v-for="tile in tiles" :key="tile.id" :tile="tile" />
   </main>
 </template>

@@ -14,13 +14,13 @@ export interface SnapshotCardRow {
 
 // The nodes whose two main values the graph card already words.
 export const SNAPSHOT_CARD_ROWS: Partial<Record<NodeId, SnapshotCardRow[]>> = {
-  input: [{ param: 'trim', rowId: 'stat-input-trim', prefix: 'Gain ' }],
-  anc_input: [{ param: 'trim', rowId: 'stat-ancin-trim', prefix: 'Trim ' }],
-  anc_filter: [{ param: 'depthDb', rowId: 'stat-anc-depth' }],
-  gate: [{ param: 'thresh', rowId: 'stat-gate-thresh' }, { param: 'release', rowId: 'stat-gate-rel' }],
-  speech_gate: [{ param: 'backend', rowId: 'stat-sgate-backend' }, { param: 'lookaheadMs', rowId: 'stat-sgate-lookahead' }],
-  hpf: [{ param: 'cutoff', rowId: 'stat-hpf-cutoff' }, { param: 'slope', rowId: 'stat-hpf-slope' }],
-  comp: [{ param: 'thresh', rowId: 'stat-comp-thresh' }, { param: 'makeup', rowId: 'stat-comp-makeup' }],
-  limiter: [{ param: 'ceiling', rowId: 'stat-lim-ceil' }, { param: 'release', rowId: 'stat-lim-rel' }],
-  output: [{ param: 'gain', rowId: 'stat-out-gain', prefix: 'Gain ' }],
+  input: [{ param: 'trim', rowId: 'ra-stat-input-trim', prefix: 'Gain ' }],
+  anc_input: [{ param: 'trim', rowId: 'ra-stat-ancin-trim', prefix: 'Trim ' }],
+  anc_filter: [{ param: 'depthDb', rowId: 'ra-stat-anc-depth' }],
+  gate: [{ param: 'thresh', rowId: 'ra-stat-gate-thresh' }, { param: 'release', rowId: 'ra-stat-gate-rel' }],
+  speech_gate: [{ param: 'backend', rowId: 'ra-stat-sgate-backend' }, { param: 'lookaheadMs', rowId: 'ra-stat-sgate-lookahead' }],
+  hpf: [{ param: 'cutoff', rowId: 'ra-stat-hpf-cutoff' }, { param: 'slope', rowId: 'ra-stat-hpf-slope' }],
+  comp: [{ param: 'thresh', rowId: 'ra-stat-comp-thresh' }, { param: 'makeup', rowId: 'ra-stat-comp-makeup' }],
+  limiter: [{ param: 'ceiling', rowId: 'ra-stat-lim-ceil' }, { param: 'release', rowId: 'ra-stat-lim-rel' }],
+  output: [{ param: 'gain', rowId: 'ra-stat-out-gain', prefix: 'Gain ' }],
 };

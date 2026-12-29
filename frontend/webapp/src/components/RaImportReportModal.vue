@@ -16,18 +16,18 @@ function close(): void {
 </script>
 
 <template>
-  <RaAppDialog id="import-report-modal" :open="ui.importReportOpen" title-id="ra-import-report-title" title="📥 Settings Import Report"
+  <RaAppDialog id="ra-import-report-modal" :open="ui.importReportOpen" title-id="ra-import-report-title" title="📥 Settings Import Report"
     close-title="Close" @close="close">
     <div class="ra-modal-body">
-      <div id="import-report-summary" class="ra-import-report-summary">
+      <div id="ra-import-report-summary" class="ra-import-report-summary">
         <span v-for="c in chips" :key="c.action" class="ra-import-chip" :class="`ra-import-${c.action}`">
           <span>{{ c.label }}</span><span class="ra-import-chip-count">{{ c.count }}</span>
         </span>
       </div>
-      <div id="import-report-notes" class="ra-import-report-notes">
+      <div id="ra-import-report-notes" class="ra-import-report-notes">
         <div v-for="(n, i) in notes" :key="i" class="ra-import-report-note">• {{ n }}</div>
       </div>
-      <div id="import-report-groups" class="ra-import-report-groups">
+      <div id="ra-import-report-groups" class="ra-import-report-groups">
         <template v-if="groups.length > 0">
           <div class="ra-import-report-row ra-import-report-head">
             <span>Setting</span><span>Result</span><span>In the file</span><span>Now used</span><span>Why</span>

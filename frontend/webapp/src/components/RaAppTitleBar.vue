@@ -30,11 +30,11 @@ const WINDOW_BUTTONS = [
 </script>
 
 <template>
-  <div id="window-titlebar" class="ra-window-titlebar">
+  <div id="ra-window-titlebar" class="ra-window-titlebar">
     <div class="ra-win-title-left">
       <span class="ra-win-app-dot"></span>
       <span class="ra-win-app-title">{{ APP_NAME }}</span>
-      <span v-if="isTestEnv" id="win-dim-pill" class="ra-win-dim-pill">{{ windowSize.width }} × {{ windowSize.height }}</span>
+      <span v-if="isTestEnv" id="ra-win-dim-pill" class="ra-win-dim-pill">{{ windowSize.width }} × {{ windowSize.height }}</span>
     </div>
     <div class="ra-win-controls">
       <button

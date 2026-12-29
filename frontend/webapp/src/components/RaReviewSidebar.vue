@@ -16,10 +16,10 @@ const heardOf = (t: RecordingTake): string => heardNameOf(t.audition_mode, t.sel
 <template>
   <aside class="ra-sidebar">
     <div class="ra-sidebar-header">
-      <span class="ra-sidebar-title">Saved Takes (<span id="sidebar-count">{{ review.takes.length }}</span>)</span>
-      <button id="btn-refresh-takes" type="button" class="ra-nav-btn" title="Refresh" aria-label="Refresh" @click="refreshTakes()">↻<span class="ra-compact-word"> Refresh</span></button>
+      <span class="ra-sidebar-title">Saved Takes (<span id="ra-sidebar-count">{{ review.takes.length }}</span>)</span>
+      <button id="ra-btn-refresh-takes" type="button" class="ra-nav-btn" title="Refresh" aria-label="Refresh" @click="refreshTakes()">↻<span class="ra-compact-word"> Refresh</span></button>
     </div>
-    <div id="takes-list" class="ra-takes-list">
+    <div id="ra-takes-list" class="ra-takes-list">
       <div v-if="review.loadError" class="ra-takes-error">{{ NO_RECORDINGS_TEXT }}</div>
       <template v-else>
         <div v-if="review.deleteProblem" class="ra-takes-error" role="alert">{{ review.deleteProblem }}</div>

@@ -14,8 +14,8 @@ import RaSettingsStorageCard from './RaSettingsStorageCard.vue';
 import RaTabRow from './RaTabRow.vue';
 
 const MODE_CHOICES: { value: ConfigMode; label: string; id: string }[] = [
-  { value: 'basic', label: 'Basic', id: 'card-mode-basic' },
-  { value: 'adv', label: 'Advanced', id: 'card-mode-adv' },
+  { value: 'basic', label: 'Basic', id: 'ra-card-mode-basic' },
+  { value: 'adv', label: 'Advanced', id: 'ra-card-mode-adv' },
 ];
 const section = ref<SettingsSection>('preset');
 const isAdvanced = computed(() => settingsDraft.mode === 'adv');
@@ -25,24 +25,24 @@ const hasTabs = computed(() => windowSize.width < SETTINGS_ONE_PAGE.minWidth || 
 const isShown = (id: SettingsSection): boolean => !hasTabs.value || section.value === id;
 /** What each section consists of, for screen readers. */
 const SECTION_PANELS: Record<SettingsSection, string> = {
-  preset: 'settings-panel-preset',
-  devices: 'settings-panel-devices',
-  buffer: 'settings-panel-buffer',
-  storage: 'settings-panel-note settings-panel-storage',
+  preset: 'ra-settings-panel-preset',
+  devices: 'ra-settings-panel-devices',
+  buffer: 'ra-settings-panel-buffer',
+  storage: 'ra-settings-panel-note ra-settings-panel-storage',
 };
-const sectionTabs = SETTINGS_SECTIONS.map((entry) => ({ ...entry, elementId: `settings-tab-${entry.id}`, controls: SECTION_PANELS[entry.id] }));
+const sectionTabs = SETTINGS_SECTIONS.map((entry) => ({ ...entry, elementId: `ra-settings-tab-${entry.id}`, controls: SECTION_PANELS[entry.id] }));
 /** The attributes of a section that is shown as a tab panel. */
-const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(hasTabs.value, `settings-tab-${id}`);
+const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(hasTabs.value, `ra-settings-tab-${id}`);
 </script>
 
 <template>
-  <main id="page-settings" class="ra-settings-page" :class="{ 'has-tabs': hasTabs }">
+  <main id="ra-page-settings" class="ra-settings-page" :class="{ 'has-tabs': hasTabs }">
     <div class="ra-settings-top">
       <span>Detail level</span>
-      <RaChoiceRow id="settings-mode-toggle" class="ra-choice-row ra-choice-row--track" aria-label="Detail level" :options="MODE_CHOICES"
+      <RaChoiceRow id="ra-settings-mode-toggle" class="ra-choice-row ra-choice-row--track" aria-label="Detail level" :options="MODE_CHOICES"
         :value="settingsDraft.mode" @change="selectGlobalMode" />
       <div class="ra-settings-top__save">
-        <span id="settings-save-hint" class="ra-settings-top__hint">OK saves your settings changes. Cancel discards them.</span>
+        <span id="ra-settings-save-hint" class="ra-settings-top__hint">OK saves your settings changes. Cancel discards them.</span>
         <button type="button" class="ra-btn-secondary" @click="discardSettings()">Cancel</button>
         <button type="button" class="ra-btn-primary" :disabled="!ui.hasSettingsDraft" @click="saveSettings()">OK</button>
       </div>
@@ -55,9 +55,9 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
 
     <div class="ra-settings-body">
       <div v-show="isShown('preset') || isShown('storage')" class="ra-settings-column">
-        <RaSettingsPresets v-show="isShown('preset')" id="settings-panel-preset" v-bind="panelOf('preset')" />
+        <RaSettingsPresets v-show="isShown('preset')" id="ra-settings-panel-preset" v-bind="panelOf('preset')" />
         <hr v-if="!hasTabs" class="ra-settings-line">
-        <div v-show="isShown('storage')" id="settings-panel-note" class="ra-settings-note" v-bind="panelOf('storage')">
+        <div v-show="isShown('storage')" id="ra-settings-panel-note" class="ra-settings-note" v-bind="panelOf('storage')">
           <b>Listening and recording</b>
           <p>In the graph view, the headphones button plays the sound live. The record button captures the raw
             microphone and the filtered sound side by side while you keep listening. To feed Discord, OBS or Zoom, open the
@@ -65,13 +65,13 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
         </div>
       </div>
       <div v-show="isShown('devices') || isShown('buffer')" class="ra-settings-column">
-        <div v-show="isShown('devices')" id="settings-panel-devices" class="ra-settings-group" v-bind="panelOf('devices')">
+        <div v-show="isShown('devices')" id="ra-settings-panel-devices" class="ra-settings-group" v-bind="panelOf('devices')">
           <div class="ra-settings-section-title">Microphone and Listening</div>
           <RaSettingsDevices />
         </div>
-        <RaSettingsBuffer v-show="isShown('buffer')" id="settings-panel-buffer" v-bind="panelOf('buffer')" />
+        <RaSettingsBuffer v-show="isShown('buffer')" id="ra-settings-panel-buffer" v-bind="panelOf('buffer')" />
       </div>
     </div>
-    <RaSettingsStorageCard v-show="isShown('storage')" id="settings-panel-storage" v-bind="panelOf('storage')" />
+    <RaSettingsStorageCard v-show="isShown('storage')" id="ra-settings-panel-storage" v-bind="panelOf('storage')" />
   </main>
 </template>

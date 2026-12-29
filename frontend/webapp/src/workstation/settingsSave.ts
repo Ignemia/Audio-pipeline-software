@@ -16,7 +16,7 @@ import { tellChangeLost } from './saveFailure';
 import { showToast } from './toast';
 import { listening } from './wsAudition';
 import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
-import { activeNodes, globalState, graphEdges, nodePositions, nodeStates, toDomNodeId, windowSize } from './wsState';
+import { activeNodes, globalState, graphEdges, nodePositions, nodeStates, toStoredNodeId, windowSize } from './wsState';
 
 /** The global settings one request can change. */
 export interface GlobalSyncPayload {
@@ -96,7 +96,7 @@ export async function saveGlobalSettingsAndSay(payload: GlobalSyncPayload): Prom
 /** The card places as the app saves them. */
 function layoutPositionsPayload(): Record<string, { x: number; y: number }> {
   const out: Record<string, { x: number; y: number }> = {};
-  for (const [nid, pos] of Object.entries(nodePositions)) out[toDomNodeId(nid)] = { x: pos.x, y: pos.y };
+  for (const [nid, pos] of Object.entries(nodePositions)) out[toStoredNodeId(nid)] = { x: pos.x, y: pos.y };
   return out;
 }
 

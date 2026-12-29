@@ -13,24 +13,24 @@ const view = computed(() => ioMeterView(liveTelemetry.value, props.nodeId));
 
 <template>
   <div class="ra-live-card">
-    <div v-if="!adv" class="ra-live-card__head"><span id="io-live-sentence">{{ levelSentence(liveTelemetry, nodeId) }}</span></div>
+    <div v-if="!adv" class="ra-live-card__head"><span id="ra-io-live-sentence">{{ levelSentence(liveTelemetry, nodeId) }}</span></div>
     <div v-else class="ra-live-card__head">
       <span>{{ isOut ? 'Virtual Output Level & Safety Meter' : 'Mic Input Level & Conditioning Meter' }}</span>
       <div class="ra-io-meter-metrics">
-        <span>Peak: <strong id="io-live-peak">{{ view.peak }}</strong></span>
-        <span>RMS: <strong id="io-live-rms">{{ view.rms }}</strong></span>
+        <span>Peak: <strong id="ra-io-live-peak">{{ view.peak }}</strong></span>
+        <span>RMS: <strong id="ra-io-live-rms">{{ view.rms }}</strong></span>
       </div>
-      <span id="io-live-status-led" class="ra-diag-led" :class="view.ledClass">{{ view.led }}</span>
+      <span id="ra-io-live-status-led" class="ra-diag-led" :class="view.ledClass">{{ view.led }}</span>
     </div>
     <div class="ra-io-meter-track">
-      <div id="io-live-bar" class="ra-io-meter-fill" :style="view.width ? { width: view.width } : undefined"></div>
+      <div id="ra-io-live-bar" class="ra-io-meter-fill" :style="view.width ? { width: view.width } : undefined"></div>
     </div>
     <div v-if="adv" class="ra-io-meter-foot">
       <template v-if="isOut">
-        <span>Headroom: <strong id="io-live-headroom">{{ view.headroom }}</strong></span><span>Hardware Guard: [-1.0, +1.0]</span>
+        <span>Headroom: <strong id="ra-io-live-headroom">{{ view.headroom }}</strong></span><span>Hardware Guard: [-1.0, +1.0]</span>
       </template>
       <template v-else>
-        <span>DC Offset Est: <strong id="io-live-dc">{{ view.dc }}</strong></span><span>{{ isDcBlocked ? '5 Hz High-Pass Conditioning' : 'DC blocker is off' }}</span>
+        <span>DC Offset Est: <strong id="ra-io-live-dc">{{ view.dc }}</strong></span><span>{{ isDcBlocked ? '5 Hz High-Pass Conditioning' : 'DC blocker is off' }}</span>
       </template>
     </div>
   </div>

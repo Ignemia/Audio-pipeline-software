@@ -13,7 +13,7 @@ import {
   adoptMicrophone,
   ALL_CANVAS_NODES,
   deepCopy,
-  fromDomNodeId,
+  fromStoredNodeId,
   globalState,
   graphEdges,
   nodePositions,
@@ -79,17 +79,17 @@ function takeGraph(nodeIds: string[], edges: SavedEdge[] | null): void {
   }
   if (!edges) return;
   graphEdges.value = edges.map((edge, idx): GraphEdge => {
-    const toNode = fromDomNodeId(edge.targetId);
+    const toNode = fromStoredNodeId(edge.targetId);
     let toPin: GraphEdge['toPin'] = 'pin-in';
     if (toNode === 'anc_filter') toPin = edge.isIntoAncPin ? 'pin-in-anc' : 'pin-in-main';
-    return { id: `hydrated_e_${idx + 1}`, fromNode: fromDomNodeId(edge.sourceId), fromPin: 'pin-out', toNode, toPin };
+    return { id: `hydrated_e_${idx + 1}`, fromNode: fromStoredNodeId(edge.sourceId), fromPin: 'pin-out', toNode, toPin };
   });
 }
 
 /** Take the places of the cards. */
 function takePositions(positions: SettingsDocument['positions']): void {
   for (const [domId, position] of Object.entries(positions)) {
-    const nid = fromDomNodeId(domId);
+    const nid = fromStoredNodeId(domId);
     if (ALL_CANVAS_NODES.includes(nid)) nodePositions[nid] = position;
   }
 }

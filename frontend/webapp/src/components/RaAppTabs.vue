@@ -9,8 +9,8 @@ import { reviewHref } from '../workstation/wsState';
 const tabs = computed(() =>
   APP_TABS.map((tab) =>
     tab.id === 'compare'
-      ? { ...tab, elementId: 'btn-review-ab', href: reviewHref.value, title: 'Compare a recording before and after the filters', hasCount: true }
-      : { ...tab, elementId: `tab-${tab.id}`, href: hashOf(tab.id), title: undefined, hasCount: false }
+      ? { ...tab, elementId: 'ra-btn-review-ab', href: reviewHref.value, title: 'Compare a recording before and after the filters', hasCount: true }
+      : { ...tab, elementId: `ra-tab-${tab.id}`, href: hashOf(tab.id), title: undefined, hasCount: false }
   )
 );
 /** Marks the tab of the open page for screen readers. */
@@ -28,6 +28,6 @@ const ariaCurrentOf = (id: AppTab): 'page' | undefined => (activeTab.value === i
       :href="tab.href"
       :title="tab.title"
       :aria-current="ariaCurrentOf(tab.id)"
-    >{{ tab.label }} <span v-if="tab.hasCount" v-show="recording.recCount > 0" id="live-rec-count" class="ra-app-tab__count">{{ recording.recCount }}</span></a>
+    >{{ tab.label }} <span v-if="tab.hasCount" v-show="recording.recCount > 0" id="ra-live-rec-count" class="ra-app-tab__count">{{ recording.recCount }}</span></a>
   </nav>
 </template>

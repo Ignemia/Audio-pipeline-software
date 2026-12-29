@@ -32,6 +32,15 @@ class FrontendStandardsScanner:
         r"\bimport\s+(\w+)[^;'\"]*?from\s*['\"][^'\"]+\.vue['\"]"
     )
     __RE_COMPONENT: re.Pattern[str] = re.compile(r"Ra[A-Z]\w*")
+    # An element id as an attribute, handed to a component, or named in script.
+    __RE_ELEMENT_ID: re.Pattern[str] = re.compile(
+        r"(?<![:\w-])(?:(?:title|window|text)-)?id=\"([^\"]*)\""
+        r"|:id=\"`([^`]*)`"
+        r"|\b(?:element|input|title|time|badge|row|text)Id: ['`]([^'`]*)['`]"
+        r"|getElementById\(['\"]([^'\"]*)['\"]"
+    )
+    __VUE: StandardsRuleId = StandardsRuleId.VUE_NAMING
+    __ID_PREFIX: str = "ra-"
     __CLASS_PREFIXES: tuple[str, ...] = ("ra-", "is-", "has-")
 
     def __init__(self, repo_root: Path | None = None) -> None:
@@ -82,6 +91,7 @@ class FrontendStandardsScanner:
             if "src" in path.relative_to(self.__m_repo_root).parts:
                 ok = self.__m_check_imports(rel, text, violations)
                 ok = self.__m_check_component_names(path, rel, text, violations) and ok
+                ok = self.__m_check_element_ids(rel, text, violations) and ok
             if path.suffix == ".vue":
                 ok = self.__m_check_vue(rel, text, violations) and ok
             hard, soft = (
@@ -104,16 +114,28 @@ class FrontendStandardsScanner:
                 names.append((source.count("\n", 0, found.start()) + 1, found[1]))
             bad = [(line, name) for line, name in names if not self.__RE_COMPONENT.fullmatch(name)]
             for line, name in bad:
-                violations.append(
-                    StandardsViolation(
-                        StandardsRuleId.VUE_NAMING,
-                        ViolationSeverity.ERROR,
-                        rel,
-                        line,
-                        f"Component '{name}' must be named Ra<Name>",
-                    )
-                )
+                text = f"Component '{name}' must be named Ra<Name>"
+                violations.append(self.__m_naming_error(rel, line, text, self.__VUE))
             return not bad
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_element_ids(
+        self, rel: str, source: str, violations: list[StandardsViolation]
+    ) -> bool:
+        """Every element id written in the source starts with ra-."""
+        ok: bool = True
+        try:
+            for found in self.__RE_ELEMENT_ID.finditer(source):
+                name = next(text for text in found.groups() if text is not None)
+                if not name.startswith(self.__ID_PREFIX):
+                    number = source.count("\n", 0, found.start()) + 1
+                    text = f"Element id '{name}' must start with {self.__ID_PREFIX}"
+                    violations.append(self.__m_naming_error(rel, number, text, self.__VUE))
+                    ok = False
+            return ok
         except Exception:
             raise
         finally:
@@ -209,12 +231,16 @@ class FrontendStandardsScanner:
         finally:
             pass
 
-    def __m_naming_error(self, rel: str, number: int, text: str) -> StandardsViolation:
+    def __m_naming_error(
+        self,
+        rel: str,
+        number: int,
+        text: str,
+        rule: StandardsRuleId = StandardsRuleId.STYLUS_NAMING,
+    ) -> StandardsViolation:
         """Build one naming error."""
         try:
-            return StandardsViolation(
-                StandardsRuleId.STYLUS_NAMING, ViolationSeverity.ERROR, rel, number, text
-            )
+            return StandardsViolation(rule, ViolationSeverity.ERROR, rel, number, text)
         except Exception:
             raise
         finally:

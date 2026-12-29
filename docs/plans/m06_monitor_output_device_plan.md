@@ -16,7 +16,7 @@
 
 > §0 to §8 below are the plan of 2026-12-08, kept as written. Where they differ, this part applies.
 
-- `#cfg-phones` is in `RaSettingsDevices.vue` on the Settings page; `GlobalSettingsModal.vue` and `wsGlobalPopup.ts` are gone. The choice waits for **OK** and is applied from `settingsEdit.ts`. The list has two groups: through this browser page, and (Task 21-002A) directly from the server.
+- `#ra-cfg-phones` is in `RaSettingsDevices.vue` on the Settings page; `GlobalSettingsModal.vue` and `wsGlobalPopup.ts` are gone. The choice waits for **OK** and is applied from `settingsEdit.ts`. The list has two groups: through this browser page, and (Task 21-002A) directly from the server.
 - The dropdown is always enabled. Without `AudioContext.setSinkId` the browser group holds only the default output, and a hint says that choosing a device needs Chrome or Edge.
 - Devices with the same name are told apart as "name (2)", "name (3)" (`disambiguateLabels` in `MonitorOutputDeviceCatalog.ts`).
 - The player is `BrowserAudioMonitorPlayer.ts`; the default label is `MONITOR_DEFAULT_LABEL` in `constants/monitorOutput.ts`. With a server-side monitor `applyMonitorOutput` does nothing, and a missing device is reported once per browser tab.
@@ -24,7 +24,7 @@
 
 ## 0. Problem
 
-`#cfg-phones` in `GlobalSettingsModal.vue` lists three hardcoded mockup strings. The selection is saved (`globalState.phones` → server `monitor_device_name`) but never applied: `BrowserAudioMonitorPlayer` always connects to `audioCtx.destination`, the OS default device. Milestone 06 Task 6-003 only ever specified "active OS output device", so no task covered device routing.
+`#ra-cfg-phones` in `GlobalSettingsModal.vue` lists three hardcoded mockup strings. The selection is saved (`globalState.phones` → server `monitor_device_name`) but never applied: `BrowserAudioMonitorPlayer` always connects to `audioCtx.destination`, the OS default device. Milestone 06 Task 6-003 only ever specified "active OS output device", so no task covered device routing.
 
 ## 1. Behaviour After the Fix
 
@@ -107,7 +107,7 @@ The saved value stays the **device label** in `phones` / `monitor_device_name`. 
 | S2 | `BrowserAudioMonitorPlayer.setOutputDevice` / `applySinkId` | `typecheck` |
 | S3 | `wsMonitorOutput.ts`; hook into `wsGlobalPopup`, `wsBridge` | `typecheck` |
 | S4 | `GlobalSettingsModal.vue` real options, label button, unsupported note; `pipelineDefaults.ts` default | `check:standards`, `typecheck`, `build` |
-| S5 | Docs: `KD-006` resolved, `POC_DEVELOPMENT_PLAN.md` Task 6-004, `GUI_SPECIFICATION.md` `#cfg-phones`, `MANUAL_TESTING_PLAN.md` case, deck data; restart `main.py` | full gate |
+| S5 | Docs: `KD-006` resolved, `POC_DEVELOPMENT_PLAN.md` Task 6-004, `GUI_SPECIFICATION.md` `#ra-cfg-phones`, `MANUAL_TESTING_PLAN.md` case, deck data; restart `main.py` | full gate |
 
 ## 6. Tests
 
@@ -363,8 +363,8 @@ const phonesOptions = computed(() => {
 ```
 
 ```vue
-<!-- replaces the three hardcoded <option>s under #cfg-phones -->
-<select id="cfg-phones" v-model="globalTemp.phones" class="ra-form-select" :disabled="!monitorOutput.routingSupported">
+<!-- replaces the three hardcoded <option>s under #ra-cfg-phones -->
+<select id="ra-cfg-phones" v-model="globalTemp.phones" class="ra-form-select" :disabled="!monitorOutput.routingSupported">
   <option v-for="o in phonesOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
 </select>
 <div v-if="!monitorOutput.routingSupported" class="ra-form-hint">
@@ -404,7 +404,7 @@ The saved-but-absent option keeps the `<select>` from rendering blank and lets O
 
 ### S5 Docs and gates
 
-- `KNOWN_DEFECTS.md` `KD-006` → `Resolved (Task 6-004)` with the resolution summary; `POC_DEVELOPMENT_PLAN.md` Milestone 06 gets Task 6-004 with its checkboxes (D5); `GUI_SPECIFICATION.md` describes `#cfg-phones`; `MANUAL_TESTING_PLAN.md` gets MT-6004-01..06; `docs/deck_data/plans/m06.json` status → `done`; regenerate deck data (`py tools/docs_extractor/__init__.py`, `--verify`).
+- `KNOWN_DEFECTS.md` `KD-006` → `Resolved (Task 6-004)` with the resolution summary; `POC_DEVELOPMENT_PLAN.md` Milestone 06 gets Task 6-004 with its checkboxes (D5); `GUI_SPECIFICATION.md` describes `#ra-cfg-phones`; `MANUAL_TESTING_PLAN.md` gets MT-6004-01..06; `docs/deck_data/plans/m06.json` status → `done`; regenerate deck data (`py tools/docs_extractor/__init__.py`, `--verify`).
 - Gates: `check:standards`, `typecheck`, `build` (webapp); `ruff`, `pyrefly`, `pytest tests/architecture/ -q`, `pytest -q` (unchanged Python, run as the full gate).
 - Rebuild `frontend/webapp/dist`, restart `main.py` with the same flags, then run MT-6004-01..06 with the INZONE H9 and Scarlett 2i2.
 

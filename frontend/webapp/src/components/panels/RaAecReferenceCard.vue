@@ -23,7 +23,7 @@ const speakers = computed(() =>
     <div class="ra-param-label-row">
       <span class="ra-param-name-wrap"><span>{{ label }}</span><RaHelpBtn help-key="aec_ref_device" /></span>
     </div>
-    <select v-select-face :aria-label="label" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="$emit('change', inputValue($event))">
+    <select v-select-face :aria-label="label" id="ra-aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="$emit('change', inputValue($event))">
       <option :value="DEFAULT_SPEAKER_ID" :selected="device === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>
       <option v-for="speaker in speakers" :key="speaker.id" :value="speaker.id" :selected="device === speaker.id">{{ speaker.label }}</option>
       <option v-if="audioDevices.playbackProblem" disabled>{{ audioDevices.playbackProblem }}</option>

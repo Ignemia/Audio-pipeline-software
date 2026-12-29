@@ -54,14 +54,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <article :id="`card-track-${info.letter}`" class="ra-track-card" :class="{ [`is-listening-${info.letter}`]: isHeard }">
+  <article :id="`ra-card-track-${info.letter}`" class="ra-track-card" :class="{ [`is-listening-${info.letter}`]: isHeard }">
     <div class="ra-track-head">
       <div class="ra-track-title-wrap">
         <span class="ra-track-badge" :class="`ra-badge-${info.letter}`"><span class="ra-compact-word">TRACK </span>{{ info.letter.toUpperCase() }}</span>
         <span :id="info.titleId" class="ra-track-name" :title="name">{{ name }}</span>
       </div>
       <a
-        :id="`dl-${track}`"
+        :id="`ra-dl-${track}`"
         class="ra-dl-link"
         :class="{ 'is-disabled': !url }"
         :href="url || undefined"
@@ -71,9 +71,9 @@ onBeforeUnmount(() => {
         title="Download WAV"
       >⬇<span class="ra-compact-word"> WAV</span></a>
     </div>
-    <div :id="`wrap-${track}`" class="ra-wave-wrap">
+    <div :id="`ra-wrap-${track}`" class="ra-wave-wrap">
       <canvas
-        :id="`wave-${track}`"
+        :id="`ra-wave-${track}`"
         ref="canvas"
         tabindex="0"
         role="slider"
@@ -90,8 +90,8 @@ onBeforeUnmount(() => {
       <span class="ra-wave-time ra-wave-time--total">{{ formatTime(review.durationSec) }}</span>
     </div>
     <div class="ra-track-foot">
-      <span>Peak: <b :id="`stat-${track}-peak`">{{ dbfs(peakDb) }}</b></span>
-      <span>RMS: <b :id="`stat-${track}-rms`">{{ dbfs(rmsDb) }}</b></span>
+      <span>Peak: <b :id="`ra-stat-${track}-peak`">{{ dbfs(peakDb) }}</b></span>
+      <span>RMS: <b :id="`ra-stat-${track}-rms`">{{ dbfs(rmsDb) }}</b></span>
     </div>
   </article>
 </template>

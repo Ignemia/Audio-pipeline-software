@@ -11,7 +11,7 @@ const { activeNodes, graphEdges, nodePositions, popup, ui, windowSize } = await 
 const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
 
 const { page } = mountComponent(RaPipelineCanvas);
-Object.assign(page.find('#nodes-container'), { clientWidth: 1146, clientHeight: 600 });
+Object.assign(page.find('#ra-nodes-container'), { clientWidth: 1146, clientHeight: 600 });
 for (const card of page.findAll('.ra-audio-node')) Object.assign(card, { offsetWidth: 240, offsetHeight: 150 });
 let underPointer: PageNode | null = null;
 Object.assign(document, { elementFromPoint: () => underPointer });

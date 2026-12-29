@@ -31,7 +31,7 @@ const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
       <template #levels>
         <RaParamSlider class="ra-param-card--wide" :slider="gain" @change="nodeState.gain = $event" />
         <RaParamSlider class="ra-param-card--wide" :slider="{
-          id: 'val-io-cap', label: 'Output Volume Cap (Ceiling)', help: 'io_cap', value: outCap,
+          id: 'ra-val-io-cap', label: 'Output Volume Cap (Ceiling)', help: 'io_cap', value: outCap,
           ...IoUiConstants.CAP_SLIDER, text: `${outCap.toFixed(1)} dBFS`
         }" @change="nodeState.outputCap = $event" />
         <RaParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />

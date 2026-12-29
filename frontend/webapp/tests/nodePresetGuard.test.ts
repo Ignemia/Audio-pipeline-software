@@ -26,7 +26,7 @@ test('a moved slider and a switch clear the preset, and it can be chosen again',
   await nextTick();
   const select = page.find('.ra-preset-select');
   assert.equal(select.attr('value'), 'close_quiet');
-  page.find('#popup-node-body').find('input[type="range"]').fire('input', { target: { value: '-40' } });
+  page.find('#ra-popup-node-body').find('input[type="range"]').fire('input', { target: { value: '-40' } });
   await nextTick();
   assert.equal(popup.tempState?._activePreset, null);
   assert.equal(page.find('.ra-preset-select').attr('value'), '');

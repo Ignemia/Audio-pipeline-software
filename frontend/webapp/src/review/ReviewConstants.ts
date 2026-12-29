@@ -24,8 +24,8 @@ export class ReviewConstants {
   static TRACK_A: ReviewTrack = 'raw';
   static TRACK_B: ReviewTrack = 'proc';
   static TRACKS: Record<ReviewTrack, ReviewTrackInfo> = {
-    raw: { letter: 'a', color: WAVE_THEME.trackA, timeId: 'time-readout' },
-    proc: { letter: 'b', color: WAVE_THEME.trackB, titleId: 'track-b-title' },
+    raw: { letter: 'a', color: WAVE_THEME.trackA, timeId: 'ra-time-readout' },
+    proc: { letter: 'b', color: WAVE_THEME.trackB, titleId: 'ra-track-b-title' },
   };
   static COLOR_GRID = WAVE_THEME.grid;
   static COLOR_PLAYHEAD = WAVE_THEME.playhead;

@@ -2,7 +2,7 @@
 
 
 class NodeIdNormalizer:
-    """Converts DOM ids (e.g. 'node-anc-input') to canonical node ids ('anc_input')."""
+    """Converts the web app's node names ('node-anc-input') to canonical ids ('anc_input')."""
 
     NODE_DOM_PREFIX: str = "node-"
     DOM_SEPARATOR: str = "-"
@@ -27,7 +27,7 @@ class NodeIdNormalizer:
 
     @staticmethod
     def s_ToDomNodeId(raw_id: str) -> str:
-        """Convert canonical node_id (e.g. 'anc_input') into DOM ID ('node-anc-input')."""
+        """Convert a canonical id ('anc_input') into the web app's name ('node-anc-input')."""
         try:
             norm = NodeIdNormalizer.s_Normalize(raw_id)
             hyphenated = norm.replace(

@@ -57,40 +57,40 @@ const stateText = computed(() => {
   <div class="ra-live-card ra-live-card--gate">
     <div class="ra-live-card__head ra-live-card__head--gate">
       <span>{{ adv ? 'Live Gate Input Envelope' : gateSentence(liveTelemetry) }}</span>
-      <span v-if="adv" id="gate-live-db" class="ra-live-value">{{ live ? `${live.inputEnvDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</span>
-      <span v-if="adv" id="gate-live-gr" class="ra-live-value">{{ live && live.gainReductionDb !== null ? `GR: ${live.gainReductionDb.toFixed(1)} dB` : 'GR: -- dB' }}</span>
-      <span v-if="adv" id="gate-live-state-badge" class="ra-gate-state-pill" :class="stateClass">{{ stateText }}</span>
+      <span v-if="adv" id="ra-gate-live-db" class="ra-live-value">{{ live ? `${live.inputEnvDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</span>
+      <span v-if="adv" id="ra-gate-live-gr" class="ra-live-value">{{ live && live.gainReductionDb !== null ? `GR: ${live.gainReductionDb.toFixed(1)} dB` : 'GR: -- dB' }}</span>
+      <span v-if="adv" id="ra-gate-live-state-badge" class="ra-gate-state-pill" :class="stateClass">{{ stateText }}</span>
     </div>
     <div class="ra-gate-live-track">
-      <div id="gate-live-bar" class="ra-gate-live-fill" :style="places.bar"></div>
+      <div id="ra-gate-live-bar" class="ra-gate-live-fill" :style="places.bar"></div>
       <div
         v-if="adv && places.floor !== null"
-        id="gate-live-floor-marker"
+        id="ra-gate-live-floor-marker"
         class="ra-gate-floor-marker"
         :style="{ left: places.floor }"
         title="Estimated Room Noise Floor"
       ></div>
       <div
         v-if="adv"
-        id="gate-live-eff-close-marker"
+        id="ra-gate-live-eff-close-marker"
         class="ra-gate-eff-marker is-close"
         :style="{ left: places.effectiveClose }"
         title="Effective Guarded Close Threshold"
       ></div>
       <div
         v-if="adv"
-        id="gate-live-eff-open-marker"
+        id="ra-gate-live-eff-open-marker"
         class="ra-gate-eff-marker"
         :style="{ left: places.effectiveOpen }"
         title="Effective Guarded Open Threshold"
       ></div>
-      <div id="gate-live-close-marker" class="ra-gate-close-marker" :style="{ left: `${closePct}%` }" :title="adv ? 'Nominal Close Threshold' : 'The gate closes below this level'"></div>
-      <div id="gate-live-thresh-marker" class="ra-gate-thresh-marker" :style="{ left: `${threshPct}%` }" :title="adv ? 'Nominal Open Threshold' : 'The gate opens above this level'"></div>
+      <div id="ra-gate-live-close-marker" class="ra-gate-close-marker" :style="{ left: `${closePct}%` }" :title="adv ? 'Nominal Close Threshold' : 'The gate closes below this level'"></div>
+      <div id="ra-gate-live-thresh-marker" class="ra-gate-thresh-marker" :style="{ left: `${threshPct}%` }" :title="adv ? 'Nominal Open Threshold' : 'The gate opens above this level'"></div>
     </div>
     <div class="ra-gate-live-foot">
-      <span v-if="adv">Ambient Room Floor: <strong id="gate-live-floor-db">{{ live && live.ambientFloorDbfs !== null ? `${live.ambientFloorDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</strong></span>
+      <span v-if="adv">Ambient Room Floor: <strong id="ra-gate-live-floor-db">{{ live && live.ambientFloorDbfs !== null ? `${live.ambientFloorDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</strong></span>
       <span class="ra-param-name-wrap">
-        <button id="btn-gate-calibrate" type="button" class="ra-btn-gate-calibrate" :disabled="calibration.calibrating" @click="calibrateGateRoomFloor()">
+        <button id="ra-btn-gate-calibrate" type="button" class="ra-btn-gate-calibrate" :disabled="calibration.calibrating" @click="calibrateGateRoomFloor()">
           {{ calibration.calibrating ? 'Stay silent…' : 'Measure room noise (stay silent for 1.5 s)' }}
         </button>
         <RaHelpBtn help-key="gate_room" />

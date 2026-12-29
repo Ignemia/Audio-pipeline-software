@@ -67,16 +67,21 @@ export const reviewHref = ref(compareHash());
 
 export { ALL_CANVAS_NODES, CANONICAL_MAIN_CHAIN } from '../constants/pipelineDefaults';
 
-/** The element id of a node. */
-export function toDomNodeId(canonicalId: string): string {
+/** The name of a node in the saved layout and in saved edges, such as "node-speech-gate". */
+export function toStoredNodeId(canonicalId: string): string {
   if (!canonicalId) return '';
   if (canonicalId.startsWith('node-')) return canonicalId;
   return `node-${canonicalId.replace(/_/g, '-')}`;
 }
 
-/** The node of an element id. */
-export function fromDomNodeId(domId: string): NodeId {
-  const stripped = domId.startsWith('node-') ? domId.slice(5) : domId;
+/** The element id of a node's card. */
+export function nodeElementId(id: NodeId): string {
+  return `ra-${toStoredNodeId(id)}`;
+}
+
+/** The node of a saved name. */
+export function fromStoredNodeId(storedId: string): NodeId {
+  const stripped = storedId.startsWith('node-') ? storedId.slice(5) : storedId;
   return stripped.replace(/-/g, '_') as NodeId;
 }
 

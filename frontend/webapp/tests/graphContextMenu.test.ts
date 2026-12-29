@@ -14,13 +14,13 @@ beforeEach(async () => {
   activeTab.value = 'graph';
   openContextMenu({ kind: 'canvas' }, 10, 10);
   await nextTick();
-  assert.equal(body.findAll('#graph-context-menu').length, 1);
+  assert.equal(body.findAll('#ra-graph-context-menu').length, 1);
 });
 
 test('scrolling closes the menu', async () => {
   firePage(document, 'scroll');
   await nextTick();
-  assert.equal(body.findAll('#graph-context-menu').length, 0);
+  assert.equal(body.findAll('#ra-graph-context-menu').length, 0);
 });
 
 test('another view closes the menu', async () => {
