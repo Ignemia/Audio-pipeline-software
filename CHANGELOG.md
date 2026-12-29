@@ -25,6 +25,11 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - The six voice clips in `tests/samples` are new. Their speech is published under CC BY 4.0 (University of Edinburgh) and
   the noise in them is calculated. The licence of the old clips was unknown; they are still in the Git history.
 
+## The speech gate stays open while you talk (2026-12-29)
+
+- After a short dip in your voice the speech gate could close in the middle of speech. Now an open gate closes only
+  while the detector finds too little speech to keep it open.
+
 ## Clicks on calls (2026-12-29)
 
 - The first **Solo** of a filter with a delay (echo canceller, limiter, AI Denoise) no longer starts with a short silence
