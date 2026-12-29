@@ -292,7 +292,7 @@ class SettingsValueDomainConstants:
         DenoiseParamKeys.STABILITY_MS: ImportFieldDomain.s_FloatRange(
             DenoiseConstants.MIN_STABILITY_MS, DenoiseConstants.MAX_STABILITY_MS
         ),
-        DenoiseParamKeys.DEVICE: ImportFieldDomain.s_Text(),
+        DenoiseParamKeys.DEVICE: ImportFieldDomain.s_Text(pattern=DenoiseConstants.DEVICE_PATTERN),
         DenoiseParamKeys.GPU_PRIORITY: ImportFieldDomain.s_OfEnum(DenoiseGpuPriority),
     }
     EQ_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {

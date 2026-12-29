@@ -1,6 +1,7 @@
 """Immutable description of one accepted value space with parse, bound, and clamp."""
 
 import math
+import re
 from enum import Enum
 
 from src.config.import_domain_messages import ImportDomainMessages
@@ -18,14 +19,16 @@ class ImportFieldDomain:
         maximum: float | None = None,
         members: tuple[object, ...] = (),
         allows_none: bool = False,
+        pattern: str = "",
     ) -> None:
-        """Initialize value domain specification."""
+        """Keep the limits; an empty pattern accepts any text."""
         try:
             self.__m_kind: ImportFieldKind = kind
             self.__m_minimum: float | None = minimum
             self.__m_maximum: float | None = maximum
             self.__m_members: tuple[object, ...] = tuple(members)
             self.__m_allows_none: bool = allows_none
+            self.__m_pattern: str = pattern
         except Exception as exc:
             raise ValueError("Failed to initialize ImportFieldDomain") from exc
         finally:
@@ -78,10 +81,12 @@ class ImportFieldDomain:
             pass
 
     @staticmethod
-    def s_Text(allows_none: bool = False) -> "ImportFieldDomain":
-        """Build a text domain, optionally nullable as active_preset is."""
+    def s_Text(allows_none: bool = False, pattern: str = "") -> "ImportFieldDomain":
+        """Build a text domain; it can allow null, or only text that matches a pattern whole."""
         try:
-            return ImportFieldDomain(kind=ImportFieldKind.STRING, allows_none=allows_none)
+            return ImportFieldDomain(
+                kind=ImportFieldKind.STRING, allows_none=allows_none, pattern=pattern
+            )
         except Exception as exc:
             raise RuntimeError("Failed to construct text domain") from exc
         finally:
@@ -221,12 +226,26 @@ class ImportFieldDomain:
             if self.__m_kind == ImportFieldKind.FLOAT_RANGE:
                 return NumericClampHelper.s_ParseFloat(raw)
             if self.__m_kind == ImportFieldKind.STRING:
-                return raw.strip() if isinstance(raw, str) else None
+                return self.__m_parse_text(raw)
             if self.__m_kind == ImportFieldKind.NUMBER_LIST:
                 return self.__m_parse_number_list(raw)
             if self.__m_kind == ImportFieldKind.TEXT_LIST:
                 return self.__m_parse_text_list(raw)
             return self.__m_parse_member(raw)
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def __m_parse_text(self, raw: object) -> str | None:
+        """Return the text without outer blanks when the domain accepts it."""
+        try:
+            if not isinstance(raw, str):
+                return None
+            text = raw.strip()
+            if self.__m_pattern and not re.fullmatch(self.__m_pattern, text):
+                return None
+            return text
         except Exception:
             return None
         finally:
@@ -355,7 +374,7 @@ class ImportFieldDomain:
                 return ImportDomainMessages.INTEGER_EXPECTED
             if self.__m_kind == ImportFieldKind.BOOL:
                 return ImportDomainMessages.BOOLEAN_EXPECTED
-            if self.__m_kind == ImportFieldKind.STRING:
+            if self.__m_kind == ImportFieldKind.STRING and not self.__m_pattern:
                 return ImportDomainMessages.STRING_EXPECTED
             if self.__m_kind == ImportFieldKind.NUMBER_LIST:
                 return ImportDomainMessages.LIST_EXPECTED
