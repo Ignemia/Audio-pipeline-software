@@ -1,9 +1,7 @@
 """Bounds, defaults, numerical constants, and validation messages for NoiseGateNode."""
 
-import math
-
-from src.dsp_core import DspBaseConstants, TimeUnitConstants
-from src.dsp_math import DspConstants, LevelDetectMode
+from src.dsp_core import DspBaseConstants
+from src.dsp_math import DspUnitConverter, LevelDetectMode
 
 
 class GateConstants:
@@ -48,12 +46,7 @@ class GateConstants:
     MIN_RMS_WINDOW_MS: float = 2.0
     MAX_RMS_WINDOW_MS: float = 50.0
     # Fall of the peak level: that of the RMS level at the default window (noise_gate.md 2.2).
-    PEAK_FALL_DB_PER_S: float = (
-        DspConstants.DB_POWER_FACTOR
-        / math.log(DspConstants.DB_BASE)
-        * TimeUnitConstants.MS_PER_SEC
-        / DEFAULT_RMS_WINDOW_MS
-    )
+    PEAK_FALL_DB_PER_S: float = DspUnitConverter.s_PowerFallDbPerS(DEFAULT_RMS_WINDOW_MS)
 
     # Band the detector listens to (noise_gate.md 2.1): a narrower band ignores more rumble
     # and hiss. The caps keep both edges below the Nyquist frequency.

@@ -81,6 +81,19 @@ class TestUnitConverterAdditions:
         finally:
             pass
 
+    def test_power_fall_is_that_of_a_one_pole_average(self) -> None:
+        """In one second the power average loses as many dB as its coefficients say."""
+        try:
+            left = DspUnitConverter.s_TimeMsToCoeff(500.0, 1)
+            fall_db = DspUnitConverter.s_PowerFallDbPerS(500.0)
+            assert fall_db == pytest.approx(-DspUnitConverter.s_PowerRatioToDb(left))
+            with pytest.raises(RuntimeError):
+                DspUnitConverter.s_PowerFallDbPerS(0.0)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_array_conversions_raise_instead_of_leaving_old_values(self) -> None:
         """A target that cannot take the result is an error, not a silent False."""
         try:

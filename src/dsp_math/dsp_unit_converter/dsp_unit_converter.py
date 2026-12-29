@@ -197,6 +197,17 @@ class DspUnitConverter:
             pass
 
     @staticmethod
+    def s_PowerFallDbPerS(ms: float) -> float:
+        """Return how fast a one-pole power average with time constant ms falls without input."""
+        try:
+            fall_db = DspConstants.DB_POWER_FACTOR / math.log(DspConstants.DB_BASE)  # per constant
+            return fall_db * TimeUnitConstants.MS_PER_SEC / ms
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_PowerFallDbPerS failed") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_MsToHops(time_ms: float, sample_rate: int, hop_samples: int) -> float:
         """Return a time in processing hops without rounding; 0.0 without a rate or a hop."""
         try:
