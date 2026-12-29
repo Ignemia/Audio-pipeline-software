@@ -1,6 +1,8 @@
 """Loads speech detectors off the DSP thread and swaps them in on it."""
 
 from src.dsp_core import (
+    AudioNode,
+    DspLog,
     IVoiceActivitySource,
     IVoiceModelHost,
     ServiceResult,
@@ -11,6 +13,7 @@ from src.dsp_graph.i_node_graph_view import INodeGraphView
 from src.dsp_graph.prepared_voice_model import PreparedVoiceModel
 from src.dsp_graph.voice_model_reloader.constants import (
     MSG_LOADED,
+    MSG_PREPARE_FAILED,
     MSG_RELOAD_FAILED,
     MSG_UNUSED,
 )
@@ -46,18 +49,25 @@ class VoiceModelReloader:
         """Off the DSP thread: load a detector for every source configured for backend.
 
         Cached solo clones are included, so solo and output use the same detector (KD-034).
+        A node that fails is logged and listed without a detector, so m_reload reports it.
         """
         try:
             prepared: list[PreparedVoiceModel] = []
             for node in [*self.m_get_sources(), *self.__m_shadow_pool.m_get_nodes()]:
                 if not isinstance(node, IVoiceModelHost):
                     continue
-                detector = node.m_prepare_vad_model(backend)
+                try:
+                    detector = node.m_prepare_vad_model(backend)
+                except Exception as exc:
+                    node_id = node.m_get_node_id() if isinstance(node, AudioNode) else ""
+                    DspLog.s_Error(MSG_PREPARE_FAILED, node_id, exc=exc)
+                    prepared.append(PreparedVoiceModel(node, None))
+                    continue
                 if detector is not None:
                     prepared.append(PreparedVoiceModel(node, detector))
             return prepared
-        except Exception:
-            return []
+        except Exception as exc:  # an empty list would read as "no speech gate uses it"
+            raise RuntimeError(MSG_PREPARE_FAILED) from exc
         finally:
             pass
 

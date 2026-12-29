@@ -29,6 +29,7 @@ class GraphConstants:
     MSG_RATE_REFUSED: str = "A node did not take the new sample rate"
     MSG_RATE_REFUSED_BY: str = "Without the new sample rate: {names}"
     PART_SOLO_CLONES: str = "solo clones"
+    MSG_PREVIEW_NOT_PREPARED: str = "A node copy for the preview could not be prepared"
     MSG_NO_FAULT_SUMMARY: str = "The failures of the nodes could not be summed up"
     MSG_WORKER_NOT_STARTED: str = "The background worker of a node did not start"
     MSG_WORKER_NOT_STOPPED: str = "The background worker of a node did not stop"

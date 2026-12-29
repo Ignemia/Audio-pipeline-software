@@ -7,7 +7,7 @@ from src.dsp_core import IPreparedVoiceDetector, IVoiceModelHost
 
 @dataclass(frozen=True, eq=False)
 class PreparedVoiceModel:
-    """The detector and the node it was loaded for."""
+    """The detector and the node it was loaded for; no detector: the loading failed."""
 
     m_host: IVoiceModelHost
-    m_detector: IPreparedVoiceDetector
+    m_detector: IPreparedVoiceDetector | None

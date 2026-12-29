@@ -190,8 +190,8 @@ class AudioPipelineService:
         """Off the DSP thread: load a detector for every source configured for backend."""
         try:
             return self.__m_voice_models.m_prepare(backend)
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError(f"The speech detectors could not be prepared: {exc}") from exc
         finally:
             pass
 

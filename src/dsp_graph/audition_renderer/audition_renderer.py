@@ -109,7 +109,8 @@ class AuditionRenderer:
                 fading = self.__m_resolve_audition_chain(plan, self.__m_prev_selection)
             table = self.__m_shadow_pool.m_get_outgoing()  # current after the switch
             return table.m_prepare_clones(incoming, playing=fading)
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Error(GraphConstants.MSG_PREVIEW_NOT_PREPARED, exc=exc)
             return False
         finally:
             pass

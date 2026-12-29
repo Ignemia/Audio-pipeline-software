@@ -4,6 +4,7 @@ import threading
 
 from src.dsp_core import AudioNode, DspLog, IAsyncWorkerNode
 from src.dsp_graph.graph_constants import GraphConstants
+from src.dsp_graph.node_worker_supervisor import NodeWorkerSupervisor
 from src.dsp_graph.shadow_slot import ShadowSlot
 
 
@@ -134,23 +135,27 @@ class ShadowCloneTable:
 
         Both can load a model, so the DSP thread must find them done. It renders the clones of
         playing at this moment and keeps those in sync itself, so they are left alone.
+        False, with a log line that names the node and the reason, when one is not ready.
         """
+        node_id = ""
         try:
             with self.__m_build_lock:
                 for primary in wanted:
                     if primary in playing:
                         continue
+                    node_id = primary.m_get_node_id()
                     slot = self.__m_ensure_slot(primary, retry_failed=True)
                     clone = slot.m_get_node()
                     if (
                         isinstance(primary, IAsyncWorkerNode)
                         and isinstance(clone, IAsyncWorkerNode)
                         and primary.m_is_async_worker_running()
-                        and clone.m_start_async_worker().m_is_err()
+                        and NodeWorkerSupervisor.s_StartAll((clone,)) == 0  # logs why
                     ):
                         return False
             return True
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Error(GraphConstants.MSG_PREVIEW_NOT_PREPARED, node_id, exc=exc)
             return False
         finally:
             pass
