@@ -12,6 +12,7 @@ from src.dsp_math import (
     CascadedBoxSmoother,
     CircularDelayLine,
     DcBlockerFilter,
+    DspPrimitiveConstants,
     DspUnitConverter,
     FftEngine,
     FilterKind,
@@ -92,41 +93,45 @@ class TestSmokeDspMath:
         try:
             clip = SmokeSignals.s_Vocal()
             stft = StftFrameProcessor()
-            hop = stft.m_get_hop_size()
+            hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
             recon = np.zeros(hop, dtype=np.float32)
-            energy_in = energy_out = 0.0
+            pieces: list[np.ndarray] = []
             for idx in range(0, hop * 200, hop):
                 spec = stft.m_analyze_block(clip[idx : idx + hop])
                 stft.m_synthesize_block(spec, recon)
-                if idx >= hop * SmokeConstants.STFT_SKIP_BLOCKS:
-                    energy_in += float(np.sum(np.square(clip[idx : idx + hop])))
-                    energy_out += float(np.sum(np.square(recon)))
-            assert energy_in > 0 and abs(energy_out / energy_in - 1.0) < 0.5
+                pieces.append(recon.copy())
+            rebuilt = np.concatenate(pieces)
+            delay = DspPrimitiveConstants.DEFAULT_STFT_SIZE - hop
+            first = hop * SmokeConstants.STFT_SKIP_BLOCKS
+            np.testing.assert_allclose(
+                rebuilt[first:],
+                clip[first - delay : rebuilt.shape[0] - delay],
+                atol=SmokeConstants.STFT_TOL,
+            )
             x = clip[:512]
             np.testing.assert_allclose(
                 FftEngine.s_Irfft(FftEngine.s_Rfft(x, n=512), n=512), x, atol=1e-5
             )
             assert abs(float(WindowFactory.s_HannPeriodic(512)[0])) < 1e-12
             down = StreamingResampler(SmokeConstants.RATE, SmokeConstants.LOW_RATE)
+            block = SmokeConstants.RESAMPLE_BLOCK
             low = np.concatenate(
-                [down.m_process(clip[i : i + 480]) for i in range(0, clip.shape[0] - 480, 480)]
+                [down.m_process(clip[i : i + block]) for i in range(0, clip.shape[0], block)]
             )
-            expected = clip.shape[0] // 3
-            assert (
-                abs(low.shape[0] - expected) < SmokeConstants.RESAMPLE_RATIO_TOL * 100
-                and np.isfinite(low).all()
-            )
+            ratio = SmokeConstants.RATE // SmokeConstants.LOW_RATE
+            low_block = block // ratio
+            assert abs(low.shape[0] - clip.shape[0] // ratio) <= low_block
+            assert np.isfinite(low).all()
             up = StreamingResampler(SmokeConstants.LOW_RATE, SmokeConstants.RATE)
             back = np.concatenate(
-                [up.m_process(low[i : i + 160]) for i in range(0, low.shape[0] - 160, 160)]
+                [up.m_process(low[i : i + low_block]) for i in range(0, low.shape[0], low_block)]
             )
-            assert (
-                abs(
-                    Smoke_Rms_Db(back[SmokeConstants.RATE :])
-                    - Smoke_Rms_Db(clip[SmokeConstants.RATE : back.shape[0]])
-                )
-                < 6.0
+            assert abs(back.shape[0] - clip.shape[0]) <= block
+            common = min(back.shape[0], clip.shape[0])
+            level_change = Smoke_Rms_Db(back[SmokeConstants.RATE : common]) - Smoke_Rms_Db(
+                clip[SmokeConstants.RATE : common]
             )
+            assert abs(level_change) <= SmokeConstants.ROUNDTRIP_RMS_TOL_DB, level_change
             framer = AudioHopFramer(hop_size=SmokeConstants.STFT_HOP)
             framer.m_push_pair(clip[:512], clip[:512], 512)
             a = np.zeros(SmokeConstants.STFT_HOP, dtype=np.float32)

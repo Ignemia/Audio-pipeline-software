@@ -9,6 +9,8 @@ class EngineCommandTestConstants:
     INJECT_BLOCKS: int = 12
     FAILING_BLOCKS: int = 3
     WAIT_S: float = 5.0
+    # For the DSP worker to get through a few blocks; long only when something is wrong.
+    WORKER_WAIT_S: float = 20.0
     POLL_S: float = 0.002
     FEED_SLEEP_S: float = 0.0005
     COMMAND_TIMEOUT_S: float = 3.0

@@ -67,7 +67,7 @@ class FakeEngineStatusView:
         finally:
             pass
 
-    def m_is_loopback_armed(self) -> bool:
+    def m_is_loopback_wanted(self) -> bool:
         """Return the scripted loopback state."""
         try:
             return self.m_loopback

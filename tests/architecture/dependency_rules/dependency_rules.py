@@ -29,11 +29,30 @@ class DependencyRules:
                 "src.win32",
             }
         ),
-        "src.dsp_graph": frozenset({"src.dsp_core", "src.dsp_math"}),
+        "src.dsp_graph": frozenset({"src.dsp_core", "src.dsp_math", "src.PackageInfoBase"}),
         "src.dsp_cli": frozenset({"src.dsp_core", "src.dsp_math", "src.dsp_nodes"}),
     }
+    # Host code may import every library, but reaches nodes only through NodeRegistry.
+    HOST_PATHS: tuple[str, ...] = (
+        "main.py",
+        "src/api",
+        "src/app",
+        "src/app_metadata",
+        "src/audio",
+        "src/config",
+        "src/diagnostics",
+        "src/hardware",
+        "src/mcp",
+        "src/package_info_base",
+        "src/scripting",
+        "src/version_constants",
+        "src/visualizer",
+    )
+    # Code that is not part of the app: nothing under src may import it.
+    OUTSIDE_THE_APP: frozenset[str] = frozenset({"tools", "tests", "installer", "main"})
     SHARED_NODE_PACKAGES: dict = {
         "mic_input": ("io_common",),
+        "passthrough": ("io_common",),
         "virtual_output": ("io_common",),
     }
     TOP_LEVEL_NODE_COMPOSITION: frozenset = frozenset(

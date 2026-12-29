@@ -6,9 +6,7 @@ class GeometryFadeTestConstants:
 
     RATE: int = 48000
     LOW_RATE: int = 8000
-    FADE_MS: float = 1.0
-    RAMP_SAMPLES: int = 48
-    LOW_RATE_RAMP_SAMPLES: int = 8
-    MIN_FADE_RAMP_SAMPLES: int = 24
-    HALF_RAMP_SAMPLES: int = 24
+    RAMP_SAMPLES: int = 240
+    LOW_RATE_RAMP_SAMPLES: int = 40
+    HALF_RAMP_SAMPLES: int = 120
     TOL: float = 1e-6

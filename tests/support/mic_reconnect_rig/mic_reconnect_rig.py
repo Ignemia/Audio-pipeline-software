@@ -4,10 +4,14 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from src.api import InputReconnectPass
-from src.audio import AudioEngineService, DeviceDiscoveryService
+from src.audio import (
+    AudioDeviceInfo,
+    AudioEngineService,
+    DeviceDiscoveryService,
+    InputReconnectPass,
+)
 from src.config import InMemorySettingsRepository, PipelineStateStoreService
-from src.dsp_graph import AudioGraphService
+from src.dsp_core import ServiceResult
 from tests.support.engine_stack import EngineStack
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
@@ -26,16 +30,21 @@ class MicReconnectRig:
             self.m_discovery: DeviceDiscoveryService = DeviceDiscoveryService(
                 backend=self.m_backend
             )
-            self.m_discovery.m_scan_devices(force_refresh=False)
+            self.m_discovery.m_scan_devices()
             self.m_store: PipelineStateStoreService = PipelineStateStoreService(
-                repository=InMemorySettingsRepository(), graph=AudioGraphService()
+                repository=InMemorySettingsRepository()
             )
             self.m_refresh_calls: int = 0
             self.m_shut_down: bool = False
             self.m_pass: InputReconnectPass = InputReconnectPass(
                 engine=self.m_engine,
                 discovery=self.m_discovery,
-                state_store=self.m_store,
+                get_saved_mic_name=lambda: self.m_store.m_get_document_snapshot()
+                .m_get_global_settings()
+                .m_get_input_device_name(),
+                get_saved_host_api=lambda: self.m_store.m_get_document_snapshot()
+                .m_get_global_settings()
+                .m_get_input_device_host_api(),
                 run_refresh=self.__m_run_refresh,
                 is_shut_down=lambda: self.m_shut_down,
                 write_lock=threading.RLock(),
@@ -49,8 +58,10 @@ class MicReconnectRig:
         finally:
             pass
 
-    def __m_run_refresh(self, scan_devices: Callable[[], object]) -> object:
-        """Count refreshes and run the scan, like OutputRoutingController.m_run_refresh."""
+    def __m_run_refresh(
+        self, scan_devices: Callable[[], ServiceResult[list[AudioDeviceInfo]]]
+    ) -> ServiceResult[list[AudioDeviceInfo]]:
+        """Count refreshes and run the scan, like OutputRoutingService.m_run_refresh."""
         try:
             self.m_refresh_calls += 1
             return scan_devices()
@@ -97,7 +108,6 @@ class MicReconnectRig:
             }
             self.m_backend.m_devices = [spacer, *self.__m_mic_rows, *self.m_backend.m_devices]
             new_idx = 2  # spacer 0, MME mic 1, WASAPI mic 2
-            self.m_backend.m_supported_map[new_idx] = {48000, 44100}
             return new_idx
         except Exception:
             raise

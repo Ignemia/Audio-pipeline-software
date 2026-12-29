@@ -1,12 +1,15 @@
 """Payload comparison helpers shared by M12 dynamics API tests."""
 
+from http import HTTPStatus
+
 import pytest
 
 from src.config import SettingsJsonKeys
-from src.dsp_nodes.compressor import CompressorConstants, CompressorDetectMode, CompressorParamKeys
+from src.dsp_math import LevelDetectMode
+from src.dsp_nodes.compressor import CompressorConstants, CompressorParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
+from tests.support.api_harness import ApiHarness
 from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 
 class NodeApiAsserts:
@@ -27,7 +30,7 @@ class NodeApiAsserts:
                 CompressorParamKeys.WHISPER_BOOST: CompressorConstants.DEFAULT_WHISPER_BOOST_DB,
                 CompressorParamKeys.YELL_TAME: CompressorConstants.DEFAULT_YELL_TAME_PCT,
                 CompressorParamKeys.TARGET_VOL: CompressorConstants.DEFAULT_TARGET_VOL_DB,
-                CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
+                CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
                 CompressorParamKeys.RMS_WINDOW_MS: CompressorConstants.DEFAULT_RMS_WINDOW_MS,
                 CompressorParamKeys.SIDECHAIN_HPF_HZ: CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ,
                 CompressorParamKeys.AUTO_RELEASE: CompressorConstants.DEFAULT_AUTO_RELEASE,
@@ -75,11 +78,11 @@ class NodeApiAsserts:
             pass
 
     @classmethod
-    def c_NodeParams(cls, h: M11GateApiHarness, path: str) -> dict[str, object]:
+    def c_NodeParams(cls, h: ApiHarness, path: str) -> dict[str, object]:
         """Read back the live parameter dictionary of one node."""
         try:
             code, resp = h.m_request_json("GET", path)
-            assert code == CompLimiterApiConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             data = resp[CompLimiterApiConstants.DATA]
             assert isinstance(data, dict)
             params = data[SettingsJsonKeys.PARAMS]

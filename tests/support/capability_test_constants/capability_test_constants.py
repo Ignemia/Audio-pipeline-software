@@ -10,6 +10,3 @@ class CapabilityTestConstants:
     CAL_NOISE_RMS: float = 0.006
     CAL_SEED: int = 5
     CUSTOM_DEVICE: str = "speakers-xyz"
-    HOST_DIRS: tuple = ("src/api", "src/config", "src/audio", "src/visualizer")
-    NODE_PACKAGE: str = "src.dsp_nodes"
-    NODE_CLASS_SUFFIX: str = "Node"

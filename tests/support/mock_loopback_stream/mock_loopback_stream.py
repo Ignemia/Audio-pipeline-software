@@ -1,19 +1,25 @@
 """Deterministic speaker packet source for loopback thread and drift tests."""
 
+import time
+
 import numpy as np
 
-from src.audio import ILoopbackStream
+from src.audio import LoopbackPacket
+from tests.support.base_loopback_stream import BaseLoopbackStream
 
 
-class MockLoopbackStream(ILoopbackStream):
+class MockLoopbackStream(BaseLoopbackStream):
     """Deterministic speaker packet source for loopback thread & drift tests."""
 
-    def __init__(self, sample_rate: int = 48000) -> None:
-        """Initialize mock loopback packet queue."""
+    def __init__(
+        self, sample_rate: int = 48000, period_frames: int = 480, can_start: bool = True
+    ) -> None:
+        """Start with an empty packet queue and the period of a real 48 kHz speaker."""
         try:
+            super().__init__(can_start)
             self.m_sample_rate: int = sample_rate
+            self.__m_period_frames: int = period_frames
             self.__m_packets: list[tuple[np.ndarray, bool]] = []
-            self.__m_started: bool = False
         except Exception:
             raise
         finally:
@@ -29,36 +35,6 @@ class MockLoopbackStream(ILoopbackStream):
         finally:
             pass
 
-    def m_start(self) -> bool:
-        """Mark mock loopback stream started."""
-        try:
-            self.__m_started = True
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_stop(self) -> bool:
-        """Mark mock loopback stream stopped."""
-        try:
-            self.__m_started = False
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_close(self) -> bool:
-        """Close mock loopback stream."""
-        try:
-            self.__m_started = False
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
     def m_get_native_sample_rate(self) -> int:
         """Return configured native stream sample rate."""
         try:
@@ -68,13 +44,24 @@ class MockLoopbackStream(ILoopbackStream):
         finally:
             pass
 
-    def m_read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
+    def m_get_device_period_frames(self) -> int:
+        """Return the emulated WASAPI period in frames."""
+        try:
+            return self.__m_period_frames
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_take_packet(self, max_frames: int) -> LoopbackPacket:
         """Pop oldest queued packet truncated to ``max_frames``."""
         try:
             if not self.__m_packets:
-                return (np.zeros(0, dtype=np.float32), True)
+                empty = np.zeros(0, dtype=np.float32)
+                return LoopbackPacket(empty, m_arrival_s=time.perf_counter())
             pkt, silent = self.__m_packets.pop(0)
-            return (pkt[:max_frames], silent)
+            now = time.perf_counter()
+            return LoopbackPacket(pkt[:max_frames], m_is_silent=silent, m_arrival_s=now)
         except Exception:
             raise
         finally:

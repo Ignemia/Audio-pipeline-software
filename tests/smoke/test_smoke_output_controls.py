@@ -61,11 +61,16 @@ class TestSmokeOutputControls:
             clip = (SmokeSignals.s_Vocal().copy() * DspUnitConverter.s_DbToLinear(18.0)).astype(
                 np.float32
             )
-            limiter = SafetyLimiter(sample_rate=SmokeConstants.RATE, ceiling_db=-1.0)
+            ceiling = DspUnitConverter.s_DbToLinear(SmokeConstants.LIMITER_CEILING_DB)
+            assert float(np.max(np.abs(clip))) > ceiling
+            limiter = SafetyLimiter(
+                sample_rate=SmokeConstants.RATE, ceiling_db=SmokeConstants.LIMITER_CEILING_DB
+            )
             for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
                 blk = clip[idx : idx + SmokeConstants.BLOCK]
                 assert limiter.m_process_inplace(blk, blk.shape[0]) is True
             assert np.isfinite(clip).all()
+            assert float(np.max(np.abs(clip))) <= ceiling + SmokeConstants.LIMITER_PEAK_TOL
             assert limiter.m_get_last_output_true_peak_dbtp() <= -1.0 + 0.05
         except Exception:
             raise

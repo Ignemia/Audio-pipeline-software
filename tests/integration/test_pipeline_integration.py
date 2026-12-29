@@ -4,9 +4,11 @@ import numpy as np
 import pytest
 
 from src.config import RuntimeEnvironmentMode
+from src.dsp_core import NodeIds
 from src.dsp_math import LevelMeter
 from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode
+from src.dsp_nodes.eq import EqNode, EqParamKeys
 from src.dsp_nodes.gate import NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode
 from src.dsp_nodes.limiter import PeakLimiterNode
@@ -52,9 +54,12 @@ class TestFullPipeline:
         try:
             mic = Scenario.s_Mic()
             ref = Scenario.s_Reference()[: mic.shape[0]]
+            curve: dict[str, object] = {EqParamKeys.GAINS: IntegrationConstants.EQ_GAINS}
             pipeline_out, _ = Integration_Run_Pipeline(
-                RuntimeEnvironmentMode.IMPLEMENTED_ONLY, mic, ref
+                RuntimeEnvironmentMode.IMPLEMENTED_ONLY, mic, ref, {NodeIds.EQ: curve}
             )
+            equalizer = EqNode(sample_rate=IntegrationConstants.RATE)
+            assert equalizer.m_apply_parameter_batch(curve).m_is_ok()
             chain = Integration_Run_Node(
                 MicInputNode(sample_rate=IntegrationConstants.RATE), mic
             )
@@ -70,6 +75,7 @@ class TestFullPipeline:
             chain = Integration_Run_Node(
                 SpeechGateNode(sample_rate=IntegrationConstants.RATE), chain
             )
+            chain = Integration_Run_Node(equalizer, chain)
             chain = Integration_Run_Node(
                 PeakLimiterNode(sample_rate=IntegrationConstants.RATE), chain
             )

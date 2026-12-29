@@ -1,20 +1,30 @@
 """AudioEngineService test stack wired to ProbeNode and MockAudioStreamFactory."""
 
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
+import pytest
 
-from src.api import BrowserAudioStreamService
-from src.audio import AudioEngineConfig, AudioEngineService, DualTrackRecorderService
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineConstants,
+    AudioEngineService,
+    BrowserAudioStreamService,
+    DualTrackRecorderService,
+    LoopbackReferenceService,
+)
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 from tests.support.mock_managed_stream import MockManagedStream
 from tests.support.probe_node import ProbeNode
+from tests.support.tone_generator import ToneGenerator
 
 
 class EngineStack:
@@ -35,14 +45,38 @@ class EngineStack:
                 ]
             )
             self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()
+            self.m_browser: BrowserAudioStreamService = BrowserAudioStreamService(chunk_frames=256)
             self.m_engine: AudioEngineService = AudioEngineService(
                 pipeline=AudioPipelineService(graph_service=graph),
                 telemetry=TelemetryCollectorService(),
-                browser_stream=BrowserAudioStreamService(chunk_frames=256),
-                recorder=DualTrackRecorderService(storage_dir=tmp_path),
+                browser_stream=self.m_browser,
+                recorder=DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None),
+                loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
                 stream_factory=self.m_factory,
-                config=AudioEngineConfig(input_device_index=1),
+                config=AudioEngineConfig(m_input_device_index=1),
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_StartGated(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gate: threading.Event
+    ) -> "EngineStack":
+        """Start an engine whose worker is held inside its first block by ``gate``."""
+        try:
+            monkeypatch.setattr(
+                AudioEngineConstants,
+                "STOP_JOIN_TIMEOUT_S",
+                EngineCommandTestConstants.SHORT_JOIN_S,
+            )
+            stack = EngineStack(tmp_path)
+            stack.m_probe.m_gate = gate
+            assert stack.m_engine.m_start().m_is_ok()
+            stack.m_stream().m_inject_samples(stack.m_block(0))
+            assert stack.m_probe.m_entered.wait(EngineCommandTestConstants.WAIT_S)
+            return stack
         except Exception:
             raise
         finally:
@@ -62,12 +96,12 @@ class EngineStack:
     def m_block(self, index: int) -> np.ndarray:
         """Synthesize deterministic mono sine block for block index ``index``."""
         try:
-            t = (
-                np.arange(EngineCommandTestConstants.BLOCK)
-                + index * EngineCommandTestConstants.BLOCK
-            ) / EngineCommandTestConstants.SAMPLE_RATE
-            tone = EngineCommandTestConstants.TONE_AMP * np.sin(
-                2 * np.pi * EngineCommandTestConstants.TONE_HZ * t
+            tone = ToneGenerator.s_Sine(
+                EngineCommandTestConstants.TONE_HZ,
+                EngineCommandTestConstants.BLOCK,
+                EngineCommandTestConstants.SAMPLE_RATE,
+                EngineCommandTestConstants.TONE_AMP,
+                first=index * EngineCommandTestConstants.BLOCK,
             )
             return tone.astype(np.float32).reshape(-1, 1)
         except Exception:
