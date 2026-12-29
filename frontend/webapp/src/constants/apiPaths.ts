@@ -1,7 +1,6 @@
 // The addresses of the app's server, the counterpart of the route constants of src/api.
 
 export const API_PATHS = {
-  audioLoopback: '/api/audio/loopback',
   audition: '/api/audition',
   denoiseStatus: '/api/denoise/status',
   devices: '/api/devices',

@@ -7,7 +7,6 @@ import { deviceText } from '../../workstation/deviceText';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle, handleAecStrengthInput } from '../../workstation/wsPopup';
 import { bridge } from '../../workstation/wsState';
-import { syncLoopbackDevice } from '../../workstation/wsSync';
 import AecDiagCard from './AecDiagCard.vue';
 import HelpBtn from './HelpBtn.vue';
 import ParamSlider from './ParamSlider.vue';
@@ -31,13 +30,6 @@ const refOptions = computed(() =>
     return { id, label: deviceText(String(dev.name || id), Number(dev.sample_rate), dev.is_default) };
   })
 );
-
-/** Take the picked speaker as the reference of the echo canceller. */
-function onRefDevice(ev: Event): void {
-  const v = inputValue(ev);
-  props.nodeState.refDevice = v;
-  void syncLoopbackDevice(v, settings.value.cancelSpeakerLoop);
-}
 
 /** A time in milliseconds with its unit. */
 const formatMs = (value: number): string => `${value} ms`;
@@ -134,7 +126,7 @@ const suppressionSliders = computed(() => [
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Speaker Loopback Reference Device</span><HelpBtn help-key="aec_ref_device" /></span>
           </div>
-          <select v-select-face aria-label="Speaker Loopback Reference Device" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="onRefDevice">
+          <select v-select-face aria-label="Speaker Loopback Reference Device" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="nodeState.refDevice = inputValue($event)">
             <option :value="DEFAULT_SPEAKER_ID" :selected="refDev === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>
             <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
             <option v-if="bridge.playbackProblem" disabled>{{ bridge.playbackProblem }}</option>
@@ -188,7 +180,7 @@ const suppressionSliders = computed(() => [
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Speaker Loopback Endpoint</span><HelpBtn help-key="aec_ref_device" /></span>
           </div>
-          <select v-select-face aria-label="Speaker Loopback Endpoint" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="onRefDevice">
+          <select v-select-face aria-label="Speaker Loopback Endpoint" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="nodeState.refDevice = inputValue($event)">
             <option :value="DEFAULT_SPEAKER_ID" :selected="refDev === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>
             <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
             <option v-if="bridge.playbackProblem" disabled>{{ bridge.playbackProblem }}</option>

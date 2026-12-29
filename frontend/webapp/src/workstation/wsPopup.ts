@@ -1,7 +1,7 @@
 // Node popup controller: open, apply and cancel with snapshot, Basic and Advanced mode, presets,
 // bypass, toggle chips, echo canceller, compressor and limiter macro handlers, help popover.
 import type { HelpKey } from '../constants/clarifications';
-import { DEFAULT_SPEAKER_ID, NODE_CATALOG_META } from '../constants/pipelineDefaults';
+import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import { NODE_PRESETS } from '../constants/nodePresets';
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
@@ -17,7 +17,7 @@ import { showToast } from './toast';
 import { loadEqLibrary } from './eqPresetStore';
 import {
   cancelNodePreview, markPresetCustom, refreshEqResponse, saveGlobalSettingsAndSay, scheduleNodePreview,
-  syncGlobalSettings, syncLoopbackDevice, syncNodeParams,
+  syncGlobalSettings, syncNodeParams,
 } from './wsSync';
 import { adoptMicrophone, bridge, deepCopy, globalState, isNodeLocked, nodeStates, popup, ui } from './wsState';
 import { adoptBufferSize, burstPlayer } from './wsTransport';
@@ -160,15 +160,7 @@ export function applyPopupToggle(key: string, value: unknown): boolean {
   if (popup.nodeType) queueToggle(popup.nodeType, nodeState, key, value);
   else nodeState[key] = value;
   setNodeConfigMode(popup.configMode); // draws the dialog again
-  if (popup.nodeType) {
-    cancelNodePreview();
-    if (popup.nodeType === 'aec' && key === 'cancelSpeakerLoop') {
-      // In the basic view a strength of zero switches the canceller off.
-      const strength = Number(nodeState.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT);
-      const isOffByStrength = popup.configMode !== 'adv' && strength <= 0;
-      void syncLoopbackDevice(String(nodeState.refDevice || DEFAULT_SPEAKER_ID), Boolean(value) && !isOffByStrength);
-    }
-  }
+  if (popup.nodeType) cancelNodePreview();
   return true;
 }
 

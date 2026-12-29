@@ -1,9 +1,9 @@
 // Switches and saves of one node dialog, while the app is slow to answer or refuses (KD-038, 048, 051, 058).
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, holdNext, resetPage, sentTo, settle } from './appHarness.ts';
+import { answers, holdNext, resetPage, sentTo, settle, writes } from './appHarness.ts';
 
-const { bridge, nodeStates, popup } = await import('../src/workstation/wsState.ts');
+const { bridge, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { applyNodePopup, applyPopupToggle, cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { PREVIEW_DEBOUNCE_MS, syncNodeParams } = await import('../src/workstation/wsSync.ts');
 
@@ -123,6 +123,30 @@ test('two saves of one node go out in call order when the first answer is slow',
   answerFirst({ isRefused: true });
   assert.deepEqual(await Promise.all([first, second]), [false, true]);
   assert.deepEqual(sentValues('thresh'), [-20, -10]);
+});
+
+test('switching the echo canceller sends only the node; the app decides about the speaker capture', async () => {
+  cancelNodePopup();
+  await settle();
+  openNodePopup('aec');
+  await settle();
+  resetPage();
+  applyPopupToggle('cancelSpeakerLoop', false);
+  applyPopupToggle('cancelSpeakerLoop', true);
+  await settle();
+  assert.deepEqual(writes().map(({ method, path }) => `${method} ${path}`), ['PUT /api/nodes/aec', 'PUT /api/nodes/aec']);
+});
+
+test('what failed beside a change is told once, and again after it was fine', async () => {
+  const warning = 'The speakers cannot be captured.';
+  const told: string[] = [];
+  for (const data of [{ warning }, { warning }, {}, { warning }]) {
+    ui.toast.message = '';
+    answers['PUT /api/nodes/aec'] = { data };
+    assert.equal(await syncNodeParams('aec', nodeStates.aec, true), true, 'the change itself is in use');
+    told.push(ui.toast.message);
+  }
+  assert.deepEqual(told, [warning, '', '', warning]);
 });
 
 test('a save that never gets an answer does not stop the next one', async () => {

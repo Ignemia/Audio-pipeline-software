@@ -50,9 +50,10 @@ class TestFailedSideResultsApi:
             code, reply = h.m_request_json(method, path, payload)
 
             assert code == 200, reply
-            assert ControllerConstants.WARN_SPEAKER_CAPTURE.format("no speakers") in str(
-                reply["message"]
-            )
+            warning = ControllerConstants.WARN_SPEAKER_CAPTURE.format("no speakers")
+            assert warning in str(reply["message"])
+            if path == "/api/nodes/aec":  # the page shows it in a toast
+                assert reply["data"]["warning"] == warning
         except Exception:
             raise
         finally:

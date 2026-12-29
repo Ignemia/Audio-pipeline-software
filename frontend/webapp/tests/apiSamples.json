@@ -370,11 +370,6 @@
     "data": {"node_id": "gate", "params": {}}
   },
   "POST /api/nodes/gate/calibrate": {"needs": [], "body": {}, "data": {"calibrating": true, "duration_ms": 1500}},
-  "POST /api/audio/loopback": {
-    "needs": [],
-    "body": {"device_id": "default", "enabled": true},
-    "data": {"enabled": true, "endpoint_id": "default"}
-  },
   "POST /api/audition": {
     "needs": ["selected_node_ids"],
     "body": {"selected_node_ids": ["input"], "mode": "multi"},

@@ -1,14 +1,14 @@
 // Persistence calls: global, layout and full snapshot sync, graph edges, node settings,
-// debounced live preview, loopback switching and gate room calibration.
+// debounced live preview and gate room calibration.
 import { API_PATHS } from '../constants/apiPaths';
 import { ref } from 'vue';
 import { CALIBRATION_DONE, CALIBRATION_FAILURES, CALIBRATION_RUNNING, CALIBRATION_UNFINISHED, GateUiConstants } from '../constants/gateUiConstants.ts';
 import { CUSTOM_PRESET_ID } from '../constants/overarchingPresets';
-import { DEFAULT_SPEAKER_ID, NODE_CATALOG_META } from '../constants/pipelineDefaults';
+import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { GATE_TELEMETRY } from '../constants/telemetryKeys';
 import { APP_NOT_RUNNING_TOAST, NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import type { GraphEdge, InputPortRole, NodeBaseState, NodeId } from '../types/pipeline';
-import { num, numOrNull, record } from './apiValues';
+import { num, numOrNull, record, text } from './apiValues';
 import { createThrottle } from './eqThrottle';
 import { parseResponse, type EqResponse } from './eqView';
 import { restoreUnlessSaved } from './savedChange';
@@ -240,6 +240,14 @@ export async function syncGraphEdges(
   });
 }
 
+const toldWarnings = new Map<NodeId, string>();
+
+/** Say what went wrong beside a change that is in use; once, not again with every step of a slider. */
+function tellWarning(nodeId: NodeId, warning: string): void {
+  if (warning && warning !== toldWarnings.get(nodeId)) showToast(warning, 'error', TOAST_LONG_MS);
+  toldWarnings.set(nodeId, warning);
+}
+
 /** Send the values of one node. */
 async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Promise<boolean> {
   try {
@@ -248,7 +256,9 @@ async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Pro
       showToast(`${NODE_CATALOG_META[nodeId].title} was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
-    if (nodeId === 'eq') takeEqResponse(dataOf(res));
+    const data = dataOf(res);
+    tellWarning(nodeId, text(data?.warning));
+    if (nodeId === 'eq') takeEqResponse(data);
     return true;
   } catch {
     return body.preview ? tellPreviewUnanswered() : tellChangeLost();
@@ -331,21 +341,6 @@ export function scheduleNodePreview(nodeId: NodeId | null, stateObj: NodeBaseSta
     sendPreview(nodeId, snapshot);
   }, PREVIEW_DEBOUNCE_MS);
   return true;
-}
-
-/** Choose the speaker the echo canceller listens to. */
-export async function syncLoopbackDevice(deviceId: string, enabled = true): Promise<boolean> {
-  if (!bridge.online) return false;
-  try {
-    const res = await apiCall('POST', API_PATHS.audioLoopback, { device_id: deviceId || DEFAULT_SPEAKER_ID, enabled: Boolean(enabled) });
-    if (!isSuccess(res)) {
-      showToast(`The speaker for the echo cancellation was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error');
-      return false;
-    }
-    return true;
-  } catch {
-    return tellChangeLost();
-  }
 }
 
 /** What the gate says once its calibration is over, or null if it does not end. */

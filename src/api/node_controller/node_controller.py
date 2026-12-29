@@ -151,7 +151,10 @@ class NodeController(BaseApiController):
             data = answer.m_get_data()
             if data is None or captured.m_is_ok():
                 return answer
-            return ServiceResult.s_Ok(data, self.m_add_warnings(answer.m_get_message(), captured))
+            return ServiceResult.s_Ok(
+                {**data, ApiResponseKeys.WARNING: captured.m_get_message()},
+                self.m_add_warnings(answer.m_get_message(), captured),
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"Node update failed: {exc}")
         finally:

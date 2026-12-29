@@ -17,7 +17,6 @@ const changes: Array<[string, () => Promise<boolean>]> = [
   ['a node switched off', () => sync.syncNodeParams('gate', { ...nodeStates.gate, bypassed: true })],
   ['an audio setting', () => sync.syncGlobalSettings({ buffer: '256' })],
   ['a saved preset', () => sync.syncFullSettingsSnapshot()],
-  ['the echo reference', () => sync.syncLoopbackDevice('default')],
 ];
 
 for (const [name, change] of changes) {
