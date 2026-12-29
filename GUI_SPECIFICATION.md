@@ -77,7 +77,7 @@ A filled monitor button means the node is heard in the monitor. `LOCKED` or a fa
 - Mic Input and Virtual Output cannot be removed. Locked nodes have no menu. **Disconnect** is missing when a node has no wires.
 - **Turn off** / **Turn on** is saved like the switch in the dialog and sets the application preset to Custom.
 - The menu closes on Escape, Tab, a click elsewhere, scrolling and a change of view. The arrow keys move through it.
-- It replaces the × button on the cards. `constants/contextMenu.ts` decides the entries, `workstation/contextMenu.ts` runs them and `ContextMenu.vue` only draws them, so the final design can replace it alone.
+- It replaces the × button on the cards. `constants/contextMenu.ts` decides the entries, `workstation/contextMenu.ts` runs them, `GraphContextMenu.vue` closes the menu when the graph moves or leaves, and `ContextMenu.vue` only draws it, so the final design can replace it alone.
 
 ### 2.4 Node Settings Dialog and Its Tabs
 

@@ -9,12 +9,10 @@ import { engineHealth } from '../workstation/statePoll';
 import { getAppliedMonitorNodeIds, listening, toggleGeneralMonitorNode } from '../workstation/wsAudition';
 import { showToast } from '../workstation/toast';
 import { nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip } from '../workstation/dspHealthSummary';
-import { closeContextMenu, contextMenu, openContextMenu, runMenuAction } from '../workstation/contextMenu';
+import { openContextMenu } from '../workstation/contextMenu';
 import { useListener } from '../workstation/listener';
 import { startPointerDrag } from '../workstation/pointerDrag';
 import { liveTelemetry } from '../workstation/telemetryAge';
-import { activeTab } from '../workstation/useAppTab';
-import { showsGraph } from '../workstation/viewRules';
 import { canvasScale } from '../workstation/windowLayout';
 import { connectNodes, removeEdge } from '../workstation/wsGraph';
 import { applyTelemetryToCard, buildCardView } from '../workstation/nodeCardStats';
@@ -43,7 +41,7 @@ import {
   type PinDockMap,
   wiredInputPins,
 } from '../workstation/wireGeometry';
-import ContextMenu from './ContextMenu.vue';
+import GraphContextMenu from './GraphContextMenu.vue';
 import NodeCard from './NodeCard.vue';
 
 interface WireDraw { id: string; d: string; isAnc: boolean }
@@ -302,12 +300,6 @@ function onContextMenu(ev: MouseEvent): void {
   openContextMenu(card ? { kind: 'node', id: card.dataset.nodeId as NodeId } : { kind: 'canvas' }, ev.clientX, ev.clientY);
 }
 
-/** Scrolling closes the menu and moves the wires. */
-function onCanvasScroll(): void {
-  closeContextMenu();
-  scheduleDraw();
-}
-
 /** Where a card stands on the screen. */
 const cardPlace = (id: NodeId): NodePosition => ({
   x: nodePositions[id].x * canvasScale.value.x,
@@ -324,8 +316,6 @@ function onKey(ev: KeyboardEvent): void {
   if (ev.key === 'Escape') cancelClickConnect();
 }
 
-// The menu lies over the whole page, so it must go when the address changes without a click.
-watch(activeTab, (tab) => !showsGraph(tab) && closeContextMenu());
 watch([graphEdges, () => Array.from(activeNodes), nodePositions, windowSize, () => globalState.hardwareTier], scheduleDraw, { deep: true });
 
 useListener(window, 'resize', scheduleDraw);
@@ -348,7 +338,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main id="canvas-bg" class="ra-canvas-bg" @scroll="onCanvasScroll" @contextmenu.prevent="onContextMenu">
+  <main id="canvas-bg" class="ra-canvas-bg" @scroll="scheduleDraw" @contextmenu.prevent="onContextMenu">
     <svg id="wires-svg" ref="svgRef" class="ra-wires-svg">
       <g v-for="w in wires" :key="w.id" class="ra-wire-group">
         <title>{{ WIRE_TITLE }}</title>
@@ -388,8 +378,6 @@ onBeforeUnmount(() => {
         @pin-down="(pin, ev) => onPinDown(c.id, pin, ev)"
       />
     </div>
-    <Teleport to="body">
-      <ContextMenu v-if="contextMenu.target" :key="`${contextMenu.x}-${contextMenu.y}`" :items="contextMenu.items" :x="contextMenu.x" :y="contextMenu.y" @choose="runMenuAction" @close="closeContextMenu()" />
-    </Teleport>
+    <GraphContextMenu />
   </main>
 </template>

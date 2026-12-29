@@ -1,0 +1,175 @@
+// Puts a component on a page made of plain objects, so that a test can read it and press its controls.
+// Import it after appHarness.ts, and the component with `await import`.
+import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createRenderer, type Component } from 'vue';
+import { compileScript, parse } from 'vue/compiler-sfc';
+
+registerHooks({
+  /** A .vue file becomes a module with its template inside the setup function. */
+  load(url, context, next) {
+    if (!url.endsWith('.vue')) return next(url, context);
+    const filename = fileURLToPath(url);
+    const { descriptor } = parse(readFileSync(filename, 'utf8'), { filename });
+    const compiled = compileScript(descriptor, {
+      id: filename, inlineTemplate: true, templateOptions: { compilerOptions: { hoistStatic: false } },
+    });
+    return { format: 'module-typescript', source: compiled.content, shortCircuit: true };
+  },
+});
+
+type Handler = (event: object) => unknown;
+
+/** One element, text or comment of the page. */
+export class PageNode {
+  tag: string;
+  text = '';
+  attrs: Record<string, unknown> = {};
+  children: PageNode[] = [];
+  parent: PageNode | null = null;
+  style: Record<string, string> = {};
+  offsetWidth = 0;
+  offsetHeight = 0;
+
+  constructor(tag: string, text = '') {
+    this.tag = tag;
+    this.text = text;
+  }
+
+  addEventListener(type: string, handler: Handler): void {
+    this.attrs[`on${type[0].toUpperCase()}${type.slice(1)}`] = handler;
+  }
+
+  removeEventListener(): void {}
+
+  focus(): void {
+    (document as unknown as { activeElement: PageNode }).activeElement = this;
+  }
+
+  /** The text of the element and everything in it, without extra spaces. */
+  get textContent(): string {
+    return [this.text, ...this.children.map((child) => child.textContent)].join(' ').replace(/\s+/g, ' ').trim();
+  }
+
+  /** The value of an attribute as the page would write it; null when it is not there. */
+  attr(name: string): string | null {
+    const value = this.attrs[name];
+    const isSwitch = !/^(aria|data)-/.test(name);
+    return value === undefined || value === null || (isSwitch && value === false) ? null : String(value);
+  }
+
+  /** True for `tag`, `#id`, `.class` and `[name="value"]`, also one after another. */
+  matches(selector: string): boolean {
+    const parts = selector.match(/^[\w-]+|#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\]/g) ?? [];
+    return parts.length > 0 && parts.every((part) => {
+      if (part[0] === '#') return this.attr('id') === part.slice(1);
+      if (part[0] === '.') return (this.attr('class') ?? '').split(/\s+/).includes(part.slice(1));
+      if (part[0] !== '[') return this.tag === part;
+      const [name, value] = part.slice(1, -1).split('=');
+      return value === undefined ? this.attr(name) !== null : this.attr(name) === value.slice(1, -1);
+    });
+  }
+
+  findAll(selector: string): PageNode[] {
+    return this.children.flatMap((child) => [...(child.matches(selector) ? [child] : []), ...child.findAll(selector)]);
+  }
+
+  /** The first match; a missing one fails the test. */
+  find(selector: string): PageNode {
+    const [found] = this.findAll(selector);
+    if (!found) throw new Error(`${selector} is not on the page`);
+    return found;
+  }
+
+  contains(other: PageNode | null): boolean {
+    return other !== null && (other === this || this.contains(other.parent));
+  }
+
+  querySelectorAll(selectors: string): PageNode[] {
+    return this.findAll(selectors);
+  }
+
+  /** Send an event to the element and up through its parents; false when something prevented its default. */
+  fire(type: string, fields: Record<string, unknown> = {}): boolean {
+    let isStopped = false;
+    let isPrevented = false;
+    const event = {
+      type, target: this as PageNode, currentTarget: this as PageNode, button: 0, ...fields,
+      stopPropagation: () => (isStopped = true), preventDefault: () => (isPrevented = true),
+    };
+    const name = `on${type[0].toUpperCase()}${type.slice(1)}`;
+    for (let node: PageNode | null = this; node && !isStopped; node = node.parent) {
+      event.currentTarget = node;
+      const handlers = node.attrs[name];
+      for (const handler of (Array.isArray(handlers) ? handlers : [handlers]) as Handler[]) handler?.(event);
+    }
+    return !isPrevented;
+  }
+}
+
+/** Take a node out of its parent. */
+function detach(node: PageNode): void {
+  if (node.parent) node.parent.children = node.parent.children.filter((child) => child !== node);
+  node.parent = null;
+}
+
+/** What is teleported out of a component ends here. */
+export const body = new PageNode('body');
+
+// The window and the document take listeners; firePage sends them an event.
+for (const place of [window, document]) {
+  const events = new EventTarget();
+  Object.assign(place, {
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+    dispatchEvent: events.dispatchEvent.bind(events),
+  });
+}
+Object.assign(window, { innerWidth: 1200, innerHeight: 800 });
+Object.assign(document, { activeElement: body, body });
+Object.assign(globalThis, {
+  /** Nothing on this page has a size that could change. */
+  ResizeObserver: class {
+    observe(): void {}
+
+    disconnect(): void {}
+  },
+});
+
+/** Send an event to the window or the document. */
+export function firePage(place: Window | Document, type: string, fields: Record<string, unknown> = {}): boolean {
+  const event = new Event(type, { cancelable: true });
+  for (const [name, value] of Object.entries(fields)) Object.defineProperty(event, name, { value });
+  return place.dispatchEvent(event);
+}
+const { createApp } = createRenderer<PageNode, PageNode>({
+  insert(child, parent, anchor) {
+    detach(child);
+    parent.children.splice(anchor ? parent.children.indexOf(anchor) : parent.children.length, 0, child);
+    child.parent = parent;
+  },
+  remove: detach,
+  createElement: (tag) => new PageNode(tag),
+  createText: (text) => new PageNode('#text', text),
+  createComment: () => new PageNode('#comment'),
+  setText: (node, text) => (node.text = text),
+  setElementText: (node, text) => {
+    node.children = [new PageNode('#text', text)];
+  },
+  parentNode: (node) => node.parent,
+  nextSibling: (node) => node.parent?.children[node.parent.children.indexOf(node) + 1] ?? null,
+  querySelector: () => body,
+  patchProp: (node, key, _before, value) => {
+    node.attrs[key] = value;
+  },
+});
+
+/** Show the component; the node holds it, `unmount` takes it away again. */
+export function mountComponent(component: Component, props: Record<string, unknown> = {}): { page: PageNode; unmount: () => void } {
+  const page = new PageNode('main');
+  const app = createApp(component, props);
+  app.directive('select-face', {});
+  app.mount(page);
+  return { page, unmount: () => app.unmount() };
+}
