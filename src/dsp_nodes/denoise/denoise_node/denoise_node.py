@@ -20,15 +20,11 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_inference import GpuSchedulingPriority
-from src.dsp_math import BypassCrossfader, DryWetMixer, DspUnitConverter, SleepState
+from src.dsp_math import BypassCrossfader, DspUnitConverter, SleepState
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
-from src.dsp_nodes.denoise.denoise_node.utils import (
-    Denoise_Apply_Mix,
-    Denoise_Play_Without_Engine,
-)
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.denoise_preview_copies import DenoisePreviewCopies
@@ -78,11 +74,8 @@ class DenoiseNode(
             self.__m_boost: DenoisePriorityController = DenoisePriorityController(
                 self.__m_worker, self.__m_priority, self.__m_loader.m_get_choice
             )
-            self.__m_mixer: DryWetMixer = DryWetMixer(
-                sample_rate, DenoiseConstants.MAX_BLOCK_SAMPLES
-            )
             self.__m_stream: DenoiseStreamAligner = DenoiseStreamAligner(
-                self.__m_worker, self.__m_mixer
+                self.__m_worker, sample_rate
             )
             self.__m_reporter: DenoiseStatusReporter = DenoiseStatusReporter(
                 self.__m_worker, self.__m_loader, self.__m_boost
@@ -93,7 +86,7 @@ class DenoiseNode(
             self.__m_switch: threading.Lock = threading.Lock()  # guards ready against async
             self.__m_previews: DenoisePreviewCopies = DenoisePreviewCopies(self.__m_build_preview)
             self.__m_is_shadow: bool = False
-            Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, True)
+            self.__m_stream.m_apply_mix(self.m_parameters)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing DenoiseNode: {exc}") from exc
         finally:
@@ -133,7 +126,7 @@ class DenoiseNode(
             if not self.__m_config.m_commit(param_name, value, self.m_parameters):
                 return ServiceResult.s_Err(DenoiseConstants.MSG_NOT_STORED, StatusCode.ERROR, False)
             changed = self.m_parameters.get(param_name) != before
-            Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, self.__m_stream.m_is_unstarted())
+            self.__m_stream.m_apply_mix(self.m_parameters)
             if changed and param_name == DenoiseParamKeys.STABILITY_MS:
                 self.__m_stream.m_request_geometry()
             elif changed and param_name == DenoiseParamKeys.GPU_PRIORITY:
@@ -154,8 +147,7 @@ class DenoiseNode(
             self.m_parameters.update(self.__m_config.m_get_defaults())
             self.__m_stream.m_request_geometry()
             self.__m_apply_priority()
-            unstarted = self.__m_stream.m_is_unstarted()
-            return Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, unstarted)
+            return self.__m_stream.m_apply_mix(self.m_parameters)
         except Exception:
             return False
         finally:
@@ -168,8 +160,7 @@ class DenoiseNode(
             result = super().m_set_sample_rate(sample_rate) if stopped.m_is_ok() else stopped
             if result.m_is_err():
                 return result
-            self.__m_mixer.m_configure(sample_rate)
-            Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, True)
+            self.__m_stream.m_set_sample_rate(sample_rate, self.m_parameters)
             if self.__m_ready:
                 self.__m_ready = False
                 if not self.m_on_engine_loaded():
@@ -418,9 +409,7 @@ class DenoiseNode(
             policy = DenoiseParameterConfig.s_Text(self.m_parameters, DenoiseParamKeys.FAIL_POLICY)
             mute = policy == DenoiseFailPolicy.MUTE.value
             silent = mute and self.__m_loader.m_is_loading()
-            return Denoise_Play_Without_Engine(
-                audio_buffer, self.__m_stream.m_get_spare(sample_count), self.__m_mixer, silent
-            )
+            return self.__m_stream.m_play_without_engine(audio_buffer, sample_count, silent)
         except Exception:
             return audio_buffer
         finally:

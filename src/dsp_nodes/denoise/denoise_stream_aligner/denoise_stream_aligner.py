@@ -6,17 +6,25 @@ from src.dsp_core import DspLog
 from src.dsp_math import CircularDelayLine, DryWetMixer, DspUnitConverter
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
-from src.dsp_nodes.denoise.denoise_stream_aligner.utils import Denoise_Reduction_Db
+from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
+from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
+from src.dsp_nodes.denoise.denoise_stream_aligner.utils import (
+    Denoise_Dry_Gain,
+    Denoise_Reduction_Db,
+)
+from src.dsp_nodes.denoise.enums import DenoiseFailPolicy
 
 
 class DenoiseStreamAligner:
-    """Owns the block buffers. Every array is sized before audio starts."""
+    """Owns the block buffers and the mixer. Every array is sized before audio starts."""
 
-    def __init__(self, worker: DenoiseInferenceWorker, mixer: DryWetMixer) -> None:
+    def __init__(self, worker: DenoiseInferenceWorker, sample_rate: int) -> None:
         """Nothing is sized for an engine until m_size."""
         try:
             self.__m_worker: DenoiseInferenceWorker = worker
-            self.__m_mixer: DryWetMixer = mixer
+            self.__m_mixer: DryWetMixer = DryWetMixer(
+                sample_rate, DenoiseConstants.MAX_BLOCK_SAMPLES
+            )
             self.__m_delay_line: CircularDelayLine = CircularDelayLine(1)
             self.__m_scratch: np.ndarray = np.zeros(
                 (4, DenoiseConstants.MAX_BLOCK_SAMPLES), np.float32
@@ -145,13 +153,50 @@ class DenoiseStreamAligner:
         finally:
             pass
 
-    def m_get_spare(self, sample_count: int) -> np.ndarray:
-        """Return a buffer for a block that is not processed."""
+    def m_set_sample_rate(self, sample_rate: int, parameters: dict[str, object]) -> bool:
+        """A new device rate: rebuild the fades and take the mix settings over at once."""
         try:
-            source, _, _, _ = self.__m_scratch[:, :sample_count]  # as named in m_process
-            return source
-        except Exception as exc:
-            raise RuntimeError(f"Denoise buffer failed: {exc}") from exc
+            self.__m_mixer.m_configure(sample_rate)
+            return self.__m_hand_over_mix(parameters, True)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_apply_mix(self, parameters: dict[str, object]) -> bool:
+        """Take the mix settings over: faded once audio has played, at once before."""
+        try:
+            return self.__m_hand_over_mix(parameters, self.m_is_unstarted())
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_hand_over_mix(self, parameters: dict[str, object], immediate: bool) -> bool:
+        """Hand the mix settings to the mixer."""
+        try:
+            limit = DenoiseParameterConfig.s_Number(parameters, DenoiseParamKeys.LIMIT)
+            self.__m_mixer.m_set_dry_gain(Denoise_Dry_Gain(limit), immediate)
+            policy = DenoiseParameterConfig.s_Text(parameters, DenoiseParamKeys.FAIL_POLICY)
+            return self.__m_mixer.m_set_mute(policy == DenoiseFailPolicy.MUTE.value)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_play_without_engine(
+        self, audio_buffer: np.ndarray, sample_count: int, silent: bool
+    ) -> np.ndarray:
+        """Pass the microphone, or silence; the mixer joins the next block to what played here."""
+        try:
+            if silent:
+                silence = self.m_get_silence(sample_count)
+                self.__m_mixer.m_hold(0.0)
+                return silence
+            self.__m_mixer.m_hold(float(audio_buffer[-1]))
+            return audio_buffer
+        except Exception:
+            return audio_buffer
         finally:
             pass
 
