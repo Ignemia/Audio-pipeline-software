@@ -5,7 +5,7 @@ from typing import Self
 
 
 class StatusCode(Enum):
-    """Operation status codes mirroring Rust's Result/Error semantics."""
+    """Outcome of an operation, carried by every ServiceResult."""
 
     OK = "OK"
     ERROR = "ERROR"

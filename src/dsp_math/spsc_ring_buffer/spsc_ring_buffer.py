@@ -10,7 +10,7 @@ from src.dsp_math.ring_copy import RingCopy
 
 
 class SpscRingBuffer:
-    """Zero-allocation power-of-two float32 circular ring buffer (Rust rtrb parity)."""
+    """Zero-allocation power-of-two float32 circular ring buffer."""
 
     def __init__(self, capacity: int = RingBufferConstants.DEFAULT_CAPACITY) -> None:
         """Pre-allocate power-of-two circular storage buffer."""
