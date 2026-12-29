@@ -5,12 +5,15 @@ from abc import ABC, abstractmethod
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants
+from src.dsp_inference import GpuSchedulingPriority, InferenceConstants
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 
 
 class DenoiseEngine(ABC):
-    """48 kHz mono, 480 samples per call. Called only from the worker thread."""
+    """48 kHz mono, 480 samples per call.
+
+    The loader's thread starts, times, resets and closes it; live audio comes from the worker.
+    """
 
     @abstractmethod
     def m_start(self) -> ServiceResult[bool]:
@@ -44,25 +47,23 @@ class DenoiseEngine(ABC):
     def m_warm_up(self) -> ServiceResult[bool]:
         """Run a freshly loaded model on silence; it is closed again when that fails."""
         try:
-            self.m_reset()
-            if not self.m_run_silence():
+            if not (self.m_reset() and self.m_run_silence() and self.m_reset()):
                 self.m_close()
                 return ServiceResult.s_Err(
                     DenoiseConstants.MSG_WARMUP_FAILED, StatusCode.ERROR, False
                 )
-            self.m_reset()
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             pass
 
-    def m_get_process_handle(self) -> int | None:
-        """Return the process doing the GPU work; None is this process."""
+    def m_get_process_handle(self) -> ServiceResult[int]:
+        """Return the process doing the GPU work: the app itself, or an engine's own process."""
         try:
-            return None
-        except Exception:
-            return None
+            return ServiceResult.s_Ok(GpuSchedulingPriority.THIS_PROCESS, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
             pass
 

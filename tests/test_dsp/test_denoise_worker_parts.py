@@ -1,0 +1,143 @@
+"""The restart limit and the aligned output of the denoise worker, without a thread."""
+
+import numpy as np
+import pytest
+
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseHealth, DenoiseInferenceWorker
+from src.dsp_nodes.denoise.aligned_output_ring import AlignedOutputRing
+from src.dsp_nodes.denoise.engine_restart_limiter import EngineRestartLimiter
+from tests.support.denoise_harness import DenoiseHarness
+from tests.support.fake_denoise_engine import FakeDenoiseEngine
+from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
+
+
+class TestDenoiseWorkerParts:
+    """A scripted clock and plain blocks."""
+
+    def test_too_many_restarts_are_a_fault_until_a_good_hop(self) -> None:
+        """The minute starts with the first of the counted restarts."""
+        try:
+            now = [0.0]
+            limiter = EngineRestartLimiter(lambda: now[0])
+            for _ in range(DenoiseConstants.MAX_RESTARTS):
+                assert limiter.m_begin_restart()
+            assert not limiter.m_is_fault()
+            assert not limiter.m_begin_restart()
+            assert limiter.m_is_fault()
+            assert limiter.m_note_good_hop() and not limiter.m_is_fault()
+            now[0] = DenoiseConstants.RESTART_WINDOW_S
+            assert limiter.m_begin_restart()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_slow_failing_starts_become_a_fault(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Three starts that take 40 s each never fall into one minute; a rest follows them."""
+        now = [0.0]
+        engine = FakeDenoiseEngine()
+        worker = DenoiseInferenceWorker(lambda: now[0])
+        starts: list[float] = []
+
+        def start_slowly() -> ServiceResult[bool]:
+            """Fail after 40 s."""
+            starts.append(now[0])
+            now[0] += 40.0
+            return ServiceResult.s_Err("no memory", StatusCode.ERROR, False)
+
+        try:
+            assert engine.m_start().m_is_ok()
+            assert worker.m_configure(DenoiseHarness.RATE, engine).m_is_ok()
+            engine.m_alive = False
+            monkeypatch.setattr(engine, "m_start", start_slowly)
+            hop = DenoiseHarness.s_Tone(0.01)
+            for _ in range(10):
+                worker.m_step_sync(hop, DenoiseHarness.HOP)
+            assert starts == [0.0, 40.0, 80.0]
+            assert worker.m_get_health() == DenoiseHealth.FAULT
+            now[0] += DenoiseConstants.RESTART_WINDOW_S
+            monkeypatch.undo()
+            worker.m_step_sync(hop, DenoiseHarness.HOP)  # starts again
+            worker.m_step_sync(hop, DenoiseHarness.HOP)
+            assert worker.m_get_health() == DenoiseHealth.RUNNING
+        except Exception:
+            raise
+        finally:
+            worker.m_close_engine()
+
+    def test_late_and_failed_samples_keep_their_place(self) -> None:
+        """A block is as long as what is there and good; the next one is on time again."""
+        try:
+            ring = AlignedOutputRing(10)
+            out = np.zeros(10, np.float32)
+            assert ring.m_restart(0) and ring.m_begin_stream()
+            assert ring.m_advance(10)
+            assert ring.m_pull(out, 10, 0) == 0  # nothing cleaned yet
+            assert ring.m_is_missing() and ring.m_has_new_misses()
+            assert not ring.m_has_new_misses()
+            assert ring.m_write(np.arange(10, dtype=np.float32), True)
+            assert ring.m_write(np.arange(10, 20, dtype=np.float32), True)
+            assert ring.m_advance(10)
+            assert ring.m_pull(out, 10, 0) == 10  # the late block is skipped, not played
+            assert np.array_equal(out, np.arange(10, 20, dtype=np.float32))
+            assert not ring.m_is_missing()
+            assert ring.m_write(np.arange(20, 25, dtype=np.float32), True)
+            assert ring.m_write(np.zeros(5, np.float32), False)
+            assert ring.m_advance(10)
+            assert ring.m_pull(out, 10, 0) == 5
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_start_up_of_the_model_is_not_played(self) -> None:
+        """What comes before first_voice stays hidden."""
+        try:
+            ring = AlignedOutputRing(20)
+            out = np.zeros(10, np.float32)
+            assert ring.m_restart(10) and ring.m_begin_stream()
+            assert ring.m_write(np.arange(20, dtype=np.float32), True)
+            assert ring.m_advance(10) and ring.m_pull(out, 10, 0) == 0
+            assert ring.m_advance(10) and ring.m_pull(out, 10, 0) == 10
+            assert out[0] == 10.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_fresh_stream_uses_the_covered_part_of_a_block(self) -> None:
+        """Silence stands for the time before the stream; late samples still count as missing."""
+        try:
+            ring = AlignedOutputRing(20)
+            out = np.full(10, 9.0, np.float32)
+            assert ring.m_restart(0) and ring.m_begin_stream()
+            assert ring.m_advance(10) and ring.m_pull(out, 10, 14) == 0  # all before the stream
+            assert ring.m_write(np.arange(1, 7, dtype=np.float32), True)
+            assert ring.m_advance(10) and ring.m_pull(out, 10, 14) == 10
+            assert np.array_equal(out, [0, 0, 0, 0, 1, 2, 3, 4, 5, 6])
+            assert not ring.m_is_missing()
+            assert ring.m_restart(0) and ring.m_begin_stream()
+            assert ring.m_advance(20) and ring.m_pull(out, 10, 14) == 0  # nothing cleaned yet
+            assert ring.m_is_missing()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("block", [480, 1024, 2048, 4096, 8192])
+    @pytest.mark.parametrize("run", ["first", "after a reset"])
+    def test_no_raw_microphone_at_the_start_of_a_stream(self, block: int, run: str) -> None:
+        """An engine that removes everything leaves silence, whatever the block size."""
+        try:
+            engine = FakeDenoiseEngine(core_latency=480, gain=0.0)
+            node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
+            noise = np.random.default_rng(9).normal(0.0, 0.1, 5 * block).astype(np.float32)
+            if run != "first":
+                DenoiseHarness.s_Run(node, noise, block)
+                assert node.m_reset()
+            assert not np.any(DenoiseHarness.s_Run(node, noise, block))
+        except Exception:
+            raise
+        finally:
+            pass

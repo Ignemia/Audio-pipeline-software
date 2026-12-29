@@ -15,7 +15,7 @@ class InworldRuntimeCli:
     TOOL: str = "inworld_runtime"
 
     @staticmethod
-    def s_Installer() -> IRuntimeInstaller:
+    def c_Installer() -> IRuntimeInstaller:
         """Return the installer for this computer."""
         try:
             if InferenceDeviceCatalog.s_IsApple():
@@ -30,7 +30,7 @@ class InworldRuntimeCli:
     def s_Main(argv: list[str]) -> int:
         """CLI entry point."""
         try:
-            installer = InworldRuntimeCli.s_Installer()
+            installer = InworldRuntimeCli.c_Installer()
             actions = {
                 "install": installer.m_install,
                 "verify": installer.m_verify,

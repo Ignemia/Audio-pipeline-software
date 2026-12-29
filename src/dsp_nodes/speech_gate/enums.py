@@ -1,10 +1,10 @@
 """Speech Gate enumerations: fail policy, output mode, backends, execution mode, presets."""
 
-from src.common import TextEnum
+from src.dsp_core import TextEnum
 
 
 class FailPolicy(TextEnum):
-    """Gate behaviour while the detector is faulted, stalled or not ready (decision D3)."""
+    """Gate behaviour while the detector is faulted, stalled or not ready."""
 
     FAIL_OPEN = "fail_open"
     FAIL_CLOSED = "fail_closed"
@@ -21,15 +21,7 @@ class VadBackendId(TextEnum):
     """Detector backends selectable through the backend parameter."""
 
     SILERO_ONNX = "silero_onnx"
-    RESONANT_CNN = "resonant_cnn"
     HEURISTIC = "heuristic"
-
-
-class VadExecutionMode(TextEnum):
-    """SYNCHRONOUS runs inference inline (CLI, tests); ASYNC_WORKER uses a worker thread."""
-
-    SYNCHRONOUS = "synchronous"
-    ASYNC_WORKER = "async_worker"
 
 
 class SpeechGatePresetId(TextEnum):

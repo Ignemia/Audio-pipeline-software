@@ -2,17 +2,17 @@
 
 import importlib.util
 from pathlib import Path
-from typing import ClassVar
 
+from src.common import FileDigestCache
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference.i_inworld_runtime_locator import IInworldRuntimeLocator
 from src.dsp_inference.inference_constants import InferenceConstants
+from src.dsp_inference.inworld_runtime_state import InworldRuntimeState
 from src.dsp_inference.model_asset_locator import ModelAssetLocator
 
 
-class MlxRuntimeLocator:
+class MlxRuntimeLocator(IInworldRuntimeLocator):
     """Checks every file against its pin before use; one of them is program code."""
-
-    __m_hashes: ClassVar[ModelAssetLocator] = ModelAssetLocator()
 
     def __init__(self, folder: str | None = None, has_mlx: bool | None = None) -> None:
         """Default to <repo>/assets/models/inworld-mlx; has_mlx replaces the package check."""
@@ -43,7 +43,10 @@ class MlxRuntimeLocator:
                     return ServiceResult.s_Err(
                         InferenceConstants.MSG_INWORLD_NOT_INSTALLED, StatusCode.ERROR, False
                     )
-                if self.__m_hashes.m_get_sha256(str(path)) != digest.upper():
+                fingerprint = FileDigestCache.s_OfFile(str(path))
+                if fingerprint.m_is_err():
+                    return fingerprint.m_as_error(False)
+                if fingerprint.m_get_data() != digest.upper():
                     return ServiceResult.s_Err(
                         InferenceConstants.MSG_INWORLD_BROKEN, StatusCode.ERROR, False
                     )
@@ -53,29 +56,32 @@ class MlxRuntimeLocator:
         finally:
             pass
 
-    def m_probe(self) -> ServiceResult[dict[str, object]]:
-        """Return installed, reason, version and the install command, as on Windows."""
+    def m_probe(self) -> ServiceResult[InworldRuntimeState]:
+        """Return installed, reason, version and the install command, as on Windows.
+
+        An installation that cannot be read is reported as broken, with the command to redo it.
+        """
+        report = InworldRuntimeState(
+            reason=InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
+            install_command=InferenceConstants.MLX_INSTALL_COMMAND,
+        )
         try:
-            report: dict[str, object] = {
-                "installed": False,
-                "reason": InferenceConstants.MSG_INWORLD_NOT_INSTALLED,
-                "version": "",
-                "install_command": InferenceConstants.MLX_INSTALL_COMMAND,
-            }
             has_mlx = self.__m_has_mlx
             if has_mlx is None:
                 has_mlx = importlib.util.find_spec("mlx") is not None
             checked = self.m_check_files()
             if checked.m_is_err():
-                report["reason"] = checked.m_get_message()
+                report.m_reason = checked.m_get_message()
             elif has_mlx:
-                report.update(
-                    installed=True, reason="", version=InferenceConstants.MLX_REVISION[:7]
-                )
+                report.m_installed = True
+                report.m_reason = ""
+                short = InferenceConstants.SHORT_COMMIT_CHARS
+                report.m_version = InferenceConstants.MLX_REVISION[:short]
             return ServiceResult.s_Ok(report, "")
         except Exception as exc:
+            report.m_reason = InferenceConstants.MSG_INWORLD_BROKEN
             return ServiceResult.s_Err(
-                f"{InferenceConstants.MSG_INWORLD_BROKEN}: {exc}", StatusCode.ERROR
+                f"{InferenceConstants.MSG_INWORLD_BROKEN}: {exc}", StatusCode.ERROR, report
             )
         finally:
             pass

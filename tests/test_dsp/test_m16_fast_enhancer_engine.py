@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from src.dsp_inference import GpuVendor, InferenceDevice, InferenceDeviceInfo
-from src.dsp_nodes.denoise import DenoiseOutputCheck, FastEnhancerEngine
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseOutputCheck, FastEnhancerEngine
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_fast_enhancer_session_host import FakeFastEnhancerSessionHost
@@ -79,6 +79,25 @@ class TestFastEnhancerEngine:
             results = [engine.m_process_hop(tone, out) for _ in range(8)]
             assert results.count(False) == 1 and np.isfinite(out).all() and engine.m_is_alive()
             assert engine.m_close() and not engine.m_process_hop(tone, out)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_restart_looks_the_card_up_again(self) -> None:
+        """The card's number may have moved; a card that is gone is not replaced by another."""
+        try:
+            host = FakeFastEnhancerSessionHost()
+            moved = InferenceDeviceInfo(InferenceDevice.DIRECTML, CARD.m_key, "Card", index=3)
+            found: list[InferenceDeviceInfo | None] = [moved, None]
+            engine = FastEnhancerEngine("x.onnx", 512, CARD, host, lambda _: found.pop(0))
+            assert engine.m_start().m_is_ok() and host.m_device_seen is CARD  # no second look
+            assert engine.m_close() and engine.m_start().m_is_ok()
+            assert host.m_device_seen is moved
+            assert engine.m_close()
+            gone = engine.m_start()
+            assert gone.m_is_err() and gone.m_get_message() == DenoiseConstants.MSG_DEVICE_GONE
+            assert not engine.m_is_alive()
         except Exception:
             raise
         finally:

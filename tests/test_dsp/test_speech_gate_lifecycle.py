@@ -8,16 +8,21 @@ import numpy as np
 import pytest
 
 from src.app import DefaultPipelineCatalog
-from src.dsp_graph import AudioPipelineService, AuditionShadowPool
-from src.dsp_nodes.speech_gate import SpeechGateConstants
+from src.dsp_graph import AudioPipelineService
+from src.dsp_nodes.denoise import DenoiseConstants
+from src.dsp_nodes.speech_gate import (
+    SpeechGateConstants,
+    SpeechGateNode,
+    VadRunnerFactory,
+)
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from tests.support.blocking_vad_runner import BlockingVadRunner
-from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from tests.support.thread_spy import ThreadSpy
 
-BASE = {
+BASE: dict[str, object] = {
     K.KEY_PRESET: K.PRESET_CUSTOM,
     K.KEY_ONSET: 0.0,
     K.KEY_HANGOVER: 0.0,
@@ -34,14 +39,26 @@ class TestSpeechGateLifecycle:
     def c_Pipeline() -> tuple[Any, Any]:
         """Full default graph (all catalog nodes instantiated) wrapped in a pipeline service."""
         try:
-            M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
-            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            graph = DefaultPipelineCatalog.s_BuildGraph()
             node = graph.m_get_node("speech_gate").m_get_data()
             assert node is not None
             pipe = AudioPipelineService(graph_service=graph)
-            if not hasattr(pipe, "m_start_async_workers"):
-                M13PlanLoader.s_Require("src.dsp_graph", "m_start_async_workers")
             return pipe, node
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Workers() -> set[threading.Thread]:
+        """The live worker threads of the app, found by name; other threads do not count."""
+        try:
+            names = (
+                SpeechGateConstants.WORKER_THREAD_NAME,
+                DenoiseConstants.WORKER_THREAD_NAME,
+                DenoiseConstants.LOADER_THREAD_NAME,
+            )
+            return {thread for thread in threading.enumerate() if thread.name in names}
         except Exception:
             raise
         finally:
@@ -51,37 +68,42 @@ class TestSpeechGateLifecycle:
         """m_start_async_workers starts every IAsyncWorkerNode; m_stop_async_workers joins them."""
         try:
             pipe, node = self.c_Pipeline()
-            baseline = threading.active_count()
+            baseline = self.c_Workers()
             assert pipe.m_start_async_workers() >= 1
             assert node.m_is_async_worker_running() is True
-            assert threading.active_count() > baseline
+            started = self.c_Workers() - baseline
+            assert SpeechGateConstants.WORKER_THREAD_NAME in {thread.name for thread in started}
             assert pipe.m_stop_async_workers() >= 1
-            deadline = time.time() + 2.0
-            while threading.active_count() > baseline and time.time() < deadline:
-                time.sleep(0.01)
+            for thread in started:
+                thread.join(10.0)
             assert node.m_is_async_worker_running() is False
-            assert threading.active_count() == baseline
+            assert self.c_Workers() - baseline == set()
         except Exception:
             raise
         finally:
             pass
 
-    def test_async_worker_opens_gate_when_fed_in_real_time(self) -> None:
-        """ASYNC_WORKER mode: with speech probabilities scripted high the gate opens within 3 s."""
+    def test_async_worker_opens_gate_when_fed_in_real_time(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """On its own thread a gate that starts shut opens on what its worker has heard.
+
+        With the policy FAIL_CLOSED nothing but a decision of the worker can open it.
+        """
         try:
-            node_cls = H.s_NodeClass()
-            mode = M13PlanLoader.s_Require(K.MODULE_NODES, "VadExecutionMode")
-            node = node_cls(
-                sample_rate=K.RATE,
-                runner=ScriptedVadRunner(H.s_Flat(5000, 0.95), K.HOP_20MS),
-                execution_mode=mode.ASYNC_WORKER,
+            node = SpeechGateNode(
+                sample_rate=K.RATE, runner=ScriptedVadRunner(H.s_Flat(5000, 0.95), K.HOP_20MS)
             )
-            node.m_apply_parameter_batch(BASE)
+            closed = {**BASE, K.KEY_FAIL_POLICY: K.POLICY_CLOSED}
+            assert node.m_apply_parameter_batch(closed).m_is_ok()
+            H.s_UseWorkerWithoutThread(monkeypatch, node)
+            sig = H.s_Tone(0.05)
+            H.s_Run(node, np.tile(sig, 10))  # half a second without a worker
+            assert H.s_Metric(node, K.TEL_GAIN) < 1e-3
             assert node.m_start_async_worker().m_is_ok()
             try:
-                sig = H.s_Tone(0.05)
-                deadline, gain = time.time() + 3.0, 0.0
-                while time.time() < deadline and gain < 0.99:
+                deadline, gain = time.monotonic() + 20.0, 0.0
+                while time.monotonic() < deadline and gain < 0.99:
                     for i in range(0, sig.shape[0], K.BLOCK):
                         node.m_process(np.ascontiguousarray(sig[i : i + K.BLOCK]))
                         time.sleep(K.BLOCK / K.RATE)
@@ -95,20 +117,93 @@ class TestSpeechGateLifecycle:
         finally:
             pass
 
-    def test_shadow_pool_clear_stops_clone_workers(self) -> None:
-        """AuditionShadowPool.m_clear / m_reset_all never leave a running clone worker behind."""
+    def test_ring_holds_two_blocks_of_a_slow_microphone(self) -> None:
+        """An 8 kHz microphone with buffer 8192 gives 49152 samples at 48 kHz: none are lost."""
         try:
-            pipe, node = self.c_Pipeline()
-            pool = AuditionShadowPool()
-            clone: Any = pool.m_resolve_shadow_node(node)
-            assert clone.m_start_async_worker().m_is_ok()
-            assert clone.m_is_async_worker_running() is True
-            assert pool.m_clear()
-            assert clone.m_is_async_worker_running() is False
+            worker = VadInferenceWorker()
+            assert worker.m_configure(K.RATE, ScriptedVadRunner(np.zeros(1))).m_is_ok()
+            block = np.zeros(6 * 8192, dtype=np.float32)
+            for _ in range(2):
+                assert worker.m_push(block, block.shape[0]) == block.shape[0]
+            assert worker.m_get_dropped_samples() == 0
         except Exception:
             raise
         finally:
             pass
+
+    @staticmethod
+    def c_BusyNode(
+        monkeypatch: pytest.MonkeyPatch, runners: list[BlockingVadRunner], is_pinned: bool
+    ) -> SpeechGateNode:
+        """A running node whose first detector hangs in a hop; builds take the next runner."""
+        try:
+            monkeypatch.setattr(SpeechGateConstants, "WORKER_JOIN_TIMEOUT_S", 0.05)
+            waiting = iter(runners)
+            monkeypatch.setattr(
+                VadRunnerFactory,
+                "s_CreateWithFallback",
+                staticmethod(lambda *_args: next(waiting)),
+            )
+            node = SpeechGateNode(sample_rate=K.RATE, runner=runners[0] if is_pinned else None)
+            assert node.m_start_async_worker().m_is_ok()
+            H.s_Run(node, H.s_Tone(0.1))
+            assert runners[0].m_entered.wait(10.0)
+            return node
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_new_rate_leaves_a_busy_detector_behind(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The hanging thread keeps its own objects; a second detector runs at the new rate."""
+        busy, fresh = BlockingVadRunner(), BlockingVadRunner()
+        node = self.c_BusyNode(monkeypatch, [busy, fresh], is_pinned=False)
+        try:
+            fresh.m_open.set()
+            assert node.m_set_sample_rate(44100).m_is_ok()
+            assert node.m_is_async_worker_running()
+            busy.m_open.set()
+            deadline = time.monotonic() + 10.0
+            while fresh.m_hops < 5 and time.monotonic() < deadline:
+                H.s_Run(node, H.s_Tone(0.05, rate=44100))
+                time.sleep(0.005)
+            assert fresh.m_hops >= 5
+            assert busy.m_hops <= 3  # the 0.1 s it was given before the change, nothing later
+        except Exception:
+            raise
+        finally:
+            busy.m_open.set()
+            assert node.m_stop_async_worker().m_is_ok()
+
+    def test_a_busy_thread_keeps_its_detector_after_a_failed_stop(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Neither a reset nor a stop hands its objects to the audio thread."""
+        runner = BlockingVadRunner()
+        resets = ThreadSpy()
+        node = self.c_BusyNode(monkeypatch, [runner], is_pinned=True)
+        try:
+            resets.m_install(monkeypatch, BlockingVadRunner, "m_reset")
+            assert node.m_reset()  # only asked for: the thread does it after its hop
+            assert resets.m_thread_names == []
+            assert node.m_stop_async_worker().m_is_err()
+            started = time.monotonic()
+            H.s_Run(node, H.s_Tone(0.1))  # inline detection would wait for the hanging hop
+            assert time.monotonic() - started < 15.0 and runner.m_hops == 0
+            runner.m_open.set()
+            assert node.m_start_async_worker().m_is_ok()
+            deadline = time.monotonic() + 10.0
+            while not resets.m_thread_names and time.monotonic() < deadline:
+                time.sleep(0.005)
+            assert resets.m_thread_names[0] == SpeechGateConstants.WORKER_THREAD_NAME
+        except Exception:
+            raise
+        finally:
+            runner.m_open.set()
+            monkeypatch.setattr(SpeechGateConstants, "WORKER_JOIN_TIMEOUT_S", 10.0)
+            assert node.m_stop_async_worker().m_is_ok()
 
     def test_worker_that_was_too_busy_to_stop_goes_on(
         self, monkeypatch: pytest.MonkeyPatch

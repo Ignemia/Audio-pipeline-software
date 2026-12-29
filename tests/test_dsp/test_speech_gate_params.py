@@ -1,8 +1,17 @@
 """SpeechGateNode parameters: domains, sensitivity macro, presets, geometry, sample rate."""
 
 import numpy as np
+import pytest
 
 from src.dsp_core import StatusCode
+from src.dsp_nodes.speech_gate import (
+    DetectorRunnerHost,
+    SpeechDecisionEngine,
+    SpeechGateConstants,
+    SpeechGateNode,
+    SpeechGateParameterConfig,
+    SpeechGatePresetCatalog,
+)
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
@@ -12,7 +21,7 @@ class TestSpeechGateParams:
     """Validate-then-commit, ranges, macro mapping, presets, geometry-change safety."""
 
     def test_defaults_match_the_plan_table(self) -> None:
-        """Defaults: conversation preset, 0.50/0.35, lookahead 120, singing off, fail-open, gate."""
+        """Defaults: conversation preset, 0.50/0.35, lookahead 120, fail-open, gate."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
             def get_param(key: str) -> object:
@@ -25,7 +34,7 @@ class TestSpeechGateParams:
             assert get_param(K.KEY_HANGOVER) == 300 and get_param(K.KEY_MIN_HOLD) == 150
             assert get_param(K.KEY_ATTACK) == 5 and get_param(K.KEY_RELEASE) == 40
             assert get_param(K.KEY_FLOOR) == -120
-            assert get_param(K.KEY_SINGING) is False and get_param(K.KEY_PTT_ALIGN) is True
+            assert get_param(K.KEY_PTT_ALIGN) is True
             assert get_param(K.KEY_GATE_MODE) == K.MODE_GATE
             assert get_param(K.KEY_FAIL_POLICY) == K.POLICY_OPEN
         except Exception:
@@ -47,12 +56,53 @@ class TestSpeechGateParams:
                 (K.KEY_SENSITIVITY, 101),
                 (K.KEY_RELEASE, 1.0),
                 (K.KEY_GATE_MODE, "sideways"),
-                (K.KEY_SINGING, "yes"),
+                (K.KEY_PTT_ALIGN, "yes"),
             ):
                 assert node.m_set_parameter(key, bad).m_is_err(), key
             assert node.m_get_param_version() == v
             for key, ok in ((K.KEY_ON, 0.06), (K.KEY_OFF, 0.01), (K.KEY_LOOKAHEAD, 4000)):
                 assert node.m_set_parameter(key, ok).m_is_ok(), key
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_store_is_not_called_out_of_range(self, monkeypatch) -> None:
+        """A valid value that cannot be stored answers with its own text."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+            monkeypatch.setattr(SpeechGateParameterConfig, "m_commit", lambda *_args: False)
+            for result in (
+                node.m_set_parameter(K.KEY_ON, 0.6),
+                node.m_restore_parameter("backend", "heuristic"),
+            ):
+                assert result.m_is_err()
+                assert result.m_get_message() == SpeechGateConstants.MSG_STORE_FAILED
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_reconfiguration_is_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A value the detector could not take over is no success, nor is a rate or a detector."""
+        try:
+            for step in ("m_configure", "m_configure_rate", "m_install_runner"):
+                node = SpeechGateNode(sample_rate=K.RATE)
+                assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
+                with monkeypatch.context() as patch:
+                    is_host_step = step == "m_install_runner"
+                    owner = DetectorRunnerHost if is_host_step else SpeechDecisionEngine
+                    patch.setattr(owner, step, lambda *_args: False)
+                    if step == "m_configure":
+                        assert node.m_set_parameter(K.KEY_ON, 0.6).m_is_err()
+                    elif step == "m_configure_rate":
+                        assert node.m_set_sample_rate(44100).m_is_err()
+                    else:
+                        assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_SILERO).m_is_err()
+                        stored = node.m_get_parameter(K.KEY_BACKEND).m_get_data()
+                        assert stored == K.BACKEND_HEURISTIC
+                        restored = node.m_restore_parameter(K.KEY_BACKEND, K.BACKEND_SILERO)
+                        assert restored.m_is_err()
         except Exception:
             raise
         finally:
@@ -78,6 +128,19 @@ class TestSpeechGateParams:
                 assert node.m_set_parameter(K.KEY_SENSITIVITY, s).m_is_ok()
                 assert abs(node.m_get_parameter(K.KEY_ON).m_get_data() - on) < 1e-6
                 assert abs(node.m_get_parameter(K.KEY_OFF).m_get_data() - off) < 1e-6
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_default_thresholds_are_those_of_the_default_sensitivity(self) -> None:
+        """A new default sensitivity or threshold may not leave a fresh gate showing "custom"."""
+        try:
+            config = SpeechGateParameterConfig()
+            params: dict[str, object] = {}
+            assert config.m_apply_sensitivity(SpeechGateConstants.DEFAULT_SENSITIVITY, params)
+            assert params["onThresh"] == SpeechGateConstants.DEFAULT_ON_THRESH
+            assert params["offThresh"] == SpeechGateConstants.DEFAULT_OFF_THRESH
         except Exception:
             raise
         finally:
@@ -120,6 +183,27 @@ class TestSpeechGateParams:
         finally:
             pass
 
+    def test_a_preset_survives_a_restart_after_a_moved_sensitivity(self) -> None:
+        """The preset takes the sensitivity along, so the saved values select it again."""
+        try:
+            for name in SpeechGatePresetCatalog.PRESETS:
+                node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+                assert node.m_set_parameter(K.KEY_SENSITIVITY, 60.0).m_is_ok()
+                assert node.m_set_parameter(K.KEY_PRESET, name).m_is_ok()
+                saved = node.m_get_all_parameters()
+                on = SpeechGateParameterConfig()
+                assert on.m_apply_sensitivity(on.c_ToFloat(saved[K.KEY_SENSITIVITY]), {})
+                assert on.m_get(K.KEY_ON) == saved[K.KEY_ON], name
+                loaded = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+                mode = loaded.m_get_config_mode()
+                assert loaded.m_apply_saved_batch(saved, enabled=True, mode=mode).m_is_ok()
+                assert loaded.m_get_all_parameters() == saved
+                assert loaded.m_get_parameter(K.KEY_PRESET).m_get_data() == name
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_whisper_preset_lowers_a_raised_level_condition(self) -> None:
         """KD-018: a raised minLevelDb keeps whispers out, so the whisper preset resets it."""
         try:
@@ -137,36 +221,16 @@ class TestSpeechGateParams:
             pass
 
     def test_lookahead_change_is_click_free_and_resets_state(self) -> None:
-        """Changing lookahead mid-stream fades (no step > 0.1) and restarts warm-up."""
+        """Changing lookahead mid-stream makes no step above twice the tone's own."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(2000, 0.95), K.HOP_20MS))
             pre = H.s_Run(node, H.s_Tone(1.0))
             assert node.m_set_parameter(K.KEY_LOOKAHEAD, 100).m_is_ok()
             post = H.s_Run(node, H.s_Tone(0.5))
             joined = np.concatenate((pre[-64:], post[:2048]))
-            assert float(np.max(np.abs(np.diff(joined)))) < 0.1
+            tone_step = float(np.max(np.abs(np.diff(H.s_Tone(0.1)))))
+            assert float(np.max(np.abs(np.diff(joined)))) < 2.0 * tone_step
             assert node.m_get_latency_samples() == int(0.100 * K.RATE)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_failed_backend_switch_keeps_old_runner(self) -> None:
-        """silero_onnx + bad modelPath never replaces the running runner; audio keeps flowing."""
-        try:
-            node = H.s_Make(
-                ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS),
-                {K.KEY_BACKEND: K.BACKEND_HEURISTIC},
-            )
-            H.s_Run(node, H.s_Tone(0.1))
-            backend_before = H.s_Metric(node, "vad_backend")
-            res = node.m_apply_parameter_batch(
-                {K.KEY_BACKEND: K.BACKEND_SILERO, K.KEY_MODEL_PATH: "Z:/nope.onnx"}
-            )
-            out = H.s_Run(node, H.s_Tone(1.0))
-            # Errors (no onnxruntime) or succeeds via fallback; the pinned runner is kept.
-            assert res.m_is_err() or H.s_Metric(node, "vad_backend") == backend_before
-            assert np.isfinite(out).all() and float(np.max(np.abs(out[-4800:]))) > 0.05
         except Exception:
             raise
         finally:
@@ -188,12 +252,29 @@ class TestSpeechGateParams:
             pass
 
     def test_clear_parameters_restores_defaults(self) -> None:
-        """m_clear_parameters returns every key to its default."""
+        """m_clear_parameters returns every changed key to its default."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
-            node.m_set_parameter(K.KEY_HANGOVER, 700)
+            defaults = node.m_get_all_parameters()
+            changes: dict[str, object] = {
+                K.KEY_ON: 0.7,
+                K.KEY_OFF: 0.6,
+                K.KEY_ONSET: 10,
+                K.KEY_HANGOVER: 700,
+                K.KEY_MIN_HOLD: 10,
+                K.KEY_ATTACK: 9,
+                K.KEY_RELEASE: 90,
+                K.KEY_FLOOR: -60,
+                K.KEY_LOOKAHEAD: 80,
+                K.KEY_PTT_ALIGN: False,
+                K.KEY_FAIL_POLICY: K.POLICY_CLOSED,
+                "minLevelDb": -20.0,
+            }
+            assert node.m_apply_parameter_batch(changes).m_is_ok()
+            changed = node.m_get_all_parameters()
+            assert all(changed[key] != defaults[key] for key in changes)
             assert node.m_clear_parameters()
-            assert node.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 300
+            assert node.m_get_all_parameters() == defaults
         except Exception:
             raise
         finally:

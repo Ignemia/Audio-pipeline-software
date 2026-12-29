@@ -6,7 +6,7 @@ from src.dsp_nodes.denoise.enums import DenoiseEngineId
 
 
 class DenoiseHardwareAdvisor:
-    """The per-device preselection of the plan's section 2."""
+    """Preselection per device: docs/plans/m16_people_first_denoise_plan.md, section 2."""
 
     @staticmethod
     def s_Order(device: InferenceDeviceInfo, inworld_usable: bool) -> tuple[DenoiseEngineId, ...]:
@@ -15,12 +15,13 @@ class DenoiseHardwareAdvisor:
             models = DenoiseModelMatrix.s_ModelsFor(device)
             if device.m_kind in (InferenceDevice.CPU, InferenceDevice.APPLE_GPU):
                 return models
-            small, medium = DenoiseEngineId.FASTENHANCER_S, DenoiseEngineId.FASTENHANCER_M
+            small_first = DenoiseModelMatrix.FAST_ENHANCER_MODELS
             if device.m_is_game_card:
-                return (small, medium)  # Inworld on the card of the game only when asked for
+                return small_first  # no Inworld unasked on the game's card
+            larger_first = tuple(reversed(small_first))
             if inworld_usable and DenoiseEngineId.INWORLD in models:
-                return (DenoiseEngineId.INWORLD, medium, small)
-            return (medium, small)
+                return (DenoiseEngineId.INWORLD, *larger_first)
+            return larger_first
         except Exception:
             return ()
         finally:

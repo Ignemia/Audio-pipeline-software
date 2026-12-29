@@ -1,0 +1,196 @@
+"""Audio side of the speech gate: lookahead delay, click-free fade and gated output."""
+
+import numpy as np
+
+from src.dsp_nodes.speech_gate.enums import GateOutputMode
+from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
+from src.dsp_nodes.speech_gate.gate_scratch_buffers import GateScratchBuffers
+from src.dsp_nodes.speech_gate.speech_delay_line import SpeechDelayLine
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
+
+
+class GateOutputStage:
+    """Delays and gates blocks; it is told whether to open and knows nothing about speech."""
+
+    def __init__(self) -> None:
+        """Start closed, without a delay, in GATE mode."""
+        try:
+            capacity = SpeechGateConstants.INITIAL_SCRATCH_CAPACITY
+            self.__m_delay: SpeechDelayLine = SpeechDelayLine(1)
+            self.__m_fade: GateFadeEnvelope = GateFadeEnvelope(capacity)
+            self.__m_scratch: GateScratchBuffers = GateScratchBuffers(capacity)
+            self.__m_active_delay: int = 0
+            self.__m_active_mode: GateOutputMode = GateOutputMode.GATE
+            self.__m_pending_geometry: bool = False
+            self.__m_silent: bool = False
+            self.__m_last_gain: float = 0.0
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize GateOutputStage") from exc
+        finally:
+            pass
+
+    def m_configure_delay(self, max_delay_samples: int) -> bool:
+        """Control thread: rebuild the delay line for the longest lookahead."""
+        try:
+            return self.__m_delay.m_configure(max_delay_samples)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_configure_fade(
+        self, sample_rate: int, attack_ms: float, release_ms: float, floor_db: float
+    ) -> bool:
+        """Take over the ramp times and the gain of the closed gate."""
+        try:
+            return self.__m_fade.m_configure(sample_rate, attack_ms, release_ms, floor_db)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_request_geometry(self) -> bool:
+        """Fade out first; m_is_geometry_due says when the new delay may be applied (KD-005)."""
+        try:
+            self.__m_pending_geometry = True
+            return self.__m_fade.m_force_closed()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_geometry_due(self) -> bool:
+        """True when a requested change waits and the gain rests at the floor (KD-057)."""
+        try:
+            return self.__m_pending_geometry and self.__m_fade.m_is_closed()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_apply_geometry(self, mode: GateOutputMode, delay_samples: int) -> bool:
+        """Switch the delay tap and output mode (only while the gain rests at the floor)."""
+        try:
+            self.__m_active_mode = mode
+            self.__m_active_delay = delay_samples
+            self.__m_pending_geometry = False
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_jump_to(self, is_open: bool) -> bool:
+        """Set the gate fully open or closed without a ramp (fresh state only)."""
+        try:
+            return self.__m_fade.m_reset(is_open)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_clear_delay(self) -> bool:
+        """Forget the delayed sound."""
+        try:
+            return self.__m_delay.m_reset()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_begin_block(self) -> bool:
+        """Audio thread: the next block arrives; it is not stored yet."""
+        try:
+            return self.__m_delay.m_begin_block()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_ensure(self, sample_count: int) -> bool:
+        """Grow the working arrays when a block is larger than any before."""
+        try:
+            return self.__m_scratch.m_ensure(sample_count) and self.__m_fade.m_ensure_capacity(
+                sample_count
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_store_block(self, audio_buffer: np.ndarray) -> int:
+        """Put one block into the delay line and read the delayed one."""
+        try:
+            delayed = self.__m_scratch.m_get_delayed(int(audio_buffer.shape[0]))
+            return self.__m_delay.m_write_and_read(audio_buffer, delayed, self.__m_active_delay)
+        except Exception as exc:
+            raise RuntimeError("Storing a block in the lookahead delay failed") from exc
+        finally:
+            pass
+
+    def m_render(
+        self, audio_buffer: np.ndarray, is_open: bool, floor_db: float, is_faulted: bool
+    ) -> np.ndarray:
+        """Move the gain toward is_open and return the gated block (0 alloc, 0 locks).
+
+        A block of a faulted detector never counts as silent, even when the gate is closed.
+        """
+        try:
+            sample_count = int(audio_buffer.shape[0])
+            fade = self.__m_fade
+            gain = self.__m_scratch.m_get_gain(sample_count)
+            out = self.__m_scratch.m_get_out(sample_count)
+            was_unity, was_closed = fade.m_is_unity(), fade.m_is_closed()
+            fade.m_fill_gain(gain, sample_count, is_open)
+            is_gating = self.__m_active_mode == GateOutputMode.GATE
+            held_closed = is_gating and was_closed and fade.m_is_closed()
+            is_floor_silent = floor_db <= SpeechGateConstants.SILENT_FLOOR_DB
+            self.__m_silent = held_closed and is_floor_silent and not is_faulted
+            if is_gating:
+                np.multiply(self.__m_scratch.m_get_delayed(sample_count), gain, out=out)
+            elif was_unity and fade.m_is_unity():  # no ramp inside this block
+                np.copyto(out, audio_buffer)
+            else:
+                np.multiply(audio_buffer, gain, out=out)
+            self.__m_last_gain = float(gain[sample_count - 1])
+            return out
+        except Exception as exc:
+            raise RuntimeError("Gating a block failed") from exc
+        finally:
+            pass
+
+    def m_recover_block(self, audio_buffer: np.ndarray, gain: float) -> np.ndarray:
+        """Block the node could not process: the delayed sound, or silence when gain is 0."""
+        try:
+            self.__m_silent = False
+            sample_count = int(audio_buffer.shape[0])
+            fits = sample_count <= self.__m_scratch.m_get_capacity()
+            if not fits and (gain > 0.0 or not self.__m_scratch.m_ensure(sample_count)):
+                return audio_buffer
+            delayed = self.__m_scratch.m_get_delayed(sample_count)
+            self.__m_delay.m_recover_block(
+                audio_buffer, delayed, self.__m_active_delay, gain == 0.0
+            )
+            return delayed
+        except Exception:
+            return audio_buffer
+        finally:
+            pass
+
+    def m_get_last_gain(self) -> float:
+        """Return the gain at the end of the last rendered block."""
+        try:
+            return self.__m_last_gain
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    def m_is_silent(self) -> bool:
+        """True when the last block was held closed throughout, and that level is silence."""
+        try:
+            return self.__m_silent
+        except Exception:
+            return False
+        finally:
+            pass

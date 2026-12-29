@@ -1,19 +1,14 @@
 """DPDFNet-8 on the project's own noisy recordings (skipped without the model)."""
 
 import numpy as np
-import pytest
 from scipy.io import wavfile
 from scipy.signal import butter, sosfilt
 
-from src.dsp_inference import (
-    ModelAssetCatalog,
-    ModelAssetId,
-    ModelAssetLocator,
-    OnnxSessionHost,
-)
+from src.dsp_inference import ModelAssetId
 from src.dsp_nodes.denoise import DpdfNetEngine
 from tests.support import SampleAudioConstants
 from tests.support.denoise_harness import DenoiseHarness
+from tests.support.required_model_file import RequiredModelFile
 
 SECONDS = 10
 
@@ -53,12 +48,7 @@ class TestDenoiseQuality:
     def test_improves_project_samples(self) -> None:
         """Each of the three pairs gets better, by at least 4 dB on average."""
         try:
-            spec = ModelAssetCatalog.s_Get(ModelAssetId.DPDFNET_8.value).m_get_data()
-            assert spec is not None
-            path = ModelAssetLocator().m_resolve(spec)
-            if path.m_is_err() or not OnnxSessionHost.s_IsRuntimeAvailable():
-                pytest.skip("DPDFNet-8 or onnxruntime is not installed")
-            engine = DpdfNetEngine(str(path.m_get_data()))
+            engine = DpdfNetEngine(RequiredModelFile.s_Path(ModelAssetId.DPDFNET_8))
             assert engine.m_start().m_is_ok()
             gains = []
             for speaker in (1, 2, 3):

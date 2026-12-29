@@ -1,6 +1,6 @@
 """Neural speech gate: lookahead-delayed hard gate driven by a per-hop VAD (M13)."""
 
-from typing import Any
+from collections.abc import Mapping
 
 import numpy as np
 
@@ -10,68 +10,72 @@ from src.dsp_core import (
     IAsyncWorkerNode,
     IGateStateSource,
     ILatencyReportingNode,
+    IPreparedVoiceDetector,
     IVoiceActivitySource,
+    IVoiceModelHost,
+    NodeConfigMode,
     NodeIds,
     NodeImplementationStatus,
     ServiceResult,
     StatusCode,
+    VadStatus,
     VoiceActivityEvent,
     VoiceActivityReason,
 )
-from src.dsp_math import BypassCrossfader, CircularDelayLine, DspUnitConverter
-from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode, VadExecutionMode
-from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
-from src.dsp_nodes.speech_gate.gate_scratch_buffers import GateScratchBuffers
+from src.dsp_math import BypassCrossfader, DspUnitConverter
+from src.dsp_nodes.speech_gate.enums import GateOutputMode
+from src.dsp_nodes.speech_gate.gate_output_stage import GateOutputStage
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
-    Sgate_Build_Vad_Status,
-    Sgate_Finish_Block,
+    Sgate_Apply_Settings,
     Sgate_Gate_Target,
     Sgate_Initial_Open,
-    Sgate_Is_Silent,
-    Sgate_Log_Edge,
+    Sgate_Refused,
+    Sgate_Switch_Detector,
+    Sgate_Sync_Detector,
 )
-from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
+from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
+from src.dsp_nodes.speech_gate.speech_gate_status_reporter import SpeechGateStatusReporter
 from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
+from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
 
 class SpeechGateNode(
-    AudioNode, IVoiceActivitySource, IAsyncWorkerNode, IGateStateSource, ILatencyReportingNode
+    AudioNode,
+    IVoiceActivitySource,
+    IVoiceModelHost,
+    IAsyncWorkerNode,
+    IGateStateSource,
+    ILatencyReportingNode,
 ):
     """Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes."""
 
     def __init__(
         self,
         node_id: str = NodeIds.SPEECH_GATE,
-        name: str = C.DEFAULT_NAME,
+        name: str = SpeechGateConstants.DEFAULT_NAME,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
-        runner: Any = None,
-        execution_mode: VadExecutionMode = VadExecutionMode.SYNCHRONOUS,
+        runner: VadModelRunner | None = None,
     ) -> None:
-        """Build the decision engine, delay line, fades, publisher and default parameters."""
+        """Build the decision engine, output stage, publisher and default parameters."""
         try:
             super().__init__(node_id, name, sample_rate, implementation_status)
             self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_cfg: SpeechGateParameterConfig = SpeechGateParameterConfig()
             self.__m_cfg.m_restore_defaults(self.m_parameters)
-            self.__m_engine: SpeechDecisionEngine = SpeechDecisionEngine(
-                runner, self.__m_cfg, execution_mode == VadExecutionMode.ASYNC_WORKER
-            )
+            self.__m_engine: SpeechDecisionEngine = SpeechDecisionEngine(runner, self.__m_cfg)
             self.__m_lazy_async: bool = False
             self.__m_bypass_released: bool = False
-            self.__m_delay: CircularDelayLine = CircularDelayLine(1)
-            self.__m_fade: GateFadeEnvelope = GateFadeEnvelope(C.INITIAL_SCRATCH_CAPACITY)
+            self.__m_output: GateOutputStage = GateOutputStage()
             self.__m_publisher: VadEdgePublisher = VadEdgePublisher(node_id)
-            self.__m_scratch: GateScratchBuffers = GateScratchBuffers(C.INITIAL_SCRATCH_CAPACITY)
-            self.__m_active_delay: int = 0
-            self.__m_active_mode: GateOutputMode = GateOutputMode.GATE
-            self.__m_pending_geometry: bool = False
+            self.__m_reporter: SpeechGateStatusReporter = SpeechGateStatusReporter(
+                self.__m_engine, self.__m_cfg
+            )
             self.__m_last_target_open: bool = True
             self.__m_processed: int = 0
-            self.__m_silent: bool = False
             if not self.__m_configure_rate() or not self.m_reset():
                 raise RuntimeError("SpeechGateNode configuration failed")
         except Exception as exc:
@@ -82,26 +86,11 @@ class SpeechGateNode(
     def __m_configure_rate(self) -> bool:
         """(Re)build rate-dependent state: delay capacity, worker resampler, fades."""
         try:
-            max_delay = DspUnitConverter.s_MsToSamples(C.MAX_LOOKAHEAD_MS, self.m_sample_rate)
-            self.__m_delay.m_configure(max_delay)
-            rate_ok = self.__m_engine.m_configure_rate(self.m_sample_rate, self.__m_cfg)
-            return rate_ok and self.__m_reconfigure_dsp()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_reconfigure_dsp(self) -> bool:
-        """Push decision parameters to the engine and ramp times to the fade."""
-        try:
-            config = self.__m_cfg
-            self.__m_fade.m_configure(
-                self.m_sample_rate,
-                config.m_get(P.ATTACK_MS),
-                config.m_get(P.RELEASE_MS),
-                config.m_get(P.FLOOR_DB),
-            )
-            return self.__m_engine.m_configure(config)
+            engine, output, rate = self.__m_engine, self.__m_output, self.m_sample_rate
+            max_delay = DspUnitConverter.s_MsToSamples(SpeechGateConstants.MAX_LOOKAHEAD_MS, rate)
+            delay_ok = output.m_configure_delay(max_delay)
+            rate_ok = engine.m_configure_rate(rate, self.__m_cfg)
+            return Sgate_Apply_Settings(engine, output, self.__m_cfg, rate) and delay_ok and rate_ok
         except Exception:
             return False
         finally:
@@ -111,10 +100,9 @@ class SpeechGateNode(
         """Lookahead/mode change: apply now on a fresh node, else fade out first (KD-005)."""
         try:
             if self.__m_processed == 0:
-                self.__m_fade.m_reset(Sgate_Initial_Open(self.__m_cfg))
+                self.__m_output.m_jump_to(Sgate_Initial_Open(self.__m_cfg))
                 return self.__m_apply_geometry()
-            self.__m_pending_geometry = True
-            return self.__m_fade.m_force(False)
+            return self.__m_output.m_request_geometry()
         except Exception:
             return False
         finally:
@@ -123,10 +111,8 @@ class SpeechGateNode(
     def __m_apply_geometry(self) -> bool:
         """Switch the delay tap and output mode (only while the gain rests at the floor)."""
         try:
-            self.__m_active_mode = self.__m_cfg.m_gate_mode
-            self.__m_active_delay = self.m_get_latency_samples()
-            self.__m_pending_geometry = False
-            return True
+            mode, delay = self.__m_cfg.m_gate_mode, self.m_get_latency_samples()
+            return self.__m_output.m_apply_geometry(mode, delay)
         except Exception:
             return False
         finally:
@@ -137,10 +123,22 @@ class SpeechGateNode(
         try:
             check = self.__m_cfg.m_validate(param_name, value)
             if check.m_is_err():
-                return ServiceResult.s_Err(check.m_get_message(), check.m_get_code(), False)
+                return check.m_as_error(False)
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_apply_batch_changes(
+        self, params: dict[str, object], enabled: bool | None, mode: NodeConfigMode | None
+    ) -> ServiceResult[bool]:
+        """Change backend and modelPath of a valid batch together, then apply the batch."""
+        try:
+            res = Sgate_Switch_Detector(self.__m_engine, self.__m_cfg, self.m_parameters, params)
+            return res if res.m_is_err() else super().m_apply_batch_changes(params, enabled, mode)
+        except Exception as exc:
+            return Sgate_Refused(f"{SpeechGateConstants.MSG_PARAM_FAILED}: {exc}")
         finally:
             pass
 
@@ -149,38 +147,40 @@ class SpeechGateNode(
         try:
             check = self.__m_cfg.m_validate(param_name, value)
             if check.m_is_err():
-                return ServiceResult.s_Err(check.m_get_message(), check.m_get_code(), False)
+                return check.m_as_error(False)
             normalized = check.m_get_data()
-            if param_name in (P.BACKEND, P.MODEL_PATH):
-                switched = self.__m_engine.m_switch_backend(param_name, normalized, self.__m_cfg)
-                if switched.m_is_err():
-                    return switched
+            switched = Sgate_Switch_Detector(  # does nothing for the other keys
+                self.__m_engine, self.__m_cfg, self.m_parameters, {param_name: normalized}
+            )
+            if switched.m_is_err():
+                return switched
             old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
             if not self.__m_cfg.m_commit(param_name, normalized, self.m_parameters):
-                return ServiceResult.s_Err(C.MSG_INVALID_FLOAT, StatusCode.ERROR, False)
-            self.__m_reconfigure_dsp()
+                return Sgate_Refused(SpeechGateConstants.MSG_STORE_FAILED)
+            engine, output, rate = self.__m_engine, self.__m_output, self.m_sample_rate
+            applied = Sgate_Apply_Settings(engine, output, self.__m_cfg, rate)
             if (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry:
-                self.__m_request_geometry()
+                applied = self.__m_request_geometry() and applied
             self.m_bump_param_version()
-            return ServiceResult.s_Ok(True, f"Parameter '{param_name}' updated")
+            if not applied:
+                return Sgate_Refused(SpeechGateConstants.MSG_APPLY_FAILED)
+            updated = SpeechGateConstants.MSG_PARAM_UPDATED.format(name=param_name)
+            return ServiceResult.s_Ok(True, updated)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"Failed setting SpeechGate parameter: {exc}", StatusCode.ERROR, False
-            )
+            return Sgate_Refused(f"{SpeechGateConstants.MSG_PARAM_FAILED}: {exc}")
         finally:
             pass
 
     def m_restore_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
-        """Saved value: a backend whose model is missing stays selected and runs its fallback."""
+        """Saved value: a detector whose model is missing stays selected and runs its fallback."""
         try:
-            res = self.__m_cfg.m_validate(param_name, value)
-            norm = res.m_get_data()
-            if param_name != P.BACKEND or res.m_is_err():
+            if param_name not in (SpeechGateParamKeys.BACKEND, SpeechGateParamKeys.MODEL_PATH):
                 return super().m_restore_parameter(param_name, value)
-            if not self.__m_cfg.m_commit(param_name, norm, self.m_parameters):
-                return ServiceResult.s_Err(C.MSG_INVALID_FLOAT, StatusCode.ERROR, False)
+            saved = {param_name: value}
             self.m_bump_param_version()
-            return ServiceResult.s_Ok(self.__m_engine.m_restore_backend(norm, self.__m_cfg))
+            return Sgate_Switch_Detector(
+                self.__m_engine, self.__m_cfg, self.m_parameters, saved, is_restored=True
+            )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -190,12 +190,12 @@ class SpeechGateNode(
         """Restore every key to its default (backend rebuilt when it differs)."""
         try:
             previous = (self.__m_cfg.m_backend, self.__m_cfg.m_model_path)
-            res = super().m_clear_parameters()
-            self.__m_cfg.m_restore_defaults(self.m_parameters)
-            self.__m_engine.m_rebuild_if_changed(previous, self.__m_cfg)
-            self.__m_reconfigure_dsp()
-            self.m_reset()
-            return res
+            done = [super().m_clear_parameters()]
+            done.append(self.__m_cfg.m_restore_defaults(self.m_parameters))
+            done.append(self.__m_engine.m_get_host().m_rebuild_if_changed(previous, self.__m_cfg))
+            engine, output, rate = self.__m_engine, self.__m_output, self.m_sample_rate
+            done.append(Sgate_Apply_Settings(engine, output, self.__m_cfg, rate))
+            return all([*done, self.m_reset()])
         except Exception:
             return False
         finally:
@@ -205,12 +205,14 @@ class SpeechGateNode(
         """Reconfigure delay capacity, resampler and fades for the new rate."""
         try:
             res = super().m_set_sample_rate(sample_rate)
-            if res.m_is_ok():
-                self.__m_configure_rate()
-                self.m_reset()
-            return res
+            is_set = self.m_sample_rate == sample_rate  # a failed first reset is made good here
+            if is_set and self.__m_configure_rate() and self.m_reset():
+                return ServiceResult.s_Ok(True, "")
+            failed = SpeechGateConstants.MSG_SAMPLE_RATE_FAILED
+            return res if res.m_is_err() else ServiceResult.s_Err(failed)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Sample rate update failed: {exc}", StatusCode.ERROR)
+            failed = f"{SpeechGateConstants.MSG_SAMPLE_RATE_FAILED}: {exc}"
+            return ServiceResult.s_Err(failed, StatusCode.ERROR)
         finally:
             pass
 
@@ -225,39 +227,28 @@ class SpeechGateNode(
         finally:
             pass
 
-    def m_keeps_delay_when_tripped(self) -> bool:
-        """The fault output goes through the lookahead line too (G8)."""
-        try:
-            return True
-        except Exception:
-            return True
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Clear detector, delay, fades and latched faults; warm-up restarts."""
         try:
-            super().m_reset()
-            self.__m_engine.m_reset()
-            self.__m_delay.m_reset()
-            self.__m_fade.m_reset(Sgate_Initial_Open(self.__m_cfg))
-            self.__m_publisher.m_reset()
+            done = [super().m_reset(), self.__m_engine.m_reset(), self.__m_output.m_clear_delay()]
+            done.append(self.__m_output.m_jump_to(Sgate_Initial_Open(self.__m_cfg)))
+            done.append(self.__m_publisher.m_reset())
             self.__m_processed = 0
-            return self.__m_apply_geometry()
+            return self.__m_apply_geometry() and all(done)
         except Exception:
             return False
         finally:
             pass
 
     def m_sync_from(self, source: AudioNode) -> bool:
-        """Copy parameters only; detector state is not copied, so warm-up restarts (D10)."""
+        """Copy parameters only; the detector warms up again when it or the audio path changed."""
         try:
-            backend = source.m_get_parameter(P.BACKEND).m_get_data()
-            if backend != self.m_parameters.get(P.BACKEND):
-                self.m_restore_parameter(P.BACKEND, backend)
-            res = super().m_sync_from(source)
-            self.__m_engine.m_restart()
-            return res
+            old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
+            wanted, own = source.m_get_all_parameters(), self.m_parameters
+            restored = Sgate_Sync_Detector(self.__m_engine, self.__m_cfg, own, wanted)
+            copied = super().m_sync_from(source)
+            moved = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry
+            return (not moved or self.__m_engine.m_restart()) and copied and restored
         except Exception:
             return False
         finally:
@@ -266,9 +257,10 @@ class SpeechGateNode(
     def m_create_audition_clone(self) -> AudioNode:
         """Shadow clone: own runner, never broadcasts, lazy worker when the primary is async."""
         try:
-            clone = self.m_clone_by_construction()
+            clone = super().m_create_audition_clone()
             if isinstance(clone, SpeechGateNode):
                 clone.m_configure_as_shadow(self.m_is_async_worker_running())
+                self.__m_engine.m_get_host().m_add_copy(clone.__m_engine.m_get_host())
             return clone
         except Exception as exc:
             raise RuntimeError(f"Failed cloning SpeechGateNode: {exc}") from exc
@@ -287,7 +279,7 @@ class SpeechGateNode(
             pass
 
     def m_start_async_worker(self) -> ServiceResult[bool]:
-        """Start the inference thread and switch to ASYNC_WORKER."""
+        """Start the inference thread; until then every block is inferred inline."""
         try:
             return self.__m_engine.m_start_async()
         except Exception as exc:
@@ -296,7 +288,7 @@ class SpeechGateNode(
             pass
 
     def m_stop_async_worker(self) -> ServiceResult[bool]:
-        """Join the inference thread and return to SYNCHRONOUS; the hook is released."""
+        """Join the inference thread and infer inline again; the hook is released."""
         try:
             res = self.__m_engine.m_stop_async()
             self.__m_lazy_async = False
@@ -325,12 +317,13 @@ class SpeechGateNode(
         finally:
             pass
 
-    def m_get_vad_status(self) -> dict[str, object]:
-        """Return the hook state merged with model_loaded / vad_fault telemetry."""
+    def m_get_vad_status(self) -> VadStatus:
+        """Return the hook state with what the detector says about its model and faults."""
         try:
-            return Sgate_Build_Vad_Status(self.m_telemetry, self.m_get_vad_snapshot())
+            snapshot, tripped = self.m_get_vad_snapshot(), self.m_get_fault_state().m_is_tripped()
+            return self.__m_reporter.m_build_status(snapshot, tripped)
         except Exception:
-            return {}
+            return VadStatus()
         finally:
             pass
 
@@ -353,42 +346,59 @@ class SpeechGateNode(
             pass
 
     def m_release_vad(self, reason: VoiceActivityReason) -> bool:
-        """No longer processed (bypassed or unwired): release the hook, forget decision and audio.
-
-        The node comes back closed and empty, so it neither presses again nor replays (KD-036).
-        """
+        """Bypassed or unwired: close and empty the node (__m_close_and_empty), release the hook."""
         try:
-            self.__m_engine.m_forget_decision()
-            self.__m_delay.m_reset()
-            self.__m_apply_geometry()
-            self.__m_fade.m_reset(self.__m_active_mode == GateOutputMode.OBSERVE)
-            return self.__m_publisher.m_force_inactive(reason)
+            return self.__m_close_and_empty() and self.__m_publisher.m_force_inactive(reason)
         except Exception:
             return False
         finally:
             pass
 
-    def m_prepare_vad_model(self, backend: str) -> Any:
+    def __m_close_and_empty(self) -> bool:
+        """Forget the decision, drop the delayed sound and rest closed (open in OBSERVE, KD-036)."""
+        try:
+            self.__m_engine.m_forget_decision()
+            self.__m_output.m_clear_delay()
+            self.__m_apply_geometry()
+            return self.__m_output.m_jump_to(self.__m_cfg.m_gate_mode == GateOutputMode.OBSERVE)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_prepare_vad_change(
+        self, params: Mapping[str, object], from_defaults: bool = False
+    ) -> bool:
+        """Off the DSP thread: load the detector these settings ask for (IVoiceModelHost)."""
+        try:
+            return self.__m_engine.m_get_host().m_load_ahead(self.__m_cfg, params, from_defaults)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_prepare_vad_model(self, backend: str) -> IPreparedVoiceDetector | None:
         """Off the DSP thread: load the detector when this node is configured for backend."""
         try:
-            return self.__m_engine.m_prepare_runner(self.__m_cfg, backend)
+            return self.__m_engine.m_get_host().m_prepare_runner(self.__m_cfg, backend)
         except Exception:
             return None
         finally:
             pass
 
-    def m_reload_vad_model(self, prepared: Any) -> bool:
-        """DSP thread: install the prepared detector (no restart); True when it runs."""
+    def m_reload_vad_model(self, prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]:
+        """DSP thread: install the prepared detector (no restart); OK when it runs."""
         try:
-            return self.__m_engine.m_reload_runner(self.__m_cfg, prepared)
-        except Exception:
-            return False
+            return self.__m_engine.m_get_host().m_reload_runner(self.__m_cfg, prepared)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             pass
 
     def m_process(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Start a lazy shadow worker once, then run the AudioNode template."""
         try:
+            self.__m_output.m_begin_block()
             if self.__m_lazy_async and not self.__m_engine.m_is_running():
                 self.__m_lazy_async = False
                 self.m_start_async_worker()
@@ -405,9 +415,10 @@ class SpeechGateNode(
             pass
 
     def m_prepare_resume(self) -> int:
-        """Switched on again: come back closed and empty, as after unwiring (KD-025, KD-036)."""
+        """Switched on again: close and empty, hook released, as after unwiring (KD-025, KD-036)."""
         try:
-            self.m_release_vad(VoiceActivityReason.BYPASS)
+            if self.__m_close_and_empty():
+                self.__m_publisher.m_force_inactive(VoiceActivityReason.BYPASS)
             return 0
         except Exception:
             return 0
@@ -415,18 +426,11 @@ class SpeechGateNode(
             pass
 
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Delayed fail-open (or silent fail-closed) output keeps the latency constant (G8)."""
+        """Delayed fail-open (or silent fail-closed) output keeps the latency constant."""
         try:
-            self.__m_silent = False
             self.__m_publisher.m_force_inactive(VoiceActivityReason.FAULT)
-            n = int(audio_buffer.shape[0])
-            if n > self.__m_scratch.m_get_capacity():
-                return audio_buffer
-            delayed = self.__m_scratch.m_get_delayed(n)
-            self.__m_delay.m_write_and_read(audio_buffer, delayed, self.__m_active_delay)
-            if self.__m_cfg.m_fail_policy == FailPolicy.FAIL_CLOSED:
-                delayed.fill(0.0)
-            return delayed
+            gain = self.__m_reporter.m_report_fault(self.m_telemetry)
+            return self.__m_output.m_recover_block(audio_buffer, gain)
         except Exception:
             return audio_buffer
         finally:
@@ -435,53 +439,43 @@ class SpeechGateNode(
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Delay, detect, decide, fade and gate one block (0 alloc, 0 locks)."""
         try:
-            n = int(audio_buffer.shape[0])
-            fits = n > 0 and self.__m_scratch.m_ensure(n) and self.__m_fade.m_ensure_capacity(n)
-            if not fits:
+            sample_count = int(audio_buffer.shape[0])
+            output, engine = self.__m_output, self.__m_engine
+            if sample_count <= 0 or not output.m_ensure(sample_count):
                 return audio_buffer
-            if self.__m_pending_geometry and self.__m_fade.m_is_closed():  # KD-057
+            if output.m_is_geometry_due():
                 self.__m_apply_geometry()
-            delayed = self.__m_scratch.m_get_delayed(n)
-            gain = self.__m_scratch.m_get_gain(n)
-            out = self.__m_scratch.m_get_out(n)
-            self.__m_delay.m_write_and_read(audio_buffer, delayed, self.__m_active_delay)
-            self.__m_engine.m_run(audio_buffer, n)
-            faulted = self.__m_engine.m_is_faulted()
-            target_open = Sgate_Gate_Target(self.__m_cfg, self.__m_engine, faulted)
+            output.m_store_block(audio_buffer)
+            engine.m_run(audio_buffer, sample_count)
+            faulted = engine.m_is_faulted()
+            target_open = Sgate_Gate_Target(self.__m_cfg, engine, faulted)
             if target_open != self.__m_last_target_open:
                 self.__m_last_target_open = target_open
-                Sgate_Log_Edge(self.m_log_slot, target_open, self.__m_engine)
-            was_unity = self.__m_fade.m_is_unity()
-            was_closed = self.__m_fade.m_is_closed()
-            self.__m_fade.m_fill_gain(gain, n, target_open)
-            self.__m_silent = not faulted and Sgate_Is_Silent(
-                self.__m_cfg, self.__m_active_mode, was_closed, self.__m_fade.m_is_closed()
-            )
-            if self.__m_active_mode == GateOutputMode.GATE:
-                np.multiply(delayed, gain, out=out)
-            elif was_unity and self.__m_fade.m_is_unity():  # no ramp inside this block
-                np.copyto(out, audio_buffer)
-            else:
-                np.multiply(audio_buffer, gain, out=out)
-            self.__m_finish_block(n, float(gain[n - 1]), faulted)
-            self.__m_processed += n
-            return out
+                self.__m_reporter.m_log_edge(self.m_log_slot, target_open)
+            floor_db = self.__m_cfg.m_get(SpeechGateParamKeys.FLOOR_DB)
+            gated = output.m_render(audio_buffer, target_open, floor_db, faulted)
+            self.__m_finish_block(sample_count, output.m_get_last_gain(), faulted)
+            self.__m_processed += sample_count
+            return gated
         except Exception as exc:
             raise RuntimeError(f"SpeechGateNode processing failed: {exc}") from exc
         finally:
             pass
 
-    def __m_finish_block(self, n: int, gain: float, faulted: bool) -> bool:
-        """Advance the hook publisher (PTT release held by L + releaseMs) and telemetry."""
+    def __m_finish_block(self, sample_count: int, gain: float, faulted: bool) -> bool:
+        """Advance the push-to-talk hook and publish the telemetry of one block."""
         try:
-            return Sgate_Finish_Block(
-                self.m_telemetry,
-                self.__m_engine,
-                self.__m_cfg,
-                self.__m_publisher,
-                (self.m_enabled, faulted),
-                (n, gain, self.m_get_latency_samples(), self.m_sample_rate),
+            latency = self.m_get_latency_samples()
+            reading = self.__m_reporter.m_read_block(
+                sample_count=sample_count,
+                sample_rate=self.m_sample_rate,
+                is_enabled=self.m_enabled,
+                is_faulted=faulted,
+                gain_linear=gain,
+                latency_samples=latency,
             )
+            is_hook_active = self.__m_publisher.m_follow_block(reading)
+            return self.__m_reporter.m_publish_block(self.m_telemetry, reading, is_hook_active)
         except Exception:
             return False
         finally:
@@ -490,7 +484,7 @@ class SpeechGateNode(
     def m_is_output_silent(self) -> bool:
         """Return True while the closed gate lets nothing through (AI Denoise rests then)."""
         try:
-            return self.__m_silent and self.m_enabled
+            return self.__m_output.m_is_silent() and self.m_enabled
         except Exception:
             return False
         finally:

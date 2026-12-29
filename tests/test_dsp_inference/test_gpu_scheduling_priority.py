@@ -5,6 +5,7 @@ import sys
 import pytest
 
 from src.dsp_inference import GpuSchedulingPriority
+from src.win32 import GraphicsKernel
 from tests.support.fake_gpu_priority_api import FakeGpuPriorityApi
 
 NORMAL = 2
@@ -40,9 +41,10 @@ class TestGpuSchedulingPriority:
         try:
             this = priority.THIS_PROCESS
             applied = priority.m_apply(True)
-            assert priority.s_WindowsGet(this) == (HIGH if applied.m_is_ok() else NORMAL)
-            assert priority.m_apply(False).m_is_ok() and priority.s_WindowsGet(this) == NORMAL
+            read = GraphicsKernel.s_GetSchedulingClass
+            assert read(this) == (HIGH if applied.m_is_ok() else NORMAL)
+            assert priority.m_apply(False).m_is_ok() and read(this) == NORMAL
         except Exception:
             raise
         finally:
-            pass
+            priority.m_apply(False)  # a failed assert must not leave the test run on High

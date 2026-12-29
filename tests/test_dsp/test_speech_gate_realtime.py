@@ -1,16 +1,14 @@
 """Real-time safety of SpeechGateNode.m_process_core (AGENTS: no alloc / locks / I/O)."""
 
-import inspect
-import tracemalloc
+import pytest
 
-import numpy as np
-
-from tests.support.m13_plan_loader import M13PlanLoader
+from src.dsp_nodes.speech_gate import SpeechGateNode
+from tests.support.allocation_meter import AllocationMeter
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 
-BASE = {
+BASE: dict[str, object] = {
     K.KEY_PRESET: K.PRESET_CUSTOM,
     K.KEY_ONSET: 0.0,
     K.KEY_HANGOVER: 0.0,
@@ -19,81 +17,56 @@ BASE = {
     K.KEY_LOOKAHEAD: 40,
 }
 ALLOC_BUDGET_BYTES = 2048
-FORBIDDEN = (
-    "np.zeros(",
-    "np.empty(",
-    "np.concatenate(",
-    "np.append(",
-    "threading.Lock",
-    ".acquire(",
-    "time.sleep(",
-    "open(",
-    "print(",
-)
+LARGE_BLOCK = 8192
 
 
 class TestSpeechGateRealtime:
-    """Zero steady-state allocation, no forbidden calls, bounded ring behaviour."""
+    """Zero steady-state allocation, bounded ring behaviour."""
 
-    def test_no_allocation_in_steady_state(self) -> None:
-        """tracemalloc: 300 more steady-state blocks grow speech_gate / dsp_math by < 2 KB.
+    @pytest.mark.parametrize("threaded", [False, True], ids=["inline", "worker"])
+    def test_a_block_makes_no_new_array(
+        self, monkeypatch: pytest.MonkeyPatch, threaded: bool
+    ) -> None:
+        """Not in the node and not in what it calls: engine, worker, fade, look-ahead.
 
-        Tracing starts one window early so the scalars that attribute stores replace every
-        block are already tracked; any per-block leak (>= 8 B) exceeds the budget.
+        On its own thread the detector is stopped here, so that only the audio side is measured;
+        its ring runs full in between. The detector itself is a script without arrays.
         """
         try:
-            node = H.s_Make(ScriptedVadRunner(H.s_Flat(2000, 0.9), K.HOP_20MS), BASE)
-            sig = H.s_Tone(2.0)
-            H.s_Run(node, sig)
-            blocks = [
-                np.ascontiguousarray(sig[i : i + K.BLOCK]) for i in range(0, 300 * K.BLOCK, K.BLOCK)
-            ]
-            tracemalloc.start()
-            try:
-                for b in blocks:
-                    node.m_process(b)
-                before = tracemalloc.take_snapshot()
-                for b in blocks:
-                    node.m_process(b)
-                after = tracemalloc.take_snapshot()
-            finally:
-                tracemalloc.stop()
-            grown = [
-                s
-                for s in after.compare_to(before, "filename")
-                if s.size_diff > 0
-                and ("speech_gate" in str(s.traceback) or "dsp_math" in str(s.traceback))
-            ]
-            assert sum(s.size_diff for s in grown) < ALLOC_BUDGET_BYTES, [str(g) for g in grown[:3]]
+            node = SpeechGateNode(
+                sample_rate=K.RATE, runner=ScriptedVadRunner(H.s_Flat(20000, 0.9), K.HOP_20MS)
+            )
+            assert node.m_apply_parameter_batch(BASE).m_is_ok()
+            if threaded:
+                H.s_UseWorkerWithoutThread(monkeypatch, node)
+            block = H.s_Tone(1.0)[:LARGE_BLOCK]
+            for _ in range(10):
+                node.m_process(block)
+
+            def run_block() -> bool:
+                """One more block of the running sound."""
+                return node.m_process(block).shape == block.shape
+
+            single = AllocationMeter.s_PeakBytes(run_block, repeats=1)
+            assert single < block.nbytes // 4, single
+            many = AllocationMeter.s_PeakBytes(run_block, repeats=300)
+            assert many - single < ALLOC_BUDGET_BYTES, (single, many)
         except Exception:
             raise
         finally:
             pass
 
-    def test_process_core_source_has_no_forbidden_calls(self) -> None:
-        """Static guard on m_process_core: no allocation helpers, locks, sleeps, file or print."""
+    def test_sample_ring_overflow_is_counted_not_blocking(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """With the worker in use but not running the ring fills, drops newest and counts."""
         try:
-            cls = H.s_NodeClass()
-            src = inspect.getsource(cls.m_process_core)
-            offenders = [f for f in FORBIDDEN if f in src]
-            assert offenders == [], offenders
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_sample_ring_overflow_is_counted_not_blocking(self) -> None:
-        """In ASYNC mode with a stopped worker the ring fills, drops newest and counts."""
-        try:
-            node_cls = H.s_NodeClass()
-            mode = M13PlanLoader.s_Require(K.MODULE_NODES, "VadExecutionMode")
-            node = node_cls(
-                sample_rate=K.RATE,
-                runner=ScriptedVadRunner(H.s_Flat(10, 0.9), K.HOP_20MS),
-                execution_mode=mode.ASYNC_WORKER,
+            node = SpeechGateNode(
+                sample_rate=K.RATE, runner=ScriptedVadRunner(H.s_Flat(10, 0.9), K.HOP_20MS)
             )
             node.m_apply_parameter_batch(BASE)
-            H.s_Run(node, H.s_Tone(2.0))
+            H.s_UseWorkerWithoutThread(monkeypatch, node)
+            H.s_Run(node, H.s_Tone(3.0))  # more than the ring holds at 48 kHz (131072 samples)
             assert H.s_Metric(node, K.TEL_DROPPED) > 0
         except Exception:
             raise

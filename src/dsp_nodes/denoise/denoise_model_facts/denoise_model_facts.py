@@ -1,0 +1,23 @@
+"""What the app knows about one denoise model: a row of DenoiseConstants.MODELS."""
+
+
+class DenoiseModelFacts:
+    """Read only; a model is demanding, processor only or has a hop of its own."""
+
+    def __init__(
+        self,
+        name: str,
+        is_demanding: bool = False,
+        is_processor_only: bool = False,
+        hop_samples: int = 0,
+    ) -> None:
+        """hop_samples is the frame step of a FastEnhancer model, 0 for the other families."""
+        try:
+            self.m_name: str = name
+            self.m_is_demanding: bool = is_demanding
+            self.m_is_processor_only: bool = is_processor_only
+            self.m_hop_samples: int = hop_samples
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize DenoiseModelFacts") from exc
+        finally:
+            pass

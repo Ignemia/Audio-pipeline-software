@@ -63,15 +63,17 @@ class DenoiseParameterConfig:
         finally:
             pass
 
-    @staticmethod
-    def s_IsPriorityOn(setting: str, engine_id: str) -> bool:
-        """Resolve "auto": demanding models go first on the graphics card, small ones do not."""
+    def m_get_asked(self, parameters: dict[str, object], preview_model: str) -> tuple[str, str]:
+        """Return the model and device the settings ask for; a preview copy has its own."""
         try:
-            if setting == DenoiseGpuPriority.AUTO.value:
-                return engine_id in DenoiseConstants.DEMANDING_ENGINES
-            return setting == DenoiseGpuPriority.ON.value
+            if preview_model:
+                return preview_model, InferenceDeviceKey.CPU.value
+            text = DenoiseParameterConfig.s_Text
+            return text(parameters, DenoiseParamKeys.MODEL), text(
+                parameters, DenoiseParamKeys.DEVICE
+            )
         except Exception:
-            return False
+            return "", ""
         finally:
             pass
 
@@ -90,6 +92,27 @@ class DenoiseParameterConfig:
         """Return a parameter as a number."""
         try:
             return float(DenoiseParameterConfig.s_Text(parameters, name))
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    @staticmethod
+    def s_IsMuteWanted(parameters: dict[str, object]) -> bool:
+        """Return True when missing clean voice is replaced by silence, not by the microphone."""
+        try:
+            policy = DenoiseParameterConfig.s_Text(parameters, DenoiseParamKeys.FAIL_POLICY)
+            return policy == DenoiseFailPolicy.MUTE.value
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_StabilityMs(parameters: dict[str, object]) -> float:
+        """Return the stability buffer the settings ask for."""
+        try:
+            return DenoiseParameterConfig.s_Number(parameters, DenoiseParamKeys.STABILITY_MS)
         except Exception:
             return 0.0
         finally:
@@ -129,9 +152,7 @@ class DenoiseParameterConfig:
                 return False
             parameters[name] = checked.m_get_data()
             if name == DenoiseParamKeys.PRESET:
-                preset = DenoisePresetCatalog.s_Get(str(checked.m_get_data()))
-                if preset.m_is_ok():
-                    parameters.update(preset.m_get_data() or {})
+                parameters.update(DenoisePresetCatalog.s_GetPreset(checked.m_get_data()) or {})
             if name == DenoiseParamKeys.LIMIT:
                 match = DenoisePresetCatalog.s_Match(float(str(checked.m_get_data())))
                 parameters[DenoiseParamKeys.PRESET] = match.value

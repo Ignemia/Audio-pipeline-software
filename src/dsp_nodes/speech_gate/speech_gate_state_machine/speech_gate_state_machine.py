@@ -1,18 +1,19 @@
-"""Four-state hysteretic speech decision FSM stepped once per detector hop (plan section 5)."""
+"""Four-state hysteretic speech decision FSM stepped once per detector hop."""
 
 import math
 
 from src.dsp_core import VoiceActivityState
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 
 
 class SpeechGateStateMachine:
     """SILENT -> ONSET_DEBOUNCE -> ACTIVE -> HANGOVER with min-hold and hangover timers."""
 
     def __init__(self) -> None:
-        """Start SILENT with neutral neural-preset timing."""
+        """Start SILENT: the default thresholds, all timers zero until m_configure."""
         try:
-            self.__m_on: float = 0.5
-            self.__m_off: float = 0.35
+            self.__m_on_threshold: float = SpeechGateConstants.DEFAULT_ON_THRESH
+            self.__m_off_threshold: float = SpeechGateConstants.DEFAULT_OFF_THRESH
             self.__m_onset_ms: float = 0.0
             self.__m_min_hold_ms: float = 0.0
             self.__m_hangover_ms: float = 0.0
@@ -26,12 +27,17 @@ class SpeechGateStateMachine:
             pass
 
     def m_configure(
-        self, on: float, off: float, onset_ms: float, min_hold_ms: float, hangover_ms: float
+        self,
+        on_threshold: float,
+        off_threshold: float,
+        onset_ms: float,
+        min_hold_ms: float,
+        hangover_ms: float,
     ) -> bool:
         """Set thresholds (off is clamped <= on) and timers; keeps the current state."""
         try:
-            self.__m_on = float(on)
-            self.__m_off = min(float(off), self.__m_on)
+            self.__m_on_threshold = float(on_threshold)
+            self.__m_off_threshold = min(float(off_threshold), self.__m_on_threshold)
             self.__m_onset_ms = max(0.0, float(onset_ms))
             self.__m_min_hold_ms = max(0.0, float(min_hold_ms))
             self.__m_hangover_ms = max(0.0, float(hangover_ms))
@@ -44,25 +50,26 @@ class SpeechGateStateMachine:
     def m_step(self, p_hat: float, hop_ms: float) -> VoiceActivityState:
         """Advance one hop of hop_ms with smoothed probability p_hat (NaN/inf -> 0)."""
         try:
-            p = p_hat if math.isfinite(p_hat) and p_hat > 0.0 else 0.0
+            probability = p_hat if math.isfinite(p_hat) and p_hat > 0.0 else 0.0
             state = self.__m_state
             if state == VoiceActivityState.SILENT:
-                if p >= self.__m_on:
+                if probability >= self.__m_on_threshold:
                     self.__m_onset_elapsed_ms = hop_ms
                     self.__m_enter_onset_or_active()
             elif state == VoiceActivityState.ONSET_DEBOUNCE:
-                if p < self.__m_on:
+                if probability < self.__m_on_threshold:
                     self.__m_state = VoiceActivityState.SILENT
                 else:
                     self.__m_onset_elapsed_ms += hop_ms
                     self.__m_enter_onset_or_active()
             elif state == VoiceActivityState.ACTIVE:
                 self.__m_active_elapsed_ms += hop_ms
-                if p < self.__m_off and self.__m_active_elapsed_ms >= self.__m_min_hold_ms:
+                held = self.__m_active_elapsed_ms >= self.__m_min_hold_ms
+                if probability < self.__m_off_threshold and held:
                     self.__m_hang_elapsed_ms = 0.0
                     self.__m_state = VoiceActivityState.HANGOVER
                     self.__m_expire_hangover()
-            elif p >= self.__m_on:
+            elif probability >= self.__m_on_threshold:
                 self.__m_active_elapsed_ms = 0.0
                 self.__m_state = VoiceActivityState.ACTIVE
             else:

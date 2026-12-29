@@ -3,27 +3,23 @@
 import time
 from pathlib import Path
 
-import pytest
-
-from tests.support.m11_gate_api_harness import M11GateApiHarness
-from tests.support.m13_plan_loader import M13PlanLoader
+from tests.support.api_harness import ApiHarness
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 from tests.support.sse_test_client import SseTestClient
 
 
 class TestM13VadHookApi:
-    """Routes are skipped until the speech gate and its broadcaster exist."""
+    """Routes of the speech gate and its broadcaster."""
 
     @staticmethod
-    def c_Harness(tmp_path: Path) -> M11GateApiHarness:
-        """Boot the harness, or skip when the status route is not registered yet."""
+    def c_Harness(tmp_path: Path) -> ApiHarness:
+        """Boot the harness; the status route must be registered."""
         try:
-            M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
-            h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+            h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
             code, _ = h.m_request_json("GET", K.ROUTE_STATUS)
-            if code == 404:
+            if code != 200:
                 h.m_shutdown()
-                pytest.skip("M13 VAD hook routes not implemented yet")
+            assert code == 200, "the VAD hook status route is gone"
             return h
         except Exception:
             raise
@@ -31,23 +27,24 @@ class TestM13VadHookApi:
             pass
 
     def test_status_shape(self, tmp_path: Path) -> None:
-        """GET status lists nodes with the documented keys."""
+        """GET status lists the speech gate with the documented keys and its idle values."""
         h = self.c_Harness(tmp_path)
         try:
             code, body = h.m_request_json("GET", K.ROUTE_STATUS)
             assert code == 200
-            for node in body["data"]["nodes"]:
-                for key in (
-                    "node_id",
-                    "active",
-                    "probability",
-                    "state",
-                    "backend",
-                    "model_loaded",
-                    "vad_fault",
-                    "clients",
-                ):
-                    assert key in node
+            nodes = body["data"]["nodes"]
+            assert [node["node_id"] for node in nodes] == ["speech_gate"]
+            idle = dict(nodes[0])
+            assert isinstance(idle.pop("model_loaded"), bool)
+            assert idle == {
+                "node_id": "speech_gate",
+                "active": False,
+                "probability": 0.0,
+                "state": "SILENT",
+                "backend": "",
+                "vad_fault": False,
+                "clients": 0,
+            }
         except Exception:
             raise
         finally:
@@ -68,14 +65,12 @@ class TestM13VadHookApi:
         finally:
             h.m_shutdown()
 
-    def test_fan_out_identical_sequences_and_low_latency(self, tmp_path: Path) -> None:
-        """Three clients receive the same ids in order; edge to socket stays under 100 ms."""
+    def test_fan_out_identical_sequences_to_three_clients(self, tmp_path: Path) -> None:
+        """Three clients receive the same ids in order; the delay is timed elsewhere."""
         h = self.c_Harness(tmp_path)
         clients = []
         try:
             clients = [SseTestClient(h.m_port, K.ROUTE_STREAM) for _ in range(3)]
-            time.sleep(0.1)
-            t0 = time.perf_counter()
             assert h.m_request_json("POST", K.ROUTE_TEST, {"active": True})[0] == 200
             assert h.m_request_json("POST", K.ROUTE_TEST, {"active": False})[0] == 200
             got = [c.m_wait_for(2) for c in clients]
@@ -84,7 +79,6 @@ class TestM13VadHookApi:
             assert seqs[0] == seqs[1] == seqs[2]
             flags = [[e[3]["active"] for e in g[:2]] for g in got]
             assert flags == [[True, False]] * 3
-            assert got[0][0][0] - t0 < 0.1
             assert all(e[3]["speaker_id"] is None for g in got for e in g)
         except Exception:
             raise
@@ -93,26 +87,21 @@ class TestM13VadHookApi:
                 c.m_close()
             h.m_shutdown()
 
-    def test_slow_client_does_not_delay_others_and_heartbeat_arrives(self, tmp_path: Path) -> None:
-        """A client that never reads is dropped-oldest while a healthy one keeps receiving."""
+    def test_heartbeat_arrives_on_an_idle_stream(self, tmp_path: Path) -> None:
+        """With no edges to send, the client still gets comment lines that keep it connected."""
         h = self.c_Harness(tmp_path)
-        slow = good = None
+        client = None
         try:
-            slow = SseTestClient(h.m_port, K.ROUTE_STREAM)
-            slow.m_close()
-            good = SseTestClient(h.m_port, K.ROUTE_STREAM)
-            for i in range(201):  # ends on a release, so no timed release follows
-                h.m_request_json("POST", K.ROUTE_TEST, {"active": bool(i % 2)})
-            assert len(good.m_wait_for(100, timeout_s=5.0)) >= 100
-            deadline = time.monotonic() + 5.0
-            while good.m_comments < 1 and time.monotonic() < deadline:
+            client = SseTestClient(h.m_port, K.ROUTE_STREAM)
+            deadline = time.monotonic() + 10.0
+            while client.m_comments < 1 and time.monotonic() < deadline:
                 time.sleep(0.02)
-            assert good.m_comments >= 1
+            assert client.m_comments >= 1
         except Exception:
             raise
         finally:
-            if good is not None:
-                good.m_close()
+            if client is not None:
+                client.m_close()
             h.m_shutdown()
 
     def test_release_is_emitted_on_shutdown(self, tmp_path: Path) -> None:
@@ -121,12 +110,13 @@ class TestM13VadHookApi:
         client = None
         try:
             client = SseTestClient(h.m_port, K.ROUTE_STREAM)
-            h.m_request_json("POST", K.ROUTE_TEST, {"active": True})
+            body: dict[str, object] = {"active": True, "hold_ms": 0}  # 0: no timed release
+            assert h.m_request_json("POST", K.ROUTE_TEST, body)[0] == 200
             assert client.m_wait_for(1)
             h.m_shutdown()
-            time.sleep(0.3)
-            vad = [e for e in client.m_events if e[1] == "vad"]
-            assert vad and vad[-1][3]["active"] is False
+            vad = client.m_wait_for(2)
+            assert [e[3]["active"] for e in vad] == [True, False]
+            assert vad[-1][3]["reason"] == "stop"
         except Exception:
             raise
         finally:

@@ -5,7 +5,7 @@ from abc import abstractmethod
 
 import numpy as np
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_inference.i_hop_handler import IHopHandler
 from src.dsp_inference.inference_constants import InferenceConstants
 
@@ -37,6 +37,10 @@ class DelayedHopHandler(IHopHandler):
     def m_push(self, block: np.ndarray) -> np.ndarray:
         """Feed one block and return the samples that became final."""
 
+    @abstractmethod
+    def m_warm_up(self) -> ServiceResult[bool]:
+        """Load the model, measure the delay and leave a fresh stream."""
+
     def m_get_delay_samples(self) -> int:
         """Return the fixed stream delay measured at warm-up."""
         try:
@@ -49,18 +53,22 @@ class DelayedHopHandler(IHopHandler):
     def m_measure(self, blocks: int) -> ServiceResult[list[float]]:
         """Warm up on noise, learn the delay, and leave a fresh stream; data is ms per block."""
         try:
-            self.m_open_stream()
-            noise = np.random.default_rng(0)
+            if not self.m_open_stream():
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_INWORLD_START_FAILED, StatusCode.ERROR
+                )
+            noise = np.random.default_rng(InferenceConstants.INWORLD_WARMUP_NOISE_SEED)
             produced = 0
             shortfall = 0
             times: list[float] = []
             for index in range(blocks):
                 block = (
-                    noise.standard_normal(InferenceConstants.INWORLD_BLOCK_SAMPLES) * 0.02
+                    noise.standard_normal(InferenceConstants.INWORLD_BLOCK_SAMPLES)
+                    * InferenceConstants.INWORLD_WARMUP_NOISE_LEVEL
                 ).astype(np.float32)
                 began = time.perf_counter()
                 out = self.m_push(block)
-                times.append((time.perf_counter() - began) * 1000.0)
+                times.append((time.perf_counter() - began) * DspBaseConstants.MS_PER_SEC)
                 if not np.isfinite(out).all():
                     return ServiceResult.s_Err(
                         InferenceConstants.MSG_INWORLD_NOT_FINITE, StatusCode.ERROR

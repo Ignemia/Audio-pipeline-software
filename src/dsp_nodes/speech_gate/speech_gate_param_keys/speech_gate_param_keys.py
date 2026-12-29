@@ -1,4 +1,4 @@
-"""Canonical parameter keys for SpeechGateNode (plan section 4)."""
+"""Canonical parameter keys for SpeechGateNode."""
 
 
 class SpeechGateParamKeys:
@@ -14,7 +14,6 @@ class SpeechGateParamKeys:
     ONSET_MS: str = "onsetMs"
     HANGOVER_MS: str = "hangoverMs"
     MIN_HOLD_MS: str = "minHoldMs"
-    SINGING_OPENS_GATE: str = "singingOpensGate"
     PTT_RELEASE_ALIGN: str = "pttReleaseAlign"
     LOOKAHEAD_MS: str = "lookaheadMs"
     ATTACK_MS: str = "attackMs"

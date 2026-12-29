@@ -4,11 +4,12 @@ import ctypes
 import sys
 from typing import Any
 
+from src.dsp_core import DspLog
 from src.dsp_inference.enums import GpuVendor
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_bus_locator import GpuBusLocator
 from src.dsp_inference.inference_constants import InferenceConstants
-from src.win32 import ComMethodCaller, GuidStruct
+from src.win32 import ComMethodCaller, DxgiAdapterDescStruct, GuidStruct
 
 
 class GpuAdapterProbe:
@@ -17,17 +18,8 @@ class GpuAdapterProbe:
     SLOT_ENUM_ADAPTERS1: int = 12
     SLOT_GET_DESC1: int = 10
 
-    def __init__(self) -> None:
-        """No state; every call re-enumerates so a changed adapter is seen."""
-        try:
-            self.__m_platform: str = sys.platform
-        except Exception as exc:
-            raise RuntimeError("Failed to initialize GpuAdapterProbe") from exc
-        finally:
-            pass
-
     @staticmethod
-    def s_VendorFromPciId(vendor_id: int) -> GpuVendor:
+    def c_VendorFromPciId(vendor_id: int) -> GpuVendor:
         """Map a PCI vendor id."""
         try:
             known = {
@@ -45,29 +37,11 @@ class GpuAdapterProbe:
     def c_Describe(adapter: Any, index: int) -> GpuAdapterInfo | None:
         """Read DXGI_ADAPTER_DESC1; software adapters give None."""
         try:
-
-            class Desc(ctypes.Structure):
-                """DXGI_ADAPTER_DESC1 layout."""
-
-                _fields_ = [
-                    ("Description", ctypes.c_wchar * 128),
-                    ("VendorId", ctypes.c_uint),
-                    ("DeviceId", ctypes.c_uint),
-                    ("SubSysId", ctypes.c_uint),
-                    ("Revision", ctypes.c_uint),
-                    ("DedicatedVideoMemory", ctypes.c_size_t),
-                    ("DedicatedSystemMemory", ctypes.c_size_t),
-                    ("SharedSystemMemory", ctypes.c_size_t),
-                    ("LuidLow", ctypes.c_uint),
-                    ("LuidHigh", ctypes.c_long),
-                    ("Flags", ctypes.c_uint),
-                ]
-
-            desc = Desc()
+            desc = DxgiAdapterDescStruct()
             got = ComMethodCaller.s_CallHr(
                 adapter,
                 GpuAdapterProbe.SLOT_GET_DESC1,
-                [ctypes.POINTER(Desc)],
+                [ctypes.POINTER(DxgiAdapterDescStruct)],
                 [ctypes.byref(desc)],
             )
             if got != 0:
@@ -80,18 +54,23 @@ class GpuAdapterProbe:
             return GpuAdapterInfo(
                 index,
                 str(desc.Description).strip(),
-                GpuAdapterProbe.s_VendorFromPciId(desc.VendorId),
+                GpuAdapterProbe.c_VendorFromPciId(desc.VendorId),
                 int(desc.DedicatedVideoMemory // InferenceConstants.BYTES_PER_MB),
                 f"{desc.VendorId:04x}-{desc.DeviceId:04x}-{desc.SubSysId:08x}",
                 GpuBusLocator.s_Locate(desc.LuidLow, desc.LuidHigh),
             )
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Warning(
+                InferenceConstants.MSG_ADAPTERS_FAILED,
+                InferenceConstants.LOG_COMPONENT,
+                error=str(exc),
+            )
             return None
         finally:
             pass
 
     @staticmethod
-    def s_IsSameCard(one: GpuAdapterInfo, other: GpuAdapterInfo) -> bool:
+    def c_IsSameCard(one: GpuAdapterInfo, other: GpuAdapterInfo) -> bool:
         """Return True for one card listed twice; two equal cards sit in different slots."""
         try:
             if (one.m_name, one.m_vram_mb) != (other.m_name, other.m_vram_mb):
@@ -103,12 +82,12 @@ class GpuAdapterProbe:
             pass
 
     @staticmethod
-    def s_WithoutCopies(listed: list[GpuAdapterInfo]) -> tuple[GpuAdapterInfo, ...]:
+    def c_WithoutCopies(listed: list[GpuAdapterInfo]) -> tuple[GpuAdapterInfo, ...]:
         """Drop second listings of a card, keeping the entry whose slot is known."""
         try:
             kept: list[GpuAdapterInfo] = []
             for card in sorted(listed, key=lambda item: item.m_bus is None):
-                if not any(GpuAdapterProbe.s_IsSameCard(card, seen) for seen in kept):
+                if not any(GpuAdapterProbe.c_IsSameCard(card, seen) for seen in kept):
                     kept.append(card)
             return tuple(sorted(kept, key=lambda item: item.m_index))
         except Exception:
@@ -121,7 +100,7 @@ class GpuAdapterProbe:
         factory = ctypes.c_void_p()
         found: list[GpuAdapterInfo] = []
         try:
-            if self.__m_platform != "win32":
+            if sys.platform != "win32":
                 return ()
             dxgi = ctypes.windll.dxgi
             guid = GuidStruct.s_FromUuidStr(InferenceConstants.DXGI_IID_FACTORY1)
@@ -141,8 +120,13 @@ class GpuAdapterProbe:
                 ComMethodCaller.s_ReleaseCom(adapter)
                 if info is not None:
                     found.append(info)
-            return GpuAdapterProbe.s_WithoutCopies(found)
-        except Exception:
-            return GpuAdapterProbe.s_WithoutCopies(found)
+            return GpuAdapterProbe.c_WithoutCopies(found)
+        except Exception as exc:
+            DspLog.s_Warning(
+                InferenceConstants.MSG_ADAPTERS_FAILED,
+                InferenceConstants.LOG_COMPONENT,
+                error=str(exc),
+            )
+            return GpuAdapterProbe.c_WithoutCopies(found)
         finally:
             ComMethodCaller.s_ReleaseCom(factory)

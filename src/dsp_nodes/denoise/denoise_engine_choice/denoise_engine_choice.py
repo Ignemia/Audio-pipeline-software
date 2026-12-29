@@ -18,6 +18,16 @@ class DenoiseEngineChoice:
         finally:
             pass
 
+    @staticmethod
+    def s_Name(engine: str) -> str:
+        """Return the name people know a model by."""
+        try:
+            return DenoiseConstants.ENGINE_NAMES.get(engine, engine)
+        except Exception:
+            return engine
+        finally:
+            pass
+
     def m_is_same(self, other: "DenoiseEngineChoice | None") -> bool:
         """Return True for the same model on the same device."""
         try:
@@ -35,8 +45,7 @@ class DenoiseEngineChoice:
         try:
             on_processor = self.m_device.m_kind == InferenceDevice.CPU
             place = DenoiseConstants.NAME_THE_PROCESSOR if on_processor else self.m_device.m_name
-            model = self.m_engine_id.value
-            return f"{DenoiseConstants.ENGINE_NAMES.get(model, model)} on {place}"
+            return f"{DenoiseEngineChoice.s_Name(self.m_engine_id.value)} on {place}"
         except Exception:
             return ""
         finally:

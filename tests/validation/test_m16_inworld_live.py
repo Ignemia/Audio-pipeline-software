@@ -9,10 +9,11 @@ import time
 import numpy as np
 import pytest
 
-from src.dsp_inference import InworldRuntimeLocator
+from src.dsp_inference import InworldChildProcess, InworldRuntimeLocator
 from src.dsp_nodes.denoise import InworldEngine
 
-INSTALLED = bool((InworldRuntimeLocator().m_probe().m_get_data() or {}).get("installed"))
+STATE = InworldRuntimeLocator().m_probe().m_get_data()
+INSTALLED = STATE is not None and STATE.m_installed
 
 
 @pytest.mark.skipif(
@@ -24,7 +25,7 @@ class TestInworldLive:
 
     def test_real_time_on_this_gpu(self) -> None:
         """Slowest 1% of the 20 ms blocks below 12 ms and under 1% late on an idle card."""
-        engine = InworldEngine(block_timeout_ms=50.0)
+        engine = InworldEngine(InworldChildProcess(), block_timeout_ms=50.0)
         try:
             started = engine.m_start()
             assert started.m_is_ok(), started.m_get_message()
