@@ -64,7 +64,7 @@ class TestGraphFailureResults:
             source.m_get_node_id = Mock(return_value="voice")
             source.m_release_vad.side_effect = RuntimeError("release")
             pipeline = AudioPipelineService(graph_service=graph, buffer_size=128)
-            graph.m_get_all_nodes = Mock(return_value=[source])
+            assert graph.m_register_node(source).m_is_ok()
             pipeline.m_process_block(silence)
 
             reported = [str(event[-1]) for event in ring.m_drain(ring.DEFAULT_CAPACITY)]

@@ -16,6 +16,7 @@ class CompiledExecutionPlan:
         inputs_by_node: dict[str, tuple[GraphEdge, ...]],
         reachable_ids: frozenset[str],
         has_complete_path: bool,
+        nodes_by_id: dict[str, AudioNode],
     ) -> None:
         """Initialize compiled DAG execution snapshot."""
         try:
@@ -25,6 +26,7 @@ class CompiledExecutionPlan:
             self.__m_inputs_by_node: dict[str, tuple[GraphEdge, ...]] = inputs_by_node
             self.__m_reachable_ids: frozenset[str] = reachable_ids
             self.__m_has_complete_path: bool = has_complete_path
+            self.__m_nodes_by_id: dict[str, AudioNode] = nodes_by_id
         except Exception as exc:
             raise ValueError("Failed to initialize CompiledExecutionPlan") from exc
         finally:
@@ -52,6 +54,24 @@ class CompiledExecutionPlan:
         """Return active node IDs in topological execution order."""
         try:
             return self.__m_ordered_ids
+        except Exception:
+            return ()
+        finally:
+            pass
+
+    def m_get_node(self, node_id: str) -> AudioNode | None:
+        """Return a node of the graph, wired or not, without the graph's lock; None if unknown."""
+        try:
+            return self.__m_nodes_by_id.get(node_id)
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_get_all_nodes(self) -> tuple[AudioNode, ...]:
+        """Return every node of the graph, wired or not, without the graph's lock."""
+        try:
+            return tuple(self.__m_nodes_by_id.values())
         except Exception:
             return ()
         finally:

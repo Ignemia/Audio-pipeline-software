@@ -14,6 +14,7 @@ from src.dsp_graph import (
     GraphEdge,
 )
 from src.dsp_nodes.passthrough import PassthroughAudioNode
+from tests.support.counting_lock import CountingLock
 from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 
@@ -114,6 +115,30 @@ class TestAudioPipelineService:
                 assert refused.m_get_code() == StatusCode.INVALID_PARAMETER
             assert pipe.m_get_audition_selection() == selected
             assert pipe.m_sample_rate == 48000
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("node_ids", "level"), [(["input"], 0.8), (["node_a"], 0.4), (["node_a", "loose"], 0.2)]
+    )
+    def test_no_block_takes_the_lock_of_the_graph(
+        self, node_ids: list[str], level: float, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Web requests hold it while they copy every setting; listening never waits for them."""
+        try:
+            pipe = self.s_MakePipeline()
+            graph = pipe.m_get_graph()
+            assert graph.m_register_node(DummyGainNode("loose", default_gain=0.5)).m_is_ok()
+            lock = CountingLock()
+            monkeypatch.setattr(graph, "_AudioGraphService__m_lock", lock)
+            pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(node_ids))
+            raw = np.full(128, 0.8, dtype=np.float32)
+            for _ in range(4):
+                block = pipe.m_process_block(raw)
+            np.testing.assert_allclose(block.m_get_monitor_buffer(), level, atol=1e-5)
+            assert lock.m_acquired == 0
         except Exception:
             raise
         finally:

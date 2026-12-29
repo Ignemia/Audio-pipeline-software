@@ -28,6 +28,7 @@ class AudioGraphService:
                 inputs_by_node={},
                 reachable_ids=frozenset(),
                 has_complete_path=False,
+                nodes_by_id={},
             )
         except Exception as exc:
             raise RuntimeError("Failed to initialize AudioGraphService") from exc
@@ -253,6 +254,7 @@ class AudioGraphService:
                 inputs_by_node=frozen_inputs,
                 reachable_ids=reachable,
                 has_complete_path=has_complete,
+                nodes_by_id=dict(self.__m_nodes),
             )
             self.__m_compiled_plan = plan
             return ServiceResult.s_Ok(plan, GraphConstants.MSG_PLAN_COMPILED)

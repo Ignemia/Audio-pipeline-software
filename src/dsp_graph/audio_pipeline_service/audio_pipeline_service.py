@@ -320,7 +320,7 @@ class AudioPipelineService:
         try:
             wired = plan.m_get_ordered_ids() if plan.m_has_complete_path() else ()
             before = self.__m_wired_ids
-            for node in self.__m_graph.m_get_all_nodes():
+            for node in plan.m_get_all_nodes():
                 node_id = node.m_get_node_id()
                 if isinstance(node, IVoiceActivitySource) and node_id not in wired:
                     node.m_release_vad(VoiceActivityReason.BYPASS)
@@ -360,9 +360,8 @@ class AudioPipelineService:
             for nid in selected_ids:
                 if nid in seen_ids:
                     continue
-                res = self.__m_graph.m_get_node(nid)
-                node = res.m_get_data()
-                if res.m_is_ok() and node is not None:
+                node = plan.m_get_node(nid)
+                if node is not None:
                     ordered_subchain.append(node)
                     seen_ids.add(nid)
             return tuple(ordered_subchain)
@@ -388,9 +387,8 @@ class AudioPipelineService:
                     or GraphConstants.INPUT_NODE_ID in selected_ids
                 ):
                     return targets
-            in_res = self.__m_graph.m_get_node(GraphConstants.INPUT_NODE_ID)
-            in_node = in_res.m_get_data()
-            if in_res.m_is_err() or in_node is None:
+            in_node = plan.m_get_node(GraphConstants.INPUT_NODE_ID)
+            if in_node is None:
                 return targets
             return (in_node, *targets)
         except Exception as exc:
