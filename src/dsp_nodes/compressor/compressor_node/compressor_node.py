@@ -1,5 +1,7 @@
 """Real-time Dynamic Range Compressor & Uniform Vocal Leveler DSP node."""
 
+from collections.abc import Mapping
+
 import numpy as np
 
 from src.dsp_core import (
@@ -7,6 +9,7 @@ from src.dsp_core import (
     AudioNodeConstants,
     DspBaseConstants,
     ILatencyReportingNode,
+    IPreparedDesignNode,
     NodeConfigMode,
     NodeIds,
     NodeImplementationStatus,
@@ -16,14 +19,16 @@ from src.dsp_core import (
 from src.dsp_math import DspUnitConverter, FaultCoverCrossfader
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 from src.dsp_nodes.compressor.compressor_engine import CompressorEngine
+from src.dsp_nodes.compressor.compressor_param_keys import CompressorParamKeys
 from src.dsp_nodes.compressor.compressor_parameter_config import CompressorParameterConfig
+from src.dsp_nodes.compressor.compressor_sidechain_filter import CompressorSidechainFilter
 from src.dsp_nodes.compressor.compressor_telemetry_publisher import (
     CompressorTelemetryPublisher,
 )
 from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
 
 
-class CompressorNode(AudioNode, ILatencyReportingNode):
+class CompressorNode(AudioNode, ILatencyReportingNode, IPreparedDesignNode):
     """Log-domain feed-forward vocal compressor with SC-HPF, charge-form PDR, and upward lift."""
 
     def __init__(
@@ -125,6 +130,25 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             return ServiceResult.s_Err(
                 f"Sample rate update failed: {exc}", code=StatusCode.ERROR, data=False
             )
+        finally:
+            pass
+
+    def m_prepare_design(self, params: Mapping[str, object], from_defaults: bool = False) -> bool:
+        """Off the DSP thread: design the side-chain filter for params (IPreparedDesignNode)."""
+        try:
+            key = CompressorParamKeys.SIDECHAIN_HPF_HZ
+            corners: list[float] = []
+            if from_defaults:  # the node takes this one first
+                corners.append(CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ)
+            wanted_hz = CompressorParameterConfig.s_Parse(key, params.get(key)).m_get_data()
+            if isinstance(wanted_hz, float):  # a refused value changes nothing
+                corners.append(wanted_hz)
+            return all(
+                CompressorSidechainFilter.s_Prepare(self.m_sample_rate, corner)
+                for corner in corners
+            )
+        except Exception:
+            return False
         finally:
             pass
 

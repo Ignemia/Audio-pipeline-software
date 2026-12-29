@@ -14,6 +14,7 @@ from src.config import NodeSettingsModel, RuntimeEnvironmentMode
 from src.config.saved_node_settings_applier import SavedNodeSettingsApplier
 from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult
 from src.dsp_math import BiquadDesigner
+from src.dsp_nodes.compressor import CompressorParamKeys
 from src.dsp_nodes.gate import GateParamKeys
 
 # Corners no other test designs, so that no kept filter helps.
@@ -22,6 +23,7 @@ CASES: tuple[tuple[str, dict[str, object]], ...] = (
         NodeIds.GATE,
         {GateParamKeys.SIDECHAIN_HPF_HZ: 187.25, GateParamKeys.SIDECHAIN_LPF_HZ: 3187.25},
     ),
+    (NodeIds.COMP, {CompressorParamKeys.SIDECHAIN_HPF_HZ: 93.25}),
 )
 
 
