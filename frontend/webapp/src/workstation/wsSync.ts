@@ -405,9 +405,11 @@ export async function calibrateGateRoomFloor(): Promise<boolean> {
       const gate = nodeStates.gate;
       gate.thresh = thresh;
       gate.closeThresh = num(params.closeThresh, Math.max(GateUiConstants.MIN_THRESH_DB, thresh - GateUiConstants.BASIC_HYSTERESIS_DB));
-      if (popup.nodeType === 'gate' && popup.tempState) {
-        popup.tempState.thresh = gate.thresh;
-        popup.tempState.closeThresh = gate.closeThresh;
+      // The gate already uses the measured levels, so Cancel must not send the old ones either.
+      if (popup.nodeType === 'gate') {
+        const levels = { thresh: gate.thresh, closeThresh: gate.closeThresh };
+        if (popup.tempState) Object.assign(popup.tempState, levels);
+        if (popup.snapshot) Object.assign(popup.snapshot, levels);
       }
       showToast(`Room calibrated: Open ${Number(gate.thresh).toFixed(1)} dB / Close ${Number(gate.closeThresh).toFixed(1)} dB`, 'plain');
     }
