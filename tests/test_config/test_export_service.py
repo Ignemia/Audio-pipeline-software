@@ -141,18 +141,6 @@ class TestSettingsExportService:
         finally:
             pass
 
-    def test_filename_suffix_is_bounded_and_slugified(self) -> None:
-        """Verify custom export filename suffix sanitizes slashes and enforces length cap."""
-        try:
-            filename = self.m_service.m_build_filename(
-                ExportProbeConstants.FIXED_INSTANT, ExportProbeConstants.RAW_SUFFIX
-            )
-            assert filename == ExportProbeConstants.EXPECTED_SUFFIXED_FILENAME
-        except Exception:
-            raise
-        finally:
-            pass
-
     def __m_empty(self, value: object) -> int:
         """Clear every dict and list inside value, innermost first; return the count cleared."""
         try:

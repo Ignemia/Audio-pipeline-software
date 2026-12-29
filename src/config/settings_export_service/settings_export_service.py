@@ -53,53 +53,25 @@ class SettingsExportService:
         finally:
             pass
 
-    def m_build_filename(self, now_utc: datetime, suffix: str = "") -> str:
+    def m_build_filename(self, now_utc: datetime) -> str:
         """Render the download filename from the schema version and the UTC export date."""
         try:
-            stem = SettingsExportConstants.FILENAME_TEMPLATE.format(
+            return SettingsExportConstants.FILENAME_TEMPLATE.format(
                 version=SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
                 date=now_utc.strftime(SettingsExportConstants.EXPORT_DATE_FORMAT),
-            )
-            label = self.__m_sanitize_suffix(suffix)
-            if not label:
-                return stem
-            return (
-                stem.removesuffix(SettingsExportConstants.JSON_SUFFIX)
-                + SettingsExportConstants.SLUG_SEPARATOR
-                + label
-                + SettingsExportConstants.JSON_SUFFIX
             )
         except Exception:
             return SettingsExportConstants.FALLBACK_FILENAME
         finally:
             pass
 
-    def __m_sanitize_suffix(self, raw: str) -> str:
-        """Reduce a caller-supplied label to a bounded filename-safe slug."""
-        try:
-            if not isinstance(raw, str):
-                return ""
-            kept = "".join(
-                char if (char.isalnum() or char in SettingsExportConstants.SUFFIX_ALLOWED_CHARS)
-                else SettingsExportConstants.SLUG_SEPARATOR
-                for char in raw.strip()
-            )
-            return kept.strip(SettingsExportConstants.SLUG_SEPARATOR)[
-                : SettingsExportConstants.MAX_FILENAME_SUFFIX_CHARS
-            ]
-        except Exception:
-            return ""
-        finally:
-            pass
-
-    def m_build_content_disposition(self, now_utc: datetime, suffix: str = "") -> str:
+    def m_build_content_disposition(self, now_utc: datetime) -> str:
         """Render the Content-Disposition header value for the export filename."""
         try:
             return SettingsExportConstants.CONTENT_DISPOSITION_TEMPLATE.format(
-                filename=self.m_build_filename(now_utc, suffix)
+                filename=self.m_build_filename(now_utc)
             )
         except Exception:
             return ""
         finally:
             pass
-

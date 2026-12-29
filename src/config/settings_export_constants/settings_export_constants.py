@@ -14,10 +14,6 @@ class SettingsExportConstants:
     EXPORT_DATE_FORMAT: str = "%Y%m%d"
     HEADER_CONTENT_DISPOSITION: str = "Content-Disposition"
     CONTENT_DISPOSITION_TEMPLATE: str = 'attachment; filename="{filename}"'
-    JSON_SUFFIX: str = ".json"
-    SLUG_SEPARATOR: str = "-"
-    SUFFIX_ALLOWED_CHARS: str = "_."
-    MAX_FILENAME_SUFFIX_CHARS: int = 12
     # What an export holds, as the key `sections` of the file and of the answer lists it.
     SECTION_NAMES: tuple[str, ...] = ("global", "nodes", "edges", "positions", "eq_presets")
 
