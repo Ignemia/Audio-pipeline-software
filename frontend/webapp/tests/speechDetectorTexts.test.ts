@@ -13,10 +13,10 @@ const status = {
 
 test('the running detector comes from the telemetry', () => {
   const packet = (id: string): Record<string, unknown> => ({ node_metrics: { speech_gate: { custom_metrics: { [SPEECH_GATE_TELEMETRY.backend]: id } } } });
-  assert.equal(runningDetectorName(packet('resonant_cnn')), 'ResonantVAD');
+  assert.equal(runningDetectorName(packet('silero_onnx')), 'Silero');
   assert.equal(runningDetectorName(packet('heuristic')), 'Heuristic');
   assert.equal(runningDetectorName(null), '');
-  assert.match(missingModelText(status, 'ResonantVAD'), /^In use now: ResonantVAD\. The neural Silero model \(MIT licence, about 2\.1 MB\)/);
+  assert.match(missingModelText(status, 'Heuristic'), /^In use now: Heuristic\. The neural Silero model \(MIT licence, about 2\.1 MB\)/);
   assert.match(missingModelText(status, ''), /^The neural Silero model/);
 });
 

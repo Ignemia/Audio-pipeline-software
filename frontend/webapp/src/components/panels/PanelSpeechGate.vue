@@ -137,8 +137,8 @@ function setOpenThreshold(value: number): void {
       <template #model><SpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><SpeechGateModelCard :adv="adv" /></template>
       <template #detection>
         <ParamChoice label="Detector Backend" help="sgate_backend"
-          :options="[{ value: 'silero_onnx', label: 'Silero VAD (Neural)' }, { value: 'resonant_cnn', label: 'ResonantVAD (Own CNN)', id: 'btn-sgate-backend-cnn' }, { value: 'heuristic', label: 'Heuristic (Built‑in)' }]"
-          :value="settings.backend === 'heuristic' || settings.backend === 'resonant_cnn' ? settings.backend : 'silero_onnx'"
+          :options="[{ value: 'silero_onnx', label: 'Silero VAD (Neural)' }, { value: 'heuristic', label: 'Heuristic (Built‑in)' }]"
+          :value="settings.backend === 'heuristic' ? 'heuristic' : 'silero_onnx'"
           @change="applyPopupToggle('backend', $event)" />
         <ParamSlider :slider="{
           id: 'val-sgate-on', label: 'Open Probability', help: 'sgate_thresholds', value: settings.onThresh,

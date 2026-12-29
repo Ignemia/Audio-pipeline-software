@@ -38,7 +38,7 @@ const SETTINGS: [NodeId, Record<string, unknown>, string, string[]][] = [
   ['eq', { bandCount: 10, _activePreset: 'own:p-1' }, '10-BAND', ['10 Bands', 'My preset']],
   ['eq', { gains: [0, 0, 0], _activePreset: null }, '3-BAND', ['3 Bands', 'Custom']],
   ['limiter', { ceiling: -1.5, release: 40 }, '−1.5 dB', ['−1.5 dBFS', '40 ms']],
-  ['speech_gate', { backend: 'resonant_cnn', lookaheadMs: 60 }, 'VAD', ['ResonantVAD', '60 ms']],
+  ['speech_gate', { backend: 'heuristic', lookaheadMs: 60 }, 'VAD', ['Heuristic', '60 ms']],
   ['speech_gate', { gateMode: 'observe' }, 'OBSERVE', ['Silero', '120 ms']],
   ['speech_gate', { backend: 'heuristic', lookaheadMs: 60, bypassed: true }, 'BYPASS', ['Heuristic', '60 ms']],
 ];

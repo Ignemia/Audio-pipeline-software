@@ -537,7 +537,7 @@ Run the DSP contract test suite:
 3. Type loudly, snap fingers, click a mouse: the gate stays closed (Minimum Speech Time `onsetMs` default 40 ms; raise it if a transient opens the gate).
 4. Speak from far away or quietly: with **Minimum Voice Level** (**Detection** tab) at −50 dBFS the gate stays closed; lower the value and confirm it then opens (Live Input Level meter).
 5. **T-LAT-1**: record a take with **Rec Solo A/B** in the popup and open it with **Compare ↗** (**Compare** tab); confirm the first onset is not cut (target: 0-5 ms cut) at lookahead 120 ms.
-6. Toggle **Singing opens gate**: with the heuristic/Silero runner the UI states the limitation (separate singing detection needs the ResonantVAD backend, whose trained weights are not shipped yet).
+6. Toggle **Singing opens gate**: the UI states that no detector of the app tells singing from speech.
 7. Rename `assets/models/silero_vad.onnx` and restart: the panel shows the heuristic runner / fault banner and audio keeps flowing (fail-open); `GET /api/health` shows `vad.model_present: false` and `vad.nodes[].model_loaded: false`.
 8. Press **Download Silero Model** in the panel (on the **Model** tab while the model is missing; Task 13-001d): the row shows `Downloading…`, then `Installed (2.1 MB)`; the card backend switches from `heuristic` to `silero_onnx` **without restarting** audio; `assets/models/LICENSE-silero-vad` exists. Press it again while a download runs (e.g. a second tab): HTTP 409, no second download.
 9. `curl -sS http://127.0.0.1:8765/api/health` contains the additive `vad` block (`nodes`, `any_fault`, `model_present`); existing keys are unchanged.

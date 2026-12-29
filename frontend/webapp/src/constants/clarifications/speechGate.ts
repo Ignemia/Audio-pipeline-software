@@ -64,7 +64,7 @@ export const SPEECH_GATE_CLARIFICATIONS = {
   },
   sgate_backend: {
     title: 'Detector Backend',
-    desc: 'Silero VAD (ONNX neural network), ResonantVAD (needs its own model file, which does not come with the app) or the built-in spectral heuristic. When a model is not installed, ResonantVAD falls back to Silero and Silero to the heuristic.',
+    desc: 'Silero VAD (ONNX neural network) or the built-in spectral heuristic. When the Silero model is not installed, the heuristic takes over.',
     higherTag: 'Silero',
     higher: 'Far better speech vs. noise separation; needs onnxruntime and the downloaded model.',
     lowerTag: 'Heuristic',

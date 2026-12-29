@@ -9,7 +9,7 @@ import { numberText } from './minusSign.ts';
 export type SavedValues = Record<string, unknown>;
 
 /** The short names of the speech detectors. */
-export const DETECTOR_NAMES: Record<VadBackendId, string> = { silero_onnx: 'Silero', resonant_cnn: 'ResonantVAD', heuristic: 'Heuristic' };
+export const DETECTOR_NAMES: Record<VadBackendId, string> = { silero_onnx: 'Silero', heuristic: 'Heuristic' };
 
 /** The name of a detector; an id without one is shown as it is. */
 export function detectorName(id: string): string {

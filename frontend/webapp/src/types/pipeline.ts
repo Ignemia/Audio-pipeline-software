@@ -113,7 +113,7 @@ export interface FaultedNode {
 }
 
 /** A speech detector; mirrors VadBackendId in src/dsp_nodes/speech_gate/enums.py. */
-export type VadBackendId = 'silero_onnx' | 'resonant_cnn' | 'heuristic';
+export type VadBackendId = 'silero_onnx' | 'heuristic';
 /** What the speech gate does with the audio; mirrors GateOutputMode of the same file. */
 export type SpeechGateMode = 'gate' | 'observe';
 /** What the speech gate does without a detector; mirrors FailPolicy of the same file. */
