@@ -548,7 +548,8 @@ simply-voice/
 │   ├── smoke/                  # Per-library smoke tests on tests/samples/speaker_1_clean_48k.wav
 │   ├── integration/            # Pipeline, CLI-chain equivalence, app-settings acceptance
 │   ├── architecture/           # Standards validator: layering, one class per file, naming, returns, line limits
-│   ├── validation/             # Opt-in tests that need real models or a graphics card
+│   ├── validation/             # Real models and recordings, run by pytest -q; test_gate_labeled_corpus.py fails without the Silero model.
+│   │                           #   Opt-in: the live Inworld test (RA_LIVE_GPU=1), the channel speed check (RA_SPEED_CHECK=1)
 │   ├── support/                # Shared helpers (sample audio loader, API harnesses)
 │   └── test_*/                 # Per-library unit tests (dsp_core, dsp_math, dsp_output_controls, dsp_graph, dsp_cli, ...)
 ├── installer/                  # Packaging placeholder (M21)
