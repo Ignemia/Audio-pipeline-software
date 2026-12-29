@@ -28,18 +28,14 @@ class KWeightingLoudnessMeter:
     MIN_LUFS_DB: float = DspPrimitiveConstants.DEFAULT_FLOOR_DB
     MAX_LUFS_DB: float = 24.0
 
-    def __init__(
-        self,
-        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
-        capacity: int = DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY,
-    ) -> None:
+    def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
         """Initialize K-weighting cascade and 400 ms energy ring."""
         try:
-            self.__m_capacity: int = max(1, capacity)
+            capacity = DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY
             self.__m_cascade: BiquadSosCascade = BiquadSosCascade()
-            self.__m_kw_buf: np.ndarray = np.zeros(self.__m_capacity, dtype=np.float32)
-            self.__m_sq_f64: np.ndarray = np.zeros(self.__m_capacity, dtype=np.float64)
-            self.__m_block_i64: np.ndarray = np.zeros(self.__m_capacity, dtype=np.int64)
+            self.__m_kw_buf: np.ndarray = np.zeros(capacity, dtype=np.float32)
+            self.__m_sq_f64: np.ndarray = np.zeros(capacity, dtype=np.float64)
+            self.__m_block_i64: np.ndarray = np.zeros(capacity, dtype=np.int64)
             self.__m_ring_sq_i64: np.ndarray = np.empty(0, dtype=np.int64)
             self.__m_win_samples: int = 1
             self.__m_ring_pos: int = 0
@@ -54,7 +50,7 @@ class KWeightingLoudnessMeter:
     def __m_ensure_scratch(self, count: int) -> bool:
         """Ensure scratch buffers cover count samples."""
         try:
-            cap = max(count, self.__m_capacity)
+            cap = max(count, DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY)
             self.__m_kw_buf = ScratchBuffer.s_Ensure(self.__m_kw_buf, cap, fill=0.0)
             self.__m_sq_f64 = ScratchBuffer.s_Ensure(self.__m_sq_f64, cap, fill=0.0)
             self.__m_block_i64 = ScratchBuffer.s_Ensure(self.__m_block_i64, cap, fill=0)
@@ -118,7 +114,7 @@ class KWeightingLoudnessMeter:
             win_sec = self.MOMENTARY_WINDOW_MS / DspBaseConstants.MS_PER_SEC
             self.__m_win_samples = max(1, round(win_sec * float(sample_rate)))
             self.__m_ring_sq_i64 = np.zeros(self.__m_win_samples, dtype=np.int64)
-            self.__m_ensure_scratch(self.__m_capacity)
+            self.__m_ensure_scratch(DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY)
             return self.m_reset()
         except Exception:
             return False

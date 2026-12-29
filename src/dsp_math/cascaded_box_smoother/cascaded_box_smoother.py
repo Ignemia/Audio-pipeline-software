@@ -14,16 +14,13 @@ class CascadedBoxSmoother:
     """Cascaded K-stage uniform box FIR smoother (C2 quadratic B-spline at K=3)."""
 
     FIXED_SCALE: int = 1 << 32
-    DEFAULT_STAGES: int = 3
-    MIN_STAGES: int = 1
-    MAX_STAGES: int = 6
+    STAGES: int = 3
     MIN_INPUT_VAL: float = -144.0
     MAX_INPUT_VAL: float = 48.0
 
     def __init__(
         self,
         span_samples: int = 0,
-        stages: int = DEFAULT_STAGES,
         initial_value: float = DspConstants.ZERO,
         capacity: int = DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY,
     ) -> None:
@@ -31,18 +28,13 @@ class CascadedBoxSmoother:
         try:
             self.__m_capacity: int = max(1, capacity)
             self.__m_span_samples: int = 0
-            self.__m_stages: int = self.DEFAULT_STAGES
             self.__m_box_lens: tuple[int, ...] = (1, 1, 1)
             self.__m_histories_i64: list[np.ndarray] = []
             self.__m_work_i64: np.ndarray = np.empty(0, dtype=np.int64)
             self.__m_combined_i64: np.ndarray = np.empty(0, dtype=np.int64)
             self.__m_prefix_i64: np.ndarray = np.empty(0, dtype=np.int64)
             self.__m_f64_work: np.ndarray = np.empty(0, dtype=np.float64)
-            self.m_configure(
-                span_samples=span_samples,
-                stages=stages,
-                initial_value=initial_value,
-            )
+            self.m_configure(span_samples=span_samples, initial_value=initial_value)
         except Exception as exc:
             raise RuntimeError("Failed to initialize CascadedBoxSmoother") from exc
         finally:
@@ -67,23 +59,16 @@ class CascadedBoxSmoother:
         finally:
             pass
 
-    def m_configure(
-        self,
-        span_samples: int,
-        stages: int = DEFAULT_STAGES,
-        initial_value: float = DspConstants.ZERO,
-    ) -> bool:
+    def m_configure(self, span_samples: int, initial_value: float = DspConstants.ZERO) -> bool:
         """Partition span S across K box stages (L_i = s_i + 1) and reset history."""
         try:
             span = max(0, span_samples)
-            stage_count = max(self.MIN_STAGES, min(self.MAX_STAGES, stages))
             self.__m_span_samples = span
-            self.__m_stages = stage_count
             rem = span
             lens: list[int] = []
             histories: list[np.ndarray] = []
-            for idx in range(stage_count):
-                remaining_stages = stage_count - idx
+            for idx in range(self.STAGES):
+                remaining_stages = self.STAGES - idx
                 sub_span = rem // remaining_stages
                 rem -= sub_span
                 box_len = sub_span + 1
@@ -115,7 +100,7 @@ class CascadedBoxSmoother:
             np.multiply(f64_view, scale, out=f64_view)
             np.rint(f64_view, out=f64_view)
             np.copyto(work, f64_view, casting="unsafe")
-            for stage_idx in range(self.__m_stages):
+            for stage_idx in range(self.STAGES):
                 box_len = self.__m_box_lens[stage_idx]
                 if box_len <= 1:
                     continue

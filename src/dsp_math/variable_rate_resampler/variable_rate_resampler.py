@@ -19,19 +19,14 @@ class VariableRateResampler:
         self,
         src_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         dst_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
-        phases: int = ClockDriftConstants.PHASES,
-        taps: int = ClockDriftConstants.TAPS,
     ) -> None:
         """Initialize polyphase sinc ASRC state and history buffer."""
         try:
             self.__m_src_rate: int = src_rate
             self.__m_dst_rate: int = dst_rate
-            self.__m_phases: int = max(ClockDriftConstants.MIN_PHASES, phases)
-            t_even = max(ClockDriftConstants.MIN_TAPS, taps)
-            if (t_even % 2) != 0:
-                t_even += 1
-            self.__m_taps: int = t_even
-            self.__m_half: int = t_even // 2
+            self.__m_phases: int = ClockDriftConstants.PHASES
+            self.__m_taps: int = ClockDriftConstants.TAPS
+            self.__m_half: int = ClockDriftConstants.TAPS // 2
             self.__m_nominal_step: float = DspConstants.UNITY
             self.__m_poly_table: np.ndarray = np.ones(
                 (self.__m_phases + 1, self.__m_taps), dtype=np.float32

@@ -12,15 +12,11 @@ class PacketTimingDll:
         self,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         packet_frames: int = DspBaseConstants.DEFAULT_BUFFER_SIZE,
-        bandwidth_hz: float = ClockDriftConstants.DLL_BANDWIDTH_HZ,
     ) -> None:
         """Initialize 2nd-order DLL loop coefficients and state."""
         try:
             self.__m_sample_rate: int = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             self.__m_packet_frames: int = max(1, packet_frames)
-            self.__m_bandwidth_hz: float = max(
-                ClockDriftConstants.DLL_MIN_PERIOD_S, float(bandwidth_hz)
-            )
             self.__m_nominal_period_s: float = (
                 float(self.__m_packet_frames) / float(self.__m_sample_rate)
             )
@@ -33,7 +29,6 @@ class PacketTimingDll:
             self.m_configure(
                 sample_rate=self.__m_sample_rate,
                 packet_frames=self.__m_packet_frames,
-                bandwidth_hz=self.__m_bandwidth_hz,
             )
         except Exception as exc:
             raise RuntimeError("Failed to initialize PacketTimingDll") from exc
@@ -47,7 +42,11 @@ class PacketTimingDll:
                 ClockDriftConstants.DLL_MIN_PERIOD_S,
                 float(self.__m_packet_frames) / float(self.__m_sample_rate),
             )
-            omega = DspConstants.TWO_PI * self.__m_bandwidth_hz * self.__m_nominal_period_s
+            omega = (
+                DspConstants.TWO_PI
+                * ClockDriftConstants.DLL_BANDWIDTH_HZ
+                * self.__m_nominal_period_s
+            )
             self.__m_b = DspConstants.SQRT_TWO * omega
             self.__m_c = omega * omega
             return True
@@ -56,19 +55,11 @@ class PacketTimingDll:
         finally:
             pass
 
-    def m_configure(
-        self,
-        sample_rate: int,
-        packet_frames: int,
-        bandwidth_hz: float = ClockDriftConstants.DLL_BANDWIDTH_HZ,
-    ) -> bool:
-        """Configure source sample rate, nominal packet size, and DLL bandwidth in Hz."""
+    def m_configure(self, sample_rate: int, packet_frames: int) -> bool:
+        """Configure source sample rate and nominal packet size."""
         try:
             self.__m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             self.__m_packet_frames = max(1, packet_frames)
-            self.__m_bandwidth_hz = max(
-                ClockDriftConstants.DLL_MIN_PERIOD_S, float(bandwidth_hz)
-            )
             self.__m_recompute_loop_coefficients()
             self.m_reset()
             return True

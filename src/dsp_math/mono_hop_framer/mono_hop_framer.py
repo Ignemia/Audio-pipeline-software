@@ -10,8 +10,8 @@ from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 class MonoHopFramer:
     """Zero-allocation power-of-two FIFO yielding contiguous hop-sized frames in order."""
 
-    def __init__(self, hop_size: int, capacity: int = 0) -> None:
-        """Pre-allocate storage for at least FRAMER_MIN_HOPS hops (or capacity samples)."""
+    def __init__(self, hop_size: int) -> None:
+        """Pre-allocate storage for at least FRAMER_MIN_HOPS hops."""
         try:
             self.__m_hop_size: int = 1
             self.__m_capacity: int = 1
@@ -19,21 +19,20 @@ class MonoHopFramer:
             self.__m_buf: np.ndarray = np.zeros(1, dtype=np.float32)
             self.__m_write_pos: int = 0
             self.__m_read_pos: int = 0
-            if not self.m_configure(hop_size, capacity):
+            if not self.m_configure(hop_size):
                 raise ValueError(f"Invalid hop size {hop_size}")
         except Exception as exc:
             raise RuntimeError("Failed to initialize MonoHopFramer") from exc
         finally:
             pass
 
-    def m_configure(self, hop_size: int, capacity: int = 0) -> bool:
+    def m_configure(self, hop_size: int) -> bool:
         """(Re)allocate storage for hop_size and reset the FIFO (not real-time safe)."""
         try:
             if hop_size < DspPrimitiveConstants.MIN_HOP_SIZE:
                 return False
             min_cap = max(
                 hop_size * DspPrimitiveConstants.FRAMER_MIN_HOPS,
-                capacity,
                 DspPrimitiveConstants.MIN_FRAMER_CAPACITY,
             )
             cap = PowerOfTwo.s_AtLeast(min_cap)

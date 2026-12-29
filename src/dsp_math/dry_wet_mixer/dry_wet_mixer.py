@@ -18,13 +18,13 @@ class DryWetMixer:
     FADE_MS: float = 10.0
     GAIN_SMOOTH_MS: float = 20.0
 
-    def __init__(self, sample_rate: int, block: int, dry_gain: float = 0.0) -> None:
-        """Pre-allocate for block samples; dry_gain is how much input stays in the mix."""
+    def __init__(self, sample_rate: int, block: int) -> None:
+        """Pre-allocate for block samples; no input stays in the mix until a dry gain is set."""
         try:
             self.__m_fade: int = 1
             self.__m_mute: bool = False
             self.__m_gain: ParameterSmoother = ParameterSmoother(
-                dry_gain, sample_rate, self.GAIN_SMOOTH_MS
+                0.0, sample_rate, self.GAIN_SMOOTH_MS
             )
             self.__m_presence: float = 0.0
             self.__m_declicker: StepDeclicker = StepDeclicker()
