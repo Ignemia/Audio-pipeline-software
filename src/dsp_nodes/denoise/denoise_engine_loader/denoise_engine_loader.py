@@ -11,7 +11,7 @@ from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_qualifier import DenoiseEngineQualifier
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
 from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
-from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseHealth
+from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseHealth, DenoiseLoadState
 from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
 from src.dsp_nodes.denoise.i_denoise_engine_planner import IDenoiseEnginePlanner
 
@@ -37,9 +37,7 @@ class DenoiseEngineLoader:
             self.__m_choice: DenoiseEngineChoice | None = None
             self.__m_preview_model: str = ""
             self.__m_request: tuple[str, str] = ("", "")
-            self.__m_attempted: bool = False
-            self.__m_loading: bool = False
-            self.__m_no_model: bool = False
+            self.__m_state: DenoiseLoadState = DenoiseLoadState.WAITING
             self.__m_message: str = DenoiseConstants.MSG_WAITING
             self.__m_wake: threading.Event = threading.Event()
             self.__m_job: tuple[str, str, int, Callable[[], bool]] | None = None
@@ -74,22 +72,25 @@ class DenoiseEngineLoader:
 
         It counts as loading until on_loaded is through, so no false fault shows in between.
         """
+        result: ServiceResult[bool] = ServiceResult.s_Err("", StatusCode.ERROR, False)
         try:
             with self.__m_lock:
-                self.__m_attempted = True
-                self.__m_loading = True
+                self.__m_state = DenoiseLoadState.LOADING
                 self.__m_message = DenoiseConstants.MSG_LOADING
                 result = self.__m_load_locked(model, device, host_rate)
                 if result.m_is_err():
                     self.__m_message = result.m_get_message()
             self.__m_log_outcome(result)
             if result.m_is_ok() and on_loaded is not None and not on_loaded():
-                return self.__m_drop_engine(DenoiseConstants.MSG_SWITCH_IN_FAILED)
+                result = self.__m_drop_engine(DenoiseConstants.MSG_SWITCH_IN_FAILED)
             return result
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+            result = ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+            return result
         finally:
-            self.__m_loading = False
+            if self.__m_state == DenoiseLoadState.LOADING:  # NO_MODEL is set already
+                loaded = result.m_is_ok()
+                self.__m_state = DenoiseLoadState.LOADED if loaded else DenoiseLoadState.FAILED
 
     def __m_drop_engine(self, reason: str) -> ServiceResult[bool]:
         """Close an engine that could not be switched in, so a new attempt can be made."""
@@ -130,8 +131,8 @@ class DenoiseEngineLoader:
                 model, device = self.__m_preview_model, InferenceDeviceKey.CPU.value
             planned = self.__m_planner.m_plan(model, device)
             choices = planned.m_get_data() or ()
-            self.__m_no_model = planned.m_is_err() or not choices
-            if self.__m_no_model:
+            if planned.m_is_err() or not choices:
+                self.__m_state = DenoiseLoadState.NO_MODEL
                 return ServiceResult.s_Err(planned.m_get_message(), StatusCode.ERROR, False)
             if self.__m_worker.m_is_running():
                 return ServiceResult.s_Err(
@@ -193,10 +194,10 @@ class DenoiseEngineLoader:
     ) -> bool:
         """Audio thread: hand the load to the armed thread, once. Starts no thread."""
         try:
-            if self.__m_attempted or not self.__m_thread.m_is_running():
+            waiting = self.__m_state == DenoiseLoadState.WAITING
+            if not waiting or not self.__m_thread.m_is_running():
                 return False
-            self.__m_attempted = True
-            self.__m_loading = True
+            self.__m_state = DenoiseLoadState.LOADING
             self.__m_job = (model, device, host_rate, on_loaded)
             self.__m_wake.set()
             return True
@@ -231,11 +232,10 @@ class DenoiseEngineLoader:
     def m_forget_failure(self) -> bool:
         """Allow another attempt; ignored once an engine runs."""
         try:
-            if self.__m_choice is None and not self.__m_loading:
-                self.__m_attempted = False
-                self.__m_no_model = False
+            if self.__m_choice is None and self.__m_state != DenoiseLoadState.LOADING:
+                self.__m_state = DenoiseLoadState.WAITING
                 self.__m_message = DenoiseConstants.MSG_WAITING
-            return not self.__m_attempted
+            return self.__m_state == DenoiseLoadState.WAITING
         except Exception:
             return False
         finally:
@@ -244,7 +244,7 @@ class DenoiseEngineLoader:
     def m_retry_when_installed(self, model: str, device: str) -> bool:
         """Status thread: a download has finished, so the next audio block may load it."""
         try:
-            if not self.__m_no_model or self.__m_loading:
+            if self.__m_state != DenoiseLoadState.NO_MODEL:
                 return False
             return self.__m_planner.m_plan(model, device).m_is_ok() and self.m_forget_failure()
         except Exception:
@@ -256,7 +256,8 @@ class DenoiseEngineLoader:
         """Close the engine (preview copies only)."""
         try:
             self.__m_choice = None
-            self.__m_attempted = False
+            if self.__m_state != DenoiseLoadState.LOADING:  # the running load says how it ends
+                self.__m_state = DenoiseLoadState.WAITING
             return self.__m_worker.m_close_engine()
         except Exception:
             return False
@@ -266,7 +267,7 @@ class DenoiseEngineLoader:
     def m_is_loading(self) -> bool:
         """Return True while an engine starts."""
         try:
-            return self.__m_loading
+            return self.__m_state == DenoiseLoadState.LOADING
         except Exception:
             return False
         finally:
@@ -293,11 +294,13 @@ class DenoiseEngineLoader:
     def m_get_idle_health(self) -> DenoiseHealth:
         """Return the state while no engine runs."""
         try:
-            if self.__m_loading:
+            if self.__m_state == DenoiseLoadState.LOADING:
                 return DenoiseHealth.WARMING_UP
-            if self.__m_no_model:
+            if self.__m_state == DenoiseLoadState.NO_MODEL:
                 return DenoiseHealth.MISSING_MODEL
-            return DenoiseHealth.FAULT if self.__m_attempted else DenoiseHealth.OFF
+            if self.__m_state == DenoiseLoadState.WAITING:
+                return DenoiseHealth.OFF
+            return DenoiseHealth.FAULT
         except Exception:
             return DenoiseHealth.FAULT
         finally:
