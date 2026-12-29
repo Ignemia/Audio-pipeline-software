@@ -5,6 +5,7 @@ import math
 import numpy as np
 
 from src.dsp_math import DspUnitConverter, ScratchBuffer
+from src.dsp_nodes.speech_gate.gate_fade_envelope.enums import GateFadeForce
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 
 
@@ -18,7 +19,7 @@ class GateFadeEnvelope:
             self.__m_release_step: float = 1.0
             self.__m_floor: float = 0.0
             self.__m_phase: float = 0.0
-            self.__m_forced: int = -1
+            self.__m_forced: GateFadeForce = GateFadeForce.NONE
             self.__m_ramp: np.ndarray = np.arange(1, capacity + 1, dtype=np.float32)
         except Exception as exc:
             raise RuntimeError("Failed to initialize GateFadeEnvelope") from exc
@@ -57,8 +58,8 @@ class GateFadeEnvelope:
     def m_fill_gain(self, gain: np.ndarray, n: int, target_open: bool) -> int:
         """Write n gains into gain[:n] moving toward target_open (or a forced target)."""
         try:
-            if self.__m_forced >= 0:
-                target_open = self.__m_forced == 1
+            if self.__m_forced is not GateFadeForce.NONE:
+                target_open = self.__m_forced is GateFadeForce.OPEN
             phi0 = self.__m_phase
             if target_open and phi0 >= 1.0 or not target_open and phi0 <= 0.0:
                 gain[:n] = self.m_get_gain()
@@ -87,13 +88,10 @@ class GateFadeEnvelope:
     def __m_clear_force_if_reached(self) -> bool:
         """Drop the forced target once the phase reached it."""
         try:
-            if (
-                self.__m_forced == 1
-                and self.__m_phase >= 1.0
-                or self.__m_forced == 0
-                and self.__m_phase <= 0.0
-            ):
-                self.__m_forced = -1
+            opened = self.__m_forced is GateFadeForce.OPEN and self.__m_phase >= 1.0
+            closed = self.__m_forced is GateFadeForce.CLOSED and self.__m_phase <= 0.0
+            if opened or closed:
+                self.__m_forced = GateFadeForce.NONE
             return True
         except Exception:
             return False
@@ -103,7 +101,7 @@ class GateFadeEnvelope:
     def m_force(self, open_: bool) -> bool:
         """Fade (never step) toward open_ regardless of the decision until reached."""
         try:
-            self.__m_forced = 1 if open_ else 0
+            self.__m_forced = GateFadeForce.OPEN if open_ else GateFadeForce.CLOSED
             self.__m_clear_force_if_reached()
             return True
         except Exception:
@@ -143,7 +141,7 @@ class GateFadeEnvelope:
         """Jump to fully open or closed (only for fresh state, never mid-stream)."""
         try:
             self.__m_phase = 1.0 if open_ else 0.0
-            self.__m_forced = -1
+            self.__m_forced = GateFadeForce.NONE
             return True
         except Exception:
             return False
