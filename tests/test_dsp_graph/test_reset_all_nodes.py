@@ -55,7 +55,11 @@ class TestResetAllNodes:
             pre_active_resets = active_shadow.m_reset_calls
             pre_prev_resets = prev_shadow.m_reset_calls
 
+            fade = vars(pipe)["_AudioPipelineService__m_crossfader"]
+            assert fade.m_is_active()  # a block is shorter than the fade
+
             assert pipe.m_reset_all_nodes() is True
+            assert not fade.m_is_active()
             assert all(isinstance(n, ResetSpyNode) and n.m_reset_calls >= 1 for n in nodes)
             assert active_shadow.m_reset_calls == pre_active_resets + 1
             assert prev_shadow.m_reset_calls == pre_prev_resets + 1

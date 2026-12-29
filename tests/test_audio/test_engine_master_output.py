@@ -6,10 +6,14 @@ import numpy as np
 import pytest
 
 from src.audio import MonitorOutputTarget, RecordingManifestKeys
+from src.dsp_core import NodeIds
 from src.dsp_graph import AuditionSelection
+from tests.support.bypass_probe import BypassProbe
 from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.master_output_engine_stack import MasterOutputEngineStack
 
+LOUD_BLOCKS = 40
+SILENT_BLOCKS = 8
 SOLO_SETTLE_BLOCKS = 64  # the switch to the soloed filter and the output queue are done
 
 
@@ -84,6 +88,38 @@ class TestEngineMasterOutput:
                     heard = np.frombuffer(stack.m_browser.m_read_pcm_chunk(256), dtype="<f4")
                 np.testing.assert_allclose(master, voice * first_gain * second_gain, atol=1e-4)
                 np.testing.assert_allclose(heard, voice * first_gain, atol=1e-4)
+            finally:
+                stack.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("node_id", [NodeIds.HPF, NodeIds.LIMITER, NodeIds.AEC])
+    def test_a_soloed_filter_starts_clean_after_a_restart(
+        self, tmp_path: Path, node_id: str
+    ) -> None:
+        """TESTS-AUDIO-07: Solo, stop, start: silence stays silent, no old voice comes back."""
+        try:
+            stack = MasterOutputEngineStack(
+                tmp_path, MonitorOutputTarget.BROWSER_PAGE, (BypassProbe.s_Node(node_id, {}),)
+            )
+            try:
+                solo = AuditionSelection.s_FromNodeIds([node_id])
+                assert stack.m_pipeline.m_set_audition_selection(solo).m_is_ok()
+                time_s = np.arange(LOUD_BLOCKS * stack.BLOCK) / stack.RATE
+                loud = (0.7 * np.sin(2.0 * np.pi * 150.0 * time_s)).astype(np.float32)
+                for block in np.split(loud, LOUD_BLOCKS):
+                    assert stack.m_feed_block(block)
+
+                assert stack.m_engine.m_stop().m_is_ok()
+                assert stack.m_engine.m_start().m_is_ok()
+                stack.m_browser.m_flush_ring()  # what was played before the stop is not asked
+                assert stack.m_feed(SILENT_BLOCKS, 0.0)
+                count = SILENT_BLOCKS * stack.BLOCK
+                assert stack.m_browser.m_drop_stale_and_check_chunk(count)
+                heard = np.frombuffer(stack.m_browser.m_read_pcm_chunk(count), dtype="<f4")
+                assert float(np.max(np.abs(heard))) < 1e-3
             finally:
                 stack.m_close()
         except Exception:
