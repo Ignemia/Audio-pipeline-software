@@ -92,6 +92,7 @@ class ApiResponseKeys:
     INSTALL_COMMAND: str = "install_command"
     DEVICES: str = "devices"
     RECOMMENDED_DEVICE: str = "recommended_device"
+    RESOLVED_DEVICES: str = "resolved_devices"
     INWORLD: str = "inworld"
     NPU: str = "npu"
     NODE: str = "node"

@@ -1,6 +1,11 @@
 """Preselects a model for a device, and says which free device is worth a try."""
 
-from src.dsp_inference import InferenceConstants, InferenceDevice, InferenceDeviceInfo
+from src.dsp_inference import (
+    InferenceConstants,
+    InferenceDevice,
+    InferenceDeviceInfo,
+    InferenceDeviceKey,
+)
 from src.dsp_nodes.denoise.denoise_model_matrix import DenoiseModelMatrix
 from src.dsp_nodes.denoise.enums import DenoiseEngineId
 
@@ -24,6 +29,27 @@ class DenoiseHardwareAdvisor:
             return larger_first
         except Exception:
             return ()
+        finally:
+            pass
+
+    @staticmethod
+    def s_Automatic(
+        devices: tuple[InferenceDeviceInfo, ...], inworld_usable: bool
+    ) -> InferenceDeviceInfo:
+        """Return the device the choice "auto" stands for.
+
+        That is the processor, which never competes with a game; on a Mac it is the graphics part,
+        once Inworld is installed there.
+        """
+        try:
+            apple = next(
+                (item for item in devices if item.m_key == InferenceDeviceKey.APPLE.value), None
+            )
+            if apple is not None and inworld_usable:
+                return apple
+            return InferenceDeviceInfo.s_Processor()
+        except Exception:
+            return InferenceDeviceInfo.s_Processor()
         finally:
             pass
 

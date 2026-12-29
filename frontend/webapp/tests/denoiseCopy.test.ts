@@ -29,9 +29,11 @@ test('failed downloads give one line per reason', () => {
   assert.deepEqual(failedDownloads([...sameReason, model('D', 'Disk full')]), ['A, B: No network', 'D: Disk full']);
 });
 
-test('the old key "gpu" means any graphics, a Mac\'s included', async () => {
-  const mac = await statusFrom({ devices: [{ key: 'cpu', kind: 'cpu' }, { key: 'apple', kind: 'apple_gpu' }] });
-  assert.equal(findDevice(mac, 'gpu')?.key, 'apple');
+test('a choice that names no device means the one the app says', async () => {
+  const devices = [{ key: 'cpu', kind: 'cpu' }, { key: 'apple', kind: 'apple_gpu' }];
+  const mac = await statusFrom({ devices, resolved_devices: { auto: 'apple', gpu: 'apple' } });
+  assert.deepEqual([findDevice(mac, 'auto')?.key, findDevice(mac, 'gpu')?.key, findDevice(mac, 'cpu')?.key], ['apple', 'apple', 'cpu']);
+  assert.equal(findDevice(await statusFrom({ devices, resolved_devices: { gpu: '' } }), 'gpu'), null);
 });
 
 test('the install command is needed while the AI processor is chosen or suggested', async () => {

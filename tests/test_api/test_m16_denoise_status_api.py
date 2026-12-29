@@ -14,14 +14,16 @@ from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.dsp_inference import (
     GpuSchedulingPriority,
     GpuVendor,
+    InferenceDevice,
     InferenceDeviceCatalog,
+    InferenceDeviceInfo,
     InworldRuntimeState,
     ModelAssetId,
     ModelAssetLocator,
     PinnedModelFetcher,
 )
 from src.dsp_inference.enums import GpuSchedulingLevel
-from src.dsp_nodes.denoise import DenoiseNode, DenoiseParamKeys
+from src.dsp_nodes.denoise import DenoiseHardwareAdvisor, DenoiseNode, DenoiseParamKeys
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
@@ -81,6 +83,7 @@ class TestDenoiseStatusApi:
             assert data["inworld"]["installed"] is False
             assert data["inworld"]["reason"] == "not installed"
             assert data["recommended_device"] == "" and data["npu"]["present"] is False
+            assert data["resolved_devices"] == {"auto": "cpu", "gpu": card["key"]}
             assert [item["id"] for item in data["models"]] == [
                 "dpdfnet8",
                 "dpdfnet2",
@@ -107,6 +110,20 @@ class TestDenoiseStatusApi:
             data = self.c_Status(StubDeviceCatalog((first, built_in), npus), True)
             assert data["recommended_device"] == "npu" and data["npu"]["present"] is True
             assert data["devices"][-1]["untried"] is True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_automatic_is_the_mac_graphics_only_with_inworld(self) -> None:
+        """The processor elsewhere, and on a Mac until Inworld is installed."""
+        try:
+            devices = (
+                InferenceDeviceInfo.s_Processor(),
+                InferenceDeviceInfo(InferenceDevice.APPLE_GPU, "apple", "Mac graphics"),
+            )
+            assert DenoiseHardwareAdvisor.s_Automatic(devices, True).m_key == "apple"
+            assert DenoiseHardwareAdvisor.s_Automatic(devices, False).m_key == "cpu"
         except Exception:
             raise
         finally:

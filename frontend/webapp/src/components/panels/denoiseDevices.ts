@@ -1,11 +1,9 @@
 // Which models a device may run, as the server reports it, and the names shown in the AI Denoise popup.
 import { DENOISE_PROCESSOR_MODELS } from '../../constants/denoiseConstants';
 import { unreadText, type ReadOutcome } from '../../workstation/deviceOptions';
-import type { DenoiseDevice, DenoiseStatus, DeviceKind, InferenceDeviceKey } from '../../workstation/denoiseApi';
+import type { DenoiseDevice, DenoiseStatus, InferenceDeviceKey } from '../../workstation/denoiseApi';
 
 const ANY_CARD: InferenceDeviceKey = 'gpu';
-// As in InferenceDeviceInfo.m_is_graphics: a Mac's graphics part counts as a graphics card.
-const GRAPHICS: DeviceKind[] = ['directml', 'apple_gpu'];
 
 /** Words in front of a device name; the processor needs none. */
 function kindPrefix(kind: DenoiseDevice['kind']): string {
@@ -29,26 +27,18 @@ export function missingDeviceLabel(key: string, read: ReadOutcome): string {
   return unreadText(read) || 'A device that is not connected';
 }
 
-/** The device saved under this key; the old key "gpu" means the graphics card with the most memory. */
-export function findDevice(status: DenoiseStatus | null, key: string): DenoiseDevice | null {
-  const devices = status?.devices ?? [];
-  if (key === ANY_CARD) return devices.filter((item) => GRAPHICS.includes(item.kind)).sort((first, second) => second.memory_mb - first.memory_mb)[0] ?? null;
-  return devices.find((item) => item.key === key) ?? null;
-}
-
 /**
- * The models a device offers. Automatic is the processor; on a Mac it is the graphics part once
- * Inworld is installed.
+ * The device noise removal runs on with this saved choice; null while the status is unknown. Which
+ * device "auto" and the old "gpu" stand for, the app says.
  */
-export function modelsFor(status: DenoiseStatus | null, key: string): string[] {
-  return deviceInUse(status, key)?.models ?? DENOISE_PROCESSOR_MODELS;
+export function findDevice(status: DenoiseStatus | null, key: string): DenoiseDevice | null {
+  const wanted = status?.resolved_devices?.[key] ?? key;
+  return status?.devices.find((item) => item.key === wanted) ?? null;
 }
 
-/** The device noise removal runs on with this choice; null while the status is unknown. */
-export function deviceInUse(status: DenoiseStatus | null, key: string): DenoiseDevice | null {
-  if (key !== 'auto') return findDevice(status, key);
-  const apple = findDevice(status, 'apple');
-  return apple && status?.inworld.installed ? apple : findDevice(status, 'cpu');
+/** The models a device offers. */
+export function modelsFor(status: DenoiseStatus | null, key: string): string[] {
+  return findDevice(status, key)?.models ?? DENOISE_PROCESSOR_MODELS;
 }
 
 /** The model that runs with this choice; empty while Automatic has not reported one for the device. */

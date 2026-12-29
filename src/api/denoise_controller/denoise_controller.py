@@ -16,6 +16,7 @@ from src.dsp_inference import (
     InferenceDevice,
     InferenceDeviceCatalog,
     InferenceDeviceInfo,
+    InferenceDeviceKey,
     InworldRuntimeState,
     ModelAssetCatalog,
     ModelAssetLocator,
@@ -100,6 +101,22 @@ class DenoiseController(BaseApiController):
         finally:
             pass
 
+    def __m_resolved(
+        self, devices: tuple[InferenceDeviceInfo, ...], inworld_usable: bool
+    ) -> dict[str, str]:
+        """Return which device each saved choice that names none stands for; empty for none."""
+        try:
+            card = self.__m_devices.m_find(InferenceDeviceKey.ANY_CARD.value)
+            automatic = DenoiseHardwareAdvisor.s_Automatic(devices, inworld_usable)
+            return {
+                InferenceDeviceKey.AUTO.value: automatic.m_key,
+                InferenceDeviceKey.ANY_CARD.value: card.m_key if card is not None else "",
+            }
+        except Exception as exc:
+            raise RuntimeError(f"The device choices could not be resolved: {exc}") from exc
+        finally:
+            pass
+
     def __m_models(self) -> list[dict[str, object]]:
         """Return each denoise model with whether a verified copy is installed."""
         try:
@@ -140,6 +157,7 @@ class DenoiseController(BaseApiController):
                         self.c_Describe(device, usable) for device in devices
                     ],
                     ApiResponseKeys.RECOMMENDED_DEVICE: free.m_key if free is not None else "",
+                    ApiResponseKeys.RESOLVED_DEVICES: self.__m_resolved(devices, usable),
                     ApiResponseKeys.MODELS: self.__m_models(),
                     ApiResponseKeys.INWORLD: inworld.m_to_dict(),
                     ApiResponseKeys.NPU: self.c_Npu(devices),

@@ -10,7 +10,7 @@ import { settingsOf } from '../../workstation/nodeSettings';
 import { isTightDialog } from '../../workstation/windowLayout';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import { NPU_HINT_ON_MODELS_TAB, NPU_HINT_RUN_COMMAND, recommendation, restartHint } from './denoiseCopy';
-import { deviceInUse, deviceLabel, engineInUse, findDevice, isInstalled, missingDeviceLabel, modelsFor, needsNpuInstall } from './denoiseDevices';
+import { deviceLabel, engineInUse, findDevice, isInstalled, missingDeviceLabel, modelsFor, needsNpuInstall } from './denoiseDevices';
 import RaHardwareHint from '../RaHardwareHint.vue';
 import RaHelpBtn from './RaHelpBtn.vue';
 
@@ -36,7 +36,7 @@ const restartNeeded = computed(() => Boolean(status.value?.node.restart_required
 const restartProblem = computed(() => status.value?.node.restart_problem ?? '');
 /** Says when the model is too heavy for the device; empty when it fits or nobody knows. */
 const heavyText = computed(() => {
-  const used = deviceInUse(status.value, device.value);
+  const used = findDevice(status.value, device.value);
   const model = engineInUse(status.value, device.value, settings.value.model);
   const warning = hardwareStore.report?.warnings.find((entry) =>
     (entry.id === 'model_too_slow' || entry.id === 'model_tight') && entry.model === model && entry.device === used?.key);

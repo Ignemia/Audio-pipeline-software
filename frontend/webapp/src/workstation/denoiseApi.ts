@@ -68,6 +68,8 @@ export interface DenoiseNodeStatus {
 export interface DenoiseStatus {
   devices: DenoiseDevice[];
   recommended_device: string;
+  /** The device each choice that names none stands for, such as "auto". */
+  resolved_devices: Record<string, string>;
   npu: { present: boolean; installed: boolean; install_command: string };
   models: DenoiseModel[];
   inworld: { installed: boolean; reason: string; version: string; install_command: string };
@@ -86,6 +88,7 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
       models: Array.isArray(item.models) ? item.models.map((id) => text(id)) : [],
     })),
     recommended_device: text(data.recommended_device),
+    resolved_devices: Object.fromEntries(Object.entries(record(data.resolved_devices)).map(([choice, key]) => [choice, text(key)])),
     npu: { present: Boolean(npu.present), installed: Boolean(npu.installed), install_command: text(npu.install_command) },
     models: list(data.models).map((item) => ({
       id: text(item.id), title: text(item.title), license: text(item.license),

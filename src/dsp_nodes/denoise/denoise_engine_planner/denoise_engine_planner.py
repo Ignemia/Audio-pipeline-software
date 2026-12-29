@@ -66,19 +66,14 @@ class DenoiseEnginePlanner(IDenoiseEnginePlanner):
             pass
 
     def __m_place(self, model: str, device: str, inworld_usable: bool) -> InferenceDeviceInfo:
-        """Return the wanted device, or the processor.
-
-        Automatic is the processor, which never competes with a game; on a Mac it is the graphics
-        part, once Inworld is installed there.
-        """
+        """Return the wanted device, or the processor."""
         try:
             processor = InferenceDeviceInfo.s_Processor()
             if DenoiseModelMatrix.s_IsProcessorModel(model):
                 return processor
             if device != InferenceDeviceKey.AUTO.value:
                 return self.__m_devices.m_find(device) or processor
-            apple = self.__m_devices.m_find(InferenceDeviceKey.APPLE.value)
-            return apple if apple is not None and inworld_usable else processor
+            return DenoiseHardwareAdvisor.s_Automatic(self.__m_devices.m_list(), inworld_usable)
         except Exception as exc:
             raise RuntimeError("Failed to choose a device") from exc
         finally:
