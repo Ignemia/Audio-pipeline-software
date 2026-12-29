@@ -1,1 +1,1 @@
-{"class_id":636,"class_name":"IVadRunnerFactory","file":"src/dsp_nodes/speech_gate/i_vad_runner_factory/i_vad_runner_factory.py","methods":{"m_create":{"fn":"m_create","nodes":[[0,"entry","enter m_create()"],[1,"exit","end"]],"edges":[[0,1,"then"]]},"m_create_with_fallback":{"fn":"m_create_with_fallback","nodes":[[0,"entry","enter m_create_with_fallback()"],[1,"exit","end"]],"edges":[[0,1,"then"]]}}}
+{"class_id":636,"class_name":"GateOutputMode","file":"src/dsp_nodes/speech_gate/enums.py","methods":{}}
