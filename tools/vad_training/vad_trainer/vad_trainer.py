@@ -10,6 +10,7 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate import VadOutputColumn
 from tools.vad_training.checkpoint_score import CheckpointScore
 from tools.vad_training.enums import CheckpointBasis
+from tools.vad_training.labelled_features import LabelledFeatures
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_dataset import VadDataset
@@ -157,7 +158,8 @@ class VadTrainer:
                 if batch is None:
                     continue
                 optimizer.zero_grad()
-                loss = self.__m_loss(self.__m_model.m_forward(batch[0], True), batch[1])
+                logits = self.__m_model.m_forward(batch.m_features, True)
+                loss = self.__m_loss(logits, batch.m_labels)
                 loss.backward()
                 optimizer.step()
                 losses.append(float(loss.item()))
@@ -183,8 +185,8 @@ class VadTrainer:
                     idx = np.arange(start, min(start + self.__m_batch, self.__m_val.m_size()))
                     batch = self.__m_batch_of(self.__m_val, idx)
                     if batch is not None:
-                        logits = self.__m_model.m_forward(batch[0], False)
-                        losses.append(float(self.__m_loss(logits, batch[1]).item()))
+                        logits = self.__m_model.m_forward(batch.m_features, False)
+                        losses.append(float(self.__m_loss(logits, batch.m_labels).item()))
             skipped = self.m_skipped - skipped_before
             if skipped > VadTrainingConstants.MAX_SKIPPED_FRACTION * self.__m_val.m_size():
                 raise ValueError(f"{skipped} items could not be used: {self.m_last_error}")
@@ -194,7 +196,7 @@ class VadTrainer:
         finally:
             pass
 
-    def __m_batch_of(self, dataset: VadDataset, indices: Any) -> tuple[Any, Any] | None:
+    def __m_batch_of(self, dataset: VadDataset, indices: Any) -> LabelledFeatures | None:
         """Stack items into features [B, 64, T] and labels [B, 2, T] tensors (None when empty)."""
         try:
             torch = self.__m_host.m_require("torch")
@@ -206,14 +208,15 @@ class VadTrainer:
                     self.m_skipped += 1
                     self.m_last_error = res.m_get_message()
                     continue
-                feats.append(item[0].T)
-                labels.append(item[1].T)
-                self.m_speech_frames += int(np.count_nonzero(item[1][:, VadOutputColumn.SPEECH]))
+                feats.append(item.m_features.T)
+                labels.append(item.m_labels.T)
+                speech = item.m_labels[:, VadOutputColumn.SPEECH]
+                self.m_speech_frames += int(np.count_nonzero(speech))
             if not feats:
                 return None
-            x = torch.from_numpy(np.stack(feats)).to(self.__m_device)
-            y = torch.from_numpy(np.stack(labels)).to(self.__m_device)
-            return x, y
+            features = torch.from_numpy(np.stack(feats)).to(self.__m_device)
+            targets = torch.from_numpy(np.stack(labels)).to(self.__m_device)
+            return LabelledFeatures(features, targets)
         except Exception as exc:
             raise RuntimeError(f"Batch failed: {exc}") from exc
         finally:

@@ -56,10 +56,11 @@ class TestVadDataset:
             first = sets["train"].m_get_item(0).m_get_data()
             again = sets["train"].m_get_item(0).m_get_data()
             assert first is not None and again is not None
-            assert first[0].shape == (K.SEGMENT_FRAMES, K.N_MELS)
-            assert first[1].shape == (K.SEGMENT_FRAMES, 2)
-            assert np.array_equal(first[0], again[0]) and np.array_equal(first[1], again[1])
-            assert np.isfinite(first[0]).all()
+            assert first.m_features.shape == (K.SEGMENT_FRAMES, K.N_MELS)
+            assert first.m_labels.shape == (K.SEGMENT_FRAMES, 2)
+            assert np.array_equal(first.m_features, again.m_features)
+            assert np.array_equal(first.m_labels, again.m_labels)
+            assert np.isfinite(first.m_features).all()
             assert sets["train"].m_get_item(10_000).m_is_err()
         except Exception:
             raise
@@ -75,14 +76,14 @@ class TestVadDataset:
                 for i in range(ds.m_size()):
                     item = ds.m_get_item(i).m_get_data()
                     assert item is not None
-                    seen["speech"] += float(item[1][:, 0].sum())
-                    seen["singing"] += float(item[1][:, 1].sum())
+                    seen["speech"] += float(item.m_labels[:, 0].sum())
+                    seen["singing"] += float(item.m_labels[:, 1].sum())
             assert seen["speech"] > 0.0 and seen["singing"] > 0.0
             for name, ds in sets.items():
                 total = 0.0
                 for i in range(ds.m_size()):
                     item = ds.m_get_audio_item(i).m_get_data()
-                    total += 0.0 if item is None else float(item[1][:, 0].sum())
+                    total += 0.0 if item is None else float(item.m_labels[:, 0].sum())
                 assert total > 0.0, f"{name} split has no speech label"
         except Exception:
             raise
@@ -95,7 +96,7 @@ class TestVadDataset:
             _, sets = self.c_Sets(tmp_path)
             audio_res = sets["train"].m_get_audio_item(0).m_get_data()
             assert audio_res is not None
-            audio = audio_res[0]
+            audio = audio_res.m_audio
             expected = sets["train"].m_compute_features(audio)
             host = FakeOnnxSessionHost()
             runner = ResonantCnnRunner(host)
@@ -155,8 +156,8 @@ class TestVadDataset:
             assert noise
             for i in noise:
                 item = ds.m_get_audio_item(i).m_get_data()
-                assert item is not None and float(item[1].sum()) == 0.0
-                assert float(np.abs(item[0]).max()) > 0.0
+                assert item is not None and float(item.m_labels.sum()) == 0.0
+                assert float(np.abs(item.m_audio).max()) > 0.0
         except Exception:
             raise
         finally:
@@ -203,7 +204,7 @@ class TestVadDataset:
                 ds.m_set_epoch(epoch)
                 item = ds.m_get_audio_item(0).m_get_data()
                 assert item is not None
-                renders.append(item[0])
+                renders.append(item.m_audio)
             assert not np.array_equal(renders[0], renders[1])
             assert np.array_equal(renders[0], renders[2])
         except Exception:

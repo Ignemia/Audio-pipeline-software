@@ -8,6 +8,8 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate import StreamingCmvn, VadOutputColumn
 from tools.vad_training.enums import ManifestRole
+from tools.vad_training.labelled_clip import LabelledClip
+from tools.vad_training.labelled_features import LabelledFeatures
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.singing_labeler import SingingLabeler
 from tools.vad_training.speaker_splitter import SpeakerSplitter
@@ -106,8 +108,8 @@ class VadDataset:
 
     def m_get_audio_item(
         self, index: int, snr_db: float | None = None
-    ) -> ServiceResult[tuple[np.ndarray, np.ndarray]]:
-        """Return (augmented 16 kHz audio, labels [T, 2]); any runner can be scored on it.
+    ) -> ServiceResult[LabelledClip]:
+        """Return the augmented 16 kHz audio with its labels; any runner can be scored on it.
 
         snr_db mixes noise at that fixed SNR (benchmark passes), None at a random one. With a
         fixed SNR a voice item without usable noise is an ERROR, never clean audio (KD-053).
@@ -141,20 +143,22 @@ class VadDataset:
             if noise is None and not is_noise and snr_db is not None:
                 return ServiceResult.s_Err("no usable noise clip for this SNR", StatusCode.ERROR)
             mixed = self.__m_aug.m_augment(clean, rng, noise, snr_db)
-            return ServiceResult.s_Ok((mixed, labels), "audio item")
+            clip = LabelledClip(mixed, labels, entry.m_style)
+            return ServiceResult.s_Ok(clip, "audio item")
         except Exception as exc:
             return ServiceResult.s_Err(f"Dataset audio item failed: {exc}", StatusCode.ERROR)
         finally:
             pass
 
-    def m_get_item(self, index: int) -> ServiceResult[tuple[np.ndarray, np.ndarray]]:
-        """Return (features [T, 64] float32, labels [T, 2] float32) for item index."""
+    def m_get_item(self, index: int) -> ServiceResult[LabelledFeatures]:
+        """Return the features [T, 64] float32 and labels [T, 2] float32 of item index."""
         try:
             res = self.m_get_audio_item(index)
             item = res.m_get_data()
             if res.m_is_err() or item is None:
                 return ServiceResult.s_Err(res.m_get_message(), StatusCode.ERROR)
-            return ServiceResult.s_Ok((self.m_compute_features(item[0]), item[1]), "item")
+            features = self.m_compute_features(item.m_audio)
+            return ServiceResult.s_Ok(LabelledFeatures(features, item.m_labels), "item")
         except Exception as exc:
             return ServiceResult.s_Err(f"Dataset item failed: {exc}", StatusCode.ERROR)
         finally:

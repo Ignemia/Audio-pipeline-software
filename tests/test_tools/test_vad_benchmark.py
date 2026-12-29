@@ -8,6 +8,7 @@ import pytest
 from src.dsp_core import ServiceResult
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tools.vad_training.enums import ManifestRole, VocalStyle
+from tools.vad_training.labelled_clip import LabelledClip
 from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
 from tools.vad_training.teacher_labeler import TeacherLabeler
@@ -109,7 +110,8 @@ class TestVadBenchmark:
         try:
             runner = ScriptedVadRunner(np.ones(200, dtype=np.float32), hop_samples=512)
             audio = np.zeros(32_000, dtype=np.float32)
-            items = [(audio, np.zeros(100, dtype=np.float32), VocalStyle.NORMAL)]
+            labels = np.zeros((100, 2), dtype=np.float32)
+            items = [LabelledClip(audio, labels, VocalStyle.NORMAL)]
             scores = VadBenchmark().m_score(runner, items)
             assert scores[0, 0] == 0.0 and scores[0, 1] == 1.0
         except Exception:

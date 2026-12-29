@@ -14,6 +14,7 @@ from src.dsp_nodes.speech_gate import (
     VadOutputColumn,
 )
 from tools.vad_training.enums import VocalStyle
+from tools.vad_training.labelled_clip import LabelledClip
 from tools.vad_training.vad_dataset import VadDataset
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 from tools.vad_training.webrtc_vad_runner import WebrtcVadRunner
@@ -58,7 +59,8 @@ class VadBenchmark:
             for snr in (None, *VadTrainingConstants.BENCHMARK_SNR_DB):
                 items, last_error = self.m_collect_items(test_set, snr)
                 skipped = test_set.m_size() - len(items)
-                speech_frames = float(sum(item[1].sum() for item in items))
+                speech = VadOutputColumn.SPEECH
+                speech_frames = float(sum(item.m_labels[:, speech].sum() for item in items))
                 suffix = "" if snr is None else f"snr_{snr:g}db."
                 if snr is not None and speech_frames == 0.0:
                     message = "done without SNR rows: no usable noise clip in the test set"
@@ -89,17 +91,17 @@ class VadBenchmark:
         report: dict[str, float],
         prefix: str,
         runner: Any,
-        items: list[tuple[np.ndarray, np.ndarray, VocalStyle]],
+        items: list[LabelledClip],
         with_styles: bool,
     ) -> bool:
         """Add one runner's metrics, and its F1 per vocal style on the mixed-SNR pass."""
         try:
             scores = self.m_score(runner, items)
-            labels = np.stack([item[1] for item in items])
+            labels = np.stack([item.m_labels[:, VadOutputColumn.SPEECH] for item in items])
             for key, value in self.m_compute_metrics(scores, labels).items():
                 report[prefix + key] = value
             if with_styles:
-                styles = [item[2] for item in items]
+                styles = [item.m_style for item in items]
                 for style in {s for s in styles if s != VocalStyle.UNSPECIFIED}:
                     rows = np.array([s == style for s in styles])
                     part = self.m_compute_metrics(scores[rows], labels[rows])
@@ -114,31 +116,28 @@ class VadBenchmark:
 
     def m_collect_items(
         self, test_set: VadDataset, snr_db: float | None
-    ) -> tuple[list[tuple[np.ndarray, np.ndarray, VocalStyle]], str]:
-        """Render (audio, speech labels, style) once per pass so every runner hears the same.
+    ) -> tuple[list[LabelledClip], str]:
+        """Render the clips once per pass so every runner hears the same.
 
         Items that cannot be used are left out; the text is the error of the last of them.
         """
         try:
-            items: list[tuple[np.ndarray, np.ndarray, VocalStyle]] = []
+            items: list[LabelledClip] = []
             last_error = ""
             for i in range(test_set.m_size()):
                 rendered = test_set.m_get_audio_item(i, snr_db)
-                data = rendered.m_get_data()
-                if data is None:
+                clip = rendered.m_get_data()
+                if clip is None:
                     last_error = rendered.m_get_message()
                     continue
-                speech = data[1][:, VadOutputColumn.SPEECH]
-                items.append((data[0], speech, test_set.m_get_entry(i).m_style))
+                items.append(clip)
             return items, last_error
         except Exception as exc:
             raise RuntimeError(f"Rendering the test items failed: {exc}") from exc
         finally:
             pass
 
-    def m_score(
-        self, runner: Any, items: list[tuple[np.ndarray, np.ndarray, VocalStyle]]
-    ) -> np.ndarray:
+    def m_score(self, runner: Any, items: list[LabelledClip]) -> np.ndarray:
         """Speech scores [N, T]; frame t uses the last hop finished by its end (causal)."""
         try:
             hop = int(runner.m_get_hop_samples())
@@ -146,7 +145,8 @@ class VadBenchmark:
             ends = frame_ends * VadTrainingConstants.HOP_SAMPLES // hop
             out = np.zeros(len(VadOutputColumn), dtype=np.float32)
             rows = []
-            for audio, _, _ in items:
+            for clip in items:
+                audio = clip.m_audio
                 runner.m_reset()
                 per_hop = np.zeros(audio.shape[0] // hop + 1, dtype=np.float32)
                 for h in range(per_hop.shape[0] - 1):
