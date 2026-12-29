@@ -18,9 +18,12 @@ from src.config.enums import UsageProfile
 from src.config.import_report_constants.enums import ImportAction
 from src.dsp_core import NodeConfigMode, NodeIds, VoiceActivityState
 from src.dsp_graph.enums import AuditionMode, InputPortRole
+from src.dsp_inference.enums import ModelAssetId
+from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.aec.enums import AecDelayMode, AecOperatingState
 from src.dsp_nodes.eq.eq_voice_preset.enums import VoicePitch
 from src.dsp_nodes.gate.enums import GateState
+from src.dsp_nodes.limiter import LimiterReactionMode
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.hardware import FigureBasis, HardwareTier, HardwareWarningId, ReportState
 
@@ -96,6 +99,12 @@ class TestWebappEnumMirrors:
                 ("constants/settingsTransfer.ts", r"IMPORT_ACTIONS = \[(.*?)\]", ImportAction),
                 ("constants/eqPresetConstants.ts", r"type VoicePitch =([^;]+);", VoicePitch),
                 ("types/nodeChoices.ts", r"type EchoDelayMode =([^;]+);", AecDelayMode),
+                ("types/nodeChoices.ts", r"type DetectMode =([^;]+);", LevelDetectMode),
+                (
+                    "types/nodeChoices.ts",
+                    r"type LimiterReactionMode =([^;]+);",
+                    LimiterReactionMode,
+                ),
             ):
                 text = (SOURCE / source).read_text(encoding="utf-8")
                 listed = re.search(pattern, text, re.S)
@@ -138,6 +147,10 @@ class TestWebappEnumMirrors:
                 (
                     "constants/micConstants.ts",
                     f"UNKNOWN_MIC_SYSTEM = '{HostApiType.OTHER.value}';",
+                ),
+                (
+                    "workstation/speechGateModelStore.ts",
+                    f"SILERO_MODEL_ID = '{ModelAssetId.SILERO.value}';",
                 ),
             ):
                 assert words in (SOURCE / source).read_text(encoding="utf-8"), words
