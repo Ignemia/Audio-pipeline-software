@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.unix_setup_checkout import UnixSetupCheckout
+from tests.support.unix_setup_checkout import UnixSetupCheckout, unix_setup_checkout
 
 GOOD_NODE = {"nodejs": "22.19.0"}
 APT = ("apt-get", "Debian 14", {"python3": "3.13.5-1", "libportaudio2": "19.6", **GOOD_NODE})
@@ -215,6 +215,19 @@ class TestSetupPathsUnix:
             del m_checkout.m_environment["CI"]
             code, output = m_checkout.m_setup(answers="q\n")
             assert code == 1 and "nothing was changed" in output
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_unanswered_question_fails_the_test(
+        self, m_checkout: UnixSetupCheckout, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A setup that asks more than the test answers ends at the limit, with its output."""
+        try:
+            monkeypatch.setattr(unix_setup_checkout, "SETUP_TIMEOUT_S", 3)
+            with pytest.raises(TimeoutError, match="How do you want"):
+                m_checkout.m_setup(answers="")
         except Exception:
             raise
         finally:

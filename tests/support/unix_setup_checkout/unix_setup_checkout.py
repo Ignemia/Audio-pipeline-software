@@ -1,9 +1,11 @@
 """A checkout for setup.sh on a made-up computer: every program on its PATH is a stand-in."""
 
 import os
+import select
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -195,7 +197,10 @@ class UnixSetupCheckout:
             pass
 
     def __m_run_in_terminal(self, command: list[str], answers: str) -> tuple[int, str]:
-        """The same with a real pseudo terminal as input and output."""
+        """The same with a real pseudo terminal as input and output.
+
+        Raises TimeoutError with the output so far when setup still waits for an answer.
+        """
         try:
             if sys.platform != "win32":  # it has no pseudo terminals
                 outer, inner = os.openpty()
@@ -204,9 +209,13 @@ class UnixSetupCheckout:
                 )
                 os.close(inner)
                 os.write(outer, answers.encode())
-                output = self.c_ReadAll(outer)
-                code = running.wait(timeout=SETUP_TIMEOUT_S)
-                return code, " ".join(output.decode(errors="replace").split())
+                deadline = time.monotonic() + SETUP_TIMEOUT_S
+                output = " ".join(self.c_ReadAll(outer, deadline).decode(errors="replace").split())
+                if time.monotonic() >= deadline:
+                    running.kill()
+                    running.wait()
+                    raise TimeoutError(f"setup did not end in {SETUP_TIMEOUT_S} s: {output}")
+                return running.wait(timeout=SETUP_TIMEOUT_S), output
             raise RuntimeError("setup.sh is not for Windows")
         except Exception:
             raise
@@ -214,12 +223,16 @@ class UnixSetupCheckout:
             pass
 
     @staticmethod
-    def c_ReadAll(terminal: int) -> bytes:
-        """Everything the program prints until it ends."""
+    def c_ReadAll(terminal: int, deadline: float) -> bytes:
+        """Everything the program prints until it ends or the deadline has passed."""
         pieces: list[bytes] = []
         try:
-            while piece := os.read(terminal, 4096):
-                pieces.append(piece)
+            while (left_s := deadline - time.monotonic()) > 0:
+                if select.select([terminal], [], [], left_s)[0]:
+                    piece = os.read(terminal, 4096)
+                    if not piece:
+                        break
+                    pieces.append(piece)
             return b"".join(pieces)
         except OSError:
             return b"".join(pieces)  # Linux reports the end of the other side as an error
