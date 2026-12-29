@@ -12,7 +12,8 @@ from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
-from src.dsp_core import RemovedSettingsConstants
+from src.dsp_core import NodeIds, RemovedSettingsConstants
+from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
 
 
 class SettingsNodeMerger:
@@ -67,6 +68,7 @@ class SettingsNodeMerger:
                     continue
                 if self.__m_eq_curve_rules.m_is_preset_outdated(nid, cleaned, anchor):
                     cleaned[SettingsJsonKeys.ACTIVE_PRESET] = None
+                self.c_AddLimiterTimes(nid, cleaned, anchor)
                 merge_res = NodeSettingsModel.s_FromDict(nid, cleaned, base=anchor)
                 parsed_node = merge_res.m_get_data()
                 if merge_res.m_is_err() or parsed_node is None:
@@ -164,6 +166,34 @@ class SettingsNodeMerger:
                 f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
             )
             return {}
+        finally:
+            pass
+
+    @staticmethod
+    def c_AddLimiterTimes(
+        node_id: str, cleaned: dict[str, object], current: NodeSettingsModel
+    ) -> bool:
+        """Add the times of a newly named limiter mode, so that the kept ones do not undo it.
+
+        True when some were added; the times that the file names itself stay.
+        """
+        try:
+            named = cleaned.get(SettingsJsonKeys.PARAMS)
+            if node_id != NodeIds.LIMITER or not isinstance(named, dict):
+                return False
+            raw_mode = named.get(LimiterParamKeys.REACTION_MODE)
+            mode = LimiterReactionMode.s_TryFromStr(raw_mode)
+            if mode is None or raw_mode == current.m_get_params().get(
+                LimiterParamKeys.REACTION_MODE
+            ):
+                return False
+            timing = LimiterConstants.TIMINGS[mode]
+            named.setdefault(LimiterParamKeys.RELEASE, timing.m_release_ms)
+            named.setdefault(LimiterParamKeys.LOOKAHEAD, timing.m_lookahead_ms)
+            named.setdefault(LimiterParamKeys.HOLD_MS, timing.m_hold_ms)
+            return True
+        except Exception as exc:
+            raise ValueError("Failed to add the times of the limiter mode") from exc
         finally:
             pass
 

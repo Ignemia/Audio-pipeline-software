@@ -14,10 +14,18 @@ from src.config import SettingsDocumentEditor, SettingsImportConstants, StateSto
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection, GraphEdge
 from src.dsp_graph.audition_renderer import AuditionRenderer
+from src.dsp_nodes.limiter import LimiterConstants
 from tests.support.api_harness import ApiHarness
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.scripted_command_executor import ScriptedCommandExecutor
 from tests.support.sync_status_probe import SyncStatusProbe
+
+SMOOTH_LIMITER = {
+    "reactionMode": "smooth",
+    "release": LimiterConstants.SMOOTH_RELEASE_MS,
+    "lookahead": LimiterConstants.SMOOTH_LOOKAHEAD_MS,
+    "holdMs": LimiterConstants.SMOOTH_HOLD_MS,
+}
 
 
 class TestSettingsImportLiveApi:
@@ -365,6 +373,12 @@ class TestSettingsImportLiveApi:
                 NodeIds.SPEECH_GATE,
                 {"sensitivity": 80.0},
                 {"preset": "custom", "sensitivity": 80.0, "onThresh": 0.32, "offThresh": 0.17},
+            ),
+            (NodeIds.LIMITER, {"reactionMode": "smooth"}, SMOOTH_LIMITER),
+            (
+                NodeIds.LIMITER,
+                {"reactionMode": "smooth", "release": 77.0},
+                {**SMOOTH_LIMITER, "release": 77.0},
             ),
         ],
     )
