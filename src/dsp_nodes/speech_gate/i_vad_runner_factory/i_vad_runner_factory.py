@@ -8,7 +8,7 @@ from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
 
 class IVadRunnerFactory(ABC):
-    """What the decision engine and the teacher labeler need; tests can script it."""
+    """What DetectorRunnerHost needs; tests can script it."""
 
     @abstractmethod
     def m_create(

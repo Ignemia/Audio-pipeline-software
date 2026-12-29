@@ -161,7 +161,7 @@ class RecordingController(BaseApiController):
     def m_start_recording(
         self,
         _params: dict[str, str],
-        payload: dict[str, object],
+        _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Ensure the mic engine runs and capture Raw+Selected; the live monitor keeps playing."""
         try:
@@ -173,8 +173,6 @@ class RecordingController(BaseApiController):
 
                 mic_name, mic_idx = self.__m_resolve_active_input_device()
                 params_snapshot = self.__m_build_params_snapshot(mic_name)
-                if isinstance(payload.get(ApiResponseKeys.NOTE), str):
-                    params_snapshot[ApiResponseKeys.USER_NOTE] = payload[ApiResponseKeys.NOTE]
 
                 audition = self.__m_pipeline.m_get_audition_selection()
                 res = self.__m_recorder.m_start_recording(

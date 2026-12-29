@@ -23,7 +23,6 @@ const titleOf = (nodeId: string): string => NODE_CATALOG_META[nodeId as NodeId]?
 const snapshot = computed(() => {
   const selected = new Set(props.take.selected_node_ids ?? []);
   return Object.entries(props.take.node_params_snapshot ?? {})
-    .filter(([key]) => key !== 'user_note')
     .map(([nodeId, info]) => ({
       nodeId,
       title: titleOf(nodeId),

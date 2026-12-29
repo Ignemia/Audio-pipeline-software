@@ -56,7 +56,6 @@ class ApiResponseKeys:
     NODE_ID: str = "node_id"
     TELEMETRY: str = "telemetry"
     RECORDING_ID: str = "recording_id"
-    USER_NOTE: str = "user_note"
     RECORDINGS: str = "recordings"
     COUNT: str = "count"
     DELETED_ID: str = "deleted_id"
