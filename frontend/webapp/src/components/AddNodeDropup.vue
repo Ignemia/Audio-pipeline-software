@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { addNodeSections } from '../constants/addNodeMenu';
 import { GRAPH_TOOL_LABELS } from '../constants/contextMenu';
 import type { NodeId } from '../types/pipeline';
+import { useListener } from '../workstation/listener';
 import { addBlockedReason, autoArrangeNodes, resetDefaultWiring, toggleNode } from '../workstation/wsGraph';
 import { isNodeActive, isNodeLocked, ui } from '../workstation/wsState';
 
@@ -30,14 +31,8 @@ function onKey(ev: KeyboardEvent): void {
   if (ev.key === 'Escape') ui.dropupOpen = false;
 }
 
-onMounted(() => {
-  document.addEventListener('pointerdown', onDocPointerDown);
-  document.addEventListener('keydown', onKey);
-});
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onDocPointerDown);
-  document.removeEventListener('keydown', onKey);
-});
+useListener(document, 'pointerdown', onDocPointerDown);
+useListener(document, 'keydown', onKey);
 </script>
 
 <template>
