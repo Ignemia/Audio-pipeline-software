@@ -4,6 +4,7 @@ from typing import ClassVar
 
 from src.dsp_core import NodeIds
 from src.dsp_nodes.denoise import DenoiseParamKeys
+from src.dsp_nodes.speech_gate import SpeechGateParamKeys
 
 
 class BypassTestConstants:
@@ -39,7 +40,7 @@ class BypassTestConstants:
         (NodeIds.INPUT, {"trim": -6.0, "phaseInvert": True}),
         (NodeIds.OUTPUT, {"gain": 1.5, "outputCap": 0.0}),
         (NodeIds.SPEECH_GATE, {}),
-        (NodeIds.SPEECH_GATE, {"lookahead": 20}),
+        (NodeIds.SPEECH_GATE, {SpeechGateParamKeys.LOOKAHEAD_MS: 20}),
         (NodeIds.EQ, {"gains": EQ_BOOST_DB}),
         (NodeIds.EQ, {"gains": EQ_REMOVED_DB}),
         (NodeIds.DENOISE, {}),
