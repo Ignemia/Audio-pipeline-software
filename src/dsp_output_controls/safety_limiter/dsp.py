@@ -34,6 +34,8 @@ def Limiter_Apply_Release(
     try:
         if min_db_buf is None or rel_db_buf is None or num_samples <= 0:
             return (fast_env_db, slow_env_db)
+        # The one list per block that AGENTS.md section 3 would forbid: a per-sample loop over
+        # an array makes a NumPy scalar for each value and is several times slower.
         min_list = min_db_buf[:num_samples].tolist()
         if auto_release:
             one_minus_decay = DspConstants.UNITY - slow_decay_coeff

@@ -32,7 +32,9 @@ class CeilingCap(ILevelStage):
             )
             capacity = LevelStageConstants.INITIAL_RAMP_CAPACITY
             self.__m_cap_ramp: np.ndarray = np.ones(capacity, dtype=np.float32)
+            self.__m_floor_ramp: np.ndarray = np.zeros(capacity, dtype=np.float32)
             self.__m_abs_scratch: np.ndarray = np.zeros(capacity, dtype=np.float32)
+            self.__m_hit_mask: np.ndarray = np.zeros(capacity, dtype=np.bool_)
         except Exception as exc:
             raise RuntimeError("Failed to initialize CeilingCap") from exc
         finally:
@@ -169,28 +171,24 @@ class CeilingCap(ILevelStage):
             self.__m_cap_ramp = ScratchBuffer.s_Ensure(
                 self.__m_cap_ramp, sample_count, DspConstants.UNITY
             )
+            self.__m_floor_ramp = ScratchBuffer.s_Ensure(self.__m_floor_ramp, sample_count)
             self.__m_abs_scratch = ScratchBuffer.s_Ensure(self.__m_abs_scratch, sample_count)
-            self.__m_level.m_fill_ramp(self.__m_cap_ramp, sample_count)
-            np.minimum(
-                self.__m_cap_ramp[:sample_count],
-                np.float32(LevelStageConstants.SAFETY_LIMIT),
-                out=self.__m_cap_ramp[:sample_count],
-            )
-            np.abs(audio_buffer[:sample_count], out=self.__m_abs_scratch[:sample_count])
-            self.__m_last_clip_hits = int(
-                np.count_nonzero(
-                    self.__m_abs_scratch[:sample_count] > LevelStageConstants.SAFETY_LIMIT
-                )
-            )
-            self.__m_last_cap_hits = int(
-                np.count_nonzero(
-                    self.__m_abs_scratch[:sample_count] > self.__m_cap_ramp[:sample_count]
-                )
-            )
-            self.__m_clipped_total += self.__m_last_clip_hits
-            cap_ramp = self.__m_cap_ramp[:sample_count]
+            self.__m_hit_mask = ScratchBuffer.s_Ensure(self.__m_hit_mask, sample_count)
             block = audio_buffer[:sample_count]
-            np.clip(block, -cap_ramp, cap_ramp, out=block)
+            cap_ramp = self.__m_cap_ramp[:sample_count]
+            floor_ramp = self.__m_floor_ramp[:sample_count]
+            level = self.__m_abs_scratch[:sample_count]
+            hits = self.__m_hit_mask[:sample_count]
+            self.__m_level.m_fill_ramp(self.__m_cap_ramp, sample_count)
+            np.minimum(cap_ramp, np.float32(LevelStageConstants.SAFETY_LIMIT), out=cap_ramp)
+            np.negative(cap_ramp, out=floor_ramp)
+            np.abs(block, out=level)
+            np.greater(level, LevelStageConstants.SAFETY_LIMIT, out=hits)
+            self.__m_last_clip_hits = int(np.count_nonzero(hits))
+            np.greater(level, cap_ramp, out=hits)
+            self.__m_last_cap_hits = int(np.count_nonzero(hits))
+            self.__m_clipped_total += self.__m_last_clip_hits
+            np.clip(block, floor_ramp, cap_ramp, out=block)
             return True
         except Exception as exc:
             raise RuntimeError("CeilingCap could not process the block") from exc
