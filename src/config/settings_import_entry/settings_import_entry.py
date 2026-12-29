@@ -27,15 +27,6 @@ class SettingsImportEntry:
         finally:
             pass
 
-    def m_get_action(self) -> ImportAction:
-        """Return the recorded disposition."""
-        try:
-            return self.__m_action
-        except Exception:
-            return ImportAction.REJECTED
-        finally:
-            pass
-
     def m_to_dict(self) -> dict[str, object]:
         """Serialize the entry for the REST report payload."""
         try:

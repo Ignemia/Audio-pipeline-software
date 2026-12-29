@@ -161,11 +161,6 @@
           "doc": "Initialize settings import report entry."
         },
         {
-          "name": "m_get_action",
-          "signature": "() -> ImportAction",
-          "doc": "Return the recorded disposition."
-        },
-        {
           "name": "m_to_dict",
           "signature": "() -> dict[str, object]",
           "doc": "Serialize the entry for the REST report payload."
