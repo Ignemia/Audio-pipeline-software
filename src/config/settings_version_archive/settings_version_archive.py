@@ -31,6 +31,19 @@ class SettingsVersionArchive:
         finally:
             pass
 
+    @staticmethod
+    def s_DescribeCopy(kept: ServiceResult[str], made: str, failed: str) -> str:
+        """Return the sentence for the user about a copy of the settings file."""
+        try:
+            name = kept.m_get_data()
+            if kept.m_is_err() or name is None:
+                return failed
+            return made.format(name=name)
+        except Exception:
+            return failed
+        finally:
+            pass
+
     def m_free_path(self, version: object) -> Path:
         """Return settings.v<version>.json, or a name with the time when that one is taken."""
         try:

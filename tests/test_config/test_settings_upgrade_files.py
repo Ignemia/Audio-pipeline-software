@@ -142,6 +142,26 @@ class TestSettingsUpgradeFiles:
         finally:
             pass
 
+    def test_going_back_to_an_older_backup_keeps_its_text(self, tmp_path: Path) -> None:
+        """The .bak of an earlier version is upgraded too: it is copied, and the user is told."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            self.c_Write(repo.m_get_settings_path(), CURRENT + 1, 64)
+            old = self.c_Write(repo.m_get_backup_path(), 4, 256)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            for _ in range(2):
+                assert store.m_flush_now().m_is_ok()
+            copy = tmp_path / "settings.v4.json"
+            assert copy.read_text(encoding="utf-8") == old
+            notice = str(store.m_get_sync_status().m_to_dict()["notice"])
+            assert StorageConstants.MSG_UPGRADED.format(name=copy.name) in notice
+            assert f"settings.v{CURRENT + 1}.json" in notice
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_going_back_takes_the_copy_written_last(self, tmp_path: Path) -> None:
         """Not the one with the highest version: that one may hold settings of months ago."""
         try:

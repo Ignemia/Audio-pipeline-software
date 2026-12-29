@@ -1,4 +1,4 @@
-"""Atomic text write and copy notes for LocalJsonSettingsRepository."""
+"""Encoding and atomic text write for LocalJsonSettingsRepository."""
 
 import json
 import os
@@ -8,19 +8,6 @@ from src.common import AtomicFileWriter
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.storage_constants import StorageConstants
 from src.dsp_core import ServiceResult, StatusCode
-
-
-def Config_Describe_Copy(kept: ServiceResult[str], made: str, failed: str) -> str:
-    """Return the sentence for the user about a copy of the settings file."""
-    try:
-        name = kept.m_get_data()
-        if kept.m_is_err() or name is None:
-            return failed
-        return made.format(name=name)
-    except Exception:
-        return failed
-    finally:
-        pass
 
 
 def Config_Encode_Document(saved: dict[str, object]) -> ServiceResult[str]:
@@ -46,16 +33,6 @@ def Config_Encode_Document(saved: dict[str, object]) -> ServiceResult[str]:
         return ServiceResult.s_Ok(text)
     except Exception:
         raise
-    finally:
-        pass
-
-
-def Config_Join_Notes(*notes: str) -> str:
-    """Return the sentences for the user as one text, without the empty ones."""
-    try:
-        return " ".join(note for note in notes if note)
-    except Exception as exc:
-        raise RuntimeError("Failed to join the notes for the user") from exc
     finally:
         pass
 
