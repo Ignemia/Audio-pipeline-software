@@ -9,7 +9,7 @@ from tools.docs_extractor import PythonAstScanner
 
 
 class TestPythonAstScanner:
-    """A method is packed with its name, signature and the first docstring line."""
+    """A method is recorded with its name, signature and the first docstring line."""
 
     def test_a_method_carries_the_first_line_of_its_docstring(self, tmp_path: Path) -> None:
         """The second docstring line stays out; a method without one gets an empty text."""
@@ -24,14 +24,10 @@ class TestPythonAstScanner:
                 "        return True\n"
             )
             (tmp_path / "src" / "meter.py").write_text(source, encoding="utf-8")
-            bundle = PythonAstScanner(tmp_path).m_scan()["uml_bundle"]
-            assert isinstance(bundle, dict)
-            strings = bundle["strings"]
-            methods = bundle["classes"][0][7]
-            packed = [[strings[index] for index in method] for method in methods]
-            assert packed == [
-                ["m_read", "(self) -> float", "Return the level."],
-                ["m_clear", "(self) -> bool", ""],
+            methods = PythonAstScanner(tmp_path).m_scan()[0].m_classes[0].m_methods
+            assert [(item.m_name, item.m_signature, item.m_doc) for item in methods] == [
+                ("m_read", "(self) -> float", "Return the level."),
+                ("m_clear", "(self) -> bool", ""),
             ]
         except Exception:
             raise
@@ -69,9 +65,8 @@ class TestPythonAstScanner:
             (tmp_path / "src").mkdir()
             source = "import src.dsp_nodes.eq\n\n\nclass Meter:\n    pass\n"
             (tmp_path / "src" / "meter.py").write_text(source, encoding="utf-8")
-            bundle = PythonAstScanner(tmp_path).m_scan()["modules_bundle"]
-            assert isinstance(bundle, dict)
-            assert bundle["modules"][0]["inputs"] == ["src.dsp_nodes.eq"]
+            files = PythonAstScanner(tmp_path).m_scan()
+            assert files[0].m_imported_modules == {"src.dsp_nodes.eq"}
         except Exception:
             raise
         finally:
@@ -90,10 +85,8 @@ class TestPythonAstScanner:
                 "        return level\n"
             )
             (tmp_path / "src" / "meter.py").write_text(source, encoding="utf-8")
-            bundle = PythonAstScanner(tmp_path).m_scan()["uml_bundle"]
-            assert isinstance(bundle, dict)
-            strings = bundle["strings"]
-            signatures = [strings[method[1]] for method in bundle["classes"][0][7]]
+            methods = PythonAstScanner(tmp_path).m_scan()[0].m_classes[0].m_methods
+            signatures = [item.m_signature for item in methods]
             assert signatures == ["(self, level: int=0, *, peak: bool=False, **rest) -> int"]
         except Exception:
             raise

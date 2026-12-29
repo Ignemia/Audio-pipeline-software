@@ -7,6 +7,7 @@ from pathlib import Path
 from tools.docs_extractor.deck_bundle_writer import DeckBundleWriter
 from tools.docs_extractor.deck_data_mirror import DeckDataMirror
 from tools.docs_extractor.extractor_constants import ExtractorConstants
+from tools.docs_extractor.file_record import FileRecord
 from tools.docs_extractor.plan_data_validator import PlanDataValidator
 from tools.docs_extractor.plan_markdown_parser import PlanMarkdownParser
 from tools.docs_extractor.python_ast_scanner import PythonAstScanner
@@ -31,13 +32,13 @@ class DocsExtractorCli:
 
     @staticmethod
     def c_Verify(
-        repo_root: Path, ast_data: dict[str, object], plan_data: dict[str, object]
+        repo_root: Path, files: list[FileRecord], plan_data: dict[str, object]
     ) -> int:
         """Compare the deck data with the sources and plans; 1 and a report when they differ."""
         try:
             writer = DeckBundleWriter(repo_root)
-            drifts = writer.m_verify_ast_sync(ast_data)
-            drifts.extend(writer.m_verify_plan_sync(plan_data, ast_data))
+            drifts = writer.m_verify_ast_sync(files)
+            drifts.extend(writer.m_verify_plan_sync(plan_data, files))
             drifts.extend(DeckDataMirror(repo_root).m_verify())
             plan_check = PlanDataValidator(repo_root).m_validate_all()
             if not plan_check.m_is_ok():
@@ -56,20 +57,15 @@ class DocsExtractorCli:
 
     @staticmethod
     def c_Generate(
-        repo_root: Path, ast_data: dict[str, object], plan_data: dict[str, object]
+        repo_root: Path, files: list[FileRecord], plan_data: dict[str, object]
     ) -> int:
         """Write the deck data, drop the flowcharts of gone classes and refresh the deck copy."""
         try:
             writer = DeckBundleWriter(repo_root)
-            writer.m_write_all(ast_data, plan_data)
-            removed = writer.m_remove_stale_cfg(ast_data)
+            writer.m_write_all(files, plan_data)
+            removed = writer.m_remove_stale_cfg(files)
             DeckDataMirror(repo_root).m_sync()
-            uml = ast_data["uml_bundle"]
-            cls_cnt = (
-                len(uml["classes"])
-                if isinstance(uml, dict) and isinstance(uml.get("classes"), list)
-                else 0
-            )
+            cls_cnt = sum(len(file.m_classes) for file in files)
             print(
                 f"Generated docs/deck_data/ bundles for {cls_cnt} classes; "
                 f"removed {removed} stale CFG files."
@@ -92,11 +88,11 @@ class DocsExtractorCli:
             )
             args = parser.parse_args(argv)
             repo_root = Path(__file__).resolve().parents[3]
-            ast_data = PythonAstScanner(repo_root).m_scan()
+            files = PythonAstScanner(repo_root).m_scan()
             plan_data = PlanMarkdownParser(repo_root).m_parse_plan()
             if args.verify:
-                return DocsExtractorCli.c_Verify(repo_root, ast_data, plan_data)
-            return DocsExtractorCli.c_Generate(repo_root, ast_data, plan_data)
+                return DocsExtractorCli.c_Verify(repo_root, files, plan_data)
+            return DocsExtractorCli.c_Generate(repo_root, files, plan_data)
         except SystemExit as exc:
             return exc.code if isinstance(exc.code, int) else 2
         except Exception as exc:

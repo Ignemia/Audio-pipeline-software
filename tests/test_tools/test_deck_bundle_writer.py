@@ -12,20 +12,21 @@ class TestDeckBundleWriter:
         """Writing leaves the old file; the removal takes it away and returns one."""
         try:
             writer = DeckBundleWriter(tmp_path)
-            ast_data: dict[str, object] = {
-                "uml_bundle": {},
-                "modules_bundle": {},
-                "cfg_by_cls": {0: {}},
-            }
+            (tmp_path / "src").mkdir()
+            (tmp_path / "src" / "meter.py").write_text("class Meter:\n    pass\n", encoding="utf-8")
+            files = PythonAstScanner(tmp_path).m_scan()
             plan_data: dict[str, object] = {"phases": [], "milestones": [], "metadata": {}}
             stale = tmp_path / "docs" / "deck_data" / "cfg" / "7.json"
             stale.parent.mkdir(parents=True)
             stale.write_text("{}", encoding="utf-8")
-            assert writer.m_write_all(ast_data, plan_data)
-            assert writer.m_verify_plan_sync(plan_data, ast_data) == []
-            assert writer.m_verify_ast_sync(ast_data) == ["Stale CFG file: 7.json"]
+            assert writer.m_write_all(files, plan_data)
+            assert writer.m_verify_plan_sync(plan_data, files) == []
+            assert writer.m_verify_ast_sync(files) == [
+                "Stale CFG file: 7.json",
+                "No layer for package: src.meter (see MODULE_COLUMNS)",
+            ]
             assert stale.is_file()
-            assert writer.m_remove_stale_cfg(ast_data) == 1
+            assert writer.m_remove_stale_cfg(files) == 1
             assert [path.name for path in stale.parent.iterdir()] == ["0.json"]
         except Exception:
             raise

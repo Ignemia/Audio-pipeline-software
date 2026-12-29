@@ -148,13 +148,13 @@ class CfgBuilder:
             else:
                 header = f"for {ast.unparse(stmt.target)} in {ast.unparse(stmt.iter)}"
             loop_node = self.__m_add_step(CfgNodeKind.LOOP, header, active)
-            scope = CfgScope(CfgScopeKind.LOOP, loop_node=loop_node)
+            scope = CfgScope(CfgScopeKind.LOOP, m_loop_node=loop_node)
             self.__m_scopes.append(scope)
             body_ends = self.__m_walk_block(stmt.body, [(loop_node, "repeat")])
             self.__m_scopes.pop()
             self.__m_graph.m_connect(body_ends, loop_node, "back")
             ends = [] if is_endless else self.__m_walk_block(stmt.orelse, [(loop_node, "done")])
-            for _kind, break_ends in scope.waiting:
+            for _kind, break_ends in scope.m_waiting:
                 ends.extend(break_ends)
             return ends
         except Exception:
@@ -242,17 +242,17 @@ class CfgBuilder:
         """Lead a jump outwards to the first loop, handler or finally part that takes it."""
         try:
             for scope in reversed(self.__m_scopes):
-                if scope.kind == CfgScopeKind.FINALLY:
-                    scope.waiting.append((jump, ends))
+                if scope.m_kind == CfgScopeKind.FINALLY:
+                    scope.m_waiting.append((jump, ends))
                     return True
-                if scope.kind == CfgScopeKind.LOOP and jump == CfgJumpKind.CONTINUE:
-                    return self.__m_graph.m_connect(ends, scope.loop_node, "next round")
-                if scope.kind == CfgScopeKind.LOOP and jump == CfgJumpKind.BREAK:
-                    scope.waiting.append((jump, ends))
+                if scope.m_kind == CfgScopeKind.LOOP and jump == CfgJumpKind.CONTINUE:
+                    return self.__m_graph.m_connect(ends, scope.m_loop_node, "next round")
+                if scope.m_kind == CfgScopeKind.LOOP and jump == CfgJumpKind.BREAK:
+                    scope.m_waiting.append((jump, ends))
                     return True
-                if scope.kind == CfgScopeKind.HANDLERS and jump == CfgJumpKind.RAISE:
-                    scope.waiting.append((jump, ends))
-                    if scope.catches_all:
+                if scope.m_kind == CfgScopeKind.HANDLERS and jump == CfgJumpKind.RAISE:
+                    scope.m_waiting.append((jump, ends))
+                    if scope.m_catches_all:
                         return True
                     ends = [(node, "if not caught") for node, _label in ends]
             self.__m_leaving.append((jump, ends))
@@ -285,7 +285,7 @@ class CfgBuilder:
         try:
             catching = CfgScope(
                 CfgScopeKind.HANDLERS,
-                catches_all=any(self.__m_catches_all(handler) for handler in stmt.handlers),
+                m_catches_all=any(self.__m_catches_all(handler) for handler in stmt.handlers),
             )
             if stmt.handlers:
                 self.__m_scopes.append(catching)
@@ -298,7 +298,7 @@ class CfgBuilder:
                 exc_node = self.__m_add_step(
                     CfgNodeKind.EXCEPT, f"except {caught}", [(try_node, "if an error occurs")]
                 )
-                for _kind, raised in catching.waiting:
+                for _kind, raised in catching.m_waiting:
                     self.__m_graph.m_connect(raised, exc_node, "if caught here")
                 ends = ends + self.__m_walk_block(handler.body, [(exc_node, "then")])
             return ends
@@ -324,7 +324,7 @@ class CfgBuilder:
     ) -> OpenEnds:
         """Draw a finally part; the jumps that waited for it go on behind it."""
         try:
-            waiting = cleanup.waiting
+            waiting = cleanup.m_waiting
             if not ends and not waiting:
                 waiting = [(CfgJumpKind.RAISE, [(try_node, "if an error occurs")])]
             fin_node = self.__m_graph.m_add_node(CfgNodeKind.FINALLY, "finally")
