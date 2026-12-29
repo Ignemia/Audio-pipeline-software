@@ -12,4 +12,6 @@ class GuiContractConstants:
     SCHEMA_LITERAL_PATTERN: str = r"schema_version:\s*\d+"
     EQ_PRESETS_TS_REL: str = "constants/eqPresetConstants.ts"
     PRESET_NAME_MAX_PATTERN: str = r"PRESET_NAME_MAX\s*=\s*(\d+);"
+    SETTINGS_TRANSFER_TS_REL: str = "constants/settingsTransfer.ts"
+    EXPORT_FALLBACK_PATTERN: str = r"FALLBACK_FILENAME\s*=\s*'([^']+)';"
     PATH_PATTERN: str = r"""['"`](/api/[A-Za-z0-9_/\-]*)"""

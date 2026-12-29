@@ -9,7 +9,11 @@ import pytest
 from src.api import AudioStreamConstants
 from src.app import AppLaunchOptions, ApplicationLauncher
 from src.audio import DeviceDiscoveryService
-from src.config import EqPresetLibraryConstants, SettingsSchemaConstants
+from src.config import (
+    EqPresetLibraryConstants,
+    SettingsExportConstants,
+    SettingsSchemaConstants,
+)
 from tests.support.gui_contract_constants import GuiContractConstants
 from tests.support.http_server_capture import HttpServerCapture
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
@@ -112,6 +116,21 @@ class TestGuiBackendContract:
             assert fallback is not None
             assert int(fallback.group(1)) == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             assert re.search(GuiContractConstants.SCHEMA_LITERAL_PATTERN, source) is None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_gui_export_fallback_name_matches_the_server(self) -> None:
+        """A download without a server name is called as the server would call it."""
+        try:
+            source = (
+                GuiContractConstants.WEBAPP_SRC_DIR
+                / GuiContractConstants.SETTINGS_TRANSFER_TS_REL
+            ).read_text(encoding="utf-8")
+            fallback = re.search(GuiContractConstants.EXPORT_FALLBACK_PATTERN, source)
+            assert fallback is not None
+            assert fallback.group(1) == SettingsExportConstants.FALLBACK_FILENAME
         except Exception:
             raise
         finally:
