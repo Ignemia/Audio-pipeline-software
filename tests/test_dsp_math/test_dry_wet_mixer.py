@@ -4,7 +4,7 @@ import numpy as np
 
 from src.dsp_math import DryWetMixer
 
-HOLD = 4800  # LEVEL_HOLD_MS and LEVEL_RISE_MS
+HOLD = 4800  # GapLevelHolder.HOLD_MS and RISE_MS
 RISE = 4800
 RATE = 48000
 BLOCK = 256

@@ -595,7 +595,7 @@ simply-voice/
     │   model_speed_result, node_block_runner, node_fault_constants, node_fault_state, node_ids, node_meta, node_parameter_store, node_registry, node_registry_constants,
     │   node_telemetry, power_of_two, removed_settings_constants, sample_rate_range, service_result, service_result_keys, settings_version_constants, telemetry_keys, time_unit_constants, vad_status, vad_status_keys,
     │   voice_activity_event
-    ├── dsp_math/               # one class per directory (78): the single source of DSP math: constants and conversions, level meter and
+    ├── dsp_math/               # one class per directory (79): the single source of DSP math: constants and conversions, level meter and
     │                           #   smoothing, filters, FFT/STFT, resampling and drift control, ring buffer, dynamics, bypass fade,
     │                           #   equalizer and spectrum maths (depends on dsp_core)
     │   audio_format_adapter, audio_hop_framer, b_spline_interpolator, band_power_analyzer, biquad_designer,
@@ -603,7 +603,7 @@ simply-voice/
     │   circular_arc_interpolator, circular_delay_line, clock_drift_constants, clock_drift_controller,
     │   consumer_phase_fill_estimator, curve_interpolator_factory, curve_knots, dc_blocker_filter, decay_ballistics, decoupled_gain_envelope,
     │   drift_pi_loop, dry_wet_mixer, dsp_constants, dsp_primitive_constants, dsp_unit_converter, dsp_value_validator,
-    │   eq_gain_fitter, eq_section_designer, fading_delay_line, fault_cover_crossfader, fft_engine, fill_level_drift_controller, handle_spline_interpolator,
+    │   eq_gain_fitter, eq_section_designer, fading_delay_line, fault_cover_crossfader, fft_engine, fill_level_drift_controller, gap_level_holder, handle_spline_interpolator,
     │   high_pass_slope_crossfader, high_pass_sos_designer, i_curve_interpolator, k_weighting_loudness_meter,
     │   k_weighting_sos_designer, late_hop_monitor, level_meter, mono_hop_framer,
     │   monotone_spline_interpolator, one_pole_rms_follower, one_pole_smoother, packet_timing_dll, parameter_smoother, parametric_crossfader,
