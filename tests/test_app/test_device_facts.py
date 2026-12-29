@@ -1,6 +1,5 @@
 """The audio device facts the debug log gets from the stored settings."""
 
-from src.app.application_launcher.utils import App_Read_Device_Facts
 from src.config import InMemorySettingsRepository, PipelineStateStoreService
 
 
@@ -19,7 +18,7 @@ class TestDeviceFacts:
             assert store.m_update_global_settings(dict(chosen)).m_is_ok()
             stored = store.m_get_state_dict()["global"]
             assert isinstance(stored, dict)
-            facts = App_Read_Device_Facts(store)
+            facts = store.m_get_document_snapshot().m_get_global_settings().m_get_device_facts()
             expected = {
                 "input_device_name",
                 "input_device_host_api",

@@ -234,6 +234,26 @@ class GlobalSettingsModel:
         finally:
             pass
 
+    def m_get_device_facts(self) -> dict[str, object]:
+        """Return the stored audio device choices, for the debug log."""
+        try:
+            stored = self.m_to_dict()
+            keys = (
+                SettingsJsonKeys.INPUT_DEVICE_NAME,
+                SettingsJsonKeys.INPUT_DEVICE_HOST_API,
+                SettingsJsonKeys.MASTER_OUTPUT_DEVICE,
+                SettingsJsonKeys.MONITOR_OUTPUT_TARGET,
+                SettingsJsonKeys.MONITOR_DEVICE_NAME,
+                SettingsJsonKeys.USER_VIRTUAL_OUTPUTS,
+                SettingsJsonKeys.SAMPLE_RATE,
+                SettingsJsonKeys.BUFFER_SIZE,
+            )
+            return {key: stored.get(key) for key in keys}
+        except Exception:
+            return {}
+        finally:
+            pass
+
     @staticmethod
     def s_FromDict(data: object) -> ServiceResult["GlobalSettingsModel"]:
         """Parse GlobalSettingsModel strictly from JSON dictionary."""

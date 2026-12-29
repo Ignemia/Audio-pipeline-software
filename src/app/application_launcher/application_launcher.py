@@ -21,7 +21,7 @@ from src.api import (
     VadHookBroadcasterService,
 )
 from src.app.app_launch_options import AppLaunchOptions
-from src.app.application_launcher.utils import App_Freeze_Startup_Heap, App_Read_Device_Facts
+from src.app.application_launcher.utils import App_Freeze_Startup_Heap
 from src.app.chain_delay_reporter import ChainDelayReporter
 from src.app.console_notice import ConsoleNotice
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
@@ -124,7 +124,9 @@ class ApplicationLauncher:
             self.__m_diagnostics.m_attach_engine(
                 self.__m_engine,
                 self.__m_engine.m_output_bus.m_get_statuses,
-                lambda: App_Read_Device_Facts(self.__m_state_store),
+                lambda: self.__m_state_store.m_get_document_snapshot()
+                .m_get_global_settings()
+                .m_get_device_facts(),
             )
             self.__m_settings_repo: ISettingsRepository = storage.m_create_settings_repository()
             self.__m_state_store: PipelineStateStoreService = PipelineStateStoreService(
