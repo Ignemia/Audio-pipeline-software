@@ -158,7 +158,7 @@ Rust is documentation only for now: do not add Rust code or FFI; see `RUST_MIGRA
 | :--- | :--- |
 | Host layer (`src/api`, `src/audio`, `src/config`, `src/app`, `main.py`) | `RuntimeLog.s_Debug / s_Info / s_Warning / s_Error / s_Critical(message, RuntimeEventCategory.X, **fields)`; pass `exc=` to errors. Never `print` or the stdlib `logging` module for diagnostics. |
 | DSP libraries, control paths (parameter changes, reset, design maths, workers) | `DspLog.s_*` from `src.dsp_core` (silent unless the host installed a sink). |
-| DSP libraries, audio path (`m_process`, `m_process_core`, helpers they call) | **Only** `DspLog.s_RtEvent(DspEventCode.X, slot, first_value, second_value)` / `s_RtException(...)`. Blocking calls fail `tests/architecture/test_rt_logging_rule.py`. Add a code to `DspEventCode` and `DspEventCatalog` (append-only). |
+| DSP libraries, audio path (`m_process`, `m_process_core`, the callbacks of the audio engine and everything they call) | **Only** `DspLog.s_RtEvent(DspEventCode.X, slot, first_value, second_value)` / `s_RtException(...)`. Blocking calls fail `tests/architecture/test_rt_logging_rule.py`. Add a code to `DspEventCode` and `DspEventCatalog` (append-only). |
 
 Without `--dev` only DEBUG, ERROR and CRITICAL are written, so keep DEBUG for rare diagnostic events (it is always kept and carries a call stack). Never call `RuntimeLog` from an audio callback. `message` and `category` (and `component` for `DspLog`) are positional-only, so they may be used as `**fields` keys; only `exc` is a keyword parameter of the error/critical methods and cannot be a field name.
 
