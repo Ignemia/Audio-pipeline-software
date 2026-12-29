@@ -7,10 +7,13 @@ from src.dsp_nodes.gate.enums import GateDetectMode
 class GateConstants:
     """Bounds, defaults, numerical constants, and validation messages for NoiseGateNode."""
 
+    # Node title and decimals of published values.
     DEFAULT_NAME: str = "Noise Gate"
     METRIC_DECIMALS: int = 2
     GAIN_DECIMALS: int = 6
     CAL_DECIMALS: int = 1
+    # Thresholds and ballistics (noise_gate.md 2.3 and 3). A higher threshold gates more; a
+    # longer attack, hold or release opens or closes more gently.
     MIN_THRESH_DB: float = -80.0
     MAX_THRESH_DB: float = 0.0
     DEFAULT_THRESH_DB: float = -48.0
@@ -22,6 +25,7 @@ class GateConstants:
     MIN_HOLD_MS: float = 0.0
     MAX_HOLD_MS: float = 500.0
     DEFAULT_HOLD_MS: float = 150.0
+    # Delay that lets the gate open before the onset (noise_gate.md, addendum on look-ahead).
     MIN_LOOKAHEAD_MS: float = 0.0
     MAX_LOOKAHEAD_MS: float = 50.0
     DEFAULT_LOOKAHEAD_MS: float = 0.0  # 0 = no delay line (golden parity); chain default 20
@@ -29,15 +33,20 @@ class GateConstants:
     MIN_RELEASE_MS: float = 10.0
     MAX_RELEASE_MS: float = 1000.0
     DEFAULT_RELEASE_MS: float = 200.0
+    # Attenuation of a closed gate (noise_gate.md 2.4): nearer 0 dB leaves more noise, lower
+    # cuts deeper but pumps more.
     MIN_FLOOR_DB: float = -96.0
     MAX_FLOOR_DB: float = 0.0
     DEFAULT_FLOOR_DB: float = -40.0
     MUTE_SNAP_DB: float = MIN_FLOOR_DB  # the lowest floor mutes completely
+    # Level detector (noise_gate.md 2.2): a longer RMS window is calmer and slower.
     DEFAULT_DETECT_MODE: GateDetectMode = GateDetectMode.RMS
     DEFAULT_RMS_WINDOW_MS: float = 15.0
     MIN_RMS_WINDOW_MS: float = 2.0
     MAX_RMS_WINDOW_MS: float = 50.0
 
+    # Band the detector listens to (noise_gate.md 2.1): a narrower band ignores more rumble
+    # and hiss. The caps keep both edges below the Nyquist frequency.
     DEFAULT_SIDECHAIN_ENABLED: bool = True
     SIDECHAIN_HPF_ORDER: int = 4
     SIDECHAIN_LPF_ORDER: int = 2
@@ -51,6 +60,8 @@ class GateConstants:
     SIDECHAIN_NYQ_HPF_CAP: float = 0.45
     SIDECHAIN_NYQ_LPF_CAP: float = 0.92
 
+    # Stationary noise floor tracker (noise_gate.md 2.5). Smoothing factors near 1 follow
+    # slowly; larger margins raise the thresholds further above the floor.
     DEFAULT_AUTO_FLOOR_MARGIN: bool = True
     FLOOR_INIT_DBFS: float = -65.0
     FLOOR_ACTIVE_SIGNAL_DBFS: float = -95.0
@@ -66,6 +77,7 @@ class GateConstants:
     FLOOR_CLOSE_MARGIN_DB: float = 2.5
     FLOOR_MIN_HYST_GAP_DB: float = 3.0
 
+    # Room calibration: length, percentile of the measured levels and the offsets above it.
     CAL_MIN_MS: float = 500.0
     CAL_MAX_MS: float = 5000.0
     CAL_DEFAULT_MS: float = 1500.0
@@ -74,6 +86,7 @@ class GateConstants:
     CAL_OPEN_OFFSET_DB: float = 6.0
     CAL_CLOSE_OFFSET_DB: float = 2.0
 
+    # Numerical floor, gain snap limits, buffer start size and error texts.
     POWER_EPSILON: float = 1e-14
     OPEN_SNAP_GAIN: float = 0.999
     CLOSE_SNAP_EPSILON: float = 1e-6

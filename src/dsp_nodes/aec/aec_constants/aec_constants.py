@@ -8,6 +8,7 @@ from src.dsp_nodes.aec.enums import AecDelayMode
 class AecConstants:
     """Bounds, filter geometry, thresholds, and messages for EchoCancellationNode."""
 
+    # Node title, decimals of published values and factory switch positions.
     DEFAULT_NAME: str = "Echo Cancellation"
     METRIC_DECIMALS: int = 1
     GAIN_DECIMALS: int = 2
@@ -16,6 +17,7 @@ class AecConstants:
     DEFAULT_DELAY_MODE: AecDelayMode = AecDelayMode.AUTO
     DEFAULT_DEREVERB_ENABLED: bool = False
     DEFAULT_DIVERGENCE_GUARD: bool = True
+    # Adaptive filter geometry (acoustic_echo_cancellation.md 2.1): one hop, FFT and spectrum.
     PBFDAF_BLOCK_SIZE: int = DspPrimitiveConstants.DEFAULT_STFT_HOP  # hops feed the post filter
     PBFDAF_FFT_SIZE: int = 2 * PBFDAF_BLOCK_SIZE  # 50 % overlap-save
     PBFDAF_BINS: int = PBFDAF_FFT_SIZE // 2 + 1
@@ -24,6 +26,8 @@ class AecConstants:
     HOP_QUEUE_CAPACITY: int = 2048
     # STFT overlap (up to one frame) plus one hop of the FIFO: output is complete after this.
     RESUME_WARMUP_SAMPLES: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE + PBFDAF_BLOCK_SIZE
+    # Room tail the filter covers, and the delay range. A longer tail cancels later
+    # reflections, costs more CPU and learns more slowly.
     MIN_PARTITIONS: int = 12
     MAX_PARTITIONS: int = 96
     MAX_DELAY_MS: float = 250.0
@@ -31,6 +35,10 @@ class AecConstants:
     DEFAULT_TAIL_MS: float = 128.0
     MIN_TAIL_MS: float = 32.0
     MAX_TAIL_MS: float = 256.0
+    # User settings, their ranges and defaults (same document, sections 2.2, 2.3 and 3).
+    # Larger: the step learns faster but less stably, the sensitivity sees double talk sooner,
+    # the depth and the strengths cut more, a higher gain floor cuts less, a longer RT60
+    # expects more reverberation.
     MIN_STEP_SIZE: float = 0.05
     MAX_STEP_SIZE: float = 0.85
     DEFAULT_STEP_SIZE: float = 0.45
@@ -57,6 +65,9 @@ class AecConstants:
     DEFAULT_EARLY_REFLECT_MS: float = 32.0
     DEFAULT_REF_DEVICE: str = DspBaseConstants.DEFAULT_SPEAKER_ID
 
+    # GCC-PHAT delay search (same document, 2.6). Higher peak ratios and longer streaks give
+    # fewer false locks but slower ones; a longer update interval saves CPU; the pre margin
+    # keeps room before the direct echo.
     CORR_WINDOW_SAMPLES: int = 16384
     CORR_FFT_SIZE: int = 2 * CORR_WINDOW_SAMPLES  # zero padded: no circular wrap
     CORR_UPDATE_INTERVAL_BLOCKS: int = 16
@@ -70,6 +81,8 @@ class AecConstants:
     CORR_NEIGHBORHOOD_SAMPLES: int = 32
     CORR_MIN_REF_ENERGY: float = 1e-6
     ZERO_DELAY_FAST_ZONE_SAMPLES: int = 512
+    # Watch over the locked delay (aec_delay_estimation.md 3.2 and 4). Longer times and
+    # higher counts probe and unlock later; a higher low-ERLE limit does so sooner.
     DELAY_RESET_BYPASS_ERLE_DB: float = 5.0
     DELAY_TAIL_GUARD_MARGIN: int = 512
     DELAY_UNLOCK_LOW_ERLE_DB: float = 2.5
@@ -82,6 +95,9 @@ class AecConstants:
     DELAY_UNLOCK_COOLDOWN_MS: float = 512.0
     DELAY_DEGRADED_HEADROOM_FRAC: float = 0.50
 
+    # Step size of the adaptive filter after Valin (acoustic_echo_cancellation.md 2.5).
+    # Smoothing factors near 1 react slowly; more regularisation or leak adapts more
+    # cautiously; the cold gains speed up an untrained filter.
     SXX_DECAY: float = 0.78
     NLMS_REG_DELTA: float = 1e-5
     NLMS_REG_FRACTION: float = 0.01
@@ -102,6 +118,8 @@ class AecConstants:
     VALIN_MU_STEP_MULT: float = 1.65
     VALIN_SEE_EPS: float = 1e-6
     VALIN_YY_MIN_SUM: float = 1e-5
+    # Echo loss meter and the two-filter guards (same document, 2.1). Higher divergence
+    # ratios and patience reset later; higher promote ratios copy the shadow filter sooner.
     ERLE_SMOOTH_DECAY: float = 0.85
     MAX_ERLE_DB: float = 45.0
     DIVERGENCE_RATIO: float = 1.85
@@ -111,6 +129,7 @@ class AecConstants:
     SHADOW_PROMOTE_STREAK: int = 2
     FG_DIV_RATIO: float = 1.25
     FG_DIV_DECAY: float = 0.25
+    # Sizes at the default rate, then the energies below which a guard does not judge.
     DEFAULT_PARTITIONS: int = (
         int(DEFAULT_TAIL_MS) * DspBaseConstants.DEFAULT_SAMPLE_RATE
         // (DspBaseConstants.MS_PER_SEC * PBFDAF_BLOCK_SIZE)
@@ -125,6 +144,8 @@ class AecConstants:
     PROMOTE_ENERGY_EPS: float = 1e-9
     ERLE_IDLE_DECAY: float = 0.98
 
+    # Double-talk detector (same document, 2.5). A larger Geigel cap, cold-start cap or
+    # excess base detects less; higher correlation limits call less of the signal echo.
     DTD_TAIL_BLOCKS: int = 96
     DTD_HOLD_BLOCKS: int = 10
     DTD_MIN_REF_ENERGY: float = 1e-7
@@ -142,8 +163,11 @@ class AecConstants:
     DTD_CORR_SLOPE: float = 0.40
     DTD_EXCESS_BASE: float = 2.2
 
+    # ln(1000): the decay over RT60 is 60 dB. Then the post filter's bin count.
     RT60_LN1000: float = 6.907755278982137
     POST_BINS: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1  # post filter spectra
+    # Residual echo suppression in the STFT (same document, 2.2 and 2.6). Gain and spectrum
+    # smoothing near 1 react slowly; a larger beta or path gain removes more.
     POST_PSD_RING_FRAMES: int = 32
     POST_GAIN_ATTACK: float = 0.72
     POST_GAIN_RELEASE: float = 0.45
@@ -157,6 +181,8 @@ class AecConstants:
     RES_SUB_ERLE_MAX: float = 64.0
     RES_ECHO_DOM_MIN_PSD: float = 1e-7
     RES_ECHO_DOM_RATIO: float = 0.5
+    # Fallback from the speaker signal while the linear filter has no estimate
+    # (aec_howl_and_res_fallback.md 2.2 and 4). More hops engage later or hold longer.
     RES_FALLBACK_HOLD_DECAY: float = 0.88
     RES_FALLBACK_PATH_GAIN: float = 0.50
     RES_FALLBACK_COLD_HOPS: int = 6
@@ -166,22 +192,29 @@ class AecConstants:
     RES_FALLBACK_DTD_GAIN_FLOOR_DB: float = -12.0
     POST_RES_BETA_BASE: float = 0.75
     POST_RES_BETA_SPAN: float = 1.15
+    # Late reverberation removal (acoustic_echo_cancellation.md 2.3): a larger subtraction or
+    # floor span removes more.
     DEREVERB_OVER_SUB: float = 0.65
     DEREVERB_FLOOR_SPAN: float = 0.75
     DEREVERB_TELEM_SMOOTH: float = 0.85
 
+    # Stationary noise tracker under the dereverb (same section). A higher delta or alpha_p
+    # changes how soon a bin counts as signal; a larger gamma leaves less to dereverberate.
     MCRA_SUBWIN_HOPS: int = 100
     MCRA_DELTA: float = 5.0
     MCRA_ALPHA_P: float = 0.20
     MCRA_ALPHA_D: float = 0.85
     MCRA_EXCESS_GAMMA: float = 3.0
 
+    # Howl notch (same document, 2.4). Higher ratios, powers and streaks notch less and later.
     HOWL_PNPR_LINEAR: float = 16.0
     HOWL_PAPR_LINEAR: float = 16.0
     HOWL_STREAK_HOPS: int = 6
     HOWL_MIN_BIN_POWER: float = 1e-6
     HOWL_OUTER_RADIUS: int = 5
     HOWL_INNER_RADIUS: int = 1
+    # Emergency notch that works during double talk (aec_howl_and_res_fallback.md 2.1 and 4):
+    # stricter than the normal one; a higher harmonic ratio limit protects more speech.
     HOWL_EMERGENCY_PNPR_LINEAR: float = 64.0
     HOWL_EMERGENCY_PAPR_LINEAR: float = 32.0
     HOWL_EMERGENCY_PHPR_LINEAR: float = 10.0
@@ -190,15 +223,18 @@ class AecConstants:
     HOWL_EMERGENCY_MIN_BIN_POWER: float = 1e-4
     HOWL_EMERGENCY_STREAK_HOPS: int = 18
 
+    # What the Basic strength slider sets: value at 0 %, plus the span up to 100 %.
     BASIC_MIN_STEP_SIZE: float = 0.10
     BASIC_SPAN_STEP_SIZE: float = 0.45
     BASIC_MAX_RES_DEPTH_DB: float = 22.0
     BASIC_MIN_DTD_SENS: float = 0.45
     BASIC_SPAN_DTD_SENS: float = 0.30
 
+    # Unit of the strength settings and the start size of the work buffers.
     PERCENT_DIVISOR: float = 100.0
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
 
+    # Error texts.
     MSG_HOP_QUEUE_LOSS: str = "Hop queue could not take or deliver every sample of the block"
     MSG_INVALID_BOOL: str = "Boolean flag expected for Echo Cancellation parameter"
     MSG_INVALID_REF_DEVICE: str = "Loopback device identifier must be a string"
