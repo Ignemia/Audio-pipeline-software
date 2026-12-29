@@ -27,6 +27,21 @@ class AudioFormatAdapter:
             pass
 
     @staticmethod
+    def s_DownmixInto(samples: np.ndarray, mono: np.ndarray) -> int:
+        """Average the channels of (N, C) float32 audio into mono without allocating; returns N."""
+        try:
+            frames, channels = samples.shape
+            out = mono[:frames]
+            # np.mean divides in float64 and takes a buffer for that; the result is the same.
+            np.add.reduce(samples, axis=1, dtype=np.float32, out=out)
+            np.divide(out, np.float32(channels), out=out)
+            return frames
+        except Exception as exc:
+            raise RuntimeError("AudioFormatAdapter.s_DownmixInto failed") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_PcmToFloat32(data: np.ndarray) -> np.ndarray:
         """Return float32 samples in [-1, 1] from int16, int32 or uint8 PCM, or from floats.
 

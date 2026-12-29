@@ -34,6 +34,20 @@ class SampleSanitizer:
             pass
 
     @staticmethod
+    def s_SanitizeInPlace(samples: np.ndarray) -> int:
+        """Do the work of s_SanitizeNonFinite in the array itself; returns the scrubbed samples."""
+        try:
+            scrubbed = SampleSanitizer.s_SanitizeInto(samples, samples)
+            np.clip(
+                samples, ResamplerConstants.MIN_CLIP, ResamplerConstants.MAX_CLIP, out=samples
+            )
+            return scrubbed
+        except Exception as exc:
+            raise RuntimeError("SampleSanitizer.s_SanitizeInPlace failed") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_SanitizeInto(src: np.ndarray, dst: np.ndarray) -> int:
         """Copy src into pre-allocated dst while scrubbing NaN/Inf to zero.
 
