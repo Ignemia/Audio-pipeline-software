@@ -13,10 +13,7 @@ class LauncherConstants:
     FLAG_HTTP_SHORT: str = "-h"
     FLAG_HTTP: str = "--http"
     DEST_HTTP: str = "http"
-    HELP_HTTP: str = (
-        "Launch embedded HTTP Control API Server "
-        f"(default port: {HttpServerConstants.DEFAULT_PORT})"
-    )
+    HELP_HTTP: str = f"Port of the web page and API (default: {HttpServerConstants.DEFAULT_PORT})"
     FLAG_HTTP_HOST_SHORT: str = "-hh"
     FLAG_HTTP_HOST: str = "--http-host"
     DEST_HTTP_HOST: str = "http_host"
@@ -27,7 +24,7 @@ class LauncherConstants:
     FLAG_HEADLESS: str = "--headless"
     FLAG_NO_GUI: str = "--no-gui"
     DEST_NO_GUI: str = "no_gui"
-    HELP_NO_GUI: str = "Run in headless background daemon mode without opening desktop GUI window"
+    HELP_NO_GUI: str = "No effect any more; still accepted for existing start scripts"
     FLAG_CONFIG_DIR: str = "--config-dir"
     DEST_CONFIG_DIR: str = "config_dir"
     HELP_CONFIG_DIR: str = "Custom directory path for local user settings.json persistence"
@@ -72,9 +69,6 @@ class LauncherConstants:
     PART_CAPTURE_WRITER: str = "the writer of audio captures"
     PART_CAPTURE_TAP: str = "the audio tap of the captures"
     PART_TRACE_RECORDER: str = "the telemetry trace"
-    MSG_HEADLESS: str = (
-        f"Running in headless daemon mode ({FLAG_NO_GUI}). Press Ctrl+C to terminate."
-    )
     MSG_NOT_INSTALLED: str = "not installed"
     MSG_TELEMETRY_WORK: str = (
         "  - adds work to the audio path while a capture is armed (copies tapped nodes)"

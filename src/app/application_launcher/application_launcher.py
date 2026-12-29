@@ -363,10 +363,8 @@ class ApplicationLauncher:
             pass
 
     def __m_start_http(self) -> ServiceResult[bool]:
-        """Start the HTTP server, when it is wanted, and print where the pages are."""
+        """Start the HTTP server and print where the pages are."""
         try:
-            if not self.__m_options.m_is_http_enabled:
-                return ServiceResult.s_Ok(True)
             self.__m_http_server = HttpControlServerService(
                 host=self.__m_options.m_http_host,
                 port=self.__m_options.m_http_port,
@@ -480,9 +478,6 @@ class ApplicationLauncher:
 
             signal.signal(signal.SIGINT, self.m_signal_handler)  # type: ignore[arg-type]
             signal.signal(signal.SIGTERM, self.m_signal_handler)  # type: ignore[arg-type]
-
-            if self.__m_options.m_is_headless:
-                ConsoleNotice.s_Info(LauncherConstants.MSG_HEADLESS)
 
             while self.__m_running:
                 time.sleep(LauncherConstants.MAIN_LOOP_WAIT_S)

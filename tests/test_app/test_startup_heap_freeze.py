@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from src.api import HttpControlServerService
 from src.app import AppLaunchOptions, ApplicationLauncher
 from src.app.application_launcher.utils import App_Freeze_Startup_Heap
 from src.audio import AudioEngineService, DeviceDiscoveryService
@@ -34,10 +35,11 @@ class TestStartupHeapFreeze:
             return ServiceResult.s_Ok(True, "")
 
         monkeypatch.setattr(AudioEngineService, "m_start", Record_Engine_Start)
+        monkeypatch.setattr(  # no network port is opened
+            HttpControlServerService, "m_start", lambda _server: ServiceResult.s_Ok(True, "")
+        )
         launcher = ApplicationLauncher(
             AppLaunchOptions(
-                m_is_http_enabled=False,
-                m_is_headless=True,
                 m_config_dir=tmp_path,
                 m_is_no_persist=True,
             ),

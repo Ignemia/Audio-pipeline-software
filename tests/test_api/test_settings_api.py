@@ -200,15 +200,12 @@ class TestSettingsPersistenceApi:
             assert opts is not None
             assert opts.m_config_dir == cfg_dir
             assert opts.m_is_no_persist is True
-            assert opts.m_is_headless is True
 
             free_port = PersistentApiHarness.s_FreePort()
             launcher = ApplicationLauncher(
                 AppLaunchOptions(
-                    m_is_http_enabled=True,
                     m_http_port=free_port,
                     m_http_host="127.0.0.1",
-                    m_is_headless=True,
                     m_config_dir=cfg_dir,
                     m_is_no_persist=True,
                 ),

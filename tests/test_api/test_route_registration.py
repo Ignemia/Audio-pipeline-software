@@ -55,8 +55,6 @@ class TestRouteRegistration:
         monkeypatch.setattr(ApiRouter, "m_register_route", self.c_RefuseRoute)
         launcher = ApplicationLauncher(
             AppLaunchOptions(
-                m_is_http_enabled=False,
-                m_is_headless=True,
                 m_config_dir=tmp_path,
                 m_is_no_persist=True,
             ),

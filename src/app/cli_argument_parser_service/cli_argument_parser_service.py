@@ -154,10 +154,8 @@ class CliArgumentParserService:
                 else RuntimeEnvironmentMode.FULL_WORKSTATION
             )
             return AppLaunchOptions(
-                m_is_http_enabled=True,
                 m_http_port=parsed.http,
                 m_http_host=parsed.http_host,
-                m_is_headless=parsed.no_gui,
                 m_config_dir=Path(parsed.config_dir) if parsed.config_dir else None,
                 m_is_no_persist=bool(parsed.no_persist),
                 m_environment_mode=environment_mode,

@@ -80,7 +80,6 @@ This document provides step-by-step manual testing verification procedures cover
 2. Observe terminal console output:
    ```
    [Simply Voice] HTTP Server successfully started at http://127.0.0.1:8765 serving ...\frontend\webapp\dist
-   [Simply Voice] Running in headless daemon mode (--no-gui). Press Ctrl+C to terminate.
    ```
 3. Open a browser and navigate to:
    ```

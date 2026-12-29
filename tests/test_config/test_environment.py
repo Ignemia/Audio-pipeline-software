@@ -213,8 +213,6 @@ class TestRuntimeEnvironmentPolicy:
         """Verify test-env mode isolates recording directories cleanly."""
         try:
             opts = AppLaunchOptions(
-                m_is_http_enabled=False,
-                m_is_headless=True,
                 m_config_dir=tmp_path / "custom_test_cfg",
                 m_is_no_persist=False,
                 m_environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,

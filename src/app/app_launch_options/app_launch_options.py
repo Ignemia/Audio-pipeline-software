@@ -11,10 +11,8 @@ from src.config import EnvironmentConstants, RuntimeEnvironmentMode
 class AppLaunchOptions:
     """The command line flags and runtime persistence options of one launch."""
 
-    m_is_http_enabled: bool = True
     m_http_port: int = HttpServerConstants.DEFAULT_PORT
     m_http_host: str = HttpServerConstants.DEFAULT_HOST
-    m_is_headless: bool = False  # background mode without a desktop window
     m_config_dir: Path | None = None  # overrides the folder of the settings
     m_is_no_persist: bool = False  # settings stay in memory
     m_environment_mode: RuntimeEnvironmentMode = EnvironmentConstants.DEFAULT_MODE

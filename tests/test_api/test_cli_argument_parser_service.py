@@ -19,10 +19,8 @@ class TestCliArgumentParserService:
             assert res.m_is_ok()
             options = res.m_get_data()
             assert options is not None
-            assert options.m_is_http_enabled
             assert options.m_http_port == HttpServerConstants.DEFAULT_PORT
             assert options.m_http_host == HttpServerConstants.DEFAULT_HOST
-            assert not options.m_is_headless
         except Exception:
             raise
         finally:
@@ -48,7 +46,6 @@ class TestCliArgumentParserService:
             assert options is not None
             assert options.m_http_port == 9123
             assert options.m_http_host == "0.0.0.0"
-            assert options.m_is_headless
         except Exception:
             raise
         finally:
@@ -65,20 +62,18 @@ class TestCliArgumentParserService:
             assert options is not None
             assert options.m_http_port == 8888
             assert options.m_http_host == "127.0.0.2"
-            assert options.m_is_headless
         except Exception:
             raise
         finally:
             pass
 
     def test_no_gui_alias(self) -> None:
-        """Verify --no-gui alias."""
+        """--no-gui has no effect but start scripts still pass it."""
         try:
             res = CliArgumentParserService.s_ParseArguments(["--no-gui"])
             assert res.m_is_ok()
             options = res.m_get_data()
             assert options is not None
-            assert options.m_is_headless
         except Exception:
             raise
         finally:

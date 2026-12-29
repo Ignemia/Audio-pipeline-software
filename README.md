@@ -203,7 +203,7 @@ To start the server by hand instead:
 | `--debug-dir <dir>` | Moves the output (also `SIMPLY_VOICE_DEBUG_DIR`); default `./debug_probes/` (git- and docker-ignored). |
 
 See [`CONTRIBUTING.md`](./CONTRIBUTING.md) (*Logging and debugging with probes*) and [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md).
-There is no desktop window yet: the GUI is the browser workstation served by the HTTP server. `-hl` (`--no-gui`) only adds one line at start that says the app runs headless.
+There is no desktop window yet: the GUI is the browser workstation served by the HTTP server. `-hl` (`--headless`, `--no-gui`) is still accepted for existing start scripts and has no effect.
 
 ### Offline node runner (no audio device, no GUI)
 Every implemented node runs on a recording from its package `__init__.py`:
