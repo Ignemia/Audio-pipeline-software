@@ -53,7 +53,7 @@ watch(() => [settings.value.cutoff, settings.value.slope, settings.value.qFactor
 
 <template>
   <div v-if="!adv" class="ra-param-stack">
-    <RaParamChoice label="Desk Rumble &amp; Plosive Filter" help="hpf_cutoff" text-id="ra-val-hpf-basic" :text="`${settings.cutoff} Hz`"
+    <RaParamChoice label="Rumble and Pop Filter" help="hpf_cutoff" text-id="ra-val-hpf-basic" :text="`${settings.cutoff} Hz`"
       :options="HPF_CUTOFF_CHOICES" :value="settings.cutoff" @change="applyPopupToggle('cutoff', $event)" />
   </div>
 

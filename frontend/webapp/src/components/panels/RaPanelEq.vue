@@ -173,8 +173,8 @@ function toggleV(): void {
         </template>
         <template v-else>
           <div class="ra-eq__locks">
-            <span class="ra-eq__lock-state" title="Basic Mode: Frequencies are fixed at standard logarithmic intervals. Switch to Advanced Mode to drag or customize frequencies.">
-              Freq Fixed (Log)
+            <span class="ra-eq__lock-state" title="The frequencies of the bands are fixed here. Switch to Advanced to change them.">
+              Frequencies are fixed
             </span>
             <button id="ra-btn-eq-lock-gain" type="button" class="ra-eq__lock" :class="{ 'is-locked': vLocked }" :aria-pressed="vLocked"
               :title="vLocked ? V_LOCKED_TITLE : V_FREE_TITLE" @click="toggleV">

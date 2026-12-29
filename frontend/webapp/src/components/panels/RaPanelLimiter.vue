@@ -56,11 +56,11 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
         </RaParamSlider>
         <div class="ra-param-card">
           <div class="ra-param-card__head">
-            <span class="ra-param-card__name"><span>Yell Clamp Reaction &amp; Recovery</span><RaHelpBtn help-key="lim_reaction" /></span>
+            <span class="ra-param-card__name"><span>How Fast the Volume Comes Back</span><RaHelpBtn help-key="lim_reaction" /></span>
             <span id="ra-val-lim-reaction" class="ra-param-card__value ra-param-card__value--below">{{ reactionLabel }}</span>
           </div>
           <RaChoiceRow class="ra-limiter-reaction" button-class="ra-segments__btn ra-segments__btn--tinted" is-two-line
-            aria-label="Yell Clamp Reaction &amp; Recovery" :options="REACTION_CHOICES" :value="reactionMode" @change="setLimiterReaction($event)" />
+            aria-label="How Fast the Volume Comes Back" :options="REACTION_CHOICES" :value="reactionMode" @change="setLimiterReaction($event)" />
           <div class="ra-hint ra-param-note">
             {{ reactionMode === LimiterUiConstants.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.' }}
           </div>

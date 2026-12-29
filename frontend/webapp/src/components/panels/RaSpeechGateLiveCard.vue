@@ -97,7 +97,7 @@ const isFallback = computed(() => Boolean(live.value && live.value.isModelMissin
       <span>The chosen detector’s model is not loaded, so “{{ detector }}” is in use.</span>
     </div>
     <div v-else-if="live && live.isOnsetAtRisk" class="ra-warning">
-      <span>Detector decides later than the look-ahead: word onsets may be clipped. Increase Look-ahead.</span>
+      <span>Speech is noticed too late: the starts of words may be cut off. Increase Look-ahead.</span>
     </div>
   </div>
 </template>

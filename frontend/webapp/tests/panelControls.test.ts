@@ -216,7 +216,7 @@ const CONTROLS: Record<NodeId, Record<ConfigMode, Control[]>> = {
     ],
   },
   hpf: {
-    basic: [control('Preset', 'cutoff slope'), control('Desk Rumble & Plosive Filter', 'cutoff')],
+    basic: [control('Preset', 'cutoff slope'), control('Rumble and Pop Filter', 'cutoff')],
     adv: [
       control('Preset', 'cutoff slope'),
       control('Cutoff Frequency', 'cutoff'),
@@ -262,7 +262,7 @@ const CONTROLS: Record<NodeId, Record<ConfigMode, Control[]>> = {
       LIMITER_PRESET,
       control('Maximum Scream Ceiling', 'ceiling'),
       control('Maximum Scream Ceiling', 'ceiling'),
-      control('Yell Clamp Reaction & Recovery', 'holdMs lookahead reactionMode release'),
+      control('How Fast the Volume Comes Back', 'holdMs lookahead reactionMode release'),
     ],
     adv: [
       LIMITER_PRESET,

@@ -44,7 +44,7 @@ const view = computed(() => {
   <div class="ra-scream-guard">
     <div class="ra-loudness__header">
       <span class="ra-loudness__title">
-        <span>Brickwall Peak &amp; Scream Guard</span>
+        <span>Scream Guard</span>
         <RaHelpBtn help-key="lim_ceiling" />
       </span>
       <span id="ra-scream-blocked-badge" class="ra-scream-guard__blocked" :class="{ 'is-active': view.isLimiting, 'is-ok': view.isBelow }">

@@ -40,7 +40,7 @@ const view = computed(() => {
   <div class="ra-loudness">
     <div class="ra-loudness__header">
       <span class="ra-loudness__title">
-        <span>Dynamic Vocal Normalizer</span>
+        <span>Even Out My Volume</span>
         <RaHelpBtn help-key="comp_whisper_boost" />
       </span>
       <span id="ra-norm-status-pill" class="ra-loudness__status">{{ view.pill }}</span>
@@ -62,7 +62,7 @@ const view = computed(() => {
       <div class="ra-loudness__value ra-loudness__value--whisper"><span>Whisper Lift:</span><strong id="ra-telem-whisper-val">{{ view.whisper }}</strong></div>
       <div class="ra-loudness__value ra-loudness__value--scream"><span>Scream Tamed:</span><strong id="ra-telem-scream-val">{{ view.scream }}</strong></div>
       <div class="ra-loudness__value ra-loudness__value--target"><span>Target Vocal Level:</span><strong id="ra-telem-target-val">{{ signedText(targetVolume) }} dB</strong></div>
-      <div class="ra-loudness__value ra-loudness__value--lufs"><span>Momentary Loudness:</span><strong id="ra-telem-comp-lufs">{{ view.loudness }}</strong></div>
+      <div class="ra-loudness__value ra-loudness__value--lufs"><span>Loudness Now:</span><strong id="ra-telem-comp-lufs">{{ view.loudness }}</strong></div>
     </div>
   </div>
 </template>

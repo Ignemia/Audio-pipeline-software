@@ -20,6 +20,6 @@ const visible = computed(
         @change="toggleKeepAecOnMonitor(($event.target as HTMLInputElement).checked)">
       <span>Keep echo cancelling on while previewing on speakers</span>
     </label>
-    <span class="ra-aec-solo-guard__note">Prevents speaker loopback howl</span>
+    <span class="ra-aec-solo-guard__note">Stops the speakers from howling</span>
   </div>
 </template>
