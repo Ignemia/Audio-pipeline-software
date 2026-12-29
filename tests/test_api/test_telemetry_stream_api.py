@@ -241,7 +241,10 @@ class TestTelemetryStreamApi:
             try:
                 assert stream.m_start()
                 sock = self.__m_open(port)
-                self.__m_read_until(sock, b"event: telemetry")
+                first = self.__m_read_until(sock, b"event: telemetry")
+                # a refused client reads the end of the connection too
+                assert b"event: telemetry" in first
+                assert stream.m_get_status_dict()["clients"] == 1
                 assert server.m_stop().m_is_ok()
                 sock.settimeout(2.0)
                 tail = b""
