@@ -67,6 +67,8 @@ class TestPhase3AuditionAndUiApi:
                 h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[0]
                 == 200
             )
+            # The first block, played before the cap was set, still waits in front of this one.
+            h.m_browser_stream.m_read_pcm_chunk(128)
             before2 = h.m_engine.m_get_blocks_processed()
             h.m_stream_factory.m_last_stream.m_inject_samples(
                 np.full((128, 1), 0.8, dtype=np.float32)
@@ -77,7 +79,7 @@ class TestPhase3AuditionAndUiApi:
             ):
                 time.sleep(0.005)
             pcm = np.frombuffer(h.m_browser_stream.m_read_pcm_chunk(128), dtype="<f4")
-            assert np.max(np.abs(pcm)) <= 0.26
+            assert 0.24 <= np.max(np.abs(pcm)) <= 0.26
         except Exception:
             raise
         finally:
