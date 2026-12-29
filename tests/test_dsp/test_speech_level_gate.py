@@ -1,6 +1,7 @@
 """Plan 13-001b: SpeechLevelGate envelope, hysteresis and LevelMeter.s_MeanSquare."""
 
 import numpy as np
+import pytest
 
 from src.dsp_math import LevelMeter
 from src.dsp_nodes.speech_gate import SpeechGateConstants as C
@@ -35,6 +36,24 @@ class TestSpeechLevelGateUnit:
             assert gate.m_apply(0.9, False) == 0.0
             assert gate.m_apply(0.9, True) == 0.9
             self.c_Settle(gate, -57.0)
+            assert gate.m_apply(0.9, True) == 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("damaged", [np.nan, np.inf])
+    def test_one_damaged_sample_leaves_the_level_alone(self, damaged: float) -> None:
+        """A NaN or infinity from the node before keeps the last level instead of sticking."""
+        try:
+            gate = SpeechLevelGate()
+            assert gate.m_configure(K.RATE, -50.0)
+            level = self.c_Settle(gate, -30.0)
+            block = np.zeros(480, dtype=np.float32)
+            block[7] = damaged
+            assert gate.m_update(block, 480) == level
+            assert gate.m_apply(0.9, False) == 0.9
+            self.c_Settle(gate, -70.0)
             assert gate.m_apply(0.9, True) == 0.0
         except Exception:
             raise

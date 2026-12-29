@@ -1,10 +1,28 @@
 """Shared Capital_Snake_Case utilities for tests/test_dsp."""
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 
-from src.dsp_math import ClockDriftController, PacketTimingDll, VariableRateResampler
+from src.dsp_core import AudioNode
+
+# A voice may lose or gain this much on its way through the echo canceller.
+VOICE_TOLERANCE_DB = 3.0
+
+
+def Dsp_Set_Node_Params(node: AudioNode, table: dict[str, object]) -> AudioNode:
+    """Set every parameter of the table and fail on a refused value or an unknown key."""
+    try:
+        for key, value in table.items():
+            assert key in node.m_get_all_parameters(), f"{key} is not a parameter of the node"
+            result = node.m_set_parameter(key, value)
+            assert result.m_is_ok(), f"{key}={value!r}: {result.m_get_message()}"
+        return node
+    except Exception:
+        raise
+    finally:
+        pass
 
 
 def Aec_Make_Far_End_Signal(num_samples: int, seed: int = 42) -> np.ndarray:
@@ -38,91 +56,69 @@ def Aec_Apply_Sparse_Rir(ref: np.ndarray, delay_samples: int = 5280) -> np.ndarr
         pass
 
 
-def Clock_Run_Drift_Soak(ppm: float, duration_s: float = 25.0) -> tuple[int, int, float, float]:
-    """Run closed-loop clock-drift soak at ``ppm`` skew and return error/drift metrics."""
+def Dsp_Voice_Gain_Db(out: np.ndarray, voice: np.ndarray, delay: int, start: int) -> float:
+    """How loud the voice is in out after sample start, compared with the voice itself.
+
+    out is delay samples later than voice. Only the part of out that follows the voice counts, so
+    silence gives a very low level, and echo or noise next to the voice do not make up for it.
+    """
     try:
-        rng = np.random.default_rng(123)
-        src_sr = 48000
-        dst_sr = 48000
-        pkt_frames = 480
-        unit_nom = 279
+        length = min(out.shape[0] - delay, voice.shape[0])
+        wanted = voice[start:length].astype(np.float64)
+        heard = out[start + delay : length + delay].astype(np.float64)
+        gain = float(np.dot(heard, wanted) / np.dot(wanted, wanted))
+        return 20.0 * math.log10(max(gain, 1e-9))
+    except Exception:
+        raise
+    finally:
+        pass
 
-        dll = PacketTimingDll(sample_rate=src_sr, packet_frames=pkt_frames)
-        ctrl = ClockDriftController(
-            src_rate=src_sr,
-            dst_rate=dst_sr,
-            unit_frames=unit_nom,
-            packet_frames=pkt_frames,
+
+def Aec_Run_Speaker_Loop(
+    source: np.ndarray,
+    sample_rate: int,
+    block: int,
+    process_block: Callable[[np.ndarray, np.ndarray, bool], np.ndarray],
+) -> np.ndarray:
+    """Play the chain output back into the mic over a monitor delay and a synthetic room.
+
+    process_block(mic, ref, has_ref) returns the speaker block.
+    """
+    try:
+        rir_len = int(0.08 * sample_rate)
+        rir = np.zeros(rir_len, dtype=np.float32)
+        d_air = int(0.010 * sample_rate)
+        rng = np.random.default_rng(42)
+        t_dec = np.arange(rir_len - d_air, dtype=np.float32) / float(sample_rate)
+        rir[d_air] = 1.0
+        rir[d_air + 1 :] = (
+            rng.standard_normal(rir_len - d_air - 1).astype(np.float32)
+            * 0.18
+            * np.exp(-6.9078 * t_dec[1:] / 0.30).astype(np.float32)
         )
-        resamp = VariableRateResampler(src_rate=src_sr, dst_rate=dst_sr)
+        rir *= 0.85 / (float(np.sqrt(np.sum(rir**2))) + 1e-12)
 
-        true_pkt_period_s = float(pkt_frames) / (float(src_sr) * (1.0 + ppm * 1e-6))
-        cons_period_s = 256.0 / 44100.0
-        pkt_idx = 0
-        next_pkt_t = true_pkt_period_s
-        next_wake = next_pkt_t + float(rng.uniform(-0.0025, 0.0025))
-        t_cons = cons_period_s
+        mon_delay = int(0.085 * sample_rate)
+        n_blocks = len(source) // block
+        out_sig = np.zeros(n_blocks * block, dtype=np.float32)
+        spk_hist = np.zeros(n_blocks * block + mon_delay + rir_len + 1024, dtype=np.float32)
 
-        avail_src = 0
-        underruns = 0
-        skips = 0
-        ppm_samples: list[float] = []
-        fill_errs: list[float] = []
-        phase_44 = 0
-        dummy_src = np.zeros(2048, dtype=np.float32)
-        out_dst = np.zeros(512, dtype=np.float32)
+        for b_idx in range(n_blocks):
+            s0, s1 = b_idx * block, (b_idx + 1) * block
+            mic = source[s0:s1].copy()
+            start_i = max(0, s0 - rir_len + 1)
+            seg = spk_hist[start_i:s1]
+            if seg.size > 0 and np.any(seg):
+                conv = np.convolve(seg, rir, mode="full")
+                off = s0 - start_i
+                mic = np.clip(mic + conv[off : off + block].astype(np.float32), -1.0, 1.0)
+            ref = spk_hist[s0:s1]
+            has_ref = float(np.max(np.abs(ref))) > 1e-4
 
-        steps = int(duration_s / cons_period_s)
-        for _ in range(steps):
-            while next_wake <= t_cons:
-                avail_src += pkt_frames
-                dll.m_update(timestamp_s=next_wake, packet_frames=pkt_frames)
-                pkt_idx += 1
-                next_pkt_t = float(pkt_idx + 1) * true_pkt_period_s
-                next_wake = max(
-                    next_wake + 0.001, next_pkt_t + float(rng.uniform(-0.0025, 0.0025))
-                )
-
-            num = 256 * 160 - phase_44
-            out_cnt = (num + 146) // 147
-            phase_44 = (phase_44 + out_cnt * 147) - 256 * 160
-
-            if not ctrl.m_is_primed():
-                if dll.m_is_initialized() and avail_src >= ctrl.m_get_prime_threshold_src():
-                    ctrl.m_mark_primed(t_cons)
-                else:
-                    t_cons += cons_period_s
-                    continue
-
-            ratio_corr = ctrl.m_update(
-                avail_src=avail_src,
-                resampler_queued_src=resamp.m_get_queued_src_samples(),
-                out_count=out_cnt,
-                now_s=t_cons,
-                dll=dll,
-            )
-            need = resamp.m_needed_source_samples(out_cnt, ratio_corr)
-            if avail_src < need:
-                underruns += 1
-                ctrl.m_clear_primed()
-            else:
-                avail_src -= need
-                resamp.m_synthesize_into(dummy_src[:need], out_dst, out_cnt, ratio_corr)
-                if avail_src > 4096:
-                    skips += 1
-                    avail_src = ctrl.m_get_prime_threshold_src()
-
-            if t_cons >= 10.0:
-                ppm_samples.append(ctrl.m_get_drift_ppm())
-                fill_errs.append(ctrl.m_get_fill_ms() - ctrl.m_get_target_fill_ms())
-            t_cons += cons_period_s
-
-        return (
-            underruns,
-            skips,
-            float(np.mean(ppm_samples)),
-            float(np.mean(fill_errs)),
-        )
+            y = process_block(mic, ref, has_ref)
+            out_sig[s0:s1] = y
+            spk_hist[s0 + mon_delay : s1 + mon_delay] = y
+        return out_sig
     except Exception:
         raise
     finally:

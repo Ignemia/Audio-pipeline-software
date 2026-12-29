@@ -12,13 +12,16 @@ from src.dsp_math import (
     FftEngine,
     LevelMeter,
     OnePoleSmoother,
+    WindowFactory,
 )
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
 from src.dsp_nodes.aec.pbfdaf_echo_canceller.dsp import (
     Aec_Foreground_Diverged,
-    Aec_Project_Non_Amplifying,
+    Aec_Non_Amplifying_Scale,
+    Aec_Subtract_Blended,
 )
+from src.dsp_nodes.aec.shadow_weight_adapter import ShadowWeightAdapter
 
 
 class PbfdafEchoCanceller:
@@ -31,35 +34,37 @@ class PbfdafEchoCanceller:
     ) -> None:
         """Initialize partitioned frequency-domain adaptive filter state and spectra."""
         try:
-            self.m_sample_rate: int = sample_rate
-            self.__m_tail_ms: float = tail_ms
             default_p = AecConstants.DEFAULT_PARTITIONS
+            block, bins = AecConstants.PBFDAF_BLOCK_SIZE, AecConstants.PBFDAF_BINS
             self.__m_partitions: int = default_p
-            self.__m_x_hist: np.ndarray = np.zeros(
-                (default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64
+            # Every spectrum stands twice, one partition count apart, so the newest partitions
+            # are always neighbours and are read without a copy.
+            self.__m_x_hist: np.ndarray = np.zeros((2 * default_p, bins), dtype=np.complex64)
+            self.__m_products: np.ndarray = np.zeros(
+                (AecConstants.MAX_PARTITIONS, bins), dtype=np.complex64
             )
+            self.__m_echo_spectrum: np.ndarray = np.zeros(bins, dtype=np.complex64)
+            # What each filter predicts; the second half of the transform is the echo block.
+            self.__m_echo_fg: np.ndarray = np.zeros(AecConstants.PBFDAF_FFT_SIZE, np.float32)
+            self.__m_echo_bg: np.ndarray = np.zeros(AecConstants.PBFDAF_FFT_SIZE, np.float32)
+            self.__m_err_fg: np.ndarray = np.zeros(block, dtype=np.float32)
+            self.__m_err_bg: np.ndarray = np.zeros(block, dtype=np.float32)
             self.__m_weights: np.ndarray = np.zeros(
                 (default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64
             )
             self.__m_w_shadow: np.ndarray = np.zeros(
                 (default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64
             )
-            self.__m_sxx: np.ndarray = (
-                np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.NLMS_REG_DELTA
-            )
-            self.__m_see: np.ndarray = (
-                np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
-            )
-            self.__m_syy: np.ndarray = (
-                np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
-            )
-            self.__m_leak_est: float = AecConstants.VALIN_LEAK_INIT
+            self.__m_adapter: ShadowWeightAdapter = ShadowWeightAdapter()
             self.__m_ref_overlap: np.ndarray = np.zeros(
                 AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32
             )
-            self.__m_err_padded: np.ndarray = np.zeros(
-                AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32
+            self.__m_fade_in: np.ndarray = WindowFactory.s_HannPeriodic(2 * block)[:block].astype(
+                np.float32
             )
+            self.__m_echo_before: np.ndarray = np.zeros(block, dtype=np.float32)
+            self.__m_echo_now: np.ndarray = np.zeros(block, dtype=np.float32)
+            self.__m_echo_scale: float = DspConstants.UNITY  # the last block ended with it
             self.__m_x_head: int = 0
             self.__m_mic_energy_erle: float = DspPrimitiveConstants.EPSILON
             self.__m_err_energy_erle: float = DspPrimitiveConstants.EPSILON
@@ -76,15 +81,18 @@ class PbfdafEchoCanceller:
             pass
 
     def m_configure(self, sample_rate: int, tail_ms: float) -> bool:
-        """Compute partition count P for tail_ms cleanly and preserve compatible partitions."""
+        """Compute partition count P for tail_ms and preserve compatible partitions."""
         try:
-            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            t_ms = max(AecConstants.MIN_TAIL_MS, min(AecConstants.MAX_TAIL_MS, float(tail_ms)))
-            samples_per_ms = float(sr) / DspConstants.MS_PER_SEC
-            needed = math.ceil((t_ms * samples_per_ms) / float(AecConstants.PBFDAF_BLOCK_SIZE))
-            new_p = max(AecConstants.MIN_PARTITIONS, min(AecConstants.MAX_PARTITIONS, needed))
-            self.m_sample_rate = sr
-            self.__m_tail_ms = t_ms
+            rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            t_ms = DspUnitConverter.s_Clamp(
+                float(tail_ms), AecConstants.MIN_TAIL_MS, AecConstants.MAX_TAIL_MS
+            )
+            needed = math.ceil(
+                DspUnitConverter.s_MsToHops(t_ms, rate_hz, AecConstants.PBFDAF_BLOCK_SIZE)
+            )
+            new_p = DspUnitConverter.s_Clamp(
+                needed, AecConstants.MIN_PARTITIONS, AecConstants.MAX_PARTITIONS
+            )
 
             if new_p != self.__m_partitions:
                 old_w = self.__m_weights
@@ -92,13 +100,13 @@ class PbfdafEchoCanceller:
                 old_x = self.__m_x_hist
                 new_w = np.zeros((new_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
                 new_ws = np.zeros((new_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
-                new_x = np.zeros((new_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
+                new_x = np.zeros((2 * new_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
                 keep_p = min(new_p, old_w.shape[0])
                 new_w[:keep_p] = old_w[:keep_p]
                 new_ws[:keep_p] = old_ws[:keep_p]
-                for p_idx in range(min(new_p, old_x.shape[0])):
-                    src_idx = (self.__m_x_head - p_idx) % old_x.shape[0]
-                    new_x[(-p_idx) % new_p] = old_x[src_idx]
+                newest = old_x[self.__m_x_head : self.__m_x_head + keep_p]
+                new_x[:keep_p] = newest
+                new_x[new_p : new_p + keep_p] = newest
                 self.__m_partitions = new_p
                 self.__m_weights = new_w
                 self.__m_w_shadow = new_ws
@@ -137,23 +145,38 @@ class PbfdafEchoCanceller:
         finally:
             pass
 
+    def m_has_learned_path(self) -> bool:
+        """Return True once the filter that is heard holds an echo path."""
+        try:
+            return bool(self.__m_weights.any())
+        except Exception as exc:
+            raise RuntimeError(f"The learned echo path is unknown: {exc}") from exc
+        finally:
+            pass
+
     def m_reset(self) -> bool:
         """Clear frequency-domain histories, dual adaptive weights, and ERLE telemetry."""
         try:
-            self.__m_x_hist.fill(0.0)
             self.__m_weights.fill(0.0)
             self.__m_w_shadow.fill(0.0)
-            self.__m_sxx.fill(AecConstants.NLMS_REG_DELTA)
-            self.__m_see.fill(AecConstants.VALIN_SPEC_INIT)
-            self.__m_syy.fill(AecConstants.VALIN_SPEC_INIT)
-            self.__m_leak_est = AecConstants.VALIN_LEAK_INIT
-            self.__m_ref_overlap.fill(DspConstants.ZERO)
-            self.__m_err_padded.fill(DspConstants.ZERO)
-            self.__m_x_head = 0
+            if not self.__m_adapter.m_reset():
+                return False
             self.__m_mic_energy_erle = DspPrimitiveConstants.EPSILON
             self.__m_err_energy_erle = DspPrimitiveConstants.EPSILON
             self.__m_bg_err_smooth = DspPrimitiveConstants.EPSILON
             self.__m_erle_db = DspConstants.ZERO
+            return self.m_clear_history()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_clear_history(self) -> bool:
+        """Forget the stored reference spectra; keep both sets of learned weights."""
+        try:
+            self.__m_x_hist.fill(0.0)
+            self.__m_ref_overlap.fill(DspConstants.ZERO)
+            self.__m_x_head = 0
             self.__m_divergence_streak = 0
             self.__m_promote_streak = 0
             return True
@@ -162,321 +185,245 @@ class PbfdafEchoCanceller:
         finally:
             pass
 
-    def __m_adapt_shadow(
-        self,
-        err_bg: np.ndarray,
-        echo_bg_spec: np.ndarray,
-        x_ordered: np.ndarray,
-        inst_pow: np.ndarray,
-        step_size: float,
-        alpha_dtd: float,
-        dtd: DoubleTalkDetector | None,
-        has_ref: bool,
-        e_ref: float,
-        e_mic: float,
-    ) -> bool:
-        """Run Valin (2007) continuous per-bin error-normalized NLMS update on shadow weights."""
+    def __m_push_reference(self, ref_block: np.ndarray) -> np.ndarray:
+        """Store the speaker block; return its spectra, the newest partition first."""
         try:
-            blk = AecConstants.PBFDAF_BLOCK_SIZE
-            n_fft = AecConstants.PBFDAF_FFT_SIZE
-            p_count = self.__m_partitions
-            mu_cap = (
-                min(
-                    AecConstants.MAX_STEP_SIZE,
-                    max(
-                        AecConstants.VALIN_MU_MIN_CAP,
-                        float(step_size) * AecConstants.VALIN_MU_STEP_MULT,
-                    ),
-                )
-                if float(step_size) > DspConstants.ZERO
-                else DspConstants.ZERO
+            block = AecConstants.PBFDAF_BLOCK_SIZE
+            count = self.__m_partitions
+            self.__m_ref_overlap[:block] = self.__m_ref_overlap[block:]
+            self.__m_ref_overlap[block:] = ref_block
+            head = (self.__m_x_head - 1) % count
+            self.__m_x_head = head
+            FftEngine.s_Rfft(
+                self.__m_ref_overlap, n=AecConstants.PBFDAF_FFT_SIZE, out=self.__m_x_hist[head]
             )
-            if alpha_dtd <= DspConstants.ZERO and dtd is None:
-                mu_cap = DspConstants.ZERO
-            if not (
-                mu_cap > DspConstants.ZERO
-                and has_ref
-                and e_ref > AecConstants.DTD_MIN_REF_ENERGY
-                and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
-            ):
-                return False
-
-            self.__m_err_padded[:blk] = DspConstants.ZERO
-            self.__m_err_padded[blk:] = err_bg
-            err_spec = FftEngine.s_Rfft(self.__m_err_padded, n=n_fft).astype(
-                np.complex64, copy=False
-            )
-            inst_see = np.real(err_spec * np.conj(err_spec)).astype(np.float32, copy=False)
-            inst_syy = np.real(echo_bg_spec * np.conj(echo_bg_spec)).astype(
-                np.float32, copy=False
-            )
-            self.__m_see = OnePoleSmoother.s_Blend(
-                self.__m_see, inst_see, AecConstants.VALIN_SPEC_SMOOTH
-            )
-            self.__m_syy = OnePoleSmoother.s_Blend(
-                self.__m_syy, inst_syy, AecConstants.VALIN_SPEC_SMOOTH
-            )
-            yy_tot = float(np.sum(self.__m_syy))
-            ee_tot = float(np.sum(self.__m_see))
-            if yy_tot > AecConstants.VALIN_YY_MIN_SUM:
-                inst_eta = min(
-                    AecConstants.VALIN_ETA_MAX,
-                    max(
-                        AecConstants.VALIN_ETA_MIN,
-                        ee_tot / (yy_tot + DspPrimitiveConstants.EPSILON),
-                    ),
-                )
-                a_eta = (
-                    AecConstants.VALIN_ETA_UP_SMOOTH
-                    if inst_eta > self.__m_leak_est
-                    else AecConstants.VALIN_ETA_DOWN_SMOOTH
-                )
-                self.__m_leak_est = OnePoleSmoother.s_Blend(self.__m_leak_est, inst_eta, a_eta)
-
-            g_cold = (
-                max(
-                    AecConstants.VALIN_COLD_GAIN_MIN,
-                    min(AecConstants.VALIN_COLD_GAIN_MAX, dtd.m_get_path_gain_estimate()),
-                )
-                if dtd is not None
-                else AecConstants.VALIN_COLD_GAIN_MIN
-            )
-            echo_pow_proxy = np.maximum(
-                self.__m_syy,
-                (inst_pow / float(p_count)) * (AecConstants.VALIN_COLD_PROXY_HALF * g_cold),
-            )
-            scale = AecConstants.VALIN_COLD_FLOOR_SCALE
-            res_echo_est = self.__m_leak_est * echo_pow_proxy + scale * (
-                self.__m_sxx / float(p_count)
-            )
-            mu_k = np.minimum(
-                mu_cap,
-                AecConstants.VALIN_STEP_SCALE
-                * res_echo_est
-                / (np.maximum(inst_see, self.__m_see) + AecConstants.VALIN_SEE_EPS),
-            ).astype(np.float32, copy=False)
-            reg_floor = max(
-                AecConstants.NLMS_REG_DELTA,
-                AecConstants.NLMS_REG_FRACTION * float(np.mean(self.__m_sxx)),
-            )
-            norm_step = (mu_k / (self.__m_sxx + reg_floor)).astype(np.float32, copy=False)
-            weighted_err = err_spec * norm_step
-            self.__m_w_shadow *= np.float32(DspConstants.UNITY - AecConstants.NLMS_LEAK)
-            self.__m_w_shadow += np.conj(x_ordered) * weighted_err[np.newaxis, :]
-            w_time = FftEngine.s_Irfft(self.__m_w_shadow, n=n_fft, axis=1)
-            w_time[:, blk:] = DspConstants.ZERO
-            self.__m_w_shadow = FftEngine.s_Rfft(w_time, n=n_fft, axis=1).astype(
-                np.complex64, copy=False
-            )
-            return True
-        except Exception:
-            return False
+            self.__m_x_hist[head + count] = self.__m_x_hist[head]
+            return self.__m_x_hist[head : head + count]
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF reference failed: {exc}") from exc
         finally:
             pass
 
-    def __m_process_128_frame(
-        self,
-        mic_128: np.ndarray,
-        ref_128: np.ndarray,
-        step_size: float,
-        alpha_dtd: float,
-        divergence_guard: bool,
-        err_out: np.ndarray,
-        echo_out: np.ndarray,
-        dtd: DoubleTalkDetector | None = None,
-        has_ref: bool = True,
-    ) -> float:
-        """Process one exact 128-sample frame through dual-filter shadow/foreground MDF AEC."""
+    def __m_estimate_echo(
+        self, weights: np.ndarray, ref_spectra: np.ndarray, overlapped: np.ndarray
+    ) -> np.ndarray:
+        """Return the echo block that weights predict, a part of overlapped.
+
+        Its spectrum stays in the work array.
+        """
         try:
-            blk = AecConstants.PBFDAF_BLOCK_SIZE
-            n_fft = AecConstants.PBFDAF_FFT_SIZE
-            p_count = self.__m_partitions
-
-            self.__m_ref_overlap[:blk] = self.__m_ref_overlap[blk:]
-            self.__m_ref_overlap[blk:] = ref_128[:blk]
-            x_spec = FftEngine.s_Rfft(self.__m_ref_overlap, n=n_fft).astype(
-                np.complex64, copy=False
+            products = self.__m_products[: ref_spectra.shape[0]]
+            np.multiply(weights, ref_spectra, out=products)
+            np.sum(products, axis=0, out=self.__m_echo_spectrum)
+            FftEngine.s_Irfft(
+                self.__m_echo_spectrum, n=AecConstants.PBFDAF_FFT_SIZE, out=overlapped
             )
-            self.__m_x_head = (self.__m_x_head + 1) % p_count
-            self.__m_x_hist[self.__m_x_head] = x_spec
-            indices = (self.__m_x_head - np.arange(p_count)) % p_count
-            x_ordered = self.__m_x_hist[indices]
+            return overlapped[AecConstants.PBFDAF_BLOCK_SIZE :]
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF echo estimate failed: {exc}") from exc
+        finally:
+            pass
 
-            echo_fg_spec = np.sum(self.__m_weights * x_ordered, axis=0)
-            echo_bg_spec = np.sum(self.__m_w_shadow * x_ordered, axis=0)
-            echo_fg = FftEngine.s_Irfft(echo_fg_spec, n=n_fft)[blk:].astype(
-                np.float32, copy=False
+    def __m_track_energies(self, mic: float, err_fg: float, err_bg: float) -> bool:
+        """Smooth the power of the microphone and of what both filters leave over."""
+        try:
+            smoothing = AecConstants.ERLE_SMOOTH_DECAY
+            self.__m_mic_energy_erle = OnePoleSmoother.s_Blend(
+                self.__m_mic_energy_erle, mic, smoothing
             )
-            echo_bg = FftEngine.s_Irfft(echo_bg_spec, n=n_fft)[blk:].astype(
-                np.float32, copy=False
+            self.__m_err_energy_erle = OnePoleSmoother.s_Blend(
+                self.__m_err_energy_erle, err_fg, smoothing
             )
-            if dtd is not None:
-                alpha_dtd = dtd.m_evaluate(
-                    mic_blk=mic_128[:blk],
-                    ref_blk=ref_128[:blk],
-                    echo_est_blk=echo_fg,
-                    has_ref=has_ref,
-                    erle_db=self.__m_erle_db,
-                )
+            self.__m_bg_err_smooth = OnePoleSmoother.s_Blend(
+                self.__m_bg_err_smooth, err_bg, smoothing
+            )
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF energies failed: {exc}") from exc
+        finally:
+            pass
 
-            err_fg = mic_128[:blk] - echo_fg
-            err_bg = mic_128[:blk] - echo_bg
-            e_mic = LevelMeter.s_Power(mic_128[:blk])
-            e_ref = LevelMeter.s_Power(ref_128[:blk])
-            e_err_fg = LevelMeter.s_Power(err_fg)
-            e_err_bg = LevelMeter.s_Power(err_bg)
-
-            d = AecConstants.ERLE_SMOOTH_DECAY
-            if (
-                e_ref > AecConstants.DTD_MIN_REF_ENERGY
-                and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
-            ):
-                self.__m_mic_energy_erle = OnePoleSmoother.s_Blend(
-                    self.__m_mic_energy_erle, e_mic, d
-                )
-                self.__m_err_energy_erle = OnePoleSmoother.s_Blend(
-                    self.__m_err_energy_erle, e_err_fg, d
-                )
-                self.__m_bg_err_smooth = OnePoleSmoother.s_Blend(
-                    self.__m_bg_err_smooth, e_err_bg, d
-                )
-
-            if (
-                divergence_guard
-                and e_ref > AecConstants.DTD_MIN_REF_ENERGY
-                and self.__m_mic_energy_erle > AecConstants.DIV_MIC_FLOOR
-                and self.__m_bg_err_smooth
-                > AecConstants.DIVERGENCE_RATIO * self.__m_mic_energy_erle
+    def __m_guard_shadow(self, is_guarded: bool) -> bool:
+        """Put the shadow back to the foreground after it has added echo for too long."""
+        try:
+            limit = (
+                AecConstants.DIVERGENCE_RATIO * self.__m_mic_energy_erle
                 + AecConstants.DIV_ENERGY_EPS
-            ):
-                self.__m_divergence_streak += 1
-                if self.__m_divergence_streak >= AecConstants.DIVERGENCE_PATIENCE_BLOCKS:
-                    np.copyto(self.__m_w_shadow, self.__m_weights)
-                    self.__m_bg_err_smooth = self.__m_err_energy_erle
-                    self.__m_divergence_resets += 1
-                    self.__m_divergence_streak = 0
-                    self.__m_promote_streak = 0
-                    err_bg = err_fg
-                    e_err_bg = e_err_fg
-            else:
+            )
+            is_diverging = (
+                is_guarded
+                and self.__m_mic_energy_erle > AecConstants.DIV_MIC_FLOOR
+                and self.__m_bg_err_smooth > limit
+            )
+            if not is_diverging:
                 self.__m_divergence_streak = 0
+                return False
+            self.__m_divergence_streak += 1
+            if self.__m_divergence_streak < AecConstants.DIVERGENCE_PATIENCE_BLOCKS:
+                return False
+            np.copyto(self.__m_w_shadow, self.__m_weights)
+            self.__m_bg_err_smooth = self.__m_err_energy_erle
+            self.__m_divergence_resets += 1
+            self.__m_divergence_streak = 0
+            self.__m_promote_streak = 0
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF shadow guard failed: {exc}") from exc
+        finally:
+            pass
 
-            if divergence_guard and Aec_Foreground_Diverged(
+    def __m_guard_foreground(self, e_ref: float, e_err_fg: float, e_mic: float) -> bool:
+        """Shrink the foreground weights while they add echo instead of removing it."""
+        try:
+            if not Aec_Foreground_Diverged(
                 e_ref, e_err_fg, e_mic, self.__m_err_energy_erle, self.__m_mic_energy_erle
             ):
-                self.__m_weights *= np.float32(AecConstants.FG_DIV_DECAY)
+                return False
+            self.__m_weights *= np.float32(AecConstants.FG_DIV_DECAY)
+            self.__m_echo_scale /= AecConstants.FG_DIV_DECAY  # the blend starts where it was
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF foreground guard failed: {exc}") from exc
+        finally:
+            pass
 
-            inst_pow = np.sum(np.real(x_ordered * np.conj(x_ordered)), axis=0).astype(
-                np.float32, copy=False
-            )
-            self.__m_sxx = (
-                AecConstants.SXX_DECAY * self.__m_sxx
-                + (DspConstants.UNITY - AecConstants.SXX_DECAY) * inst_pow
-            )
-            self.__m_adapt_shadow(
-                err_bg,
-                echo_bg_spec,
-                x_ordered,
-                inst_pow,
-                step_size,
-                alpha_dtd,
-                dtd,
-                has_ref,
-                e_ref,
-                e_mic,
-            )
-
-            if (
-                e_ref > AecConstants.DTD_MIN_REF_ENERGY
-                and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
-                and e_err_bg < e_mic
+    def __m_promote_shadow(self, is_candidate: bool) -> bool:
+        """Copy the shadow into the foreground once it has been better for long enough."""
+        try:
+            is_better = (
+                is_candidate
                 and self.__m_bg_err_smooth
                 < AecConstants.SHADOW_PROMOTE_MIC_RATIO * self.__m_mic_energy_erle
                 and self.__m_bg_err_smooth
                 <= AecConstants.SHADOW_PROMOTE_RATIO * self.__m_err_energy_erle
                 + AecConstants.PROMOTE_ENERGY_EPS
-            ):
-                self.__m_promote_streak += 1
-                if self.__m_promote_streak >= AecConstants.SHADOW_PROMOTE_STREAK:
-                    np.copyto(self.__m_weights, self.__m_w_shadow)
-                    self.__m_err_energy_erle = self.__m_bg_err_smooth
-                    echo_fg = echo_bg
-                    err_fg = err_bg
-                    e_err_fg = e_err_bg
-                    self.__m_promote_streak = 0
-            else:
-                self.__m_promote_streak = 0
-
-            Aec_Project_Non_Amplifying(
-                mic_128, echo_fg, err_fg, e_err_fg, e_mic, err_out, echo_out, blk
             )
-
-            if (
-                e_ref > AecConstants.DTD_MIN_REF_ENERGY
-                and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
-            ):
-                ratio = self.__m_mic_energy_erle / max(
-                    self.__m_err_energy_erle, DspPrimitiveConstants.EPSILON
-                )
-                erle = DspUnitConverter.s_PowerRatioToDb(ratio, DspConstants.UNITY)
-                self.__m_erle_db = min(AecConstants.MAX_ERLE_DB, erle)
-            else:
-                self.__m_erle_db *= AecConstants.ERLE_IDLE_DECAY
-            return self.__m_erle_db
+            if not is_better:
+                self.__m_promote_streak = 0
+                return False
+            self.__m_promote_streak += 1
+            if self.__m_promote_streak < AecConstants.SHADOW_PROMOTE_STREAK:
+                return False
+            np.copyto(self.__m_weights, self.__m_w_shadow)
+            self.__m_err_energy_erle = self.__m_bg_err_smooth
+            self.__m_promote_streak = 0
+            return True
         except Exception as exc:
-            raise RuntimeError(f"PBFDAF 128-frame failed: {exc}") from exc
+            raise RuntimeError(f"PBFDAF promotion failed: {exc}") from exc
         finally:
             pass
 
-    def m_process_block(
+    def __m_subtract_echo(
         self,
-        mic_blk: np.ndarray,
-        aligned_ref: np.ndarray,
+        mic: np.ndarray,
+        echo_before: np.ndarray,
+        echo_now: np.ndarray,
+        scale_now: float,
+        e_mic: float,
+        err_out: np.ndarray,
+        echo_out: np.ndarray,
+    ) -> bool:
+        """Go over from the filter and scale of the last block to those of this one.
+
+        At once in silence: nothing in the microphone would hide the end of the old estimate.
+        """
+        try:
+            if e_mic <= AecConstants.ENERGY_ACTIVE_FLOOR:
+                echo_before = echo_now
+                self.__m_echo_scale = scale_now
+            np.multiply(echo_before, np.float32(self.__m_echo_scale), out=self.__m_echo_before)
+            np.multiply(echo_now, np.float32(scale_now), out=self.__m_echo_now)
+            self.__m_echo_scale = scale_now
+            return Aec_Subtract_Blended(
+                mic=mic,
+                echo_before=self.__m_echo_before,
+                echo_now=self.__m_echo_now,
+                fade_in=self.__m_fade_in,
+                err_out=err_out,
+                echo_out=echo_out,
+            )
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF subtraction failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_measure_erle(self, is_active: bool) -> float:
+        """Return the echo reduction in dB; it fades out while there is no echo to measure."""
+        try:
+            if not is_active:
+                self.__m_erle_db *= AecConstants.ERLE_IDLE_DECAY
+                return self.__m_erle_db
+            left_over = max(self.__m_err_energy_erle, DspPrimitiveConstants.EPSILON)
+            erle_db = DspUnitConverter.s_PowerRatioToDb(
+                self.__m_mic_energy_erle / left_over, DspConstants.UNITY
+            )
+            self.__m_erle_db = min(AecConstants.MAX_ERLE_DB, erle_db)
+            return self.__m_erle_db
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF echo reduction failed: {exc}") from exc
+        finally:
+            pass
+
+    def m_process_hop(
+        self,
+        mic_hop: np.ndarray,
+        ref_hop: np.ndarray,
         step_size: float,
-        alpha_dtd: float,
         divergence_guard: bool,
         err_out: np.ndarray,
         echo_out: np.ndarray,
-        dtd: DoubleTalkDetector | None = None,
-        has_ref: bool = True,
+        dtd: DoubleTalkDetector,
+        has_ref: bool,
     ) -> float:
-        """Run PBFDAF across arbitrary multiples/sub-multiples of 128 samples cleanly."""
+        """Process one exact 128-sample frame through dual-filter shadow/foreground MDF AEC."""
         try:
-            n = int(mic_blk.shape[0])
             blk = AecConstants.PBFDAF_BLOCK_SIZE
-            if n == blk:
-                return self.__m_process_128_frame(
-                    mic_blk,
-                    aligned_ref,
-                    step_size,
-                    alpha_dtd,
-                    divergence_guard,
-                    err_out,
-                    echo_out,
-                    dtd=dtd,
-                    has_ref=has_ref,
-                )
+            mic = mic_hop[:blk]
+            ref = ref_hop[:blk]
+            spectra = self.__m_push_reference(ref)
+            echo_fg = self.__m_estimate_echo(self.__m_weights, spectra, self.__m_echo_fg)
+            echo_bg = self.__m_estimate_echo(self.__m_w_shadow, spectra, self.__m_echo_bg)
+            dtd.m_evaluate(mic_blk=mic, ref_blk=ref, echo_est_blk=echo_fg, has_ref=has_ref)
 
-            offset = 0
-            last_erle = self.__m_erle_db
-            while offset + blk <= n:
-                last_erle = self.__m_process_128_frame(
-                    mic_blk[offset : offset + blk],
-                    aligned_ref[offset : offset + blk],
-                    step_size,
-                    alpha_dtd,
-                    divergence_guard,
-                    err_out[offset : offset + blk],
-                    echo_out[offset : offset + blk],
-                    dtd=dtd,
-                    has_ref=has_ref,
+            err_fg = np.subtract(mic, echo_fg, out=self.__m_err_fg)
+            err_bg = np.subtract(mic, echo_bg, out=self.__m_err_bg)
+            e_mic = LevelMeter.s_MeanSquare(mic)
+            e_ref = LevelMeter.s_MeanSquare(ref)
+            e_err_fg = LevelMeter.s_MeanSquare(err_fg)
+            e_err_bg = LevelMeter.s_MeanSquare(err_bg)
+            has_speaker = e_ref > AecConstants.DTD_MIN_REF_ENERGY
+            is_active = has_speaker and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
+            if is_active:
+                self.__m_track_energies(e_mic, e_err_fg, e_err_bg)
+            if self.__m_guard_shadow(divergence_guard and has_speaker):
+                err_bg, e_err_bg = err_fg, e_err_fg
+            # Before the shadow learns: the foreground takes over the filter that gave echo_bg.
+            is_promoted = self.__m_promote_shadow(is_active and e_err_bg < e_mic)
+            echo_now, e_err_now = (echo_bg, e_err_bg) if is_promoted else (echo_fg, e_err_fg)
+            self.__m_subtract_echo(
+                mic=mic,
+                echo_before=echo_fg,
+                echo_now=echo_now,
+                scale_now=Aec_Non_Amplifying_Scale(mic, echo_now, e_err_now, e_mic),
+                e_mic=e_mic,
+                err_out=err_out[:blk],
+                echo_out=echo_out[:blk],
+            )
+            if divergence_guard and not is_promoted:
+                self.__m_guard_foreground(e_ref, e_err_fg, e_mic)
+
+            self.__m_adapter.m_track_reference(spectra)
+            if has_ref and is_active:
+                self.__m_adapter.m_adapt(
+                    weights=self.__m_w_shadow,
+                    ref_spectra=spectra,
+                    error_block=err_bg,
+                    echo_spectrum=self.__m_echo_spectrum,  # of the shadow, the last estimate
+                    step_size=step_size,
+                    path_gain=dtd.m_get_path_gain_estimate(),
                 )
-                offset += blk
-            if offset < n:
-                np.copyto(err_out[offset:n], mic_blk[offset:n], casting="unsafe")
-                echo_out[offset:n] = DspConstants.ZERO
-            return last_erle
+            return self.__m_measure_erle(is_active)
         except Exception as exc:
-            raise RuntimeError(f"PBFDAF block failed: {exc}") from exc
+            raise RuntimeError(f"PBFDAF 128-frame failed: {exc}") from exc
         finally:
             pass

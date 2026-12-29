@@ -10,10 +10,18 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from src.dsp_core import AudioNode, DspBaseConstants, NodeImplementationStatus, NodeRegistry
+from src.dsp_core import (
+    AudioNode,
+    DspBaseConstants,
+    NodeConfigMode,
+    NodeImplementationStatus,
+    NodeRegistry,
+    ServiceResult,
+)
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+from src.dsp_nodes.limiter import LimiterParamKeys, LimiterReactionMode, PeakLimiterNode
 from tests.support.batch_contract_constants import BatchContractConstants
 from tests.support.reset_counter import ResetCounter
 
@@ -50,6 +58,18 @@ class TestParameterBatchAtomicityContract:
         finally:
             pass
 
+    @staticmethod
+    def c_ApplyChangingAll(node: AudioNode, batch: dict[str, object]) -> bool:
+        """Apply ``batch`` together with another enabled state and mode; True if rejected."""
+        try:
+            mode = next(mode for mode in NodeConfigMode if mode != node.m_get_config_mode())
+            result = node.m_apply_parameter_batch(batch, enabled=not node.m_is_enabled(), mode=mode)
+            return result.m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
     @classmethod
     def c_AssertRejectedUntouched(cls, node: AudioNode, batch: dict[str, object]) -> bool:
         """Apply ``batch``, expect rejection, and verify nothing changed or reset."""
@@ -61,8 +81,8 @@ class TestParameterBatchAtomicityContract:
             prev_version = node.m_get_param_version()
             prev_enabled = node.m_is_enabled()
             prev_mode = node.m_get_config_mode()
-            res = node.m_apply_parameter_batch(batch)
-            assert res.m_is_err(), f"{node.m_get_node_id()} accepted invalid batch {batch}"
+            rejected = cls.c_ApplyChangingAll(node, batch)
+            assert rejected, f"{node.m_get_node_id()} accepted invalid batch {batch}"
             assert node.m_get_all_parameters() == prev_params
             assert node.m_get_param_version() == prev_version
             assert node.m_is_enabled() == prev_enabled
@@ -95,10 +115,34 @@ class TestParameterBatchAtomicityContract:
             test_out: list[np.ndarray] = []
             for idx, block in enumerate(blocks):
                 if idx == BatchContractConstants.WARMUP_BLOCKS:
-                    assert test_node.m_apply_parameter_batch(batch).m_is_err()
+                    assert cls.c_ApplyChangingAll(test_node, batch)
                 ref_out.append(ref_node.m_process(block.copy()).copy())
                 test_out.append(test_node.m_process(block.copy()).copy())
             return ref_out, test_out
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_RefuseKey(node: AudioNode, refused_key: str, monkeypatch: pytest.MonkeyPatch) -> bool:
+        """Let the setter of ``node`` refuse ``refused_key`` and take every other key."""
+        try:
+            take = node.m_set_parameter
+
+            def set_parameter(name: str, value: object) -> ServiceResult[bool]:
+                """Refuse the one key."""
+                try:
+                    if name == refused_key:
+                        return ServiceResult.s_Err("refused", data=False)
+                    return take(name, value)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(node, "m_set_parameter", set_parameter)
+            return True
         except Exception:
             raise
         finally:
@@ -177,9 +221,53 @@ class TestParameterBatchAtomicityContract:
             node = self.c_CreateNode(node_id)
             assert node.m_get_all_parameters().get(good_key) != good_val
             assert self.c_AssertRejectedUntouched(node, self.c_Batch(node_id))
+            ref, got = self.c_RunWithMidStreamReject(
+                lambda: self.c_CreateNode(node_id), self.c_Batch(node_id)
+            )
+            for expected, actual in zip(ref, got, strict=True):
+                np.testing.assert_array_equal(actual, expected)
             version = node.m_get_param_version()
             assert node.m_apply_parameter_batch({good_key: good_val}).m_is_ok()
             assert node.m_get_param_version() > version
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("node_id", c_ImplementedIds())
+    def test_a_refusal_in_the_middle_takes_back_the_whole_batch(
+        self, node_id: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A setter that refuses a value the check let through leaves the old settings."""
+        try:
+            good_key, good_val, _bad_key, _bad_val = BatchContractConstants.CASES[node_id]
+            node = self.c_CreateNode(node_id)
+            old = (node.m_get_all_parameters(), node.m_is_enabled(), node.m_get_config_mode())
+            self.c_RefuseKey(node, "refused", monkeypatch)
+            assert self.c_ApplyChangingAll(node, {good_key: good_val, "refused": 1})
+            now = (node.m_get_all_parameters(), node.m_is_enabled(), node.m_get_config_mode())
+            assert now == old
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_refusal_takes_back_the_reaction_mode_of_the_limiter(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """What a node switches before the single values is taken back as well."""
+        try:
+            node = PeakLimiterNode()
+            old = node.m_get_all_parameters()
+            self.c_RefuseKey(node, "refused", monkeypatch)
+            other = next(
+                mode.value
+                for mode in LimiterReactionMode
+                if mode.value != old[LimiterParamKeys.REACTION_MODE]
+            )
+            batch: dict[str, object] = {LimiterParamKeys.REACTION_MODE: other, "refused": 1}
+            assert node.m_apply_parameter_batch(batch).m_is_err()
+            assert node.m_get_all_parameters() == old
         except Exception:
             raise
         finally:

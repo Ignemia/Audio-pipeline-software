@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from src.dsp_core import StatusCode
 from tests.support.eq_probe import EqProbe
 
 
@@ -97,6 +98,25 @@ class TestEqNodeSpec:
         finally:
             pass
 
+    @pytest.mark.parametrize("poison", [float("nan"), float("inf"), -float("inf")])
+    def test_non_finite_input_does_not_stay_in_the_filters(self, poison: float) -> None:
+        """One bad sample counts as zero, so the blocks after it are unharmed."""
+        try:
+            noise = self.c_Noise()
+            spoiled, zeroed = noise.copy(), noise.copy()
+            spoiled[10] = poison
+            zeroed[10] = 0.0
+            out, expected = (
+                EqProbe.c_Run(EqProbe.c_Configured(list(EqProbe.BANDS_10), [9.0] * 10), signal)
+                for signal in (spoiled, zeroed)
+            )
+            assert np.isfinite(out).all()
+            np.testing.assert_array_equal(out, expected)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_r16_audition_copy_sounds_the_same(self) -> None:
         """EQ-R16: clone output equals the live node's."""
         try:
@@ -107,6 +127,87 @@ class TestEqNodeSpec:
             wet = EqProbe.c_Run(node, noise)
             assert not np.array_equal(wet, noise)
             np.testing.assert_array_equal(EqProbe.c_Run(clone, noise), wet)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_r16_running_copy_follows_the_live_curve(self) -> None:
+        """EQ-R16: a later change of the live node reaches the copy, which needs no thread."""
+        try:
+            noise = self.c_Noise()
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), [6.0] * 10)
+            clone = node.m_create_audition_clone()
+            assert clone.m_start_async_worker().m_is_ok()
+            assert not clone.m_is_async_worker_running()
+            first = EqProbe.c_Run(node, noise)
+            np.testing.assert_array_equal(EqProbe.c_Run(clone, noise), first)
+            assert node.m_apply_parameter_batch({"gains": [-6.0] * 10}).m_is_ok()
+            changed = EqProbe.c_Run(node, noise)
+            np.testing.assert_array_equal(EqProbe.c_Run(clone, noise), changed)
+            assert np.max(np.abs(changed[-1000:])) < np.max(np.abs(first[-1000:]))
+            assert clone.m_stop_async_worker().m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("key", "value"),
+        [
+            ("bandCount", 2),
+            ("bandCount", True),
+            ("gains", [19.0] * 10),
+            ("frequencies", "1000"),
+            ("slopeManual", [2] * 10),
+            ("curveType", "sideways"),
+            ("lockHorizontal", 1),
+            ("outGain", float("nan")),
+        ],
+    )
+    def test_r5_single_invalid_value_is_refused(self, key: str, value: object) -> None:
+        """EQ-R5: a single write of a bad value stores nothing and keeps the sound."""
+        try:
+            noise = self.c_Noise()
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), [3.0] * 10)
+            before = node.m_get_all_parameters()
+            wet = EqProbe.c_Run(node, noise)
+            result = node.m_set_parameter(key, value)
+            assert result.m_is_err()
+            assert result.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert key in result.m_get_message()
+            assert node.m_get_all_parameters() == before
+            assert node.m_reset()
+            np.testing.assert_array_equal(EqProbe.c_Run(node, noise), wet)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_r13_band_count_alone_waits_for_the_lists(self) -> None:
+        """EQ-R13: no design and no report until the lists have the new length."""
+        try:
+            noise = self.c_Noise()
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), [9.0] * 10)
+            wet = EqProbe.c_Run(node, noise)
+            assert node.m_set_parameter("bandCount", 7).m_is_ok()
+            report = node.m_get_response_curve()
+            assert report.m_is_err()
+            assert report.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert node.m_reset()
+            np.testing.assert_array_equal(EqProbe.c_Run(node, noise), wet)
+
+            lists = EqProbe.s_Params(EqProbe.c_Bands(7), [-9.0] * 7)
+            del lists["bandCount"]
+            for key, value in lists.items():
+                assert node.m_set_parameter(key, value).m_is_ok(), key
+            assert node.m_get_response_curve().m_is_ok()
+            EqProbe.c_Run(node, noise)  # take the new design and finish its fade
+            assert node.m_reset()
+            expected = EqProbe.c_Run(
+                EqProbe.c_Configured(EqProbe.c_Bands(7), [-9.0] * 7), noise
+            )
+            np.testing.assert_allclose(EqProbe.c_Run(node, noise), expected, atol=1e-6)
         except Exception:
             raise
         finally:

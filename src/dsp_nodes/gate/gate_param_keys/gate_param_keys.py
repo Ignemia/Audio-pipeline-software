@@ -1,8 +1,8 @@
-"""Canonical parameter keys matching mockup JSON state for NoiseGateNode."""
+"""Canonical parameter keys of NoiseGateNode in REST payloads and saved settings."""
 
 
 class GateParamKeys:
-    """Canonical parameter keys matching mockup JSON state."""
+    """Canonical parameter keys of REST payloads and saved settings."""
 
     THRESH: str = "thresh"
     CLOSE_THRESH: str = "closeThresh"

@@ -12,23 +12,28 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(
         0,
-        str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
+        str(
+            next(
+                folder
+                for folder in Path(__file__).resolve().parents
+                if (folder / "pyproject.toml").is_file()
+            )
+        ),
     )
 
-from src.dsp_nodes.limiter.enums import LimiterPresetId, LimiterReactionMode
+from src.dsp_nodes.limiter.enums import LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
 from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
-from src.dsp_nodes.limiter.limiter_preset_catalog import LimiterPresetCatalog
+from src.dsp_nodes.limiter.limiter_parameter_config import LimiterParameterConfig
 from src.dsp_nodes.limiter.limiter_telemetry_keys import LimiterTelemetryKeys
 from src.dsp_nodes.limiter.peak_limiter_node import PeakLimiterNode
 
 __all__ = [
     "LimiterReactionMode",
-    "LimiterPresetId",
     "LimiterParamKeys",
+    "LimiterParameterConfig",
     "LimiterTelemetryKeys",
     "LimiterConstants",
-    "LimiterPresetCatalog",
     "PeakLimiterNode",
 ]
 

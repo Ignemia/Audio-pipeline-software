@@ -3,8 +3,9 @@
 import numpy as np
 import pytest
 
-from src.dsp_core import NodeConfigMode
+from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_nodes.eq import EqConstants
+from src.dsp_nodes.eq.eq_designer import EqDesigner
 from tests.support.eq_probe import EqProbe
 
 
@@ -76,7 +77,7 @@ class TestEqResponseSpec:
             node = EqProbe.c_Configured(list(EqProbe.BANDS_10), gains)
             report = node.m_get_response_curve()
             assert report.m_is_ok()
-            assert report.m_get_data()["removed"] == []
+            assert report.m_get_data().m_removed_hz == ()
             freqs, measured = EqProbe.c_Response(node)
             assert np.interp(1000.0, freqs, measured) >= 15.0
         except Exception:
@@ -92,13 +93,29 @@ class TestEqResponseSpec:
             report = node.m_get_response_curve()
             assert report.m_is_ok(), report.m_get_message()
             data = report.m_get_data()
-            grid = np.asarray(data["freqs_hz"], dtype=np.float64)
-            reported = np.asarray(data["response_db"], dtype=np.float64)
+            grid = np.asarray(data.m_freqs_hz, dtype=np.float64)
+            reported = np.asarray(data.m_response_db, dtype=np.float64)
             assert len(grid) >= 100 and grid[0] <= 20.5 and grid[-1] >= 19500.0
-            assert len(reported) == len(grid) == len(data["target_db"])
+            assert len(reported) == len(grid) == len(data.m_target_db)
             freqs, measured = EqProbe.c_Response(node)
             audible = reported > -40.0
             assert np.max(np.abs(np.interp(grid, freqs, measured) - reported)[audible]) <= 0.1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_drawn_curve_comes_from_the_published_design(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The settings that are heard are not designed a second time for the drawing."""
+        try:
+            gains = [0.0, 8.0, -8.0, 8.0, -8.0, 8.0, 0.0, 6.0, -6.0, 0.0]
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), gains)  # designed on each change
+            refused: ServiceResult[None] = ServiceResult.s_Err("designed again", StatusCode.ERROR)
+            monkeypatch.setattr(EqDesigner, "s_Design", staticmethod(lambda *_args: refused))
+            report = node.m_get_response_curve()
+            assert report.m_is_ok(), report.m_get_message()
         except Exception:
             raise
         finally:
@@ -115,11 +132,11 @@ class TestEqResponseSpec:
             report = node.m_get_response_curve()
             assert report.m_is_ok(), report.m_get_message()
             data = report.m_get_data()
-            grid = np.asarray(data["freqs_hz"], dtype=np.float64)
+            grid = np.asarray(data.m_freqs_hz, dtype=np.float64)
             smooth = EqProbe.s_Drawn(list(EqProbe.BANDS_10), gains, grid)
             straight = np.interp(np.log2(grid), np.log2(EqProbe.BANDS_10), gains)
             expected = smooth if mode == NodeConfigMode.BASIC else straight
-            assert np.max(np.abs(np.asarray(data["target_db"]) - expected)) <= 0.05
+            assert np.max(np.abs(np.asarray(data.m_target_db) - expected)) <= 0.05
         except Exception:
             raise
         finally:

@@ -29,7 +29,8 @@ class ClassNodeFactory(INodeFactory):
                 implementation_status=meta.m_implementation_status,
             )
         except Exception as exc:
-            raise RuntimeError(f"Failed creating node {meta.m_node_id}: {exc}") from exc
+            node_id = getattr(meta, "m_node_id", "<unknown>")
+            raise RuntimeError(f"Failed creating node {node_id}: {exc}") from exc
         finally:
             pass
 

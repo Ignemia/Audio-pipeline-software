@@ -13,9 +13,7 @@ class CompressorTelemetryKeys:
     MOMENTARY_LUFS: str = "momentary_lufs"
     IS_COMPRESSING: str = "is_compressing"
     IS_BOOSTING_WHISPERS: str = "is_boosting_whispers"
-    DETECT_MODE: str = "detect_mode"
     EFFECTIVE_THRESH_DB: str = "effective_thresh_db"
     EFFECTIVE_RATIO: str = "effective_ratio"
     LATENCY_SAMPLES: str = "latency_samples"
-    AUTO_RELEASE: str = "auto_release"
 

@@ -1,6 +1,6 @@
 """Enumerations of the built-in voice presets."""
 
-from src.common import TextEnum
+from src.dsp_core import TextEnum
 
 
 class VoicePitch(TextEnum):
