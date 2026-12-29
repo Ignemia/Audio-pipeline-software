@@ -167,7 +167,7 @@ class DebugController(BaseApiController):
             lines = DiagnosticsConstants.TAIL_DEFAULT_LINES
             raw = params.get(DebugRouteConstants.PARAM_LINES)
             if raw is not None:
-                if not raw.isdigit():
+                if not raw.isdecimal():
                     return ServiceResult.s_Err(
                         DebugRouteConstants.MSG_LINES_INVALID, code=StatusCode.INVALID_PARAMETER
                     )

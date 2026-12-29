@@ -221,3 +221,22 @@ class TestDebugControllerApi:
             raise
         finally:
             RuntimeLog.s_Shutdown()
+
+    def test_log_tail_refuses_digits_that_are_no_number(self, tmp_path: Path) -> None:
+        """A superscript two passes str.isdigit but int() cannot read it."""
+        try:
+            controller = DebugController(
+                options=DiagnosticsOptions(True, False, tmp_path / "root"),
+                capture=None,
+                trace=None,
+                list_known_taps=frozenset,
+                get_sample_rate=lambda: 48000,
+                describe_context=dict,
+                guard=HostOriginGuard.s_Build("127.0.0.1"),
+            )
+            res = controller.m_get_log_tail({DebugRouteConstants.PARAM_LINES: "\u00b2"}, {})
+            assert res.m_get_message() == DebugRouteConstants.MSG_LINES_INVALID
+        except Exception:
+            raise
+        finally:
+            pass
