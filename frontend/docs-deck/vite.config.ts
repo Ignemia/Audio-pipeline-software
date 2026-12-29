@@ -8,7 +8,6 @@ import { DECK_TITLE } from './src/deckTitle';
 
 const DECK_DATA_DIR = resolve(__dirname, '../../docs/deck_data');
 const DECK_DATA_PREFIX = '/deck_data/';
-const DECK_OUT_DIR = resolve(__dirname, '../../docs/plans');
 
 /** Writes the deck's name into index.html. */
 function deckTitlePlugin(): Plugin {
@@ -60,8 +59,6 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: DECK_OUT_DIR,
-    emptyOutDir: false,
     rollupOptions: {
       output: {
         /** Keeps the libraries in files of their own. */
