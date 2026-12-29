@@ -31,6 +31,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
 
     __m_reader: DeadlineSocketReader | None = None
     __m_answers: HttpAnswerSender
+    __m_body: RequestBodyReader
 
     def __init__(
         self,
@@ -72,11 +73,28 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             if self.__m_reader is not None:  # set up for a connection
                 self.__m_reader.m_begin_request()
+            self.headers = self.MessageClass()  # not those of the request before
+            self.__m_body = RequestBodyReader(self)
             super().handle_one_request()
             return True
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError, TimeoutError):
             self.close_connection = True
             return False
+        finally:
+            pass
+
+    def send_response(self, code: int, message: str | None = None) -> Any:
+        """Begin an answer; one that cannot take the whole request body is the last one."""
+        try:
+            is_body_taken = self.__m_body.m_discard()
+            super().send_response(code, message)
+            if not is_body_taken:
+                self.send_header(
+                    HttpServerConstants.HEADER_CONNECTION, HttpServerConstants.CONNECTION_CLOSE
+                )
+            return True
+        except Exception:
+            raise
         finally:
             pass
 
@@ -93,7 +111,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             if route is not None:
                 category = route.m_get_category()
             started = time.perf_counter()
-            body = RequestBodyReader(self).m_read()
+            body = self.__m_body.m_read()
             entered = self.m_dependencies.m_request_gate.m_enter()
             if not entered:
                 return self.__m_answers.m_send_error(
@@ -143,7 +161,6 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         """The one gate of every API route (KD-014), then the stream, WAV file or REST answer."""
         try:
             if not self.__m_is_origin_allowed():
-                RequestBodyReader(self).m_discard()
                 return self.__m_answers.m_send_error(
                     HttpServerConstants.HTTP_FORBIDDEN,
                     HttpServerConstants.MSG_FORBIDDEN,

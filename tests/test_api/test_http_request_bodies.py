@@ -4,8 +4,11 @@ import socket
 import time
 from pathlib import Path
 
+import pytest
+
 from src.api import (
     ApiRoute,
+    ApiRouteConstants,
     ApiRouter,
     HostOriginGuard,
     HttpControlServerService,
@@ -85,6 +88,52 @@ class TestHttpRequestBodies:
             assert answer.startswith(b"HTTP/1.1 403 ")
             assert b"not allowed" in answer
             assert not seen
+        except Exception:
+            raise
+        finally:
+            server.m_stop()
+
+    @pytest.mark.parametrize("target", ["GET /", "HEAD /", "OPTIONS /", f"GET {PATH}"])
+    def test_a_body_is_not_the_next_request(self, tmp_path: Path, target: str) -> None:
+        """The request after one with an unexpected body gets its own answer."""
+        server, seen = self.c_Start(tmp_path)
+        try:
+            body = b'{"a": 1}'
+            first = f"{target} HTTP/1.1\r\nHost: {HOST}\r\nContent-Length: {len(body)}\r\n\r\n"
+            last = f"GET {PATH} HTTP/1.1\r\nHost: {HOST}\r\nConnection: close\r\n\r\n"
+            answers = self.c_Exchange(server, first.encode() + body + last.encode())
+            assert answers.count(b"HTTP/1.1 200 ") == 2, answers
+            assert answers.count(b"HTTP/1.1 ") == 2
+            assert seen
+        except Exception:
+            raise
+        finally:
+            server.m_stop()
+
+    def test_a_body_over_the_limit_is_not_the_next_request(self, tmp_path: Path) -> None:
+        """The refusal takes the whole body with it, so the connection stays usable."""
+        server, seen = self.c_Start(tmp_path)
+        try:
+            size = ApiRouteConstants.MAX_BODY_BYTES + 100_000
+            first = f"PUT {PATH} HTTP/1.1\r\nHost: {HOST}\r\nContent-Length: {size}\r\n\r\n"
+            last = f"GET {PATH} HTTP/1.1\r\nHost: {HOST}\r\nConnection: close\r\n\r\n"
+            answers = self.c_Exchange(server, first.encode() + b"x" * size, last.encode())
+            assert answers.startswith(b"HTTP/1.1 400 ")
+            assert answers.count(b"HTTP/1.1 ") == 2 and b"HTTP/1.1 200 " in answers
+            assert len(seen) == 1
+        except Exception:
+            raise
+        finally:
+            server.m_stop()
+
+    def test_a_body_without_a_known_end_ends_the_connection(self, tmp_path: Path) -> None:
+        """Chunks are not read, so nothing after them may count as a request."""
+        server, _seen = self.c_Start(tmp_path)
+        try:
+            first = f"PUT {PATH} HTTP/1.1\r\nHost: {HOST}\r\nTransfer-Encoding: chunked\r\n\r\n"
+            answer = self.c_Exchange(server, first.encode())  # returns only when it is closed
+            assert answer.count(b"HTTP/1.1 ") == 1
+            assert b"\r\nConnection: close\r\n" in answer
         except Exception:
             raise
         finally:

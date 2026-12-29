@@ -38,6 +38,8 @@ class StandardsConfig:
                 "handle_one_request",
                 "setup",
                 "log_message",
+                "send_response",
+                "headers",
                 "rfile",
                 "close_connection",
             }
