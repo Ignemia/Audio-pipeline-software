@@ -66,6 +66,7 @@ class TestDspHealthApi:
         finally:
             h.m_shutdown()
 
+    @pytest.mark.expects_node_faults
     def test_failing_compressor_is_reported_bypassed_and_recovers_on_param_update(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

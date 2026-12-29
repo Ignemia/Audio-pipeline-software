@@ -56,6 +56,7 @@ class TestNodeHelperFailures:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     @pytest.mark.parametrize(
         ("owner", "helper"),
         [

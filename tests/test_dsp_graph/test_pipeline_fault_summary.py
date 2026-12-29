@@ -1,6 +1,7 @@
 """Pipeline fault summary test: audio keeps flowing and faulted nodes are summarized."""
 
 import numpy as np
+import pytest
 
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -12,6 +13,7 @@ from tests.test_dsp_core.utils import Dsp_Fault_Tone
 class TestPipelineFaultSummary:
     """The pipeline keeps flowing and reports faulted nodes."""
 
+    @pytest.mark.expects_node_faults
     def test_pipeline_block_survives_a_failing_node_and_summarises_it(self) -> None:
         """Verify AudioPipelineService contains failing node and reports fault summary."""
         try:

@@ -3,6 +3,8 @@
 from itertools import pairwise
 from unittest.mock import create_autospec
 
+import pytest
+
 from src.app import ChainDelayReporter, VoiceDelayReporter
 from src.audio import AudioEngineService
 from src.dsp_core import AudioNode, ServiceResult
@@ -84,6 +86,7 @@ class TestChainDelayReporter:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_a_tripped_node_does_not_count(self) -> None:
         """The breaker passes the sound on undelayed."""
         try:
@@ -97,6 +100,7 @@ class TestChainDelayReporter:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_a_tripped_speech_gate_still_counts(self) -> None:
         """Its fault output stays in the lookahead line, so the voice stays late."""
         try:

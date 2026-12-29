@@ -10,6 +10,7 @@ from src.audio.loopback_reference_service import loopback_reference_service
 from src.diagnostics import DiagnosticsConstants
 from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator
 from tests.support.mock_loopback_factory import MockLoopbackFactory
+from tests.support.node_fault_watch import NodeFaultWatch
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -61,3 +62,24 @@ def Guard_Real_Model_Assets() -> Iterator[None]:
             if before is None:
                 path.unlink(missing_ok=True)
             pytest.fail(f"A test modified the real model file {path}; use tmp_path model paths")
+
+
+@pytest.fixture(autouse=True)
+def Fail_On_Node_Faults(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Fail a test in which a node could not process a block, unless it is marked for that.
+
+    AudioNode.m_process catches every error and hands back its input, which is finite, free of
+    clicks and at the right level: without this check a node that never works passes most tests.
+    """
+    watch = NodeFaultWatch()
+    patch = pytest.MonkeyPatch()
+    try:
+        watch.m_install(patch)
+        yield
+        failures = watch.m_get_failures()
+        if failures and request.node.get_closest_marker(NodeFaultWatch.MARKER) is None:
+            pytest.fail(f"{len(failures)} blocks failed in a node, the first with {failures[0]}")
+    except Exception:
+        raise
+    finally:
+        patch.undo()

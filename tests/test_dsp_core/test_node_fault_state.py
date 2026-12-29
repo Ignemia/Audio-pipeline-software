@@ -1,5 +1,7 @@
 """Unit tests for NodeFaultState circuit breaker state transitions."""
 
+import pytest
+
 from src.dsp_core import NodeFaultConstants, NodeFaultState
 from tests.support.fault_test_constants import FaultTestConstants
 
@@ -7,6 +9,7 @@ from tests.support.fault_test_constants import FaultTestConstants
 class TestNodeFaultState:
     """The breaker alone."""
 
+    @pytest.mark.expects_node_faults
     def test_trips_at_limit_and_counts_totals(self) -> None:
         """Verify breaker trips exactly after failure limit is reached."""
         try:
@@ -22,6 +25,7 @@ class TestNodeFaultState:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_success_resets_the_consecutive_run(self) -> None:
         """Verify m_record_success clears consecutive failure count without clearing totals."""
         try:
@@ -37,6 +41,7 @@ class TestNodeFaultState:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_param_version_change_rearms_half_open(self) -> None:
         """Verify bumping param_version triggers half-open trial execution."""
         try:
@@ -52,6 +57,7 @@ class TestNodeFaultState:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_error_text_is_one_bounded_line(self) -> None:
         """Verify captured error messages are single-line and bounded in length."""
         try:

@@ -3,6 +3,7 @@
 from typing import Any
 
 import numpy as np
+import pytest
 
 from src.dsp_core import BypassAction, HardBypassSwitch
 from src.dsp_math import BypassCrossfader
@@ -67,6 +68,7 @@ class TestBypassTransitionContract:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_t_byp_11_fault_during_blend_cancels_it(self) -> None:
         """T-BYP-11: a node that fails while blending out falls back and is not called again."""
         try:
@@ -84,6 +86,7 @@ class TestBypassTransitionContract:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_t_byp_12_resume_keeps_the_breaker_half_open(self) -> None:
         """T-BYP-12: off and on gives a tripped node one trial block, not a closed breaker."""
         try:
@@ -143,6 +146,7 @@ class TestBypassTransitionContract:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_a_single_failure_costs_one_block(self) -> None:
         """A node that fails once is passed through for that block and works in the next."""
         try:
@@ -160,6 +164,7 @@ class TestBypassTransitionContract:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_a_tripped_node_that_recovers_processes_again(self) -> None:
         """A parameter change re-arms the breaker; a clean block closes it completely."""
         try:

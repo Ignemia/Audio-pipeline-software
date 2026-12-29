@@ -105,6 +105,7 @@ class TestRunnerErrorExitCodes:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_node_that_crashes_is_a_processing_error(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:

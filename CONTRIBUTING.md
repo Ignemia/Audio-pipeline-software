@@ -68,6 +68,7 @@ CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift chec
 - Use `SampleAudio` from `tests/support/sample_audio/` for the real recording instead of reading the WAV directly.
 - Never let a test write into the real `assets/models/` (the Silero model): give `ModelDownloadService` / `SpeechGateApiWiring` a `tmp_path` model path. The session fixture `Guard_Real_Model_Assets` in `tests/conftest.py` fails the run when the real file changes.
 - ResonantVAD-CNN tooling tests (`tests/test_tools/`) skip the torch cases in the normal venv. Run them in the training venv: `py -m venv .venv-train; .venv-train\Scripts\pip install -r requirements-training.txt pytest; .venv-train\Scripts\python -m pytest tests/test_tools` (details in `tools/vad_training/README.md`).
+- A node that fails in a block hands its input back, which looks like clean audio. `Fail_On_Node_Faults` in `tests/conftest.py` therefore fails every test in which a node failed; mark a test that makes a node fail with `@pytest.mark.expects_node_faults`.
 - Respect the architecture tests in `tests/architecture/` (library import rules, one class per file, no node-to-node imports).
 - Ensure tests verify edge cases:
   - Feeding completely silent input (`np.zeros`).

@@ -15,6 +15,7 @@ from tests.support.monitor_spy import MonitorSpy
 class TestEngineFaultContainment:
     """Fail-over output keeps monitor, recorder and telemetry fed; health reports the fault."""
 
+    @pytest.mark.expects_node_faults
     def test_failing_node_degrades_but_audio_keeps_flowing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -54,6 +55,7 @@ class TestEngineFaultContainment:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_parameter_update_rearms_a_recovered_node(self, tmp_path: Path) -> None:
         """Verify parameter edit clears bypass state once node stops failing."""
         try:

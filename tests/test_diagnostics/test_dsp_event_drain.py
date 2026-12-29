@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from src.diagnostics import DspEventDrain, RuntimeLog, RuntimeLogTailReader
 from src.dsp_core import DspEventCode, DspEventRing, DspLog
@@ -25,6 +26,7 @@ class TestDspEventDrain:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_node_exception_reaches_log_with_full_traceback(self, tmp_path: Path) -> None:
         """A raising node yields an ERROR with its traceback, then a breaker-trip entry."""
         try:

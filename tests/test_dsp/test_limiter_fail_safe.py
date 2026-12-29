@@ -11,6 +11,7 @@ from tests.support.fault_test_constants import FaultTestConstants
 class TestLimiterFailSafe:
     """A faulted limiter must clamp, never pass unprotected peaks or NaN."""
 
+    @pytest.mark.expects_node_faults
     def test_faulted_limiter_output_is_finite_and_within_full_scale(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -47,6 +48,7 @@ class TestLimiterFailSafe:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_reported_safety_failure_engages_fail_safe_and_is_counted(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

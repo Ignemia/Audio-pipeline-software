@@ -16,6 +16,7 @@ markers = [
     "smoke: fast per-module checks on the real vocal sample",
     "integration: multi-module end-to-end checks on the real vocal sample",
     "validation: gate open/close timing vs labelled speech segments",
+    "expects_node_faults: the test makes a node fail; every other test fails when one does",
 ]
 
 [tool.ruff]

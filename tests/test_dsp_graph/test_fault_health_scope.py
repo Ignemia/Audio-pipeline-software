@@ -47,6 +47,7 @@ class TestFaultHealthScope:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     @pytest.mark.parametrize("node_id", ReviewFixConstants.RESET_NODE_IDS)
     def test_reset_closes_the_breaker(self, node_id: str, monkeypatch: pytest.MonkeyPatch) -> None:
         """Verify m_reset of the io and AEC nodes closes a tripped circuit breaker."""
@@ -64,6 +65,7 @@ class TestFaultHealthScope:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_disabled_node_is_history_not_degradation(self) -> None:
         """Verify a tripped node that is disabled is neither bypassed nor failing."""
         try:
@@ -83,6 +85,7 @@ class TestFaultHealthScope:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_audition_clone_faults_are_reported_while_auditioned(self) -> None:
         """Verify a faulting solo clone shows as '<id> (audition)' until audition ends."""
         try:
@@ -118,6 +121,7 @@ class TestFaultHealthScope:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_tripped_node_removed_from_the_chain_stops_degrading_health(self) -> None:
         """Verify a tripped node outside the active chain is history, not degradation."""
         try:

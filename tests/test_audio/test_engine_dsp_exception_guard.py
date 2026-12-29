@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from src.dsp_core import NodeFaultConstants
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.engine_stack import EngineStack
@@ -10,6 +12,7 @@ from tests.support.engine_stack import EngineStack
 class TestEngineDspExceptionGuard:
     """A node exception skips that block and is counted; it never ends audio."""
 
+    @pytest.mark.expects_node_faults
     def test_failing_blocks_are_counted_and_audio_resumes(self, tmp_path: Path) -> None:
         """Verify transient DSP failures increment counters and keep worker alive."""
         try:

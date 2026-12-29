@@ -58,6 +58,7 @@ class TestOutputFailSafe:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_virtual_output_keeps_the_output_cap(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Verify a failing gain stage still leaves the outputCap enforced."""
         try:
@@ -70,6 +71,7 @@ class TestOutputFailSafe:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     @pytest.mark.parametrize("factory", [VirtualOutputNode, MicInputNode])
     def test_fallback_is_never_louder_than_the_attenuation_setting(
         self, factory: Callable[[], AudioNode], monkeypatch: pytest.MonkeyPatch
@@ -85,6 +87,7 @@ class TestOutputFailSafe:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     @pytest.mark.parametrize("factory", [VirtualOutputNode, MicInputNode])
     def test_a_buffer_that_cannot_grow_is_a_fault(
         self, factory: Callable[[], AudioNode], monkeypatch: pytest.MonkeyPatch
@@ -107,6 +110,7 @@ class TestOutputFailSafe:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_a_compressor_buffer_that_cannot_grow_is_counted(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -121,6 +125,7 @@ class TestOutputFailSafe:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_limiter_fallback_clamps_a_block_larger_than_its_scratch(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
