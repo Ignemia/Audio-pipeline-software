@@ -55,7 +55,9 @@ class PinnedModelFetcher:
             if licence.m_is_err():
                 return ServiceResult.s_Err(licence.m_get_message(), StatusCode.ERROR, "")
             model = Path(dest_dir) / spec.m_file_name
-            fetched = self.__m_fetcher.m_fetch(spec.m_url, spec.m_sha256, model)
+            fetched = self.__m_fetcher.m_fetch(
+                spec.m_url, spec.m_sha256, model, spec.m_size_bytes
+            )
             if fetched.m_is_err():
                 return fetched
             return ServiceResult.s_Ok(str(model), self.MSG_OK)
@@ -70,7 +72,9 @@ class PinnedModelFetcher:
         """Download, verify and write the model; nothing is written on a hash mismatch."""
         try:
             model = Path(dest_dir) / spec.m_file_name
-            fetched = self.__m_fetcher.m_fetch(spec.m_url, spec.m_sha256, model)
+            fetched = self.__m_fetcher.m_fetch(
+                spec.m_url, spec.m_sha256, model, spec.m_size_bytes
+            )
             if fetched.m_is_err():
                 return fetched
             text = PinnedModelFetcher.c_LicensePath(spec, dest_dir)

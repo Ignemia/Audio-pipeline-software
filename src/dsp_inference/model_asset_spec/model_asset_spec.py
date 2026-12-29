@@ -73,6 +73,16 @@ class ModelAssetSpec:
             pass
 
     @property
+    def m_size_bytes(self) -> int:
+        """Size of the file."""
+        try:
+            return self.__m_size_bytes
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    @property
     def m_license_url(self) -> str:
         """Licence text saved next to the model."""
         try:

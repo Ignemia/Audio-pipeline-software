@@ -1,6 +1,8 @@
 """Atomic files, fingerprints, checked downloads and the command line of the tools."""
 
 import hashlib
+import io
+import itertools
 import os
 import sys
 from pathlib import Path
@@ -170,6 +172,21 @@ class TestFilesAndCommands:
             assert (tmp_path / "licence").read_bytes() == PAYLOAD
             assert not (tmp_path / "bad.bin").exists()
             assert not (tmp_path / "forgotten.bin").exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_download_has_a_limit_in_size_and_time(self) -> None:
+        """More than the known size, or a source that drips, ends the download."""
+        try:
+            read = VerifiedFileFetcher.s_ReadLimited
+            assert read(io.BytesIO(PAYLOAD), len(PAYLOAD)) == PAYLOAD
+            with pytest.raises(OSError, match="more than"):
+                read(io.BytesIO(PAYLOAD), len(PAYLOAD) - 1)
+            hours = itertools.count(0.0, 3600.0)
+            with pytest.raises(OSError, match="not complete"):
+                read(io.BytesIO(PAYLOAD), len(PAYLOAD), lambda: next(hours))
         except Exception:
             raise
         finally:
