@@ -9,6 +9,7 @@ from ctypes import wintypes
 from src.app.enums import GameWarningAction
 from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_painter import GameWarningPainter
+from src.win32 import WindowMessage
 
 
 class GameWarningMessageHandler:
@@ -16,15 +17,6 @@ class GameWarningMessageHandler:
 
     FIRST_BUTTON_ID: int = 100
     WINDOW_PROCEDURE_INDEX: int = -4
-    MESSAGE_DESTROY: int = 0x0002
-    MESSAGE_PAINT: int = 0x000F
-    MESSAGE_CLOSE: int = 0x0010
-    MESSAGE_ERASE: int = 0x0014
-    MESSAGE_SET_CURSOR: int = 0x0020
-    MESSAGE_MOUSE_ACTIVATE: int = 0x0021
-    MESSAGE_COMMAND: int = 0x0111
-    MESSAGE_TIMER: int = 0x0113
-    MESSAGE_MOUSE_UP: int = 0x0202
     CLICK_WITHOUT_FOCUS: int = 3
     ARROW_CURSOR: int = 32512
     HAND_CURSOR: int = 32649
@@ -186,26 +178,26 @@ class GameWarningMessageHandler:
     def m_handle(self, target: int, message: int, value: int, extra: int) -> int:
         """Drawing, mouse, countdown and closing; the rest is standard behaviour."""
         try:
-            if message == self.MESSAGE_PAINT:
+            if message == WindowMessage.PAINT:
                 return self.__m_paint(target)
-            if message == self.MESSAGE_ERASE:
+            if message == WindowMessage.ERASE_BACKGROUND:
                 return 1
-            if message == self.MESSAGE_TIMER:
+            if message == WindowMessage.TIMER:
                 return self.m_refresh()
-            if message == self.MESSAGE_SET_CURSOR:
+            if message == WindowMessage.SET_CURSOR:
                 return self.__m_set_cursor()
-            if message == self.MESSAGE_MOUSE_ACTIVATE:
+            if message == WindowMessage.MOUSE_ACTIVATE:
                 return self.CLICK_WITHOUT_FOCUS
-            if message == self.MESSAGE_MOUSE_UP:
+            if message == WindowMessage.MOUSE_UP:
                 x, y = extra & 0xFFFF, extra >> 16 & 0xFFFF
                 return self.m_choose(self.__m_painter.m_find_button(x, y))
-            if message == self.MESSAGE_COMMAND:
+            if message == WindowMessage.COMMAND:
                 return self.m_choose(self.__m_find_command(value & 0xFFFF))
             user, pointer = self.__m_user, ctypes.c_void_p
-            if message == self.MESSAGE_CLOSE:
+            if message == WindowMessage.CLOSE:
                 user.DestroyWindow(pointer(target))
                 return 0
-            if message == self.MESSAGE_DESTROY:
+            if message == WindowMessage.DESTROY:
                 user.PostQuitMessage(0)
                 return 0
             return int(user.CallWindowProcW(self.__m_standard, target, message, value, extra))

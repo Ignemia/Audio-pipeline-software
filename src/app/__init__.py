@@ -24,7 +24,6 @@ from src.app.game_warning_policy import GameWarningPolicy
 from src.app.game_warning_service import GameWarningService
 from src.app.game_warning_theme_constants import GameWarningThemeConstants
 from src.app.game_warning_window import GameWarningWindow
-from src.app.global_hotkey_listener import GlobalHotkeyListener
 from src.app.i_game_warning_window import IGameWarningWindow
 from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
@@ -69,7 +68,6 @@ __all__ = [
     "GameWarningPolicy",
     "GameWarningService",
     "GameWarningWindow",
-    "GlobalHotkeyListener",
     "IGameWarningWindow",
     "RunningGameDetector",
     "GameSessionState",

@@ -7,7 +7,8 @@ from functools import partial
 
 import pytest
 
-from src.app import GameWarningButton, GameWarningConstants, GlobalHotkeyListener
+from src.app import GameWarningButton, GameWarningConstants
+from src.win32 import GlobalHotkeyListener, WindowMessage
 from tests.support.fake_hotkey_library import FakeHotkeyLibrary
 
 
@@ -34,14 +35,17 @@ class TestGlobalHotkeyListener:
             return True
 
         listener = GlobalHotkeyListener(
-            GameWarningButton.HOTKEY_MODIFIERS, {key: partial(record, key) for key in keys}
+            GameWarningButton.HOTKEY_MODIFIERS,
+            {key: partial(record, key) for key in keys},
+            GameWarningConstants.HOTKEY_THREAD_NAME,
+            GameWarningConstants.HOTKEY_READY_TIMEOUT_S,
         )
         try:
             assert listener.m_start()
             modifiers = GameWarningButton.HOTKEY_MODIFIERS
             assert fake.m_registered == [(key, modifiers, key) for key in keys]
             fake.m_post(self.OTHER_MESSAGE, keys[1])
-            fake.m_post(GlobalHotkeyListener.MESSAGE_HOTKEY, keys[1])
+            fake.m_post(WindowMessage.HOTKEY, keys[1])
             assert smaller_ran.wait(10.0)
             threads = [
                 thread

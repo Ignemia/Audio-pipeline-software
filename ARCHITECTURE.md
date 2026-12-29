@@ -428,7 +428,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 | :--- | :--- | :--- |
 | `src/dsp_core` | Contracts (`AudioNode` with its guarded `m_process()` template + `m_apply_parameter_batch()`, `ServiceResult`, `StatusCode`, `FloatParamSpec`, bypass contract `IBypassTransition` / `BypassAction` / `HardBypassSwitch`, capability interfaces `ICalibratable` / `ILoopbackConsumer` / `IReferenceAwareNode`), fault containment (`NodeFaultState`, `NodeFaultConstants`, `DspErrorText`), `NodeRegistry`, `NodeIds`, `NodeMeta` | nothing |
 | `src/common` | General helpers without any audio in them: `WorkerThread` (one background thread that can be stopped and started without ever running twice; use it for every new background loop), `TextEnum` (options read from text), `RuntimeEnvironmentMode` (full or test environment, in `enums.py`), `JsonNumber` (strict numbers from requests and files), `PresetCatalog` (preset lookup), `AtomicFileWriter`, `FileDigest`, `FileDigestCache`, `VerifiedFileFetcher` (download with a pinned SHA-256), `VisibleCommandRunner` and `ServiceActionCli` for the tools, `NodeIdNormalizer`, `RepositoryRoot` | `dsp_core` |
-| `src/win32` | Windows calls through ctypes: `ComMethodCaller`, `GuidStruct`, `WindowsComApartmentScope`, `ProcessHandle`, `AudioThreadPriority`, the DXGI and D3DKMT structures, `GraphicsKernel`, `NamedEvent`. Importing it is safe on every system | `dsp_core` |
+| `src/win32` | Windows calls through ctypes: `ComMethodCaller`, `GuidStruct`, `WindowsComApartmentScope`, `ProcessHandle`, `AudioThreadPriority`, `ForegroundWindow`, `GlobalHotkeyListener`, `WindowMessage`, the DXGI and D3DKMT structures, `GraphicsKernel`, `NamedEvent`. Importing it is safe on every system | `dsp_core` |
 | `src/dsp_math` | Constants, dB and time-constant conversion, `SampleSanitizer`, `LevelMeter`, `OnePoleSmoother.s_Blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `ScratchBufferSet`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader` with a linear or raised-cosine curve), `SwitchableSosFilter` (base of the detector filters in the gate and compressor), click-free node bypass (`BypassCrossfader`), and parts for heavy filters: `DryWetMixer` (click-free mix when the processed signal comes late), `SilenceSleepController` (rest while only silence arrives), `LateHopMonitor` (compute times and misses). For the equalizer: curve interpolators (`ICurveInterpolator`, `CurveInterpolatorFactory`), `EqGainFitter`, `EqSectionDesigner`, `SosResponseEvaluator`. For dynamics: `SoftKneeCurve` (soft-knee gain reduction). For the spectrum: `BandPowerAnalyzer`, `BlendedBandAnalyzer`, `DecayBallistics` | `dsp_core` |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`), `FaultFallbackStage` | `dsp_core`, `dsp_math` |
 | `src/dsp_inference` | Model inference shared by nodes: `OnnxSessionHost` (CPU or DirectML), pinned model files (`ModelAssetCatalog`, `ModelAssetLocator`, `PinnedModelFetcher`), graphics adapter detection (`GpuAdapterProbe`), and the separate Inworld process (`SharedHopChannel`, `InworldHopHandler`, `InworldRuntimeLocator` with `IInworldRuntimeLocator` and `InworldRuntimeState`; `DelayedHopHandler` holds what the CUDA and Mac handlers share). It must load without SciPy, because the Inworld process has none, so `dsp_math` is out of bounds | `dsp_core`, `common`, `win32` |
@@ -597,10 +597,10 @@ simply-voice/
     ├── common/                 # one class per directory (12): General helpers without audio: threads, files, downloads, tool commands
     │   atomic_file_writer, file_digest, file_digest_cache, json_number, node_id_normalizer, periodic_worker, preset_catalog, repository_root,
     │   service_action_cli, verified_file_fetcher, visible_command_runner, worker_thread
-    ├── win32/                  # one class per directory (12): Windows calls through ctypes; safe to import on every system
+    ├── win32/                  # one class per directory (14): Windows calls through ctypes; safe to import on every system
     │   audio_thread_priority, com_guard_constants, com_method_caller, com_task_memory, d3dkmt_open_adapter_struct,
-    │   d3dkmt_query_adapter_struct, dxgi_adapter_desc_struct, graphics_kernel, guid_struct,
-    │   named_event, process_handle, windows_com_apartment_scope
+    │   d3dkmt_query_adapter_struct, dxgi_adapter_desc_struct, foreground_window, global_hotkey_listener,
+    │   graphics_kernel, guid_struct, named_event, process_handle, windows_com_apartment_scope
     ├── dsp_output_controls/    # one class per directory (12): level stages behind ILevelStage: gain, ceiling cap, headroom meter and safety limiter
     │   ceiling_cap, fault_fallback_stage, gain_stage, gain_stage_config, geometry_fade_sequencer, headroom_meter, i_level_stage,
     │   level_stage_constants, limiter_geometry_coordinator, limiter_scratch_bank, safety_limiter,
@@ -673,14 +673,14 @@ simply-voice/
     ├── hardware/, scripting/, mcp/  # placeholders that hold only package information (planned: profiler,
     │                           #   sandbox API, MCP server): hardware_package_info/, scripting_package_info/,
     │                           #   mcp_package_info/
-    ├── app/                    # one class per directory (34): composition root, API wiring, start reports, denoise supervisor, app restart, game warning, global hotkeys
+    ├── app/                    # one class per directory (33): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, console_notice, default_pipeline_catalog, denoise_api_wiring,
     │   denoise_node_lookup, denoise_supervisor,
     │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_button, game_warning_constants,
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
     │   game_warning_theme_constants,
-    │   game_warning_window, global_hotkey_listener, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
+    │   game_warning_window, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   running_game_detector, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   voice_delay_reporter
     ├── config/                 # one class per directory (62):

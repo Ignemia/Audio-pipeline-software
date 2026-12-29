@@ -12,8 +12,8 @@ from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_message_handler import GameWarningMessageHandler
 from src.app.game_warning_painter import GameWarningPainter
 from src.app.game_warning_theme_constants import GameWarningThemeConstants
-from src.app.global_hotkey_listener import GlobalHotkeyListener
 from src.dsp_core import ServiceResult, StatusCode
+from src.win32 import GlobalHotkeyListener, WindowMessage
 
 
 class GameWarningWindow:
@@ -69,7 +69,7 @@ class GameWarningWindow:
         try:
             window = self.__m_window
             self.__m_window = 0
-            close = GameWarningMessageHandler.MESSAGE_CLOSE
+            close = WindowMessage.CLOSE
             return bool(window) and self.__m_post(window, close, 0)
         except Exception:
             return False
@@ -107,6 +107,8 @@ class GameWarningWindow:
                     button.m_get_key_code(): self.__m_make_command(window, index)
                     for index, button in enumerate(GameWarningConstants.BUTTONS)
                 },
+                GameWarningConstants.HOTKEY_THREAD_NAME,
+                GameWarningConstants.HOTKEY_READY_TIMEOUT_S,
             )
             hotkeys.m_start()
             user.SetTimer(ctypes.c_void_p(window), 1, GameWarningConstants.TIMER_MS, None)
@@ -133,7 +135,7 @@ class GameWarningWindow:
         """A hotkey does what a click on its button does."""
         try:
             button = GameWarningMessageHandler.FIRST_BUTTON_ID + index
-            command = GameWarningMessageHandler.MESSAGE_COMMAND
+            command = WindowMessage.COMMAND
             return lambda: self.__m_post(window, command, button)
         except Exception as exc:
             raise RuntimeError(f"Warning hotkey failed: {exc}") from exc

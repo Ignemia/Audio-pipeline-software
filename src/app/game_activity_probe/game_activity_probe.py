@@ -1,20 +1,14 @@
 """Windows check for a running game: full-screen programs and Steam's own record."""
 
 import ctypes
-import os
 import sys
-from ctypes import wintypes
 
 from src.app.game_warning_constants import GameWarningConstants
-from src.win32 import ProcessHandle
+from src.win32 import ForegroundWindow, ProcessHandle
 
 
 class GameActivityProbe:
     """Finds a game once, then follows its process, so Alt+Tab does not end the session."""
-
-    MONITOR_NEAREST: int = 2
-    STYLE_INDEX: int = -16
-    STYLE_CAPTION: int = 0x00C00000
 
     def __init__(self) -> None:
         """Start without a known game."""
@@ -59,57 +53,6 @@ class GameActivityProbe:
             pass
 
     @staticmethod
-    def c_CoversMonitor(window: int) -> bool:
-        """Return True for a borderless window as large as its screen."""
-        try:
-            if sys.platform != "win32":
-                return False
-            user = ctypes.WinDLL("user32")
-            user.MonitorFromWindow.restype = ctypes.c_void_p
-            style = user.GetWindowLongW(ctypes.c_void_p(window), GameActivityProbe.STYLE_INDEX)
-            if style & GameActivityProbe.STYLE_CAPTION == GameActivityProbe.STYLE_CAPTION:
-                return False
-            area = wintypes.RECT()
-            # MONITORINFO: size, monitor RECT, work RECT, flags
-            info = (ctypes.c_long * 10)()
-            info[0] = ctypes.sizeof(info)
-            screen = wintypes.RECT.from_buffer(info, ctypes.sizeof(ctypes.c_long))  # monitor RECT
-            monitor = user.MonitorFromWindow(
-                ctypes.c_void_p(window), GameActivityProbe.MONITOR_NEAREST
-            )
-            if not user.GetWindowRect(ctypes.c_void_p(window), ctypes.byref(area)):
-                return False
-            if not user.GetMonitorInfoW(ctypes.c_void_p(monitor), ctypes.byref(info)):
-                return False
-            covers_left_top = area.left <= screen.left and area.top <= screen.top
-            return covers_left_top and area.right >= screen.right and area.bottom >= screen.bottom
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @staticmethod
-    def c_ForegroundWindow() -> tuple[int, int]:
-        """Return the window in front and its process id; (0, 0) for none or our own."""
-        try:
-            if sys.platform != "win32":
-                return 0, 0
-            user = ctypes.WinDLL("user32")
-            user.GetForegroundWindow.restype = ctypes.c_void_p
-            window = user.GetForegroundWindow()
-            if not window:
-                return 0, 0
-            pid = ctypes.c_ulong(0)
-            user.GetWindowThreadProcessId(ctypes.c_void_p(window), ctypes.byref(pid))
-            if pid.value in (0, os.getpid()):
-                return 0, 0
-            return int(window), pid.value
-        except Exception:
-            return 0, 0
-        finally:
-            pass
-
-    @staticmethod
     def c_IsExclusiveFullScreen() -> bool:
         """Return True while Windows reports a program that owns the whole screen (Direct3D)."""
         try:
@@ -124,18 +67,15 @@ class GameActivityProbe:
             pass
 
     @staticmethod
-    def c_IsBorderlessGame(window: int, pid: int) -> bool:
+    def c_IsBorderlessGame(window: ForegroundWindow) -> bool:
         """Return True for a borderless full-screen window that is not a known non-game."""
         try:
-            if sys.platform != "win32":
+            class_name = window.m_get_class_name().lower()
+            if class_name in GameWarningConstants.IGNORED_WINDOW_CLASSES:
                 return False
-            name = ctypes.create_unicode_buffer(256)
-            ctypes.WinDLL("user32").GetClassNameW(ctypes.c_void_p(window), name, 256)
-            if name.value.lower() in GameWarningConstants.IGNORED_WINDOW_CLASSES:
+            if not window.m_is_covering_screen():
                 return False
-            if not GameActivityProbe.c_CoversMonitor(window):
-                return False
-            with ProcessHandle(pid) as program:
+            with ProcessHandle(window.m_get_process_id()) as program:
                 return program.m_get_program_name() not in GameWarningConstants.IGNORED_PROGRAMS
         except Exception:
             return False
@@ -146,14 +86,14 @@ class GameActivityProbe:
     def c_FindFullScreenProcess() -> int:
         """Return the process id of a full-screen game in front, or 0."""
         try:
-            window, pid = GameActivityProbe.c_ForegroundWindow()
-            if not window:
+            front = ForegroundWindow.s_Find()
+            if front is None:
                 return 0
             is_game = (
                 GameActivityProbe.c_IsExclusiveFullScreen()
-                or GameActivityProbe.c_IsBorderlessGame(window, pid)
+                or GameActivityProbe.c_IsBorderlessGame(front)
             )
-            return pid if is_game else 0
+            return front.m_get_process_id() if is_game else 0
         except Exception:
             return 0
         finally:

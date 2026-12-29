@@ -7,6 +7,9 @@ from src.win32.com_task_memory import ComTaskMemory
 from src.win32.d3dkmt_open_adapter_struct import D3dkmtOpenAdapterStruct
 from src.win32.d3dkmt_query_adapter_struct import D3dkmtQueryAdapterStruct
 from src.win32.dxgi_adapter_desc_struct import DxgiAdapterDescStruct
+from src.win32.enums import WindowMessage
+from src.win32.foreground_window import ForegroundWindow
+from src.win32.global_hotkey_listener import GlobalHotkeyListener
 from src.win32.graphics_kernel import GraphicsKernel
 from src.win32.guid_struct import GuidStruct
 from src.win32.named_event import NamedEvent
@@ -22,9 +25,12 @@ __all__ = [
     "D3dkmtOpenAdapterStruct",
     "D3dkmtQueryAdapterStruct",
     "DxgiAdapterDescStruct",
+    "ForegroundWindow",
+    "GlobalHotkeyListener",
     "GraphicsKernel",
     "GuidStruct",
     "NamedEvent",
     "ProcessHandle",
+    "WindowMessage",
     "WindowsComApartmentScope",
 ]

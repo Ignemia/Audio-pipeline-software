@@ -13,8 +13,8 @@ from src.app import (
     GameWarningPainter,
     GameWarningThemeConstants,
     GameWarningWindow,
-    GlobalHotkeyListener,
 )
+from src.win32 import GlobalHotkeyListener
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="native Windows window")
