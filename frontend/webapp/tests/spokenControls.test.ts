@@ -52,6 +52,14 @@ test('a lock button keeps its name and says whether it is on', async () => {
   }
 });
 
+test('the buttons of the title bar are named after the size they set', async () => {
+  const { default: RaAppTitleBar } = await import('../src/components/RaAppTitleBar.vue');
+  const buttons = mountComponent(RaAppTitleBar, { isTestEnv: false }).page.findAll('button');
+  const names = ['Small window', 'Large window', 'Normal size'];
+  assert.deepEqual(buttons.map((button) => button.attr('aria-label')), names);
+  assert.deepEqual(buttons.map((button) => button.attr('title')), names);
+});
+
 test('"Lock gain" also locks the faders and number boxes of the bands', async () => {
   for (const lockVertical of [false, true]) {
     const { page } = await openPanel('eq', false, { lockVertical });
