@@ -18,7 +18,9 @@ class LauncherConstants:
     FLAG_HTTP_HOST: str = "--http-host"
     DEST_HTTP_HOST: str = "http_host"
     HELP_HTTP_HOST: str = (
-        f"Host network interface for HTTP Server (default: {HttpServerConstants.DEFAULT_HOST})"
+        f"Host network interface for HTTP Server (default: {HttpServerConstants.DEFAULT_HOST}). "
+        "Any other address lets everyone in that network listen to the microphone, load "
+        "recordings and change settings"
     )
     FLAG_HEADLESS_SHORT: str = "-hl"
     FLAG_HEADLESS: str = "--headless"
@@ -81,8 +83,9 @@ class LauncherConstants:
         "  - development machines only; never use during a live broadcast or call"
     )
     MSG_WILDCARD_HOSTS: str = (
-        "Bound to all interfaces: the live telemetry stream and /api/debug accept only the Host "
-        "names {hosts} (pass " + FLAG_HTTP_HOST + " <ip> to allow one more)."
+        "Bound to all interfaces: everyone in the network can listen to the microphone, load "
+        "recordings and change settings. The live telemetry stream and /api/debug check the Host "
+        "name ({hosts}; " + FLAG_HTTP_HOST + " <ip> allows one more), which keeps nobody out."
     )
     MSG_DEV_LOG: str = "Runtime log (--dev, every severity): {logs_dir}"
     MAIN_LOOP_WAIT_S: float = 0.1
