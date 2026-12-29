@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from src.app.app_restart_constants import AppRestartConstants
 from src.app.denoise_node_lookup import DenoiseNodeLookup
+from src.app.first_error_log import FirstErrorLog
 from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_service import GameWarningService
 from src.app.model_change_restarter import ModelChangeRestarter
@@ -30,6 +31,7 @@ class DenoiseSupervisor:
             self.__m_restarter: ModelChangeRestarter = restarter
             self.__m_warning: GameWarningService = warning
             self.__m_is_running: Callable[[], bool] = is_running
+            self.__m_errors: FirstErrorLog = FirstErrorLog()
             self.__m_thread: PeriodicWorker = PeriodicWorker(
                 AppRestartConstants.SUPERVISOR_THREAD_NAME,
                 GameWarningConstants.POLL_INTERVAL_S,
@@ -75,7 +77,8 @@ class DenoiseSupervisor:
         try:
             self.__m_watch_game()
             return self.__m_restarter.m_restart_for_new_choice()
-        except Exception:
+        except Exception as exc:
+            self.__m_errors.m_report("The denoise supervisor failed to look", exc)
             return False
         finally:
             pass
@@ -86,7 +89,8 @@ class DenoiseSupervisor:
             if self.__m_nodes.m_get_engine_id() is None:
                 return False  # looking now would miss the game start later
             return self.__m_warning.m_tick()
-        except Exception:
+        except Exception as exc:
+            self.__m_errors.m_report("Looking for a running game failed", exc)
             return False
         finally:
             pass

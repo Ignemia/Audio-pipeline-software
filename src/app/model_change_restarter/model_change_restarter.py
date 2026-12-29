@@ -5,6 +5,7 @@ import time
 from src.app.app_restart_constants import AppRestartConstants
 from src.app.app_restart_service import AppRestartService
 from src.app.denoise_node_lookup import DenoiseNodeLookup
+from src.app.first_error_log import FirstErrorLog
 from src.config import PipelineStateStoreService
 from src.diagnostics import RuntimeLog
 from src.dsp_core import AudioNode, NodeIds
@@ -31,6 +32,7 @@ class ModelChangeRestarter:
             self.__m_store: PipelineStateStoreService = state_store
             self.__m_restart: AppRestartService = restart
             self.__m_can_restart: bool = can_restart
+            self.__m_errors: FirstErrorLog = FirstErrorLog()
             self.__m_refused: tuple[object, ...] | None = None
             self.__m_refusal: str = ""  # why the refused choice could not restart
         except Exception as exc:
@@ -62,7 +64,8 @@ class ModelChangeRestarter:
             took = time.monotonic() - started
             RuntimeLog.s_Info(f"{result.m_get_message()} ({took:.1f} s)")
             return True
-        except Exception:
+        except Exception as exc:
+            self.__m_errors.m_report("The restart for a new denoise model failed", exc)
             return False
         finally:
             pass
@@ -74,7 +77,8 @@ class ModelChangeRestarter:
             if node is None:
                 return False
             return node.m_set_restart_problem(message)
-        except Exception:
+        except Exception as exc:
+            self.__m_errors.m_report("The restart problem could not be shown", exc)
             return False
         finally:
             pass
@@ -97,7 +101,8 @@ class ModelChangeRestarter:
             model, device = (saved.get(key, live.get(key)) for key in self.RESTART_PARAM_KEYS)
             needed = node.m_is_restart_required(str(model), str(device))
             return (model, device) if needed else None
-        except Exception:
+        except Exception as exc:
+            self.__m_errors.m_report("The saved denoise choice could not be read", exc)
             return None
         finally:
             pass

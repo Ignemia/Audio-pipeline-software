@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from src.app import (
     AppRestartConstants,
     AppRestartService,
@@ -13,6 +15,7 @@ from src.app import (
     ModelChangeRestarter,
     RunningGameDetector,
 )
+from src.diagnostics import RuntimeLog
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
@@ -180,6 +183,36 @@ class TestDenoiseSupervisor:
                 assert saved[DenoiseParamKeys.MODEL] == model
                 assert saved.get(DenoiseParamKeys.DEVICE, "auto") == device
                 assert supervisor.m_tick() and self.m_launches == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_unreadable_saved_choice_is_logged_once(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The panel promises a restart; the log must say why it never comes."""
+        try:
+            logged: list[str] = []
+            monkeypatch.setattr(
+                RuntimeLog, "s_Error", lambda message, *_args, **_kwargs: logged.append(message)
+            )
+            monkeypatch.setattr(
+                self.m_app.m_get_state_store(), "m_get_document_snapshot", self.c_Unreadable
+            )
+            supervisor = self.m_make()
+            assert not supervisor.m_tick() and not supervisor.m_tick()
+            assert logged == ["The saved denoise choice could not be read"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Unreadable() -> object:
+        """Fail like a broken settings store."""
+        try:
+            raise OSError("settings unreadable")
         except Exception:
             raise
         finally:
