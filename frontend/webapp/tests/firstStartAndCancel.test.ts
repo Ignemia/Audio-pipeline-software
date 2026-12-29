@@ -114,13 +114,14 @@ test('a room calibration takes the measured thresholds to the gate and to its op
   answers['GET /api/nodes/gate'] = answerAs('DONE', -52);
   openNodePopup('gate');
   const answer = holdNext('GET /api/nodes/gate');
+  const before = [nodeStates.gate.thresh, nodeStates.gate.closeThresh].map((level) => Number(level).toFixed(1));
   const calibrated = calibrateGateRoomFloor();
   await settle();
   answer(answerAs('RUNNING', -48)); // the audio is late: the old level is no result
   assert.equal(await calibrated, true);
   assert.deepEqual([nodeStates.gate.thresh, nodeStates.gate.closeThresh], [-52, -58]);
   assert.deepEqual([popup.tempState?.thresh, popup.tempState?.closeThresh], [-52, -58]);
-  assert.equal(ui.toast.message, 'Room calibrated: Open -52.0 dB / Close -58.0 dB');
+  assert.equal(ui.toast.message, `Room measured. The gate now opens at -52.0 dB (before ${before[0]}) and closes at -58.0 dB (before ${before[1]}).`);
   assert.equal(calibration.calibrating, false);
   cancelNodePopup();
 });
@@ -139,12 +140,12 @@ test('a room calibration without a result says so and keeps the old levels', asy
 test('a room calibration that cannot run says so', async () => {
   answers['POST /api/nodes/gate/calibrate'] = { isRefused: true };
   assert.equal(await calibrateGateRoomFloor(), false);
-  assert.equal(ui.toast.message, `The room was not calibrated. ${REFUSAL}`);
+  assert.equal(ui.toast.message, `The room was not measured. ${REFUSAL}`);
   globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
   assert.equal(await calibrateGateRoomFloor(), false);
-  assert.equal(ui.toast.message, 'Room calibration request failed.');
+  assert.equal(ui.toast.message, 'The room was not measured. The app does not answer.');
   connection.online = false;
   assert.equal(await calibrateGateRoomFloor(), false);
-  assert.match(ui.toast.message, /^The app is not running\. Start it to calibrate the room\.$/);
+  assert.match(ui.toast.message, /^The app is not running\. Start it to measure the room\.$/);
   assert.equal(calibration.calibrating, false);
 });

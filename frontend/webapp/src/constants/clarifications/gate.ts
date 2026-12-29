@@ -2,6 +2,15 @@
 import type { ParamClarification } from '../clarifications.ts';
 
 export const GATE_CLARIFICATIONS = {
+  gate_room: {
+    title: 'Measure Room Noise',
+    desc: 'Listens to your room for 1.5 seconds and sets the thresholds just above its noise.',
+    higherTag: 'While it runs',
+    higher: 'Do not speak or type. Sound louder than your room would raise the threshold, and the gate would cut off your voice.',
+    lowerTag: 'To undo it',
+    lower: 'Move the threshold back to the number the message shows, or choose a preset.',
+    suggestions: 'Measure again when a fan or the heating starts, or after you moved the microphone.'
+  },
   gate_thresh: {
     title: 'Open Threshold',
     desc: 'The volume level required to open the gate and let your voice through.',

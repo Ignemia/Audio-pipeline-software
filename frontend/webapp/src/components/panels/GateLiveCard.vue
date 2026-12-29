@@ -7,6 +7,7 @@ import { numOrNull } from '../../workstation/apiValues';
 import { gateMetrics, levelPercent } from '../../workstation/liveTelemetry';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { liveTelemetry } from '../../workstation/telemetryAge';
+import HelpBtn from './HelpBtn.vue';
 import { calibrateGateRoomFloor, calibration } from '../../workstation/gateCalibration';
 
 const props = defineProps<{ nodeState: NodeBaseState }>();
@@ -98,9 +99,12 @@ const stateText = computed(() => {
     </div>
     <div class="ra-gate-live-foot">
       <span>Ambient Room Floor: <strong id="gate-live-floor-db">{{ live && live.floorDb !== null ? `${live.floorDb.toFixed(1)} dBFS` : '-- dBFS' }}</strong></span>
-      <button id="btn-gate-calibrate" type="button" class="ra-btn-gate-calibrate" :disabled="calibration.calibrating" @click="calibrateGateRoomFloor()">
-        {{ calibration.calibrating ? 'Calibrating room (1.5s)...' : 'Calibrate Room Floor (1.5s)' }}
-      </button>
+      <span class="ra-param-name-wrap">
+        <button id="btn-gate-calibrate" type="button" class="ra-btn-gate-calibrate" :disabled="calibration.calibrating" @click="calibrateGateRoomFloor()">
+          {{ calibration.calibrating ? 'Stay silent…' : 'Measure room noise (stay silent for 1.5 s)' }}
+        </button>
+        <HelpBtn help-key="gate_room" />
+      </span>
     </div>
   </div>
 </template>

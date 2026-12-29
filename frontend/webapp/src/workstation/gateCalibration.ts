@@ -14,7 +14,7 @@ import { num, numOrNull, record } from './apiValues';
 import { connection } from './connection';
 import { dropChangedPreset } from './nodePresetGuard';
 import { showToast } from './toast';
-import { apiCall, dataOf, fetchData, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
+import { apiCall, dataOf, failureText, fetchData, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { nodeStates, popup } from './wsState';
 
 /** Whether the room is measured now. Only this module changes it. */
@@ -33,27 +33,34 @@ async function waitForCalibration(durationMs: number): Promise<{ outcome: string
   return null;
 }
 
+/** What the measurement changed, with the old numbers to go back to. */
+function changeText(before: Record<string, unknown>, now: Record<string, unknown>): string {
+  const change = (key: string): string => `${Number(now[key]).toFixed(1)} dB (before ${Number(before[key]).toFixed(1)})`;
+  return `Room measured. The gate now opens at ${change('thresh')} and closes at ${change('closeThresh')}.`;
+}
+
 /** Measure the room and take the gate levels the app finds. */
 export async function calibrateGateRoomFloor(): Promise<boolean> {
   if (!connection.online) {
-    showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'calibrate the room'), 'error');
+    showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'measure the room'), 'error');
     return false;
   }
   calibration.calibrating = true;
   try {
     const res = await apiCall('POST', `${API_PATHS.nodes}/gate/calibrate`, {});
     if (!isSuccess(res)) {
-      showToast(`The room was not calibrated. ${messageOf(res, REFUSED_TEXT)}`, 'error');
+      showToast(`The room was not measured. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
     const end = await waitForCalibration(num(dataOf(res)?.duration_ms, 0));
     const thresh = numOrNull(end?.params.thresh);
     if (end?.outcome !== CALIBRATION_DONE || thresh === null) {
       const reason = CALIBRATION_FAILURES[end?.outcome ?? ''] ?? CALIBRATION_UNFINISHED;
-      showToast(`The room was not calibrated. ${reason}`, 'error', TOAST_LONG_MS);
+      showToast(`The room was not measured. ${reason}`, 'error', TOAST_LONG_MS);
       return false;
     }
     const gate = nodeStates.gate;
+    const before = { thresh: gate.thresh, closeThresh: gate.closeThresh };
     gate.thresh = thresh;
     gate.closeThresh = num(end.params.closeThresh, Math.max(GateUiConstants.MIN_THRESH_DB, thresh - GateUiConstants.BASIC_HYSTERESIS_DB));
     dropChangedPreset('gate', gate);
@@ -66,10 +73,10 @@ export async function calibrateGateRoomFloor(): Promise<boolean> {
         dropChangedPreset('gate', state);
       }
     }
-    showToast(`Room calibrated: Open ${Number(gate.thresh).toFixed(1)} dB / Close ${Number(gate.closeThresh).toFixed(1)} dB`, 'plain');
+    showToast(changeText(before, gate), 'plain', TOAST_LONG_MS);
     return true;
-  } catch {
-    showToast('Room calibration request failed.', 'error');
+  } catch (err) {
+    showToast(`The room was not measured. ${failureText(err)}`, 'error');
     return false;
   } finally {
     calibration.calibrating = false;
