@@ -10,7 +10,7 @@ import { forgetOpenChanges } from './savedChange';
 import type { SavedEdge, SavedGlobals, SavedNode, SettingsDocument } from './settingsDocument';
 import { showWindowSize } from './windowLayout';
 import { hasSameWires } from './wiringChange';
-import { adoptSavedAudition, dropLockedNodes } from './wsAudition';
+import { adoptSavedAudition, dropUnusableIds } from './wsAudition';
 import {
   activeNodes,
   adoptMicrophone,
@@ -30,7 +30,7 @@ import { adoptBufferSize } from './wsTransport';
 export function applyEnvironmentState(env: EnvironmentState | null | undefined): boolean {
   if (!env || typeof env !== 'object') return false;
   takeEnvironment(env);
-  dropLockedNodes();
+  dropUnusableIds();
   return true;
 }
 

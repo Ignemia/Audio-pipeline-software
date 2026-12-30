@@ -232,12 +232,17 @@ export function toggleKeepAecOnMonitor(enabled: boolean): boolean {
   return true;
 }
 
+/** Take the nodes that are locked or not on the canvas out of the own selection. */
+export function dropUnusableIds(): void {
+  for (const nid of Array.from(listening.generalMonitorIds)) {
+    if (!activeNodes.has(nid as NodeId) || isNodeLocked(nid)) listening.generalMonitorIds.delete(nid);
+  }
+}
+
 /** Go back to what was monitored outside the dialog. */
 export function restoreGeneralMonitor(): boolean {
   if (listening.generalMonitorCustom) {
-    for (const nid of Array.from(listening.generalMonitorIds)) {
-      if (!activeNodes.has(nid as NodeId) || isNodeLocked(nid)) listening.generalMonitorIds.delete(nid);
-    }
+    dropUnusableIds();
     hearChain(orderNodeIdsByGraph(Array.from(listening.generalMonitorIds)));
     return true;
   }
@@ -266,18 +271,9 @@ export function resetAuditionToMaster(): boolean {
   return restoreGeneralMonitor();
 }
 
-/** Take the nodes this environment locks out of the own selection. */
-export function dropLockedNodes(): void {
-  for (const nid of Array.from(listening.generalMonitorIds)) {
-    if (isNodeLocked(nid)) listening.generalMonitorIds.delete(nid);
-  }
-}
-
 /** Drop nodes that are gone from the selection and order it again. */
 export function onGraphTopologyChanged(): boolean {
-  for (const nid of Array.from(listening.generalMonitorIds)) {
-    if (!activeNodes.has(nid as NodeId) || isNodeLocked(nid)) listening.generalMonitorIds.delete(nid);
-  }
+  dropUnusableIds();
   if (listening.generalMonitorCustom && !popup.nodeType) {
     const ordered = orderNodeIdsByGraph(Array.from(listening.generalMonitorIds));
     if (connection.isHydrating) showChain(ordered);
