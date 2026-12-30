@@ -24,6 +24,7 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   to say **(audition)**.
 - When the virtual input stops by itself, a message says that others do not hear you and what to do, and another one says
   when it runs again. Until then the status bar says **Notice** instead of **All OK**.
+- A screen reader now says when the app stops answering, and when it answers again.
 
 ## Smaller fixes to sound and page (2026-12-30)
 

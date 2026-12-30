@@ -7,6 +7,7 @@ import { connection } from '../workstation/connection';
 import { healthPill } from '../workstation/healthPill';
 import { engineHealth } from '../workstation/statePoll';
 import { delayHelp } from '../workstation/statsView';
+import { useStatusNews } from '../workstation/statusNews';
 import { CONNECTING_TEXT, filterTimeText, NO_ANSWER_HELP, outputPeakText, totalDelayText } from '../workstation/statusBarTexts';
 import { liveTelemetry } from '../workstation/telemetryAge';
 import { liveValues } from '../workstation/telemetryFeed';
@@ -14,6 +15,7 @@ import { auditionPillText, resetAuditionToMaster } from '../workstation/wsAuditi
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { ui } from '../workstation/wsState';
 
+const news = useStatusNews();
 const outputHelp = 'Peak level of the sound you are monitoring';
 const filterHelp = 'How long your PC needs to calculate the filters for one block of audio. This is not the delay of your voice.';
 const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'streaming'));
@@ -23,6 +25,8 @@ const hasDelayList = computed(() => engineHealth.nodeDelays.length > 0);
 
 <template>
   <footer class="ra-app-status">
+    <!-- Always there, so that a screen reader speaks the text when it comes. -->
+    <span id="ra-status-news" class="ra-spoken-only" role="status">{{ news }}</span>
     <div id="ra-live-telemetry-pill" class="ra-app-status__live">
       <span v-if="connection.isOffline || recording.isRecording" id="ra-live-backend-dot" class="ra-app-status__dot" :class="connection.isOffline ? 'ra-app-status__dot--offline' : 'ra-app-status__dot--recording'"></span>
       <span id="ra-live-telemetry-text" class="ra-app-status__values">

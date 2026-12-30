@@ -133,6 +133,26 @@ test('the status bar says that the page connects, and later that the app does no
   assert.match(live.textContent, /^Output/);
 });
 
+test('a screen reader hears once that the app stops answering, and once that it answers again', async () => {
+  Object.assign(connection, { isConnecting: true, isOffline: true });
+  const { page, unmount } = mountComponent(RaAppStatusBar);
+  const news = page.find('#ra-status-news');
+  assert.equal(news.attr('role'), 'status');
+  /** What is said after this. */
+  const said = async (change: () => unknown): Promise<string> => {
+    await change();
+    await nextTick();
+    return news.textContent;
+  };
+  appSays([]);
+  assert.equal(await said(pollServerState), '', 'a start without a problem says nothing');
+  for (let round = 0; round < 2; round++) {
+    assert.equal(await said(noteServerGone), 'The app does not answer.');
+    assert.equal(await said(pollServerState), 'The app answers again.');
+  }
+  unmount();
+});
+
 test('an engine that could not start is no healthy one, for as long as that lasts', async () => {
   const { page } = mountComponent(RaAppStatusBar);
   /** What the status bar says about the filters. */

@@ -29,6 +29,16 @@ button, input, select, textarea {
   display: none !important;
 }
 
+// Only a screen reader gets this text. It takes no room; display: none would keep it from being spoken.
+.ra-spoken-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 button:focus-visible, select:focus-visible, input:focus-visible, .ra-node:focus-visible,
 .ra-track__wave canvas:focus-visible {
   outline: 2px solid var(--accent-light);

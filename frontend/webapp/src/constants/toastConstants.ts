@@ -13,6 +13,7 @@ export const TOAST_RECORDING_LINK_MS = 6500; // long enough to press the link to
 export const NO_ANSWER_TEXT = 'The app does not answer';
 // For every request without an answer, also behind what did not work; it does not say that a change was lost.
 export const NO_ANSWER_SENTENCE = `${NO_ANSWER_TEXT}.`;
+export const ANSWERS_AGAIN_SENTENCE = 'The app answers again.';
 export const NO_ANSWER_TOAST = `${NO_ANSWER_SENTENCE} Your change was not saved.`; // the request of a save failed
 export const MONITOR_NOT_SET_TOAST = 'The settings were saved, but the monitor stays where it was. Choose its device again.';
 // An open filter dialog took the values that another tab saved.
