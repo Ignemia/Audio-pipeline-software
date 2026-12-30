@@ -8,6 +8,8 @@ export function layoutProblems(root: string, mayScroll: string): string[] {
   const LEAST_GAP = 0.5;
   /** Letters reach this part of their size above and below the middle of their line. */
   const HALF_LETTER = 0.36;
+  /** Texts that the browser places itself, and texts for a screen reader, which are cut to one pixel on purpose. */
+  const NOT_LAID_OUT = 'select, svg, .ra-spoken-only';
   interface Box { left: number; top: number; right: number; bottom: number }
   interface Part { element: Element; name: string; box: Box; size: number; isText: boolean }
 
@@ -50,7 +52,7 @@ export function layoutProblems(root: string, mayScroll: string): string[] {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.nodeValue ?? '';
     const element = node.parentElement;
-    if (!element || !/[\p{L}\p{N}?]/u.test(text) || !isSeen(element) || element.closest('select, svg')) continue;
+    if (!element || !/[\p{L}\p{N}?]/u.test(text) || !isSeen(element) || element.closest(NOT_LAID_OUT)) continue;
     const size = parseFloat(getComputedStyle(element).fontSize);
     const range = document.createRange();
     range.setStart(node, text.length - text.trimStart().length);
