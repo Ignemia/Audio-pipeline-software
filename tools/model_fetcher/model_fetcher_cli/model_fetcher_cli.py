@@ -72,8 +72,7 @@ class ModelFetcherCli:
             if not missing:
                 print("All models are present and verified")
             for spec in missing:
-                size_bytes = int(str(spec.m_to_dict().get("download_bytes", 0)))
-                size_mb = size_bytes / ModelFetcherCli.BYTES_PER_DECIMAL_MB
+                size_mb = spec.m_size_bytes / ModelFetcherCli.BYTES_PER_DECIMAL_MB
                 print(f"Downloading {spec.m_file_name} ({size_mb:.1f} MB)", flush=True)
                 result = fetcher.m_fetch(spec, ModelAssetLocator.s_ModelDir())
                 if result.m_is_ok():
