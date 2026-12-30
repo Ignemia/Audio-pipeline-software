@@ -15,6 +15,7 @@ from src.dsp_nodes.denoise import (
     DenoiseParamKeys,
 )
 from src.dsp_nodes.denoise.denoise_engine_switch import DenoiseEngineSwitch
+from src.dsp_nodes.denoise.denoise_preview_copies import DenoisePreviewCopies
 from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
@@ -115,6 +116,28 @@ class TestAudioRestart:
             raise
         finally:
             DspLog.s_InstallSink(None)
+            node.m_stop_async_worker()
+
+    def test_the_previews_start_at_a_rate_that_was_refused_before(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The start takes the new rate over first; the previews must not get the old one."""
+        node = self.m_make()
+        refusal = ServiceResult.s_Err("busy", data=False)
+        try:
+            assert node.m_load_engine().m_is_ok()
+            with monkeypatch.context() as patch:
+                patch.setattr(DenoiseInferenceWorker, "m_stop", lambda _worker: refusal)
+                assert node.m_set_sample_rate(44100).m_is_err()
+            rates: list[int] = []
+            monkeypatch.setattr(
+                DenoisePreviewCopies, "m_start", lambda _copies, rate: rates.append(rate) is None
+            )
+            assert node.m_start_async_worker().m_is_ok()
+            assert rates == [44100]
+        except Exception:
+            raise
+        finally:
             node.m_stop_async_worker()
 
     def test_preview_works_again_after_audio_restarts(self) -> None:
