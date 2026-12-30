@@ -24,9 +24,10 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   to say **(audition)**.
 - When the virtual input stops by itself, a message says that others do not hear you and what to do, and another one says
   when it runs again. Until then the status bar says **Notice** instead of **All OK**.
-- A screen reader now says when the app stops answering, and when it answers again. It also says when the
-  status changes, for example to **Filter problem** or **No Sound**.
-- A screen reader says when a model is installed or its download failed, and the keyboard focus is no longer lost then.
+- A screen reader now says when the app stops answering and when it answers again. It also says when the status changes,
+  for example to **Filter problem** or **No Sound**.
+- A screen reader now says when a model is installed or its download failed. The keyboard focus is no longer lost then.
+- On a filter card, a screen reader now says which key opens the menu: the menu key or Shift+F10.
 
 ## Smaller fixes to sound and page (2026-12-30)
 
@@ -34,6 +35,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   that tone.
 - After an error inside AI Denoise your voice stays in time. Before, it could come too early from then on, or AI Denoise
   stopped removing noise.
+- After a switch of the Noise Gate from Peak to RMS, or to Basic, it listens to the sound of now. Before, an
+  old loud sound could open it for a moment.
 - When AI Denoise moves from the graphics card of your game to another device, the app gives back its priority on that
   card, so your game goes first there again.
 - The slider **Residual Echo Suppression** of the echo canceller moves in steps of 0.5 dB, so it can be put on its
@@ -43,6 +46,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - In **Compare**, a jump to the end of a playing take stops there. Before, the take started again from the beginning.
 - Escape in the **Add filter** menu puts the keyboard focus back on the **+** button.
 - The app also closes when a write to its log file hangs, for example on a disk that does not answer.
+- In the documentation pages, a screen reader can jump from heading to heading, and it says who sends each message of a
+  sequence diagram to whom.
 
 ## The volume sliders do what they say (2026-12-29)
 
