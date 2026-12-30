@@ -8,20 +8,11 @@ from pathlib import Path
 from src.api import ApiRoute, ApiRouter, HttpControlServerService, HttpMethod
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult
+from tests.support.run_log_text import RunLogText
 
 
 class TestApiActionLogging:
     """T-4003-07: API actions are INFO with --dev, 5xx always ERROR, polling never logged."""
-
-    @staticmethod
-    def c_Text(logs: Path) -> str:
-        """Return all log text written so far."""
-        try:
-            return "".join(p.read_text(encoding="utf-8") for p in sorted(logs.glob("run-*.log*")))
-        except Exception:
-            return ""
-        finally:
-            pass
 
     @staticmethod
     def c_Ok(
@@ -99,7 +90,7 @@ class TestApiActionLogging:
             finally:
                 server.m_stop()
             RuntimeLog.s_Flush()
-            return self.c_Text(logs)
+            return RunLogText.s_Read(logs)
         except Exception:
             raise
         finally:

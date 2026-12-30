@@ -26,20 +26,11 @@ from src.diagnostics import (
 )
 from tests.support.fake_engine_status_view import FakeEngineStatusView
 from tests.support.fake_telemetry_source import FakeTelemetrySource
+from tests.support.run_log_text import RunLogText
 
 
 class TestEngineStatusProbe:
     """T-4003-08: DSP errors are always logged; transitions only with --dev."""
-
-    @staticmethod
-    def c_Text(logs: Path) -> str:
-        """Return all log text written so far."""
-        try:
-            return "".join(p.read_text(encoding="utf-8") for p in sorted(logs.glob("run-*.log*")))
-        except Exception:
-            return ""
-        finally:
-            pass
 
     @staticmethod
     def c_Probe(
@@ -80,7 +71,7 @@ class TestEngineStatusProbe:
                 probe.m_poll_once()
                 assert probe.m_poll_once() == 0
                 RuntimeLog.s_Flush()
-                text = self.c_Text(logs)
+                text = RunLogText.s_Read(logs)
                 assert "gate exploded" in text and "ERROR" in text
                 if dev:
                     assert "engine status RUNNING -> RECONFIGURING" in text
@@ -105,7 +96,7 @@ class TestEngineStatusProbe:
             view.m_status = AudioEngineStatus.INPUT_LOST
             assert probe.m_poll_once() == 1
             RuntimeLog.s_Flush()
-            text = self.c_Text(logs)
+            text = RunLogText.s_Read(logs)
             assert "engine status RUNNING -> INPUT_LOST" in text and "ERROR" in text
         except Exception:
             raise
@@ -133,7 +124,7 @@ class TestEngineStatusProbe:
             clock_s[0] += DiagnosticsConstants.PROBE_REPEAT_INTERVAL_S
             assert probe.m_poll_once() == 1
             RuntimeLog.s_Flush()
-            text = self.c_Text(logs)
+            text = RunLogText.s_Read(logs)
             assert text.count("New DSP error(s)") == 2
             assert "new=1" in text and "new=7" in text
             assert text.count("Engine status probe poll failed") == 2
@@ -167,7 +158,7 @@ class TestEngineStatusProbe:
             assert probe.m_poll_once() == 1
             assert probe.m_poll_once() == 0
             RuntimeLog.s_Flush()
-            text = self.c_Text(logs)
+            text = RunLogText.s_Read(logs)
             assert "Engine status probe poll failed" in text and "source broke" in text
             assert text.count("overrun +3") == 1  # reported once, not at every poll
         except Exception:
@@ -199,7 +190,7 @@ class TestEngineStatusProbe:
             probe = EngineStatusProbe([ProcessLoadWatcher(load)])
             assert [probe.m_poll_once() for _ in range(5)] == [0, 1, 0, 1, 0]
             RuntimeLog.s_Flush()
-            text = self.c_Text(tmp_path / "logs")
+            text = RunLogText.s_Read(tmp_path / "logs")
             assert text.count("process CPU high") == 1
             assert text.count("process CPU back to normal") == 1
         except Exception:
@@ -241,7 +232,9 @@ class TestEngineStatusProbe:
             assert probe.m_poll_once() == 1
             assert probe.m_poll_once() == 0
             RuntimeLog.s_Flush()
-            assert self.c_Text(tmp_path / "logs").count(expected) == int(dev or always_logged)
+            is_logged = dev or always_logged
+            text = RunLogText.s_Read(tmp_path / "logs", may_be_missing=not is_logged)
+            assert text.count(expected) == int(is_logged)
         except Exception:
             raise
         finally:
@@ -256,10 +249,12 @@ class TestEngineStatusProbe:
             assert probe.m_start()
             assert probe.m_start()
             deadline = time.monotonic() + 10.0
-            while "engine baseline" not in self.c_Text(logs) and time.monotonic() < deadline:
-                time.sleep(0.01)
+            while time.monotonic() < deadline:
                 RuntimeLog.s_Flush()
-            assert "engine baseline" in self.c_Text(logs)
+                if "engine baseline" in RunLogText.s_Read(logs, may_be_missing=True):
+                    break
+                time.sleep(0.01)
+            assert "engine baseline" in RunLogText.s_Read(logs)
             names = [thread.name for thread in threading.enumerate()]
             assert names.count(EngineStatusProbe.THREAD_NAME) == 1
             assert probe.m_stop()
@@ -306,7 +301,7 @@ class TestEngineStatusProbe:
             telemetry.m_misses = 4
             assert probe.m_poll_once() == 5
             RuntimeLog.s_Flush()
-            text = self.c_Text(logs)
+            text = RunLogText.s_Read(logs)
             assert "engine baseline" in text and "audio devices" in text
             assert "output sink master" in text and "CABLE Input" in text
             assert "output master underruns +3" in text and "fill_ms=20.0" in text
@@ -334,7 +329,7 @@ class TestEngineStatusProbe:
             sinks["master"] = replace(sinks["master"], m_failed_blocks=9)
             assert watcher.m_poll() == 0
             RuntimeLog.s_Flush()
-            text = self.c_Text(logs)
+            text = RunLogText.s_Read(logs)
             assert "output master could not pass on its sound" in text
             assert "new=3" in text and "E: broken" in text
         except Exception:
@@ -354,7 +349,7 @@ class TestEngineStatusProbe:
             gc.collect()
             assert probe.m_poll_once() >= 2
             RuntimeLog.s_Flush()
-            text = self.c_Text(logs)
+            text = RunLogText.s_Read(logs)
             assert "garbage collector paused all Python threads" in text
             assert "generation=" in text and "process CPU high" in text
             assert text.count("process CPU high") == 1

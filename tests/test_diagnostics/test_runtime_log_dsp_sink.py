@@ -4,20 +4,11 @@ from pathlib import Path
 
 from src.diagnostics import RuntimeLog, RuntimeLogDspSink
 from src.dsp_core import DspLog
+from tests.support.run_log_text import RunLogText
 
 
 class TestRuntimeLogDspSink:
     """T-4003-27: filter parity, component and fields kept, stack starts at the caller."""
-
-    @staticmethod
-    def c_Text(logs: Path) -> str:
-        """Return all log text written so far."""
-        try:
-            return "".join(p.read_text(encoding="utf-8") for p in sorted(logs.glob("run-*.log*")))
-        except Exception:
-            return ""
-        finally:
-            pass
 
     def test_dsp_entries_follow_runtime_log_filter(self, tmp_path: Path) -> None:
         """INFO skipped without dev, kept with it; errors keep component, fields, traceback."""
@@ -30,7 +21,7 @@ class TestRuntimeLogDspSink:
             except ValueError as exc:
                 assert DspLog.s_Error("HPF design failed", "highpass", exc=exc, q=0.5)
             RuntimeLog.s_Flush()
-            text = self.c_Text(tmp_path / "a")
+            text = RunLogText.s_Read(tmp_path / "a")
             assert "quiet info" not in text
             assert "HPF design failed" in text and "ValueError: design failed" in text
             assert "DSP" in text and "component='highpass'" in text and "q=0.5" in text
@@ -42,7 +33,7 @@ class TestRuntimeLogDspSink:
             RuntimeLog.s_Configure(True, tmp_path / "b", flush_interval_s=300.0)
             assert DspLog.s_Info("now visible", "gate")
             RuntimeLog.s_Flush()
-            assert "now visible" in self.c_Text(tmp_path / "b")
+            assert "now visible" in RunLogText.s_Read(tmp_path / "b")
         except Exception:
             raise
         finally:

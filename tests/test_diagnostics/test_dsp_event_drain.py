@@ -11,20 +11,11 @@ from src.diagnostics import DspEventDrain, RuntimeLog, RuntimeLogTailReader
 from src.dsp_core import DspEventCode, DspEventRing, DspLog
 from tests.support.failing_node import FailingNode
 from tests.support.recording_dsp_log_sink import RecordingDspLogSink
+from tests.support.run_log_text import RunLogText
 
 
 class TestDspEventDrain:
     """T-4003-30 / 31: full node tracebacks reach the log; floods are limited with a summary."""
-
-    @staticmethod
-    def c_Text(logs: Path) -> str:
-        """Return all log text written so far."""
-        try:
-            return "".join(p.read_text(encoding="utf-8") for p in sorted(logs.glob("run-*.log*")))
-        except Exception:
-            return ""
-        finally:
-            pass
 
     @pytest.mark.expects_node_faults
     def test_node_exception_reaches_log_with_full_traceback(self, tmp_path: Path) -> None:
@@ -38,7 +29,7 @@ class TestDspEventDrain:
             node.m_process(block)
             assert drain.m_drain_once() >= 1
             RuntimeLog.s_Flush()
-            text = self.c_Text(tmp_path / "logs")
+            text = RunLogText.s_Read(tmp_path / "logs")
             assert "ERROR" in text and "gate" in text
             assert "exception in m_process" in text
             assert "RuntimeError: node exploded" in text
@@ -47,7 +38,7 @@ class TestDspEventDrain:
                 node.m_process(block)
             drain.m_drain_once()
             RuntimeLog.s_Flush()
-            assert "circuit breaker tripped" in self.c_Text(tmp_path / "logs")
+            assert "circuit breaker tripped" in RunLogText.s_Read(tmp_path / "logs")
         except Exception:
             raise
         finally:
@@ -73,7 +64,7 @@ class TestDspEventDrain:
             RuntimeLog.s_Flush()
             lines = [
                 ln
-                for ln in self.c_Text(tmp_path / "logs").split("\n")
+                for ln in RunLogText.s_Read(tmp_path / "logs").split("\n")
                 if "flood" in ln and ln and not ln.startswith(" ")
             ]
             summaries = [ln for ln in lines if "suppressed" in ln]
@@ -98,7 +89,7 @@ class TestDspEventDrain:
             ring.m_push(int(DspEventCode.NODE_EXCEPTION), slot, 1.0, 0.0, 2_000, error)
             DspEventDrain().m_drain_once(now_ns=3_000)
             RuntimeLog.s_Flush()
-            text = self.c_Text(tmp_path / "logs")
+            text = RunLogText.s_Read(tmp_path / "logs")
             assert "circuit breaker tripped" in text
             assert text.count("RuntimeError: keep me") == 1
         except Exception:
@@ -115,7 +106,7 @@ class TestDspEventDrain:
             drain = DspEventDrain()
             drain.m_drain_once()
             RuntimeLog.s_Flush()
-            earlier = len(self.c_Text(tmp_path / "logs"))
+            earlier = len(RunLogText.s_Read(tmp_path / "logs", may_be_missing=True))
 
             def overfill() -> None:
                 """Park three entries more than the queue holds, as the audio thread."""
@@ -131,7 +122,8 @@ class TestDspEventDrain:
             worker_thread.join(10.0)
             drain.m_drain_once()
             RuntimeLog.s_Flush()
-            assert "DSP logging dropped 3 event(s)" in self.c_Text(tmp_path / "logs")[earlier:]
+            text = RunLogText.s_Read(tmp_path / "logs")[earlier:]
+            assert "DSP logging dropped 3 event(s)" in text
         except Exception:
             raise
         finally:
@@ -147,14 +139,14 @@ class TestDspEventDrain:
             drain = DspEventDrain()
             drain.m_drain_once()
             RuntimeLog.s_Flush()
-            earlier = len(self.c_Text(tmp_path / "logs"))
+            earlier = len(RunLogText.s_Read(tmp_path / "logs", may_be_missing=True))
             slot = DspLog.s_RegisterComponent("full")
             for index in range(DspEventRing.DEFAULT_CAPACITY + 5):
                 ring.m_push(int(DspEventCode.SCRATCH_REALLOCATED), slot, 1.0, 2.0, 1_000 + index)
             drain.m_drain_once(now_ns=1_000_000)
             drain.m_drain_once(now_ns=2_000_000)
             RuntimeLog.s_Flush()
-            text = self.c_Text(tmp_path / "logs")[earlier:]
+            text = RunLogText.s_Read(tmp_path / "logs")[earlier:]
             assert text.count("DSP logging dropped") == 1
             assert "DSP logging dropped 5 event(s)" in text
         except Exception:
@@ -189,7 +181,7 @@ class TestDspEventDrain:
                 worker_thread.join(10.0)
             assert sum(totals) == 400
             RuntimeLog.s_Flush()
-            lines = self.c_Text(tmp_path / "logs").splitlines()
+            lines = RunLogText.s_Read(tmp_path / "logs").splitlines()
             assert sum("scratch buffer grew" in line for line in lines) == 400
         except Exception:
             raise
@@ -210,7 +202,8 @@ class TestDspEventDrain:
             assert DspEventDrain().m_drain_once() == 1
             RuntimeLog.s_Flush()
             after_ns = time.time_ns()
-            line = next(ln for ln in self.c_Text(tmp_path / "logs").split("\n") if "stamped" in ln)
+            text = RunLogText.s_Read(tmp_path / "logs")
+            line = next(ln for ln in text.split("\n") if "stamped" in ln)
             logged_ns = RuntimeLogTailReader.c_ParseTimestampNs(
                 line.split(" ")[0] + " " + line.split(" ")[1]
             )
