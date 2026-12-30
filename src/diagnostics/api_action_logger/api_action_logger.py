@@ -7,7 +7,7 @@ from http import HTTPStatus
 from src.common import UrlPath
 from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log import RuntimeLog
-from src.dsp_core import DspLogSeverity
+from src.dsp_core import DspLogSeverity, ServiceResultKeys
 
 
 class ApiActionLogger:
@@ -54,7 +54,7 @@ class ApiActionLogger:
             message = f"{method} {clean} {status} ({duration_ms:{ApiActionLogger.MS_FORMAT}} ms)"
             fields: dict[str, object] = {}
             if status >= ApiActionLogger.HTTP_SERVER_ERROR:
-                fields["response_message"] = response.get("message")
+                fields["response_message"] = response.get(ServiceResultKeys.MESSAGE)
                 sent = ApiActionLogger.c_DecodeBody(body)
                 # Logs go into bug reports: without --dev (no INFO) the values stay out.
                 if RuntimeLog.s_IsEnabled(DspLogSeverity.INFO):
@@ -74,7 +74,7 @@ class ApiActionLogger:
             severity = DspLogSeverity.INFO
             if status >= ApiActionLogger.HTTP_CLIENT_ERROR:
                 severity = DspLogSeverity.WARNING
-                fields["response_message"] = response.get("message")
+                fields["response_message"] = response.get(ServiceResultKeys.MESSAGE)
             return RuntimeLog.s_Write(severity, message, category, fields, None, 1)
         except Exception:
             return False
