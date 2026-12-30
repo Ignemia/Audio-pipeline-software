@@ -171,11 +171,12 @@ class ResidualEchoSuppressor:
         """Write the leftover echo power per bin from the sources in use."""
         try:
             residual = self.__m_residual
-            residual.fill(DspConstants.ZERO)
             if uses_echo:
                 lowest = np.float32(AecConstants.RES_SUB_ERLE_FLOOR)
                 np.maximum(self.__m_sub_erle, lowest, out=self.__m_work)
                 np.divide(self.__m_psd_echo, self.__m_work, out=residual)
+            else:
+                residual.fill(DspConstants.ZERO)
             if uses_speaker:
                 path_gain = np.float32(AecConstants.RES_FALLBACK_PATH_GAIN)
                 np.multiply(self.__m_psd_ref_hold, path_gain, out=self.__m_work)

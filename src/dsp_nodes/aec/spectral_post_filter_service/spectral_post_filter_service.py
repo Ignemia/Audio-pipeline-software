@@ -179,7 +179,7 @@ class SpectralPostFilterService:
     def __m_smooth_spectrum_3bin(self, src_psd: np.ndarray, dst_psd: np.ndarray) -> bool:
         """Apply light [0.2, 0.6, 0.2] inter-bin smoothing to prevent musical-noise tone spikes."""
         try:
-            np.copyto(dst_psd, src_psd, casting="unsafe")
+            dst_psd[0], dst_psd[-1] = src_psd[0], src_psd[-1]
             side_w = AecConstants.POST_SPEC_SIDE_WEIGHT
             ctr_w = AecConstants.POST_SPEC_CENTER_WEIGHT
             inner, term = dst_psd[1:-1], self.__m_work[1:-1]
