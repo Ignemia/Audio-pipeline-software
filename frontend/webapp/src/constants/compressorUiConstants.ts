@@ -68,7 +68,7 @@ export class CompressorUiConstants {
   static TELEM_EFFECTIVE_THRESH_DB = 'effective_thresh_db';
   static TELEM_EFFECTIVE_RATIO = 'effective_ratio';
 
-  // KWeightingLoudnessMeter absolute gate (DspBaseConstants.SILENCE_DBFS floor)
+  // The page says "Silence" from here down; the meter of the app itself goes down to -120
   static LUFS_SILENCE_GATE = -70.0;
   static LUFS_NO_READING_TEXT = '-- LUFS';
 }
