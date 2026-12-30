@@ -8,7 +8,7 @@ import { num } from '../../workstation/apiValues';
 import { CompressorMacroUiMapper } from '../../workstation/compressorMacroUiMapper';
 import { whisperWord, yellWord } from '../../workstation/compressorWords';
 import { WHISPER_MARKS, YELL_MARKS } from '../../workstation/sliderScales';
-import { deriveCompSimpleFromDsp, handleCompMacro } from '../../workstation/compressorDialog';
+import { handleCompMacro } from '../../workstation/compressorDialog';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import RaCompLiveCard from './RaCompLiveCard.vue';
@@ -23,7 +23,6 @@ import { signedText } from '../../workstation/minusSign';
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
 const settings = computed(() => settingsOf('comp', props.nodeState));
-deriveCompSimpleFromDsp(props.nodeState);
 
 const whisperBoost = computed(() => settings.value.whisperBoost);
 const yellTame = computed(() => settings.value.yellTame);

@@ -41,7 +41,6 @@ GAIN_SAMPLES = (
     (-30.0, 8.0, 0.0),
     (-10.0, 8.0, 0.0),
 )
-YELL_TAME_STEPS = (0.0, 25.0, 45.0, 70.0, 100.0)
 ECHO_STRENGTHS = (0.0, 25.0, 50.0, 75.0, 100.0)
 
 
@@ -55,10 +54,6 @@ class TestWebappDynamicsParity:
             samples = {
                 "macros": MACRO_SAMPLES,
                 "gains": GAIN_SAMPLES,
-                "ratios": [
-                    CompressorMacroMapper.s_ResolveBasic(0.0, step, 0.0).m_ratio
-                    for step in YELL_TAME_STEPS
-                ],
             }
             return WebappModuleRunner.s_Evaluate(
                 """
@@ -92,7 +87,6 @@ class TestWebappDynamicsParity:
                   macros: samples.macros.map(
                     ([, yell, target, knee]) => mapper.resolveBasic(yell, target, knee)),
                   gains: samples.gains.map((sample) => mapper.nominalGrDb(...sample)),
-                  yellTames: samples.ratios.map((ratio) => mapper.yellTameFromRatio(ratio)),
                   reactions: Object.fromEntries(['fast', 'smooth'].map(
                     (mode) => [mode, reactionTiming(mode)],
                   )),
@@ -171,7 +165,6 @@ class TestWebappDynamicsParity:
                     *sample, CompressorConstants.NOMINAL_SPEECH_REF_DBFS
                 )
                 assert shown_db == pytest.approx(expected), sample
-            assert page["yellTames"] == list(YELL_TAME_STEPS)
             for mode, prefix in (("fast", "FAST"), ("smooth", "SMOOTH")):
                 assert page["reactions"][mode] == {
                     "release": getattr(LimiterConstants, f"{prefix}_RELEASE_MS"),

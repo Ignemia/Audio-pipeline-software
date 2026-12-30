@@ -97,17 +97,4 @@ export class CompressorMacroUiMapper {
     );
     return { ...state, ...basic };
   }
-
-  /**
-   * The yell clamp amount that a ratio stands for, for a state that holds
-   * Advanced DSP params but no Basic macros.
-   */
-  static yellTameFromRatio(ratio: number): number {
-    const discriminant = 1.0 + (4.0 * (ratio - CompressorMacroUiMapper.BASIC_RATIO_BASE));
-    if (discriminant <= 0.0) return CompressorUiConstants.MIN_YELL_TAME_PCT;
-    const yellTameNorm = (-1.0 + Math.sqrt(discriminant)) / 4.0;
-    const raw = yellTameNorm * CompressorMacroUiMapper.BASIC_PCT_DIVISOR;
-    return clampNumber(Math.round(raw / 5.0) * 5.0,
-      CompressorUiConstants.MIN_YELL_TAME_PCT, CompressorUiConstants.MAX_YELL_TAME_PCT);
-  }
 }
