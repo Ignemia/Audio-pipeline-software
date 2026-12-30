@@ -98,7 +98,7 @@ export function createDefaultNodeStates(): NodeStateMap {
       mode: 'basic', model: 'auto', limit: 28, preset: 'balanced', failPolicy: 'dry', stabilityMs: 20,
       device: 'auto', gpuPriority: 'auto', bypassed: false,
     },
-    hpf: { mode: 'basic', cutoff: 85, slope: HpfUiConstants.DEFAULT_SLOPE, qFactor: HpfUiConstants.NEUTRAL_Q, bypassed: false },
+    hpf: { mode: 'basic', cutoff: HpfUiConstants.DEFAULT_CUTOFF_HZ, slope: HpfUiConstants.DEFAULT_SLOPE, qFactor: HpfUiConstants.NEUTRAL_Q, bypassed: false },
     comp: {
       mode: 'basic',
       thresh: CompressorUiConstants.DEFAULT_THRESH_DB,
