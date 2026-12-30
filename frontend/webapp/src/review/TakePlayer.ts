@@ -150,11 +150,12 @@ export class TakePlayer {
     this.refreshView();
   }
 
-  /** Jump to a position in seconds. */
+  /** Jump to a position in seconds; at the end the playback stops there, unless it repeats. */
   public seekTo(targetSec: number): void {
     this.offsetSec = clampNumber(targetSec, 0, this.getDurationSec());
-    if (this.view.isPlaying) this.start();
-    else this.refreshView();
+    if (!this.view.isPlaying) this.refreshView();
+    else if (this.isAtEnd() && !this.view.isLooping) this.stop(false);
+    else this.start();
   }
 
   /** Switch repeating on or off; true when it is on now. */
@@ -209,6 +210,11 @@ export class TakePlayer {
     return this.view.isLooping ? position % duration : Math.min(position, duration);
   }
 
+  /** True when the kept position is the end of the take. */
+  private isAtEnd(): boolean {
+    return this.offsetSec >= this.getDurationSec() - END_TOLERANCE_SEC;
+  }
+
   /** Turn the heard track up and the other down, at once or with a short ramp. */
   private applyTrackGains(immediate: boolean): void {
     if (!this.graph) return;
@@ -226,7 +232,7 @@ export class TakePlayer {
     if (!this.buffers || duration <= 0 || !this.wake() || !this.graph) return;
     const { ctx, gainA, gainB } = this.graph;
     this.dropSources();
-    if (this.offsetSec >= duration - END_TOLERANCE_SEC) this.offsetSec = 0;
+    if (this.isAtEnd()) this.offsetSec = 0;
     const startAt = ctx.currentTime + START_DELAY_SEC;
     const raw = this.startSource(ctx, this.buffers.raw, gainA, startAt);
     const processed = this.startSource(ctx, this.buffers.processed, gainB, startAt);

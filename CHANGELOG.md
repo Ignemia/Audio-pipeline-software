@@ -35,6 +35,7 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   default of 16.5 dB again.
 - In the Advanced dialogs of the Noise Gate and the Speech Gate, the sliders for opening and closing have the same scale,
   so you see which one is lower. Close stops at the highest value that Open allows.
+- In **Compare**, a jump to the end of a playing take stops there. Before, the take started again from the beginning.
 - Escape in the **Add filter** menu puts the keyboard focus back on the **+** button.
 - The app also closes when a write to its log file hangs, for example on a disk that does not answer.
 

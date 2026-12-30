@@ -55,6 +55,19 @@ test('Play at the end starts from the beginning', async () => {
   assert.deepEqual(starts, [0, 0]);
 });
 
+test('a seek to the end stops a playing take there, unless it repeats', async () => {
+  const { player, view, starts } = newPlayer();
+  player.wake();
+  await player.load(TAKE);
+  player.togglePlay();
+  player.seekTo(4);
+  assert.deepEqual([view.isPlaying, view.positionSec, starts], [false, 4, [0, 0]]);
+  player.togglePlay();
+  player.toggleLoop();
+  player.seekTo(4);
+  assert.deepEqual([view.isPlaying, starts], [true, [0, 0, 0, 0, 0, 0]]);
+});
+
 test('a browser without sound loads nothing', async () => {
   const { player } = newPlayer({ openContext: () => null });
   assert.equal(player.wake(), false);
