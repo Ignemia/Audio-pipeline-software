@@ -153,6 +153,29 @@ test('a screen reader hears once that the app stops answering, and once that it 
   unmount();
 });
 
+test('a screen reader hears each new state of the health mark once, without the count', async () => {
+  noteServerGone();
+  const { page, unmount } = mountComponent(RaAppStatusBar);
+  const news = page.find('#ra-status-news');
+  /** What the spoken line holds after the app reports this. */
+  const said = async (report: Record<string, unknown>, engineStatus?: string): Promise<string> => {
+    appSays([], engineStatus);
+    Object.assign(answers['GET /api/state'].data ?? {}, report);
+    await pollServerState();
+    await settle();
+    return news.textContent;
+  };
+  /** The report of an app with these filters switched off. */
+  const failing = (count: number, ...nodes: string[]): Record<string, unknown> => ({ dsp_health: { degraded: true, bypassed_nodes: nodes }, dsp_errors: { count } });
+  assert.equal(await said(failing(8, 'gate')), 'The app answers again. Status: Filter problem.');
+  assert.equal(await said({}), 'Status: All OK.');
+  assert.equal(await said(failing(8, 'gate')), 'Status: Filter problem.');
+  assert.equal(await said(failing(16, 'gate', 'hpf')), 'Status: Filter problem.');
+  for (const count of [16, 17]) assert.equal(await said({ dsp_errors: { count } }), 'Status: Errors.');
+  assert.equal(await said({}, 'ERROR'), 'Status: No Sound.');
+  unmount();
+});
+
 test('an engine that could not start is no healthy one, for as long as that lasts', async () => {
   const { page } = mountComponent(RaAppStatusBar);
   /** What the status bar says about the filters. */

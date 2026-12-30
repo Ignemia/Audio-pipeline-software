@@ -23,6 +23,8 @@ export interface HealthPillView {
   visible: boolean;
   stateClass: string;
   label: string;
+  /** The label without a count, for what is spoken: it changes only with the kind of the state. */
+  word: string;
   title: string;
 }
 
@@ -120,10 +122,10 @@ export function nodeFaultBadgeText(state: NodeFaultState): string {
 /** The health mark for the filters alone. */
 function filterPillView(summary: DspHealthSummary | null, hasEngineFailed: boolean): HealthPillView {
   if (hasEngineFailed) {
-    return { visible: true, stateClass: 'is-degraded', label: DspHealthUiConstants.LABEL_NO_SOUND, title: DspHealthUiConstants.TOOLTIP_NO_SOUND };
+    return { visible: true, stateClass: 'is-degraded', label: DspHealthUiConstants.LABEL_NO_SOUND, word: DspHealthUiConstants.LABEL_NO_SOUND, title: DspHealthUiConstants.TOOLTIP_NO_SOUND };
   }
   if (!summary) {
-    return { visible: false, stateClass: '', label: DspHealthUiConstants.LABEL_HEALTHY, title: DspHealthUiConstants.TOOLTIP_UNKNOWN };
+    return { visible: false, stateClass: '', label: DspHealthUiConstants.LABEL_HEALTHY, word: DspHealthUiConstants.LABEL_HEALTHY, title: DspHealthUiConstants.TOOLTIP_UNKNOWN };
   }
   const affected = new Set([...summary.bypassed, ...summary.failing]);
   if (summary.degraded) {
@@ -139,6 +141,7 @@ function filterPillView(summary: DspHealthSummary | null, hasEngineFailed: boole
       visible: true,
       stateClass: 'is-degraded',
       label: affected.size > 0 ? `${DspHealthUiConstants.LABEL_DEGRADED} (${affected.size})` : DspHealthUiConstants.LABEL_DEGRADED,
+      word: DspHealthUiConstants.LABEL_DEGRADED,
       title: lines.filter((line) => line.length > 0).join('\n'),
     };
   }
@@ -147,10 +150,11 @@ function filterPillView(summary: DspHealthSummary | null, hasEngineFailed: boole
       visible: true,
       stateClass: 'is-warn',
       label: `${DspHealthUiConstants.LABEL_FAULTS}: ${summary.errorCount}`,
+      word: DspHealthUiConstants.LABEL_FAULTS,
       title: `Errors since the start: ${summary.errorCount}. The sound kept running.${summary.lastError ? `\nLast error: ${summary.lastError}` : ''}`,
     };
   }
-  return { visible: true, stateClass: 'is-ok', label: DspHealthUiConstants.LABEL_HEALTHY, title: DspHealthUiConstants.TOOLTIP_HEALTHY };
+  return { visible: true, stateClass: 'is-ok', label: DspHealthUiConstants.LABEL_HEALTHY, word: DspHealthUiConstants.LABEL_HEALTHY, title: DspHealthUiConstants.TOOLTIP_HEALTHY };
 }
 
 /**
@@ -167,5 +171,5 @@ export function healthPillView(
   const title = [view.title, DspHealthUiConstants.TOOLTIP_WARNINGS, ...notices].join('\n');
   const isWorse = view.stateClass === 'is-degraded' || (view.stateClass === 'is-warn' && inputProblem.length === 0);
   if (isWorse) return { ...view, title };
-  return { ...view, stateClass: 'is-warn', label: DspHealthUiConstants.LABEL_WARNING, title };
+  return { ...view, stateClass: 'is-warn', label: DspHealthUiConstants.LABEL_WARNING, word: DspHealthUiConstants.LABEL_WARNING, title };
 }
