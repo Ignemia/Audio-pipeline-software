@@ -26,13 +26,13 @@ class RuntimeLog:
 
     Without dev mode only DEBUG, ERROR and CRITICAL are kept (with call stacks); with dev mode every
     severity is kept. Entries live in RAM and a daemon thread writes them in the standard logging
-    format every FLUSH_INTERVAL_S seconds; the final write happens in s_Shutdown at graceful exit.
+    format every FLUSH_INTERVAL_S seconds; s_Shutdown lets it do the final write at graceful exit.
     """
 
     ALWAYS_ON: frozenset[DspLogSeverity] = frozenset(
         {DspLogSeverity.DEBUG, DspLogSeverity.ERROR, DspLogSeverity.CRITICAL}
     )
-    JOIN_TIMEOUT_S: float = 2.0
+    JOIN_TIMEOUT_S: float = 2.0  # at closing, for a write that runs; the last one comes on top
     LOCATION_UNKNOWN: str = UnhandledExceptionHooks.LOCATION_UNKNOWN
     LOCATION_DEFERRED: str = "dsp:0 audio-thread"
 
@@ -357,16 +357,21 @@ class RuntimeLog:
 
     @staticmethod
     def s_Shutdown() -> ServiceResult[int]:
-        """Final push: stop the thread, write everything, restore hooks, disable the log.
+        """Final push: the thread writes everything and ends; restore hooks, disable the log.
 
-        An error when the write failed or the thread did not end in time.
+        An error when the write failed or the thread did not end in time. The caller never writes
+        itself: a disk that hangs would hold up the closing app.
         """
         try:
             with RuntimeLog.__c_state_lock:
                 if RuntimeLog.__c_buffer is None:
                     return ServiceResult.s_Ok(0, "Runtime log not configured")
-                has_ended = RuntimeLog.__c_worker.m_stop(RuntimeLog.JOIN_TIMEOUT_S)
-                result = RuntimeLog.s_Flush()
+                worker = RuntimeLog.__c_worker
+                worker.m_start(RuntimeLog.__c_interval_s)  # also a log never started has lines
+                has_ended = worker.m_stop(
+                    RuntimeLog.JOIN_TIMEOUT_S + DiagnosticsConstants.LOG_WRITE_WAIT_S
+                )
+                result = worker.m_get_last_write()
                 RuntimeLog.__c_hooks.m_remove()
                 RuntimeLog.__c_buffer = None
                 RuntimeLog.__c_writer = None

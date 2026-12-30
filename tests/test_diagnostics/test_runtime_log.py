@@ -133,7 +133,19 @@ class TestRuntimeLog:
         try:
             RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
             RuntimeLog.s_Info("buffered until exit")
-            monkeypatch.setattr(RuntimeLogFlushWorker, "m_stop", lambda *_args: False)
+            stop = RuntimeLogFlushWorker.m_stop
+
+            def stop_but_say_no(worker: RuntimeLogFlushWorker, timeout_s: float) -> bool:
+                """Stop the thread, but answer that it is still there."""
+                try:
+                    stop(worker, timeout_s)
+                    return False
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(RuntimeLogFlushWorker, "m_stop", stop_but_say_no)
             closed = RuntimeLog.s_Shutdown()
             assert closed.m_get_message() == DiagnosticsConstants.MSG_LOG_THREAD_STUCK
             assert closed.m_is_err()
@@ -144,10 +156,11 @@ class TestRuntimeLog:
             monkeypatch.undo()
             RuntimeLog.s_Shutdown()
 
+    @pytest.mark.parametrize("is_last_write", [False, True])
     def test_a_write_that_hangs_does_not_hold_up_the_close(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, is_last_write: bool
     ) -> None:
-        """NEW-78: the stuck thread holds the lock of the writer, and the close waited forever."""
+        """The close waited forever: for the stuck thread (NEW-78), in its own write (NEW-83)."""
         is_writing, release = threading.Event(), threading.Event()
         closed: list[ServiceResult[int]] = []
         closer = threading.Thread(
@@ -171,13 +184,61 @@ class TestRuntimeLog:
             monkeypatch.setattr(DiagnosticsConstants, "LOG_WRITE_WAIT_S", SHORT_WAIT_S)
             RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
             assert RuntimeLog.s_Start()
-            RuntimeLog.s_Critical("wakes the writer")
-            assert is_writing.wait(HANG_GUARD_S)
+            if is_last_write:
+                RuntimeLog.s_Info("buffered until exit")
+            else:
+                RuntimeLog.s_Critical("wakes the writer")
+                assert is_writing.wait(HANG_GUARD_S)
             closer.start()
             closer.join(CLOSE_GUARD_S)
-            assert not closer.is_alive(), "the close waits for the stuck thread"
+            assert not closer.is_alive(), "the close waits for the stuck write"
             assert closed[0].m_get_message() == DiagnosticsConstants.MSG_LOG_BUSY
             assert closed[0].m_is_err()
+        except Exception:
+            raise
+        finally:
+            release.set()
+            if closer.ident is not None:
+                closer.join(HANG_GUARD_S)
+            monkeypatch.undo()
+            RuntimeLog.s_Shutdown()
+
+    def test_the_last_lines_follow_a_write_that_runs_at_the_close(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """NEW-83: a slow but healthy disk gets both writes."""
+        is_writing, release = threading.Event(), threading.Event()
+        closed: list[ServiceResult[int]] = []
+        closer = threading.Thread(
+            target=lambda: closed.append(RuntimeLog.s_Shutdown()), daemon=True
+        )
+        write = RuntimeLogFileWriter.m_write_batch
+
+        def c_WriteSlowly(writer: RuntimeLogFileWriter, text: str) -> ServiceResult[int]:
+            """Write only after the test lets go."""
+            try:
+                is_writing.set()
+                release.wait(HANG_GUARD_S)
+                return write(writer, text)
+            except Exception:
+                raise
+            finally:
+                pass
+
+        try:
+            monkeypatch.setattr(RuntimeLogFileWriter, "m_write_batch", c_WriteSlowly)
+            monkeypatch.setattr(RuntimeLog, "JOIN_TIMEOUT_S", HANG_GUARD_S)
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            assert RuntimeLog.s_Start()
+            RuntimeLog.s_Critical("wakes the writer")
+            assert is_writing.wait(HANG_GUARD_S)
+            RuntimeLog.s_Info("buffered until exit")
+            closer.start()
+            release.set()
+            closer.join(HANG_GUARD_S)
+            assert closed[0].m_is_ok()
+            text = self.c_ReadAll(tmp_path / "logs")
+            assert "wakes the writer" in text and "buffered until exit" in text
         except Exception:
             raise
         finally:
