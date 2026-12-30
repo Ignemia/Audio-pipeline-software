@@ -58,7 +58,7 @@ The one exception for sound: if no hardware device is chosen for the monitor, th
 
 #### Observed Behavior
 - Backend, API and page server are threads of one Python process, so they share one interpreter lock and one priority. A web or telemetry thread can stop all sound (`KD-068`).
-- `src/api` imports audio and graph code directly: `src/audio` in 15 files, `src/dsp_graph` in 14, `src/dsp_nodes` in 5, `src/visualizer` in 5.
+- `src/api` imports `src/audio`, `src/dsp_graph`, `src/dsp_nodes` and `src/visualizer` directly; most of these files import audio or graph code.
 - API requests act on live audio objects (start and stop of the engine, Solo, recording, calibration), not only on settings.
 - The other direction is clean: no file in `src/audio`, `src/dsp_graph`, `src/dsp_nodes` or `src/config` imports `src/api`.
 
