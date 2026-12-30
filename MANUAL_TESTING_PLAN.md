@@ -15,9 +15,12 @@ This document provides step-by-step manual testing verification procedures cover
 
 ### Prerequisites
 - The app is set up as in [`README.md`](./README.md), *Prerequisites* and *Install and run* (Python 3.12–3.14, 64-bit, and Node.js 22.18 or later, which builds the page these tests open)
-- PowerShell or Windows Command Prompt
+- For Test Cases 1 and 6: `.\setup.ps1 --dev`, run once. It installs pytest, which the normal setup leaves out
+- PowerShell; the commands are written for it. If it blocks scripts, README says how to allow them
+- No other copy of the app is running: `.\stop.ps1` stops the one that `.\run.ps1` started
 - Any modern web browser (Edge, Chrome, Firefox)
 - Terminal location: the folder of the repository
+- `GET /api/...` in a step means: open that address behind `http://127.0.0.1:8765` in the browser
 
 ### Finding your way in the app
 - Four tabs below the title bar: **Graph view**, **Stats**, **Settings** and **Compare**. The status bar at the bottom shows the output level, the filter time, the total delay, **All OK** and what you are monitoring.
@@ -112,15 +115,15 @@ This document provides step-by-step manual testing verification procedures cover
    ```
 2. In a second PowerShell window, fetch the homepage via PowerShell:
    ```powershell
-   (Invoke-WebRequest -Uri "http://127.0.0.1:9090/").StatusCode
+   (Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:9090/").StatusCode
    ```
 3. Test static assets (their names change with every build, so read them from the start page):
    ```powershell
-   $page = (Invoke-WebRequest -Uri "http://127.0.0.1:9090/").Content
+   $page = (Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:9090/").Content
    $script = [regex]::Match($page, 'src="(/assets/[^"]+\.js)"').Groups[1].Value
    $style = [regex]::Match($page, 'href="(/assets/[^"]+\.css)"').Groups[1].Value
-   (Invoke-WebRequest -Uri "http://127.0.0.1:9090$script").Headers["Content-Type"]
-   (Invoke-WebRequest -Uri "http://127.0.0.1:9090$style").Headers["Content-Type"]
+   (Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:9090$script").Headers["Content-Type"]
+   (Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:9090$style").Headers["Content-Type"]
    ```
 
 ### Expected Results:
@@ -345,13 +348,21 @@ Run the DSP contract test suite:
 **Objective**: Verify every node runs directly from its package `__init__.py` on a WAV file and that echo cancelling uses a reference recording.
 
 ### Steps:
-1. Use any mono or stereo WAV (for example `tests\samples\speaker_1_clean_48k.wav`) and, for echo cancelling, a second WAV containing the speaker loopback.
-2. Run each node from an unrelated working directory (proves the path bootstrap):
+1. Open a new PowerShell window in the folder of the repository. Make a test folder outside it with two recordings. The second one stands for the speaker sound (use your own WAV files if you like, mono or stereo):
 ```powershell
-.\.venv\Scripts\python.exe X:\Audio-pipeline-software\src\dsp_nodes\gate\__init__.py -i in.wav -o out_gate.wav --report gate.json
-.\.venv\Scripts\python.exe X:\Audio-pipeline-software\src\dsp_nodes\aec\__init__.py -i mic.wav -o out_aec.wav -r loopback.wav
-.\.venv\Scripts\python.exe X:\Audio-pipeline-software\src\dsp_nodes\mic_input\__init__.py -i in.wav -o out_mic.wav
-.\.venv\Scripts\python.exe X:\Audio-pipeline-software\src\dsp_nodes\virtual_output\__init__.py -i in.wav -o out_vout.wav --bit-depth 24
+$repo = (Get-Location).Path
+$python = "$repo\.venv\Scripts\python.exe"
+New-Item -ItemType Directory -Force "$env:TEMP\sv-node-test" | Out-Null
+Set-Location "$env:TEMP\sv-node-test"
+Copy-Item "$repo\tests\samples\speaker_1_clean_48k.wav" in.wav
+Copy-Item "$repo\tests\samples\speaker_2_clean_48k.wav" loopback.wav
+```
+2. Run each node from that folder (proves that a node finds its own code from anywhere):
+```powershell
+& $python "$repo\src\dsp_nodes\gate\__init__.py" -i in.wav -o out_gate.wav --report gate.json
+& $python "$repo\src\dsp_nodes\aec\__init__.py" -i in.wav -o out_aec.wav -r loopback.wav
+& $python "$repo\src\dsp_nodes\mic_input\__init__.py" -i in.wav -o out_mic.wav
+& $python "$repo\src\dsp_nodes\virtual_output\__init__.py" -i in.wav -o out_vout.wav --bit-depth 24
 ```
 3. Run the same command with an unknown parameter in a settings file (`-p bad.json` containing `{"notAParam": 1}`) and with the output file already present.
 4. Run the AEC without `-r`.
@@ -407,7 +418,7 @@ Run the DSP contract test suite:
    ```
    (no `schema_version`, no other section). Save it.
 5. **Import**: click **↑ Import Settings**, pick the file. Read the **Settings Import Report** dialog: `Applied / Adjusted / Rejected / Skipped` chips, the notes list, and the rows grouped by node (a **Noise Gate** group with one row for the threshold → `applied`; the path `nodes.gate.params.thresh` is the tooltip of the setting's name). Confirm the toast reads `↑ Imported 1 applied · 0 adjusted · 0 rejected · 0 skipped`.
-6. **Verify only the gate changed**: open the **Settings** tab and the `Noise Gate` popup → `Threshold` is the file's value; reopen the other node popups and look at the **Settings** tab → **every other value is unchanged** from step 1 (this is the merge-onto-current guarantee, not a reset to defaults). Confirm the **live** audio behaves at the new threshold and that `GET /api/settings` (or `curl -s http://127.0.0.1:8765/api/settings`) reports the same merged document, i.e. it was persisted too.
+6. **Verify only the gate changed**: open the **Settings** tab and the `Noise Gate` popup → `Threshold` is the file's value; reopen the other node popups and look at the **Settings** tab → **every other value is unchanged** from step 1 (this is the merge-onto-current guarantee, not a reset to defaults). Confirm the **live** audio behaves at the new threshold and that `GET /api/settings` (or `curl.exe -s http://127.0.0.1:8765/api/settings`) reports the same merged document, i.e. it was persisted too.
 7. **Out-of-range and unknown fields**: edit the file to
    ```json
    { "nodes": { "gate": { "params": { "thresh": -121.5, "bass": 3 } },
@@ -508,7 +519,7 @@ Run the DSP contract test suite:
 **Objective**: Verify that the master output reaches another app through an existing virtual cable, that devices can be added as virtual inputs, that the monitor can play straight from the server, and that monitor, cable and Rec A/B run together.
 
 ### Steps
-1. Start `python main.py -w 8765 -hl --test-env` and open the workstation. Open the **Virtual Output** node (in Advanced mode: its **Routing** tab).
+1. Start `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and open the workstation. Open the **Virtual Output** node (in Advanced mode: its **Routing** tab).
 2. **Stream Into Virtual Input** shows `None` by default. The list contains only virtual-mic feeds (for example `CABLE Input`, `VoiceMeeter Input`, `SteelSeries Sonar - Microphone`, `Speakers (Steam Streaming Microphone)`), not Sonar Chat/Gaming/Media or Steam Streaming Speakers.
 3. Select the cable. The status turns `Streaming · buffer ≈40 ms · drift … · dropouts 0`. In Discord, OBS or Zoom (or Windows Sound → Recording → the cable's virtual microphone → Listen), select the matching virtual microphone and speak: the processed voice arrives.
 4. Speak for 5 minutes. `dropouts` stays at 0 or near 0 and the drift settles to a small constant.
@@ -532,15 +543,15 @@ Run the DSP contract test suite:
 **Objective**: Verify the neural speech gate in live use: speech opens it without clipping the first syllable, keyboard/finger transients do not, distant voice is rejected by the level gate, and a missing model degrades to the heuristic runner.
 
 ### Steps
-1. Start `python main.py -w 8765 -hl --test-env`; confirm `Speech Gate` is on the canvas after the `High-Pass Filter`. Open its popup (Basic mode; tabs **Detection** and **Timing**).
+1. Start `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`; confirm `Speech Gate` is on the canvas after the `High-Pass Filter`. Open its popup (Basic mode; tabs **Detection** and **Timing**).
 2. With the Silero model present (`assets/models/silero_vad.onnx`), speak a sentence: the card strip turns green and the first syllable is audible (look-ahead default 120 ms, slider on the **Timing** tab; check 60, 120 and 200 ms).
 3. Type loudly, snap fingers, click a mouse: the gate stays closed (Minimum Speech Time `onsetMs` default 40 ms; raise it if a transient opens the gate).
 4. Speak from far away or quietly: with **Minimum Voice Level** (**Detection** tab) at −50 dBFS the gate stays closed; lower the value and confirm it then opens (Live Input Level meter).
 5. **T-LAT-1**: record a take with **Rec Solo A/B** in the popup and open it with **Compare ↗** (**Compare** tab); confirm the first onset is not cut (target: 0-5 ms cut) at look-ahead 120 ms.
 6. Rename `assets/models/silero_vad.onnx` and restart: the panel shows the heuristic runner / fault banner and audio keeps flowing ("Let my mic through"); `GET /api/health` shows `vad.model_present: false` and `vad.nodes[].model_loaded: false`.
 7. Press **Download Silero Model** in the panel (on the **Model** tab while the model is missing; Task 13-001d) and, while the row shows `Downloading…` with the size, **Cancel Download**: the row shows `Not installed` again and no model file stays. The file is small; a download that is complete already is still used, then rename the file again.
-8. Press **Download Silero Model** and, while it runs, send `curl -sS -i -X POST http://127.0.0.1:8765/api/models/silero/download` from a terminal: HTTP 409, no second download (a second tab shows **Cancel Download**, which would end the download). Then the row shows `Installed (2.1 MB)`, the card backend switches from `heuristic` to `silero_onnx` **without restarting** audio and `assets/models/LICENSE-silero-vad` exists.
-9. `curl -sS http://127.0.0.1:8765/api/health` contains the additive `vad` block (`nodes`, `any_fault`, `model_present`); existing keys are unchanged.
+8. Press **Download Silero Model** and, while it runs, send `curl.exe -sS -i -X POST http://127.0.0.1:8765/api/models/silero/download` from a terminal: HTTP 409, no second download (a second tab shows **Cancel Download**, which would end the download). Then the row shows `Installed (2.1 MB)`, the card backend switches from `heuristic` to `silero_onnx` **without restarting** audio and `assets/models/LICENSE-silero-vad` exists.
+9. `curl.exe -sS http://127.0.0.1:8765/api/health` contains the additive `vad` block (`nodes`, `any_fault`, `model_present`); existing keys are unchanged.
 
 ### Expected Results
 - No audible clipping of speech onsets, no clicks at gate edges, downstream nodes see silence when closed (GATE mode).
@@ -561,7 +572,7 @@ Run the DSP contract test suite:
 2. Speak: meters move smoothly (30 times a second); background the tab and return: meters resume without a burst.
 3. Stop the stream server-side (or block the request): the client falls back to polling within ~3 errors and retries the stream every 10 s.
 4. Open 8 tabs, then a 9th: the 9th receives HTTP 503 for the stream and still works through polling.
-5. `curl -sS -o NUL -w "%{http_code}" -H "Host: evil.example" http://127.0.0.1:8765/api/telemetry/stream` prints `403`; the normal stream response carries no `Access-Control-Allow-Origin` header.
+5. `curl.exe -sS -o NUL -w "%{http_code}" -H "Host: evil.example" http://127.0.0.1:8765/api/telemetry/stream` prints `403`; the normal stream response carries no `Access-Control-Allow-Origin` header.
 6. Stop `main.py` (Ctrl+C) with the page open: the server exits within ~1 s, the page falls back to the offline badge.
 
 ---
@@ -571,11 +582,11 @@ Run the DSP contract test suite:
 **Objective**: Verify multi-client SSE edges, release alignment and fail-safe release. *Implemented 2026-12-17 (`docs/plans/m13_003_vad_hook_plan.md` v2.0 as-built, automated tests green incl. fan-out latency < 100 ms, slow-client isolation, forced release on shutdown); the live behaviour with your speech and a real push-to-talk client is not yet verified.*
 
 ### Steps
-1. `curl -N http://127.0.0.1:8765/api/hooks/vad/stream` in two terminals: each prints `event: snapshot` first, then (a `: ping` comment every second when idle). Speak: both receive identical `event: vad` frames (same `id`/`seq`), `active:true` at decision time (free look-ahead) and `active:false` after look-ahead + release.
-2. `curl -X POST -H "Content-Type: application/json" -d "{\"active\":true,\"hold_ms\":500}" http://127.0.0.1:8765/api/hooks/vad/test`: both clients receive `active:true` (reason `test`) and 500 ms later `active:false`. `hold_ms` outside 0-5000 or a non-boolean `active` returns HTTP 400.
+1. `curl.exe -N http://127.0.0.1:8765/api/hooks/vad/stream` in two terminals: each prints `event: snapshot` first, then (a `: ping` comment every second when idle). Speak: both receive identical `event: vad` frames (same `id`/`seq`), `active:true` at decision time (free look-ahead) and `active:false` after look-ahead + release.
+2. `Invoke-RestMethod -Method Post -ContentType application/json -Body '{"active":true,"hold_ms":500}' -Uri http://127.0.0.1:8765/api/hooks/vad/test`: both clients receive `active:true` (reason `test`) and 500 ms later `active:false`. `hold_ms` outside 0-5000 or a non-boolean `active` returns HTTP 400.
 3. Bypass the speech gate while speaking, and in a second run remove it from the chain while speaking, and a client is connected: an `active:false` frame arrives (reason `bypass`); a push-to-talk key never sticks. Stop `main.py` while `active:true` was last: the client still receives `active:false` before the stream closes.
 4. `GET /api/hooks/vad/status` lists the node with `active, probability, state, backend, model_loaded, vad_fault, clients`; the speech gate panel shows the same client count.
-5. `curl -sS -o NUL -w "%{http_code}" -H "Host: evil.example" http://127.0.0.1:8765/api/hooks/vad/status` prints `403`; the stream response has no `Access-Control-Allow-Origin` header; a 9th concurrent stream client gets HTTP 503.
+5. `curl.exe -sS -o NUL -w "%{http_code}" -H "Host: evil.example" http://127.0.0.1:8765/api/hooks/vad/status` prints `403`; the stream response has no `Access-Control-Allow-Origin` header; a 9th concurrent stream client gets HTTP 503.
 
 ---
 
@@ -586,10 +597,15 @@ Run the DSP contract test suite:
 > ⚠️ `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds work to the audio path, uses up to ~460 MB RAM per capture (5 minutes with 8 taps) and writes recordings of your voice and room unencrypted to disk. Run this test only on a development machine.
 
 ### Steps
-1. Start `py main.py -w 8765 -hl --test-env --dev --telemetry`. The console shows the telemetry risk banner and one line per active probe with its path; `GET /api/debug/status` lists the flags, the log path, `telemetry_warning` and the allowed hosts.
+1. Start `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env --dev --telemetry`. The console shows the telemetry risk banner and one line per active probe with its path; `GET /api/debug/status` lists the flags, the log path, `telemetry_warning` and the allowed hosts.
 2. In the workstation change a gate threshold, rewire one edge and solo a node. Within ~10 s `debug_probes/logs/run-*.log` contains `INFO` lines for `NODE`, `GRAPH` and `AUDITION` in the standard layout (`time.ms LEVEL [thread] CATEGORY location - message | fields`), in time order; telemetry snapshot polling does not appear. `GET /api/debug/log/tail/20` shows them immediately (forces a sync).
 3. Unplug and replug the input device (or switch it in the UI): `ENGINE` / `DEVICE` entries appear after the next sync.
-4. `POST /api/debug/mark {"note":"repro start"}`, speak for 5 s, then `POST /api/debug/samples {"taps":["raw","gate","output"],"seconds":5,"label":"tc24"}`. `GET /api/debug/samples/<id>` turns `DONE`; `debug_probes/samples/<id>/` holds `raw.wav`, `gate.wav`, `output.wav` (float32, play correctly) and `manifest.json` with settings, telemetry, the log window including the mark, and the risk notice.
+4. In a second PowerShell window set a mark, speak for 5 s, then ask for a capture:
+   ```powershell
+   Invoke-RestMethod -Method Post -ContentType application/json -Body '{"note":"repro start"}' -Uri http://127.0.0.1:8765/api/debug/mark
+   Invoke-RestMethod -Method Post -ContentType application/json -Body '{"taps":["raw","gate","output"],"seconds":5,"label":"tc24"}' -Uri http://127.0.0.1:8765/api/debug/samples
+   ```
+   The second answer contains the id of the capture. `GET /api/debug/samples/<id>` turns `DONE`; `debug_probes/samples/<id>/` holds `raw.wav`, `gate.wav`, `output.wav` (float32, play correctly) and `manifest.json` with settings, telemetry, the log window including the mark, and the risk notice.
 5. During the capture, audio has no new dropouts (ring overrun/underrun counters unchanged in `/api/telemetry/snapshot`).
 6. `debug_probes/telemetry/run-*.jsonl` grows at about 10 lines per second.
 6b. Quality of the evidence: in the log find `engine baseline`, `audio devices` (your input device, host API, master and monitor output, buffer, sample rate) and one `output sink master` / `monitor` line; every timestamp ends with the UTC offset (e.g. `+0100`) and matches the trace's UTC `t` after conversion. Switch the input device in the UI: an `audio devices changed` entry shows old and new. Open and close the gate by speaking: `gate opened` / `gate closed` and `speech gate opened` / `speech gate closed` INFO entries appear with the envelope, threshold and speech probability, each stamped with the time it happened (not all with the same drain time). Run a GC-heavy action or a busy browser tab: `garbage collector paused all Python threads` (2 ms or more) and `process CPU high` warnings appear, and each trace line has a `load` block. Under heavy load (e.g. a browser video) any `DSP deadline missed` entry lists the worst block and headroom; `max_dsp_us` and `deadline_miss_count` are in the trace and `GET /api/telemetry/snapshot`. Request a capture, then check the manifest's `log_excerpt` includes your earlier parameter changes (30 s pre-roll) and the log has a `capture DONE: <id>` entry.
