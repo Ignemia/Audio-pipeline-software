@@ -42,6 +42,7 @@ function answerTo(key: string, { size, shown, setup, hasWeakMic }: Served): obje
   if (key === 'GET /api/devices' && hasWeakMic) for (const mic of data.inputs as object[]) Object.assign(mic, WEAK_MIC);
   if (data.settings?.global && hasWeakMic) data.settings.global.input_device_name = WEAK_MIC.name;
   if (key === 'GET /api/state') Object.assign(data, shown.isCrowded ? LONG_READINGS : {}, shown.state);
+  if (key === 'GET /api/output-routing') Object.assign(data, shown.routing);
   if (shown.isCrowded && key === 'POST /api/audition') Object.assign(data, LONG_AUDITION);
   if (shown.isCrowded && data.settings?.nodes) data.settings.nodes.speech_gate.params.gateMode = 'observe';
   if (data.settings?.ui) {

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { nextTick } from 'vue';
-import { answers, resetPage, samples } from './appHarness.ts';
+import { answers, resetPage, samples, settle } from './appHarness.ts';
 import { mountComponent } from './mountComponent.ts';
 
 const stored = new Map<string, string>();
@@ -93,6 +93,29 @@ test('a warning stays readable in the status bar until it is no longer true', as
   assert.equal(await seen([NO_MIC], 'ERROR'), 'No Sound', 'what is worse comes first');
   assert.equal(await seen([]), 'All OK');
   assert.doesNotMatch(pill.attr('title') ?? '', /no microphone/);
+  unmount();
+});
+
+test('a chosen virtual input that does not run is a notice, with the reason', async () => {
+  const { page, unmount } = mountComponent(RaAppStatusBar);
+  const pill = page.find('#ra-dsp-health-pill');
+  /** The text of the entry while the virtual input is in this state. */
+  const seen = async (device: string, state: string, errors = 0, engineStatus = 'RUNNING'): Promise<string> => {
+    appSays([], engineStatus);
+    Object.assign(answers['GET /api/state'].data ?? {}, { dsp_errors: { count: errors } });
+    answers['GET /api/output-routing'] = { data: { master_output_device: device, status: { master: { device, state, message: 'It was unplugged' } } } };
+    await pollServerState();
+    await settle();
+    return pill.textContent;
+  };
+  assert.equal(await seen('Cable', 'streaming'), 'All OK');
+  for (const state of ['error', 'missing']) {
+    assert.equal(await seen('Cable', state), 'Notice');
+    assert.match(pill.attr('aria-description') ?? '', /Others do not hear you: the virtual input "Cable".*\nIt was unplugged$/);
+  }
+  assert.equal(await seen('Cable', 'missing', 3), 'Notice', 'errors that are over are less than nobody hearing you');
+  assert.equal(await seen('Cable', 'missing', 0, 'ERROR'), 'No Sound');
+  assert.equal(await seen('', 'none'), 'All OK', 'none is chosen');
   unmount();
 });
 

@@ -19,9 +19,10 @@ import { tellNewWarnings } from './settingsNotice';
 import { refillSettings } from './settingsSession';
 import { showToast } from './toast';
 import { syncAuditionStateFromServer } from './wsAudition';
+import { noteVirtualInput, takeVirtualInput } from './virtualInputWatch';
 import { fetchData, writeMark } from './wsHttp';
 import { applyMonitorOutput } from './wsMonitorOutput';
-import { loadOutputRouting, loadServerDevices } from './wsOutputRouting';
+import { loadOutputRouting, loadServerDevices, outputRouting } from './wsOutputRouting';
 import { refillNodePopup } from './wsPopup';
 import { globalState } from './wsState';
 import { adoptBufferSize, adoptMonitorState } from './wsTransport';
@@ -71,6 +72,7 @@ export async function loadInitialState(): Promise<boolean> {
     engineHealth.dspHealth = state.health;
     engineHealth.hasFailed = state.engineStatus === ENGINE_FAILED;
     engineHealth.speakerCapture = state.speakerCapture;
+    takeVirtualInput(outputRouting.masterDevice, outputRouting.master);
     return true;
   } catch {
     return false;
@@ -124,7 +126,7 @@ interface PollMarks {
 }
 
 /** Show what changes by itself, and settings that somebody else changed. */
-async function applyPolledState(state: ServerState, marks: PollMarks): Promise<boolean> {
+async function applyPolledState(state: ServerState, marks: PollMarks, hasRestarted: boolean): Promise<boolean> {
   adoptRecordingState(state, marks.recording); // started or stopped in another tab, or an answer was lost
   noteEngineStatus(state.engineStatus);
   // "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it.
@@ -136,7 +138,6 @@ async function applyPolledState(state: ServerState, marks: PollMarks): Promise<b
   engineHealth.nodeDelays = state.nodeDelays;
   engineHealth.microphoneLosses = state.microphoneLosses;
   engineHealth.speakerCapture = state.speakerCapture;
-  const hasRestarted = noteServerInstance(state.instance);
   const isRead = !hasRestarted || (await reloadAfterRestart());
   if (!hasRestarted) await takeOverSettings(state, marks.writes);
   engineHealth.dspHealth = state.health;
@@ -161,9 +162,10 @@ export function noteServerGone(): boolean {
 }
 
 /** The denoise and output cards tell what runs now, also while their dialogs are closed. */
-function refreshRunningNodes(): void {
+function refreshRunningNodes(hasRestarted: boolean): void {
   void refreshDenoiseStatus();
-  void loadOutputRouting();
+  if (hasRestarted) return; // the reload reads the routing, and a restart is no loss of the virtual input
+  void loadOutputRouting().then((isRead) => isRead && noteVirtualInput(outputRouting.masterDevice, outputRouting.master));
 }
 
 /** The regular poll of the app's state: health, microphone, recording, delay, game warning, running nodes and restarts. */
@@ -174,8 +176,9 @@ export async function pollServerState(): Promise<boolean> {
     const state = await requestServerState();
     if (!state) return noteServerGone();
     setOffline(false);
-    refreshRunningNodes();
-    return await applyPolledState(state, marks);
+    const hasRestarted = noteServerInstance(state.instance);
+    refreshRunningNodes(hasRestarted);
+    return await applyPolledState(state, marks, hasRestarted);
   } catch {
     return noteServerGone();
   }

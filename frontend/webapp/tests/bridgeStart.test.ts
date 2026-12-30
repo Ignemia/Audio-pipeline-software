@@ -30,7 +30,7 @@ const { engineHealth, pollServerState } = await import('../src/workstation/state
 const { checkTelemetryAge, liveTelemetry } = await import('../src/workstation/telemetryAge.ts');
 const { disposeBridge, initBridge } = await import('../src/workstation/wsBridge.ts');
 const { denoiseStore } = await import('../src/workstation/denoiseStore.ts');
-const { outputRouting } = await import('../src/workstation/wsOutputRouting.ts');
+const { outputRouting, setMasterDestination } = await import('../src/workstation/wsOutputRouting.ts');
 
 const START_READS = ['health', 'devices', 'output-routing', 'state', 'recordings'].map((name) => `GET /api/${name}`);
 const SNAPSHOT = 'GET /api/telemetry/snapshot';
@@ -243,6 +243,45 @@ test('each poll also asks what noise removal and the virtual input do', async ()
     assert.equal(denoiseStore.status?.node.health, health);
     assert.equal(outputRouting.master?.state, state);
   }
+});
+
+/** The next poll finds the virtual input in this state; the message it shows, empty for none. */
+async function toldAbout(device: string, state: string, app: Record<string, unknown> = {}): Promise<string> {
+  const routing = samples['GET /api/output-routing'].data;
+  answers['GET /api/output-routing'] = { data: { ...routing, master_output_device: device, status: { master: { device, state } } } };
+  ui.toast.message = '';
+  await pollFinds(app);
+  await settle();
+  return ui.toast.message;
+}
+
+test('a virtual input that stops by itself is told once, and once when it runs again', async () => {
+  await initBridge();
+  assert.equal(await toldAbout('Cable', 'missing'), '', 'it did not run before');
+  assert.equal(await toldAbout('Cable', 'streaming'), '');
+  for (const state of ['error', 'missing']) {
+    assert.match(await toldAbout('Cable', state), /^Others do not hear you: the virtual input "Cable" does not run\./);
+    assert.equal(ui.toast.variant, 'error');
+    assert.equal(await toldAbout('Cable', state), '');
+    assert.match(await toldAbout('Cable', 'streaming'), /"Cable" runs again/);
+    assert.equal(await toldAbout('Cable', 'streaming'), '');
+  }
+});
+
+test('a virtual input that the user changes, or an app that restarts, is no loss', async () => {
+  await initBridge();
+  await toldAbout('Cable', 'streaming');
+  assert.equal(await toldAbout('', 'none'), '', 'switched off');
+  await toldAbout('Cable', 'streaming');
+  assert.equal(await toldAbout('Other cable', 'missing'), '', 'another one was chosen');
+  await toldAbout('Cable', 'streaming');
+  assert.equal(await toldAbout('Cable', 'error', { instance: 79 }), 'The app restarted');
+  assert.equal(await toldAbout('Cable', 'streaming', { instance: 79 }), '');
+  await toldAbout('Cable', 'error', { instance: 79 });
+  const routing = answers['GET /api/output-routing'].data ?? {};
+  answers['PUT /api/output-routing'] = { data: { ...routing, status: { master: { device: 'Cable', state: 'streaming' } } } };
+  await setMasterDestination('Cable');
+  assert.equal(await toldAbout('Cable', 'streaming', { instance: 79 }), '', 'the button already said that it works');
 });
 
 test('values are live only while packets keep coming', async () => {

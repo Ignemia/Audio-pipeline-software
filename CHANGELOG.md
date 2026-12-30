@@ -22,6 +22,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   that no sound comes from your speakers.
 - **What the app reports** marks a filter that has a problem only in what you hear yourself with **(monitor)**. It used
   to say **(audition)**.
+- When the virtual input stops by itself, a message says that others do not hear you and what to do, and another one says
+  when it runs again. Until then the status bar says **Notice** instead of **All OK**.
 
 ## Smaller fixes to sound and page (2026-12-30)
 

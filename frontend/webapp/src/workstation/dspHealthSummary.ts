@@ -155,12 +155,17 @@ function filterPillView(summary: DspHealthSummary | null, hasEngineFailed: boole
 
 /**
  * The health mark for this report; hidden without one. An engine that failed runs no filter, so that comes first.
- * The warnings of the app stand in its explanation, and give it its text while there is nothing worse.
+ * The warnings of the app stand in its explanation, and give it its text while there is nothing worse. A virtual input
+ * that does not run is worse than errors that are over: nobody hears the user.
  */
-export function healthPillView(summary: DspHealthSummary | null, hasEngineFailed = false, warnings: string[] = []): HealthPillView {
+export function healthPillView(
+  summary: DspHealthSummary | null, hasEngineFailed = false, warnings: string[] = [], inputProblem: string[] = [],
+): HealthPillView {
   const view = filterPillView(summary, hasEngineFailed);
-  if (!view.visible || warnings.length === 0) return view;
-  const title = [view.title, DspHealthUiConstants.TOOLTIP_WARNINGS, ...warnings].join('\n');
-  if (view.stateClass !== 'is-ok') return { ...view, title };
+  const notices = [...inputProblem, ...warnings];
+  if (!view.visible || notices.length === 0) return view;
+  const title = [view.title, DspHealthUiConstants.TOOLTIP_WARNINGS, ...notices].join('\n');
+  const isWorse = view.stateClass === 'is-degraded' || (view.stateClass === 'is-warn' && inputProblem.length === 0);
+  if (isWorse) return { ...view, title };
   return { ...view, stateClass: 'is-warn', label: DspHealthUiConstants.LABEL_WARNING, title };
 }

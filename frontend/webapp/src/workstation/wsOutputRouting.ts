@@ -7,6 +7,7 @@ import { UNREADABLE_TEXT, unreadText, type ReadOutcome } from './deviceOptions';
 import { takeAudioDevices } from './audioDevices';
 import { showToast } from './toast';
 import { record, recordOrNull, text } from './apiValues';
+import { takeVirtualInput } from './virtualInputWatch';
 import { acceptedData, apiCall, failureText, fetchData, messageOf, REFUSED_TEXT } from './wsHttp';
 
 export const outputRouting = reactive({
@@ -107,6 +108,7 @@ export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boo
       return false;
     }
     applyRouting(data);
+    takeVirtualInput(outputRouting.masterDevice, outputRouting.master); // who changed it says how it went
     return true;
   } catch (err) {
     showToast(`The output was not changed. ${failureText(err)}`, 'error', TOAST_LONG_MS);

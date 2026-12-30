@@ -8,6 +8,8 @@ export type AnswerMode = 'answers' | 'refuses' | 'waits';
 export interface ShownState {
   mode: AnswerMode;
   state: Record<string, unknown>;
+  /** Replaces values in the sample of `GET /api/output-routing`. */
+  routing?: Record<string, unknown>;
   /** The texts beside it are long too: every reading, what is monitored, and the badge of a speech gate that only detects. */
   isCrowded: boolean;
 }
@@ -24,6 +26,12 @@ const { KEY_DEGRADED, KEY_BYPASSED_NODES, KEY_FAILING_NODES, KEY_ERROR_COUNT, HE
 const CROWDED_STATE: ShownState = { ...USUAL_STATE, isCrowded: true };
 /** One filter heard alone has a long name. */
 export const LONG_AUDITION = { mode: 'solo', selected_node_ids: ['hpf'] };
+/** The chosen virtual input is not connected any more. */
+const LOST_INPUT = 'CABLE-A Input (VB-Audio Virtual Cable A)';
+const LOST_INPUT_ROUTING = {
+  master_output_device: LOST_INPUT,
+  status: { master: { device: LOST_INPUT, state: 'missing', message: `The output device '${LOST_INPUT}' was not found` } },
+};
 /** An estimate is longer than a measured delay. */
 export const LONG_READINGS = {
   voice_delay_ms: 0,
@@ -44,6 +52,7 @@ export function rareStates(nodes: string[]): [string, ShownState][] {
     ['filters with problems', troubleWith(KEY_FAILING_NODES, troubled)],
     ['errors', { ...CROWDED_STATE, state: { [ERRORS_KEY]: { [KEY_ERROR_COUNT]: 999 } } }],
     ['notice', { ...CROWDED_STATE, state: { settings_status: { warnings: ['A made-up warning'] } } }],
+    ['virtual input gone', { ...CROWDED_STATE, routing: LOST_INPUT_ROUTING }],
     ['no sound', { ...CROWDED_STATE, state: { engine_status: 'ERROR' } }],
     ['no answer', { ...CROWDED_STATE, mode: 'refuses' }],
   ];

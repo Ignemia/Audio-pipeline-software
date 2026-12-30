@@ -6,6 +6,7 @@ export const TOAST_NOTICE_MS = 15000; // shown once, must not be missed
 export const TOAST_WARNINGS_MAX = 3; // of several warnings at once a toast shows these and counts the rest
 export const TOAST_DEFAULT_MS = 3600; // a message without a time of its own
 export const TOAST_MIC_LOST_MS = 8000; // the microphone stopped: the user has to see it
+export const TOAST_VIRTUAL_INPUT_LOST_MS = 8000; // the virtual input stopped: others do not hear the user
 export const TOAST_RECORDING_LINK_MS = 6500; // long enough to press the link to the new recording
 
 // What every message says when the app does not answer.
