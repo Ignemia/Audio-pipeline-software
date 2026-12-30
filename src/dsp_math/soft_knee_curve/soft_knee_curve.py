@@ -51,7 +51,6 @@ class SoftKneeCurve:
                 np.logical_not(selected, out=selected)
                 np.multiply(inv_slope, work, out=work)
                 np.copyto(work, tmp, where=selected)
-            np.maximum(work, DspConstants.ZERO, out=work)
             return block_length
         except Exception as exc:
             raise RuntimeError(f"Downward GR calculation failed: {exc}") from exc

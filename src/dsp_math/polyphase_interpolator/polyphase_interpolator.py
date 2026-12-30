@@ -57,7 +57,6 @@ class PolyphaseInterpolator:
             np.floor(position, out=whole)
             np.copyto(self.__m_index[:count], whole, casting="unsafe")
             np.subtract(position, whole, out=position)
-            np.clip(position, DspConstants.ZERO, DspConstants.UNITY, out=position)
             np.multiply(position, float(ClockDriftConstants.PHASES), out=position)
             np.floor(position, out=whole)
             np.clip(whole, DspConstants.ZERO, float(ClockDriftConstants.PHASES - 1), out=whole)
