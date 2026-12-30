@@ -20,6 +20,7 @@ from src.dsp_nodes.compressor import (
     CompressorTelemetryKeys,
     UpwardBoostComputer,
 )
+from tests.support.block_runner import BlockRunner
 
 
 class TestCompressorNode:
@@ -43,11 +44,7 @@ class TestCompressorNode:
     def c_RunBlocks(cls, node: CompressorNode, sig: np.ndarray) -> np.ndarray:
         """Process audio signal block-by-block through compressor node."""
         try:
-            out = np.zeros(sig.shape[0], dtype=np.float32)
-            for pos in range(0, sig.shape[0], cls.BLOCK):
-                cnt = min(cls.BLOCK, sig.shape[0] - pos)
-                out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
-            return out
+            return BlockRunner.s_Run(node.m_process, sig, cls.BLOCK, out_dtype=np.float32)
         except Exception:
             raise
         finally:

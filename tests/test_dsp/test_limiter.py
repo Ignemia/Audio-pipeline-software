@@ -18,6 +18,7 @@ from src.dsp_nodes.limiter import (
     LimiterTelemetryKeys,
     PeakLimiterNode,
 )
+from tests.support.block_runner import BlockRunner
 from tests.support.true_peak_probe import TruePeakProbe
 from tests.support.webapp_presets import WebappPresets
 
@@ -49,11 +50,7 @@ class TestPeakLimiterNode:
     def c_RunBlocks(cls, node: PeakLimiterNode, sig: np.ndarray) -> np.ndarray:
         """Process signal through limiter block-by-block."""
         try:
-            out = np.zeros(sig.shape[0], dtype=np.float32)
-            for pos in range(0, sig.shape[0], cls.BLOCK):
-                cnt = min(cls.BLOCK, sig.shape[0] - pos)
-                out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
-            return out
+            return BlockRunner.s_Run(node.m_process, sig, cls.BLOCK, out_dtype=np.float32)
         except Exception:
             raise
         finally:
