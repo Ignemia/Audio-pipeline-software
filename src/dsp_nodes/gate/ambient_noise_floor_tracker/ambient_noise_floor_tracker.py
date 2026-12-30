@@ -21,6 +21,7 @@ class AmbientNoiseFloorTracker:
                 GateConstants.FLOOR_INIT_DBFS,
                 dtype=np.float64,
             )
+            self.__m_median_work: np.ndarray = np.zeros_like(self.__m_sub_ring)
             self.__m_sub_idx: int = 0
             self.__m_sub_cnt: int = 0
             self.__m_cur_sub_min: float = DspConstants.ZERO
@@ -125,9 +126,10 @@ class AmbientNoiseFloorTracker:
             if is_steady:
                 self.__m_sub_ring[self.__m_sub_idx] = sub_mean
                 self.__m_sub_idx = (self.__m_sub_idx + 1) % GateConstants.FLOOR_SUBWIN_COUNT
+                np.copyto(self.__m_median_work, self.__m_sub_ring)  # the ring keeps its order
                 target = min(
                     GateConstants.FLOOR_STATIONARY_CEILING_DBFS,
-                    float(np.median(self.__m_sub_ring)),
+                    float(np.median(self.__m_median_work, overwrite_input=True)),
                 )
                 self.__m_floor_dbfs = OnePoleSmoother.s_BlendRiseFall(
                     self.__m_floor_dbfs,

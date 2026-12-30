@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import DspUnitConverter
+from src.dsp_math import DspUnitConverter, ScratchBuffer
 from src.dsp_nodes.gate.enums import CalibrationOutcome
 from src.dsp_nodes.gate.gate_constants import GateConstants
 
@@ -26,6 +26,9 @@ class RoomNoiseCalibrator:
                 GateConstants.CAL_MAX_BLOCKS, dtype=np.float32
             )
             self.__m_block_count: int = 0
+            self.__m_work: np.ndarray = np.zeros(
+                GateConstants.INITIAL_SCRATCH_CAPACITY, dtype=np.float32
+            )
             self.__m_thresholds: tuple[float, float] | None = None
             self.__m_outcome: CalibrationOutcome | None = None
             if not self.m_configure(sample_rate):
@@ -115,8 +118,9 @@ class RoomNoiseCalibrator:
             if not self.__m_is_running or count <= 0:
                 return False
             if self.__m_block_count < GateConstants.CAL_MAX_BLOCKS:
-                level = float(np.percentile(levels_db[:count], GateConstants.CAL_PERCENTILE))
-                self.__m_block_levels[self.__m_block_count] = np.float32(level)
+                self.__m_block_levels[self.__m_block_count] = self.__m_get_block_level(
+                    levels_db[:count]
+                )
                 self.__m_block_count += 1
             self.__m_collected_samples += count
             if (
@@ -135,12 +139,30 @@ class RoomNoiseCalibrator:
         finally:
             pass
 
+    def __m_get_block_level(self, levels_db: np.ndarray) -> float:
+        """Return the 95th percentile of one block, sorted in the work array, not in a new one."""
+        try:
+            count = int(levels_db.shape[0])
+            self.__m_work = ScratchBuffer.s_Ensure(self.__m_work, count)
+            work = self.__m_work[:count]
+            np.copyto(work, levels_db)
+            return float(np.percentile(work, GateConstants.CAL_PERCENTILE, overwrite_input=True))
+        except Exception as exc:
+            raise RuntimeError(f"Room level of a block failed: {exc}") from exc
+        finally:
+            pass
+
     def __m_judge_levels(self) -> CalibrationOutcome:
-        """Tell a room from a muted microphone and from someone talking."""
+        """Tell a room from a muted microphone and from someone talking.
+
+        This changes the order of the collected levels, which nobody needs.
+        """
         try:
             collected = self.__m_block_levels[: self.__m_block_count]
             low_db, room_db = np.percentile(
-                collected, (GateConstants.CAL_LOW_PERCENTILE, GateConstants.CAL_PERCENTILE)
+                collected,
+                (GateConstants.CAL_LOW_PERCENTILE, GateConstants.CAL_PERCENTILE),
+                overwrite_input=True,
             )
             if room_db <= GateConstants.CAL_MIN_ROOM_DBFS:
                 return CalibrationOutcome.SILENT
@@ -156,7 +178,9 @@ class RoomNoiseCalibrator:
         """Return (open_db, close_db) above the 95th percentile of the collected blocks."""
         try:
             collected = self.__m_block_levels[: self.__m_block_count]
-            room_db = float(np.percentile(collected, GateConstants.CAL_PERCENTILE))
+            room_db = float(
+                np.percentile(collected, GateConstants.CAL_PERCENTILE, overwrite_input=True)
+            )
             open_db = round(
                 DspUnitConverter.s_Clamp(
                     room_db + GateConstants.CAL_OPEN_OFFSET_DB,
