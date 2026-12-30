@@ -90,7 +90,7 @@ Implements ITU-R BS.1770-4 / BS.1770-5 `[DP-1]` two-stage K-weighting (`BiquadSo
 | **`TruePeakOversampler`** | 48-tap 4-phase BS.1770 Table 3 + `\|x[n-6]\|` | `0..20 kHz` error `[-0.265, +0.045] dBTP`; group delay `6` smp | EBU Tech 3341 `[-0.4, +0.2] dBTP` (`[DP-1, DP-2]`) |
 | **`KWeightingLoudnessMeter`** | Bilinear Stage 1/2 + `400 ms` MS (`-0.691`) | `997 Hz` `0 dBFS` $\to$ `-3.0107 LUFS` (`48k`), `-3.0079` (`44.1k`), `-3.0281` (`96k`) | Target `-3.0103 LUFS` (`[DP-1, DP-3]`) |
 | **`SlidingWindowMin`** | `minimum_filter1d` (block) | `2.22 µs / 128-smp blk` (`W = 97`), bit-exact `slice [W//2:W//2+n]` | block path only (`[DP-5]`) |
-| **`CascadedBoxSmoother`** | `FIXED_SCALE = 1 << 32`, `DEFAULT_STAGES = 3` | Unity DC `1.0 ± 1e-9`; zero float drift; `-18 dB/oct` rolloff | `[DP-4]` |
+| **`CascadedBoxSmoother`** | `FIXED_SCALE = 1 << 32`, `STAGES = 3` | Unity DC `1.0 ± 1e-9`; zero float drift; `-18 dB/oct` rolloff | `[DP-4]` |
 | **`SafetyLimiter`** | `N_hold_eff = max(N_hold, 4)` (TP), dual PDR | Impulse/Nyquist/`12 kHz`/vocal `<= -1.00 dBTP` & `dBFS`; `~110–147 µs/blk`; `0.00e+00` split diff | Zero hard clipping (`[DP-1, DP-4]`) |
 
 ---
