@@ -130,7 +130,7 @@ class EchoCancellationNode(
             pass
 
     def m_is_aec_effective(self) -> bool:
-        """Return True when speaker cancellation is enabled and Basic strength > 0%."""
+        """Return True when speaker cancellation is enabled; in Basic mode 0 % switches it off."""
         try:
             return self.__m_cfg.m_get_settings().m_is_aec_effective(self.m_config_mode)
         except Exception:

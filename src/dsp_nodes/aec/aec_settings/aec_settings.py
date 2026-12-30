@@ -29,7 +29,7 @@ class AecSettings:
     m_divergence_guard: bool = AecConstants.DEFAULT_DIVERGENCE_GUARD
 
     def m_is_aec_effective(self, config_mode: NodeConfigMode) -> bool:
-        """Return True when speaker cancellation is enabled and Basic strength > 0%."""
+        """Return True when speaker cancellation is enabled; in Basic mode 0 % switches it off."""
         try:
             if not self.m_cancel_speaker_loop:
                 return False
