@@ -2,6 +2,7 @@
 import { MODEL_POLL_MS } from '../../constants/pollingConstants';
 import { computed } from 'vue';
 import { usePolling } from '../../workstation/polling';
+import { useDownloadNews } from '../../workstation/downloadNews';
 import { isDownloadActive } from '../../workstation/modelsApi';
 import {
   cancelModelDownload,
@@ -21,6 +22,10 @@ const status = computed(() => speechGateModel.status);
 const running = computed(() => isDownloadActive(status.value.state));
 const ready = computed(() => status.value.present && status.value.sha256Ok);
 
+const news = useDownloadNews(
+  () => [{ title: 'Silero', state: status.value.state, isInstalled: ready.value, error: status.value.error }],
+  () => speechGateModel.message,
+);
 const stateText = computed(() => modelStateText(speechGateModel.known ? status.value : null, speechGateModel.offline));
 const missingText = computed(() => missingModelText(status.value, runningDetectorName(liveTelemetry.value)));
 
@@ -39,15 +44,17 @@ usePolling(refreshModel, MODEL_POLL_MS);
   <div id="ra-sgate-model-card" class="ra-param-card">
     <div class="ra-param-card__head">
       <span class="ra-param-card__name"><span>Detector Model (Silero)</span></span>
-      <span id="ra-sgate-model-state" class="ra-param-card__value">
+      <span id="ra-sgate-model-state" tabindex="-1" class="ra-param-card__value">
         {{ stateText }}
       </span>
     </div>
+    <!-- Always there, so that a screen reader speaks the text when it comes. -->
+    <span id="ra-sgate-download-news" class="ra-spoken-only" role="status">{{ news }}</span>
     <div v-if="speechGateModel.known && !ready" class="ra-warning ra-sgate-model__block">
       <span>{{ missingText }}</span>
     </div>
     <div v-if="speechGateModel.known && (!ready || status.state === 'failed')" class="ra-segments ra-sgate-model__block">
-      <RaModelDownloadButton id="ra-btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" @cancel="cancelModelDownload" />
+      <RaModelDownloadButton id="ra-btn-sgate-model-download" :state="status.state" next="ra-sgate-model-state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" @cancel="cancelModelDownload" />
     </div>
     <div v-if="status.state === 'failed' && status.error" id="ra-sgate-model-error" class="ra-warning ra-sgate-model__block">
       <span>{{ status.error }}</span>

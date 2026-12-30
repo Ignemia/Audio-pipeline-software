@@ -26,6 +26,7 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   when it runs again. Until then the status bar says **Notice** instead of **All OK**.
 - A screen reader now says when the app stops answering, and when it answers again. It also says when the
   status changes, for example to **Filter problem** or **No Sound**.
+- A screen reader says when a model is installed or its download failed, and the keyboard focus is no longer lost then.
 
 ## Smaller fixes to sound and page (2026-12-30)
 

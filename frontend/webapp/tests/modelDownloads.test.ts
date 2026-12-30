@@ -1,8 +1,9 @@
 // What the panels learn about model files: their state, a download that cannot start, a server that is gone.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, REFUSAL, requests, resetPage } from './appHarness.ts';
-import { mountComponent } from './mountComponent.ts';
+import { nextTick } from 'vue';
+import { answers, REFUSAL, requests, resetPage, settle } from './appHarness.ts';
+import { body, mountComponent } from './mountComponent.ts';
 
 const { downloadStateOf, fetchModelFile, fetchModelFiles, modelSize, requestModelDownload } = await import('../src/workstation/modelsApi.ts');
 const { denoiseStore, refreshDenoiseStatus, startDenoiseDownload } = await import('../src/workstation/denoiseStore.ts');
@@ -55,7 +56,7 @@ test('while a download runs its button cancels it', async () => {
   const { default: RaModelDownloadButton } = await import('../src/components/panels/RaModelDownloadButton.vue');
   const pressed: string[] = [];
   const captions = (['idle', 'running', 'cancelling'] as const).map((state) => {
-    const { page, unmount } = mountComponent(RaModelDownloadButton, { state, onStart: () => pressed.push('start'), onCancel: () => pressed.push('cancel') });
+    const { page, unmount } = mountComponent(RaModelDownloadButton, { state, next: '', onStart: () => pressed.push('start'), onCancel: () => pressed.push('cancel') });
     const button = page.find('.ra-segments__btn');
     const caption = button.textContent.trim();
     if (state !== 'cancelling') button.fire('click');
@@ -104,4 +105,47 @@ test('a noise removal model says that it is being downloaded, and how large it i
     unmount();
   }
   assert.deepEqual(rows, ['DPDFNet · 2.0 MB · MIT', 'DPDFNet · Downloading… (2.0 MB)']);
+});
+
+test('both model cards speak the result of a download, not its progress, and keep the keyboard focus', async () => {
+  const { default: RaDenoiseModelCard } = await import('../src/components/panels/RaDenoiseModelCard.vue');
+  const { default: RaSpeechGateModelCard } = await import('../src/components/panels/RaSpeechGateModelCard.vue');
+  const cards = [
+    { card: RaDenoiseModelCard, props: { adv: true, device: 'cpu' }, title: 'DPDFNet', news: '#ra-denoise-download-news', button: '#ra-btn-denoise-download-dpdfnet2', installed: 'ra-denoise-model-dpdfnet2', read: refreshDenoiseStatus },
+    { card: RaSpeechGateModelCard, props: { adv: false }, title: 'Silero', news: '#ra-sgate-download-news', button: '#ra-btn-sgate-model-download', installed: 'ra-sgate-model-state', read: refreshModelStatus },
+  ];
+  for (const { card, props, title, news, button, installed, read } of cards) {
+    /** The app reports this about the file. */
+    const report = async (state: string, isThere = false): Promise<void> => {
+      const file = { state, present: isThere, sha256_ok: isThere, error: state === 'failed' ? 'No network.' : '' };
+      answers['GET /api/denoise/status'] = { data: { models: [{ id: 'dpdfnet2', title: 'DPDFNet', installed: isThere }] } };
+      answers['GET /api/models'] = { data: { models: [{ id: 'dpdfnet2', ...file }] } };
+      answers['GET /api/models/silero'] = { data: file };
+      assert.equal(await read(), true);
+      await nextTick();
+    };
+    await report('failed');
+    const { page, unmount } = mountComponent(card, props);
+    await settle();
+    Object.assign(document, { getElementById: (id: string) => page.querySelector(`#${id}`) });
+    const line = page.find(news);
+    assert.deepEqual([line.attr('role'), line.textContent], ['status', ''], 'an old failure is no news');
+    for (let round = 0; round < 2; round++) {
+      await report('running');
+      assert.equal(line.textContent, '');
+      await report('failed');
+      assert.equal(line.textContent, `${title}: the download failed. No network.`);
+    }
+    await report('running');
+    await report('idle');
+    assert.equal(line.textContent, '', 'the user cancelled it');
+    await report('running');
+    page.find(button).focus();
+    await report('done', true);
+    await nextTick();
+    assert.equal(line.textContent, `${title} is installed.`);
+    assert.equal((document.activeElement as unknown as { attr: (name: string) => string }).attr('id'), installed);
+    unmount();
+    body.focus();
+  }
 });
