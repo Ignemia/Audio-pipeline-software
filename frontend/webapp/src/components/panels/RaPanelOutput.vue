@@ -3,7 +3,6 @@
 import { computed } from 'vue';
 import { IoUiConstants } from '../../constants/ioUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
-import { num } from '../../workstation/apiValues';
 import { settingsOf } from '../../workstation/nodeSettings';
 import RaIoLiveMeter from './RaIoLiveMeter.vue';
 import { gainSlider, smoothingSlider } from './ioSliders';
@@ -16,8 +15,7 @@ const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean
 const settings = computed(() => settingsOf('output', props.nodeState));
 
 const outCap = computed(() => settings.value.outputCap);
-// A state from before the output kept its level as 'gain' holds it as 'trim'.
-const gain = computed(() => gainSlider('Output Master Gain', 'io_out_gain', typeof props.nodeState.gain === 'number' ? settings.value.gain : num(props.nodeState.trim)));
+const gain = computed(() => gainSlider('Output Master Gain', 'io_out_gain', settings.value.gain));
 const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
 </script>
 

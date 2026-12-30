@@ -34,8 +34,6 @@ export class LimiterUiConstants {
   static SMOOTH_RELEASE_MS = 75.0;
   static SMOOTH_LOOKAHEAD_MS = 3.0;
   static SMOOTH_HOLD_MS = 1.0;
-  /** A state without a reaction mode counts as fast up to this much above the fast release. */
-  static REACTION_GUESS_MARGIN_MS = 5.0;
   /** A peak this close under the ceiling counts as limited. */
   static LIMITING_MARGIN_DB = 0.1;
 

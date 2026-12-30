@@ -26,11 +26,7 @@ const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean
 const settings = computed(() => settingsOf('limiter', props.nodeState));
 
 const ceil = computed(() => settings.value.ceiling);
-/** The reaction in use; a state without one is judged by its release time. */
-const reactionMode = computed(() => {
-  if (props.nodeState.reactionMode) return settings.value.reactionMode;
-  return settings.value.release <= LimiterUiConstants.FAST_RELEASE_MS + LimiterUiConstants.REACTION_GUESS_MARGIN_MS ? LimiterUiConstants.REACTION_FAST : LimiterUiConstants.REACTION_SMOOTH;
-});
+const reactionMode = computed(() => settings.value.reactionMode);
 const ceilingSlider = computed((): SliderSpec => ({
   id: 'ra-val-lim-ceil', inputId: 'ra-slider-lim-ceil', label: 'Maximum Scream Ceiling', help: 'lim_ceiling', value: ceil.value,
   min: LimiterUiConstants.MIN_CEILING_DB, max: LimiterUiConstants.MAX_CEILING_DB, step: 0.1, text: `${ceil.value.toFixed(1)} dBFS`,
