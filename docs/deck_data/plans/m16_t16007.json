@@ -46,7 +46,7 @@
       "methods": [
         {
           "name": "m_find",
-          "signature": "(name: str) -> ServiceResult[str]",
+          "signature": "(name: str) -> ServiceResult[Any]",
           "doc": "Path of an installed part."
         },
         {

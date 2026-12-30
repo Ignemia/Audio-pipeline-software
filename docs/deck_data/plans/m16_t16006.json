@@ -41,7 +41,7 @@
       "methods": [
         {
           "name": "s_Get",
-          "signature": "(profile: UsageProfile) -> dict[str, object]",
+          "signature": "(profile: UsageProfile, pitch: VoicePitch=VoicePitch.GENERAL) -> ServiceResult[dict[str, dict[str, object]]]",
           "doc": "A copy of the profile."
         }
       ]

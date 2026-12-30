@@ -152,7 +152,7 @@
         },
         {
           "name": "m_set_error",
-          "signature": "(device_name: str, message: str) -> bool",
+          "signature": "(device_name: str, message: str, is_retryable: bool=False) -> bool",
           "doc": "Close any stream and report that device_name cannot be used, with the reason."
         },
         {
@@ -444,7 +444,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(state_store: PipelineStateStoreService, apply_service: SettingsApplyService) -> None",
+          "signature": "(state_store: ISettingsDocumentStore, apply_service: SettingsApplyService, save_now: Callable[[], ServiceResult[bool]]) -> None",
           "doc": "Bind the store the answers come from and the service that changes everything."
         }
       ]

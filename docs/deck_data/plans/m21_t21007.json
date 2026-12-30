@@ -401,7 +401,7 @@
         },
         {
           "name": "s_Judge",
-          "signature": "(processor: PartRating, graphics: PartRating, memory: PartRating) -> HardwareTier",
+          "signature": "(processor: PartRating, graphics: PartRating, memory: PartRating) -> HardwareTier | None",
           "doc": "All three low, all three high, or MID."
         }
       ]

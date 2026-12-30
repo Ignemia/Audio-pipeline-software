@@ -118,7 +118,7 @@
         },
         {
           "name": "s_MeanSquare",
-          "signature": "(samples: np.ndarray, n: int | None=None, dtype: type | None=None) -> float",
+          "signature": "(samples: np.ndarray, sample_count: int | None=None, dtype: type | None=None) -> float",
           "doc": "Mean square of samples[:n] via a dot product (no temporary array; RT-safe)."
         },
         {

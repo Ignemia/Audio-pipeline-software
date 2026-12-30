@@ -391,12 +391,12 @@
       "methods": [
         {
           "name": "m_apply_node_settings",
-          "signature": "(doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode) -> ServiceResult[list[str]]",
+          "signature": "(doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode, in_given_order: bool=False) -> ServiceResult[list[str]]",
           "doc": "Reset and re-apply every live node from the document (runs on the DSP worker)."
         },
         {
           "name": "m_hydrate_runtime",
-          "signature": "(document: UserSettingsDocument, preserve_monitor: bool=False) -> ServiceResult[dict[str, object]]",
+          "signature": "(document: UserSettingsDocument, preserve_monitor: bool=False, in_given_order: bool=False) -> ServiceResult[dict[str, object]]",
           "doc": "Apply graph edges, node params/modes/bypass, audition, and engine config safely."
         }
       ]
@@ -458,7 +458,7 @@
       "methods": [
         {
           "name": "s_NowIso",
-          "signature": "() -> str",
+          "signature": "(timespec: str='auto') -> str",
           "doc": "Return current UTC ISO-8601 timestamp string."
         }
       ]

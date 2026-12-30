@@ -185,7 +185,7 @@
       "methods": [
         {
           "name": "s_ReadSaved",
-          "signature": "(section: object) -> EqPresetLibraryModel",
+          "signature": "(section: object, can_rename: bool=False) -> EqPresetLibraryModel",
           "doc": "Read the section of the settings file; the library names what was dropped."
         },
         {
@@ -227,22 +227,22 @@
       "methods": [
         {
           "name": "m_get_library",
-          "signature": "() -> ServiceResult[dict[str, object]]",
+          "signature": "() -> ServiceResult[EqPresetLibraryModel]",
           "doc": "Return the whole library."
         },
         {
           "name": "m_save",
-          "signature": "(title: object, curve: object) -> ServiceResult[dict[str, object]]",
+          "signature": "(title: object, curve: object) -> ServiceResult[SavedEqPreset]",
           "doc": "Keep curve as a new own preset; the library also names its saved_id."
         },
         {
           "name": "m_update",
-          "signature": "(preset_id: str, changes: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "signature": "(preset_id: str, changes: dict[str, object]) -> ServiceResult[EqPresetLibraryModel]",
           "doc": "Apply \"title\", \"hidden\" or both; neither is applied when one of them is refused."
         },
         {
           "name": "m_delete",
-          "signature": "(preset_id: str) -> ServiceResult[dict[str, object]]",
+          "signature": "(preset_id: str) -> ServiceResult[EqPresetLibraryModel]",
           "doc": "Delete an own preset; an equalizer that showed it keeps its curve as Custom."
         }
       ]
